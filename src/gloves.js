@@ -28,27 +28,55 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { addRim } from './rimlight.js';
 
-// Профиль перчатки вдоль кости, СВЕРЕННЫЙ с tools/build-player-mesh.py → HAND.
-// Там кисть идёт по |x| от 0.775 (запястье) до 0.885 (кончики пальцев) в
-// координатах модели; сюда те же числа переведены в ОТСТУП ОТ КОСТИ.
-// Кость Hand начинается на 0.7503 — отсюда и отсчёт.
-// [вдоль кости (м), полутолщина (м), полуширина (м)]
-const HAND_BONE = 0.7503;
+// Профиль перчатки вдоль кости, СВЕРЕННЫЙ с tools/build-player-mesh.py
+// (PALM / FINGERS / THUMB). Там кисть идёт по |x| от 0.775 (запястье) до 0.890
+// (кончики) в координатах модели; сюда те же числа переведены в ОТСТУП ОТ
+// КОСТИ.
+//
+// КОСТЬ HAND СТОИТ НА 0.836, А НЕ НА 0.7503. Прежнее число было ошибкой на
+// 8.55 см: перчатка садилась на восемь с половиной сантиметров дальше по руке
+// и болталась за кончиками пальцев. Замер (в консоли на боевой модели):
+//   mixamorigLeftHand  → (0.836, 1.430, 0.000)
+//   mixamorigRightHand → (−0.836, 1.430, −0.001)
+//
+// ОСИ КОСТИ ЗАМЕРЕНЫ, А НЕ УГАДАНЫ (та же проба, направления в мире):
+//   +Y — ВДОЛЬ руки наружу, одинаково у обеих кистей;
+//   +Z — ВНИЗ (в позе T ладонь смотрит вниз, значит это ТОЛЩИНА ладони);
+//   +X — назад у левой и вперёд у правой, то есть ШИРИНА ладони, по которой
+//        расходятся пальцы, и ось, по которой руки зеркальны.
+// Прежний код звал X толщиной, Z шириной и зеркалил перчатку по Z — то есть
+// переворачивал её вверх ногами вместо того, чтобы отразить лево/право.
+//
+// ПАЛЬЦЫ СОГНУТЫ, значит и перчатка обязана гнуться: четвёртое число строки —
+// сдвиг ВНИЗ (по +Z), повторяющий дугу FINGERS из сборщика. Прямая труба
+// поверх согнутых пальцев просто проткнула бы их.
+// [вдоль кости (м), полуширина (м), полутолщина (м), сдвиг вниз (м)]
+const HAND_BONE = 0.836;
 const PROFILE = [
-  [0.775 - HAND_BONE - 0.045, 0.042, 0.036],  // раструб манжеты, заходит на предплечье
-  [0.775 - HAND_BONE - 0.012, 0.047, 0.040],  // край манжеты — самое широкое место
-  [0.775 - HAND_BONE + 0.004, 0.043, 0.037],  // запястье под манжетой
-  [0.808 - HAND_BONE, 0.058, 0.043],          // ладонь: перчатка ЗАМЕТНО толще кисти
-  [0.843 - HAND_BONE, 0.058, 0.042],
-  [0.869 - HAND_BONE, 0.051, 0.036],
-  [0.890 - HAND_BONE, 0.034, 0.024],          // кончики пальцев, чуть длиннее кисти
+  [-0.106, 0.034, 0.028, 0.000],   // раструб манжеты, заходит на предплечье
+  [-0.075, 0.038, 0.031, 0.000],   // край манжеты — самое широкое место
+  [-0.061, 0.034, 0.026, 0.000],   // запястье под манжетой
+  [-0.043, 0.041, 0.025, 0.000],   // ладонь: перчатка ЗАМЕТНО толще кисти
+  [-0.021, 0.047, 0.023, 0.000],
+  [0.002, 0.048, 0.021, 0.000],    // костяшки
+  [0.022, 0.047, 0.020, 0.004],    // пальцы пошли в кулак
+  [0.041, 0.044, 0.018, 0.015],
+  [0.055, 0.036, 0.014, 0.030],    // кончики пальцев
 ];
-const SEGMENTS = 8;
+// Гранёность перчатки мерилась так же, как у тела: при восьми сегментах
+// двугранный угол 45°, ровно то число, которое проект уже признал видимым.
+// Плюс стрела прогиба хорды съедала зазор — кисть выходила НАРУЖУ перчатки
+// на 2 мм у основания ладони.
+const SEGMENTS = 16;
 
-// Большой палец перчатки — короткий прилив, как у самой кисти
+// Большой палец перчатки: идёт ВПЕРЁД и вниз от ребра ладони, как у самой
+// кисти. Направление «вперёд» — это +X кости ПРАВОЙ руки; левая получает
+// зеркало по X (см. attachGloves).
 const THUMB = {
-  from: 0.789 - HAND_BONE, to: 0.828 - HAND_BONE,
-  side: -0.052, out: -0.004, r0: 0.024, r1: 0.017, n: 6,
+  from: -0.054, to: -0.006,
+  outFrom: 0.026, outTo: 0.064,     // вынос вперёд по X
+  dropFrom: 0.000, dropTo: 0.014,   // вниз по Z
+  r0: 0.022, r1: 0.015, n: 8,
 };
 
 export const GLOVES = {
@@ -98,20 +126,20 @@ function gloveGeometry() {
   const idx = [];
   const rings = [];
 
-  const ring = (along, rx, rz, uy) => {
+  const ring = (along, rx, rz, uy, drop) => {
     const start = pos.length / 3;
     for (let i = 0; i < SEGMENTS; i += 1) {
       const a = (Math.PI * 2 * i) / SEGMENTS;
-      pos.push(Math.cos(a) * rx, along, Math.sin(a) * rz);
+      pos.push(Math.cos(a) * rx, along, Math.sin(a) * rz + drop);
       uvs.push(i / SEGMENTS, uy);
     }
     return start;
   };
 
   for (let i = 0; i < PROFILE.length; i += 1) {
-    const [along, rx, rz] = PROFILE[i];
+    const [along, rx, rz, drop] = PROFILE[i];
     // u/v ложатся так, что нижние два кольца — манжета: по ним и красим
-    rings.push(ring(along, rx, rz, i / (PROFILE.length - 1)));
+    rings.push(ring(along, rx, rz, i / (PROFILE.length - 1), drop));
   }
   for (let i = 0; i < rings.length - 1; i += 1) {
     const a = rings[i]; const b = rings[i + 1];
@@ -124,9 +152,9 @@ function gloveGeometry() {
   // Крышки: кончик пальцев и торец манжеты. Вершину купола ставим ВЫШЕ
   // последнего кольца — «купол» на одной высоте вырождается в плоский диск
   // (грабля из src/hair.js), и любая ошибка ориентации оставляет дырку.
-  const capAt = (ringStart, along, flip) => {
+  const capAt = (ringStart, along, flip, drop = 0) => {
     const c = pos.length / 3;
-    pos.push(0, along, 0);
+    pos.push(0, along, drop);
     uvs.push(0.5, flip ? 0 : 1);
     for (let k = 0; k < SEGMENTS; k += 1) {
       const k1 = (k + 1) % SEGMENTS;
@@ -134,29 +162,33 @@ function gloveGeometry() {
       else idx.push(c, ringStart + k, ringStart + k1);
     }
   };
-  capAt(rings[rings.length - 1], PROFILE[PROFILE.length - 1][0] + 0.014, false);
+  const last = PROFILE[PROFILE.length - 1];
+  capAt(rings[rings.length - 1], last[0] + 0.012, false, last[3] + 0.008);
   capAt(rings[0], PROFILE[0][0] - 0.010, true);
 
   // Большой палец
   const T = THUMB;
-  const thumbRing = (along, r, drop) => {
+  const thumbRing = (t, r) => {
+    const along = T.from + (T.to - T.from) * t;
+    const out = T.outFrom + (T.outTo - T.outFrom) * t;
+    const drop = T.dropFrom + (T.dropTo - T.dropFrom) * t;
     const start = pos.length / 3;
     for (let i = 0; i < T.n; i += 1) {
       const a = (Math.PI * 2 * i) / T.n;
-      pos.push(Math.cos(a) * r + T.out, along, Math.sin(a) * r + T.side + drop);
+      pos.push(Math.cos(a) * r + out, along, Math.sin(a) * r + drop);
       uvs.push(i / T.n, 0.6);
     }
     return start;
   };
-  const t0 = thumbRing(T.from, T.r0, 0);
-  const t1 = thumbRing(T.to, T.r1, -0.010);
+  const t0 = thumbRing(0, T.r0);
+  const t1 = thumbRing(1, T.r1);
   for (let k = 0; k < T.n; k += 1) {
     const k1 = (k + 1) % T.n;
     idx.push(t0 + k, t0 + k1, t1 + k1);
     idx.push(t0 + k, t1 + k1, t1 + k);
   }
   const tc = pos.length / 3;
-  pos.push(T.out, T.to + 0.010, T.side - 0.010);
+  pos.push(T.outTo + 0.006, T.to + 0.008, T.dropTo + 0.004);
   uvs.push(0.5, 0.6);
   for (let k = 0; k < T.n; k += 1) idx.push(tc, t1 + k, t1 + ((k + 1) % T.n));
 
@@ -238,9 +270,12 @@ export function attachGloves(model, look) {
     const sz = Math.hypot(e[8], e[9], e[10]) || 1;
     const mesh = new THREE.Mesh(geo, mat);
     mesh.scale.set(1 / sx, 1 / sy, 1 / sz);
-    // Левая и правая — зеркальные: большой палец обязан смотреть внутрь, к
-    // корпусу, а не наружу. Зеркалим по оси ШИРИНЫ ладони (Z кости).
-    if (side === 'Left') mesh.scale.z *= -1;
+    // Левая и правая — зеркальные: большой палец обязан смотреть ВПЕРЁД у
+    // обеих. Зеркалим по X кости — это и есть ось, по которой руки зеркальны
+    // (замер в шапке файла). Прежний код зеркалил по Z, то есть переворачивал
+    // перчатку вверх ногами. Порядок обхода three.js правит сам: при
+    // отрицательном определителе матрицы он меняет лицевую сторону.
+    if (side === 'Left') mesh.scale.x *= -1;
     mesh.frustumCulled = false;   // скелет уводит вершины мимо исходной рамки
     bone.add(mesh);
     out.push(mesh);

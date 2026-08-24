@@ -11,7 +11,14 @@ PORT = int(os.environ.get('PORT', 8123))
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
-        self.send_header('Cache-Control', 'no-store, must-revalidate')
+        # no-store МАЛО. Встроенный браузер превью его игнорирует и продолжает
+        # отдавать ES-модули и .glb из своего кэша: правку видно только после
+        # закрытия вкладки. Добавляем no-cache и max-age=0 — с ними ревалидация
+        # обязательна, а слабый ETag от SimpleHTTPRequestHandler всё равно не
+        # выдаётся, значит каждый запрос идёт на сервер.
+        self.send_header('Cache-Control',
+                         'no-store, no-cache, max-age=0, must-revalidate')
+        self.send_header('Pragma', 'no-cache')
         self.send_header('Expires', '0')
         super().end_headers()
 

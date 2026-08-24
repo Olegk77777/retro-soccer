@@ -18,7 +18,7 @@
       "height": 186,
       "build": 1,
       "skin": "#b98a63",
-      "hair": "short",
+      "hair": "thin",
       "hairColor": "#2a1c14"
     },
     {
@@ -42,7 +42,7 @@
       "height": 183,
       "build": 1.04,
       "skin": "#5e4130",
-      "hair": "short",
+      "hair": "afro",
       "hairColor": "#160f0c",
       "role": "cover",
       "vision": 0.65,
@@ -54,7 +54,7 @@
       "height": 183,
       "build": 1.06,
       "skin": "#57402f",
-      "hair": "short",
+      "hair": "afro",
       "hairColor": "#160f0c",
       "role": "stopper",
       "composure": 0.35

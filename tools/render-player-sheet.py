@@ -20,6 +20,10 @@ import mathutils
 argv = sys.argv[sys.argv.index('--') + 1:]
 GLB, OUTDIR = argv[0], argv[1]
 PREFIX = argv[2] if len(argv) > 2 else 'p'
+# Четвёртым аргументом можно дать атлас формы (textures/kits/*.png). Без него
+# лист выходит «гипсовым» и годится только для силуэта: швы, канты, эмблемы и
+# запечённое затенение живут в текстуре, и судить о них по серой фигуре нельзя.
+KIT = argv[3] if len(argv) > 3 else None
 os.makedirs(OUTDIR, exist_ok=True)
 
 # (имя клипа, доля длительности) — где встать в клипе
@@ -60,12 +64,38 @@ for m in bpy.data.materials:
     if m.name in PREVIEW:
         m.diffuse_color = PREVIEW[m.name]
 
+# Атлас формы на материал kit. Workbench в режиме TEXTURE берёт картинку из
+# первой ноды Image Texture, подключённой к Base Color; у материалов без неё
+# (skin, head) остаётся diffuse_color, то есть тон кожи.
+if KIT:
+    img = bpy.data.images.load(KIT)
+    img.colorspace_settings.name = 'sRGB'
+    kit_mat = next((m for m in bpy.data.materials if m.name.split('.')[0] == 'kit'), None)
+    if kit_mat is None:
+        print('НЕТ МАТЕРИАЛА kit — атлас не наложен')
+    else:
+        nt = kit_mat.node_tree
+        # ВАЖНО: у материала kit УЖЕ есть нода с зашитой в glb картинкой
+        # `default` (64×64, красно-белая заглушка). Workbench в режиме TEXTURE
+        # берёт первую попавшуюся, и новая нода рядом ничего не меняет — лист
+        # выходил в чужих цветах. Подменяем картинку в СУЩЕСТВУЮЩЕЙ ноде.
+        tex = next((n for n in nt.nodes if n.type == 'TEX_IMAGE'), None)
+        if tex is None:
+            tex = nt.nodes.new('ShaderNodeTexImage')
+            out = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+            if out is not None:
+                nt.links.new(tex.outputs['Color'], out.inputs['Base Color'])
+        tex.image = img
+        tex.interpolation = 'Closest'      # как в игре: magFilter = Nearest
+        nt.nodes.active = tex
+        print('АТЛАС:', KIT, img.size[:])
+
 scene.render.engine = 'BLENDER_WORKBENCH'
 scene.render.film_transparent = False
 scene.view_settings.view_transform = 'Standard'
 sh = scene.display.shading
 sh.light = 'STUDIO'
-sh.color_type = 'MATERIAL'
+sh.color_type = 'TEXTURE' if KIT else 'MATERIAL'
 sh.show_cavity = True
 sh.show_object_outline = False
 
@@ -112,7 +142,8 @@ shoot('rest-head', (0.24, -0.50, 1.76), (0, -0.02, 1.70), res=(620, 620), lens=4
 shoot('rest-face', (0.0, -0.58, 1.70), (0, 0, 1.70), res=(620, 620), lens=45)
 shoot('rest-nape', (0.0, 0.58, 1.72), (0, 0, 1.70), res=(620, 620), lens=45)
 shoot('rest-crown', (0.0, -0.22, 2.28), (0, 0, 1.72), res=(620, 620), lens=45)
-shoot('rest-hand', (0.90, -0.30, 1.56), (0.90, -0.01, 1.45), res=(620, 620), lens=80)
+shoot('rest-hand', (0.93, -0.33, 1.63), (0.840, -0.012, 1.434), res=(620, 620), lens=52)
+shoot('rest-hand-side', (1.16, -0.16, 1.50), (0.840, -0.012, 1.434), res=(620, 620), lens=52)
 shoot('rest-boot', (0.52, -0.34, 0.22), (0.12, -0.10, 0.045), res=(720, 500), lens=52)
 shoot('rest-boot-side', (0.62, -0.10, 0.10), (0.12, -0.10, 0.045), res=(720, 500), lens=52)
 
