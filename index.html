@@ -233,6 +233,49 @@
       pointer-events: none; z-index: 10;
     }
     #nameplate.show { display: flex; }
+
+    /* Плашка статистики на финальном свистке — телеграфика УТ-1: тот же
+       скошенный блок и золотой акцент, что у заставки матча */
+    #stats-card {
+      position: fixed; left: 50%; bottom: 18%;
+      transform: translateX(-50%) translateY(18px);
+      font-family: var(--tv-font); text-align: center;
+      opacity: 0; pointer-events: none; z-index: 11;
+      transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+    }
+    #stats-card.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #stats-title {
+      display: block; transform: skewX(var(--tv-skew));
+      background: var(--tv-slab); color: #fff;
+      font-size: clamp(15px, 2.4vw, 26px); font-weight: 700;
+      letter-spacing: 4px; padding: 4px 26px; margin-bottom: 6px;
+    }
+    #stats-body {
+      display: block; transform: skewX(var(--tv-skew));
+      background: var(--tv-slab); color: #fff;
+      font-size: clamp(11px, 1.7vw, 18px); font-weight: 500;
+      letter-spacing: 2px; padding: 8px 22px;
+    }
+    #stats-body .st-row {
+      display: grid; grid-template-columns: 3.5em 1fr 3.5em;
+      gap: 10px; padding: 2px 0; align-items: baseline;
+    }
+    #stats-body .st-label { color: var(--tv-gold); font-weight: 600; }
+    #stats-body .st-a { text-align: right; }
+    #stats-body .st-b { text-align: left; }
+
+    /* Радар — служебная графика, как полоска силы: БЕЗ скоса (skew исказил
+       бы геометрию поля) и без плашки телеграфики. Внизу по центру, как в
+       PES; на таче стик слева и кнопки справа его не задевают. */
+    #radar {
+      position: fixed; left: 50%; bottom: 10px;
+      transform: translateX(-50%);
+      width: clamp(150px, 23%, 290px);
+      aspect-ratio: 105 / 68;
+      display: none;
+      pointer-events: none; z-index: 9;
+    }
+    #radar.show { display: block; }
     #np-mark { width: 7px; align-self: stretch; background: #888; }
     #np-num {
       display: flex; align-items: center; padding: 2px 10px 1px;
@@ -635,6 +678,8 @@
     <div id="mc-venue"></div>
   </div>
   <div id="nameplate"><span id="np-mark"></span><span id="np-num"></span><span id="np-name"></span></div>
+  <canvas id="radar"></canvas>
+  <div id="stats-card"><span id="stats-title"></span><div id="stats-body"></div></div>
 
   <div id="settings">
     <button id="settings-close" aria-label="Закрыть">✕</button>
@@ -671,6 +716,14 @@
       <span id="set-tempo-val"></span>
     </div>
     <div class="row" style="color:rgba(255,255,255,0.5)">Ход всего матча целиком — как <span class="key">Game Speed</span> в PES. Ниже 100% игра идёт размереннее: эпизод разворачивается дольше, у тебя больше времени поднять голову и выбрать пас, движения читаются мягче. Меняется только темп, не баланс: соотношения «успею — не успею» те же, и счёт остаётся прежним. Трибуны, дым и сам телевизор идут своим темпом всегда.</div>
+    <div class="row">
+      <label for="set-radar">Радар:</label>
+      <select id="set-radar" aria-label="Радар">
+        <option value="1">ВКЛ</option>
+        <option value="0">ВЫКЛ</option>
+      </select>
+    </div>
+    <div class="row" style="color:rgba(255,255,255,0.5)">Мини-карта внизу кадра, как в PES: видно открывания и забегания за пределами телекадра — пас на ход перестаёт играться вслепую.</div>
     <div class="row">
       Помощь в ударах:
       <input id="set-assist" type="range" min="10" max="30" step="5" style="vertical-align:middle;width:180px">

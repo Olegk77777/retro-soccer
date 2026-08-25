@@ -18,6 +18,7 @@
 
 import { CONFIG } from '../config.js';
 import { arrive, seek, interposePoint, predictGoalPlane, flightPath } from './steering.js';
+import { ballKick, gloveCatch } from '../sfx.js';
 
 // Нормальное распределение (Бокс–Мюллер): ошибка чтения удара должна быть
 // колоколом, а не равномерным шумом — иначе кипер «одинаково часто» ошибается
@@ -165,6 +166,7 @@ function resolveContact(p, ball, match, gk, ctx) {
     const dl = Math.hypot(dx, dz) || 1;
     const pw = K.punchPower * (0.75 + 0.35 * handling);
     ball.vel.set((dx / dl) * pw, K.punchLift, (dz / dl) * pw);
+    ballKick(0.55); // кулак — глухой удар, мимо ball.strike он не проходит
     ball.spin = 0;
     ball.afterTouch = 0;
     p.kickCooldown = Math.max(p.kickCooldown, K.catchCooldown);
@@ -301,6 +303,7 @@ function resolveContact(p, ball, match, gk, ctx) {
   // Удачно отбил — встаёт быстрее: лежать 0.8 с после чистого отбоя значит
   // подарить добивание (константа recoverHold существовала, но не читалась)
   if (good && p.downT > 0) p.downT = Math.min(p.downT, K.recoverHold);
+  gloveCatch(); // отбой ладонями — тот же шлепок перчаток, что у ловли
   team.bump(good ? 'parry' : 'loose');
   return good ? 'parry' : 'loose';
 }
@@ -336,6 +339,7 @@ function catchBall(p, ball, match) {
   // gk_catch лежал в модели с самого начала и не проигрывался НИ РАЗУ.
   // В броске не трогаем: там уже идёт gk_dive и мяч ловится в падении.
   if (p.diveT <= 0 && p.downT <= 0) p.playOneShot('gk_catch', 1.35, 0.15);
+  gloveCatch(); // шлепок мяча в перчатки — единая точка всех ловлей
   p.ai.holding = true;
   p.ai.holdAge = 0;
   p.ai.act = null;

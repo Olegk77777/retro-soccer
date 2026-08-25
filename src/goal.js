@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { addRim } from './rimlight.js';
+import { ballPost, ballNet, crowdGasp } from './sfx.js';
 
 const AXIS = [
   new THREE.Vector3(1, 0, 0),
@@ -820,6 +821,7 @@ export class GoalSystem {
       if (!contact.excited.has(plane.panel)) {
         contact.excited.add(plane.panel);
         plane.panel.excite(planePoint, vn);
+        ballNet(Math.abs(vn)); // соседняя панель словила мяч — свой шорох
       }
       const extra = Math.max(0, pen - N.physicalMaxStretch);
       const accel = -N.ballSpring * pen - N.hardStopSpring * extra - N.ballDamping * vn;
@@ -860,6 +862,7 @@ export class GoalSystem {
         const outwardImpact = ball.vel.dot(hit.outward);
         const impactPoint = p.clone().addScaledVector(hit.normal, -CONFIG.ball.radius);
         hit.panel.excite(impactPoint, outwardImpact);
+        ballNet(Math.abs(outwardImpact)); // шорох капрона (порог и кулдаун внутри)
         ball.netContact = {
           panel: hit.panel,
           plane: hit.plane,
@@ -891,6 +894,12 @@ export class GoalSystem {
         const tangentVelocity = ball.vel.clone().sub(normalVelocity).multiplyScalar(tangent);
         ball.vel.copy(tangentVelocity).addScaledVector(hit.normal, -vn * bounce);
         ball.spin *= 0.78;
+        // Штанга — событие эфира: металлический звон плюс «ах» трибуны.
+        // Порог по нормальной скорости отсеивает мяч, прикатившийся в стойку.
+        if (-vn > 5) {
+          ballPost(Math.min(1, -vn / 25));
+          crowdGasp(0.9);
+        }
       }
 
       // Отделяем сферу от поверхности и съедаем крошечный кусок времени,

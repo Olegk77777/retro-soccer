@@ -13,6 +13,7 @@ import { clothTime } from './cloth.js';
 import { updateRim } from './rimlight.js';
 import { updateCrowd } from './sfx.js';
 import { setCrowdVolume } from './crowd.js';
+import { Radar } from './radar.js';
 import { forceAudio, denyAudio } from './audioctx.js';
 import {
   LEVELS, DEFAULT_LEVEL, applyDifficulty, askedLevel, currentLevel,
@@ -180,6 +181,24 @@ function applyPitchPattern(value, save = false) {
 applyPitchPattern(localStorage.getItem('f98.pitchPattern'));
 pitchPatternSelect.addEventListener('change', () => {
   applyPitchPattern(pitchPatternSelect.value, true);
+});
+
+// --- Радар: мини-карта внизу кадра (src/radar.js) ---
+// Ключ читается через !== null, а не Number(getItem()): у отсутствующего
+// ключа getItem даёт null, и наивное чтение выключало бы радар на чистом
+// браузере — та самая грабля ползунка зала.
+const radar = new Radar(document.getElementById('radar'));
+const radarSelect = document.getElementById('set-radar');
+{
+  const saved = localStorage.getItem('f98.radar');
+  const on = saved !== null ? saved === '1' : true; // по умолчанию ВКЛ
+  radar.setEnabled(on);
+  radarSelect.value = on ? '1' : '0';
+}
+radarSelect.addEventListener('change', () => {
+  const on = radarSelect.value === '1';
+  radar.setEnabled(on);
+  remember('f98.radar', on ? '1' : '0');
 });
 
 // --- Ручки картинки: множители ПОВЕРХ пресета ---
@@ -713,6 +732,7 @@ function frame() {
   // отношения не имеет — это та же трибуна, что и волна с дымом
   updateCrowd(dt);
   if (event === 'goal' && match) match.onGoal();
+  radar.draw(match, dt); // мини-карта: 23 точки на 2D-canvas, цена — ноль
 
   // Шкала замаха видна, пока держится любая кнопка действия.
   // Больше 100% — красная зона: передержка, исполнение уйдёт сильнее задуманного.
@@ -815,6 +835,6 @@ function frame() {
 
 // Отладка: ?nocrt в адресе — рендер без CRT-прохода
 const NO_CRT = location.search.includes('nocrt');
-window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK };
+window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK, radar };
 
 frame();

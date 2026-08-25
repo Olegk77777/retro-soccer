@@ -126,6 +126,25 @@ export class Team {
     this.phaseLock = 0;       // сек до разрешённой смены (обязательство)
     this.counterT = 0;        // окно контратаки
     this._justWon = false;    // мяч отобран в этом кадре (ставит updateSequence)
+    this.urgency = 0;         // острота концовки −1…+1 (gameUrgency, такт тренера)
+  }
+
+  // ДРАМАТУРГИЯ МАТЧА (25.08.2026): счёт и часы наконец читаются тренером.
+  // +1 — проигрываем и время кончается (лезем вперёд), −1 — ведём в концовке
+  // (садимся и бережём мяч), 0 — обычный матч. Острота нарастает ПЛАВНО от
+  // lateFrom к rampTo — гистерезис не нужен, счёт не дрожит покадрово.
+  gameUrgency() {
+    const G = CONFIG.ai.gameState;
+    if (!G || !G.enabled || !this.match) return 0;
+    const m = this.match;
+    const frac = m.clock / (CONFIG.match.gameMinutes * 60);
+    if (frac < G.lateFrom) return 0;
+    const idx = m.teams.indexOf(this);
+    if (idx < 0) return 0; // пустышка автосимуляции в матче не играет
+    const diff = m.score[idx] - m.score[1 - idx];
+    if (diff === 0) return 0;
+    const ramp = Math.min(1, (frac - G.lateFrom) / (G.rampTo - G.lateFrom));
+    return Math.max(-1, Math.min(1, -diff)) * ramp;
   }
 
   // Счётчик статистики матча: команда сама не знает своего индекса,
@@ -309,6 +328,10 @@ export class Team {
     // Владение — по последнему касанию (считает Match)
     this.attacking = this.match.possession === this;
 
+    // Острота концовки: считается раз в такт тренера, читается множителями
+    // в линии обороны, смелости паса и бюджете рывков
+    this.urgency = this.gameUrgency();
+
     // Фаза решается ДО назначений: споты, рывки, оверлап и врывания обязаны
     // читать уже новую фазу в этом же такте, иначе они отстают на четверть
     // секунды и на переходе «продвижение → завершение» команда полтакта
@@ -341,7 +364,10 @@ export class Team {
       // inSpaceBias (0.61…0.86) округляется в то же самое целое — то есть
       // рычаг был бы мёртвым полем. Ось «в пространство против в ноги» живёт
       // там, где шкала непрерывна: в оценке кандидатов паса (choosePass)
-      const maxInSpace = Math.min(OB.maxInSpace, cfg.maxInSpace);
+      // Горящий в концовке получает лишний рывок в свободную зону — вторая
+      // волна атаки, которую и ждёшь от команды, спасающей матч
+      const runBoost = this.urgency > 0.6 ? CONFIG.ai.gameState.runBoost : 0;
+      const maxInSpace = Math.min(OB.maxInSpace, cfg.maxInSpace) + runBoost;
       // Пора ли кому-то рвануть за спину защите
       if (!this.runner && this._runCheckTimer <= 0 && budget.inSpace < maxInSpace) {
         this._runCheckTimer = CONFIG.ai.attack.runs.checkSec;
@@ -1285,6 +1311,12 @@ export class Team {
     // было сверять с ресёрчем напрямую; сюда приходит множителем к mentality.
     // Уровень сложности при этом остаётся единственным писателем самого поля
     let depth = D.lineMinDepth + D.lineRange * adv * D.mentality * this.style.lineK;
+    // Концовка при неравном счёте: горящий поднимает линию, ведущий садится.
+    // urgency = 0 в обычном матче — тождество, ничего не меняется
+    const G = CONFIG.ai.gameState;
+    if (this.urgency) {
+      depth += this.urgency > 0 ? this.urgency * G.lineUp : this.urgency * G.lineDown;
+    }
     // Линия держится глубже мяча (goal-side) минимум на зазор
     depth = Math.min(depth, ballDepth - D.lineBallGap);
     depth = Math.max(D.lineMinDepth, Math.min(F.length / 2 + 8, depth));
@@ -1619,6 +1651,12 @@ export class Team {
     }
     const underPressure = nearestOpp < AI.passPressure;
     const cfg = this.phaseCfg();   // коэффициенты фазы владения
+    // Концовка: горящий пасует смелее (степень safety ниже), ведущий бережёт
+    // мяч (выше). При urgency 0 множитель ровно 1 — тождество
+    const GS = AI.gameState;
+    const urgK = this.urgency > 0
+      ? 1 + (GS.riskK - 1) * this.urgency
+      : 1 + (GS.holdK - 1) * -this.urgency;
     // ЛИЧНОСТЬ ПАСУЮЩЕГО и СТИЛЬ КОМАНДЫ — третий и четвёртый слои поверх
     // уровня сложности (он пишет CONFIG) и фазы владения (она множит). При
     // нейтральной роли и нейтральном стиле все четыре величины равны 1.0,
@@ -1835,7 +1873,7 @@ export class Team {
         // при розыгрыше от своих ворот потеря стоит гола, на контратаке —
         // наоборот, риск и есть смысл момента. Уровень сложности при этом
         // остаётся единственным писателем самого PM.safety
-        let score = Math.pow(p, PM.safety * cfg.safetyK * style.patience * mods.riskK)
+        let score = Math.pow(p, PM.safety * cfg.safetyK * style.patience * mods.riskK * urgK)
           * q * v * f;
         // ИНЕРЦИЯ АДРЕСАТА (31.07.2026). Softmax честно отдаёт лучшему варианту
         // около двух третей случаев — но два-три близких по счёту адресата на

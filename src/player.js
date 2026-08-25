@@ -16,7 +16,7 @@ import { kitTextureWithNumber } from './kitnum.js';
 import { bakeClothMask, makeClothMaterial, updateCloth } from './cloth.js';
 import { addRim } from './rimlight.js';
 import { predictLanding, pursuitBall, loftPower, passPower } from './ai/steering.js';
-import { crowdJeer } from './sfx.js';
+import { crowdJeer, ballKick } from './sfx.js';
 
 // Один .glb на всех: грузится единожды, каждый игрок получает клон со скелетом.
 // Исходные материалы НЕ трогаем — каждый клон собирает свои (цвет команды).
@@ -4245,6 +4245,7 @@ export class Player {
 
     // Ласточка и обычный удар — применяем сразу; клип с кадра контакта
     ball.vel.copy(launch);
+    ballKick(launch.length() / CONFIG.audio.field.kickRef); // мимо ball.strike
     ball.spin = curl; // щечка подкручена внутрь ноги, подъём/носок — чистые
     ball.afterTouch = B.afterTouchTime; // докрутка направлением доступна и тут
     // Клип по типу удара. У головы и удара с лёта клип задан в стиле ЖЁСТКО
@@ -4855,6 +4856,7 @@ export class Player {
       ball.vel.copy(r.vel);
       ball.spin = r.spin;
     }
+    ballKick(ball.vel.length() / CONFIG.audio.field.kickRef); // замыкание — тоже удар
     ball.afterTouch = CONFIG.ball.afterTouchTime;
     // Проводка идёт своим резким темпом: замах мог тянуться под медленный мяч,
     // но НОГА ПОСЛЕ УДАРА всегда допрямляется быстро — иначе конец клипа
@@ -5718,6 +5720,8 @@ export class Player {
     const bp = ball.mesh.position;
     const c = contact || this.bodyContactPoint(bp);
     const part = T.parts[c.part] || T.parts.chest;
+    // Приём — тоже касание, но вдвое тише удара той же скорости мяча
+    ballKick(ball.vel.length() * 0.5 / CONFIG.audio.field.kickRef);
 
     // Мяч встаёт на точку касания (сдвиг ограничен — телепорта не видно)
     const dx = c.x - bp.x;

@@ -6,6 +6,7 @@ import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
 import { predictLanding } from './ai/steering.js';
 import { createBlobAlphaMap } from './atmosphere.js';
+import { ballKick, ballBounce, ballBoard } from './sfx.js';
 
 function createBallTexture() {
   const c = document.createElement('canvas');
@@ -147,6 +148,9 @@ export class Ball {
     // на дефлект мгновенно — то есть был бы непробиваем.
     this.seq = (this.seq || 0) + 1;
     this.strikeAge = 0; // сек с момента удара — «внезапность» для вратаря
+    // Звук касания: strike — единственная точка почти всех ударов и пасов,
+    // громкость от силы (kickRef), микро-тычки ведения отсеивает kickMin
+    ballKick(Math.hypot(this.vel.x, this.vel.z, lift) / CONFIG.audio.field.kickRef);
   }
 
   update(dt) {
@@ -195,8 +199,10 @@ export class Ball {
     // Отскок от газона
     if (p.y < B.radius) {
       p.y = B.radius;
-      if (Math.abs(this.vel.y) > 1.2) this.vel.y = -this.vel.y * B.bounce;
-      else this.vel.y = 0;
+      if (Math.abs(this.vel.y) > 1.2) {
+        ballBounce(this.vel.y); // глухой шлепок о газон (порог и кулдаун внутри)
+        this.vel.y = -this.vel.y * B.bounce;
+      } else this.vel.y = 0;
     }
 
     // Полная остановка на малой скорости
@@ -208,8 +214,8 @@ export class Ball {
     const BD = CONFIG.boards;
     const maxX = F.length / 2 + BD.marginX - B.radius;
     const maxZ = F.width / 2 + BD.marginZ - B.radius;
-    if (Math.abs(p.x) > maxX) { p.x = Math.sign(p.x) * maxX; this.vel.x *= -BD.bounce; }
-    if (Math.abs(p.z) > maxZ) { p.z = Math.sign(p.z) * maxZ; this.vel.z *= -BD.bounce; }
+    if (Math.abs(p.x) > maxX) { p.x = Math.sign(p.x) * maxX; ballBoard(this.vel.x); this.vel.x *= -BD.bounce; }
+    if (Math.abs(p.z) > maxZ) { p.z = Math.sign(p.z) * maxZ; ballBoard(this.vel.z); this.vel.z *= -BD.bounce; }
 
     // Тень следует за мячом и тает с высотой полёта
     this.shadow.position.x = p.x;

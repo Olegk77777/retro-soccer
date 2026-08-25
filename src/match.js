@@ -120,7 +120,9 @@ export class Match {
     this.touchLog = [];       // журнал касаний: по нему ищем автора гола
     this.restart = null;      // активный стандарт: аут / угловой / удар от ворот
     this.score = [0, 0];
-    this.clock = 0;           // игровые секунды (0..90×60)
+    this.clock = 0;           // игровые секунды (0..90×60 плюс добавка)
+    this.stoppage = 0;        // копилка добавленного времени (игровые секунды)
+    this._possFrames = [0, 0]; // кадры владения — для плашки статистики
     // Статистика матча (Фаза 3: «баланс проверяем автосимуляцией, не на глаз»).
     // Индекс — номер команды в this.teams. Считать дёшево, а без чисел любой
     // разговор о балансе превращается в «мне показалось»
@@ -206,6 +208,8 @@ export class Match {
       score: document.getElementById('sb-score'),
       time: document.getElementById('sb-time'),
       flash: document.getElementById('goal-flash'),
+      statsCard: document.getElementById('stats-card'),
+      statsBody: document.getElementById('stats-body'),
       hint: document.getElementById('hint'),
       // Титры трансляции: заставка «кто с кем» и плашка автора гола
       card: document.getElementById('goal-card'),
@@ -662,6 +666,7 @@ export class Match {
         if (!this.startReplay()) {
           this.goals.reset();
           this.kickoff(this.kickoffTeam);
+          playWhistle(CONFIG.audio.field.whistleKickoff); // возобновление с центра
         }
       }
       this.updateHUD();
@@ -687,7 +692,12 @@ export class Match {
     // На стандартах время идёт — как в настоящей трансляции
     if (this.state === 'kickoff' || this.state === 'play' || this.state === 'restart') {
       this.clock += dt * (M.gameMinutes / M.realMinutes);
-      if (this.clock >= M.gameMinutes * 60) this.fullTime();
+      // Свисток ждёт ДОБАВЛЕННОЕ время: копилка событий, зажатая 1–4 минутами
+      if (this.clock >= M.gameMinutes * 60 + this.extraSec()) this.fullTime();
+      // Владение для плашки статистики — по кадрам живой игры, как в sim.js
+      if (this.possession) {
+        this._possFrames[this.teams.indexOf(this.possession)]++;
+      }
     }
 
     // Пауза после гола: мяч и волна сетки живут в кадре, дальше —
@@ -702,7 +712,12 @@ export class Match {
     if (this.state === 'fulltime' && this.stateTimer > M.fulltimePause) {
       this.score = [0, 0];
       this.clock = 0;
+      this.stoppage = 0;
+      this._possFrames = [0, 0];
+      this._markStats(); // stats копятся сквозь матчи (их читает sim.js) —
+                         // плашка следующего матча покажет разность от метки
       this.hud.flash.classList.remove('show');
+      if (this.hud.statsCard) this.hud.statsCard.classList.remove('show');
       this.flashTimer = 0;
       this.goals.reset();
       this.kickoff(1 - this.kickoffTeam);
@@ -1288,6 +1303,8 @@ export class Match {
   beginRestart(type, team, x, z) {
     this.state = 'restart';
     this.stateTimer = 0;
+    this.stoppage += CONFIG.match.stoppage.restart; // пауза стандарта — в добавку
+    playWhistle(CONFIG.audio.field.whistleRestart); // мяч мёртв — короткий свисток
     const taker = type === 'goalkick'
       ? team.keeper
       : this.nearestToPoint(team.fieldPlayers, x, z);
@@ -1998,6 +2015,8 @@ export class Match {
     this.kickoffTeam = 1 - scorerIdx; // разыгрывает пропустившая команда
     this.state = 'goalpause';
     this.stateTimer = 0;
+    this.stoppage += CONFIG.match.stoppage.goal; // празднование — в добавку
+    playWhistle(CONFIG.audio.field.whistleGoal); // судья фиксирует гол
     // Мяч в сетке — владение снимается, никто не «ведёт» его сквозь ворота
     this.toucher = null;
     for (const p of this._all) p.isToucher = false;
@@ -2063,6 +2082,7 @@ export class Match {
     this.controlledMarker.visible = true;
     this.goals.reset();
     this.kickoff(this.kickoffTeam);
+    playWhistle(CONFIG.audio.field.whistleKickoff); // возобновление с центра
   }
 
   fullTime() {
@@ -2075,6 +2095,48 @@ export class Match {
     this.hud.flash.textContent = `МАТЧ ОКОНЧЕН ${this.score[0]}:${this.score[1]}`;
     this.hud.flash.classList.add('show');
     this.flashTimer = CONFIG.match.fulltimePause;
+    this.showStatsCard();
+  }
+
+  // Снимок статистики на начало матча: stats копятся сквозь рестарты (их
+  // агрегирует автосимуляция), а плашка обязана показывать ЭТОТ матч
+  _markStats() {
+    const keys = ['shot', 'pass', 'passOk', 'save'];
+    this._statsMark = {};
+    for (const k of keys) this._statsMark[k] = [...this.stats[k]];
+  }
+
+  // Плашка статистики на финальном свистке — та самая таблица, которую в
+  // эфире 98-го давали после матча. Числа движок считает с Фазы 3, но до
+  // 25.08.2026 не показывал НИ ОДНОГО
+  showStatsCard() {
+    const card = this.hud.statsCard;
+    const body = this.hud.statsBody;
+    if (!card || !body) return;
+    const mark = this._statsMark || {}; // первого матча метка не нужна: нули
+    const d = (k, i) => this.stats[k][i] - ((mark[k] && mark[k][i]) || 0);
+    const live = this._possFrames[0] + this._possFrames[1];
+    const poss = live > 0
+      ? [Math.round((this._possFrames[0] / live) * 100)]
+      : [50];
+    poss.push(100 - poss[0]);
+    const acc = (i) => {
+      const p = d('pass', i);
+      return p > 0 ? Math.round((d('passOk', i) / p) * 100) : 0;
+    };
+    const rows = [
+      ['УДАРЫ', d('shot', 0), d('shot', 1)],
+      ['ВЛАДЕНИЕ', `${poss[0]}%`, `${poss[1]}%`],
+      ['ТОЧНОСТЬ ПАСА', `${acc(0)}%`, `${acc(1)}%`],
+      ['СЕЙВЫ', d('save', 0), d('save', 1)],
+    ];
+    body.innerHTML = rows.map(([label, a, b]) =>
+      `<div class="st-row"><span class="st-a">${a}</span>` +
+      `<span class="st-label">${label}</span><span class="st-b">${b}</span></div>`).join('');
+    const names = this._teamNames || ['', ''];
+    const title = document.getElementById('stats-title');
+    if (title) title.textContent = `${names[0]} ${this.score[0]}:${this.score[1]} ${names[1]}`;
+    card.classList.add('show');
   }
 
   // Плашка внизу кадра: чей сейчас мяч. Имя и номер приходят из состава
@@ -2111,11 +2173,22 @@ export class Match {
       document.body.dataset.phase = phase;
     }
 
-    const min = Math.min(90, Math.floor(this.clock / 60));
-    const key = `${this.score[0]}:${this.score[1]}|${min}`;
+    // После 90-й табло показывает «90+X'» — добавленное время эпохи уже было
+    const rawMin = Math.floor(this.clock / 60);
+    const min = Math.min(90, rawMin);
+    const extra = rawMin > 90 ? rawMin - 90 : 0;
+    const key = `${this.score[0]}:${this.score[1]}|${min}+${extra}`;
     if (key === this._hudCache) return;
     this._hudCache = key;
     this.hud.score.textContent = `${this.score[0]}:${this.score[1]}`;
-    this.hud.time.textContent = `${min}'`;
+    this.hud.time.textContent = extra > 0 ? `90+${extra}'` : `${min}'`;
+  }
+
+  // Добавленное время: копилка событий, округлённая вверх до целой минуты
+  // и зажатая коридором 1–4 минуты (CONFIG.match.stoppage)
+  extraSec() {
+    const S = CONFIG.match.stoppage;
+    const whole = Math.ceil(this.stoppage / 60) * 60;
+    return Math.max(S.min, Math.min(S.max, whole));
   }
 }
