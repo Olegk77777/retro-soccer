@@ -27,7 +27,7 @@
   select, input, button { background:#22242b; color:#e6e8ee; border:1px solid #383b44;
                           border-radius:4px; padding:4px 7px; font:inherit; }
   label { opacity:.7; }
-  #views { display:grid; grid-template-columns:repeat(6, 1fr); gap:2px; }
+  #views { display:grid; grid-template-columns:repeat(7, 1fr); gap:2px; }
   .cell { position:relative; }
   .cell canvas { display:block; width:100%; }
   .cap { position:absolute; left:6px; top:4px; font-size:11px; opacity:.65;
@@ -49,8 +49,8 @@
 <!-- Текстуры игрока крупно: без них не понять, номер не нарисовался или просто
      не попал в кадр. Атлас формы показан как есть, лицо — увеличенным. -->
 <div id="tex" style="display:flex;gap:12px;padding:10px 12px;align-items:flex-start">
-  <div><div style="opacity:.6;font-size:11px">атлас формы</div><canvas id="texKit" width="256" height="256"
-    style="image-rendering:pixelated;width:256px;border:1px solid #333"></canvas></div>
+  <div><div style="opacity:.6;font-size:11px">атлас формы</div><canvas id="texKit" width="512" height="512"
+    style="image-rendering:pixelated;width:512px;border:1px solid #333"></canvas></div>
   <div><div style="opacity:.6;font-size:11px">лицо</div><canvas id="texFace" width="256" height="128"
     style="image-rendering:pixelated;width:256px;border:1px solid #333"></canvas></div>
 </div>
@@ -86,14 +86,21 @@ window.addEventListener('error', (e) => err(e.error || e.message));
 
 // Четыре плана. dist — метры до цели, h — высота цели, fov — как у ТВ-камеры.
 // «эфир» повторяет игровой масштаб: fov 33 и 61 м от камеры до центра поля.
+// «заставка» — ПАРАДНЫЙ план модели (ресёрч 20, §1): камера облёта мяча стоит
+// в 2.94 м от него на высоте 0.46 м, голова в кадр не влезает, зато бутса
+// занимает 146–217 пикселей. Всё, что нарисовано на бутсе и гетре, судят
+// именно здесь. ?scale=2 удваивает холсты: при 380×560 бутса выходит 91 px,
+// при 760×1120 — 182, то есть как в игре на 1080p.
+const SC = Math.max(1, +(qs.get('scale') || 1));
 const VIEWS = [
   { name: 'лицо',    dist: 0.58, aim: 1.70, fov: 30, w: 380, h: 420, yaw: 0.10 },
   { name: 'затылок', dist: 0.58, aim: 1.70, fov: 30, w: 380, h: 420, yaw: Math.PI + 0.30 },
   { name: 'бюст',    dist: 1.25, aim: 1.42, fov: 34, w: 380, h: 420, yaw: 0.55 },
   { name: 'рост',    dist: 3.60, aim: 0.95, fov: 34, w: 380, h: 560, yaw: 0.55 },
   { name: 'спина',   dist: 2.20, aim: 1.25, fov: 34, w: 380, h: 560, yaw: Math.PI + 0.25 },
+  { name: 'заставка', dist: 2.94, aim: 0.42, fov: 33, w: 380, h: 560, yaw: 0.75, pitch: 0.16 },
   { name: 'эфир',    dist: 61.0, aim: 0.95, fov: 33, w: 380, h: 560, yaw: 0.55 },
-];
+].map((v) => ({ ...v, w: v.w * SC, h: v.h * SC }));
 
 const renderer = new THREE.WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(1);
@@ -220,8 +227,8 @@ async function main() {
     const showTex = () => {
       const kc = document.getElementById('texKit').getContext('2d');
       kc.imageSmoothingEnabled = false;
-      kc.clearRect(0, 0, 256, 256);
-      if (rig.kitTex && rig.kitTex.image) kc.drawImage(rig.kitTex.image, 0, 0, 256, 256);
+      kc.clearRect(0, 0, 512, 512);
+      if (rig.kitTex && rig.kitTex.image) kc.drawImage(rig.kitTex.image, 0, 0, 512, 512);
       const fc = document.getElementById('texFace').getContext('2d');
       fc.imageSmoothingEnabled = false;
       const ft = faceTexture(look || {});
@@ -234,7 +241,7 @@ async function main() {
     // имени материала, а buildMaterials их пересоздаёт.
     const headScale = applyHeadShape(model, look);
     hair = new HairRig(model, look, headScale);
-    window.__dbg = { model, hair, rig, look, headScale };   // для консоли
+    window.__dbg = { model, hair, rig, look, headScale, render: () => renderOnce() };   // для консоли
     mixer = new THREE.AnimationMixer(model);
     setClip();
   };
@@ -269,6 +276,14 @@ async function main() {
 
   function frame() {
     requestAnimationFrame(frame);
+    renderOnce();
+  }
+
+  // Один кадр по требованию. Нужен ПРИЁМНИКУ КАДРОВ: пока страницу дёргает
+  // отладочный JS панели превью, requestAnimationFrame у неё не тикает, и
+  // снятые с холстов картинки показывают состояние ДО загрузки атласа (кит
+  // чёрный). Ручной кадр перед снятием обходит это. Доступен как __dbg.render().
+  function renderOnce() {
     const dt = clock.getDelta();
     if (!mixer || !action) return;
     if (document.getElementById('play').checked) {
@@ -294,7 +309,9 @@ async function main() {
       // Смотрим В ЛИЦО: модель по умолчанию смотрит в +Z, значит камера
       // стоит со стороны +Z и глядит назад.
       const a = v.yaw + spinAng;
-      cam.position.set(Math.sin(a) * v.dist, v.aim + v.dist * 0.06, Math.cos(a) * v.dist);
+      // pitch — доля дистанции, на которую камера поднята над целью (у
+      // «заставки» она смотрит на бутсы чуть сверху, как камера облёта)
+      cam.position.set(Math.sin(a) * v.dist, v.aim + v.dist * (v.pitch ?? 0.06), Math.cos(a) * v.dist);
       cam.lookAt(0, v.aim, 0);
       renderer.setSize(v.w, v.h, false);
       renderer.render(scene, cam);

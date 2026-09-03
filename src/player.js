@@ -41,9 +41,13 @@ function loadPlayerModel() {
 const kitTexCache = new Map();
 function setupKitTexture(tex) {
   tex.flipY = false; // glTF-развёртка хранится без переворота
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
+  // Те же правила фильтрации, что у атласа с номером (src/kitnum.js): сюда
+  // попадают только арбитры и команды без состава, и без мипов их форма
+  // мерцала на каждом шаге ровно так же, как раньше мерцал номер.
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }

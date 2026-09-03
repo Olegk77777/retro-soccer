@@ -77,7 +77,6 @@ const VERT_PARS = /* glsl */`
 const VERT_BODY = /* glsl */`
   if ( aCloth.x > 0.0 ) {
     vec3 wPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
-    vec3 wNrm = normalize( mat3( modelMatrix ) * objectNormal );
 
     float q = length( uClothAir );
     // Насыщение: спринт не должен срывать футболку в флаг
@@ -95,9 +94,31 @@ const VERT_BODY = /* glsl */`
                 + uClothPhase.x + 6.2831853 * aCloth.y;
 
     float w = aCloth.x;
-    vec3 disp = flow * ( ${CLOTH.trail.toFixed(4)} * sat * w );
-    disp += wNrm * ( ${CLOTH.billow.toFixed(4)} * ( sat + ${CLOTH.breeze.toFixed(3)} ) * w * sin( phase ) );
-    disp += side * ( ${CLOTH.sway.toFixed(4)} * sat * w * sin( phase * 0.5 + 1.7 ) );
+    // НАПРАВЛЕНИЕ «НАРУЖУ» — РАДИАЛЬНОЕ ОТ ОСИ ТЕЛА, А НЕ НОРМАЛЬ ВЕРШИНЫ
+    // (03.09.2026). Сетка экспортирована с ПЛОСКИМ затенением: у каждой грани
+    // свои копии вершин со СВОЕЙ нормалью. Смещение вдоль нормали двигало две
+    // копии одной точки в разные стороны (на 24 гранях соседние нормали
+    // расходятся на 15°), и по подолу футболки и шорт шли РАЗРЫВЫ — тёмные
+    // вертикальные штрихи, сквозь которые виден фон. Стенд: ?nocloth снимал
+    // их начисто, значит виновата ткань, а не атлас. Радиус от оси фигуры у
+    // обеих копий один, и полотно остаётся сплошным при любой амплитуде.
+    vec3 wOrigin = ( modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
+    vec3 radial = wPos - wOrigin;
+    radial.y = 0.0;
+    radial = normalize( radial + vec3( 1e-4, 0.0, 0.0 ) );
+    // ТЕЛО НЕ ПУСКАЕТ ТКАНЬ ВНУТРЬ. Три поправки, и все про одно.
+    // (1) Снос по потоку взвешен тем, насколько точка стоит ПО ТЕЧЕНИЮ от
+    //     оси: спина отдувается целиком, бока наполовину, а перед — ноль.
+    //     Раньше весь подол уезжал назад на 7.5 см, и перед футболки уходил
+    //     ВНУТРЬ шорт (зазор там 1 см) — сквозь ткань вылезал пояс.
+    // (2) «Дыхание» наружу ОДНОСТОРОННЕЕ: 0…billow, а не ±billow. Внутрь
+    //     ткань уходить не может — там тело.
+    // (3) Боковое колыхание гасится там, где бок и есть направление наружу.
+    float down = 0.5 + 0.5 * dot( radial, flow );
+    float lateral = 1.0 - abs( dot( radial, side ) );
+    vec3 disp = flow * ( ${CLOTH.trail.toFixed(4)} * sat * w * down );
+    disp += radial * ( ${CLOTH.billow.toFixed(4)} * ( sat + ${CLOTH.breeze.toFixed(3)} ) * w * ( 0.5 + 0.5 * sin( phase ) ) );
+    disp += side * ( ${CLOTH.sway.toFixed(4)} * sat * w * lateral * sin( phase * 0.5 + 1.7 ) );
     disp.y += ${CLOTH.stride.toFixed(4)} * w * sat * sin( 6.2831853 * uClothPhase.y );
 
     transformed += uClothBasis * disp;   // метры мира -> локальные единицы
