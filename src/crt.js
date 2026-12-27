@@ -100,6 +100,7 @@ const FRAG = /* glsl */ `
   uniform float uGrainRes;      // крупность зерна (тоже своя, не от разрешения)
   uniform float uCurvature;     // кривизна кинескопа
   uniform float uOverscan;      // насколько растр выходит за видимую часть стекла
+  uniform float uIris;
   uniform float uExposure;      // экспозиция ПЕРЕД тонмаппингом
   uniform float uGamma;         // гамма кинескопа (sRGB ≈ 2.2, ТВ 90-х чуть выше)
   uniform float uChroma;        // ширина размытия цветности, ТВ-пиксели
@@ -281,7 +282,7 @@ const FRAG = /* glsl */ `
     col += texture2D(tBloom, uv).rgb * uBloom * vec3(1.06, 1.0, 0.92);
 
     // Экспозиция и сведение HDR в диапазон экрана.
-    col = tonemapNeutral(col * uExposure);
+    col = tonemapNeutral(col * uExposure * uIris);
 
     // ================= ДИСПЛЕЙНОЕ ПРОСТРАНСТВО =================
     // С этой строки 0.5 — это настоящий средний серый, и весь грейдинг ниже
@@ -438,6 +439,7 @@ export class CRTPipeline {
         uGrainRes: { value: R.grainRes },
         uCurvature: { value: 0.1 },
         uOverscan: { value: R.overscan },
+        uIris: { value: 1 },
         uExposure: { value: R.exposure },
         uGamma: { value: R.gamma },
         uChroma: { value: 2.6 },
@@ -607,6 +609,7 @@ export class CRTPipeline {
 
     const u = this.material.uniforms;
     u.uTime.value = time;
+    u.uIris.value = scene.userData.light?.exposure ?? 1;
     u.uField.value = this.ping;      // чётность поля меняется каждый кадр
     u.tDiffuse.value = cur.texture;
     u.tPrev.value = prev.texture;

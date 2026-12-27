@@ -13,7 +13,8 @@ import {
 import { Flares } from './flares.js';
 import { Confetti } from './confetti.js';
 import { CornerFlags } from './corners.js';
-import { initRim, addRim } from './rimlight.js';
+import { StadiumLight, pitchLight } from './stadium-light.js';
+import { initRim, addRim, rimRig } from './rimlight.js';
 
 const STADIUM_TEXTURES = Object.freeze({
   pitchBalanced: './textures/stadium/pitch-balanced-98.png',
@@ -295,6 +296,9 @@ function createPitchTexture() {
 
   paint();
   const tex = configureColorTexture(new THREE.CanvasTexture(c));
+  // Сетка 10 см на точку нужна для покоса. Отдельные травинки на повторе
+  // рисует мелкая карта в координатах стадиона.
+  tex.magFilter=THREE.LinearFilter;
   tex.userData.setWear = (value) => {
     wear = Math.max(0, Math.min(1, Number(value) || 0));
     paint();
@@ -562,7 +566,7 @@ function buildFloodlights(scene) {
     new THREE.MeshLambertMaterial({ color: 0x555c66 }),
     CONFIG.atmosphere.rim.gearScale,
   );
-  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff8dd }); // светится сам, без освещения
+  scene.userData.glass=[];
   const lampGeo = new THREE.BoxGeometry(4.5, 3, 0.8);
 
   // Мачты стоят там, где их видят пятна на газоне и веер теней —
@@ -572,6 +576,8 @@ function buildFloodlights(scene) {
     const pole = new THREE.Mesh(poleGeo, poleMat);
     pole.position.set(m.x, (m.y - 0.5) / 2, m.z);
     scene.add(pole);
+    const lampMat = new THREE.MeshBasicMaterial({color:0xfff8dd});
+    scene.userData.glass.push(lampMat);
     const lamp = new THREE.Mesh(lampGeo, lampMat);
     lamp.position.set(m.x, m.y, m.z);
     lamp.lookAt(0, 0, 0);
@@ -723,6 +729,8 @@ export function buildStadium() {
   apron.rotation.x = -Math.PI / 2;
   apron.position.y = -0.02;
   scene.add(apron);
+  pitch.material.onBeforeCompile=pitchLight;
+  apron.material.onBeforeCompile=pitchLight;
 
   scene.userData.goals = new GoalSystem(scene);
   // Угловые флажки: четыре в углах поля, живут на ветру и гнутся от игроков
@@ -747,7 +755,8 @@ export function buildStadium() {
   // от одних и тех же координат считаются столбы, гало, пятна на газоне,
   // конусы, веер теней и контровая кайма — расходиться им нельзя.
   const LT = CONFIG.atmosphere.light;
-  mastPositions().forEach((m, i) => {
+  const lamps=[], masts=mastPositions();
+  masts.forEach((m, i) => {
     // distance = 0, decay = 0: затухание ровно 1.0, то есть яркость постоянная,
     // а личным у каждой лампы остаётся НАПРАВЛЕНИЕ — ради него всё и делается.
     // Честное затухание разошлось бы с пятнами, запечёнными в текстуру газона.
@@ -755,6 +764,7 @@ export function buildStadium() {
       LT.mastColor, LT.mastIntensity * (LT.weights[i] ?? 1), 0, 0,
     );
     lamp.position.set(m.x, m.y, m.z);
+    lamps.push(lamp);
     scene.add(lamp);
   });
 
@@ -765,9 +775,13 @@ export function buildStadium() {
   const hemiGround = LT.hemiGround !== null && LT.hemiGround !== undefined
     ? new THREE.Color(LT.hemiGround)
     : samplePitchColor(pitchTexture).multiplyScalar(LT.hemiGroundMul);
-  scene.add(new THREE.HemisphereLight(hemiSky, hemiGround, LT.hemiIntensity));
+  const sky=new THREE.HemisphereLight(hemiSky,hemiGround,LT.hemiIntensity);
+  scene.add(sky);
 
   initRim();
+  const live=new StadiumLight(scene,masts,lamps,sky,rimRig);
+  scene.userData.light=live;
+  live.update(0,null);
 
   return scene;
 }

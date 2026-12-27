@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Футбол 98</title>
+  <link rel="icon" href="data:,">
   <!-- Шрифт телеграфики: узкий гротеск с кириллицей — так выглядели плашки
        трансляций 90-х. Jersey 10 / Press Start 2P из первоначального плана
        отпали: у Jersey 10 нет кириллицы, а пиксельный шрифт — это приставка,
@@ -270,7 +271,7 @@
     #radar {
       position: fixed; left: 50%; bottom: 10px;
       transform: translateX(-50%);
-      width: clamp(150px, 23%, 290px);
+      width: clamp(120px, 17%, 232px);
       aspect-ratio: 105 / 68;
       display: none;
       pointer-events: none; z-index: 9;
@@ -317,8 +318,30 @@
       font-family: var(--tv-font);
       background: var(--tv-slab);
       color: #fff; font-weight: 700; font-size: 19px; letter-spacing: 3px;
-      pointer-events: none; z-index: 10;
+      cursor: pointer; z-index: 10; border: 0; padding: 0;
     }
+    #pause-card {
+      position: fixed; top: 52%; left: 50%; z-index: 36; cursor: pointer;
+      width: min(476px, 90%); transform: translate(-50%,-50%);
+      color: white; border: 0; border-left: 5px solid var(--tv-gold);
+      background: rgba(7,12,24,.96); padding: clamp(7px,2.3cqh,16px) clamp(12px,3cqw,25px);
+      font: 700 clamp(16px,4cqh,24px)/1.3 var(--tv-font); letter-spacing: 3px;
+    }
+    #pause-card small {
+      display: block; color: var(--tv-gold); letter-spacing: .13em;
+      font: 600 clamp(12px,2.6cqh,16px) var(--tv-font);
+    }
+    #pause-buttons { display:grid; gap:.16em .4em; grid-template-columns: 1fr auto 1fr;
+      text-align:left; font: 500 clamp(12px,2.55cqh,17px)/1.24 var(--tv-font);
+      padding: .45em 0; margin:.28em 0; border-block: 1px solid #ffffff40; letter-spacing: .02em; }
+    #pause-buttons span:nth-child(3n+1) { text-align:right; }
+    #pause-buttons b { padding:0 .7em; text-align:center; color:var(--tv-gold); }
+    #pause-options { font:400 clamp(11px,2.45cqh,15px)/1.3 var(--tv-font);
+      display:block; margin:.36em 0 .68em; letter-spacing:.02em; }
+    #pause-buttons .side { color:#bcc7dc; letter-spacing:.12em; font-size:.87em; }
+    .paused :is(#hint,#matchcard,#lineups,#power,#nameplate,#goal-card,#goal-flash,#replay-tag),
+    #tv-screen:has(#settings.show) :is(#pause-card,.tbtn,#cross-zone,#power,#hint) { visibility:hidden; }
+    .paused #lineups-text { animation-play-state:paused; }
     #scoreboard span { display: flex; align-items: center; }
     .sb-team { padding: 3px 12px 2px; }
     /* Метка команды — тот же скошенный штрих, что «1» в знаке канала */
@@ -345,8 +368,8 @@
 
     /* Титр автора гола: тот же плоский скошенный блок */
     #goal-card {
-      position: fixed; top: 34%; left: 50%;
-      transform: translate(-50%, 11vw) skewX(var(--tv-skew)) translateY(14px);
+      position: fixed; bottom: 12%; left: 50%;
+      transform: translate(-50%, 0) skewX(var(--tv-skew)) translateY(14px);
       display: flex; align-items: stretch; font-family: var(--tv-font);
       background: var(--tv-slab);
       color: #fff; font-size: 19px; font-weight: 700; letter-spacing: 3px;
@@ -355,7 +378,7 @@
     }
     #goal-card.show {
       opacity: 1;
-      transform: translate(-50%, 11vw) skewX(var(--tv-skew)) translateY(0);
+      transform: translate(-50%, 0) skewX(var(--tv-skew)) translateY(0);
     }
     #goal-card .gc-mark { width: 7px; align-self: stretch; background: #888; }
     #goal-card .gc-team { padding: 4px 14px 3px; }
@@ -506,6 +529,7 @@
     .tbtn:active { background: rgba(255,255,255,0.25); }
     .tbtn { touch-action: manipulation; } /* убирает double-tap-зум по кнопке */
     #btn-pass   { right: 124px; bottom: 26px; }
+    #btn-through { right: 37px; bottom: 28px; width: 72px; height: 72px; font-size: 14px; }
     #btn-switch { right: 226px; bottom: 32px; width: 64px; height: 64px; font-size: 24px; }
     #btn-shoot  {
       right: 22px; bottom: 118px; width: 108px; height: 108px;
@@ -518,7 +542,7 @@
     }
     #btn-sprint { right: 22px; bottom: 236px; width: 72px; height: 72px; font-size: 22px; }
     /* ФИНТ — пара спринту и по смыслу, и по месту: спринт разгоняет мяч
-       вперёд, финт прячет его от защитника. Стоит прямо над ⚡ */
+       вперёд, финт прячет его от защитника. Стоит рядом с кнопкой рывка */
     #btn-feint { right: 22px; bottom: 318px; width: 72px; height: 72px; font-size: 13px; }
     #btn-feint:active, #btn-feint.on {
       border-color: rgba(232,212,77,0.85);
@@ -527,7 +551,7 @@
     @media (pointer: coarse) { .tbtn { display: flex; } }
 
     /* Контекстные кнопки (как в мобильных футсимах): те же две кнопки
-       меняют смысл по фазе. Атака: ПАС/УДАР. Оборона: КОРПУС/ВЫНОС.
+       меняют смысл по фазе. Атака: ПАС/УДАР. Оборона: КОРПУС/ОТБОР.
        Фазу ставит match.js в body[data-phase]. Спаны не ловят касания —
        целью события остаётся сама кнопка (иначе ломается детект .tbtn) */
     .tbtn span { pointer-events: none; }
@@ -660,6 +684,87 @@
       margin-top: 16px; color: rgba(255,255,255,0.5);
       font-size: clamp(10px, 1.3vw, 13px); letter-spacing: 3px;
     }
+    /* Управление и эфирная графика считаются от самого экрана, без рамки ТВ. */
+    #tv-screen { container-type: size; min-height: 0; }
+    #hint:not(:empty) {
+      top: 56px; bottom: auto; left: 50%; transform: translateX(-50%);
+      background: var(--tv-slab); color: #fff; text-align: center;
+      width: max-content; max-width: 80%; padding: 4px 12px;
+      font: 500 14px var(--tv-font); letter-spacing: 1px; z-index: 11;
+    }
+    #power { z-index: 12; bottom: 13px; width: clamp(84px, 15%, 175px); height: 6px; }
+    #radar { bottom: 25px; }
+    #tv-screen:has(#lineups.show) #radar { bottom: 51px; }
+    #tv-screen:has(#lineups.show) #power { bottom: 36px; }
+    #goal-flash { font-size: min(8cqw,14cqh); letter-spacing: .09em; }
+    #stats-card { top: 51%; bottom: auto; width: min(412px, 78%); }
+    #stats-card.show { transform: translate(-50%,-50%); }
+    #stats-title { font-size: clamp(14px,3cqh,25px); padding: 6px 10px; letter-spacing: 2px; }
+    #stats-body { font-size: clamp(12px,2.4cqh,18px); padding: 6px 12px; }
+    #stats-body .st-row { grid-template-columns: 1fr 2.6fr 1fr; gap: 4px; }
+    #stats-body .st-label { white-space: nowrap; }
+    #stats-title::before { content: 'МАТЧ ОКОНЧЕН'; color:var(--tv-gold);
+      font-size: .75em; letter-spacing: .2em; display:block; }
+    body[data-match="fulltime"] :is(#scoreboard,#goal-flash,#nameplate,#power,#hint,#lineups),
+    body:is([data-match="goalpause"],[data-match="celebration"]) :is(#nameplate,#power,#hint),
+    body:is([data-match="fulltime"],[data-match="goalpause"],[data-match="celebration"],[data-match="replay"],.paused)
+      :is(.tbtn,#cross-zone,#stick-base,#radar) { display: none !important; }
+    .tbtn, #cross-zone { font-family: var(--tv-font); font-weight: 500; touch-action: none; }
+    #btn-sprint { font: 600 14px var(--tv-font); }
+    #btn-switch { font: 600 25px system-ui; }
+    #cross-zone { color:rgba(255,255,255,.64); }
+    @container (max-height: 505px) {
+      #scoreboard { top: 6px; font-size: 14px; letter-spacing: 2px; }
+      .sb-team, #sb-score, #sb-time { padding: 2px 8px; }
+      #channel-logo { top: 13px; left: 18px; height: 34px; }
+      #hint:not(:empty) { top: 35px; font-size: 12px; padding: 2px 8px; }
+      #lineups { height: 18px; }
+      #lineups-text { font-size: 11px; }
+      #nameplate { font-size: 13px; left: 13px; bottom: 24px; letter-spacing: 2px; }
+      #radar { width: clamp(73px, 12%, 112px); bottom: 16px; }
+      #power { bottom: 5px; }
+      #tv-screen:has(#lineups.show) #radar { bottom: 32px; }
+      #tv-screen:has(#lineups.show) #power { bottom: 22px; }
+      .tbtn, .tbtn .lbl-def, #btn-sprint { font-size: 11px; }
+      #btn-pass { width: 60px; height: 60px; right: 80px; bottom: 25px; }
+      #btn-switch { width: 44px; height: 44px; right: 158px; bottom: 28px; font-size: 17px; }
+      #btn-shoot { width: 72px; height: 72px; right: 12px; bottom: 72px; }
+      #btn-through { width: 49px; height: 49px; right: 24px; bottom: 18px; font-size: 10px; letter-spacing: 0; }
+      #btn-sprint { width: 50px; height: 50px; right: 13px; bottom: 153px; }
+      #btn-feint { width: 48px; height: 48px; right: 78px; bottom: 183px; font-size: 11px; }
+      #cross-zone { width: 83px; height: 83px; right: 101px; bottom: 93px; font-size: 11px; letter-spacing: 2px; }
+      #stats-card { width: min(344px,72%); }
+      #stats-body .st-row { padding: 0; }
+    }
+    @media (max-width: 580px) {
+      #tv-panel { flex-wrap: wrap; gap: 4px 8px; justify-content: space-evenly; }
+      .tv-key { min-width: 48px; }
+      .knob { flex: 0 0 20%; }
+    }
+    @container (max-width: 555px) {
+      #pause-card { padding-inline: 8px; }
+      #pause-buttons { font-size: clamp(10px,3.5cqw,15px); gap: .35em .2em; align-items:center; }
+      #pause-buttons b { padding-inline: .32em; white-space: nowrap; }
+      #pause-options { font-size: 12px; }
+      #scoreboard { top: 11px; font-size: 14px; letter-spacing: 2px; }
+      .sb-team, #sb-score, #sb-time { padding: 3px 8px; }
+      #channel-logo { left: 8px; top: 11px; height: 30px; }
+      #stats-card { width: 88%; }
+      #stats-body { font-size: 12px; letter-spacing: 1px; }
+      #stats-title { font-size: 16px; }
+      #hint:not(:empty) { top: 46px; font-size: 12px; }
+      #radar { left: 12px; transform: none; width: 90px; }
+      #power { left: 12px; transform: none; }
+      #nameplate { bottom: 117px; left: 12px; font-size: 13px; letter-spacing: 1px; }
+      .tbtn, .tbtn .lbl-def, #btn-sprint { font-size: 11px; }
+      #btn-pass { width: 60px; height: 60px; right: 86px; bottom: 37px; }
+      #btn-switch { width: 44px; height: 44px; right: 158px; bottom: 43px; font-size: 16px; }
+      #btn-shoot { width: 72px; height: 72px; right: 7px; bottom: 87px; }
+      #btn-through { width: 57px; height: 57px; right: 15px; bottom: 22px; font-size: 11px; }
+      #btn-sprint { width: 54px; height: 54px; right: 14px; bottom: 181px; }
+      #btn-feint { width: 47px; height: 47px; right: 82px; bottom: 204px; font-size: 11px; }
+      #cross-zone { width: 83px; height: 83px; right: 94px; bottom: 110px; font-size: 11px; letter-spacing: 1px; }
+    }
   </style>
 </head>
 <body>
@@ -667,7 +772,18 @@
  <div id="tv-screen">
   <canvas id="game"></canvas>
   <img id="channel-logo" alt="">
-  <div id="scoreboard"><span class="sb-mark" id="sb-home-mark"></span><span class="sb-team" id="sb-home">КРА</span><span id="sb-score">0:0</span><span class="sb-team" id="sb-away">СИН</span><span class="sb-mark" id="sb-away-mark"></span><span id="sb-time">0'</span></div>
+  <button type="button" aria-label="Пауза или продолжение игры" title="Пауза (P)" id="scoreboard"><span class="sb-mark" id="sb-home-mark"></span><span class="sb-team" id="sb-home">КРА</span><span id="sb-score">0:0</span><span class="sb-team" id="sb-away">СИН</span><span class="sb-mark" id="sb-away-mark"></span><span id="sb-time">0'</span></button>
+  <button type="button" hidden id="pause-card">ПАУЗА
+    <span id="pause-buttons">
+      <span class="side">С МЯЧОМ</span><b></b><span class="side">В ОБОРОНЕ</span>
+      <span>Пас в ноги</span><b></b><span>Сопровождение</span>
+      <span>Пас на ход</span><b></b><span>Выход вратаря</span>
+      <span>Удар</span><b></b><span>Отбор ногой</span>
+      <span>Навес</span><b></b><span>Подкат</span>
+    </span>
+    <span id="pause-options"></span>
+    <small>ПРОДОЛЖИТЬ</small>
+  </button>
   <div id="goal-flash">ГОЛ!</div>
   <div id="goal-card"><span class="gc-mark" id="gc-mark"></span><span class="gc-team" id="gc-team"></span><span class="gc-min" id="gc-min"></span></div>
   <div id="replay-tag">ПОВТОР</div>
@@ -768,8 +884,13 @@
     <div class="row" style="color:rgba(255,255,255,0.5)">Камера приближается, когда мяч уходит на дальнюю сторону — дальний игрок не мельчает.</div>
 
     <h3 data-open="0">УПРАВЛЕНИЕ — КЛАВИАТУРА</h3>
-    <div class="row"><span class="key">Стрелки</span> — движение; во время замаха удара — прицел по створу</div>
-    <div class="row"><span class="key">Q</span> — смена управляемого игрока, когда мяч НЕ у тебя (берётся ближний к мячу); авто — когда партнёр принял мяч или сосед заметно ближе к мячу</div>
+    <div class="row"><span class="key">P или нажатие на табло</span> — пауза и краткая памятка по кнопкам. В настройках матч тоже останавливается.</div>
+    <div class="row"><span class="key">В обороне</span> — держи S, чтобы закрыть путь к воротам, и подправляй позицию стрелками. Отпусти рядом с соперником для борьбы плечом. D — отбор ногой, когда мяч открыт. A — подкат.</div>
+    <div class="row"><span class="key">Штрафной</span> — S сыграть коротко, W дать на ход. Для удара выбери угол ↑ или ↓ и зажми D. Отпусти для разбега. Полная шкала повышает риск пробить выше.</div>
+    <div class="row"><span class="key">Пенальти</span> — ↑ или ↓ задаёт угол, без стрелок удар по центру. Сила на D. Если бьёт соперник, держи ↑ или ↓ в момент удара для броска вратаря.</div>
+    <div class="row"><span class="key">Вне игры</span> — если в момент передачи партнёр за линией предпоследнего соперника и впереди мяча, на его касании арбитр остановит атаку. Свободный удар разыгрывается пасом.</div>
+    <div class="row"><span class="key">Стрелки</span> — движение. При замахе на D стрелки ↑ и ↓ выбирают верхний или нижний по экрану угол ворот</div>
+    <div class="row"><span class="key">Q</span> — смена игрока в обороне. Выбирается партнёр, который раньше успеет к мячу. После ручной смены у тебя есть 1,2 секунды на манёвр. Повторная Q и приём мяча партнёром срабатывают сразу.</div>
     <div class="row"><span class="key">Q + S (с мячом)</span> — СТЕНОЧКА: отдал пас и сам рванул вперёд за спину опекуну; курсор переходит на принимающего — верни мяч на ход (<span class="key">W</span>), когда пасующий откроется</div>
     <div class="row"><span class="key">E</span> — спринт (мяч ведётся толчками, хуже контроль)</div>
     <div class="row"><span class="key">Shift</span> — ФИНТ. Нажал и отпустил — движение исполнено; КАКОЕ именно, решает направление стрелок ОТНОСИТЕЛЬНО ХОДА игрока (не взгляда). Без стрелок — ОБМАННОЕ ДВИЖЕНИЕ НОГОЙ: мяча не касаешься вовсе, вес уходит в одну сторону, бежишь дальше. Стрелка ПО ХОДУ — ПРОБРОС МИМО (финт Ромарио): мяч уходит с одной стороны защитника, сам обегаешь с другой, сходитесь за его спиной. Стрелка ВБОК — КРОКЕТА: резкий перевод мяча под собой в сторону. Стрелка НАЗАД — РАЗВОРОТ МАРАДОНЫ/ЗИДАНА: накрываешь мяч подошвой, прокручиваешься на 360° и выходишь туда, куда показал</div>
@@ -778,14 +899,14 @@
     <div class="row"><span class="key">Цена финта</span> — он может НЕ УДАТЬСЯ, и тогда мяч уходит сильнее и мимо: тем вероятнее, чем быстрее катится мяч, чем плотнее опека и чем слабее техника игрока. Плюс пауза между финтами и потеря темпа в самом движении. Разворот и обманное движение мяча почти не теряют, проброс мимо — самый рискованный</div>
     <div class="row"><span class="key">Shift удерживать (мяч у ноги)</span> — БЛИЖНИЙ КОНТРОЛЬ: мяч держится вплотную к ноге, но бежишь медленнее. То же, что L2 в современных футсимах</div>
     <div class="row"><span class="key">Shift удерживать (мяч летит)</span> — ТЕХНИЧНЫЙ ПРИЁМ: разброс первого касания вдвое меньше, мяч кладётся под ногу и почти останавливается. Платишь темпом — касание дольше, и проброс на ход в это время невозможен (спринт и техника — противоположные намерения)</div>
-    <div class="row"><span class="key">S</span> — пас низом</div>
+    <div class="row"><span class="key">S</span> — пас низом. Пока держишь S или W, белая стрелка показывает адресата. Стрелками можно сменить направление до отпускания. Жёлтая стрелка остаётся над твоим игроком.</div>
     <div class="row"><span class="key">S в обороне (мяч не у нас)</span> — игра КОРПУСОМ: рядом с владельцем, сбоку или спереди — навал плечом: соперник оттеснён, касание сбито, мяч отскакивает — забирай. Под верховым мячом — оттеснение соперника от точки падения. В спину толкать нельзя — сам споткнёшься</div>
     <div class="row"><span class="key">W</span> — ПАС В ЗОНУ (на ход). S кладёт мяч В НОГИ, W — В ТОЧКУ, куда партнёр добежит. Полоска здесь не только сила, а ДАЛЬНОСТЬ: тап — лёгкий накат рядом стоящему, полный замах — сильный пас на забег метров за пятнадцать вперёд. Стрелки задают сектор; помощь выбирает точку ВНУТРИ него и уводит её от ближайшего соперника — но если под стик никого разумного нет, мяч летит строго как нарисован. Курсор сразу переходит на бегущего под пас</div>
     <div class="row"><span class="key">Q + W (с мячом)</span> — ЗАБРОС НА ХОД: тот же пас в зону, но верхом, через выдвинувшуюся линию обороны. Тап перекидывает одного защитника, полный замах бросает мяч за спину линии. Если на пути никого — траектория сама становится настильнее. В руки вратарю не кладётся никогда</div>
     <div class="row"><span class="key">W в обороне (мяч не у нас)</span> — ВРАТАРЬ НА ВЫХОД: пока держишь, свой кипер идёт на мяч — забрать подачу, накрыть выход один на один, подчистить за спиной защиты. Расчёты при этом выключены: обычно вратарь выходит только там, где успевает наверняка, а по твоей команде — идёт всегда. Вышел не вовремя — пустые ворота за спиной, и это твоя ошибка, а не его</div>
-    <div class="row"><span class="key">D</span> — удар (держать = замах; короткий тап = носок в касание)</div>
+    <div class="row"><span class="key">D</span> — удар. Рядом с воротами нападающий разворачивается сам. ↑ и ↓ выбирают угол, удержание задаёт силу. Короткий тап — тычок носком</div>
     <div class="row"><span class="key">A</span> — навес: тап ×1 свеча · ×2 настильный · ×3 низовой прострел</div>
-    <div class="row"><span class="key">A в обороне (мяч не у нас)</span> — ПОДКАТ: скольжение с вытянутой ногой по направлению стрелок; без стрелок целит САМ В МЯЧ — в точку, где мяч будет к приходу ноги. Выбивает именно вытянутая нога, поэтому подкат достаёт дальше, чем кажется по корпусу, и на бегущего соперника идёт чисто, а не в него. Чисто в мяч — тот отлетает в 50/50, подбирай. Промазал — лежишь и выключен из эпизода. Сзади мяч закрыт корпусом — снос: соперник падает, сам лежишь дольше всех (со свистком Фазы 5 это станет фолом)</div>
+    <div class="row"><span class="key">A в обороне (мяч не у нас)</span> — ПОДКАТ: скольжение с вытянутой ногой по направлению стрелок; без стрелок целит САМ В МЯЧ — в точку, где мяч будет к приходу ноги. Выбивает именно вытянутая нога, поэтому подкат достаёт дальше, чем кажется по корпусу, и на бегущего соперника идёт чисто, а не в него. Чисто в мяч — тот отлетает в 50/50, подбирай. Промазал — лежишь и выключен из эпизода. Если опоздал и сбил соперника, арбитр назначит штрафной или пенальти.</div>
     <div class="row"><span class="key">Навес с фланга</span> — сам наводится в штрафную (бежать можно не разворачиваясь!): сила замаха = адрес (короткий — ближняя штанга, средний — центр, полный — дальняя, передержка — мяч уйдёт за дальнюю)</div>
     <div class="row"><span class="key">A вдали от штрафной</span> — АДРЕСНЫЙ верховой мяч: тап — короткая КРУТАЯ перекидка через соперника на ближнего, полный замах — дальний перевод на другой фланг. Адресат сам выйдет под мяч и примет его, как обычный пас</div>
     <div class="row"><span class="key">Приём верхового мяча (авто)</span> — опускающийся свой пас/перевод игрок гасит себе в ноги, КОГДА МЯЧ РЕАЛЬНО КОСНУЛСЯ КОРПУСА. Часть тела решает высота: СТОПА кладёт мяч точно под ногу (и играет свой клип), БЕДРО гасит мягче всего, ГРУДЬ позволяет пробросить мяч дальше всех, ГОЛОВА гасит хуже всех. Если заказан удар или пас — приёма нет; в чужой штрафной авто-приём молчит — там подачу замыкают</div>
@@ -806,6 +927,8 @@
     <div class="row"><span class="key">Стеночка (авто)</span> — короткий пас под прессингом: пасующий сам рвёт вперёд за спину опекуну — верни ему на ход (<span class="key">W</span>). Крайний защитник на фланге сам подключается по бровке — пас на ход накормит рывок</div>
 
     <h3 data-open="0">УПРАВЛЕНИЕ — ГЕЙМПАД</h3>
+    <div class="row"><span class="key">Start</span> — пауза. В обороне держи A для сопровождения, отпусти для борьбы корпусом. B — отбор ногой.</div>
+    <div class="row"><span class="key">Штрафной или пенальти</span> — выбери угол стиком вверх или вниз. Удерживай B для силы, отпусти для удара. A разыгрывает штрафной. При чужом пенальти держи стик в сторону броска вратаря.</div>
     <div class="row"><span class="key">Левый стик</span> — движение · <span class="key">RT/R2</span> (дальний правый курок) — спринт · <span class="key">LB/L1</span> — смена игрока (когда мяч не у тебя)</div>
     <div class="row"><span class="key">LT/L2</span> (дальний ЛЕВЫЙ курок) — ФИНТ, полный аналог <span class="key">Shift</span>: нажал и отпустил — движение, какое именно решает наклон стика ОТНОСИТЕЛЬНО ХОДА (без наклона — обманное движение ногой, по ходу — проброс мимо защитника, вбок — крокета, назад — разворот Марадоны). Удержание — ближний контроль и техничный приём. Два дальних курка держат два противоположных намерения: правый разгоняет мяч вперёд, левый прячет его под ногой</div>
     <div class="row"><span class="key">LT/L2 + B</span> — ЛОЖНЫЙ УДАР: замах без касания мяча</div>
@@ -817,13 +940,16 @@
     <div class="row"><span class="key">После удара наклонить левый стик вбок</span> — подкрутка мяча в полёте (тот же приём, что жест-докрутка на планшете)</div>
 
     <h3 data-open="0">УПРАВЛЕНИЕ — ПЛАНШЕТ</h3>
+    <div class="row"><span class="key">НА ХОД / ВЫХОД</span> — с мячом дай пас вперёд партнёру. Чем дольше держишь, тем дальше он побежит. В обороне держи для выхода своего вратаря. Короткий росчерк по полю тоже работает.</div>
+    <div class="row"><span class="key">Тап по табло</span> — пауза. В обороне держи КОРПУС для сопровождения, отпусти для борьбы плечом. ОТБОР — выбить мяч ногой.</div>
     <div class="row"><span class="key">Левая половина</span> — виртуальный стик (движение; после удара — докрутка)</div>
-    <div class="row"><span class="key">Кнопки</span> ⇄ смена игрока · ⚡спринт · ФИНТ · две КОНТЕКСТНЫЕ кнопки (меняются сами, как в мобильных футсимах)</div>
-    <div class="row"><span class="key">ФИНТ</span> (над ⚡) — тап исполняет финт, какой именно решает наклон стика ОТНОСИТЕЛЬНО ХОДА: без наклона обманное движение ногой, по ходу проброс мимо защитника, вбок крокета, назад разворот Марадоны. Удержание — ближний контроль мяча и техничный приём. Тап с зажатой кнопкой УДАР — ложный удар</div>
+    <div class="row"><span class="key">Кнопки</span> ⇄ смена игрока · РЫВОК спринт · ФИНТ · две КОНТЕКСТНЫЕ кнопки (меняются сами, как в мобильных футсимах)</div>
+    <div class="row"><span class="key">ФИНТ</span> (рядом с РЫВКОМ) — тап исполняет финт, какой именно решает наклон стика ОТНОСИТЕЛЬНО ХОДА: без наклона обманное движение ногой, по ходу проброс мимо защитника, вбок крокета, назад разворот Марадоны. Удержание — ближний контроль мяча и техничный приём. Тап с зажатой кнопкой УДАР — ложный удар</div>
     <div class="row"><span class="key">В атаке (мяч наш)</span> — ПАС и УДАР; круг НАВЕС для жеста подачи</div>
-    <div class="row"><span class="key">В обороне</span> — те же кнопки становятся КОРПУС (навал плечом на владельца / оттеснение под верховым мячом; в спину нельзя — споткнёшься) и ВЫНОС (выбить мяч; в полёте навеса — вынос головой)</div>
-    <div class="row"><span class="key">Тап по кругу ПОДКАТ (в обороне)</span> — подкат по направлению стика; без стика целит сам (в соперника с мячом или в свободный мяч): чисто — отскок 50/50, промазал — лежишь, сзади — грубый снос и сам лежишь дольше</div>
-    <div class="row"><span class="key">⇄</span> — переключиться на ближнего к мячу; плюс авто: партнёр принял мяч или оказался заметно ближе (жёлтое кольцо показывает, кем управляешь)</div>
+    <div class="row"><span class="key">В обороне</span> — КОРПУС для сопровождения и борьбы плечом, ОТБОР для точного выпада ногой.</div>
+    <div class="row"><span class="key">Штрафной или пенальти</span> — стик вверх или вниз выбирает угол, удержание кнопки УДАР задаёт силу. ПАС разыгрывает штрафной. При чужом пенальти держи стик в сторону броска вратаря.</div>
+    <div class="row"><span class="key">Тап по кругу ПОДКАТ (в обороне)</span> — подкат по направлению стика; без стика целит сам (в соперника с мячом или в свободный мяч): чисто — отскок 50/50, промазал — лежишь, за снос соперника полагается штрафной или пенальти</div>
+    <div class="row"><span class="key">⇄</span> — переключиться на ближнего к мячу; плюс авто: партнёр принял мяч или оказался заметно ближе (жёлтая стрелка над игроком показывает, кем управляешь)</div>
     <div class="row"><span class="key">УДАР</span> — тап/удержание = обычный удар; свайп от кнопки рисует траекторию: направление = куда летит мяч, длина = сила, изгиб = подкрутка</div>
     <div class="row"><span class="key">Правая зона (круг НАВЕС)</span> — жест: направление = куда, длина = сила, скорость = характер дуги, изгиб пальца = подкрутка</div>
     <div class="row"><span class="key">Короткий росчерк</span> — ПАС В ЗОНУ (на ход): длина = дальность выноса, а СКОРОСТЬ жеста выбирает форму — резкий даёт настильный пас низом, медленный ЗАБРОС за спину обороне (та же грамматика, что у навеса)</div>
@@ -832,7 +958,7 @@
     <div class="row"><span class="key">Жест с фланга в сторону ворот</span> — навес наводится в штрафную сам: длина жеста = адрес (ближняя/центр/дальняя), изгиб пальца докручивает дугу</div>
     <div class="row"><span class="key">Тап по УДАР в полёте навеса</span> — замыкание в одно касание: с лёта или головой в прыжке; после подачи управление само на врывающемся — на скорости удар мощнее</div>
     <div class="row"><span class="key">Стандарты</span> — АУТ: кнопка ПАС — бросок ближнему, жест — бросок по нарисованному направлению. УГЛОВОЙ: жест из круга НАВЕС — подача (длина = адрес, изгиб = дуга), ПАС — короткий розыгрыш. Удар от ворот — вратарь сам</div>
-    <div class="row"><span class="key">Вратарь забрал мяч</span> — управление на вратаре: ВЫНОС — выбить ногой (свайп/стик = сторона), ПАС — бросок рукой в ноги партнёру. Сам вынесет через 6 сек</div>
+    <div class="row"><span class="key">Вратарь забрал мяч</span> — управление на вратаре: УДАР — выбить ногой (свайп/стик = сторона), ПАС — бросок рукой в ноги партнёру. Сам вынесет через 6 сек</div>
     <div class="row"><span class="key">Начало матча</span> — ТВ-заставка: крупный план мяча и свисток; тап по ПАС — разыграть с центра</div>
     <div class="row"><span class="key">После гола</span> — празднование и серия повторов с разных камер (комбинация → завершение в слоу-мо → празднование крупным планом); тап по любой кнопке действия пропускает текущий ракурс</div>
 
@@ -853,8 +979,9 @@
   <canvas id="gesture-viz"></canvas>
   <div id="btn-switch" class="tbtn">⇄</div>
   <div id="btn-pass" class="tbtn"><span class="lbl-atk">ПАС</span><span class="lbl-def">КОРПУС</span></div>
-  <div id="btn-shoot" class="tbtn"><span class="lbl-atk">УДАР</span><span class="lbl-def">ВЫНОС</span></div>
-  <div id="btn-sprint" class="tbtn">⚡</div>
+  <div id="btn-shoot" class="tbtn"><span class="lbl-atk">УДАР</span><span class="lbl-def">ОТБОР</span></div>
+  <div id="btn-through" class="tbtn"><span class="lbl-atk">НА ХОД</span><span class="lbl-def">ВЫХОД</span></div>
+  <div id="btn-sprint" class="tbtn">РЫВОК</div>
   <div id="btn-feint" class="tbtn">ФИНТ</div>
   <div id="power"><div id="power-fill"></div></div>
   <div id="lineups"><div id="lineups-text"></div></div>

@@ -260,6 +260,7 @@ export class Flares {
       const t = this.time * F.flicker + f.seed;
       const jitter = 1 + F.flickerDepth * (Math.sin(t) * 0.6 + Math.sin(t * 2.37) * 0.4);
       const power = ignite * tail * flash * jitter;
+      f.power=power;
 
       const y = f.y;
       // Три слоя одного источника: широкое зарево на секторе, ореол пламени

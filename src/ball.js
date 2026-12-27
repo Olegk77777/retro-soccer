@@ -8,23 +8,61 @@ import { predictLanding } from './ai/steering.js';
 import { createBlobAlphaMap } from './atmosphere.js';
 import { ballKick, ballBounce, ballBoard } from './sfx.js';
 
+// Размечаем классический мяч по усечённому икосаэдру. Нормали исходных
+// 20 граней задают белые шестиугольники, 12 вершин — чёрные пятиугольники.
+// Направление на сфере даёт одинаковый шов даже на полюсах развёртки.
+function paintClassic(ctx) {
+  const { width:w, height:h }=ctx.canvas;
+  const image=ctx.createImageData(w,h);
+  const ico=new THREE.IcosahedronGeometry(1);
+  const attr=ico.getAttribute('position');
+  const vertices=[], faces=[];
+  const v=new THREE.Vector3();
+  for(let i=0; i<attr.count; i+=3) {
+    const normal=new THREE.Vector3();
+    for(let j=0; j<3; j++) {
+      v.fromBufferAttribute(attr,i+j);
+      if(!vertices.some(x=>x.dot(v)>.999)) vertices.push(v.clone());
+      normal.add(v);
+    }
+    // Первое пересечение радиуса с плоскостями выпуклого многогранника.
+    normal.normalize();
+    faces.push(normal.multiplyScalar(1/normal.dot(v)));
+  }
+  ico.dispose();
+  const cut=(2+1/Math.sqrt(5))/3;
+  const sides=vertices.map(x=>x.multiplyScalar(1/cut)).concat(faces);
+  for(let y=0; y<h; y++) {
+    const t=(y+.5)*Math.PI/h;
+    for(let x=0; x<w; x++) {
+      const a=(x+.5)*Math.PI*2/w;
+      v.set(-Math.cos(a)*Math.sin(t),Math.cos(t),Math.sin(a)*Math.sin(t));
+      let hi=0, next=0, index=0;
+      for(let j=0;j<sides.length;j++) {
+        const r=v.dot(sides[j]);
+        if(r>hi) { next=hi; hi=r; index=j; }
+        else if(r>next) next=r;
+      }
+      const seam=Math.min(1,(hi-next)*75);
+      const k=(y*w+x)*4;
+      const shade=(index<vertices.length?28:247)*(.46+.54*seam);
+      image.data[k]=shade;
+      image.data[k+1]=shade;
+      image.data[k+2]=shade*.965;
+      image.data[k+3]=255;
+    }
+  }
+  ctx.putImageData(image,0,0);
+}
+
 function createBallTexture() {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
+  c.width = 512;
+  c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#f0f0ea';
-  ctx.fillRect(0, 0, c.width, c.height);
-  // Чёрные «пятна» — с расстояния читаются как классический мяч с пятиугольниками
-  // и остаются мгновенным фолбэком, пока грузится Tricolore-98.
-  ctx.fillStyle = '#1a1a1a';
-  for (let i = 0; i < 14; i++) {
-    const x = (i * 67 + (i % 2) * 29) % c.width;
-    const y = (i * 43) % c.height;
-    ctx.fillRect(x, y, 28, 24);
-  }
+  paintClassic(ctx);
   const tex = new THREE.CanvasTexture(c);
-  tex.magFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.LinearFilter;
   // На рабочей ТВ-камере мяч занимает считаные пиксели: мипмапы не дают
   // красно-синему рисунку мерцать при быстром вращении.
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -51,10 +89,14 @@ function createBallTexture() {
 export class Ball {
   constructor(scene, goals = null) {
     const B = CONFIG.ball;
-    // MeshBasic = мяч не зависит от света и всегда ярко читается (стиль PS1)
+    // Панели отражают мачты. Поддержка яркости нужна лишь на общем плане.
+    const leather = createBallTexture();
     this.mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(B.radius, 10, 8),
-      new THREE.MeshBasicMaterial({ map: createBallTexture() }),
+      new THREE.SphereGeometry(B.radius, 28, 20),
+      new THREE.MeshPhongMaterial({
+        map:leather, emissiveMap:leather, emissive:0x848484,
+        specular:0x3a3938, shininess:24,
+      }),
     );
     // Тень мяча: не 12-угольник с жёстким краем, а мягкое пятно с полутенью —
     // тот же принцип, что у веера теней игроков (src/atmosphere.js).
@@ -104,6 +146,7 @@ export class Ball {
     this.spin = 0;
     this.afterTouch = 0;
     this.goalScored = false;
+    this.cutFrame = false;  // пересекла ли сфера край проёма при текущем входе
     this.inGoalNet = 0;  // 0 / ±1: вошёл ли мяч в ворота через ПРОЁМ (см. goal.js)
     this.netContact = null;
     if (this.mark) this.mark.visible = false;
@@ -133,9 +176,31 @@ export class Ball {
     if (!show) this._markT = 0;
   }
 
-  // Удар: направление (единичный вектор), сила (м/с), подъём и подкрутка.
-  // curl > 0 — мяч в полёте заворачивает ВПРАВО от направления, < 0 — влево
-  // (проверено по формуле Магнуса в update; раньше комментарий врал зеркально).
+  // На маленьком экране дальний мяч иначе занимает 2–3 пикселя и сливается
+  // с бутсами. Меняем только изображение, все расчёты на прежнем радиусе.
+  forCamera(camera,height) {
+    const B=CONFIG.ball;
+    const distance=camera.position.distanceTo(this.mesh.position);
+    const diameter=height*camera.projectionMatrix.elements[5]*B.radius/Math.max(1,distance);
+    const scale=Math.max(1,Math.min(B.maxScale,B.displayPixels/diameter));
+    this.mesh.scale.setScalar(scale);
+    const far=Math.max(0,Math.min(1,(12-diameter)/7));
+    this.mesh.material.emissive.setScalar(.23+.48*far);
+  }
+
+  // Высокий мяч даёт более широкую и слабую полутень. При повторе
+  // высота меняется по записи, физика мяча для этого не нужна.
+  updateShadow() {
+    const p=this.mesh.position;
+    this.shadow.position.x=p.x;
+    this.shadow.position.z=p.z;
+    const h=Math.max(0,p.y-CONFIG.ball.radius);
+    const sc=1+Math.min(1.2,h/8);
+    this.shadow.scale.set(sc,sc,1);
+    this.shadow.material.opacity=.42*Math.max(.12,1-h/13);
+  }
+
+  // Плюс в curl закручивает вправо, минус влево по ходу мяча.
   strike(dir, power, lift, curl = 0) {
     this.vel.x = dir.x * power;
     this.vel.z = dir.z * power;
@@ -217,16 +282,7 @@ export class Ball {
     if (Math.abs(p.x) > maxX) { p.x = Math.sign(p.x) * maxX; ballBoard(this.vel.x); this.vel.x *= -BD.bounce; }
     if (Math.abs(p.z) > maxZ) { p.z = Math.sign(p.z) * maxZ; ballBoard(this.vel.z); this.vel.z *= -BD.bounce; }
 
-    // Тень следует за мячом и тает с высотой полёта
-    this.shadow.position.x = p.x;
-    this.shadow.position.z = p.z;
-    const hgt = Math.max(0, p.y - B.radius);
-    // Чем выше мяч, тем ШИРЕ и слабее пятно: полутень расходится с высотой.
-    // Прежняя тень, наоборот, сжималась — из-за этого мяч в воздухе читался
-    // как маленький мяч на газоне, а не как высоко летящий.
-    const sc = 1 + Math.min(1.2, hgt / 8);
-    this.shadow.scale.set(sc, sc, 1);
-    this.shadow.material.opacity = 0.42 * Math.max(0.12, 1 - hgt / 13);
+    this.updateShadow();
 
     this._updateMark(dt);
 

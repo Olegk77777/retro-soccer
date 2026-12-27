@@ -1,21 +1,24 @@
-// Игрок: модель из Blender (models/player.glb, риг Mixamo, 22 анимации).
+// Игрок: модель из Blender (models/player.glb, риг Mixamo, 34 клипа и процедурная работа суставов).
 // Пока glb грузится (или если не загрузился) — капсула-заглушка, геймплей тот же.
 
+import { matchRandom, sequence } from './match-random.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+import { drive, playTouch, setForTurn } from './ground.js';
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs } from './headshape.js';
+import { Footwork } from './footwork.js';
 import { applyHeadShape } from './headshape.js';
 import { PoseBlend, blendTime } from './pose.js';
 import { faceTexture } from './face.js';
 import { HairRig } from './hair.js';
 import { attachGloves } from './gloves.js';
-import { kitTextureWithNumber } from './kitnum.js';
+import { kitTextureWithNumber, copyShortsPanel } from './kitnum.js';
 import { bakeClothMask, makeClothMaterial, updateCloth } from './cloth.js';
 import { addRim } from './rimlight.js';
-import { predictLanding, pursuitBall, loftPower, passPower } from './ai/steering.js';
+import { predictLanding, pursuitBall, loftPower, passPower, meetGround } from './ai/steering.js';
 import { crowdJeer, ballKick } from './sfx.js';
 
 // Один .glb на всех: грузится единожды, каждый игрок получает клон со скелетом.
@@ -53,23 +56,9 @@ function setupKitTexture(tex) {
 }
 
 function getKitTexture(gltf, texturePath, colorHex, look) {
-  // У игрока из состава форма своя: тот же атлас плюс номер и фамилия на
-  // спине. У арбитров и команд без состава состава нет — им общий атлас.
-  if (texturePath && look && look.number !== undefined && look.number !== null) {
-    return kitTextureWithNumber(texturePath, look);
-  }
-  if (texturePath) {
-    const key = `file:${texturePath}`;
-    if (kitTexCache.has(key)) return kitTexCache.get(key);
-    const tex = setupKitTexture(new THREE.TextureLoader().load(
-      texturePath,
-      undefined,
-      undefined,
-      (e) => console.error(`Текстура формы не загрузилась: ${texturePath}`, e),
-    ));
-    kitTexCache.set(key, tex);
-    return tex;
-  }
+  // На передней части левой штанины отдельная панель, она нужна и
+  // арбитрам без номера. Холст с одинаковыми данными берётся из кэша.
+  if (texturePath) return kitTextureWithNumber(texturePath, look);
   if (!colorHex) return null;
   const key = `color:${colorHex}`;
   if (kitTexCache.has(key)) return kitTexCache.get(key);
@@ -108,6 +97,7 @@ function getKitTexture(gltf, texturePath, colorHex, look) {
     }
   }
   ctx.putImageData(id, 0, 0);
+  copyShortsPanel(ctx);
   const tex = setupKitTexture(new THREE.CanvasTexture(c));
   kitTexCache.set(key, tex);
   return tex;
@@ -292,6 +282,7 @@ export class Player {
       .catch((e) => console.error('Модель игрока не загрузилась, остаёмся на капсуле:', e));
 
     scene.add(this.group);
+    this.shadow.player = this;
     scene.add(this.shadow);
     this.reset();
   }
@@ -333,6 +324,8 @@ export class Player {
       const src = o.material;
       let mat;
       if (src.name === 'head') {
+        this.faceMesh = o;
+        this.restFace = faceTex;
         // Голова — единственная часть с рисованной текстурой (src/face.js).
         // ГОЛОВЕ И КОЖЕ ОБЯЗАН ДОСТАТЬСЯ ОДИН ИТОГ: они стыкуются ровно на
         // челюсти, и разные ветки дают тёмное кольцо под подбородком.
@@ -428,6 +421,7 @@ export class Player {
     // а включает новое целиком и гасит разрыв поз затухающей поправкой
     this.poseBlend = new PoseBlend(this.model);
     this.setupLoco(gltf);
+    this.steps = new Footwork(this);
   }
 
   // Шаговые клипы живут иначе, чем всё остальное: они НЕ переключаются, а
@@ -451,10 +445,12 @@ export class Player {
       a.play();
       this.loco[name] = { a, w: 0, nat: (nat[name] || 0) * s, dur: a.getClip().duration };
     }
-    // Личная фаза и личный темп: без них 22 фигуры маршируют строем в ногу
-    // (замер до правки: все 20 полевых стояли ровно на кадре t = 0.663)
-    this.animPhase = Math.random();
-    this.animRate = 1 + (Math.random() * 2 - 1) * A.rateJitter;
+    // Фаза шага участвует в контакте с мячом, например через перчатки.
+    // Делаем её индивидуальной и повторяемой при любой очереди загрузки GLB.
+    const slot = this.team ? this.homeIdx + (this.team.side > 0 ? 1 : 12) : 0;
+    const gait = slot ? sequence(Math.imul(slot * slot + 31 * slot, 0x9e3779b1)) : Math.random;
+    this.animPhase = gait();
+    this.animRate = 1 + (gait() * 2 - 1) * A.rateJitter;
     this.locoName = 'idle';   // ведущая ступень (её пишет повтор)
     this.locoMode = 'fwd';    // направление лестницы (с гистерезисом)
     this.oneShotW = 0;        // текущий вес одноразового клипа
@@ -500,6 +496,19 @@ export class Player {
     this.currentName = 'idle';
   }
 
+  // Дополнительная карта рта нужна только автору гола на крупном плане.
+  // Подключаем при первом праздновании и используем в повторе ту же карту.
+  setCheer(value) {
+    this.cheer = value;
+    const head = this.faceMesh;
+    const index = head?.morphTargetDictionary?.shout;
+    if (index == null) return;
+    head.morphTargetInfluences[index] = value;
+    if (value > 0.2) this.goalFace ??= faceTexture(this.look || {}, true);
+    const tex = value > 0.2 ? this.goalFace : this.restFace;
+    head.material.map = head.material.emissiveMap = tex;
+  }
+
   // Причёска — отдельный модуль (src/hair.js). Сажаем ПОСЛЕ подключения
   // модели: если стрижка сломается, игрок останется с моделью и анимациями,
   // а не свалится на капсулу.
@@ -540,7 +549,8 @@ export class Player {
     // ПОЛНЫЙ вес (см. updateLoco), а память о прошлой позе доживёт отдельным
     // затухающим слагаемым в src/pose.js. Раньше вместо этого вес клипа рос
     // 8 кадров, а весь клип паса длится 6 — удар рисовался половиной амплитуды.
-    if (this.poseBlend) this.poseBlend.begin(blend != null ? blend : blendTime('strike'));
+    if (this.steps) this.steps.kick = null;
+    if (this.poseBlend) this.poseBlend.begin(blend ?? blendTime('strike'));
     // СТРАХОВКА ОТ «ГОПАКА». Одноразовый клип обязан быть LoopOnce с фиксацией
     // последнего кадра, иначе выхода из него нет ВООБЩЕ: событие finished у
     // зациклённого клипа не приходит никогда, а обрезка хвоста ждёт условия
@@ -605,7 +615,7 @@ export class Player {
   // туда переход, ничего не забыв, было нельзя.
   endOneShot(blend = null) {
     if (!this.oneShot) return;
-    if (this.poseBlend) this.poseBlend.begin(blend != null ? blend : blendTime('exit'));
+    if (this.poseBlend) this.poseBlend.begin(blend ?? (this.steps?.kick ? 0 : blendTime('exit')));
     this.fadingOneShot = this.oneShot;   // менеджер весов погасит его в этом же кадре
     this.oneShot = null;
     this.oneShotUntil = null;
@@ -709,7 +719,7 @@ export class Player {
       } else {
         this._modeCand = null;
         this._modeCandT = 0;
-        if (this.poseBlend) this.poseBlend.begin(blendTime('turn'));
+        if (this.poseBlend && !this.steps?.keeper?.dive) this.poseBlend.begin(blendTime('turn'));
         this._locoJump = true;           // веса встают на место в этом же кадре
       }
     } else {
@@ -786,7 +796,9 @@ export class Player {
     // Опорная длительность — у ведущей шаговой ступени (у стойки цикла нет)
     const leadGait = avail[j] !== bottom ? avail[j] : avail[i];
     const ref = (L[leadGait] && leadGait !== bottom && L[leadGait].dur) || 0.7;
-    this.locoPhase = (this.locoPhase + (rate * dt) / ref) % 1;
+    this.locoPhase = this.steps
+      ? this.steps.advance(this, dt, speed)
+      : (this.locoPhase + (rate * dt) / ref) % 1;
 
     // --- 6. Раздача весов и кадров ---
     let lead = null;
@@ -837,7 +849,7 @@ export class Player {
   // та, у которой смещение самое большое по модулю (рост таза ≈ 1 м против
   // сантиметров у остальных).
   lockRootXZ() {
-    if (!this._hips || !ROOT_LOCKED.has(this.currentName)) return;
+    if (!this._hips || this.steps?.kick || !ROOT_LOCKED.has(this.currentName)) return;
     const p = this._hips.position;
     const r = this._hipsRest;
     if (this._upAxis !== 'x') p.x = r.x;
@@ -879,6 +891,11 @@ export class Player {
           const dy = ball.y - CONFIG.player.height * 0.9;
           pitch = Math.max(-LK.maxPitch, Math.min(LK.maxPitch, -Math.atan2(dy, Math.max(1, flat))));
         }
+      }
+      // Во время празднования взгляд уходит от мяча в сетке к трибуне.
+      if (this.cheer) {
+        yaw *= 1 - this.cheer;
+        pitch += (-CONFIG.celebration.lookUp - pitch) * this.cheer;
       }
       const kL = Math.min(1, LK.rate * dt);
       this.lookYaw += (yaw - this.lookYaw) * kL;
@@ -1208,8 +1225,17 @@ export class Player {
     let list = table.filter((v) => this.actions[v.clip] && (!v.foot || v.foot === foot));
     if (!list.length) list = table.filter((v) => this.actions[v.clip]);
     if (!list.length) { this.playOneShot('kick', 1.2, 0.16); return; }
-    const v = list[Math.floor(Math.random() * list.length)];
-    this.playOneShot(v.clip, v.rate, v.at, v.end != null ? v.end : null);
+    const v = list[Math.floor(matchRandom.next() * list.length)];
+    const mark = CONFIG.player.anim.contact[v.clip];
+    const grounded = this.steps && !this.isKeeper && !this.feint && !this.aerialStrike &&
+      kind !== 'heel' && kind !== 'volley' && mark != null;
+    this.playOneShot(v.clip, v.rate, grounded ? mark : v.at, v.end ?? null, grounded ? 0 : null);
+    if (grounded) {
+      this.steps.strike(this, kind, v.foot || foot);
+      // На высокой или уже ушедшей передаче контакт не строится. В этом
+      // случае оставшемуся клипу нужен обычный вход из бега.
+      if (!this.steps.kick) this.poseBlend.begin(blendTime('strike'));
+    }
   }
 
   // --- Поза для повтора (src/replay.js) ---
@@ -1247,11 +1273,12 @@ export class Player {
     // Повтор расставляет позы напрямую, и «предыдущая поза» на монтажном стыке
     // ракурсов — чужая: без сброса поправка тянула бы её через новый план
     if (this.poseBlend) this.poseBlend.reset();
-    this.mixer.update(0); // применить позу без продвижения времени
+    this.poseBlend.mix(this.mixer, 0); // применить позу без продвижения времени
   }
 
   // Выход из повтора: клипы снова играют сами
   endReplayPose() {
+    this.setCheer(0);
     if (!this.mixer) return;
     for (const name in this.actions) this.actions[name].paused = false;
     this.oneShot = null;
@@ -1274,10 +1301,16 @@ export class Player {
   }
 
   reset(x = -3, z = 0, rot = Math.PI / 2) {
+    this.setCheer(0);
     this.group.position.set(x, 0, z);
     // Причёску тоже «телепортируем»: пружина считает разницу положений за
     // кадр, и прыжок фигуры через полполя она бы приняла за рывок головой.
     if (this.hair) this.hair.reset();
+    this.steps?.reset();
+    this._faceLockT = 0;
+    this.gkOrder = false;
+    this.gk = null;
+    this.guarding = false;
     // И память о прошлой позе: после розыгрыша с центра она уже ложь
     if (this.poseBlend) this.poseBlend.reset();
     this.vel.set(0, 0, 0);
@@ -1289,6 +1322,9 @@ export class Player {
     this.strikeContactLock = false;
     this.chargeRun = false;
     this.dribbleTouchCd = 0;
+    this.touchFoot = 0;
+    this.touchCd = this.touchPeriod = 0;
+    this.keptTouch = false;
     this.dribbleDir = null;
     this.ballApproach = null;
     this.ownEpisodeT = 0;
@@ -1305,6 +1341,7 @@ export class Player {
     this.trapCushion = 0;
     this.diveT = 0;
     this.diveDir = null;
+    this.diveFace = null;
     this.diveTilt = null;    // амплитуда РУЧНОГО наклона корпуса в броске
     this.downT = 0;
     this.downDur = 0;
@@ -1353,6 +1390,8 @@ export class Player {
     this.group.position.y = 0;
     this.group.rotation.x = 0;
     if (this.ai) {
+      this.ai.onBall = false;
+      this.ai.jockey = false;
       this.ai.dribDir = null;  // мозг AI начинает с чистого листа
       this.ai.holding = false; // кипер не «держит» несуществующий мяч
       this.ai.holdAge = 0;
@@ -1486,7 +1525,7 @@ export class Player {
       powerK: T.heelPower,
       liftK: T.heelLift,
       spread: T.heelSpread,
-      missed: Math.random() < miss,
+      missed: matchRandom.next() < miss,
     };
   }
 
@@ -1507,16 +1546,15 @@ export class Player {
     }
     this.kickCooldown = P.kickCooldown;
     // Разброс направления: бьёшь вслепую, за спину
-    const a = ((Math.random() - 0.5) * 2 * trick.spread * Math.PI) / 180;
+    const a = ((matchRandom.next() - 0.5) * 2 * trick.spread * Math.PI) / 180;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    ball.strike(
+    return this.sendBall(ball,
       { x: dir.x * ca - dir.z * sa, z: dir.x * sa + dir.z * ca },
       power * trick.powerK,
       lift * (trick.liftK != null ? trick.liftK : 1),
       curl,
     );
-    return true;
   }
 
   // Запуск клипа трюка по его собственной таблице кадров (contact/clipEnd):
@@ -1727,13 +1765,13 @@ export class Player {
     const skill = this.look && this.look.touch != null ? this.look.touch : 0.5;
     let risk = FA.base + FA.relAdd * Math.min(1, rel / FA.relRef) + FA.pressAdd * press;
     risk *= Math.max(0.25, 1 - FA.skillK * (skill - 0.5) * 2);
-    const failed = Math.random() < Math.min(FA.maxOut, risk);
+    const failed = matchRandom.next() < Math.min(FA.maxOut, risk);
 
     if (ballVel) {
       let vx = ballVel.x;
       let vz = ballVel.z;
       if (failed) {
-        const a = ((Math.random() * 2 - 1) * FA.spread * Math.PI) / 180;
+        const a = ((matchRandom.next() * 2 - 1) * FA.spread * Math.PI) / 180;
         const ca = Math.cos(a);
         const sa = Math.sin(a);
         vx = (ballVel.x * ca - ballVel.z * sa) * FA.pushK;
@@ -1878,7 +1916,7 @@ export class Player {
         (1 + R.closingK * Math.max(0, closing)) *
         Math.max(0.2, 1 - R.skillK * (skill - 0.5) * 2);
       if (o.ai && o.ai.jockey) p *= R.jockeyK;
-      if (Math.random() >= p) continue;
+      if (matchRandom.next() >= p) continue;
       if (!o.ai) o.ai = { decideCd: 0, dribDir: null };
       o.ai.feint = { x: fx, z: fz, t: R.recover, dur: R.recover };
       bought++;
@@ -2247,7 +2285,7 @@ export class Player {
     const rel = Math.hypot(ball.vel.x - this.vel.x, ball.vel.z - this.vel.z);
     const p = Math.min(T.missMax,
       T.missBase + T.missPerY * Math.max(0, hit.y - CONFIG.ball.radius) + T.missPerRel * rel);
-    return Math.random() < p;
+    return matchRandom.next() < p;
   }
 
   // Клип волея под высоту и бьющую ногу
@@ -2287,6 +2325,11 @@ export class Player {
   // когда микшер уже продвинул позу кадра. Фолбэк — перед грудью.
   holdBallInHands(ball, fallbackY = 1.05) {
     const bp = ball.mesh.position;
+    if(this.steps?.keeper?.place(this,ball)) {
+      ball.vel.set(0,0,0);
+      ball.spin=ball.afterTouch=0;
+      return;
+    }
     const mid = this.handsWorldPoint(_handA);
     if (mid) {
       bp.set(mid.x, Math.max(CONFIG.ball.radius, mid.y), mid.z);
@@ -2390,7 +2433,12 @@ export class Player {
           : Math.max(0, 1 - ((a - this.jumpRise) / this.jumpFall) ** 2) * h; // падение
       }
       jumpY = y;
-      if (this.jumpT <= 0) { jumpY = 0; this.jumpHeight = null; }
+      if (this.jumpT <= 0) {
+        jumpY = 0;
+        this.jumpHeight = null;
+        // После ловли в прыжке руки переходят от верхней точки к груди.
+        if (this.isKeeper && this.ai?.holding) this.poseBlend?.begin(blendTime('exit'));
+      }
     }
     // Бросок корпусом (ласточка) и подъём: наклон фигуры по взгляду
     // (порядок эйлера YXZ), после броска — лежим и встаём клипом getup.
@@ -2494,10 +2542,11 @@ export class Player {
         this.endOneShot();
       }
       this.updateLoco(dt, speed);
-      this.mixer.update(dt);
+      this.poseBlend.mix(this.mixer, dt);
       // Поправка позы — СРАЗУ после микшера и ДО всего остального: слои «живой
       // корпус», причёска и ткань обязаны видеть уже сшитую позу, иначе голова
       // и хвост поедут по несшитой и опоздают на кадр.
+      this.steps?.apply(this);
       if (this.poseBlend) this.poseBlend.apply();
       this.lockRootXZ();
       this.updatePose(dt, speed);
@@ -2587,9 +2636,11 @@ export class Player {
       if (feintMove.cap != null) maxSpeed = feintMove.cap;
     }
 
-    const k = Math.min(1, dt * (feintMove ? P.approach.accel : P.accel));
-    this.vel.x += (mvx * maxSpeed - this.vel.x) * k;
-    this.vel.z += (mvz * maxSpeed - this.vel.z) * k;
+    if (feintMove || this.isKeeper || this.diveT>0 || this.tackleT>0 || this.aerialStrike || this.downT>0) {
+      const k = Math.min(1, dt * (feintMove ? P.approach.accel : P.accel));
+      this.vel.x += (mvx * maxSpeed - this.vel.x) * k;
+      this.vel.z += (mvz * maxSpeed - this.vel.z) * k;
+    } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,!!opts.sprint);
     pos.x += this.vel.x * dt;
     pos.z += this.vel.z * dt;
 
@@ -2601,7 +2652,10 @@ export class Player {
 
     // Корпус: бежим — смотрим по ходу; стоим — куда велел мозг (обычно на мяч)
     const speed = Math.hypot(this.vel.x, this.vel.z);
-    if (this._driveFeintSpin(dt)) {
+    if (this.isKeeper && (this.diveT>0 || this.downT>0) && this.diveFace != null) {
+      // Вратарь летит в сторону, оставаясь грудью к полю.
+      this.rot=this.diveFace;
+    } else if (this._driveFeintSpin(dt)) {
       // Разворот Марадоны: корпус крутит сам финт
     } else if (this._driveFaceLock(dt)) {
       // Корпус доезжает в только что нанесённый удар — руль на это время его
@@ -2629,35 +2683,31 @@ export class Player {
       }
     }
     this.group.rotation.y = this.rot;
-
+    this.guarding = !!(this.ai?.jockey && !this.team?.attacking);
     this._updateAnim(dt, speed);
     this.shadow.position.x = pos.x;
     this.shadow.position.z = pos.z;
   }
 
-  // Ведение AI: мяч у ноги подтягивается в сторону курса (как липкое
-  // ведение человека, но без ввода). Работает только на владеющем (isToucher).
+  // Компьютер сам выбирает курс, расстояние и сила касания общие с человеком.
   aiDribble(dt, ball, dirX, dirZ) {
-    const P = CONFIG.player;
-    const bp = ball.mesh.position;
-    const pos = this.group.position;
-    if (this.kickCooldown > 0 || bp.y > CONFIG.ball.radius * 2.2) return;
-    const dist = Math.hypot(bp.x - pos.x, bp.z - pos.z);
-    if (dist > P.stickyRadius) return;
-    const tx = pos.x + dirX * P.dribbleAhead;
-    const tz = pos.z + dirZ * P.dribbleAhead;
-    ball.vel.x = this.vel.x + (tx - bp.x) * P.dribbleStrength;
-    ball.vel.z = this.vel.z + (tz - bp.z) * P.dribbleStrength;
+    if (this.feint || this.tackleT>0 || this.aerialStrike) return;
+    playTouch(this,ball,dirX,dirZ,false);
   }
 
-  // Удар AI: пас/выстрел/вынос — обычный strike с анимацией и кулдауном.
-  // anim: строка — ВИД касания (см. CONFIG.player.anim.strike), объект —
-  // конкретный клип (так вратарь играет свои ловли и выбросы).
-  //
-  // Раньше AI вообще не считал бьющую ногу — и все 22 фигуры весь матч били
-  // одним левоногим клипом. Теперь нога определяется тем же правилом, что у
-  // человека, и ДО доворота корпуса: важно, слева или справа мяч был
-  // относительно СТАРОГО взгляда, а не после разворота в удар.
+  recordShot() {
+    if (!this.team) return;
+    this.team.match.shotBy = this;
+    this.team.bump('shot');
+    if (this.team.seqPasses >= 3) this.team.bump('shotAfter3');
+  }
+
+  sendBall(ball,...args) {
+    if (this.team?.match.onDelivery?.(this)===false) return false;
+    ball.strike(...args);
+    return true;
+  }
+
   aiKick(ball, dir, power, lift, curl = 0, anim = null) {
     const d = Math.hypot(dir.x, dir.z) || 1;
     const ndir = { x: dir.x / d, z: dir.z / d };
@@ -2667,10 +2717,9 @@ export class Player {
     // по двум матчам: 42 % касаний AI шли под углом больше 100° к взгляду.
     const trick = this.trickTouch(ndir.x, ndir.z, ball);
     if (trick) {
-      this.playTrick(trick, ball, ndir, power, lift, curl);
-      return;
+      return this.playTrick(trick, ball, ndir, power, lift, curl);
     }
-    ball.strike(ndir, power, lift, curl);
+    if (!this.sendBall(ball, ndir, power, lift, curl)) return false;
     this.lastKick = { foot, contact: 'inside' };
     this.faceStrike(Math.atan2(ndir.x, ndir.z)); // корпус ДОЕЗЖАЕТ в удар, не щёлкает
     this.kickCooldown = CONFIG.player.kickCooldown;
@@ -2688,6 +2737,7 @@ export class Player {
       power: Math.min(1, power / CONFIG.shot.powerMax),
       foot,
     });
+    return true;
   }
 
   update(dt, input, ball) {
@@ -2709,10 +2759,11 @@ export class Player {
       this.ai.feint.t -= dt;
       if (this.ai.feint.t <= 0) this.ai.feint = null;
     }
-    this.updateTackle(dt, ball); // скольжение подката и его контакты
+    this.updateTackle(dt, ball);
+    if (this.team?.match.state === 'restart') return;
     const downed = this.downT > 0; // лежим после броска — ввод не работает
 
-    // ФИНТ (Shift / LT). Заказ читается ДО движения и до липкого ведения:
+    // ФИНТ (Shift / LT). Заказ читается ДО движения и до касания при ведении:
     // толчок мяча обязан случиться раньше, чем ведение вернёт его под ногу.
     // Не исполнился (нет мяча, кулдаун) — заказ снимаем, иначе он дождался
     // бы владения и выстрелил сам по себе через секунду.
@@ -2728,7 +2779,16 @@ export class Player {
     //   удар с хода подъёмом; стрелки продолжают рулить бегом;
     // - начал С МЕСТА / на шаге — прицельная стойка: игрок тормозит, взгляд
     //   заморожен, стрелки двигают прицел по створу (щечка, как раньше)
-    const aiming = input.shot.held;
+    // Назначение кнопки фиксируется при нажатии: после выигранного
+    // отбора отпускание не должно отправить мяч в трибуны.
+    const m=this.team?.match, owner=m?.toucher;
+    const defending=m?.state==='play' && !this.isToucher &&
+      (owner ? owner.team!==this.team : m.possession!==this.team) &&
+      ball.mesh.position.y<P.kickMaxBallY;
+    const jockey=defending && input.pass.held && !downed && !!owner && !owner.isKeeper;
+    if (jockey) input.pass.defending=true;
+    if (defending && input.shot.held && owner && !owner.isKeeper) input.shot.defending=true;
+    const aiming = input.shot.held && !input.shot.defending;
     const speedNow = Math.hypot(this.vel.x, this.vel.z);
     if (aiming && !this.chargeRun && speedNow > CONFIG.shot.runKeepSpeed) this.chargeRun = true;
     if (!aiming) this.chargeRun = false;
@@ -2768,7 +2828,7 @@ export class Player {
     // навес/пас/удар заряжается или ждёт окно дополнительных тапов, ноги
     // сохраняют разбег к мячу и не принимают резкую смену прицела за поворот.
     // В обороне это не включается: без владения S остаётся навалом корпусом.
-    const strikeCommitted = !!input.strikeCommitted;
+    const strikeCommitted = !!input.strikeCommitted && !jockey && !input.shot.defending;
     // «Эпизод владения» покрывает случай, когда спринтерский толчок только что
     // вынес мяч вперёд из зоны контроля (hasBall/isToucher на миг false): игрок
     // ещё хозяин, если мяч рядом, низом и НЕ у соперника (фидбек Олега 22.07:
@@ -2820,7 +2880,10 @@ export class Player {
       const controlSeen = this.isToucher === true && approachDist <= P.stickyRadius &&
         bpEarly.y < CONFIG.ball.radius * 2.2;
       a.controlTime = controlSeen ? a.controlTime + dt : 0;
-      const unavailable = a.ttl <= 0 || downed || this.diveT > 0 || brake ||
+      const cancelRun = a.kind==='switch' && a.age>.09 && intentLen>.6 &&
+        (input.move.x*(bpEarly.x-pos.x)+input.move.z*(bpEarly.z-pos.z)) < -.35*approachDist &&
+        this.team?.receiver!==this && approachDist>1.6;
+      const unavailable = cancelRun || a.ttl <= 0 || downed || this.diveT > 0 || brake ||
         this.kickCooldown > 0 || bpEarly.y > APP.maxBallY;
       if (unavailable) {
         this.cancelBallApproach();
@@ -2871,7 +2934,12 @@ export class Player {
         // …но у самой точки мяч уже там, и гнаться надо за мячом
         if (dLeft > APP.strikeHoldRadius) tgt = rt;
       }
-      if (tgt) {
+      if (bpEarly.y<=P.kickMaxBallY && rcvTeam.receiveTarget) {
+        receiverMove=meetGround(this,ball,rcvTeam.receiveTarget,rcvTeam.receiveSpace);
+        approachMove=null;
+        sprinting=input.sprint || (rcvTeam.receiveSpace &&
+          Math.hypot(rcvTeam.receiveTarget.x-pos.x,rcvTeam.receiveTarget.z-pos.z)>3);
+      } else if (tgt) {
         const dcx = tgt.x - pos.x;
         const dcz = tgt.z - pos.z;
         const dc = Math.hypot(dcx, dcz);
@@ -3037,11 +3105,25 @@ export class Player {
       if (feintMove.cap != null) maxSpeed = feintMove.cap;
     }
 
-    const k = Math.min(1, dt *
-      ((approachMove || strikeMove || receiverMove || aerialMove || feintMove)
-        ? APP.accel : P.accel));
-    this.vel.x += (mvx * maxSpeed - this.vel.x) * k;
-    this.vel.z += (mvz * maxSpeed - this.vel.z) * k;
+    if (jockey && this.tackleT<=0 && !feintMove) {
+      const op=owner.group.position, G=P.ground;
+      const goal=this.team.ownGoalX-op.x;
+      const len=Math.hypot(goal,op.z)||1;
+      const dx=op.x+goal/len*G.contain+owner.vel.x*.16-pos.x;
+      const dz=op.z-op.z/len*G.contain+owner.vel.z*.16-pos.z;
+      const d=Math.hypot(dx,dz);
+      const k=1/Math.max(1.8,d);
+      mvx=dx*k+input.move.x*.60;
+      mvz=dz*k+input.move.z*.60;
+      const scale=Math.max(1,Math.hypot(mvx,mvz));
+      mvx/=scale; mvz/=scale;
+    }
+    const urgent=approachMove || strikeMove || receiverMove || aerialMove;
+    if (feintMove || this.diveT>0 || this.tackleT>0 || this.aerialStrike || downed) {
+      const k=Math.min(1,dt*((urgent || feintMove) ? APP.accel : P.accel));
+      this.vel.x+=(mvx*maxSpeed-this.vel.x)*k;
+      this.vel.z+=(mvz*maxSpeed-this.vel.z)*k;
+    } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,urgent || jockey);
     pos.x += this.vel.x * dt;
     pos.z += this.vel.z * dt;
 
@@ -3062,12 +3144,25 @@ export class Player {
       }
     }
 
-    // --- Разворот корпуса. В прицельной стойке взгляд заморожен.
+    // --- Разворот корпуса. Вблизи ворот D заказывает опорный шаг,
+    // включая короткий тап и приём с разворота. Жест и финт сохраняют
+    // собственное направление. Защитный D по-прежнему означает отбор.
     // При ведении, пока мяч ДАЛЕКО впереди, игрок смотрит НА МЯЧ и бежит за
     // ним — корпус разворачивается на новый курс только когда мяч рядом с ногой
     // (фидбек Олега: иначе игрок доворачивался раньше мяча, и мяч «прилетал
     // сбоку»). Вне ведения — обычный разворот в сторону бега.
     const speed = Math.hypot(this.vel.x, this.vel.z);
+    const liningUp = !input.shot.defending && !input.feintHeld && !oppHasBall &&
+      !downed && !this.feint && this.diveT<=0 && this.tackleT<=0 && this.kickCooldown<=0 &&
+      !aerialIntent && bpEarly.y<P.kickMaxBallY && dClaim<APP.strikePursuitRange &&
+      (aiming || input.shot.consumePeek()!==null || this.pendingStrike?.type==='shot');
+    const gx = liningUp && this.team ? this.team.attackGoalX-bpEarly.x : 0;
+    const range = Math.hypot(gx,bpEarly.z);
+    const pivot = liningUp && gx!==0 && range<CONFIG.shot.turnRange;
+    if (pivot) {
+      this._faceLock=Math.atan2(gx,-bpEarly.z);
+      this._faceLockT=P.strikeFaceTime;
+    }
     if (this._driveFeintSpin(dt)) {
       // Разворот Марадоны: корпус крутит сам финт, обычная логика молчит
     } else if (this._driveFaceLock(dt)) {
@@ -3098,6 +3193,11 @@ export class Player {
       const want2 = d * Math.min(1, turn * dt);
       this.rot += Math.max(-step, Math.min(step, want2));
     }
+    this.guarding = jockey;
+    if (jockey && speed<4.6 && !this.tackleT) {
+      const angle=Math.atan2(bpEarly.x-pos.x,bpEarly.z-pos.z)-this.rot;
+      this.rot+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,dt*P.turnRate);
+    }
     this.group.rotation.y = this.rot;
 
     this._updateAnim(dt, speed);
@@ -3115,6 +3215,7 @@ export class Player {
     const reach = this.controlling ? P.controlKeepRadius : P.controlRadius;
     // isToucher выставляет Match: из 22 игроков мячом владеет ближайший.
     // В одиночных тестах поля нет — undefined !== false, всё работает как раньше.
+    const wasControlling=this.controlling;
     this.hasBall = this.isToucher !== false &&
       this.kickCooldown <= 0 &&
       dist < reach &&
@@ -3138,17 +3239,22 @@ export class Player {
       const ownerNow = this.team && this.team.match ? this.team.match.toucher : null;
       if (!ownerNow || ownerNow === this) this.beginBallApproach('dribble', ball);
     }
-    const canKick = this.kickCooldown <= 0 &&
+    const canKick = this.kickCooldown <= 0 && (!owner || owner===this) &&
       dist < P.kickRadius &&
       bp.y < P.kickMaxBallY;
 
+    const turning = pivot && (gx*Math.sin(this.rot)-bp.z*Math.cos(this.rot)) <
+      range*Math.cos(CONFIG.shot.readyAngle);
+    if (canKick && this.hasBall && speed<CONFIG.shot.runKeepSpeed && pivot) {
+      if (turning) setForTurn(this,ball,gx/range,-bp.z/range);
+      else if (speed<.5 && this.touchCd<=0 && this.keptTouch) ball.vel.x=ball.vel.z=0;
+    }
     if (this.dribbleTouchCd > 0) this.dribbleTouchCd -= dt;
     if (!this.hasBall) this.dribbleDir = null; // мяч потерян — курс ведения сброшен
-    // Пока ноги ещё честно добегают до мяча, обычное липкое ведение не должно
-    // параллельно тянуть тот же мяч. После завершения контакта latch уже снят,
-    // и этот блок исполняется в том же кадре.
-    if (this.hasBall && !this.ballApproach && !strikeRunLock && !this.pendingStrike) {
-      if ((sprinting || this.sprintBoost > 0.35) && speed > P.sprintTouchMinSpeed) {
+    // Пока добегаем до мяча или готовим удар, не тратим касание на ведение.
+    if (this.hasBall && !this.feint && !feintMove && !this.ballApproach && !strikeRunLock &&
+        !this.pendingStrike && input.pass.consumePeek()===null && input.through.consumePeek()===null && input.shot.consumePeek()===null) {
+      if (input.sprint && speed > P.sprintTouchMinSpeed && !input.feintHeld && (this.keptTouch || Math.hypot(ball.vel.x-this.vel.x,ball.vel.z-this.vel.z)<P.ground.fast)) {
         // Дриблинг на спринте — ТОЛЧКАМИ (фидбек Олега, 17.07.2026):
         // игрок пинает мяч вперёд, тот катится и тормозит (трение в ball.update),
         // игрок догоняет и пинает снова — мяч ритмично то у ног, то на отдалении.
@@ -3157,14 +3263,12 @@ export class Player {
         const dd = this.dribbleDir || { x: this.facing.x, z: this.facing.z };
         const relX = bp.x - pos.x, relZ = bp.z - pos.z;
         const ahead = relX * dd.x + relZ * dd.z; // проекция на курс ведения
-        // Боковое удержание: мяч не сползает с линии ведения, продольно — свободно
+        // Боковую поправку даём только при встрече бутсы с мячом.
         const latX = relX - ahead * dd.x;
         const latZ = relZ - ahead * dd.z;
-        ball.vel.x -= latX * P.sprintTouchLateral;
-        ball.vel.z -= latZ * P.sprintTouchLateral;
         // Мяч подкатился к ноге и пауза выдержана — новый толчок
         if (ahead < P.sprintTouchTrigger && dist <= APP.contactRadius &&
-            this.dribbleTouchCd <= 0) {
+            this.dribbleTouchCd <= 0 && (!this.keptTouch || this.touchPeriod-this.touchCd>=P.ground.recoverTouch)) {
           // Толчок — в сторону ввода (руль применяется у мяча), без ввода — по корпусу
           let pdx = this.facing.x;
           let pdz = this.facing.z;
@@ -3186,29 +3290,20 @@ export class Player {
           const pushK = P.sprintTurnPushMin +
             (1 - P.sprintTurnPushMin) * Math.max(0, turnDot);
           const push = speed * P.sprintTouchPush * pushK;
-          ball.vel.x = pdx * push;
-          ball.vel.z = pdz * push;
+          if (this.team?.match.contact(this)===false) return;
+          this.steps?.touch(this,ball,this.touchFoot||1,false);
+          this.keptTouch=true;
+          ball.vel.x = pdx * push - latX * P.sprintTouchLateral;
+          ball.vel.z = pdz * push - latZ * P.sprintTouchLateral;
           this.dribbleDir = { x: pdx, z: pdz };
-          this.dribbleTouchCd = P.sprintTouchInterval;
+          this.touchCd = this.touchPeriod = this.dribbleTouchCd = P.sprintTouchInterval;
           this.beginBallApproach('dribble', ball);
         }
       } else if (!brake) {
         // Медленное ведение: мяч липнет у ноги — близкий контроль.
-        // В прицельной стойке (brake) НЕ подтягиваем: мяч остаётся там, куда
-        // игрок подставил корпус — от этого зависит бьющая нога.
-        // ВАЖНО (фидбек Олега): липнет только мяч РЯДОМ и ПЕРЕД игроком —
-        // издалека/из-за спины мяч не «прилетает сбоку», игрок добегает сам
-        const aheadF = (bp.x - pos.x) * this.facing.x + (bp.z - pos.z) * this.facing.z;
-        if (dist < P.stickyRadius && aheadF > -0.3) {
-          // БЛИЖНИЙ КОНТРОЛЬ (Shift/LT удерживается): мяч держится вплотную к
-          // ноге, темп ниже. Тот же смысл, что у L2 в EA FC, и та же цена —
-          // мяч не убежит, но и уйти от прессинга на скорости уже нельзя
-          const CC = CONFIG.player.feint.close;
-          const ahead = input.feintHeld ? CC.ahead : P.dribbleAhead;
-          const target = pos.clone().addScaledVector(this.facing, ahead);
-          ball.vel.x = this.vel.x + (target.x - bp.x) * P.dribbleStrength;
-          ball.vel.z = this.vel.z + (target.z - bp.z) * P.dribbleStrength;
-        }
+        // Обычный шаг и короткие касания при зажатом финте.
+        const dir = Math.hypot(input.move.x,input.move.z)>.25 ? input.move : this.facing;
+        playTouch(this,ball,dir.x,dir.z,input.feintHeld);
       }
     }
 
@@ -3241,7 +3336,16 @@ export class Player {
 
     // Борьба корпусом (ресёрч 12): кнопка ПАСА, когда мяч не у нас, —
     // навал плечом на владельца / оттеснение соперника под верховым мячом
-    if (pass !== null && !downed && this.tryChallenge(ball)) pass = null;
+    if (pass!==null && !downed && (input.pass.defending || (defending && owner))) {
+      if (owner && owner.team!==this.team && !owner.isKeeper) this.tryChallenge(ball);
+      pass=null;
+    } else if (pass !== null && !downed && this.tryChallenge(ball)) pass = null;
+    if (shot!==null && (input.shot.defending || (defending && owner))) {
+      if (defending && !downed && owner && !owner.isKeeper) this.poke(ball,owner);
+      shot=null;
+    }
+    if (!input.pass.held) input.pass.defending=false;
+    if (!input.shot.held) input.shot.defending=false;
 
     let strike = null;
     if (pass !== null) strike = { type: 'pass', v: pass, mod: passMod };
@@ -3270,7 +3374,7 @@ export class Player {
         ...strike,
         ttl: airborne ? P.aerial.buffer
           : (airPass ? P.firstTime.buffer : P.strikeBufferTime),
-        aim: null,
+        aim: input.releasedAim(pass, through, shot),
         // Модификатор берётся из ЗАЩЁЛКИ КНОПКИ (состояние Q/LB в момент
         // НАЖАТИЯ), а не спрашивается заново: к кадру отпускания Q успевает
         // подняться, и заброс молча превращался в обычный пас на ход
@@ -3311,10 +3415,7 @@ export class Player {
     // методике — бегущий стартует ВО ВРЕМЯ передачи, а не после неё
     if (input.through.held && this.team && this.team.armSpaceRun &&
         (this.isToucher || this.hasBall)) {
-      const al = Math.hypot(input.move.x, input.move.z);
-      this.team.armSpaceRun(this,
-        al > 0.3 ? { x: input.move.x / al, z: input.move.z / al } : null,
-        input.through.charge01);
+      this.team.armSpaceRun(this, input.through.aim, input.through.charge01);
     }
 
     // Пока пас ждёт мяча, стик пишет НАПРАВЛЕНИЕ будущей передачи:
@@ -3328,7 +3429,8 @@ export class Player {
     }
 
     const diving = this.diveT > 0;
-    if (canKick && !diving && !downed && this.pendingStrike) {
+    if (canKick && !diving && !downed && this.pendingStrike &&
+        !(turning && this.pendingStrike.type==='shot')) {
       const s = this.pendingStrike;
       this.pendingStrike = null;
       this.strikeContactLock = false;
@@ -3358,7 +3460,7 @@ export class Player {
         // ПАС В КАСАНИЕ ПО КАТЯЩЕМУСЯ МЯЧУ. Мяч ещё не был под контролем и
         // подкатился на скорости — значит игрок бьёт по нему сходу, и цена та
         // же, что у паса с лёта: помощь урезана, разброс добавлен, сила цела
-        const ftGround = !this.controlling &&
+        const ftGround = !wasControlling &&
           Math.hypot(ball.vel.x - this.vel.x, ball.vel.z - this.vel.z) >= P.firstTime.groundRel;
         if (ftGround) {
           const raw = aimDir || new THREE.Vector3(this.facing.x, 0, this.facing.z);
@@ -3388,16 +3490,17 @@ export class Player {
         // Пас себе за спину человек отдаёт ПЯТКОЙ — на тех же условиях, что AI
         const ptrick = this.trickTouch(pdir.x, pdir.z, ball);
         if (ptrick) {
-          this.playTrick(ptrick, ball, pdir, ppow, plift);
+          if (!this.playTrick(ptrick, ball, pdir, ppow, plift)) return;
         } else {
-          ball.strike(pdir, ppow, plift);
+          if (!this.sendBall(ball, pdir, ppow, plift)) return;
+          this.lastKick = {foot:this.kickFoot(ball),contact:'inside'};
           this.kickCooldown = P.kickCooldown;
           // СЕМЕЙСТВО КЛИПОВ ПО ВИДУ ПАСА. Раньше человек на любой передаче
           // играл `toe` — короткий тычок, — и пас на ход визуально ничем не
           // отличался от паса в ноги, хотя семейство `through` с настоящей
           // проводкой лежит в таблице ударов с 26.07 и не использовалось
           // человеком НИ РАЗУ
-          this.playStrike(lob ? 'cross' : (s.type === 'through' ? 'through' : 'toe'));
+          this.playStrike(lob ? 'cross' : (s.type === 'through' ? 'through' : 'pass'));
           this.setStrikeLean({
             clip: this.currentName,
             lift: plift,
@@ -3408,6 +3511,7 @@ export class Player {
         // СТЕНОЧКА (Q/LB + пас, 22.07.2026): пас ушёл партнёру — пасующий сам
         // рвёт вперёд за спину опекуну, курсор переходит на адресата (как
         // L1+пас в PES 5/6). Возврат мяча на ход — W
+        if (assist?.pass) this.team.commitPass(assist.pass,this);
         if (!lob && assist && (s.combo || input.comboHeld) &&
             this.team && this.team.startManualOneTwo) {
           this.team.startManualOneTwo(this);
@@ -3422,7 +3526,7 @@ export class Player {
         const fl = Math.hypot(input.move.x, input.move.z);
         const fstick = fl > 0.01 ? { x: input.move.x / fl, z: input.move.z / fl } : null;
         if (!(input.feintHeld && this.tryFeint(ball, fstick, { fake: true }))) {
-          this.shoot(s.v, input, ball);
+          this.shoot(s.v, input, ball, null, { aim:s.aim, pivot });
         }
       } else if (s.type === 'swipe') {
         this.swipeShot(s.v, input, ball);
@@ -3687,7 +3791,7 @@ export class Player {
 
     const sol = this.crossSolution(t, ev.charge, input, ball);
     if (sol) {
-      ball.strike(sol.dir, sol.power, sol.lift, sol.spin);
+      this.sendBall(ball, sol.dir, sol.power, sol.lift, sol.spin);
       this.lastKick = { foot: sol.foot, contact: 'inside' };
       this.kickCooldown = CONFIG.player.kickCooldown;
       this.playStrike('cross'); // навес — широкий мах под мяч
@@ -3713,7 +3817,7 @@ export class Player {
 
     // Нога — по корпусу; если крутка к воротам «наружу» от неё — шведка
     const fw = this.applyFootwork(curl, ball);
-    ball.strike(f, power * fw.powerF, lift, curl * fw.curlF);
+    this.sendBall(ball, f, power * fw.powerF, lift, curl * fw.curlF);
     this.kickCooldown = CONFIG.player.kickCooldown;
     this.playStrike('cross');
     this.afterCross(ball);
@@ -3825,7 +3929,7 @@ export class Player {
     const nz = dz / dist;
     const dir = new THREE.Vector3(nx * ca - nz * sa, 0, nx * sa + nz * ca);
 
-    ball.strike(dir, power, lift, spin);
+    this.sendBall(ball, dir, power, lift, spin);
     this.lastKick = { foot, contact: 'inside' };
     this.faceStrike(Math.atan2(dir.x, dir.z));
     this.kickCooldown = CONFIG.player.kickCooldown;
@@ -3899,8 +4003,9 @@ export class Player {
           (P.through.powerMax - P.through.powerMin) * c01, dir, { charge: c01 })
         : null;
       if (assist) {
-        ball.strike(assist.dir, assist.power,
-          assist.lift != null ? assist.lift : P.through.lift);
+        if (!this.sendBall(ball, assist.dir, assist.power,
+          assist.lift != null ? assist.lift : P.through.lift)) return;
+        if (assist.pass) this.team.commitPass(assist.pass,this);
         this.faceStrike(Math.atan2(assist.dir.x, assist.dir.z));
         this.kickCooldown = P.kickCooldown;
         this.playStrike(kind === 'lob' ? 'cross' : 'through');
@@ -3908,7 +4013,7 @@ export class Player {
       }
       const fw = this.applyFootwork(curl, ball);
       const power = P.through.powerMin + (P.through.powerMax - P.through.powerMin) * (charge / 0.45);
-      ball.strike(dir, power * fw.powerF, P.through.lift, curl * 0.5 * fw.curlF);
+      this.sendBall(ball, dir, power * fw.powerF, P.through.lift, curl * 0.5 * fw.curlF);
     } else {
       // Тип дуги по скорости жеста (экранов/сек): медленный — свеча,
       // средний — настильный, резкий — низовой прострел
@@ -3917,7 +4022,7 @@ export class Player {
       // изгиб пальца добавляется к природной крутке ноги
       const sol = this.crossSolution(type, charge, input, ball, curl * 0.5);
       if (sol && sol.dir.dot(dir) > 0.25) {
-        ball.strike(sol.dir, sol.power, sol.lift, sol.spin);
+        this.sendBall(ball, sol.dir, sol.power, sol.lift, sol.spin);
         this.lastKick = { foot: sol.foot, contact: 'inside' };
         this.faceStrike(Math.atan2(sol.dir.x, sol.dir.z));
         this.kickCooldown = P.kickCooldown;
@@ -3931,7 +4036,7 @@ export class Player {
       const fw = this.applyFootwork(curl, ball);
       const power = (type.powerMin + (type.powerMax - type.powerMin) * charge) * fw.powerF;
       const lift = power * Math.tan((type.angle * Math.PI) / 180);
-      ball.strike(dir, power, lift, curl * fw.curlF);
+      this.sendBall(ball, dir, power, lift, curl * fw.curlF);
       this.afterCross(ball);
     }
     // Развернуться в сторону мяча — читаемость
@@ -4056,11 +4161,7 @@ export class Player {
     }
 
     const f = gesture ? gesture.dir : this.facing;
-    if (gesture) {
-      // Корпус и анимация тоже поворачиваются по нарисованному удару.
-      this.facing.copy(f);
-      this.faceStrike(Math.atan2(f.x, f.z));
-    }
+    if (gesture) this.faceStrike(Math.atan2(f.x, f.z));
 
     // Сердце замыкания (ресёрч 11, принцип PES): мощь даёт ВРЫВАНИЕ.
     // Скорость бега в сторону удара конвертируется в силу; на скорости
@@ -4142,11 +4243,9 @@ export class Player {
           A.jumpHeight * (1 - A.jumpChargeH + A.jumpChargeH * Math.min(1, charge)));
       }
     }
-    // Замыкание (голова / с лёта) ВСЕГДА наводится на ЧУЖИЕ ворота, а не летит
-    // по корпусу: врывающийся под прострел встречает мяч боком/спиной к воротам,
-    // и удар «по взгляду» уходил в сторону или назад (фидбек Олега 22.07:
-    // «отскочило в другую сторону от ворот»). Ворота берём от команды.
-    const goalX = (opts.aerial && this.team)
+    // Для замыкания и удара с разворота берём ворота атаковавшей команды.
+    // При приёме спиной и на простреле направление корпуса ещё меняется.
+    const goalX = ((opts.aerial || opts.pivot) && this.team)
       ? this.team.attackGoalX
       : (f.x >= 0 ? 1 : -1) * (F.length / 2);
     const toGoal = new THREE.Vector3(goalX - bp.x, 0, -bp.z);
@@ -4159,34 +4258,58 @@ export class Player {
 
     // Замыкание идёт по прицельной ветке ВСЕГДА (наводится на ворота), даже
     // если корпус смотрит вбок — иначе кивок/удар с лёта улетал «в поле».
-    // Обычный удар (не aerial) прицеливается только в конусе к воротам.
+    // В последней трети прицел включается при готовности опорной ноги.
+    // Издали для него по-прежнему нужно смотреть в створ.
     const useAim = aimOk && dist > 2.5 &&
-      (opts.aerial || (angle < S.assistAngle && dist < S.assistDist && Math.abs(f.x) > 0.1));
+      (opts.aerial || opts.pivot || (angle < S.assistAngle && dist < S.assistDist && Math.abs(f.x) > 0.1));
 
     const launch = new THREE.Vector3();
     if (useAim) {
       // БЕЗ магнита: базовый прицел — точка, куда смотрит игрок на линии ворот.
       // Стрелки сдвигают её; за штангу — можно, промах реален. Замыкание боком
       // к воротам взгляда не имеет — целим в центр створа, стрелки уводят в угол.
-      const baseZ = opts.aerial
+      const baseZ = opts.aerial || (opts.pivot && Math.abs(f.x)<.1)
         ? 0
         : bp.z + (f.z / f.x) * (goalX - bp.x);
-      const aimZ = gesture ? 0 : (input.shotAim ? input.shotAim.z : 0);
+      const aimZ = gesture ? 0 : opts.aim?.z || 0;
       const maxZ = G.width / 2 + S.aimSlack;
-      let targetZ = Math.max(-maxZ, Math.min(maxZ, baseZ)) + aimZ * S.aimRange;
+      let targetZ;
+      if (gesture || opts.aerial) {
+        // Свайп уже содержит угол, верховой мяч направляется отдельно.
+        targetZ = Math.max(-maxZ, Math.min(maxZ, baseZ)) + aimZ*S.aimRange;
+      } else {
+        // Наклон стика во время замаха выбирает место в створе.
+        // При полном отклонении можно пробить в дальний даже с фланга.
+        const manual = Math.sqrt(Math.min(1,Math.abs(aimZ)));
+        const neutral = S.neutralAim*Math.tanh(baseZ/S.aimEase);
+        targetZ = neutral*(1-manual)+Math.sign(aimZ)*manual*S.aimRange;
+        let pressure=0;
+        for(const o of this.team?.opponents || []) {
+          if(o.downT>0) continue;
+          const op=o.group.position;
+          const d=Math.hypot(op.x-bp.x,op.z-bp.z);
+          pressure=Math.max(pressure,1-d/S.space);
+        }
+        const rushed=pressure*S.pressureError+this.sprintBoost*S.sprintError;
+        const distance=Math.max(0,dist-S.settledRange)*S.shotError;
+        const force=Math.max(0,effCharge-S.riskFrom)*S.powerError;
+        const error=(rushed+distance+angle/S.assistAngle*S.angleError+force)*noiseK;
+        nz+=error;
+        ny+=error*S.riseError;
+      }
       let targetY = (S.heightMin + (S.heightMax - S.heightMin) *
         Math.min(effCharge / S.overchargeFrom, 1)) * (st.heightFactor || 1);
-      if (effCharge > S.overchargeFrom) targetY += Math.random() * S.overchargeRise; // перезаряд — риск выше ворот
-      targetZ += (Math.random() - 0.5) * 2 * nz;
-      targetY += (Math.random() - 0.5) * 2 * ny;
+      if (effCharge > S.overchargeFrom) targetY += matchRandom.next() * S.overchargeRise; // перезаряд — риск выше ворот
+      targetZ += (matchRandom.next() - 0.5) * 2 * nz;
+      targetY += (matchRandom.next() - 0.5) * 2 * ny;
       // ЦЕНА ТАЙМИНГА ЗАМЫКАНИЯ. По створу — просто добавка к разбросу.
       // По высоте — СИММЕТРИЧНАЯ: `overchargeRise` выше поднимает цель только
       // ВВЕРХ, и для обычного удара это наказание (мяч над перекладиной), а для
       // замыкания наоборот ПОДАРОК — у кивка цель по высоте занижена
       // (heightFactor 0.55), и подъём кладёт мяч в верхний угол. Мазаный удар
       // головой уходит куда угодно, и вверх, и в газон
-      if (claimSpread > 0) targetZ += (Math.random() - 0.5) * 2 * claimSpread;
-      if (claimRise > 0) targetY += (Math.random() - 0.5) * 2 * claimRise;
+      if (claimSpread > 0) targetZ += (matchRandom.next() - 0.5) * 2 * claimSpread;
+      if (claimRise > 0) targetY += (matchRandom.next() - 0.5) * 2 * claimRise;
 
       // Помощь в ударах: небольшой промах прощается — прицел дотягивается
       // в створ (максимум level×pullMeters метров). Чем меньше был промах,
@@ -4236,7 +4359,7 @@ export class Player {
     } else {
       // Обычный удар по направлению взгляда, высота растёт с замахом
       const lift = (S.freeLiftMin + (S.freeLiftMax - S.freeLiftMin) * effCharge) * st.liftFactor;
-      launch.set(this.facing.x * power, lift, this.facing.z * power);
+      launch.set(f.x * power, lift, f.z * power);
     }
     this.kickCooldown = CONFIG.player.kickCooldown;
     // Замыкание (голова / с лёта): анимация замаха играет СЕЙЧАС с начала, а
@@ -4248,6 +4371,10 @@ export class Player {
     if (opts.compute) return { vel: launch, spin: curl };
 
     // Ласточка и обычный удар — применяем сразу; клип с кадра контакта
+    if (this.team?.match.onDelivery?.(this)===false) return;
+    this.recordShot();
+    ball.seq=(ball.seq||0)+1;
+    ball.strikeAge=0;
     ball.vel.copy(launch);
     ballKick(launch.length() / CONFIG.audio.field.kickRef); // мимо ball.strike
     ball.spin = curl; // щечка подкручена внутрь ноги, подъём/носок — чистые
@@ -4269,7 +4396,10 @@ export class Player {
     // отличался от паса — тот же клип-тычок, только строка таблицы другая, и
     // «кайфу от забитого гола» взяться было неоткуда. Тычок в касание (добивание
     // с метра) и удар из падения остаются короткими: там замаха и нет.
-    else this.playStrike(styleName === 'toe' || opts.dive ? styleName : 'shot');
+    else {
+      this.lastKick = {foot:this.kickFoot(ball),contact:styleName};
+      this.playStrike(styleName);
+    }
     // Удар по воротам «держит кадр»: чем сильнее бьём, тем дольше
     if (!opts.dive) this.hitStop(effCharge);
     // Корпус ложится ПО СИТУАЦИИ: подъём мяча откидывает плечи назад, настильный
@@ -4325,7 +4455,7 @@ export class Player {
   // Повернуть направление на случайный угол в пределах noise (радианы)
   _scatter(dir, noise) {
     if (!(noise > 0)) return dir;
-    const a = (Math.random() - 0.5) * 2 * noise;
+    const a = (matchRandom.next() - 0.5) * 2 * noise;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
     return new THREE.Vector3(dir.x * ca - dir.z * sa, 0, dir.x * sa + dir.z * ca);
@@ -4365,7 +4495,7 @@ export class Player {
     const inc = Math.hypot(ball.vel.x, ball.vel.z);
     pow += inc * CONFIG.player.aerial.oneTouchMomentum;
     this.lastStrikeStyle = as.styleName;
-    return { vel: new THREE.Vector3(dir.x * pow, lift, dir.z * pow) };
+    return { vel: new THREE.Vector3(dir.x * pow, lift, dir.z * pow), pass: assist?.pass };
   }
 
   // ===== Замыкание в ОДНО КАСАНИЕ (PES 6, фидбек Олега 23–24.07.2026) =====
@@ -4799,6 +4929,13 @@ export class Player {
       return;
     }
 
+    if (this.team?.match.onDelivery?.(this, as.styleName === 'header') === false) {
+      this.aerialStrike = null;
+      return;
+    }
+    ball.seq = (ball.seq || 0) + 1;
+    ball.strikeAge = 0;
+
     // Мяч встаёт РОВНО на бутсу/лоб: без этого он отлетал от точки в метре от
     // игрока и контакт не читался (фидбек Олега «по позициям»). Поправку делим
     // на две части: ВДОЛЬ полёта мяча (глазу не видно — мяч и так идёт по этой
@@ -4845,9 +4982,12 @@ export class Player {
       // вовсе — быстрота и есть награда, ради которой в касание и играют
       const r = this.solveFirstTimePass(as, ball);
       ball.vel.copy(r.vel);
+      if (r.pass) this.team.commitPass(r.pass,this);
       ball.spin = 0;
     } else if (as.aiVel) {
       ball.vel.copy(as.aiVel);
+      if (as.pass) this.team.commitPass(as.pass,this);
+      if (as.shot) this.recordShot();
       ball.spin = as.aiSpin || 0;
     } else {
       const r = this.shoot(as.charge, as.input, ball, as.gesture,
@@ -4858,6 +4998,7 @@ export class Player {
           trick: as.styleName === 'bicycle' || as.styleName === 'scissor',
         });
       ball.vel.copy(r.vel);
+      this.recordShot();
       ball.spin = r.spin;
     }
     ballKick(ball.vel.length() / CONFIG.audio.field.kickRef); // замыкание — тоже удар
@@ -5080,6 +5221,7 @@ export class Player {
     this.vel.z = this.diveDir.z * this.diveSpeed;
     // Корпус разворачивается ЛИЦОМ к мячу (кипер летит боком, а не спиной)
     if (opts.face != null) this.rot = opts.face;
+    this.diveFace = this.rot;
     if (opts.lift > 0.05) this.startJump(Math.max(0.06, opts.liftIn || 0.14), opts.lift);
 
     // КЛИП ВЫБИРАЕТСЯ ПО СТОРОНЕ БРОСКА (правило с 28.07.2026). В модели лежал
@@ -5093,6 +5235,15 @@ export class Player {
     // шаг влево/вправо. Свой вывод «right = (cos rot, −sin rot)» я написал
     // зеркально и получил бросок влево на клипе вправо; правильный вектор
     // right = forward × up = (−fz, 0, fx) при forward = (sin rot, 0, cos rot).
+    // У бокового броска есть реальная цель. Верх и низ требуют разной
+    // траектории плечевого пояса, исходный клип оставлен для блока ногами.
+    if (!opts.clip && this.steps?.keeper && this.team?.match) {
+      this.endOneShot(0);
+      this.steps.kick = null;
+      this.poseBlend?.reset();
+      this.steps.keeper.beginDive(this);
+      return;
+    }
     let name = opts.clip || null;
     if (!name) {
       const fx = Math.sin(this.rot);
@@ -5442,21 +5593,21 @@ export class Player {
     // Активное окно ног (GFootball: кадры 5–28 слайда): в самом начале
     // и на затухании ни отбора, ни сноса нет — только средняя фаза
     const prog = 1 - Math.max(0, this.tackleT) / TK.time;
-    const active = prog >= TK.activeFrom && prog <= TK.activeTo;
+    const active = this.team?.match.state === 'play' && prog >= TK.activeFrom && prog <= TK.activeTo;
 
     // Выбивание: отскок с разбросом — подбор 50/50, владение не телепортируется
     const knock = () => {
       const spd = Math.hypot(this.vel.x, this.vel.z);
-      const a = ((Math.random() * 2 - 1) * TK.knockSpread * Math.PI) / 180;
+      const a = ((matchRandom.next() * 2 - 1) * TK.knockSpread * Math.PI) / 180;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      ball.strike(
+      this.sendBall(ball,
         {
           x: this.tackleDir.x * ca - this.tackleDir.z * sa,
           z: this.tackleDir.x * sa + this.tackleDir.z * ca,
         },
         TK.knockBase + spd * TK.knockRun,
-        TK.knockLift * (0.5 + Math.random()),
+        TK.knockLift * (0.5 + matchRandom.next()),
       );
       ball.afterTouch = 0; // выбитый мяч не докручивают
       this.tackleHit = true;
@@ -5495,15 +5646,15 @@ export class Player {
       const F = CONFIG.player.slideFinish;
       // Бьём слабее и грязнее обычного: опоры нет, и это цена риска
       const power = F.power * (0.75 + 0.25 * Math.min(1, spd / 6));
-      const nz = (Math.random() * 2 - 1) * F.noise;
+      const nz = (matchRandom.next() * 2 - 1) * F.noise;
       const d = { x: sf.dir.x + nz * -sf.dir.z, z: sf.dir.z + nz * sf.dir.x };
       const dl = Math.hypot(d.x, d.z) || 1;
-      ball.strike({ x: d.x / dl, z: d.z / dl }, power, F.lift);
+      this.sendBall(ball, { x: d.x / dl, z: d.z / dl }, power, F.lift);
       ball.afterTouch = 0;
       this.tackleHit = true;
       this.lastStrikeStyle = 'slide';
       this.kickCooldown = CONFIG.player.kickCooldown;
-      if (this.team) this.team.bump('shot');
+      if (this.team) this.recordShot();
       this.slideFinish = null;
     } else if (!this.tackleHit && legHit()) knock();
 
@@ -5519,8 +5670,9 @@ export class Player {
         this._tackleVictim = o;
         o.vel.x += this.tackleDir.x * TK.victimPush;
         o.vel.z += this.tackleDir.z * TK.victimPush;
-        const fromBehind =
-          this.tackleDir.x * o.facing.x + this.tackleDir.z * o.facing.z > TK.backCos;
+        const approach = (op.x-pos.x)*this.tackleDir.x + (op.z-pos.z)*this.tackleDir.z;
+        const fromBehind = approach > 0 &&
+          (this.tackleDir.x * o.facing.x + this.tackleDir.z * o.facing.z) > TK.backCos;
         // Мяч у ног владельца: пороги ноги и тела пересекаются в один кадр,
         // и дискретность превращала бы честный подкат сбоку-в-мяч в снос.
         // Нога впереди корпуса — если мяч в досягаемости, она играет ПЕРВОЙ
@@ -5533,7 +5685,7 @@ export class Player {
         // при сносе сзади (фидбек Олега: после отбора мяч оставался на месте).
         // Соперник потерял контроль — мяч катится, куда шёл подкат
         const opBall = Math.hypot(bp.x - op.x, bp.z - op.z);
-        if (!this.tackleHit && opBall < CONFIG.player.controlKeepRadius &&
+        if (!this.tackleHit && !fromBehind && opBall < CONFIG.player.controlKeepRadius &&
             bp.y < CONFIG.player.tackle.ballMaxY) {
           knock();
         }
@@ -5551,6 +5703,7 @@ export class Player {
           o.startFall(TK.victimDown);
           this.tackleFoul = true;
           crowdJeer();
+          m.foul(this, o);
         }
         break;
       }
@@ -5589,6 +5742,30 @@ export class Player {
   // окно отбора); под верховым мячом — оттеснение соперника от точки падения.
   // Толчок В СПИНУ — нечестный: сам спотыкаешься. true = навал случился
   // (кнопка потрачена), false = соперника рядом нет — обычный пас/подбор
+  poke(ball,owner) {
+    const C=CONFIG.player.ground;
+    if (this.challengeCd>0 || this.tackleT>0 || this.diveT>0 || this.downT>0) return false;
+    const pos=this.group.position, b=ball.mesh.position, o=owner.group.position;
+    const d=Math.hypot(b.x-pos.x,b.z-pos.z);
+    if (d>C.poke+.7 || b.y>CONFIG.player.kickMaxBallY) return false;
+    this.challengeCd=C.pokeWait;
+    const x=(b.x-pos.x)/(d||1), z=(b.z-pos.z)/(d||1);
+    this.faceStrike(Math.atan2(x,z));
+    this.lastKick = {foot:this.kickFoot(ball),contact:'toe'};
+    this.playStrike('toe');
+    // Мяч закрыт спиной соперника или нога промахнулась.
+    if (d>C.poke || (b.x-o.x)*x+(b.z-o.z)*z>.24) {
+      this.vel.multiplyScalar(.48);
+      return false;
+    }
+    if (this.team.match.contact(this) === false) return false;
+    owner.kickCooldown=Math.max(owner.kickCooldown,C.takeTime);
+    owner.controlling=owner.hasBall=false;
+    owner.ownEpisodeT=0;
+    ball.vel.set(x*2.6,0,z*2.6);
+    return true;
+  }
+
   tryChallenge(ball) {
     const CH = CONFIG.player.challenge;
     const P = CONFIG.player;
@@ -5649,8 +5826,8 @@ export class Player {
       if (bp.y < P.kickMaxBallY &&
           Math.hypot(bp.x - tp.x, bp.z - tp.z) < P.controlKeepRadius) {
         // Сбитое касание: мяч отскакивает — ничей, окно отбора
-        ball.vel.x = nx * CH.looseBall + target.vel.x * 0.4 + (Math.random() - 0.5) * 2;
-        ball.vel.z = nz * CH.looseBall + target.vel.z * 0.4 + (Math.random() - 0.5) * 2;
+        ball.vel.x = nx * CH.looseBall + target.vel.x * 0.4 + (matchRandom.next() - 0.5) * 2;
+        ball.vel.z = nz * CH.looseBall + target.vel.z * 0.4 + (matchRandom.next() - 0.5) * 2;
         target.kickCooldown = Math.max(target.kickCooldown, CH.targetLock);
         target.controlling = false;
         target.playOneShot('trip', 1.4, 0.12); // сбитый спотыкается
@@ -5843,8 +6020,8 @@ export class Player {
     const bl = Math.hypot(vx, vz);
     const bx = bl > 0.01 ? vx / bl : ux;
     const bz = bl > 0.01 ? vz / bl : uz;
-    const lat = (Math.random() * 2 - 1) * err;
-    const lon = (Math.random() * 2 - 1) * err * 0.5;
+    const lat = (matchRandom.next() * 2 - 1) * err;
+    const lon = (matchRandom.next() * 2 - 1) * err * 0.5;
     vx += -bz * lat + bx * lon;
     vz += bx * lat + bz * lon;
     const along = vx * bx + vz * bz;
@@ -5859,6 +6036,7 @@ export class Player {
     // Вниз — тем сильнее, чем выше приняли: мяч у самой земли не вколачиваем
     const drop = T.dropSpeed * part.drop *
       Math.max(0.2, Math.min(1, (c.y - T.bodyLowY) / (T.dropRefY - T.bodyLowY)));
+    if (this.team?.match.contact?.(this)===false) return;
     ball.vel.set(vx, -drop, vz);
     ball.spin = 0;
     ball.afterTouch = 0;
@@ -5893,7 +6071,7 @@ export class Player {
   // Верховой мяч у AI: сыграть в ОДНО КАСАНИЕ — вынос, скидка или кивок в
   // створ. Синхрон тот же, что у человека (кадр удара клипа = миг контакта,
   // верхняя точка прыжка = миг контакта, корпус доворачивается к тому же мигу).
-  aiAerial(ball, dir, power, lift) {
+  aiAerial(ball, dir, power, lift, action = null) {
     const A = CONFIG.player.aerial;
     const SY = A.sync;
     const d = Math.hypot(dir.x, dir.z) || 1;
@@ -5916,7 +6094,7 @@ export class Player {
       // падении, через себя. Разброс кладём в ГОРИЗОНТАЛЬ: по высоте удар
       // через себя и так капризен, а увод в сторону читается в кадре
       const k = styleName === 'bicycle' ? T.scissorPower * 0.95 : T.scissorPower;
-      const a = ((Math.random() - 0.5) * 2 * T.scissorSpread * Math.PI) / 180;
+      const a = ((matchRandom.next() - 0.5) * 2 * T.scissorSpread * Math.PI) / 180;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
       vel = new THREE.Vector3(
@@ -5928,6 +6106,8 @@ export class Player {
     this.aerialStrike = {
       styleName,
       aiVel: vel,
+      pass: action?.pass,
+      shot: action?.shot,
       aiSpin: 0,
       aimRot: Math.atan2(ndir.x, ndir.z), // корпус доворачивается К УДАРУ, не рывком
       point: { x: hit.tx, z: hit.tz },

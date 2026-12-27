@@ -5,6 +5,8 @@ import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
 import { buildStadium } from './scene.js';
 import { Ball } from './ball.js';
+import { Broadcast } from './broadcast.js';
+import { FrameBlend } from './frame-blend.js';
 import { Match } from './match.js';
 import { Input } from './input.js';
 import { CRTPipeline } from './crt.js';
@@ -53,6 +55,7 @@ applyDifficulty(askedLevel() ||
 
 const goals = scene.userData.goals;
 const ball = new Ball(scene, goals);
+const broadcast = new Broadcast(scene);
 const input = new Input();
 const crt = new CRTPipeline(renderer);
 
@@ -643,6 +646,7 @@ function resize() {
   const h = Math.max(1, Math.round(r.height));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  broadcast.resize(w,h);
   camera.updateProjectionMatrix();
   crt.resize(w, h);
 }
@@ -662,7 +666,42 @@ canvas.addEventListener('webglcontextlost', (e) => {
 const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3(0, 1, 0);
 const camLookTarget = new THREE.Vector3();
-const clock = new THREE.Clock();
+let lastFrame=performance.now(), stadiumTime=0, accumulator=0;
+const playStep=1/60;
+const motion = match ? new FrameBlend(match) : null;
+const board=document.getElementById('scoreboard');
+const pauseCard=document.getElementById('pause-card');
+let paused=false, startWasDown=false;
+// Под рукой именно те кнопки, с которых поставили матч на паузу.
+function pauseGuide(device) {
+  const touch=device==='touch', pad=device==='pad';
+  const keys=pad ? ['', 'A','Y','B','X'] : touch ? ['', 'ПАС / КОРПУС','НА ХОД / ВЫХОД','УДАР / ОТБОР','ЖЕСТ / ПОДКАТ'] : ['', 'S','W','D','A'];
+  pauseCard.querySelectorAll('b').forEach((el,i)=>{el.textContent=keys[i]});
+  document.getElementById('pause-options').textContent = pad
+    ? 'Стик — движение  ·  RT — рывок  ·  LB — смена  ·  LT — финт'
+    : touch ? 'Левый палец — движение  ·  ⇄ — смена игрока'
+    : 'Стрелки — движение  ·  E — рывок  ·  Q — смена  ·  Shift — финт';
+}
+
+function togglePause(device) {
+  if (gateOpen || match?.state==='fulltime' || settingsPanel.classList.contains('show')) return;
+  if (!paused) pauseGuide(typeof device==='string'?device:matchMedia('(pointer:coarse)').matches?'touch':'keys');
+  paused=!paused;
+  document.body.classList.toggle('paused',paused);
+  pauseCard.hidden=!paused;
+  input.clear();
+}
+board.addEventListener('pointerdown',e=>e.stopPropagation());
+board.addEventListener('click',togglePause);
+pauseCard.addEventListener('pointerdown',e=>e.stopPropagation());
+pauseCard.addEventListener('click',togglePause);
+window.addEventListener('keydown',e=>{
+  if (e.code==='KeyP' && !e.repeat) togglePause('keys');
+});
+document.addEventListener('visibilitychange',()=>{
+  lastFrame=performance.now();
+  if(document.hidden && !paused && match?.state==='play') togglePause();
+});
 
 // Сглаженные позиция и скорость мяча ДЛЯ КАМЕРЫ (фидбек Олега 22.07: «дёрганная»).
 // Сырые ball.pos/ball.vel скачут на каждом касании/отскоке — камера рвала кадр.
@@ -688,38 +727,35 @@ function smooth01(t) {
 }
 
 function frame() {
-  const dt = Math.min(clock.getDelta(), 1 / 30); // защита от рывка после сворачивания вкладки
-  // ТЕМП ИГРЫ. Кадр делится надвое: ИГРОВОЕ время (gdt) и РЕАЛЬНОЕ (dt).
-  // По игровому живёт всё, что относится к матчу, — ввод, 22 игрока с их
-  // анимацией, мяч, ворота, часы, повтор. По реальному — стадион и стекло
-  // кинескопа: трибуна, файеры, мошкара, ветер в футболках, доводка камеры,
-  // послесвечение ТВ-прохода. Их темп к футболу отношения не имеет, и
-  // замедлять дым вместе с игрой значило бы объявлять слоу-мо всему кадру.
-  // Стартовый вопрос про звук замораживает ровно ИГРОВОЕ время: заставка не
-  // уйдёт, пока читают вопрос (розыгрыш AI ждёт всего 1.6 с), а трибуна, дым
-  // и кинескоп продолжают жить — ноль здесь работает как крайнее значение
-  // темпа игры, а не как пауза всему кадру.
-  const gdt = gateOpen ? 0 : dt * CONFIG.gameSpeed;
-  // Часы ветра в футболках — ОДИН объект на весь матч. Все 22 материала
-  // формы держат на него ссылку, поэтому это присваивание заменяет
-  // двадцать два обновления юниформа.
-  clothTime.value += dt;
-  const t = clock.elapsedTime;
-
-  input.update(gdt);
-  if (match) match.update(gdt); // 22 игрока: человек + AI-мозги
-  // На повторе физика молчит: тела и мяч расставляет запись (src/replay.js).
-  // В празднование мяч уже в сетке — его физику тоже не трогаем.
-  const replaying = !!(match && (match.state === 'replay' || match.state === 'celebration'));
-  const event = replaying ? null : ball.update(gdt);
-  // Сетка знает и про мяч, и про ТЕЛА: игроки её тянут, она их держит.
-  // Игроки уже сходили свой шаг в match.update, поэтому барьер правит
-  // конечную позицию кадра — до отрисовки и до постановки теней.
-  if (!replaying) goals.update(gdt, match ? match.allPlayers : null);
+  const now=performance.now();
+  const dt=Math.max(0,Math.min(.1,(now-lastFrame)/1000));
+  lastFrame=now;
+  const startDown=!!Array.from(navigator.getGamepads?.() || []).find(p=>p?.connected)?.buttons?.[9]?.pressed;
+  if(startDown && !startWasDown) togglePause('pad');
+  startWasDown=startDown;
+  const stopped=gateOpen || paused || settingsPanel.classList.contains('show');
+  if(stopped!==input.suspended) { input.clear(); input.suspended=stopped; }
+  clothTime.value+=dt;
+  stadiumTime+=dt;
+  const t=stadiumTime;
+  // Матч всегда получает равные шаги, в точности как автосимуляция.
+  // На медленном кадре догоняем часы, после смены вкладки пауза.
+  accumulator=stopped?0:accumulator+dt*CONFIG.gameSpeed;
+  while(accumulator>=playStep) {
+    accumulator-=playStep;
+    if (accumulator < playStep) motion?.capture();
+    input.update(playStep);
+    if (match) match.update(playStep);
+    if (match?.state!=='replay' && match?.state!=='celebration') {
+      const event=ball.update(playStep);
+      goals.update(playStep,match?.allPlayers);
+      if (event==='goal' && match) match.onGoal();
+    }
+  }
   // Атмосфера: веер теней ставится ПОСЛЕ движения игроков, вспышки живут сами
-  if (scene.userData.shadows) scene.userData.shadows.update();
   if (scene.userData.flashes) scene.userData.flashes.update(dt);
   if (scene.userData.flares) scene.userData.flares.update(dt);
+  scene.userData.light.update(dt,match);
   if (scene.userData.midges) scene.userData.midges.update(dt);
   // Флажки полощет ВЕТЕР, а ветер — это стадион, а не футбол: время реальное,
   // как у дыма и волны в футболках. Толчки от игроков приходят событиями.
@@ -731,7 +767,19 @@ function frame() {
   // Вираж поёт по РЕАЛЬНОМУ времени: темп игры к дудкам и барабану
   // отношения не имеет — это та же трибуна, что и волна с дымом
   updateCrowd(dt);
-  if (event === 'goal' && match) match.onGoal();
+  // Адрес передачи выбираем по текущему состоянию игры до подмены поз.
+  const receiver = match?.passTarget();
+  if (stopped && motion) motion.state = null;
+  try {
+    motion?.show(accumulator / playStep);
+    drawFrame(dt, t, receiver);
+  } finally {
+    motion?.restore();
+  }
+  requestAnimationFrame(frame);
+}
+
+function drawFrame(dt, t, receiver) {
   radar.draw(match, dt); // мини-карта: 23 точки на 2D-canvas, цена — ноль
 
   // Шкала замаха видна, пока держится любая кнопка действия.
@@ -781,22 +829,24 @@ function frame() {
     C.height - C.farLower * far01 - C.attackLower * atk01,
     C.distance - C.farApproach * far01 - C.attackApproach * atk01,
   );
-  camLookTarget.set(fx * 0.8, C.lookHeight, fz * C.followZ);
+
   // Приоритет камер: повтор → празднование → ТВ-заставка → живая ТВ-камера.
   // У повтора и празднования камеры свои и уже плавные, поэтому обычное
   // сглаживание тут только смазало бы кадр.
   const rc = (match && match.replay && match.replay.cam)
     || (match && match.celebration && match.celebration.cam);
   const ic = match && match.introCam;
+  const cutscene=!!rc || !!ic;
+  broadcast.target(match,camera,camLook,camPos,camLookTarget,fx,fz,cutscene);
   if (rc) {
-    camera.position.copy(rc.pos);
-    camLook.copy(rc.look);
+    const view = motion.camera(rc, CUT_DIST);
+    camera.position.copy(view.pos);
+    camLook.copy(view.look);
   } else if (ic) {
-    // ТВ-заставка: камеру ведёт параметрический путь интро; на выходе
-    // (mix 1→0) кадр плавно перетекает в живую игровую ТВ-камеру
-    const k = smooth01(ic.mix);
-    camera.position.lerpVectors(camPos, ic.pos, k);
-    camLook.lerpVectors(camLookTarget, ic.look, k);
+    const view = motion.camera(ic, CUT_DIST);
+    const k = smooth01(view.mix);
+    camera.position.lerpVectors(camPos, view.pos, k);
+    camLook.lerpVectors(camLookTarget, view.look, k);
   } else {
     // Быстрый эпизод (прострел, дальний перевод) — камера живее, штиль — плавнее
     const kCam = Math.min(1,
@@ -809,7 +859,9 @@ function frame() {
   // на облёте камеры повтора будет «плавать». Четыре вектора на всю сцену,
   // а не на игрока: сам контровик считается в шейдере (src/rimlight.js).
   camera.updateMatrixWorld();
+  broadcast.finish(match,camera,camLook,ball,cutscene || !!broadcast.last,receiver);
   updateRim(camera);
+  scene.userData.shadows.update(scene.userData.light.weights,camera);
 
   // СКЛЕЙКА. У ТВ-прохода есть буфер истории (послесвечение люминофора и
   // чересстрочность), и на монтажном стыке — смене ракурса повтора, старте
@@ -830,11 +882,10 @@ function frame() {
 
   if (NO_CRT) renderer.render(scene, camera);
   else crt.render(scene, camera, t);
-  requestAnimationFrame(frame);
 }
 
 // Отладка: ?nocrt в адресе — рендер без CRT-прохода
 const NO_CRT = location.search.includes('nocrt');
-window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK, radar };
+window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK, radar, broadcast };
 
 frame();

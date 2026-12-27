@@ -16,7 +16,9 @@
 //      зону / скользящий контакт на угловой. Иногда — выронил.
 // Все числа — CONFIG.ai.keeper, в логике не хардкодим.
 
+import { matchRandom } from '../match-random.js';
 import { CONFIG } from '../config.js';
+import { gloveNormal, reachAtHeight, diveSpan } from './save.js';
 import { arrive, seek, interposePoint, predictGoalPlane, flightPath } from './steering.js';
 import { ballKick, gloveCatch } from '../sfx.js';
 
@@ -24,8 +26,8 @@ import { ballKick, gloveCatch } from '../sfx.js';
 // колоколом, а не равномерным шумом — иначе кипер «одинаково часто» ошибается
 // на 5 см и на полметра, и промахи выглядят случайной лотереей.
 function gauss() {
-  const u = Math.max(1e-9, 1 - Math.random());
-  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
+  const u = Math.max(1e-9, 1 - matchRandom.next());
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * matchRandom.next());
 }
 
 // Навыки вратаря из JSON состава (data/teams/*.json → squad[0].gk).
@@ -94,15 +96,9 @@ function isScreened(p, ball, match, K) {
 
 // ===== Контакт с мячом =====
 
-// Контакт с мячом в МОМЕНТ НАИБОЛЬШЕГО СБЛИЖЕНИЯ, а не на входе мяча в зону
-// рук. Разница огромная (замер 26.07): при проверке «мяч влетел в радиус»
-// вратарь ловил мяч на вытянутых пальцах ЕЩЁ ЗА МЕТР до себя, качество
-// контакта всегда выходило скользящим, и мяч летел дальше в ворота — даже
-// удар в живот. Считаем классическую точку наибольшего сближения двух тел
-// (tca) по относительной скорости и играем мяч ровно там.
-// Возвращает { dist, rel, y, t } или null.
-// reachAt — функция высоты мяча: тянуться вверх дороже, чем вбок, а пока идёт
-// время реакции руки вообще не работают (играет только корпус).
+// Качество контакта задаёт поперечный промах на линии вратаря. До
+// этой линии кисть выступает вперёд. В точке максимального сближения
+// вектор к мячу уже перпендикулярен полёту даже при попадании в грудь.
 function sweptContact(p, ball, dt, reachAt, maxY) {
   const bp = ball.mesh.position;
   const kp = p.group.position;
@@ -111,30 +107,29 @@ function sweptContact(p, ball, dt, reachAt, maxY) {
   const vx = ball.vel.x - p.vel.x;
   const vz = ball.vel.z - p.vel.z;
   const vv = vx * vx + vz * vz;
-  let tca = vv > 1e-6 ? -(rx * vx + rz * vz) / vv : 0;
-  if (tca > dt) return null;   // мяч ещё сближается — рано играть
-  if (tca < 0) tca = 0;        // мяч уже уходит — последний шанс, здесь и сейчас
-  const cx = rx + vx * tca;
-  const cz = rz + vz * tca;
+  const speed = Math.sqrt(vv);
+  const closest = vv > 1e-6 ? -(rx * vx + rz * vz) / vv : 0;
+  const front = CONFIG.ai.keeper.gloveDepth;
+  if ((closest-dt)*speed>front) return null;
+  if (closest<0 && rx*p.team.side < -front && ball.vel.x*p.team.side<0) return null;
+  const cx = rx + vx * Math.max(0, closest);
+  const cz = rz + vz * Math.max(0, closest);
   const d = Math.hypot(cx, cz);
-  // Высота рук: стоя кипер играет от газона до вытянутых рук, в прыжке
-  // (group.position.y > 0) зона поднимается вместе с ним
-  const lift = p.group.position.y || 0;
-  const by = bp.y + ball.vel.y * tca;
-  if (by > maxY + lift || by < -0.05) return null;
-  const reach = reachAt(by - lift);
+  const lift = kp.y || 0;
+  const y0 = bp.y + ball.vel.y*Math.max(0,Math.min(dt,closest));
+  const reach = reachAt(y0 - lift);
   if (d >= reach) return null;
-  // НОРМАЛЬ КОНТАКТА — от вратаря к мячу в точке наибольшего сближения.
-  // Без неё отбой невозможно посчитать честно: мяч, пришедший в живот, и мяч,
-  // задетый краем перчатки, обязаны уходить в РАЗНЫЕ стороны, а раньше оба
-  // получали один и тот же заранее заданный вектор.
-  const inv = d > 1e-4 ? 1 / d : 0;
+  const rel = d/reach;
+  const facing = Math.sqrt(1 - rel*rel);
+  const t = Math.max(0, closest - front*facing/Math.max(.01,speed));
+  if (t > dt) return null;
+  const by = bp.y + ball.vel.y*t;
+  if (by > maxY + lift || by < -.05) return null;
+  const along = closest>0 && speed>.01 ? facing/speed : 0;
   return {
-    dist: d, rel: d / reach, y: by, t: tca,
-    nx: inv ? cx * inv : 0,
-    nz: inv ? cz * inv : (ball.vel.z >= 0 ? -1 : 1),
-    // Высота контакта относительно КОРПУСА: 0 — в ноги, 1 — над головой.
-    // По ней решается, уходит ли отбой вверх (перевод через перекладину).
+    dist:d, rel, y:by, t,
+    nx: cx/reach-vx*along,
+    nz: cz/reach-vz*along,
     high: Math.max(0, Math.min(1, (by - lift) / CONFIG.ai.keeper.diveMaxY)),
   };
 }
@@ -150,17 +145,29 @@ function resolveContact(p, ball, match, gk, ctx) {
 
   gk.saveCd = K.catchCooldown;
   match.lastTouch = p; // мяч за линией после вратаря — угловой, а не «от ворот»
-  team.bump('save');
+  // Подбор на выходе и прерванный прострел не являются сейвами.
+  match.shotBy = null;
+  const fromMate = match.kickedBy?.team === team && match.kickedBy !== p;
+  if (!fromMate) p.steps?.keeper?.meet(p, ball, ctx.t);
+  if (fromMate && bp.y < .8) {
+    const pass=team.choosePass(p,ball);
+    if (pass) {
+      if (p.aiKick(ball,pass.dir,pass.power,pass.lift,0,'pass')) team.commitPass(pass,p);
+    } else p.aiKick(ball,{x:team.side,z:Math.sign(bp.z||1)*.72},K.clearPower,K.clearLift,0,'instep');
+    return 'clear';
+  }
 
-  const handsOk = !K.handleOutsideBox
-    ? inOwnBox(team, bp.x, bp.z) && bp.y <= K.handleMaxY
-    : bp.y <= K.handleMaxY;
+  // sweptContact уже проверил высоту в точке встречи с учётом прыжка.
+  // Повторное сравнение с высотой стоящего вратаря превращало чистый
+  // выход на навес в касание кончиками пальцев в сторону своих ворот.
+  const handsOk = !fromMate && (K.handleOutsideBox ||
+    inOwnBox(team, bp.x + ball.vel.x * ctx.t, bp.z + ball.vel.z * ctx.t));
 
   // КУЛАКОМ (правило с 28.07.2026). Вышел в сутолоку — не ловим, а выносим:
   // мяч, пойманный между тремя чужими головами, — это аркада. Кулак бьёт
   // ПРОЧЬ ОТ ВОРОТ и в сторону от центра — туда, откуда бить уже неудобно.
   if (gk.claimPunch && gk.claim && handsOk) {
-    const zs = bp.z !== 0 ? Math.sign(bp.z) : (Math.random() < 0.5 ? -1 : 1);
+    const zs = bp.z !== 0 ? Math.sign(bp.z) : (matchRandom.next() < 0.5 ? -1 : 1);
     const dx = into;
     const dz = zs * 0.9;
     const dl = Math.hypot(dx, dz) || 1;
@@ -180,7 +187,7 @@ function resolveContact(p, ball, match, gk, ctx) {
   // Кончиками пальцев: контакт на самом пределе вытянутой руки. Мяч почти не
   // меняет курса — чаще всего уходит за линию (угловой) или в штангу.
   if (ctx.rel > K.parryTouchFrom || !handsOk) {
-    deflect(p, ball, K.parryTouchAngle * (0.5 + Math.random()), 0.82, 0.6, ctx);
+    deflect(p, ball, K.parryTouchAngle * (0.5 + matchRandom.next()), 0.82, 0.6, ctx);
     return 'touch';
   }
 
@@ -209,7 +216,7 @@ function resolveContact(p, ball, match, gk, ctx) {
     // Иногда руки подводят даже на «своём» мяче — ошибка вратаря (ресёрч 16:
     // спилы бывают у всех, вопрос частоты; ориентир — одна грубая ошибка
     // не чаще чем раз в 8–10 матчей, иначе читается как аркада)
-    if (Math.random() < K.fumble * (1 - handling)) {
+    if (matchRandom.next() < K.fumble * (1 - handling)) {
       const f = p.facing;
       ball.vel.set(f.x * K.fumbleDrop + into * 1.2, 1.4, f.z * K.fumbleDrop);
       ball.spin = 0;
@@ -243,23 +250,9 @@ function resolveContact(p, ball, match, gk, ctx) {
   // Мастерство не подменяет физику, а ДОВОРАЧИВАЕТ НОРМАЛЬ: хороший вратарь
   // подставляет ладонь так, чтобы увести мяч от створа. Это единственное
   // место, где решает навык, и именно так это и работает в жизни.
-  const G = CONFIG.goal;
   const skill = 0.45 + 0.55 * handling;
-  // Куда «надо» увести: наружу от центра створа и от ворот
-  const zs = bp.z !== 0 ? Math.sign(bp.z) : (Math.random() < 0.5 ? -1 : 1);
-  const wantX = into;                        // прочь от своих ворот
-  const wantZ = zs * K.parryOutZ;            // и в сторону от створа
-  const wl = Math.hypot(wantX, wantZ) || 1;
-  // Доворот нормали к желаемому. Полный поворот запрещён: мяч, пришедший в
-  // живот, физически не может уйти под прямым углом, сколько ни старайся
-  const aim = K.parryAim * skill;
-  let nx = ctx.nx * (1 - aim) + (wantX / wl) * aim;
-  let nz = ctx.nz * (1 - aim) + (wantZ / wl) * aim;
-  const nl = Math.hypot(nx, nz) || 1;
-  nx /= nl; nz /= nl;
-  // Вертикаль нормали: чем выше контакт, тем сильнее мяч идёт ВВЕРХ (перевод
-  // через перекладину), у самого газона — наоборот, прижимается
-  const ny = K.parryUp * (ctx.high - K.parryUpFrom);
+  const zs = Math.sign(bp.z || ctx.nz || (matchRandom.next()<.5 ? -1 : 1));
+  const {x:nx,y:ny,z:nz}=gloveNormal(ball.vel,ctx,into,zs,skill);
 
   const vn = ball.vel.x * nx + ball.vel.y * ny + ball.vel.z * nz;
   const e = K.parryBounce;
@@ -293,7 +286,7 @@ function resolveContact(p, ball, match, gk, ctx) {
   p.kickCooldown = Math.max(p.kickCooldown, K.catchCooldown);
   // Отбой стоя — тоже движение: раньше здесь всегда играл gk_dive, то есть
   // вратарь падал вбок от мяча, отбитого в упор. Клип выбирается по стороне
-  if (p.diveT <= 0 && p.downT <= 0) {
+  if (!p.steps?.keeper?.block && p.diveT <= 0 && p.downT <= 0) {
     // Та же проверенная форма, что в updateLoco и startKeeperDive:
     // side = fx·nz − fz·nx, > 0 — мяч ушёл вправо от взгляда
     const side = Math.sin(p.rot) * ctx.nz - Math.cos(p.rot) * ctx.nx;
@@ -314,7 +307,7 @@ function resolveContact(p, ball, match, gk, ctx) {
 // вектора: поворот на знак z заворачивал мяч ВНУТРЬ ворот.
 function deflect(p, ball, angleDeg, keep, lift, ctx = null) {
   const bp = ball.mesh.position;
-  const zs = bp.z !== 0 ? Math.sign(bp.z) : (Math.random() < 0.5 ? -1 : 1);
+  const zs = bp.z !== 0 ? Math.sign(bp.z) : (matchRandom.next() < 0.5 ? -1 : 1);
   const vx = ball.vel.x * keep;
   const vz = ball.vel.z * keep;
   const lat = Math.tan((angleDeg * Math.PI) / 180) * Math.hypot(vx, vz) * zs;
@@ -325,7 +318,7 @@ function deflect(p, ball, angleDeg, keep, lift, ctx = null) {
   // Касание кончиками пальцев — тоже ДВИЖЕНИЕ. Раньше оно не играло ничего:
   // мяч менял курс у неподвижного вратаря, и это читалось как отскок от
   // воздуха. Клип выбираем по стороне тем же выражением, что и везде.
-  if (ctx && p.diveT <= 0 && p.downT <= 0) {
+  if (ctx && !p.steps?.keeper?.block && p.diveT <= 0 && p.downT <= 0) {
     const side = Math.sin(p.rot) * ctx.nz - Math.cos(p.rot) * ctx.nx;
     p.playOneShot(Math.abs(side) < 0.35 ? 'gk_block'
       : (side > 0 ? 'gk_dive_r' : 'gk_dive'), 2.1, 0.3);
@@ -334,11 +327,10 @@ function deflect(p, ball, angleDeg, keep, lift, ctx = null) {
 
 function catchBall(p, ball, match) {
   const K = CONFIG.ai.keeper;
-  // ЛОВЛЯ БЕЗ КЛИПА — это и было половиной «нереалистичных сейвов»: мяч просто
-  // прилипал к рукам бегущего вратаря, и ноги продолжали перебирать. Клип
-  // gk_catch лежал в модели с самого начала и не проигрывался НИ РАЗУ.
-  // В броске не трогаем: там уже идёт gk_dive и мяч ловится в падении.
-  if (p.diveT <= 0 && p.downT <= 0) p.playOneShot('gk_catch', 1.35, 0.15);
+  // Для стойки запоминаем точку встречи. Дальше KeeperPose подводит
+  // кисти и поднимает мяч к груди. В броске остаётся поза из gk_dive.
+  if (p.steps?.keeper) p.steps.keeper.catch(p,ball);
+  else if (p.diveT <= 0 && p.downT <= 0) p.playOneShot('gk_catch', 1.35, 0.15);
   gloveCatch(); // шлепок мяча в перчатки — единая точка всех ловлей
   p.ai.holding = true;
   p.ai.holdAge = 0;
@@ -348,8 +340,9 @@ function catchBall(p, ball, match) {
   // присваивание давало до 141° за кадр при потолке игры 10.5°/кадр — та же
   // «телепортация», из-за которой удары перевели на faceStrike.
   p.faceStrike(Math.atan2(p.team.side, 0));
-  p.holdBallInHands(ball, K.holdY);
-  match.lastTouch = p;
+  ball.vel.set(0,0,0);
+  ball.spin=ball.afterTouch=0;
+  match.contact(p);
 }
 
 // ===== Позиция =====
@@ -450,10 +443,9 @@ export function updateKeeper(p, dt, ball) {
     // standMaxY мяч не берётся вовсе — за верхними углами надо прыгать
     const reacted = gk.reactLeft <= 0;
     const base = lying ? K.downReach
-      : (diving ? K.handReach + K.diveHandBonus
+      : (diving ? diveSpan(p.diveDur-p.diveT+dt)
         : (reacted ? K.handReach : K.bodyReach));
-    const reachAt = (y) => base * Math.max(0.25,
-      1 - K.reachHighCost * Math.max(0, y - 1.0));
+    const reachAt = y=>reachAtHeight(base,y);
     const maxY = lying ? K.downMaxY
       : (diving || p.jumpT > 0 ? K.handleMaxY : K.standMaxY);
     const ctx = sweptContact(p, ball, dt, reachAt, maxY);
@@ -464,11 +456,18 @@ export function updateKeeper(p, dt, ball) {
       if (!mateOnBall) {
         // Итог сыгранного мяча остаётся на вратаре: по нему живут отладка,
         // замеры баланса и будущий комментатор («намертво!» / «отбил перед собой»)
+        // За задевание перчатки с последующим голом сейв не даём.
+        const onFrame=()=>{
+          const cross=predictGoalPlane(ball,goalX);
+          return cross && Math.abs(cross.z)<G.width/2 && cross.y<G.height;
+        };
+        const danger=match.shotBy && match.shotBy.team!==team && onFrame();
         gk.last = {
           outcome: resolveContact(p, ball, match, gk, ctx),
           rel: ctx.rel,
           y: ctx.y,
         };
+        if (danger && !onFrame()) team.bump('save');
         // Лежачему корпус не доворачиваем: цепочку падения ведёт клип, и
         // доворот поверх неё — та же грабля, что «слой живого корпуса» во
         // время одноразовых клипов (CLAUDE.md, правило про updatePose)

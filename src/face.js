@@ -1,36 +1,30 @@
 // Лицо игрока — ТЕКСТУРА, нарисованная кодом из данных состава.
 //
-// Почему текстурой, а не геометрией. На голове 212 треугольников, а в кадре она
-// занимает 7 пикселей с рабочей ТВ-камеры и 56 на повторе крупным планом. Глаза
-// и рот такого размера невозможно вылепить рельефом — их РИСОВАЛИ, ровно так же
-// делали лица на PS1 и PS2. Геометрия даёт только крупную форму: нос, надбровье,
-// подбородок (см. NOSE/BROW в tools/build-player-mesh.py).
+// Геометрия даёт глазницы, скулы, нос и объём губ; текстура — веки,
+// радужку, линию рта и щетину. На эфирном плане эти детали собираются
+// в полутон, на повторе и стенде сохраняют форму без квадратных текселей.
 //
 // РАЗВЁРТКА ГОЛОВЫ (задана там же, build_head). Цилиндрическая:
 //   u — угол вокруг головы, 0.5 РОВНО ПО ЦЕНТРУ ЛИЦА, дальше по кругу;
-//       грань занимает 1/12 оборота, шов уходит на затылок и закрывается
+//       шов уходит на затылок и закрывается
 //       RepeatWrapping — поэтому текстура обязана быть бесшовной по краям,
 //       то есть слева и справа у неё ровный тон кожи.
 //   v — высота: 0 подбородок, 1 макушка.
-// Уши берут точку (1.0, 0.55) — затылок на середине высоты, там чистая кожа.
+// Уши используют ту же цилиндрическую проекцию, центры по u = 0.25 / 0.75.
 //
 // Внешность — ДАННЫЕ (data/teams/*.json → squad): skin, hair, hairColor, beard.
 // Мелкие отличия (расстановка глаз, толщина бровей, ширина рта) выводятся из
 // ХЕША ФАМИЛИИ: 22 лица в кадре не должны быть одним лицом, но и заводить на
 // каждую бровь поле в JSON незачем.
 import * as THREE from 'three';
+import { hairline } from './hair.js';
 
 export const FACE = {
-  // РАЗМЕР НЕ КВАДРАТНЫЙ, И ЭТО ЗАМЕР. Развёртка головы цилиндрическая: по u
-  // лежит весь оборот (лицо занимает треть), по v — высота головы. На самом
-  // близком плане (празднование, 7 м) при 128 текселях по горизонтали на лицо
-  // приходится 0.62 текселя на пиксель — то есть каждый тексель растягивается
-  // в полтора экранных и при NearestFilter виден квадратом. По вертикали при
-  // тех же 128 запас полуторакратный. Значит удваивать надо ТОЛЬКО u:
-  // 256×128 стоит 3.8 МБ на 23 лица против 7.7 у полных 256×256, а вторая
-  // половина вертикали ушла бы впустую.
-  w: 256,
-  h: 128,
+  // Цилиндрическая развёртка: большая часть ширины уходит на виски и затылок.
+  // 512×256 оставляет ~170 текселей лицу, хватает на веки и губы крупного плана.
+  // С мипами 23 RGBA-текстуры занимают около 15.3 МиБ.
+  w: 512,
+  h: 256,
   // Высоты в долях развёртки (v): 0 — подбородок, 1 — макушка
   // Доли высоты головы. Сверены с HEAD в tools/build-player-mesh.py:
   // подбородок 1.574, глаза 1.682, макушка 1.815.
@@ -82,19 +76,6 @@ function css(c, alpha = 1) {
     : `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
 }
 
-// Кромка волос СПЕРЕДИ по стрижкам — мировая высота, сверена с STYLES в
-// src/hair.js. Рисованная линия обязана идти ровно под геометрической: у
-// `thin` они расходились на 27 мм, и под шапкой оставалась полоса
-// нарисованных волос на голом лбу.
-const HAIR_EDGE = { thin: 1.755, short: 1.748, afro: 1.738, long: 1.744 };
-const HEAD_Z0 = 1.574;
-const HEAD_Z1 = 1.815;
-
-function hairEdgeV(style) {
-  const z = HAIR_EDGE[style] || HAIR_EDGE.short;
-  return (z - HEAD_Z0) / (HEAD_Z1 - HEAD_Z0);
-}
-
 /** Щетина из хеша фамилии, когда поля нет. В составах `beard` не задан НИ У
  *  ОДНОГО из 44 игроков, а в эфире 98-го небритых было полстадиона. Раздаём
  *  тем же способом, что форму черепа: данные всегда перекрывают. */
@@ -112,9 +93,9 @@ const cache = new Map();
  * Текстура лица под внешность игрока.
  * @param look — объект из squad: { name, skin, hair, hairColor, beard }
  */
-export function faceTexture(look = {}) {
+export function faceTexture(look = {}, shout = false) {
   const key = [look.name || '', look.skin || '', look.hair || '', look.hairColor || '',
-    look.beard || ''].join('|');
+    look.beard || '', look.number || 0, shout].join('|');
   if (cache.has(key)) return cache.get(key);
 
   const CW = FACE.w;
@@ -193,9 +174,9 @@ export function faceTexture(look = {}) {
   g.fillRect(0, 0, CW, CH);
 
   const uc = 0.5;                                  // центр лица
-  const gap = FACE.eyeGap + (roll(seed, 1) - 0.5) * 0.010;
-  const eyeW = WU(0.030 + roll(seed, 2) * 0.007);
-  const eyeH = HV(0.030);
+  const gap = FACE.eyeGap + (roll(seed, 1) - 0.5) * 0.014;
+  const eyeW = WU(0.029 + roll(seed, 2) * 0.005);
+  const eyeH = HV(0.035 + 0.008 * roll(seed, 7));
   const browT = HV(0.026 + roll(seed, 3) * 0.014);
 
   // 2. Света: лоб, скулы, спинка носа. Без них лепка идёт только вниз, и лицо
@@ -204,13 +185,13 @@ export function faceTexture(look = {}) {
   blob(X(uc), Y(FACE.vEye - 0.03), WU(0.016), HV(0.10), glow, 0.34);  // спинка носа
   for (const s of [-1, 1]) {
     blob(X(uc + s * 0.085), Y(FACE.vNose + 0.075), WU(0.040), HV(0.070),
-         glow, 0.26, s * 0.3);                                        // скула
+         glow, 0.18, s * 0.3);                                        // скула
   }
 
   // 3. Скулы и щёки: тень ПОД скуловой дугой, вытянутая к челюсти.
   for (const s of [-1, 1]) {
     blob(X(uc + s * 0.108), Y(FACE.vNose - 0.03), WU(0.052), HV(0.115),
-         deep, 0.28, s * 0.22);
+         deep, 0.15, s * 0.22);
     // Угол челюсти — короткая тень у самого края лица.
     blob(X(uc + s * 0.140), Y(FACE.vMouth - 0.02), WU(0.035), HV(0.075),
          deep, 0.18);
@@ -222,16 +203,35 @@ export function faceTexture(look = {}) {
   //    наклейками, а с ней лицо получает объём даже на восьми пикселях.
   for (const s of [-1, 1]) {
     blob(X(uc + s * gap), Y(FACE.vEye + 0.012), eyeW * 1.7, eyeH * 2.1,
-         deep, 0.45);
+         deep, 0.28);
   }
 
-  // 5. Глаза. Тёмное пятно плюс светлое веко снизу: белок целиком делает лицо
-  //    мультяшным и пучеглазым, а зрачок обязан остаться самым тёмным местом.
+  // 5. Узкий глаз под верхним веком. Белок тёплый и затемнённый, радужка
+  // обрезается веками: полного белого овала и круглой «пуговицы» здесь нет.
   for (const s of [-1, 1]) {
     const ex = X(uc + s * gap);
-    blob(ex, Y(FACE.vEye), eyeW * 0.62, eyeH * 0.60,
-         mix(skin, [16, 11, 8], 0.92), 0.95, 0, 0.55);
-    blob(ex, Y(FACE.vEye - 0.022), eyeW * 0.66, eyeH * 0.34, lite, 0.42);
+    const ey = Y(FACE.vEye), ew = eyeW * 0.86, eh = eyeH * (shout ? 0.6 : 0.685);
+    g.save();
+    g.beginPath();
+    g.moveTo(ex - ew, ey + eh * 0.10);
+    g.bezierCurveTo(ex - ew * 0.48, ey - eh, ex + ew * 0.45, ey - eh, ex + ew, ey);
+    g.bezierCurveTo(ex + ew * 0.40, ey + eh * 0.70, ex - ew * 0.45, ey + eh * 0.70, ex - ew, ey + eh * 0.10);
+    g.closePath();
+    g.fillStyle = css(mix(skin, [201, 191, 173], 0.38));
+    g.fill();
+    g.clip();
+    g.fillStyle = css(mix(hairCol, [61, 44, 30], 0.50));
+    g.beginPath(); g.ellipse(ex, ey, eh * 0.92, eh * 1.08, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#171511';
+    g.beginPath(); g.arc(ex, ey, eh * 0.43, 0, Math.PI * 2); g.fill();
+    blob(ex - eh * 0.23, ey - eh * 0.30, eh * 0.16, eh * 0.16, [226, 214, 190], 0.55);
+    g.restore();
+    g.strokeStyle = css(mix(skin, [36, 22, 18], 0.72));
+    g.lineWidth = HV(0.0055);
+    g.beginPath(); g.moveTo(ex - ew, ey);
+    g.bezierCurveTo(ex - ew * 0.48, ey - eh, ex + ew * 0.45, ey - eh, ex + ew, ey); g.stroke();
+    blob(ex, ey - eh * 1.65, ew * 1.08, eh * 0.55, deep, 0.30);
+    blob(ex, ey + eh * 1.12, ew * 0.86, eh * 0.40, lite, 0.38);
   }
 
   // 6. Брови. На общем плане именно они держат выражение: глаза схлопываются в
@@ -241,7 +241,7 @@ export function faceTexture(look = {}) {
   for (const s of [-1, 1]) {
     const bx = X(uc + s * gap);
     blob(bx + s * WU(0.004), Y(FACE.vBrow), eyeW * 0.95, browT * 0.62,
-         browCol, 0.85, -s * 0.20, 0.45);
+         browCol, 0.89, -s * 0.115, 0.56);
     blob(bx - s * WU(0.022), Y(FACE.vBrow - 0.008), eyeW * 0.5, browT * 0.45,
          browCol, 0.60, 0, 0.4);
   }
@@ -252,18 +252,45 @@ export function faceTexture(look = {}) {
   //    ровно на гребень нового носа и работала бы наоборот.
   for (const s of [-1, 1]) {
     blob(X(uc + s * 0.036), Y(FACE.vNose + 0.045), WU(0.014), HV(0.085),
-         deep, 0.30);
-    blob(X(uc + s * 0.026), Y(FACE.vNose - 0.004), WU(0.013), HV(0.020),
-         deep, 0.55);                                   // ноздря
+         deep, 0.26);
+    blob(X(uc + s * 0.026), Y(FACE.vNose - 0.004), WU(0.011), HV(0.016),
+         deep, 0.53);                                   // ноздря
   }
   blob(X(uc), Y(FACE.vNose + 0.012), WU(0.020), HV(0.028), glow, 0.30);  // кончик
 
   // 8. Рот: тёмная щель между губами, светлая нижняя губа, тень под ней.
   const mw = WU(0.052 + roll(seed, 4) * 0.014);
-  blob(X(uc), Y(FACE.vMouth), mw, HV(0.016),
-       mix(skin, [52, 20, 20], 0.62), 0.80, 0, 0.5);
-  blob(X(uc), Y(FACE.vMouth - 0.022), mw * 0.85, HV(0.020), lite, 0.30);
+  const mx = X(uc), my = Y(FACE.vMouth);
+  const lip = mix(skin, [131, 60, 56], 0.47);
+  blob(mx, my - HV(0.007), mw, HV(0.021), lip, 0.65);
+  blob(mx, my + HV(0.018), mw * 0.90, HV(0.020), mix(lip, lite, 0.25), 0.70);
+  g.strokeStyle = css(mix(skin, [44, 23, 21], 0.65));
+  g.lineWidth = HV(0.0062);
+  g.beginPath(); g.moveTo(mx - mw, my + HV(0.004));
+  g.bezierCurveTo(mx - mw * 0.45, my - HV(0.005), mx - mw * 0.22, my - HV(0.005), mx, my);
+  g.bezierCurveTo(mx + mw * 0.22, my - HV(0.005), mx + mw * 0.45, my - HV(0.005), mx + mw, my + HV(0.004));
+  g.stroke();
+  blob(mx, my + HV(0.019), mw * 0.56, HV(0.005), lite, 0.36);
   blob(X(uc), Y(FACE.vMouth - 0.048), mw * 0.8, HV(0.022), deep, 0.28);
+
+  if (shout) {
+    // Тонкая тёмная полоска растягивается вместе с рядами губ на меше.
+    // Под верхней губой виден узкий тёплый блик, нижний край уходит в тень.
+    const w = mw * 0.92;
+    const h = HV(0.016);
+    g.save();
+    g.translate(mx, my);
+    g.beginPath();
+    g.moveTo(-w, -0.3 * h);
+    g.bezierCurveTo(-w * 0.47, -1.15 * h, 0.42 * w, -1.12 * h, w, -0.3 * h);
+    g.bezierCurveTo(0.54 * w, h * 1.75, -0.52 * w, h * 1.75, -w, -0.3 * h);
+    g.fillStyle = css(mix(skin, [38, 24, 20], 0.86));
+    g.fill();
+    g.clip();
+    blob(0, -h * 0.65, w * 0.85, h * 0.36, [199, 177, 147], 0.76, 0, 0.66);
+    blob(0, h, w * 0.7, h * 0.8, lip, 0.64);
+    g.restore();
+  }
 
   // 9. Ухо. Развёртка у него та же цилиндрическая, что у черепа (см.
   //    build_ears), значит правое ухо садится на u = 0.25, левое на 0.75.
@@ -276,42 +303,19 @@ export function faceTexture(look = {}) {
     blob(X(u), Y(vEar + 0.055), WU(0.026), HV(0.030), lite, 0.30);
   }
 
-  // 10. Линия волос и виски. Голову закрывает отдельная «шапка» (attachHair),
-  //     но БЕЗ подложки под ней между шапкой и лицом остаётся полоса голой
-  //     кожи. Лысым (hair: none) подложка не нужна — это тоже примета.
-  //
-  //     КРОМКА БЕРЁТСЯ У СТИЛЯ, А НЕ КОНСТАНТОЙ. Геометрическая кромка гуляет
-  //     1.738…1.776 по стрижкам, а рисованная стояла на 1.7487 для всех: у
-  //     `thin` расхождение 27 мм, и под шапкой оставалась полоса нарисованных
-  //     волос на голом лбу.
+  // Волосы отбрасывают мягкую тень точно вдоль своего края.
   const style = look.hair || 'short';
   if (style !== 'none') {
-    const vHair = hairEdgeV(style);
-    const yMid = Y(vHair);
-    g.fillStyle = css(hairCol, 0.94);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(CW, 0);
-    g.lineTo(CW, Y(vHair - 0.10));
-    for (let i = CW; i >= 0; i -= 4) {
-      const d = Math.abs(i / CW - uc);                 // 0 в центре лица
-      // Дуга, а не треугольник: линейный подъём читается «Λ» на лбу.
-      const t = Math.min(1, Math.max(0, (0.20 - d) / 0.20));
-      const dip = 0.5 * (1 - Math.cos(Math.PI * t));
-      g.lineTo(i, yMid - dip * HV(0.055));
-    }
-    g.closePath();
-    g.fill();
-    // Растушёвка нижнего края: жёсткая граница читается надетым париком.
-    const soft = g.createLinearGradient(0, yMid - HV(0.055), 0, yMid + HV(0.045));
-    soft.addColorStop(0, css(hairCol, 0.55));
-    soft.addColorStop(1, css(hairCol, 0.0));
-    g.fillStyle = soft;
-    g.fillRect(0, yMid - HV(0.055), CW, HV(0.10));
-    // бакенбарды по бокам лица
-    for (const s of [-1, 1]) {
-      blob(X(uc + s * 0.140), Y(FACE.vBrow - 0.03), WU(0.014), HV(0.075),
-           hairCol, 0.50);
+    const variant = (look.number || 0) % 4;
+    for (let k=0; k<CW; k++) {
+      const angle=(k/CW-.5)*Math.PI*2;
+      const edge=Y((hairline(style,variant,angle)-1.574)/.241);
+      g.fillStyle=css(hairCol,.94);
+      g.fillRect(k,0,1,edge);
+      g.fillStyle=css(hairCol,.38);
+      g.fillRect(k,edge,1,2+roll(seed,3200+k)*3);
+      g.fillStyle=css(hairCol,.16);
+      g.fillRect(k,edge+3,1,3+roll(seed,4000+k)*4);
     }
   }
 
@@ -326,10 +330,9 @@ export function faceTexture(look = {}) {
     const full = beard === 'full';
     const half = goatee ? 0.050 : 0.150;
     const vTop = goatee ? FACE.vNose - 0.01 : FACE.vMouth + 0.11;
-    // Щетина — МАССА, а не россыпь точек: мелкие плотные пятнышки читаются
-    // сыпью на крупном плане, а после мипов всё равно сливаются в ровный тон.
-    // Поэтому пятен немного, они крупные и очень прозрачные.
-    const n = goatee ? 40 : 90;
+    // Мелкая прозрачная щетина: крупные пятна прежней версии выглядели грязью.
+    // На дальнем плане точки объединяются мипами в лёгкое затемнение.
+    const n = goatee ? 500 : 1800;
     for (let i = 0; i < n; i += 1) {
       const r1 = roll(seed, 100 + i * 2);
       const r2 = roll(seed, 101 + i * 2);
@@ -338,14 +341,21 @@ export function faceTexture(look = {}) {
       const edge = 1 - (du / half) ** 2;
       const v = vTop * (0.10 + 0.90 * r2) * (0.45 + 0.55 * edge);
       if (v > vTop) continue;
-      blob(X(uc + du), Y(v), WU(0.016), HV(0.026), bc,
-           (full ? 0.26 : 0.13) * (0.4 + 0.6 * edge), 0, 0.1);
+      blob(X(uc + du), Y(v), WU(0.0015), HV(0.0035), bc,
+           (full ? 0.32 : 0.17) * (0.4 + 0.6 * edge), 0, 0.1);
     }
     if (full) {
       blob(X(uc), Y(FACE.vMouth + 0.055), WU(0.055), HV(0.030), bc, 0.40);
     }
   }
 
+  // Мелкие неоднородности на висках и скулах, лёгкая краснота под глазами.
+  for (const side of [-1,1]) {
+    blob(X(uc+side*.105), Y(.365), WU(.050), HV(.055), [180,68,45], .055);
+    blob(X(uc+side*.094), Y(.384), WU(.028), HV(.023), glow, .095);
+    blob(X(uc+side*.036), Y(.477), WU(.008), HV(.044), deep, .18);
+    blob(X(uc+side*.046), Y(.231), WU(.013), HV(.067), deep, .12, -side*.50);
+  }
   const tex = new THREE.CanvasTexture(c);
   // flipY = false, как и у атласа формы. Экспортёр glTF переворачивает V
   // (в glTF ось V смотрит вниз), поэтому макушка, лежащая в Blender на v = 1,
@@ -359,10 +369,10 @@ export function faceTexture(look = {}) {
   // МИПМАПЫ ОБЯЗАТЕЛЬНЫ, в отличие от формы. С рабочей ТВ-камеры голова
   // занимает ~7 пикселей: без мипов 128 текселей лица падают в эти 7, и глаза
   // с бровями превращаются в мерцающую кашу при каждом шаге игрока. Крупный
-  // план при этом остаётся пиксельным — за это отвечает magFilter.
+  // план сглаживается линейной фильтрацией — за это отвечает magFilter.
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 1;
   cache.set(key, tex);

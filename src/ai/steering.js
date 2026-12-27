@@ -418,3 +418,23 @@ export function passLaneClearance(fromX, fromZ, toX, toZ, opponents) {
   }
   return min;
 }
+
+// Встреча низовой передачи. Бежим к достижимой точке на линии паса,
+// не за мячом сквозь партнёра. Последний метр принимаем на коротком шаге.
+export function meetGround(p, ball, target, space=false) {
+  const pos=p.group.position, bp=ball.mesh.position, v=ball.vel;
+  const speed=Math.hypot(v.x,v.z);
+  if (speed<1) return arrive(pos.x,pos.z,bp.x,bp.z,1.1);
+  const ux=v.x/speed, uz=v.z/speed;
+  const along=(pos.x-bp.x)*ux+(pos.z-bp.z)*uz;
+  const toTarget=(target.x-bp.x)*ux+(target.z-bp.z)*uz;
+  if (along<-.25 || toTarget<-.25) return pursuitBall(pos.x,pos.z,ball,CONFIG.player.speed);
+  const run=space ? toTarget : Math.min(toTarget,Math.max(0,along-.92));
+  const d=Math.min(run, .96*speed/ROLL_LAMBDA);
+  const x=bp.x+ux*d,z=bp.z+uz*d;
+  const left=Math.hypot(x-pos.x,z-pos.z);
+  const t=Math.max(.08,passTime(d,speed));
+  const speedLimit=space?1.15:Math.min(3.5,1.15+t*CONFIG.player.speed*.5);
+  if (left<.25 && along<.1) return arrive(pos.x,pos.z,bp.x,bp.z,1);
+  return arrive(pos.x,pos.z,x,z,speedLimit);
+}

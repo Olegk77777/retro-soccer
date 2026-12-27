@@ -1,3 +1,4 @@
+import { surfaceLight, lightRig, windPattern } from './stadium-light.js';
 // Ночная атмосфера трансляции: свет четырёх мачт и то, что он делает с кадром.
 // Три вещи, которые продают «футбол по телевизору в 1998-м»:
 //   1) газон освещён НЕРАВНОМЕРНО — под мачтами пятна, по краям темнее;
@@ -106,6 +107,7 @@ function createHaloTexture() {
 export function buildFloodlightHalos(scene) {
   const H = CONFIG.atmosphere.halo;
   const tex = createHaloTexture();
+  scene.userData.halos=[];
   for (const m of mastPositions()) {
     const mat = new THREE.SpriteMaterial({
       map: tex,
@@ -117,6 +119,7 @@ export function buildFloodlightHalos(scene) {
     // Лампа мачты — источник, а не светлое пятно: её яркость уходит выше
     // единицы, поэтому у неё есть ореол, а у белой разметки его почти нет.
     mat.color.setRGB(H.gain, H.gain * 0.985, H.gain * 0.95);
+    scene.userData.halos.push(mat);
     const sprite = new THREE.Sprite(mat);
     sprite.position.set(m.x, m.y, m.z);
     sprite.scale.set(H.size, H.size, 1);
@@ -133,12 +136,14 @@ export function buildFloodlightHalos(scene) {
 const SHAFT_VERT = /* glsl */ `
   varying vec3 vNormalV;
   varying vec3 vViewDir;
+  varying vec2 vBeamXZ;
   varying float vT;           // 0 у лампы → 1 у нижнего среза
   uniform float uLength;
   void main() {
     vNormalV = normalize(normalMatrix * normal);
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     vViewDir = normalize(-mv.xyz);
+    vBeamXZ=(modelMatrix*vec4(position,1.)).xz;
     vT = clamp(-position.y / uLength, 0.0, 1.0);
     gl_Position = projectionMatrix * mv;
   }
@@ -149,6 +154,9 @@ const SHAFT_FRAG = /* glsl */ `
   varying vec3 vNormalV;
   varying vec3 vViewDir;
   varying float vT;
+  ${windPattern}
+  varying vec2 vBeamXZ;
+  uniform vec3 uBeamColor;
   uniform float uOpacity;
   uniform float uFade;
   uniform float uEdge;
@@ -157,12 +165,12 @@ const SHAFT_FRAG = /* glsl */ `
     // Луч ОБЯЗАН погаснуть в воздухе: дошедший до газона конус упирается в
     // него резким срезом и сразу читается как мультик, а не как свет.
     float fall = pow(1.0 - vT, uFade) * smoothstep(0.0, 0.07, vT);
-    float a = uOpacity * thickness * fall;
+    float a = uOpacity * thickness * fall*(.72+1.45*cloud(vBeamXZ));
     if (a <= 0.002) discard;
     // Цвет на альфу НЕ умножаем: аддитивный бленд three.js — это
     // src.rgb * src.a + dst, множитель уже внутри. Домножишь сам — получишь
     // квадрат прозрачности, и луч исчезнет (проверено 27.07.2026).
-    gl_FragColor = vec4(1.0, 0.96, 0.86, a);
+    gl_FragColor = vec4(uBeamColor, a);
   }
 `;
 
@@ -171,6 +179,7 @@ export function buildLightShafts(scene) {
   if (!S.enabled) return;
   // 48 сегментов, а не 22: на гранях конуса |N·V| меняется скачком, и при
   // заметной яркости грубая сетка читается спицами колеса.
+  scene.userData.shafts=[];
   const geo = new THREE.ConeGeometry(S.radius, S.length, 48, 1, true);
   geo.translate(0, -S.length / 2, 0); // вершина конуса — ровно в лампе
   const down = new THREE.Vector3(0, -1, 0);
@@ -182,6 +191,7 @@ export function buildLightShafts(scene) {
       fragmentShader: SHAFT_FRAG,
       uniforms: {
         uLength: { value: S.length },
+        uBeamColor: { value:new THREE.Color() }, uDrift: lightRig.uDrift,
         uOpacity: { value: S.opacity },
         uFade: { value: S.fade },
         uEdge: { value: S.edge },
@@ -191,6 +201,7 @@ export function buildLightShafts(scene) {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
+    scene.userData.shafts.push(mat.uniforms);
     const cone = new THREE.Mesh(geo, mat);
     cone.position.set(m.x, m.y, m.z);
     // Лампа бьёт внутрь стадиона, а не строго вниз — иначе четыре столба
@@ -413,6 +424,7 @@ const waveUniforms = {
 };
 
 function patchWaveShader(shader) {
+  surfaceLight(shader,'crowd');
   Object.assign(shader.uniforms, waveUniforms);
 
   shader.vertexShader = shader.vertexShader
@@ -675,9 +687,10 @@ function createShadowAlphaMap() {
     // полутень, которая и шире, и слабее. Настоящая тень от лампы устроена так.
     const k = Math.max(0, (v - core) / (1 - core));
     const spread = 1 + S.spread * k * k;
-    const fade = v < core
+    const profile = v < core
       ? 1 - 0.25 * (v / core)                    // лёгкий спад уже внутри ядра
       : 0.75 * Math.pow(1 - k, S.tail);
+    const fade=profile*Math.min(1,(v+.032)/.112);
     for (let x = 0; x < w; x++) {
       const u = (x / (w - 1) - 0.5) * 2 / spread;
       // Косинусный профиль поперёк: у гауссианы нет резкой границы, поэтому
@@ -750,12 +763,36 @@ export class GroundShadows {
       depthWrite: false,
     });
 
-    this.mesh = new THREE.InstancedMesh(geo, mat, maxCasters * this.masts.length);
+    // На ближнем плане у каждой мачты к полутени добавляются проекции
+    // 12 участков скелета. По-прежнему одна отрисовка на все фигуры.
+    const capacity = maxCasters * (13*this.masts.length + 2);
+    this.strength=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
+    this.strength.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aShadow',this.strength);
+    mat.onBeforeCompile=shader=>{
+      shader.vertexShader='attribute float aShadow; varying float vShadow;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\n vShadow=aShadow;');
+      shader.fragmentShader='varying float vShadow;\n'+shader.fragmentShader.replace(
+        '#include <alphamap_fragment>',`if(vShadow<0.) {
+          vec2 q=vAlphaMapUv*2.-1.;
+          float a=max(0.,1.-dot(q,q));
+          diffuseColor.a*=-vShadow*a*a;
+        } else {
+          #include <alphamap_fragment>
+          diffuseColor.a*=vShadow;
+        }`);
+    };
+    this.mesh = new THREE.InstancedMesh(geo, mat, capacity);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     scene.add(this.mesh);
     this._dummy = new THREE.Object3D();
+    this._shoe = new THREE.Vector3();
+    this._sole = new THREE.Vector3();
+    this._from = new THREE.Vector3();
+    this._to = new THREE.Vector3();
+    this._parts = new WeakMap();
   }
 
   // Возвращает пустышку-«якорь»: игрок двигает её position, остальное наше
@@ -767,7 +804,46 @@ export class GroundShadows {
     return anchor;
   }
 
-  update() {
+  // Не выделяем память заново при движении камеры. Кости мяч не
+  // затрагивают, на повторе читаем их прямо из воспроизводимой позы.
+  silhouette(rig) {
+    let parts=this._parts.get(rig);
+    if (!parts) {
+      parts=[[rig.hips,rig.neck,.55,1.08],[rig.neck,rig.head,.38,.82]];
+      for (const leg of rig.limbs) parts.push(
+        [leg.foot,leg.toe,.24,.74],
+        [leg.lower,leg.foot,.29,.93],
+        [leg.upper,leg.lower,.35,.99],
+        [leg.arm,leg.fore,.26,.64],
+        [leg.fore,leg.hand,.22,.6]
+      );
+      this._parts.set(rig,parts);
+    }
+    return parts;
+  }
+
+  project(parts,index,dx,dz,power) {
+    const a=this._from, b=this._to, d=this._dummy;
+    for(const [from,to,width,density] of parts) {
+      a.setFromMatrixPosition(from.matrixWorld);
+      b.setFromMatrixPosition(to.matrixWorld);
+      const height=Math.max(0,(a.y+b.y)*.5);
+      const x=b.x-a.x+(b.y-a.y)*dx, z=b.z-a.z+(b.y-a.y)*dz;
+      const angle=Math.atan2(x,z);
+      const blur=this.cfg.penumbra*height;
+      const w=width+blur;
+      const len=Math.hypot(x,z)+w;
+      d.position.set(a.x+a.y*dx-.5*w*Math.sin(angle),.021,a.z+a.y*dz-.5*w*Math.cos(angle));
+      d.rotation.set(0,angle,0);
+      d.scale.set(w,1,len);
+      d.updateMatrix();
+      this.strength.setX(index,-power*density*width/w);
+      this.mesh.setMatrixAt(index++,d.matrix);
+    }
+    return index;
+  }
+
+  update(weights=CONFIG.atmosphere.light.weights,camera=null) {
     const S = this.cfg;
     const d = this._dummy;
     let i = 0;
@@ -775,6 +851,32 @@ export class GroundShadows {
       const px = a.position.x;
       const pz = a.position.z;
       const hgt = a.userData.shadowHeight || CONFIG.player.height;
+      let mast=0;
+      const pose=a.player;
+      if (pose?.group.visible===false) continue;
+      const air=Math.max(0,pose?.group.position.y||0);
+      const close=camera && pose?.steps ? 1-THREE.MathUtils.smoothstep(
+        camera.position.distanceTo(pose.group.position),S.detailNear,S.detailFar) : 0;
+      if(close) pose.group.updateWorldMatrix(true,true);
+      const flat=pose?.downT>0 || pose?.tackleT>0 || pose?.diveT>0;
+      // В отрицательной половине aShadow — контактная тень. Обе стопы
+      // и все четыре луча рисуются одной командой. В полёте ядро тает.
+      if (pose?.steps && air<S.contactHeight) {
+        for (const limb of pose.steps.limbs) {
+          const toe=limb.toe.getWorldPosition(this._sole);
+          if (toe.y>S.contactHeight) continue;
+          const foot=limb.foot.getWorldPosition(this._shoe);
+          const angle=Math.atan2(toe.x-foot.x,toe.z-foot.z);
+          const shift=-.5*S.contactLength+.035;
+          d.position.set((foot.x+toe.x)*.5+Math.sin(angle)*shift,.021,
+            (foot.z+toe.z)*.5+Math.cos(angle)*shift);
+          d.rotation.set(0,angle,0);
+          d.scale.set(S.contactWidth,1,S.contactLength);
+          d.updateMatrix();
+          this.strength.setX(i,-S.contact*Math.max(0,1-Math.max(0,toe.y)/S.contactHeight));
+          this.mesh.setMatrixAt(i++,d.matrix);
+        }
+      }
       for (const m of this.masts) {
         const dx = px - m.x;
         const dz = pz - m.z;
@@ -782,14 +884,22 @@ export class GroundShadows {
         // Классическая геометрия тени: рост × дистанция / высота лампы
         const len = Math.min(S.maxLength,
           Math.max(S.minLength, (hgt * dist / m.y) * S.lengthScale));
-        d.position.set(px, 0.02, pz);
+        const jump=air/m.y;
+        d.position.set(px+dx*jump, 0.02, pz+dz*jump);
+        const strength=Math.min(1.17,.17+weights[mast++]);
+        this.strength.setX(i,strength*(1-.69*close)/(1+air*1.7));
         d.rotation.set(0, Math.atan2(dx / dist, dz / dist), 0);
-        d.scale.set(S.width + S.widthGrow * len, 1, len);
+        d.scale.set(S.width + S.widthGrow * len, 1, flat?len*.55:len);
         d.updateMatrix();
         this.mesh.setMatrixAt(i++, d.matrix);
+        if(close) {
+          const factor=len/(dist*hgt);
+          i=this.project(this.silhouette(pose.steps),i,dx*factor,dz*factor,close*strength*S.silhouette);
+        }
       }
     }
     this.mesh.count = i;
+    this.strength.needsUpdate = true;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

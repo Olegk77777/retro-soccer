@@ -30,6 +30,8 @@ class ChargeAction {
   constructor(chargeTime, overCap = 1.3) {
     this.chargeTime = chargeTime;
     this.overCap = overCap;
+    this.aim = null;
+    this.ordering = false;
     this.held = false;
     this.t = 0;
     this._edge = null;
@@ -40,8 +42,14 @@ class ChargeAction {
   // событие кнопки выходит только на отпускании, а к этому кадру Q успевала
   // подняться. Приказ отдаётся нажатием — его и запоминаем.
   feed(dt, heldNow, mod = false) {
+    // Вызов вратаря действует до физического отпускания кнопки,
+    // даже если посреди нажатия мяч уже у нашей команды.
+    if(this.ordering) { this.ordering=heldNow; return; }
     if (heldNow) {
-      if (!this.held) this.mod = mod;   // фронт нажатия — фиксируем модификатор
+      if (!this.held) {
+        this.mod = mod;
+        this.aim = null;
+      }   // фронт нажатия — фиксируем модификатор
       this.held = true;
       this.t = Math.min(this.t + dt, this.chargeTime * this.overCap);
     } else if (this.held) {
@@ -50,6 +58,14 @@ class ChargeAction {
       this.held = false;
       this.t = 0;
     }
+  }
+
+  // Стрелку и кнопку обычно отпускают вместе. Прицел живёт до исполнения
+  // именно этой команды, даже если обе клавиши нажали между двумя кадрами.
+  remember(x, z) {
+    if (!this.held) return;
+    const length = Math.hypot(x, z);
+    if (length > 0.3) this.aim = { x: x / length, z: z / length };
   }
 
   consume() {
@@ -65,6 +81,8 @@ class ChargeAction {
   }
 
   cancel() {
+    this.aim = null;
+    this.ordering=false;
     this.held = false;
     this.t = 0;
     this._edge = null;
@@ -85,7 +103,7 @@ export class Input {
     // передача, держать долго не нужно. Навес остаётся на медленной полоске
     this.pass = new ChargeAction(CONFIG.player.passChargeTime, cap);    // S / геймпад A
     this.through = new ChargeAction(CONFIG.player.passChargeTime, cap); // W / геймпад Y
-    this.shot = new ChargeAction(CONFIG.shot.chargeTime, cap);          // D / геймпад X
+    this.shot = new ChargeAction(CONFIG.shot.chargeTime, cap);          // D / геймпад B
 
     // Навес (A / геймпад B) — своя стейт-машина, как в PES: полоска, затем
     // окно «замаха ноги», где доп. тапы меняют тип навеса (×1 / ×2 / ×3)
@@ -142,16 +160,66 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
+      if (this.suspended) return;
       this.keys.add(e.code);
+      // Тап может целиком поместиться между двумя кадрами.
+      const action=({KeyS:this.pass,KeyW:this.through,KeyD:this.shot})[e.code];
+      if (action) action.feed(0,true,this.comboHeld);
+      if (action || e.code.startsWith('Arrow')) {
+        this._rememberAim(
+          this.keys.has('ArrowRight') - this.keys.has('ArrowLeft'),
+          this.keys.has('ArrowDown') - this.keys.has('ArrowUp')
+        );
+      }
+      if (e.code==='KeyA') this._feedCross(0,true);
       if (e.code === 'KeyQ') this._comboUsed = false;
       else if (this.comboHeld && COMBO_KEYS.has(e.code)) this._comboUsed = true;
     });
     window.addEventListener('keyup', (e) => {
-      if (e.code === 'KeyQ' && !this._comboUsed) this._switchQueued = true;
+      if (this.suspended) return;
+      if (e.code === 'KeyQ' && this.keys.has(e.code) && !this._comboUsed) this._switchQueued = true;
       this.keys.delete(e.code);
     });
 
     this._initTouch();
+    window.addEventListener('blur',()=>this.clear());
+  }
+
+  _rememberAim(x, z) {
+    this.pass.remember(x, z);
+    this.through.remember(x, z);
+    this.shot.remember(x, z);
+  }
+
+  releasedAim(pass, through, shot) {
+    if (pass !== null) return this.pass.aim;
+    if (through !== null) return this.through.aim;
+    if (shot !== null) return this.shot.aim;
+    return null;
+  }
+
+  clear() {
+    this.keys.clear();
+    this.move.x=this.move.z=0;
+    for (const a of [this.pass,this.shot,this.through]) {
+      a.cancel();
+      a.defending=false;
+    }
+    this._stick.x=this._stick.y=0;
+    this._stick.id=null;
+    this._swipe.id=null;
+    this._swipe.active=false;
+    this._swipeEvent=null;
+    document.getElementById('stick-base').style.display='none';
+    document.getElementById('btn-shoot').classList.remove('gesture-active');
+    document.getElementById('btn-feint').classList.remove('on');
+    this.clearTrail();
+    for (const k in this._touch) this._touch[k]=false;
+    this._switchQueued=this._feintQueued=this._feintPrev=this._crossPressEdge=false;
+    this._cross.prevHeld=false;
+    this._padSwitchPrev=this._padSwitchHeld=false;
+    this.cancelCross();
+    this.feintHeld=this.sprint=false;
   }
 
   // Виртуальный стик: появляется там, где лёг палец (левые 55% экрана)
@@ -162,7 +230,7 @@ export class Input {
     const R = 45; // радиус хода стика в пикселях
 
     window.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch') return;
+      if (this.suspended || e.pointerType !== 'touch') return;
       if (!onScreen(e)) return;          // палец на корпусе телевизора, не в игре
       const sp = toScreen(e);
       const sr = screenRect();
@@ -184,6 +252,7 @@ export class Input {
       if (len > R) { dx = (dx / len) * R; dy = (dy / len) * R; }
       this._stick.x = dx / R;
       this._stick.y = dy / R;
+      this._rememberAim(this._stick.x, this._stick.y);
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
     });
     const endStick = (e) => {
@@ -199,13 +268,26 @@ export class Input {
     // Тач-кнопки теперь тоже с замахом: держишь — копится сила
     const bindHold = (id, flag) => {
       const el = document.getElementById(id);
-      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); this._touch[flag] = true; });
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if(this.suspended) return;
+        this._touch[flag]=true;
+        if (flag==='pass' || flag==='through') {
+          this[flag].feed(0,true);
+          this[flag].remember(this._stick.x, this._stick.y);
+        }
+        el.setPointerCapture?.(e.pointerId);
+      });
       const up = (e) => { e.stopPropagation(); this._touch[flag] = false; };
       el.addEventListener('pointerup', up);
-      el.addEventListener('pointercancel', up);
+      el.addEventListener('pointercancel', (e) => {
+        up(e);
+        if (flag==='pass' || flag==='through') this[flag].cancel();
+      });
       el.addEventListener('pointerleave', up);
     };
     bindHold('btn-pass', 'pass');
+    bindHold('btn-through', 'through');
     bindHold('btn-sprint', 'sprint');
     bindHold('btn-feint', 'feint');   // держать = техничный приём, нажать = финт
 
@@ -214,7 +296,7 @@ export class Input {
     if (switchBtn) {
       switchBtn.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
-        this._switchQueued = true;
+        if (!this.suspended) this._switchQueued = true;
       });
     }
     // Навесы и пас на ход на таче — только жестом-свайпом («как нарисовал, так и полетело»)
@@ -242,6 +324,7 @@ export class Input {
     fitViz();
     window.addEventListener('resize', fitViz);
     const clearViz = () => { if (vctx) vctx.clearRect(0, 0, viz.width, viz.height); };
+    this.clearTrail = clearViz;
     const drawViz = () => {
       if (!vctx) return;
       const pts = this._swipe.pts;
@@ -277,11 +360,13 @@ export class Input {
 
     const shotBtn = document.getElementById('btn-shoot');
     shotBtn.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch' || this._swipe.id !== null) return;
+      if (this.suspended || e.pointerType !== 'touch' || this._swipe.id !== null) return;
       e.preventDefault();
       e.stopPropagation();
       shotBtn.setPointerCapture?.(e.pointerId);
       shotBtn.classList.add('gesture-active');
+      this.shot.feed(0,true);
+      this.shot.remember(this._stick.x, this._stick.y);
       this._touch.shot = true; // пока палец стоит — прежний замах кнопкой
       this._swipe.id = e.pointerId;
       this._swipe.kind = 'shot';
@@ -290,7 +375,7 @@ export class Input {
     });
 
     window.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch') return;
+      if (this.suspended || e.pointerType !== 'touch') return;
       if (!onScreen(e)) return;          // палец на корпусе телевизора, не в игре
       if (toScreen(e).x <= screenRect().width * 0.55) return; // левая зона — стик
       if (e.target && e.target.classList && e.target.classList.contains('tbtn')) return;
@@ -381,12 +466,16 @@ export class Input {
   _pollGamepad() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const p = Array.from(pads).find((g) => g && g.connected);
+    this.padConnected = !!p;
     this._padMove.x = 0;
     this._padMove.z = 0;
     this._pad.pass = this._pad.shot = this._pad.cross = this._pad.through = false;
-    this._pad.feint = false;
+    this._pad.feint = this._pad.sprint = false;
     this._padSwitchHeld = false;
-    if (!p) return;
+    if (!p) {
+      this._padSwitchPrev = false;
+      return;
+    }
     const ax = p.axes[0] || 0;
     const ay = p.axes[1] || 0;
     if (Math.hypot(ax, ay) > 0.22) { this._padMove.x = ax; this._padMove.z = ay; }
@@ -480,13 +569,7 @@ export class Input {
     this._feintPrev = feintNow;
     this.feintHeld = feintNow;
 
-    // Прицел удара: пока держится замах, запоминаем последнее направление
-    // стрелок — сработает, даже если стрелку отпустили чуть раньше кнопки
-    if (this.shot.held) {
-      if (Math.hypot(x, z) > 0.3) this.shotAim = { x, z };
-    } else if (this.shot.consumePeek() === null) {
-      this.shotAim = null; // замаха нет и удар не ждёт исполнения — прицел сброшен
-    }
+    this._rememberAim(x, z);
   }
 
   // Стейт-машина навеса (PES): удержание A копит полоску; после отпускания —
@@ -568,13 +651,14 @@ export class Input {
 
   // Для шкалы силы в UI
   get charging() {
-    return this.pass.held || this.through.held || this.shot.held || this._cross.state === 'charging';
+    return (this.pass.held && !this.pass.defending) || this.through.held ||
+      (this.shot.held && !this.shot.defending) || this._cross.state === 'charging';
   }
 
   get chargeLevel() {
     let m = 0;
     for (const a of [this.pass, this.through, this.shot]) {
-      if (a.held) m = Math.max(m, a.charge01);
+      if (a.held && !a.defending) m = Math.max(m, a.charge01);
     }
     if (this._cross.state === 'charging') m = Math.max(m, this._cross.charge);
     return m;

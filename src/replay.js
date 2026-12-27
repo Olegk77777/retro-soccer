@@ -9,19 +9,58 @@
 //   4) повтор не обрывается на голе: запись идёт дальше, в неё попадают мяч
 //      в сетке и празднование, и они тоже показываются — крупным планом.
 //
-// Пишем «позы», а не физику: позиция, поворот, наклон и кадр анимации каждого
-// игрока плюс мяч. Воспроизведение расставляет тела по буферу, поэтому повтор
-// ничего не пересчитывает и не может разойтись с тем, что было.
+// Записываем тело каждого игрока вместе с позой суставов и вращением мяча.
+// При воспроизведении интерполируем между соседними снимками. Клип служит
+// запасным вариантом, если скелет ещё загружался при первом касании.
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
 // Сколько чисел на одного игрока в кадре: x, y, z, поворот, наклон,
-// индекс клипа, время внутри клипа.
-const PER_PLAYER = 7;
-// Мяч: позиция + углы вращения (на замедлении видно, как он крутится)
-const BALL_SLOTS = 6;
+// индекс клипа, время внутри клипа, выражение лица.
+const PER_PLAYER = 8;
+// Поворот храним целиком. Интерполяция углов 179° и −179° иначе
+// прокручивала рисунок мяча на полный оборот в двух кадрах повтора.
+const BALL_SLOTS = 7;
 // Плюс одно число на кадр — кто владел мячом (индекс команды или -1)
+
+// Фаза клипа не хранит работу ног на газоне и перенос веса. Пишем конечную
+// позу 25 костей в том же кольцевом буфере. Два байта на компонент, точность
+// позиции 0.1 мм. В памяти около 6.6 МиБ для 22 игроков за 30 секунд.
+const JOINTS = 25;
+const POSE = JOINTS * 7;
+const endRotation = new THREE.Quaternion();
+const ballRotation = new THREE.Quaternion();
+const endPosition = new THREE.Vector3();
+
+function recordJoints(dst, offset, bones) {
+  if (bones?.length !== JOINTS) {
+    dst[offset] = -32768;
+    return;
+  }
+  for (const bone of bones) {
+    const q = bone.quaternion, v = bone.position;
+    dst[offset++] = Math.round(q.x*32767);
+    dst[offset++] = Math.round(q.y*32767);
+    dst[offset++] = Math.round(q.z*32767);
+    dst[offset++] = Math.round(q.w*32767);
+    dst[offset++] = Math.round(v.x*100);
+    dst[offset++] = Math.round(v.y*100);
+    dst[offset++] = Math.round(v.z*100);
+  }
+}
+
+function poseAt(src, a, b, k, bones) {
+  if (bones?.length !== JOINTS || src[a] === -32768 || src[b] === -32768) return false;
+  for (const bone of bones) {
+    endRotation.fromArray(src,b).normalize();
+    endPosition.fromArray(src,b+4);
+    bone.quaternion.fromArray(src,a).normalize().slerp(endRotation,k);
+    bone.position.fromArray(src,a+4).lerp(endPosition,k).multiplyScalar(.01);
+    a+=7; b+=7;
+  }
+  return true;
+}
 
 // --- Ракурсы -------------------------------------------------------------
 //
@@ -116,6 +155,8 @@ export class Replay {
     this.stride = BALL_SLOTS + players.length * PER_PLAYER + 1;
     this.cap = Math.ceil(R.memory * R.rate);
     this.data = new Float32Array(this.cap * this.stride);
+    this.jointStride = players.length * POSE;
+    this.joints = new Int16Array(this.cap * this.jointStride);
     this.head = 0;        // куда пишем следующий кадр
     this.count = 0;       // сколько кадров реально записано (≤ cap)
     this.acc = 0;         // накопитель времени до следующего снимка
@@ -156,11 +197,14 @@ export class Replay {
     let o = this.head * this.stride;
 
     const bp = this.ball.mesh.position;
-    const br = this.ball.mesh.rotation;
+    const br = this.ball.mesh.quaternion;
     d[o++] = bp.x; d[o++] = bp.y; d[o++] = bp.z;
-    d[o++] = br.x; d[o++] = br.y; d[o++] = br.z;
+    d[o++] = br.x; d[o++] = br.y; d[o++] = br.z; d[o++] = br.w;
 
+    let joint = this.head*this.jointStride;
     for (const p of this.players) {
+      recordJoints(this.joints, joint, p.poseBlend?.bones);
+      joint += POSE;
       const g = p.group.position;
       d[o++] = g.x; d[o++] = g.y; d[o++] = g.z;
       d[o++] = p.group.rotation.y;
@@ -168,6 +212,7 @@ export class Replay {
       const idx = names && p.currentName ? names.indexOf(p.currentName) : -1;
       d[o++] = idx;
       d[o++] = p.currentAction ? p.currentAction.time : 0;
+      d[o++] = p.cheer || 0;
     }
     d[o] = possessionIdx;
 
@@ -270,8 +315,7 @@ export class Replay {
     this._goalX = this.data[this._at(goal)];
     this._goalSide = Math.sign(this._goalX) || 1;
     this._camInit = false;
-    this._nextSegment();
-    return true;
+    return this._nextSegment();
   }
 
   _nextSegment() {
@@ -283,7 +327,9 @@ export class Replay {
     this.seg = this.segments[this.segIndex];
     this.pos = this.seg.from;   // позиция воспроизведения в КАДРАХ записи
     this._camInit = false;      // новый ракурс встаёт сразу, без «переезда»
-    return true;
+    // Уже на этой отрисовке и камера, и позы принадлежат новому плану,
+    // включая пропуск кнопкой. Время самой записи пока не продвигаем.
+    return this._showFrame(0);
   }
 
   // Кнопка действия во время повтора: уходим к следующему ракурсу.
@@ -319,11 +365,12 @@ export class Replay {
       speed = seg.speed + (seg.slowSpeed - seg.speed) * (k * k * (3 - 2 * k));
     }
     this.pos += dt * this.rate * speed;
-    if (this.pos >= seg.to) {
-      if (!this._nextSegment()) return false;
-      return true;
-    }
+    if (this.pos >= seg.to) return this._nextSegment();
+    return this._showFrame(dt);
+  }
 
+  _showFrame(dt) {
+    const seg = this.seg;
     const i0 = Math.floor(this.pos);
     const i1 = Math.min(seg.to, i0 + 1);
     const k = this.pos - i0;
@@ -342,11 +389,8 @@ export class Replay {
     };
 
     this.ball.mesh.position.set(lerp(0, 0), lerp(0, 1), lerp(0, 2));
-    this.ball.mesh.rotation.set(lerp(0, 3), lerp(0, 4), lerp(0, 5));
-    if (this.ball.shadow) {
-      this.ball.shadow.position.x = this.ball.mesh.position.x;
-      this.ball.shadow.position.z = this.ball.mesh.position.z;
-    }
+    this.ball.mesh.quaternion.fromArray(d,a+3).normalize().slerp(ballRotation.fromArray(d,b+3).normalize(),k);
+    this.ball.updateShadow();
 
     const names = this._names();
     for (let n = 0; n < this.players.length; n++) {
@@ -355,12 +399,17 @@ export class Replay {
       p.group.position.set(lerp(o, 0), lerp(o, 1), lerp(o, 2));
       p.group.rotation.y = lerpAng(o, 3);
       p.group.rotation.x = lerp(o, 4);
+      const cheer = lerp(o, 7);
+      if (p.cheer || cheer) p.setCheer(cheer);
       p.shadow.position.x = p.group.position.x;
       p.shadow.position.z = p.group.position.z;
-      // Кадр анимации берём из ближайшего снимка: интерполировать время
-      // клипа нельзя — на стыке клипов оно прыгает с нуля
-      const clip = d[a + o + 5];
-      if (names && clip >= 0) p.setReplayPose(names[clip | 0], d[a + o + 6]);
+      const ja = (a/this.stride)*this.jointStride + n*POSE;
+      const jb = (b/this.stride)*this.jointStride + n*POSE;
+      if (!poseAt(this.joints,ja,jb,k,p.poseBlend?.bones)) {
+        // Модель могла ещё не загрузиться к первому снимку.
+        const clip = d[a + o + 5];
+        if (names && clip >= 0) p.setReplayPose(names[clip | 0], d[a + o + 6]);
+      }
       // Волосы на повторе живут своей пружиной: запись хранит позы костей, а
       // причёска в скелет не входит. Без этого вызова хвост на самом крупном
       // плане матча стоял бы колом — ровно там, где его только и видно.

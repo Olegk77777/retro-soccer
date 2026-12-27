@@ -367,6 +367,17 @@ function earliestCylinderHit(p, v, maxTime, axis, a0, a1, c1, c2, radius, kind) 
   return { time, normal, kind };
 }
 
+// Расстояние от отрезка движения центра до одной внутренней кромки
+// проёма. Для стойки это проекция XZ, для перекладины XY. Учитываются
+// оба конца и ближайшая точка между ними, даже если удар занял полкадра.
+function clipsEdge(x0, x1, v0, v1, r) {
+  const dx = x1 - x0, dv = v1 - v0;
+  const den = dx * dx + dv * dv;
+  const t = den > 0 ? THREE.MathUtils.clamp(-(x0 * dx + v0 * dv) / den, 0, 1) : 0;
+  const x = x0 + dx * t, v = v0 + dv * t;
+  return x * x + v * v < (r - 1e-6) ** 2;
+}
+
 export class GoalSystem {
   constructor(scene) {
     this.panels = [];
@@ -634,65 +645,45 @@ export class GoalSystem {
     return best;
   }
 
-  goalCrossing(from, to, radius) {
-    const G = CONFIG.goal;
-    const line = CONFIG.field.length / 2;
-    for (const dir of [-1, 1]) {
-      // Вся сфера должна оказаться за линией. Проверяем только переход ИЗ поля
-      // наружу: мяч, прилетевший сзади или сбоку, голом стать не может.
-      const threshold = dir * (line + radius);
-      const a = dir * (from.x - threshold);
-      const b = dir * (to.x - threshold);
-      if (a > 0 || b <= 0) continue;
-      const denom = b - a;
-      if (denom <= 1e-9) continue;
-      const t = THREE.MathUtils.clamp(-a / denom, 0, 1);
-      const z = THREE.MathUtils.lerp(from.z, to.z, t);
-      const y = THREE.MathUtils.lerp(from.y, to.y, t);
-      // width/height — чистый проём: вся окружность мяча проходит между
-      // внутренними гранями стоек и под нижней гранью перекладины.
-      if (Math.abs(z) + radius <= G.width / 2 + 1e-6 &&
-          y - radius >= -1e-6 && y + radius <= G.height + 1e-6) {
-        return { side: dir, point: new THREE.Vector3(threshold, y, z) };
-      }
-    }
-    return null;
-  }
-
-  // ВОШЁЛ ЛИ МЯЧ В ВОРОТА ЧЕРЕЗ ПРОЁМ (правило с 28.07.2026).
-  // Страховке в match.js мало знать, что мяч оказался в коробке ворот: он мог
-  // попасть туда мимо створа (через угловой шов, из-за ворот, сверху) — и тогда
-  // «гол» засчитывался мячу, который прошёл СНАРУЖИ, вдоль боковой сетки
-  // (жалоба Олега 28.07.2026). Поэтому вход отмечается ровно один раз, в момент
-  // пересечения плоскости линии, и только если центр мяча прошёл между
-  // штангами и под перекладиной. Мерка — ТОТ ЖЕ чистый проём, что у честной
-  // проверки goalCrossing: полоса |z| от 3.50 до 3.78 — это ОБЪЁМ ШТАНГИ, мяч
-  // там физически быть не может, и «гол», засчитанный в ней, читается как мяч,
-  // прошедший сквозь стойку и боковую сетку.
+  // Проверяем каждый прямой участок до и после рикошета. Пока мяч
+  // пересекает линию, сечение сферы растёт от точки до большого круга,
+  // потом снова сужается до точки. При косом входе часть мяча уже может
+  // быть за стойкой. Измерять полный диаметр там второй раз нельзя.
   trackNetEntry(ball, from, to) {
-    const G = CONFIG.goal;
-    const R = CONFIG.ball.radius;
     const line = CONFIG.field.length / 2;
-    for (const dir of [-1, 1]) {
-      const a = dir * (from.x - dir * line);
-      const b = dir * (to.x - dir * line);
-      if (a <= 0 && b > 0) {
-        const t = b - a > 1e-9 ? -a / (b - a) : 0;
-        const z = THREE.MathUtils.lerp(from.z, to.z, t);
-        const y = THREE.MathUtils.lerp(from.y, to.y, t);
-        ball.inGoalNet = (Math.abs(z) + R <= G.width / 2 + 1e-6 &&
-          y - R >= -1e-6 && y + R <= G.height + 1e-6) ? dir : 0;
-      } else if (a > 0 && b <= 0) {
-        ball.inGoalNet = 0; // вышел обратно в поле — метка снимается
-      }
+    const R = CONFIG.ball.radius;
+    const dir = Math.sign(to.x + from.x) || 1;
+    const a = from.x * dir - line, b = to.x * dir - line;
+    if (a <= -R || b <= -R) {
+      ball.inGoalNet = 0;
+      ball.cutFrame = false;
     }
+    if (b <= -R || (a > R && b > R)) return false;
+
+    const G = CONFIG.goal, half = G.width / 2;
+    // Вся боковая поверхность должна пройти между внутренними кромками.
+    if (clipsEdge(a, b, from.z - half, to.z - half, R) ||
+        clipsEdge(a, b, from.z + half, to.z + half, R) ||
+        clipsEdge(a, b, from.y - G.height, to.y - G.height, R)) {
+      ball.cutFrame = true;
+      ball.inGoalNet = 0;
+    }
+    if (a <= 0 && b > 0) {
+      const t = -a / (b - a);
+      const z = THREE.MathUtils.lerp(from.z, to.z, t);
+      // Ball.update применит отскок от газона после проверки ворот.
+      const y = Math.max(R, THREE.MathUtils.lerp(from.y, to.y, t));
+      ball.inGoalNet = !ball.cutFrame && Math.abs(z) + R <= half + 1e-6 &&
+        y + R <= G.height + 1e-6 ? dir : 0;
+    } else if (a > 0 && b <= 0) {
+      ball.inGoalNet = 0;
+    }
+    // Последняя точка сферы ушла за линию после входа из поля.
+    return ball.inGoalNet === dir && a <= R && b > R;
   }
 
   recordGoalCrossing(ball, from, to) {
-    this.trackNetEntry(ball, from, to);
-    if (ball.goalScored) return null;
-    const crossing = this.goalCrossing(from, to, CONFIG.ball.radius);
-    if (!crossing) return null;
+    if (ball.goalScored || !this.trackNetEntry(ball, from, to)) return null;
     ball.goalScored = true;
     return 'goal';
   }
@@ -849,6 +840,11 @@ export class GoalSystem {
       );
       let hit = frameHit;
       if (netHit && (!hit || netHit.time < hit.time)) hit = netHit;
+      // Голень, штанга и сетка участвуют в одном поиске первого контакта.
+      // Удар в упор может встретить блок уже в кадре вылета.
+      const player = !event && !ball.goalScored && !ball.inGoalNet &&
+        ball.findBlock?.(remaining);
+      if (player && (!hit || player.time < hit.time)) hit = player;
       const travel = hit ? hit.time : remaining;
       const before = p.clone();
       p.addScaledVector(ball.vel, travel);
@@ -858,6 +854,11 @@ export class GoalSystem {
       remaining -= travel;
       if (!hit) break;
 
+      if (hit.kind === 'player') {
+        // Мяч, уже прошедший всей окружностью за линию, нельзя спасти.
+        if (!event) ball.onBlock(hit);
+        continue;
+      }
       if (hit.kind === 'net') {
         const outwardImpact = ball.vel.dot(hit.outward);
         const impactPoint = p.clone().addScaledVector(hit.normal, -CONFIG.ball.radius);
@@ -904,9 +905,11 @@ export class GoalSystem {
 
       // Отделяем сферу от поверхности и съедаем крошечный кусок времени,
       // иначе один контакт может повторно ловиться из-за погрешности float.
+      before.copy(p);
       p.addScaledVector(hit.normal, G.contactEpsilon);
       const epsilonTime = Math.min(remaining, 1e-5);
       p.addScaledVector(ball.vel, epsilonTime);
+      if (this.recordGoalCrossing(ball, before, p)) event = 'goal';
       remaining -= epsilonTime;
     }
 

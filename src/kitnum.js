@@ -1,4 +1,4 @@
-// Номер и фамилия на спине — поверх атласа формы, кодом.
+// Номера на груди, спине и шортах плюс фамилия поверх атласа формы.
 //
 // Зачем. На трансляции 98-го номер на спине виден почти в каждом крупном плане
 // и в каждом повторе. Без него фигура читается манекеном в цветной майке.
@@ -25,12 +25,12 @@ export const KITNUM = {
   // Зона спины — (32,32)-(64,64).
   // Номер занимает середину спины: верх — под лопатками, низ — выше пояса.
   // Пересчёт в метры: y атласа 41…55 это высота 1.12…1.36 на фигуре ростом 1.8.
-  numTop: 53,          // верх номера
-  numBottom: 39,       // низ номера
+  numTop: 51.8,          // верх номера
+  numBottom: 36.2,       // низ номера
   // Фамилия идёт НАД номером, но ниже линии плеч: выше её закрывают рукав и
   // воротник, и на модели остаётся только номер.
-  nameTop: 58.5,
-  nameBottom: 55.5,
+  nameTop: 56.9,
+  nameBottom: 53.5,
   centerX: 48,         // середина зоны спины
 };
 
@@ -65,10 +65,9 @@ const texCache = new Map();
 
 /** Цвет номера: белый на тёмной форме, тёмный на светлой. Берём пробу с самой
  *  зоны спины, а не с «основного цвета команды» — у вратаря он другой. */
-function pickInkColor(ctx, S) {
+function pickInkColor(ctx, x, y, size) {
   const s = KITNUM.scale;
-  const d = ctx.getImageData(Math.round(40 * s), Math.round((64 - 50) * s),
-                             Math.round(8 * s), Math.round(8 * s)).data;
+  const d = ctx.getImageData(x*s, (64-y)*s, size*s, size*s).data;
   let lum = 0;
   for (let i = 0; i < d.length; i += 4) {
     lum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
@@ -90,6 +89,7 @@ function draw(canvas, img, look) {
   g.clearRect(0, 0, S, S);
   g.drawImage(img, 0, 0, S, S);
 
+  copyShortsPanel(g);
   const num = look && look.number;
   if (num === undefined || num === null) return;
 
@@ -98,12 +98,12 @@ function draw(canvas, img, look) {
   const cy = (atlasY) => (64 - atlasY) * s;
   const cx = (atlasX) => atlasX * s;
 
-  const { ink, edge } = pickInkColor(g, S);
+  const { ink, edge } = pickInkColor(g, 40, 50, 8);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
 
   const numH = (KITNUM.numTop - KITNUM.numBottom) * s;
-    // Начертание ровно то, что грузит index.html (400/500/700). Попроси 600 —
+  // Начертание ровно то, что грузит index.html (400/500/700). Попроси 600 —
   // браузер подменит его синтетическим полужирным, и цифра поплывёт.
   g.font = `700 ${Math.round(numH)}px Oswald, "Arial Narrow", sans-serif`;
   const nx = cx(KITNUM.centerX);
@@ -112,9 +112,34 @@ function draw(canvas, img, look) {
   // современной наклейкой. Полпикселя атласа — ровно как печатали в 90-х.
   g.lineWidth = Math.max(1, s * 0.5);
   g.strokeStyle = edge;
-  g.strokeText(String(num), nx, ny);
+  // Участок спины наклонён и сужается к плечам. Компенсируем ширину
+  // печати на изогнутом полотне, оставляя запас для двух цифр.
+  g.save();
+  g.translate(nx, ny);
+  g.scale(Math.min(1.29, 23*s/g.measureText(String(num)).width), 1);
+  g.strokeText(String(num), 0, 0);
   g.fillStyle = ink;
-  g.fillText(String(num), nx, ny);
+  g.fillText(String(num), 0, 0);
+  g.restore();
+
+  // На форме сборных эпохи маленькая цифра ещё и на животе. Только одна
+  // штанина использует свободный прямоугольник снизу (см. Z_LEG_NUM).
+  // Её UV смотрит в другую сторону. Компенсируем отражение при печати.
+  for (const [x, y, h, aspect, color] of [
+    [16, 45.7, 9.6, 1.18, pickInkColor(g, 13, 49, 6)],
+    [46.1, 3.3, 5.1, -1.65, pickInkColor(g, 44, 21, 4)],
+  ]) {
+    g.save();
+    g.translate(cx(x), cy(y));
+    g.scale(aspect, 1);
+    g.font = `700 ${Math.round(h*s)}px Oswald, "Arial Narrow", sans-serif`;
+    g.lineWidth = Math.max(1, h*s*.037);
+    g.strokeStyle = color.edge;
+    g.fillStyle = color.ink;
+    g.strokeText(String(num), 0, 0);
+    g.fillText(String(num), 0, 0);
+    g.restore();
+  }
 
   const name = look.name;
   if (name) {
@@ -134,6 +159,11 @@ function draw(canvas, img, look) {
     g.fillText(name, nx, cy((KITNUM.nameTop + KITNUM.nameBottom) / 2));
     g.restore();
   }
+}
+
+export function copyShortsPanel(ctx) {
+  const s = ctx.canvas.width/64;
+  ctx.drawImage(ctx.canvas, 32*s,40*s,32*s,8*s, 32*s,56*s,32*s,8*s);
 }
 
 /**

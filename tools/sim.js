@@ -1,3 +1,5 @@
+import { matchRandom, sequence } from '../src/match-random.js';
+
 // Стенд автосимуляции AI vs AI (Фаза 3, пункт CONCEPT.md «скрипт автосимуляции
 // матчей для замера баланса»). Работает ПРЯМО В ИГРЕ: берёт живой матч из
 // window.DBG, отключает человека, гоняет кадры без рендера и считает воронку
@@ -8,25 +10,23 @@
 //
 // Как запустить (консоль браузера на открытой игре):
 //   const { runSim } = await import('./tools/sim.js');
-//   await runSim({ matches: 4 });          // результат ещё и в window.SIM
+//   await runSim({ matches: 4, seed: 98 }); // результат ещё и в window.SIM
+// Для сравнения сборок задаём seed на свежей вкладке. Перед началом
+// очередного матча заново запускаем генератор и чередуем первый розыгрыш.
 //
 // Ничего в игре не остаётся сломанным: все патчи снимаются в finally, после
 // прогона матч перезапускается с центра.
 
 // Шаг симуляции по умолчанию. Это ИГРОВОЕ время, а не реальное: множитель
 // темпа (CONFIG.gameSpeed) стенд НЕ применяет, поэтому эталоны баланса
-// сравнимы при любой настройке «Темп игры». Параметр opts.frame нужен для
-// другого — проверить, что мельче шаг не двигает баланс: при темпе 80 % и
-// 60 кадрах в секунду игра реально считает по 1/60 × 0.8, и точность
-// заметания контактов (sweptContact) там выше, чем на эталонном шаге.
+// сравнимы при любой настройке «Темп игры». Шаг 1/60 с общий с main.js.
+// Параметр opts.frame оставлен для проверки чувствительности к размеру шага.
 const DEFAULT_FRAME = 1 / 60;
 
 // Ключи Match.stats, которые ведёт сам движок (Team.bump)
-// Ключи снимаются ПОИМЁННО, поэтому новый счётчик в match.stats обязан
-// появиться и здесь — иначе отчёт падает на `undefined[0]` уже в агрегации
 // ВНИМАНИЕ: новый ключ обязан появляться в match.stats и здесь СИНХРОННО —
 // иначе агрегация падает на undefined[0] (записанная грабля проекта)
-const STAT_KEYS = ['pass', 'passOk', 'shot', 'cross', 'save', 'hold', 'parry', 'loose',
+const STAT_KEYS = ['foul','penalty','offside','block','pass', 'passOk', 'shot', 'cross', 'save', 'hold', 'parry', 'loose',
   'feint', 'feintFail', 'run', 'third', 'overlap', 'short',
   // Осмысленность атаки: серии владения и метание (31.07.2026)
   'seq', 'seqPass', 'seqTime', 'seqProg', 'seqLong', 'shotAfter3', 'switchPass', 'flips',
@@ -118,6 +118,11 @@ export async function runSim(opts = {}) {
   // заводить его ради стенда не нужно: перехватываем requestAnimationFrame,
   // ловим отложенный колбэк и возвращаем цикл к жизни в finally.
   const origRAF = window.requestAnimationFrame.bind(window);
+  const random = matchRandom.next;
+  function initSeed(i) {
+    if (!Number.isFinite(opts.seed)) return;
+    matchRandom.next = sequence(opts.seed + i);
+  }
   let pendingFrame = null;
   window.requestAnimationFrame = (cb) => { pendingFrame = cb; return 0; };
 
@@ -158,8 +163,10 @@ export async function runSim(opts = {}) {
       return origTackle.apply(this, args);
     };
 
+    initSeed(0);
     match.score = [0, 0];
     match.clock = 0;
+    match.stoppage = 0;
     match.kickoff(0);
     match.state = 'kickoff';
     match.stateTimer = 0;
@@ -183,6 +190,7 @@ export async function runSim(opts = {}) {
         await new Promise((r) => setTimeout(r, 0));
       }
 
+      if (match.state!=='fulltime') throw new Error('Матч не завершился: '+match.state);
       const res = {
         score: [match.score[0] - startGoals[0], match.score[1] - startGoals[1]],
         frames,
@@ -196,17 +204,20 @@ export async function runSim(opts = {}) {
       // но нам ждать нечего — перезапускаем вручную
       match.score = [0, 0];
       match.clock = 0;
+      match.stoppage = 0;
       goals.reset();
-      match.kickoff(1 - match.kickoffTeam);
+      initSeed(m+1);
+      match.kickoff((m+1)%2);
       match.state = 'kickoff';
       match.stateTimer = 0;
     }
 
     const report = summarize(perMatch, probe, performance.now() - t0);
-    window.SIM = { report, perMatch, probe };
+    window.SIM = { report, perMatch, probe, seed:opts.seed };
     if (!quiet) console.log(format(report));
     return report;
   } finally {
+    matchRandom.next = random;
     // --- Возвращаем игру человеку ---
     if (diff && diffBack) diff.applyDifficulty(diffBack);
     window.requestAnimationFrame = origRAF;
@@ -222,6 +233,7 @@ export async function runSim(opts = {}) {
     CONFIG.celebration.time = saved.celebTime;
     match.score = [0, 0];
     match.clock = 0;
+    match.stoppage = 0;
     goals.reset();
     match.kickoff(0);
   }
@@ -233,7 +245,7 @@ function step(match, ball, goals, probe, F, boxDepth, boxHalfZ, FRAME) {
   match.update(FRAME);
   const replaying = match.state === 'replay' || match.state === 'celebration';
   const event = replaying ? null : ball.update(FRAME);
-  if (!replaying) goals.update(FRAME);
+  if (!replaying) goals.update(FRAME,match.allPlayers);
   if (event === 'goal') match.onGoal();
 
   probe.states[match.state] = (probe.states[match.state] || 0) + 1;
@@ -307,6 +319,7 @@ function summarize(perMatch, probe, ms) {
     shotsBox: pr('shotBox'),
     shotsKill: pr('shotKill'),
     shotMedianDist: allDist.length ? allDist[Math.floor(allDist.length / 2)] : null,
+    fouls: st('foul'), penalties: st('penalty'), offsides: st('offside'), blocks: st('block'),
     passes: st('pass'),
     passAcc: (() => {
       const p = sum2(perMatch.map((r) => r.stats), 'pass');

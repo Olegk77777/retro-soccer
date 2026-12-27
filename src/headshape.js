@@ -9,8 +9,8 @@
 // ПОЧЕМУ МОРФЫ, А НЕ ГЕОМЕТРИЯ НА ИГРОКА. Геометрия у всех 22 фигур ОДНА:
 // SkeletonUtils.clone делит её по ссылке (см. комментарий в player.js). А веса
 // морфов живут в МЕШЕ, у каждого клона свои. Значит личная форма достаётся
-// бесплатно по памяти: восемь форм на голове из 768 вершин — 51 КБ на всю
-// игру, и ни одной лишней шейдерной программы (число морфов входит в ключ
+// без копирования сетки на каждого игрока. Формы хранятся один раз на всю
+// игру, с одной шейдерной программой (число морфов входит в ключ
 // программы, но берётся из ОБЩЕЙ геометрии, то есть у всех совпадает).
 //
 // ПОЧЕМУ СЧИТАЕМ В JS, А НЕ ПЕЧЁМ В GLB. `export_morph=False` стоит в ТРЁХ
@@ -28,8 +28,8 @@
 // формы черепа — ЧИСТЫЕ АНИЗОТРОПНЫЕ МАСШТАБЫ вокруг высоты кости головы, а
 // не произвольные смещения: тогда шапке достаточно тех же множителей в
 // scale, и она повторяет череп ТОЧНО, без пересборки геометрии и без раздутия
-// кэша стрижек. Исключение — челюсть: она гаснет ниже линии роста волос, то
-// есть шапки не касается вовсе.
+// кэша стрижек. Челюсть, профиль носа, скулы и мимика ограничены нижней
+// и средней частью лица. Ни одна из этих форм не доходит до причёски.
 import * as THREE from 'three';
 
 export const HEADSHAPE = {
@@ -39,6 +39,9 @@ export const HEADSHAPE = {
     wide: 0.090,   // ширина черепа: ±9% от полуширины (±7 мм на скулах)
     long: 0.075,   // вытянутость по высоте: ±7.5% (±15 мм на макушке)
     jaw: 0.150,    // тяжесть челюсти: ±15% в самом низу
+    profile: 0.007, // м, рельеф переносицы и кончика носа
+    cheek: 0.0055,  // м, выступ скул
+    shout: 0.014,   // м, ход подбородка при праздновании гола
   },
   // Высота кости mixamorigHead в осях модели. Вокруг НЕЁ идёт растяжение по
   // высоте — тогда шапка волос, у которой локальный ноль ровно здесь,
@@ -53,7 +56,7 @@ export const HEADSHAPE = {
   spread: 0.85,
 };
 
-const ORDER = ['wide', 'long', 'jaw'];
+const ORDER = ['wide', 'long', 'jaw', 'profile', 'cheek'];
 
 function hash(str) {
   let h = 2166136261;
@@ -90,7 +93,7 @@ function smooth(t) {
  * другие, значит и черепа другие.
  */
 export function headShapeOf(look) {
-  const out = { wide: 0, long: 0, jaw: 0 };
+  const out = {};
   const given = look && look.head;
   const seed = hash((look && look.name) || 'без имени');
   ORDER.forEach((key, i) => {
@@ -135,6 +138,9 @@ export function buildHeadMorphs(gltf) {
   const wide = new Float32Array(n * 3);
   const long = new Float32Array(n * 3);
   const jaw = new Float32Array(n * 3);
+  const profile = new Float32Array(n * 3);
+  const cheek = new Float32Array(n * 3);
+  const shout = new Float32Array(n * 3);
 
   for (let i = 0; i < n; i += 1) {
     const x = pos.getX(i);
@@ -154,6 +160,26 @@ export function buildHeadMorphs(gltf) {
       jaw[i * 3] = x * A.jaw * w;
       jaw[i * 3 + 2] = (z - zc) * A.jaw * w;
     }
+    // В локальной системе модели +Z смотрит вперёд. Маски не заходят на
+    // затылок, уши или шею. Привязка к рядам вершин рта в build_head.
+    if (z <= 0.027 || y >= 1.712) continue;
+    const front = smooth((z - 0.027) / 0.045);
+    const ax = Math.abs(x);
+    const bridge = 1 - smooth(ax / 0.026);
+    profile[3 * i + 2] = A.profile * front * bridge *
+      smooth((y - 1.638) / 0.021) * smooth((1.707 - y) / 0.042);
+    const bone = front * (1 - smooth(Math.abs(y - 1.662) / 0.034)) *
+      (1 - smooth(Math.abs(ax - 0.049) / 0.036));
+    cheek[3 * i] = Math.sign(x) * bone * A.cheek;
+    cheek[3 * i + 2] = bone * A.cheek * 0.72;
+    // При крике подбородок уходит вниз и чуть к шее, уголки губ тянутся
+    // в стороны, щёки приподнимаются. Верхняя челюсть остаётся на месте.
+    const lower = front * smooth((1.631 - y) / 0.010) * smooth((0.066 - ax) / 0.055);
+    const corner = front * (1 - smooth(Math.abs(y - 1.626) / 0.016)) *
+      (1 - smooth(Math.abs(ax - 0.027) / 0.021));
+    shout[3 * i] = Math.sign(x) * corner * 0.004;
+    shout[3 * i + 1] = -lower * A.shout + corner * 0.003 + bone * 0.002;
+    shout[3 * i + 2] = -lower * 0.005 + bone * 0.001;
   }
 
   // Относительные морфы: в атрибутах лежат СМЕЩЕНИЯ, а не готовые позиции.
@@ -165,6 +191,7 @@ export function buildHeadMorphs(gltf) {
   };
   geo.morphAttributes.position = [
     mk(wide, 'wide'), mk(long, 'long'), mk(jaw, 'jaw'),
+    mk(profile, 'profile'), mk(cheek, 'cheek'), mk(shout, 'shout'),
   ];
   head.updateMorphTargets();
 

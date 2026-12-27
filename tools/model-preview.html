@@ -3,6 +3,7 @@
   СТЕНД МОДЕЛИ ИГРОКА. Открывать при запущенном сервере:
       http://localhost:8123/tools/model-preview.html
   Параметры адреса: ?team=home&i=9&pose=run&t=0.35&pack=wc98-real
+  &fit=1 — держать всю фигуру в плане «рост», в том числе подкат и бросок.
 
   Зачем отдельная страница. Судить модель по игре невозможно: камера там живёт
   своей жизнью, крупный план бывает только в повторе гола, а лицо занимает
@@ -14,6 +15,7 @@
   Материалы собираются ровно как в src/player.js, иначе стенд врёт.
 -->
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <title>Стенд модели — Футбол 98</title>
 <!-- Тот же шрифт, что в эфире: номер на спине рисуется им, и без него
      стенд показывал бы запасной гротеск, то есть врал. -->
@@ -132,7 +134,7 @@ for (const v of VIEWS) {
 let gltf = null, model = null, mixer = null, action = null, squad = [], look = null;
 let rig = null, hair = null;
 const vel = new THREE.Vector3();
-let clock = new THREE.Clock();
+let lastTime = performance.now();
 
 async function loadPack() {
   const packs = await (await fetch('../data/packs.json')).json();
@@ -257,6 +259,7 @@ async function main() {
   rebuild();
 
   const tIn = document.getElementById('t');
+  tIn.value = qs.get('t') || '0.35';
   const tVal = document.getElementById('tval');
   let spinAng = 0;
 
@@ -284,7 +287,9 @@ async function main() {
   // снятые с холстов картинки показывают состояние ДО загрузки атласа (кит
   // чёрный). Ручной кадр перед снятием обходит это. Доступен как __dbg.render().
   function renderOnce() {
-    const dt = clock.getDelta();
+    const now = performance.now();
+    const dt = Math.min(.1, (now-lastTime)/1000);
+    lastTime = now;
     if (!mixer || !action) return;
     if (document.getElementById('play').checked) {
       mixer.update(dt);
@@ -313,6 +318,18 @@ async function main() {
       // «заставки» она смотрит на бутсы чуть сверху, как камера облёта)
       cam.position.set(Math.sin(a) * v.dist, v.aim + v.dist * (v.pitch ?? 0.06), Math.cos(a) * v.dist);
       cam.lookAt(0, v.aim, 0);
+      if (qs.has('fit') && v.name === 'рост') {
+        // Габарит пересчитывается по согнутым вершинам текущего кадра.
+        // Обычная камера теряла лежащего игрока за краем и мешала проверке.
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model, true);
+        const center = box.getCenter(new THREE.Vector3());
+        const radius = box.getSize(new THREE.Vector3()).length() * 0.5;
+        const halfFov = Math.atan(Math.tan(THREE.MathUtils.degToRad(v.fov / 2)) * Math.min(1, v.w / v.h));
+        const dist = radius * 1.08 / Math.sin(halfFov);
+        cam.position.copy(center).add(new THREE.Vector3(Math.sin(a), 0.12, Math.cos(a)).normalize().multiplyScalar(dist));
+        cam.lookAt(center);
+      }
       renderer.setSize(v.w, v.h, false);
       renderer.render(scene, cam);
       c.ctx.clearRect(0, 0, v.w, v.h);

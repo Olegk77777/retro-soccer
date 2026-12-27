@@ -122,8 +122,10 @@ async function harness(fn, opts = {}) {
 // Один кадр матча без рендера
 function step(match, ball, goals) {
   match.update(FRAME);
-  ball.update(FRAME);
-  if (goals && goals.update) goals.update(FRAME, ball);
+  if (match.state === 'replay' || match.state === 'celebration') return;
+  const e = ball.update(FRAME);
+  if (goals?.update) goals.update(FRAME, match.allPlayers);
+  if (e === 'goal') match.onGoal();
 }
 
 // === 1. Рывок позы по живому матчу ===

@@ -61,6 +61,9 @@ export function switchTest(opts = {}) {
     match.humanTeam = team;
 
     for (const pl of plays) {
+      input.clear();
+      match.kickoff(0);
+      match.opening = 5;
       match.state = 'play';
       ball.reset();
       ball.goalScored = false;
@@ -78,8 +81,10 @@ export function switchTest(opts = {}) {
         p.reset(-team.side * 20, spread, face);      // свои — позади, не мешают
         spread += 4;
       }
+      // Убираем защиту за адресатов. Раньше все одиннадцать оказывались за
+      // спиной пасующего, то есть тестировалcя пас заведомо вне игры.
       let fspread = -18;
-      for (const o of foe.players) { o.reset(foe.side * 34, fspread, -face); fspread += 4; }
+      for (const o of foe.players) { o.reset(-foe.side * 48, fspread, -face); fspread += 4; }
       passer.reset(0, 0, face);
       mate.reset(team.side * pl.dist, pl.cross ? 8 : 1.5, face);
       ball.mesh.position.set(0, CONFIG.ball.radius, 0);
@@ -134,14 +139,17 @@ export function switchTest(opts = {}) {
       // ПРИЁМ НЕ ДОЛЖЕН СЛОМАТЬСЯ. Ранняя передача курсора отняла бы у адресата
       // автоприём, и он убежал бы от мяча — ровно на этом обжигались 22.07.
       // Поэтому доигрываем эпизод и смотрим, ЗАБРАЛ ли он мяч на самом деле
-      let got = false;
+      const receiver = target || mate;
+      let got = match.toucher === receiver;
+      let first = match.lastTouch === passer ? null : match.lastTouch;
       let miss = 99;
       for (let i = 0; i < 90 && !got; i += 1) {
         stepFrame(match, ball, goals, input);
         const bp = ball.mesh.position;
         const mp = (target || mate).group.position;
         miss = Math.min(miss, Math.hypot(bp.x - mp.x, bp.z - mp.z));
-        if (match.toucher === (target || mate)) got = true;
+        if (!first && match.lastTouch && match.lastTouch !== passer) first = match.lastTouch;
+        if (match.toucher === receiver) got = true;
       }
 
       const запас = tTouch != null && tSwitch != null
@@ -161,7 +169,8 @@ export function switchTest(opts = {}) {
           : (запас < 0.35 ? 'НЕ УСПЕВАЕТ' : (запас < 0.6 ? 'впритык' : 'успевает')),
         'курсор на том?': switchedTo && target
           ? (switchedTo === target ? 'да' : 'НЕТ, на другого') : '—',
-        'приём': got ? 'забрал' : 'НЕ ЗАБРАЛ',
+        'приём': got ? 'забрал' : first === receiver ? 'в касание'
+          : first?.team === foe ? 'перехват' : 'НЕ ЗАБРАЛ',
         'ближе всего, м': +miss.toFixed(2),
       });
       match.toucher = null;
@@ -191,6 +200,6 @@ function stepFrame(match, ball, goals, input) {
   match.update(FRAME);
   const rep = match.state === 'replay' || match.state === 'celebration';
   const ev = rep ? null : ball.update(FRAME);
-  if (!rep) goals.update(FRAME);
+  if (!rep) goals.update(FRAME,match.allPlayers);
   if (ev === 'goal') match.onGoal();
 }

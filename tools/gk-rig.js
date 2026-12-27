@@ -932,6 +932,9 @@ export function parryTest(opts = {}) {
           match.state = 'play';
           k.reset();
           k.group.position.set(goalX - sign * 1.6, 0, 0);
+          k.group.rotation.y=k.rot=-sign*Math.PI/2;
+          match.kickedBy=null;
+          match.shotBy=match.teams[0].players[9];
           k.vel.set(0, 0, 0);
           k.gk = null;
           ball.reset();
@@ -942,10 +945,9 @@ export function parryTest(opts = {}) {
           ball.strike({ x: sign, z: 0 }, 24, 0, 0);
           ball.vel.set(sign * 24, vy, (aim - 0) / t);
 
-          let touched = false; let after = null; let drift = 0; let low = 9;
+          let touched = null; let after = null; let drift = 0; let low = 9;
           let clip = null;
           for (let i = 0; i < 200 && !goal; i += 1) {
-            const before = ball.vel.clone();
             updateOne(match, k, ball, FRAME);
             if (hips) {
               k.group.updateMatrixWorld(true);
@@ -954,8 +956,9 @@ export function parryTest(opts = {}) {
                 tmp.z - k.group.position.z));
               low = Math.min(low, tmp.y);
             }
-            if (!touched && ball.vel.distanceTo(before) > 0.5) {
-              touched = true;
+            // В полёте меняется скорость и от удара о траву. Фиксируем только перчатку.
+            if (!touched && k.gk?.last) {
+              touched = k.gk.last;
               clip = k.currentName;
               after = ball.vel.clone();
             }
@@ -967,7 +970,7 @@ export function parryTest(opts = {}) {
           // назад в опасную зону перед воротами
           const away = after.x * team.side;         // > 0 — прочь от ворот
           const lateral = Math.abs(after.z);
-          const where = goal ? 'ГОЛ'
+          const where = goal ? 'ГОЛ' : touched.outcome==='catch' ? 'в руках'
             : (away > 3 && lateral < away ? 'в поле от ворот'
               : (lateral > 2 ? 'вбок за штангу'
                 : (away > 0 ? 'слабо вперёд' : 'НАЗАД в ворота')));
@@ -976,6 +979,8 @@ export function parryTest(opts = {}) {
             'по створу': aim,
             'высота': hy,
             'ушёл': where,
+            контакт: touched.outcome,
+            доля: +touched.rel.toFixed(2),
             'скорость после': +after.length().toFixed(1),
             'вверх': +after.y.toFixed(1),
             клип: clip,
@@ -1151,67 +1156,112 @@ export function looseTest(opts = {}) {
 // ===== 4. Фантомные голы: мяч, не проходивший чистый проём =====
 
 export function netTest(opts = {}) {
-  const { match, ball, CONFIG } = window.DBG;
-  const G = CONFIG.goal;
-  const line = CONFIG.field.length / 2;
-  const R = CONFIG.ball.radius;
+  const { match, ball, goals, CONFIG } = window.DBG;
+  const G = CONFIG.goal, R = CONFIG.ball.radius, line = CONFIG.field.length / 2;
+  const side = opts.side === -1 ? -1 : 1;
   const n = opts.n || 2000;
-  const rnd = (a, b) => a + Math.random() * (b - a);
+  let seed = opts.seed;
+  const random = seed == null ? Math.random : () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const rnd = (a, b) => a + random() * (b - a);
 
-  // Честный судья: центр мяча пересёк плоскость линии ИЗ ПОЛЯ и весь мяч
-  // прошёл в чистом проёме (штанга физически не пустила бы иначе).
-  const honest = (prev, cur) => {
-    if (!(prev.x < line + R && cur.x >= line + R)) return false;
-    const t = (line + R - prev.x) / (cur.x - prev.x);
+  // Старая оценка сохранена для сравнения. Считала, что от кадра к кадру
+  // мяч летел по прямой, и на последней точке измеряла весь диаметр.
+  const byFrames = (prev, cur) => {
+    const a = side * prev.x, b = side * cur.x;
+    if (!(a < line + R && b >= line + R)) return false;
+    const t = (line + R - a) / (b - a);
     const z = prev.z + (cur.z - prev.z) * t;
     const y = prev.y + (cur.y - prev.y) * t;
     return Math.abs(z) + R <= G.width / 2 + 1e-6 && y - R >= -1e-6 && y + R <= G.height + 1e-6;
   };
 
-  let phantom = 0; let missed = 0; let real = 0;
-  const samples = [];
-  const oG = match.onGoal.bind(match);
-  const oR = match.beginRestart.bind(match);
-  for (let i = 0; i < n; i++) {
-    const x0 = rnd(20, 50); const z0 = rnd(-26, 26); const y0 = rnd(0.16, 1.4);
-    const tz = rnd(-10, 10);
-    const dd = Math.hypot(line - x0, tz - z0);
-    const sp = rnd(12, 32); const lift = rnd(0, 14);
-    ball.reset(); ball.goalScored = false; match.state = 'play';
-    ball.mesh.position.set(x0, y0, z0);
-    ball.vel.set((sp * (line - x0)) / dd, lift, (sp * (tz - z0)) / dd);
-    let verdict = null; let ok = false; let at = null;
-    const mark = (v) => {
-      if (!verdict) {
-        verdict = v;
-        const p = ball.mesh.position;
-        at = { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) };
-      }
-    };
-    match.onGoal = () => mark('ГОЛ');
-    match.beginRestart = (t) => mark(t);
-    let prev = { x: x0, y: y0, z: z0 };
-    for (let f = 0; f < 500 && !verdict; f++) {
-      ball.update(FRAME);
-      const p = ball.mesh.position;
-      const cur = { x: p.x, y: p.y, z: p.z };
-      if (honest(prev, cur)) ok = true;
-      prev = cur;
-      if (ball.goalScored) mark('ГОЛ');
-      match.checkOutOfPlay();
+  // Независимая проверка геометрии. На каждом участке до и после удара
+  // о стойку снимаем 257 сечений мяча в плоскости створа. Результат
+  // движка, метки входа и расстояние до кромки из goal.js не читаем.
+  let clear, ok, entered;
+  function sample(from, to) {
+    const a = from.x * side - line, b = to.x * side - line;
+    if (Math.max(a, b) < -R || Math.min(a, b) > R || ok) return;
+    if (a <= -R) { clear = true; entered = false; }
+    for (let j = 0; j <= 256 && clear; j++) {
+      const t = j / 256;
+      const x = a + (b - a) * t;
+      if (Math.abs(x) > R) continue;
+      const section = Math.sqrt(Math.max(0, R * R - x * x));
+      const y = Math.max(R, from.y + (to.y - from.y) * t);
+      const z = from.z + (to.z - from.z) * t;
+      if (Math.abs(z) + section > G.width / 2 + 1e-6 || y + section > G.height + 1e-6) clear = false;
     }
-    if (verdict === 'ГОЛ' && !ok) { phantom++; if (samples.length < 8) samples.push(at); }
-    else if (verdict !== 'ГОЛ' && ok) missed++;
-    else if (verdict === 'ГОЛ') real++;
+    if (a <= 0 && b > 0) entered = true;
+    if (b <= 0) entered = false;
+    if (entered && clear && a <= R && b > R) ok = true;
   }
-  match.onGoal = oG; match.beginRestart = oR;
-  ball.reset(); ball.goalScored = false;
+
+  let phantom = 0, missed = 0, real = 0, frameExtra = 0, frameMiss = 0;
+  const samples = [];
+  const oG = match.onGoal, oR = match.beginRestart, oldState = match.state;
+  const oldShot = match.shotBy;
+  const record = goals.recordGoalCrossing;
+  const wasOwn = Object.hasOwn(goals, 'recordGoalCrossing');
+  const ownGoal = Object.hasOwn(match, 'onGoal'), ownRestart = Object.hasOwn(match, 'beginRestart');
+  try {
+    match.shotBy = null;
+    goals.recordGoalCrossing = function (b, from, to) {
+      sample(from, to);
+      return record.call(this, b, from, to);
+    };
+    for (let i = 0; i < n; i++) {
+      const x0 = rnd(20, 50), z0 = rnd(-26, 26), y0 = rnd(0.16, 1.4);
+      const tz = rnd(-10, 10);
+      const dd = Math.hypot(line - x0, tz - z0);
+      const sp = rnd(12, 32), lift = rnd(0, 14);
+      ball.reset();
+      match.state = 'play';
+      ball.mesh.position.set(side * x0, y0, z0);
+      ball.vel.set(side * sp * (line - x0) / dd, lift, sp * (tz - z0) / dd);
+      let verdict = null, legacy = false;
+      clear = true;
+      entered = ok = false;
+      match.onGoal = () => { verdict ??= 'ГОЛ'; };
+      match.beginRestart = (t) => { verdict ??= t; };
+      const prev = ball.mesh.position.clone();
+      for (let f = 0; f < 500 && !verdict; f++) {
+        ball.update(FRAME);
+        const cur = ball.mesh.position;
+        legacy ||= byFrames(prev, cur);
+        prev.copy(cur);
+        if (ball.goalScored) verdict = 'ГОЛ';
+        match.checkOutOfPlay();
+      }
+      const scored = verdict === 'ГОЛ';
+      if (scored && !legacy) frameExtra++;
+      if (!scored && legacy) frameMiss++;
+      if (scored && !ok) phantom++;
+      if (!scored && ok) missed++;
+      if (scored && ok) real++;
+      if (scored !== ok && samples.length < 8) {
+        samples.push({ i, x0, y0, z0, tz, sp, lift, verdict, position: prev.toArray() });
+      }
+    }
+  } finally {
+    if (wasOwn) goals.recordGoalCrossing = record;
+    else delete goals.recordGoalCrossing;
+    if (ownGoal) match.onGoal = oG;
+    else delete match.onGoal;
+    if (ownRestart) match.beginRestart = oR;
+    else delete match.beginRestart;
+    match.shotBy = oldShot;
+    match.state = oldState;
+    ball.reset();
+  }
   const out = {
     выстрелов: n, честныхГолов: real, фантомных: phantom,
     'фантомных, %': +((100 * phantom) / n).toFixed(2),
     'проглядели гол': missed, примеры: samples,
+    оценкаПоКадрам: { лишних: frameExtra, пропущенных: frameMiss },
   };
-  console.log(out);
+  if (!opts.quiet) console.log(out);
   window.GKNET = out;
   return out;
 }

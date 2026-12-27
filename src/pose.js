@@ -83,6 +83,8 @@ export class PoseBlend {
     this.bones = [];
     model.traverse((o) => { if (o.isBone) this.bones.push(o); });
     const n = this.bones.length;
+    this.raw = new Float64Array(7 * n);
+    this.sampled = false;
     const quats = () => Array.from({ length: n }, () => new THREE.Quaternion());
     const vecs = () => Array.from({ length: n }, () => new THREE.Vector3());
     // История ВЫХОДНОЙ позы: нужны два прошлых кадра, чтобы знать не только
@@ -106,6 +108,28 @@ export class PoseBlend {
     this.frames = 0;               // длительность затухания, кадров
     this.m = 0;                    // текущий шаг затухания
     this.tracked = false;          // позу этого кадра уже запомнили
+  }
+
+  // PropertyMixer пропускает запись неизменившегося ключа. К этому моменту
+  // кость уже сдвинута шагом, взглядом или прошлой поправкой. Перед каждой
+  // выборкой возвращаем именно предыдущий результат микшера. История h1/h2
+  // хранит экранную позу и снимается отдельно до вызова mix().
+  mix(mixer, dt) {
+    const raw = this.raw;
+    if (this.sampled) {
+      for (let i = 0; i < this.bones.length; i++) {
+        const b = this.bones[i];
+        b.position.fromArray(raw, i * 7);
+        b.quaternion.fromArray(raw, i * 7 + 3);
+      }
+    }
+    mixer.update(dt);
+    for (let i = 0; i < this.bones.length; i++) {
+      const b = this.bones[i];
+      b.position.toArray(raw, i * 7);
+      b.quaternion.toArray(raw, i * 7 + 3);
+    }
+    this.sampled = true;
   }
 
   // Запомнить выходную позу кадра. Вызывать РАЗ В КАДР в самом начале работы с
@@ -133,7 +157,12 @@ export class PoseBlend {
   // клип, и обязательно ПОСЛЕ track() этого же кадра.
   begin(dur) {
     this.track();
-    if (!(dur > 0) || this.hist < 2) return;
+    if (!(dur > 0)) {
+      // При точном контакте ногой гасим и незаконченный поворот из бега.
+      this.phase = 'off';
+      return;
+    }
+    if (this.hist < 2) return;
     // Перезапуск перехода, который только начался, ЗАПРЕЩЁН. Первые два кадра
     // (warm и seed) — это разгон: в них поза ещё держится на предсказании, и
     // если поверх начать новый переход, предсказание построится на предсказании
@@ -183,15 +212,16 @@ export class PoseBlend {
     // затухание стартовало со сдвигом на кадр.
     if (this.phase === 'seed') {
       for (let i = 0; i < b.length; i++) {
-        expQuat(this.w0[i], _qA);                                  // ω прошлого хода
-        _qA.multiply(this.h1[i]);                                  // поза кадра 0
+        // track() уже записал показанный нулевой кадр с его ходом.
+        // Ещё одна прибавка здесь давала почти двойной шаг на стыке.
+        _qA.copy(this.h1[i]);
         _qA.multiply(_qB.copy(this.tgt0[i]).invert());             // ÷ поза клипа в кадре 0
         logQuat(_qA, this.x0[i]);
         // производная поправки = (скорость прошлого движения) − (скорость клипа)
         logQuat(_qA.copy(b[i].quaternion).multiply(_qB.copy(this.tgt0[i]).invert()), _vB);
         this.v0[i].copy(this.w0[i]).sub(_vB);
         // то же для положения таза
-        this.px0[i].copy(this.p1[i]).add(this.pw0[i]).sub(this.tp0[i]);
+        this.px0[i].copy(this.p1[i]).sub(this.tp0[i]);
         _vB.copy(b[i].position).sub(this.tp0[i]);
         this.pv0[i].copy(this.pw0[i]).sub(_vB);
       }

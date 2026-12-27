@@ -11,6 +11,7 @@
 // (data/setpieces.json), код только исполняет. Новая схема = новая запись.
 // Игра обязана открыться и с битым JSON — тогда работает прежнее поведение.
 
+import { matchRandom } from './match-random.js';
 const URL = './data/setpieces.json';
 
 // Замороженный фолбэк: без файла угловой разыгрывается как раньше (одна
@@ -55,7 +56,7 @@ export function pickCornerRoutine() {
   let sum = 0;
   for (const r of list) sum += (r.weight || 0);
   if (sum <= 0) return list[0];
-  let x = Math.random() * sum;
+  let x = matchRandom.next() * sum;
   for (const r of list) {
     x -= (r.weight || 0);
     if (x <= 0) return r;

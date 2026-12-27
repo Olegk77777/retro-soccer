@@ -27,12 +27,12 @@
       "lift": 0.028,
       "toe": 0.05,
       "warmth": 0.3,
-      "chroma": 4.6,
-      "chromaLag": 1.9,
+      "chroma": 2.8,
+      "chromaLag": 1.0,
       "detail": 0.48,
       "dotCrawl": 0.035,
-      "persist": 0.18,
-      "interlace": 0.15,
+      "persist": 0.095,
+      "interlace": 0.095,
       "matte": 0.012
     },
     {

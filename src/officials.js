@@ -1,3 +1,4 @@
+import { legalDepth } from './line.js';
 // Бригада арбитров: главный судья на поле и двое боковых.
 //
 // Зачем: в кадре на поле ровно 22 фигуры и больше никого — это первое, что
@@ -128,7 +129,7 @@ export class Officials {
     // ближе к воротам). Ограничены своей половиной поля.
     for (const l of this.lines) {
       const defending = teams.find((t) => t.side === -l.side) || teams[0];
-      const line = offsideLine(defending, l.side);
+      const line = l.side*legalDepth(defending.players,l.side,b.x);
       const x = l.side > 0
         ? clamp(Math.max(line, Math.min(b.x, F.length / 2 - 1)), 0, F.length / 2 - 1)
         : clamp(Math.min(line, Math.max(b.x, -F.length / 2 + 1)), -F.length / 2 + 1, 0);
@@ -140,17 +141,4 @@ export class Officials {
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : (v > hi ? hi : v);
-}
-
-// Линия офсайда: второй с конца полевой игрок обороняющейся команды.
-// side > 0 — обороняются у ворот +X, значит нас интересуют самые большие X.
-function offsideLine(team, side) {
-  let first = -Infinity;
-  let second = -Infinity;
-  for (const p of team.players) {
-    if (p.isKeeper) continue;
-    const x = p.group.position.x * side;
-    if (x > first) { second = first; first = x; } else if (x > second) { second = x; }
-  }
-  return (second === -Infinity ? 0 : second) * side;
 }

@@ -19,6 +19,7 @@
 //   const D = await import('./tools/defence-rig.js');
 //   await D.crossDuel();          // 24 подачи, по 8 на каждый адрес
 //   await D.runPast();            // 20 проходов
+//   await D.runPast({isolated: true, offset: 9}); // один защитник, коридор сбоку
 //
 // Стенд НИЧЕГО не оставляет сломанным: все патчи снимаются в finally. Гонять
 // ТОЛЬКО по свежезагруженной странице — предыдущий прогон оставляет матч в
@@ -497,7 +498,7 @@ export async function runPast(opts = {}) {
   const limit = opts.limit != null ? opts.limit : 240;  // кадров на попытку
   const gap0 = opts.gap != null ? opts.gap : 8;         // м между ними на старте
   const done = begin(match);
-  const rows = { прошёл: 0, отобрали: 0, застрял: 0, время: [], зазор: [] };
+  const rows = { прошёл: 0, отобрали: 0, выбили: 0, застрял: 0, помощь: 0, время: [], зазор: [] };
   try {
     const team = match.teams[0];
     const foe = match.teams[1];
@@ -506,12 +507,13 @@ export async function runPast(opts = {}) {
     for (let rep = 0; rep < tries; rep += 1) {
       const carrier = team.fieldPlayers[9];
       const def = foe.fieldPlayers[3];
-      setupRun(match, ball, team, foe, carrier, def, CONFIG, gap0);
+      setupRun(match, ball, team, foe, carrier, def, CONFIG, gap0, opts);
       input.keys.clear();
       input.keys.add(s > 0 ? 'ArrowRight' : 'ArrowLeft');  // на чужие ворота
       input.keys.add('KeyE');                              // спринт
       let outcome = null;
       let frames = 0;
+      let help = false;
       let foeFrames = 0;   // подряд кадров, что мяч у соперника
       let pastAt = -1;     // кадр, на котором прошли линию защитника
       const d0 = s * def.group.position.x;   // глубина защитника на старте
@@ -524,6 +526,7 @@ export async function runPast(opts = {}) {
         // защитника, на пару кадров оказывается ближе к НЕМУ — и одиночный
         // снимок читает это как отбор: первая редакция печатала «отобрали
         // 95 %» там, где на трассе игрок спокойно уходил с мячом
+        if (match.lastTouch?.team === foe && match.lastTouch !== def) help = true;
         foeFrames = (match.toucher && match.toucher.team === foe) ? foeFrames + 1 : 0;
         if (foeFrames > 15) { outcome = 'отобрали'; break; }
         if (pastAt < 0 && s * cp.x > d0 + 1.0) pastAt = i;
@@ -533,13 +536,17 @@ export async function runPast(opts = {}) {
           const gap = Math.hypot(bp.x - cp.x, bp.z - cp.z);
           const mine = match.toucher === carrier ||
             (match.possession === team && gap < CONFIG.player.stickyRadius + 1.2);
-          outcome = mine ? 'прошёл' : 'застрял';
+          // После толчка мяч может остаться свободным в нескольких метрах
+          // за спиной. Не приписываем защитнику ведение, которого не было.
+          const cleared = match.lastTouch?.team === foe && gap > CONFIG.player.controlKeepRadius;
+          outcome = mine ? 'прошёл' : cleared ? 'выбили' : 'застрял';
           // Зазор пишем ТОЛЬКО у удавшихся проходов: у «застрял» он равен
           // тому, насколько далеко улетел потерянный мяч, и в общей медиане
           // эти десятки метров перебивают настоящие полтора
           if (mine) rows.зазор.push(Math.round(gap * 100) / 100);
         }
       }
+      if (help) rows.помощь++;
       rows[outcome || 'застрял'] += 1;
       rows.время.push(Math.round((frames / 60) * 100) / 100);
       input.keys.clear();
@@ -550,6 +557,8 @@ export async function runPast(opts = {}) {
       попыток: tries,
       'прошёл %': pct(rows.прошёл, tries),
       'отобрали %': pct(rows.отобрали, tries),
+      'выбили %': pct(rows.выбили, tries),
+      'касался ещё один защитник %': pct(rows.помощь, tries),
       'застрял %': pct(rows.застрял, tries),
       'медиана времени, с': med(rows.время),
       'медиана зазора мяч↔игрок, м': med(rows.зазор),
@@ -564,7 +573,11 @@ export async function runPast(opts = {}) {
   }
 }
 
-function setupRun(match, ball, team, foe, carrier, def, CONFIG, gap0 = 8) {
+function setupRun(match, ball, team, foe, carrier, def, CONFIG, gap0, {offset = 0, isolated = false}) {
+  match.restart = null;
+  match.offside = null;
+  match.kickedBy = match.shotBy = null;
+  match.opening = 5;
   match.state = 'play';
   ball.reset();
   ball.goalScored = false;
@@ -584,12 +597,15 @@ function setupRun(match, ball, team, foe, carrier, def, CONFIG, gap0 = 8) {
   spread = -22;
   for (const o of foe.players) {
     if (o === def) continue;
-    o.reset(gx - s * 8, spread, face(-s));
+    // В обычном эпизоде второй эшелон успевает вмешаться уже через
+    // две секунды. Для измерения именно дуэли уводим его за спину несущего.
+    const depth = isolated ? (o.isKeeper ? 1 : 70) : 8;
+    o.reset(gx - s * depth, spread, face(-s));
     spread += 5;
     if (o.ai) o.ai.feint = null;
   }
   carrier.reset(gx - s * startDepth, 0, face(s));
-  def.reset(gx - s * (startDepth - gap0), 0, face(-s));
+  def.reset(gx - s * (startDepth - gap0), offset, face(-s));
   if (!def.ai) def.ai = { decideCd: 0, dribDir: null };
   def.ai.feint = null;
   def.tackleCd = 0;                  // подкат РАЗРЕШЁН: это и есть предмет замера

@@ -1,3 +1,4 @@
+import { legalDepth } from '../line.js';
 // ПАС В ЗОНУ — мяч летит не в игрока, а в ТОЧКУ, куда игрок добежит.
 //
 // ЗАЧЕМ ОТДЕЛЬНЫЙ МОДУЛЬ (правило с 28.07.2026). Просьба Олега: «пасы в
@@ -135,7 +136,7 @@ export function solveSpacePass(passer, opts = {}) {
   const P = CONFIG.player;
   const F = CONFIG.field;
   const B = CONFIG.ball;
-  const pos = passer.group.position;
+  const pos = team.match.ball.mesh.position;
   const opponents = team.opponents;
   const side = team.side;
   const lob = !!opts.lob;
@@ -176,7 +177,9 @@ export function solveSpacePass(passer, opts = {}) {
 
   let best = null;
 
+  const legal = legalDepth(opponents, side, team.match.ball.mesh.position.x)+CONFIG.match.lineTolerance;
   for (const mate of team.players) {
+    if (team.match.state==='play' && mate.group.position.x*side>legal) continue;
     if (mate === passer || mate.isKeeper) continue;
     if (mate.downT > 0 || mate.tackleT > 0) continue;
     const mp = mate.group.position;

@@ -1,3 +1,4 @@
+import { surfaceLight } from './stadium-light.js';
 // Контровой свет от мачт: светящаяся кайма по плечам, макушке и краю бедра
 // у фигуры, между которой и камерой оказалась дальняя лампа.
 //
@@ -86,6 +87,8 @@ const RIM_PARS = /* glsl */`
   uniform float uRimW[ 4 ];      // веса мачт (ОБЩИЕ со светом и с тенями)
   uniform vec3  uRimColor;
   uniform vec4  uRim;            // сила, степень френеля, степень back, доля альбедо
+  uniform float uReflection;
+  uniform vec2 uSkin;
   uniform float uRimMax;
   uniform float uRimScale;       // множитель материала: форма 1, кожа 0.7, железо 0.6
 `;
@@ -104,14 +107,22 @@ const RIM_BODY = /* glsl */`
     // Здесь он только ВЕС, самостоятельного свечения не даёт.
     float rimEdge = pow( 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ), uRim.y );
     float rimSum = 0.0;
+    float spec = 0.0;
+    float bounce = 0.0;
     for ( int i = 0; i < 4; i ++ ) {
       // Позиция фрагмента в пространстве вида = -vViewPosition, поэтому
       // вектор «фрагмент -> лампа» это сложение, без единого varying.
       vec3  rimL = normalize( uRimMast[ i ] + vViewPosition );
       float rimN = max( dot( geometryNormal, rimL ), 0.0 );        // грань повёрнута К лампе
       float rimB = clamp( -dot( rimL, geometryViewDir ), 0.0, 1.0 ); // лампа ЗА объектом
+      // Широкий блик от той же лампы на мокрой форме и коже.
+      vec3 h = normalize(rimL + geometryViewDir);
+      spec += uRimW[i] * rimN * pow(max(0.,dot(geometryNormal,h)),22.+12.*uSkin.x);
+      bounce += uRimW[i]*max(0.,.49+dot(geometryNormal,rimL))*.33;
       rimSum += uRimW[ i ] * rimN * pow( rimB, uRim.z );
     }
+    reflectedLight.directDiffuse += (vec3(uReflection)+uSkin.x*vec3(1.,.73,.57)) *
+      bounce*diffuseColor.rgb + uReflection*uSkin.y*spec*mix(vec3(.32),diffuseColor.rgb,.42);
     rimSum = min( rimSum * rimEdge * uRim.x * uRimScale, uRimMax );
     // Кайма НЕ белая: цвет лампы плюс доля собственного цвета ткани. Чистый
     // белый на тёмной форме читается неоном, а двадцать две белые обводки
@@ -124,18 +135,21 @@ const RIM_BODY = /* glsl */`
  * Дописывает контровик в уже разобранный шейдер. Зовётся ИЗНУТРИ функции
  * onBeforeCompile — своей у материала может быть только одна (см. addRim).
  */
-export function injectRim(shader, scale) {
+export function injectRim(shader, scale, skin=false) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\n' + RIM_PARS)
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + RIM_BODY);
+  surfaceLight(shader,'player');
   Object.assign(shader.uniforms, rimRig);
   shader.uniforms.uRimScale = { value: scale };
+  const R = CONFIG.atmosphere.rim;
+  shader.uniforms.uSkin = { value: new THREE.Vector2(skin ? R.skinBounce : 0, skin ? R.skinGloss : 1) };
 }
 
 // Одна ССЫЛКА на все материалы без других патчей. Отдельная стрелочная функция
 // на каждый материал дала бы разный текст, а значит и разные программы.
 function patchRimOnly(shader) {
-  injectRim(shader, this.userData.rimScale ?? 1);
+  injectRim(shader, this.userData.rimScale ?? 1, this.name === 'head' || this.name === 'skin');
 }
 
 /**

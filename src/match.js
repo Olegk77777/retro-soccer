@@ -3,7 +3,12 @@
 // решения принимают тренеры (ai/team.js) и головы игроков (ai/*.js),
 // человек управляет одним игроком через прежний Player.update.
 
+import { matchRandom } from './match-random.js';
 import * as THREE from 'three';
+import { sanction, positionsForKick, aimKick, kickAxis } from './free-kick.js';
+import { takeSnapshot, flagged } from './line.js';
+import { chaseCost, feetPass } from './ai/shape.js';
+import { separateBodies, reachFor, shotBlock, rebound } from './ground.js';
 import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
 import { Player, setLookTarget } from './player.js';
@@ -112,6 +117,18 @@ export class Match {
     ];
     this.humanTeam = this.teams[0];
     this._all = [...this.teams[0].players, ...this.teams[1].players];
+    // Рикошет разрешает физика в точке контакта. Матч отвечает за свисток,
+    // автора касания и статистику. После рикошета удар больше не активен.
+    ball.findBlock = dt => this.state === 'play' && this.shotBy &&
+      shotBlock(this._all, this.shotBy, ball, dt);
+    ball.onBlock = hit => {
+      if (this.checkOffside(hit.p)) return;
+      rebound(ball, hit);
+      this.lastTouch = hit.p;
+      this.shotBy = this.kickedBy = null;
+      hit.p.team.bump('block');
+      hit.p.trapCushion = CONFIG.player.ground.trapTime;
+    };
 
     this.controlled = null;   // игрок под управлением человека
     this.possession = this.teams[0];
@@ -127,6 +144,7 @@ export class Match {
     // Индекс — номер команды в this.teams. Считать дёшево, а без чисел любой
     // разговор о балансе превращается в «мне показалось»
     this.stats = {
+      offside: [0,0], block: [0,0], foul: [0,0], penalty: [0,0],
       pass: [0, 0], passOk: [0, 0], shot: [0, 0], cross: [0, 0],
       save: [0, 0], hold: [0, 0], parry: [0, 0], loose: [0, 0],
       // Финты: сколько исполнено и сколько провалено. Без этих двух чисел
@@ -306,15 +324,41 @@ export class Match {
 
   // Расстановка на розыгрыш с центра. kickingIdx — кто разыгрывает.
   kickoff(kickingIdx) {
+    this.controlledMarker.visible = true;
+    if (this.replay.count || this.replay.playing) this.replay.stop();
+    this._restoreHint();
     this.state = 'kickoff';
     this.stateTimer = 0;
     this.kickoffTeam = kickingIdx;
+    this.opening = 0;
     this.restart = null;
     this.lastTouch = null;
     this.touchLog.length = 0; // касания прошлого эпизода к следующему голу не относятся
     this.ball.reset();
+    this.kickedBy=null;
+    this.shotBy=null;
+    this._penaltyFlight=0;
+    this.offside=null;
+    this._possClaim=null;
+    this._possT=0;
 
     for (const team of this.teams) {
+      team.seqLive=false;
+      team.seqPasses=0;
+      team.seqT=0;
+      team.recovery=0;
+      team.lineAge = Infinity;
+      team._passWait=null;
+      team._runCheckTimer=team._armCd=team._spotTimer=0;
+      team.pressTime=team.passAge=0;
+      team.phase='PROGRESS';
+      team.phaseT=team.phaseLock=team.counterT=team.urgency=0;
+      team._passBest=0;
+      team._trackPrev=null;
+      team.angles.clear();
+      team.lastPasser=null;
+      team.shortRunner=null;
+      team._coachTimer=0;
       team.attacking = false; // расстановка — оборонительная, своя половина
       team.receiver = null;
       team.receiveSpace = false;
@@ -350,8 +394,8 @@ export class Match {
     const kt = this.teams[kickingIdx];
     const st1 = kt.players[9];
     const st2 = kt.players[10];
-    st1.reset(-kt.side * 1.1, 0.4, Math.atan2(kt.side, 0));
-    st2.reset(-kt.side * 3.0, -5, Math.atan2(kt.side, 0));
+    st1.reset(-kt.side * .74, 0.22, Math.atan2(kt.side, 0));
+    st2.reset(-kt.side * 5.6, -6.3, Math.atan2(kt.side, 0));
 
     this.possession = kt;
     this.toucher = null;
@@ -495,7 +539,7 @@ export class Match {
         this.introPhase = 'wait';
         this.introT = 0;
         if (this.teams[this.kickoffTeam] === this.humanTeam) {
-          this._setTempHint('ПАС (S / кнопка ПАС) — разыграть с центра');
+          this._showKickoffHint();
         }
       }
     } else {
@@ -508,13 +552,18 @@ export class Match {
     }
   }
 
+  _showKickoffHint() {
+    const pass = this.input.padConnected ? 'A' : matchMedia('(pointer: coarse)').matches ? 'ПАС' : 'S';
+    this._setTempHint('АТАКУЕМ ВПРАВО →  ·  ' + pass + ' — НАЧАТЬ');
+  }
+
   // Розыгрыш из заставки: первый нападающий катит второму, камера доезжает
   // в игровую позицию плавным вытеснением (introCam.mix тает в update)
   beginIntroKickoff() {
     this._restoreHint();
     if (this.hud.matchcard) this.hud.matchcard.classList.remove('show');
     this.controlledMarker.visible = true;
-    this.introCam.fading = true;
+    if (this.introCam) this.introCam.fading = true;
     // Свисток мог молчать до первого жеста (автоплей) — добираем его сейчас
     if (!this._introWhistled) this._introWhistled = playWhistle(0.55);
     const kt = this.teams[this.kickoffTeam];
@@ -552,7 +601,7 @@ export class Match {
     let bestD = Infinity;
     for (const p of team.fieldPlayers) {
       if (p === except) continue;
-      const d = distToBall(p, this.ball);
+      const d = this.state==='play'?chaseCost(p,this.ball):distToBall(p,this.ball);
       if (d < bestD) {
         bestD = d;
         best = p;
@@ -604,13 +653,16 @@ export class Match {
   }
 
   setControlled(p, cd = CONFIG.ai.switch.cooldown) {
-    if (!p) return;
+    if (!p || (p.isKeeper && !p.ai?.holding)) return;
     if (p === this.controlled) {
       this.switchCd = cd;
       this.armControlledApproach(p);
       return;
     }
-    if (this.controlled) this.controlled.cancelBallApproach();
+    if (this.controlled) {
+      this.controlled.cancelBallApproach();
+      if (this.controlled.ai) this.controlled.ai.onBall = false;
+    }
     this.controlled = p;
     this.switchCd = cd;
     p.pendingStrike = null;
@@ -623,6 +675,7 @@ export class Match {
   update(dt) {
     const M = CONFIG.match;
     this.stateTimer += dt;
+    this._penaltyFlight = Math.max(0,this._penaltyFlight-dt);
     if (this.switchCd > 0) this.switchCd -= dt;
 
     // «ГОЛ!» на экране гаснет сам
@@ -638,6 +691,10 @@ export class Match {
 
     // Шпаргалка управления гаснет, когда игра пошла: кадр остаётся чистым,
     // как в эфире. Временная подсказка (стандарт, вратарь) зажжёт её снова.
+    if (this._hintTTL>0) {
+      this._hintTTL-=dt;
+      if(this._hintTTL<=0) this._restoreHint();
+    }
     if (this.hud.hint && !this._tempHint && this.state !== 'intro') {
       this.hintTimer = (this.hintTimer || 0) + dt;
       if (this.hintTimer > CONFIG.match.hintFade) this.hud.hint.classList.add('dim');
@@ -690,10 +747,11 @@ export class Match {
 
     // Игровые часы: 90 минут сжаты в realMinutes реальных.
     // На стандартах время идёт — как в настоящей трансляции
-    if (this.state === 'kickoff' || this.state === 'play' || this.state === 'restart') {
+    if (this.state === 'play' || this.state === 'restart') {
       this.clock += dt * (M.gameMinutes / M.realMinutes);
       // Свисток ждёт ДОБАВЛЕННОЕ время: копилка событий, зажатая 1–4 минутами
-      if (this.clock >= M.gameMinutes * 60 + this.extraSec()) this.fullTime();
+      if (this.clock >= M.gameMinutes * 60 + this.extraSec() &&
+          this.restart?.type !== 'penalty' && !this._penaltyFlight) this.fullTime();
       // Владение для плашки статистики — по кадрам живой игры, как в sim.js
       if (this.possession) {
         this._possFrames[this.teams.indexOf(this.possession)]++;
@@ -714,6 +772,7 @@ export class Match {
       this.clock = 0;
       this.stoppage = 0;
       this._possFrames = [0, 0];
+      this._gkOrderHintShown=false;
       this._markStats(); // stats копятся сквозь матчи (их читает sim.js) —
                          // плашка следующего матча покажет разность от метки
       this.hud.flash.classList.remove('show');
@@ -726,32 +785,52 @@ export class Match {
 
     // Розыгрыш AI с центра: выдержал паузу — отдал пас
     if (this.state === 'kickoff') {
-      const kt = this.teams[this.kickoffTeam];
-      if (kt !== this.humanTeam && this.stateTimer > M.kickoffDelay) {
-        const st = kt.players[9];
-        const pass = kt.choosePass(st, this.ball);
-        if (pass) {
-          st.aiKick(this.ball, pass.dir, pass.power, pass.lift, 0, passStrikeKind(pass));
-          kt.commitPass(pass, st);
-        } else {
-          st.aiKick(this.ball, { x: -kt.side * 0.5, z: 0.86 }, 12, 0.5);
+      const kt=this.teams[this.kickoffTeam];
+      if (kt===this.humanTeam) {
+        this._showKickoffHint();
+        if (this._actionPressed()) this.beginIntroKickoff();
+        else {
+          for(const p of this._all) p.aiUpdate(dt,{x:0,z:0});
+          this.updateHUD();
+          return;
         }
-        this.state = 'play';
+      } else if (this.stateTimer>M.kickoffDelay) {
+        const st=kt.players[9];
+        const pass=kt.choosePass(st,this.ball);
+        if(pass) {
+          if (st.aiKick(this.ball, pass.dir, pass.power, pass.lift, 0, passStrikeKind(pass))) kt.commitPass(pass,st);
+        } else st.aiKick(this.ball, {x:-kt.side*.5,z:.86},12,.5);
+        this.state='play';
       }
-      // Человек разыгрывает сам: мяч сдвинулся — игра пошла
-      if (this.ball.vel.lengthSq() > 0.4) this.state = 'play';
     }
 
-    // Стандарты (Фаза 2): мяч полностью пересёк линию — аут/угловой/от ворот
     if (this.state === 'play') this.checkOutOfPlay();
     if (this.state === 'restart' && this.restart) this.updateRestart(dt);
 
     // На паузах AI строится к центру (настоящий мяч лежит в сетке)
-    const paused = this.state === 'goalpause' || this.state === 'fulltime';
-    const aiBall = paused ? this._centerBall : this.ball;
-
-    // Мёртвый мяч стандарта арбитражу владения не принадлежит никому
-    if (!paused && this.state !== 'restart') this.updateToucher(dt);
+    // В паузу после гола мяч ещё может катиться по сетке. Игрокам
+    // разрешено только затормозить и доиграть движение, без новых решений.
+    if (this.state === 'goalpause' || this.state === 'fulltime' || this.state === 'celebration' ||
+        this.state === 'kickoff' || this.state === 'intro') {
+      for (const p of this._all) p.aiUpdate(dt, { x: 0, z: 0 });
+      this.officials.update(dt, this._centerBall, this.teams);
+      if (this.state === 'goalpause') this.replay.record(dt, -1);
+      this.updateHUD();
+      return;
+    }
+    const aiBall = this.ball;
+    if (this.state === 'play') {
+      this.opening += dt;
+      this.updateToucher(dt);
+    }
+    for (const p of this._all) {
+      p.touchCd=Math.max(0,p.touchCd-dt);
+      if (!p.isToucher) {
+        p.keptTouch=false;
+        p.controlling=false;
+        p.hasBall=false;
+      }
+    }
     this.validateControlledApproach();
 
     for (const team of this.teams) team.update(dt, aiBall);
@@ -759,16 +838,18 @@ export class Match {
     this.updateSwitching();
     // Приказ вратарю читаем ДО обхода игроков: goalkeeper.js увидит его в
     // этом же кадре, а не в следующем
-    if (!paused && this.state !== 'restart') this.updateKeeperOrder();
+    if (this.state === 'play') this.updateKeeperOrder();
 
     for (const team of this.teams) {
       for (const p of team.players) {
         // Замыкание в одно касание: замах играет, мяч подлетает и
         // перенаправляется в момент контакта (до движения игрока)
-        if (p.aerialStrike && !paused) p.updateAerialStrike(dt, this.ball);
-        if (this.restart && p === this.restart.taker) this.updateTaker(p, dt);
+        if (p.aerialStrike && this.state === 'play') p.updateAerialStrike(dt, this.ball);
+        if (this.restart?.direct) this.updateFreePlayer(p,dt);
+        else if (this.restart && p === this.restart.taker) this.updateTaker(p, dt);
         else if (p.isKeeper && p.ai && p.ai.holding) this.updateKeeperHold(p, dt);
-        else if (p === this.controlled) p.update(dt, this.input, this.ball);
+        else if (p === this.controlled && this.state === 'play') p.update(dt, this.input, this.ball);
+        else if (p.isKeeper && this.state === 'restart') p.aiUpdate(dt, {x:0,z:0});
         else if (p.isKeeper) updateKeeper(p, dt, aiBall);
         else updateFieldPlayer(p, dt, aiBall);
       }
@@ -808,6 +889,7 @@ export class Match {
     }
 
     // Звезда следует за управляемым
+    if (this.state==='play') separateBodies(this._all);
     if (this.controlled) {
       const cp = this.controlled.group.position;
       this.controlledMarker.position.x = cp.x;
@@ -820,7 +902,7 @@ export class Match {
 
     // Гул трибун ведёт САМА игра: чем ближе мяч к воротам и чем быстрее
     // эпизод, тем громче и «ближе» зал. Ровный фон — это радио, а не стадион.
-    if (!paused) {
+    if (this.state === 'play') {
       const F = CONFIG.field;
       const bx = Math.abs(this.ball.mesh.position.x) / (F.length / 2);
       const near = Math.max(0, (bx - CONFIG.match.crowdFrom) / (1 - CONFIG.match.crowdFrom));
@@ -847,153 +929,106 @@ export class Match {
     // Кольцевая запись для повтора: пишем позы уже ПОСЛЕ движения всех тел,
     // вместе с тем, чья была атака — по ней потом отматываем комбинацию.
     // Паузу после гола тоже пишем: мяч в сетке и первая реакция — часть эпизода.
-    if (this.state !== 'fulltime') {
-      const owner = this.state === 'goalpause'
-        ? -1
-        : (this.possession ? this.teams.indexOf(this.possession) : -1);
-      this.replay.record(dt, owner);
-    }
+    this.replay.record(dt, this.teams.indexOf(this.possession));
 
     this.updateHUD();
   }
 
-  // Кто у мяча: ближайший из 22 в радиусе контроля. Только он «владеет» —
-  // липкое ведение и дриблинг остальных отключаются (иначе мяч рвали бы
-  // на части все, кто рядом). Отборы по-настоящему — Фаза 3.
-  updateToucher(dt = 0) {
-    const B = CONFIG.ball;
-    const P = CONFIG.player;
-    const bp = this.ball.mesh.position;
-    let best = null;
-    let bestD = Infinity;
-    let touch = null;
-    let touchD = Infinity;
-    const lowBall = bp.y < B.radius * 2.2;
-    // Последнее касание (для аутов/угловых) шире арбитража владения: удары
-    // исполняются из kickRadius, верховые сыгровки — из зоны замыкания.
-    // Линию почти всегда решает настоящий удар, а бьющий в тот кадр — ближний
-    const touchReach = bp.y < P.kickMaxBallY ? P.kickRadius : P.aerial.reach;
-    const touchable = bp.y < P.aerial.maxY;
-    for (const p of this._all) {
-      const d = distToBall(p, this.ball);
-      // ЛЕЖАЩИЙ И СКОЛЬЗЯЩИЙ МЯЧОМ НЕ ВЛАДЕЮТ (правка 28.07.2026).
-      // Владельца выбирали ЧИСТО ПО ДИСТАНЦИИ, и подкат этого не менял: игрок
-      // уезжал в слайд, оказывался ближайшим к мячу — и оставался владельцем.
-      // Дальше липкое ведение тащило мяч за ним по газону, а как только
-      // кончался recover, он вставал уже С МЯЧОМ и убегал. Ровно это заказчик
-      // и описал: «падает и моментально встаёт и дальше бежит с мячом».
-      // Отбор мячом не награждает — он его ВЫБИВАЕТ, а подбирать надо заново.
-      // ВРАТАРЬ СЮДА НЕ ВХОДИТ, и это не оговорка. Для полевого «лежу» значит
-      // «выключен из эпизода», а для кипера бросок — это и есть способ ЗАБРАТЬ
-      // мяч: у него diveT и downT горят как раз в кадрах сейва. Первая редакция
-      // исключила и его — и шесть матчей автосимуляции дали 14 голов из 17
-      // ударов у одной из команд (82 % реализации при норме около 20 %): мяч
-      // после сейва переставал считаться вратарским и добивался в пустые.
-      // ОБЫГРАННЫЙ ФИНТОМ МЯЧОМ НЕ ВЛАДЕЕТ (правило с 31.07.2026) — по той же
-      // причине, что лежащий и скользящий. Замер трассы разворота: защитник в
-      // 2.3 м честно покупал финт, его цель уезжала в ложную сторону, темп
-      // падал до 2.3 м/с — и он ВСЁ РАВНО оказывался ближайшим к мячу, получал
-      // владение и выносил его на 28.5 м/с. То есть финт удавался, а награды
-      // за него не было вовсе: обыгрыш существовал только на бумаге.
-      // Перенос веса не туда — это и есть «я не успеваю сыграть в мяч».
-      const outOfPlay = !p.isKeeper &&
-        (p.downT > 0 || p.tackleT > 0 || p.slideRecover || (p.ai && p.ai.feint));
-      if (lowBall && !outOfPlay) {
-        const reach = p.controlling ? P.controlKeepRadius : P.controlRadius;
-        if (d < reach && d < bestD) {
-          bestD = d;
-          best = p;
-        }
-      }
-      if (touchable && d < touchReach && d < touchD) {
-        touchD = d;
-        touch = p;
-      }
-    }
-    // Мяч, оттолкнутый на спринте своим ведущим, не «свободен»: пока жив
-    // эпизод владения и ведущий остаётся ближайшим к мячу в пределах
-    // dribbleReclaim, он сохраняет владение. Иначе авто-переключение отдавало
-    // курсор партнёру, ближе к оттолкнутому мячу, а ведущий «убегал» без
-    // курсора (фидбек Олега 22.07: убегание при ведении по диагонали)
-    if (!best && lowBall) {
-      let epi = null;
-      let epiD = Infinity;
-      let anyD = Infinity;
-      for (const p of this._all) {
-        const d = distToBall(p, this.ball);
-        if (d < anyD) anyD = d;
-        if (p.ownEpisodeT > 0 && d < epiD) {
-          epiD = d;
-          epi = p;
-        }
-      }
-      if (epi && epiD < P.dribbleReclaim && epiD <= anyD + 0.15) best = epi;
-    }
+  // Флаг только при участии отмеченного игрока. Отскок от штанги или
+  // сейв не переводят линию. Следующий намеренный розыгрыш её обновляет.
+  checkOffside(p) {
+    if (this.state!=='play' || !flagged(this.offside,p)) return false;
+    const b=this.ball.mesh.position;
+    const F=CONFIG.field;
+    p.team.bump('offside');
+    this.beginRestart('offside',this.otherTeam(p.team),
+      Math.max(-F.length/2+1,Math.min(F.length/2-1,b.x)),
+      Math.max(-F.width/2+1,Math.min(F.width/2-1,b.z)));
+    this._placeBall(this.restart.x,this.restart.z);
+    return true;
+  }
 
-    // Кипер с мячом в руках — безусловный владелец (мяч на высоте рук,
-    // обычный радиус-арбитраж его не видит)
-    for (const team of this.teams) {
-      if (team.keeper.ai && team.keeper.ai.holding) {
-        best = team.keeper;
-        touch = team.keeper;
-      }
-    }
-    this.toucher = best;
-    for (const p of this._all) p.isToucher = p === best;
-    // ВЛАДЕНИЕ — ЭТО МНЕНИЕ ТРЕНЕРА, А НЕ РАДИУС (правило с 31.07.2026).
-    // Самая дорогая находка сессии про сумбур, и нашлась она только замером.
-    // `toucher` — физический арбитраж: ближайший к низкому мячу в пределах
-    // controlRadius (1.35 м). Для ведения и отбора это верно. Но `possession`
-    // писалась ТОЙ ЖЕ строкой — и потому переходила к сопернику, стоило мячу
-    // просто ПРОКАТИТЬСЯ мимо его ног. Замер на одном матче: 73 смены владения
-    // за 6 минут, то есть каждые 2.5 секунды, при том что настоящих перехватов
-    // передач всего 17 %. А на каждой смене «тренер» переворачивает ВСЮ
-    // команду: снимает раннера, оверлаппера, обманщика и приход в ноги
-    // (`if (!this.attacking)` в Team.update), и одиннадцать домашних точек
-    // разом переезжают из атакующей формы в оборонительную. Ровно это зритель
-    // и читает как «сумбур»: фигуры дёргаются туда-сюда без видимой причины.
-    //
-    // Лечение — НЕ трогать физику, а дать владению гистерезис: соперник
-    // получает мяч, когда он его РЕАЛЬНО ЗАБРАЛ, то есть либо продержал рядом
-    // possessionHold секунд, либо мяч при нём успокоился до possessionSlow.
-    // Мимолётное сближение с катящимся мячом владения не даёт.
-    if (best) {
-      const AIp = CONFIG.ai;
-      if (best.team === this.possession) {
-        this._possT = 0;
-        this._possClaim = null;
-      } else {
-        if (this._possClaim !== best.team) {
-          this._possClaim = best.team;
-          this._possT = 0;
-        }
-        this._possT += dt;
-        const slow = Math.hypot(this.ball.vel.x, this.ball.vel.z) < AIp.possessionSlow;
-        // Вратарь с мячом в руках — владелец немедленно и без разговоров
-        const inHands = best.isKeeper && best.ai && best.ai.holding;
-        if (slow || inHands || this._possT >= AIp.possessionHold) {
-          this.possession = best.team;
-          this._possT = 0;
-          this._possClaim = null;
-        }
-      }
-    }
-    if (touch) {
-      this.lastTouch = touch;
-      // Журнал последних касаний. Нужен для автора гола: в момент, когда мяч
-      // пересекает линию, ближайшим к нему почти всегда оказывается ВРАТАРЬ
-      // или защитник — по одному lastTouch автор не определяется никогда.
-      const log = this.touchLog;
-      if (!log.length || log[log.length - 1].p !== touch) {
-        log.push({ p: touch, t: this.clock });
-        if (log.length > 12) log.shift();
-      }
+  onDelivery(p, header = false) {
+    if (this.checkOffside(p)) return false;
+    this.shotBy = null;
+    // Возврат головой можно принять руками, обратный пас ногой и аут нельзя.
+    this.kickedBy=header ? null : p;
+    this.offside=takeSnapshot(p,this.ball.mesh.position.x,this.restart?.type);
+    this.lastTouch=p;
+    this._recordTouch(p);
+    return true;
+  }
+
+  _recordTouch(p) {
+    for (const team of this.teams) team.finishPass(p);
+    this.possession = p.team;
+    this._possT = 0;
+    this._possClaim = null;
+    const log=this.touchLog;
+    if (!log.length || log[log.length-1].p!==p) {
+      log.push({p,t:this.clock});
+      if(log.length>12) log.shift();
     }
   }
 
-  // Автор гола: последний касавшийся ИЗ ЗАБИВШЕЙ команды (он же бьющий, а при
-  // рикошете — тот, кто начал). Не нашли (автогол, дальний рикошет) —
-  // празднует ближайший к воротам полевой игрок.
+  contact(p) {
+    // Право сыграть определяется до движения, событие касания — при
+    // фактической игре мячом. Пробегающий под навесом автором не становится.
+    if (this.checkOffside(p)) return false;
+    this.offside = null;
+    this.kickedBy = null;
+    this.shotBy = null;
+    this.lastTouch = p;
+    this._recordTouch(p);
+    return true;
+  }
+
+  updateToucher(dt = 0) {
+    const P = CONFIG.player, bp = this.ball.mesh.position;
+    const holder = this.toucher;
+    const fastShot = this.shotBy && Math.hypot(this.ball.vel.x, this.ball.vel.z) >= P.block.speed;
+    const low = !fastShot && bp.y < CONFIG.ball.radius * 2.2;
+    let best = null, bestD = Infinity;
+    for (const p of this._all) {
+      if (p.isKeeper && p.ai?.holding) { best = p; break; }
+      if (!low || p.kickCooldown>0 || p.downT>0 || p.tackleT>0 || p.diveT>0 ||
+          p.slideRecover || p.ai?.feint || p.aerialStrike || p.jumpT>0) continue;
+      const d = distToBall(p,this.ball);
+      const reach = p.keptTouch ? P.controlKeepRadius : reachFor(p,this.ball);
+      if (d>=reach) continue;
+      if (holder?.keptTouch && holder.team!==p.team && holder.kickCooldown<=0 &&
+          holder.downT<=0 && holder.tackleT<=0) {
+        const a=holder.group.position, q=p.group.position;
+        const back=(bp.x-a.x)*(q.x-a.x)+(bp.z-a.z)*(q.z-a.z);
+        if (back<-.06 && Math.hypot(bp.x-a.x,bp.z-a.z)<P.stickyRadius) continue;
+      }
+      // При равном шансе контролирующий мяч успевает первым.
+      const cost=d-(p===holder && p.keptTouch ? P.ground.shield : 0);
+      if (cost<bestD) { bestD=cost; best=p; }
+    }
+    this.toucher = best;
+    for (const p of this._all) p.isToucher = p === best;
+    if (!best || best.team === this.possession) {
+      this._possT = 0;
+      this._possClaim = null;
+    } else {
+      if (this._possClaim!==best.team) {
+        this._possClaim=best.team;
+        this._possT=0;
+      }
+      this._possT+=dt;
+      const slow=Math.hypot(this.ball.vel.x,this.ball.vel.z)<CONFIG.ai.possessionSlow;
+      if (slow || best.keptTouch || best.ai?.holding || this._possT>=CONFIG.ai.possessionHold) {
+        this.possession=best.team;
+        this._possT=0;
+        this._possClaim=null;
+      }
+    }
+    if (best?.ai?.holding && best !== holder) this.contact(best);
+    if (best && best.team!==this.humanTeam && holder===this.controlled &&
+        this.controlled?.downT<=0) this.switchCd=Math.max(this.switchCd,CONFIG.ai.switch.duelTime);
+  }
+
   findScorer(scorerIdx) {
     const team = this.teams[scorerIdx];
     for (let i = this.touchLog.length - 1; i >= 0; i--) {
@@ -1034,12 +1069,17 @@ export class Match {
       // 29.07.2026). `nearestFieldPlayer` ищет ближайшего К МЯЧУ, а мяч в этот
       // момент ещё рядом с пасующим — то есть человек, жмущий Q «дайте мне
       // того, к кому летит», получал кого угодно, только не его.
-      if (team.receiver && team.receiveTimer > 0 && !this.toucher &&
+      if (team.receiver && !team.receiver.isKeeper && team.receiveTimer > 0 && !this.toucher &&
           team.receiver !== this.controlled) {
-        this.setControlled(team.receiver, 0.25);
+        this.setControlled(team.receiver, SW.manualHold);
         return;
       }
-      this.setControlled(this.nearestFieldPlayer(team, this.controlled), 0.25);
+      this.setControlled(this.nearestFieldPlayer(team, this.controlled), SW.manualHold);
+      return;
+    }
+    // Первое реальное касание своего важнее задержки автоматической смены.
+    if (this.toucher?.team===team && !this.toucher.isKeeper && this.toucher!==this.controlled) {
+      this.setControlled(this.toucher,.28);
       return;
     }
     if (this.switchCd > 0) return;
@@ -1062,7 +1102,7 @@ export class Match {
     // полёта мяч ведёт AI (он и бежит на приём), а последние полсекунды с
     // лишним человек уже правит сам и успевает решить — принять, отпустить
     // под удар или сыграть в касание.
-    if (team.receiver && team.receiveTimer > 0 && !this.toucher &&
+    if (team.receiver && !team.receiver.isKeeper && team.receiveTimer > 0 && !this.toucher &&
         Math.hypot(this.ball.vel.x, this.ball.vel.z) > 2) {
       const lead = this.receiverLead(team.receiver);
       if (lead == null || lead > SW.handoff) return;
@@ -1073,29 +1113,19 @@ export class Match {
     }
 
     // Партнёр взял мяч — управление к нему (как после паса в PES)
-    if (this.toucher && this.toucher.team === team &&
-        !this.toucher.isKeeper && this.toucher !== this.controlled) {
-      this.setControlled(this.toucher, 0.4);
-      return;
-    }
-
-    // Мяч свободен или у соперника: сосед заметно ближе — переключаемся
     if (!this.toucher || this.toucher.team !== team) {
-      const cur = this.controlled ? distToBall(this.controlled, this.ball) : Infinity;
-      const near = this.nearestFieldPlayer(team, this.controlled);
-      if (near) {
-        const nd = distToBall(near, this.ball);
-        if (nd < cur * SW.advantage && cur - nd > 2.5) this.setControlled(near);
-      }
+      const player=this.controlled;
+      const cur=player ? chaseCost(player,this.ball) : Infinity;
+      const near=this.nearestFieldPlayer(team,player);
+      if (!near) return;
+      const nd=chaseCost(near,this.ball);
+      // Не уводим управление из единоборства, пока можно доиграть его самому.
+      if (Number.isFinite(cur) && distToBall(player,this.ball)<SW.duelRange &&
+          (this.toucher || this.ball.vel.length()<SW.duelSpeed)) return;
+      if (nd<cur*SW.advantage && cur-nd>SW.gain) this.setControlled(near);
     }
   }
 
-  // Сколько СЕКУНД мячу до адресата — по этому числу решается, когда отдавать
-  // курсор человеку. Катящийся мяч тормозит о газон экспонентой, поэтому его
-  // время берём готовой `passTime` (та же λ, что у расчёта силы паса): наивное
-  // «дистанция / скорость» на пасе через полполя врёт почти вдвое. Летящий
-  // мяч горизонтальную скорость почти держит — там хватает деления.
-  // null значит «встречи не будет»: мяч идёт мимо адресата или уже еле ползёт.
   receiverLead(mate) {
     if (!mate) return null;
     const bp = this.ball.mesh.position;
@@ -1120,6 +1150,22 @@ export class Match {
   // Уровень помощи (слайдер 10–30%, как у ударов): шире конус поиска и
   // подтяжка силы полоски к дистанции адресата. aimDir — направление
   // намерения (стик в момент паса), по умолчанию взгляд игрока.
+  // Белый указатель пользуется тем же расчётом, что и передача при отпускании.
+  // Он не назначает получателя и не меняет ни тактику, ни статистику.
+  passTarget() {
+    const p = this.controlled;
+    if (this.state !== 'play' || !p || p !== this.toucher || p.isKeeper || p.kickCooldown > 0) return null;
+    const input = this.input;
+    const type = input.pass.held ? 'pass' : 'through';
+    const key = input[type];
+    if (!key.held || key.defending || key.t < CONFIG.camera.glass.previewAfter) return null;
+    const charge = Math.max(.15, key.charge01);
+    const kind = type === 'through' && (key.mod || input.comboHeld) ? 'lob' : type;
+    const { powerMin, powerMax } = CONFIG.player[type];
+    const power = powerMin + (powerMax - powerMin)*charge;
+    return this.resolvePass(p, kind, power, key.aim, {charge})?.pass?.mate ?? null;
+  }
+
   resolvePass(player, type, power, aimDir = null, opts = {}) {
     const HP = CONFIG.ai.humanPass;
     const AS = HP.assist;
@@ -1136,18 +1182,8 @@ export class Match {
         level: AS.level,
       });
       if (sp) {
-        team.receiver = sp.mate;
-        team.receiveSpace = true;
-        team.receiveTarget = { x: sp.target.x, z: sp.target.z };
-        team.receiveTimer = Math.max(CONFIG.ai.receiveGiveUp, sp.flight + sp.wait + 0.8);
-        // Курсор СРАЗУ на бегущего под пас (принцип PES «курсор на
-        // принимающего»): смысл паса в зону в том, чтобы человек сам вёл
-        // рывок. Ждать авто-переключения по касанию значит отдать самое
-        // ценное — сам забег — автомату
-        if (team === this.humanTeam && sp.mate !== this.controlled) {
-          this.setControlled(sp.mate, 0.4);
-        }
         return {
+          pass: { ...sp, kind:'through', space:true },
           dir: new THREE.Vector3(sp.dir.x, 0, sp.dir.z),
           power: sp.power,
           lift: sp.lift,
@@ -1161,62 +1197,9 @@ export class Match {
       if (type === 'lob') return null;
     }
 
-    const f = aimDir || player.facing;
-    const pos = player.group.position;
-    const coneCos = AS.coneBase - AS.level * AS.coneWiden;
-
-    let best = null;
-    let bestScore = -Infinity;
-    for (const mate of team.players) {
-      if (mate === player || mate.isKeeper) continue;
-      const mp = mate.group.position;
-      const dx = mp.x - pos.x;
-      const dz = mp.z - pos.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < HP.minDist || dist > HP.maxDist) continue;
-      const cos = (dx * f.x + dz * f.z) / dist;
-      if (cos < coneCos) continue;
-      // В конусе выбираем не «самого точно по взгляду», а самого ПОЛЕЗНОГО:
-      // проходимость коридора × свободная зона на приёме × продвижение.
-      // Без этого пас регулярно уходил в ближайшего опекаемого партнёра —
-      // одна из причин, почему человеку было выгоднее везти мяч самому
-      const pc = team.passComplete(pos.x, pos.z, mp.x, mp.z,
-        Math.max(12, dist * 0.9 + 9), team.opponents, 0);
-      const space = freeSpace(mp.x, mp.z, team.opponents);
-      const gain = team.side * dx;
-      const score = cos * 12 + pc * 14 + space * 6 + gain * 0.20 - dist * 0.10;
-      if (score > bestScore) {
-        bestScore = score;
-        best = { mate, dist };
-      }
-    }
-    if (!best) return null;
-
-    // Помощь в силе: полоска тянется к «идеальной для дистанции» на долю
-    // level×powerPull. Осознанная передержка всё равно уводит мяч дальше.
-    // Идеал считается ПО ПРИХОДУ: мяч должен добраться живым (ресёрч 15)
-    const ideal = passPower(best.dist, AS.idealArrive);
-    const P = CONFIG.player;
-    const cfg = type === 'through' ? P.through : P.pass;
-    let outPower = power + (ideal - power) * Math.min(1, AS.level * AS.powerPull);
-    outPower = Math.max(cfg.powerMin * 0.8, Math.min(cfg.powerMax * 1.3, outPower));
-
-    const lead = type === 'through' ? HP.leadThrough : HP.lead;
-    const t = best.dist / Math.max(outPower, 6);
-    const mp = best.mate.group.position;
-    const tx = mp.x + best.mate.vel.x * t * lead;
-    const tz = mp.z + best.mate.vel.z * t * lead;
-    const d = Math.hypot(tx - pos.x, tz - pos.z) || 1;
-
-    team.receiver = best.mate;
-    team.receiveSpace = false;
-    team.receiveTarget = { x: tx, z: tz };
-    team.receiveTimer = CONFIG.ai.receiveGiveUp;
-    // Пас под прессингом — пасующий предлагает стеночку: сам рвёт вперёд,
-    // возврат на ход (W) завершает «раз-два» (ресёрч 14)
-    team.tryFollowRun(player, best.dist);
-
-    return { dir: new THREE.Vector3((tx - pos.x) / d, 0, (tz - pos.z) / d), power: outPower };
+    const pass = feetPass(team, player, this.ball, aimDir, power, opts.charge ?? .3);
+    if (!pass) return null;
+    return {pass, dir:new THREE.Vector3(pass.dir.x,0,pass.dir.z),power:pass.power};
   }
 
   // ===== Стандарты: ауты, угловые, удары от ворот (Фаза 2, 21.07.2026) =====
@@ -1263,8 +1246,8 @@ export class Match {
       // полотно (замер: пушка 38 м/с уносит его на 0.59 м за плоскость сетки),
       // и жёсткая граница по backX отняла бы у такого мяча гол.
       if (this.ball.inGoalNet === sx &&
-          Math.abs(bp.z) <= G.width / 2 + G.postRadius &&
-          bp.y <= G.height + G.postRadius &&
+          Math.abs(bp.z) + rr <= G.width / 2 + 1e-6 &&
+          bp.y + rr <= G.height + 1e-6 &&
           Math.abs(bp.x) <= halfL + G.depth + G.net.physicalMaxStretch) {
         this.ball.goalScored = true;
         this.onGoal();
@@ -1300,20 +1283,54 @@ export class Match {
   // Назначить стандарт: мяч мёртв, владение снято, исполнитель идёт к точке.
   // Свой аут/угловой человек исполняет сам (курсор на исполнителе), удар
   // от ворот всегда бьёт AI-кипер — как в старых футсимах.
+  foul(player, victim) {
+    if (this.state !== 'play') return;
+    const { x, z } = victim.group.position;
+    const call = sanction(victim.team.side, x, z);
+    player.team.bump('foul');
+    if (call.type === 'penalty') victim.team.bump('penalty');
+    this.beginRestart(call.type,victim.team,call.x,call.z);
+    this._placeBall(x,z);
+  }
+
   beginRestart(type, team, x, z) {
+    this.offside=null;
+    this.kickedBy=null;
+    this.shotBy=null;
+    this._possT=0;
+    this._possClaim=null;
     this.state = 'restart';
     this.stateTimer = 0;
     this.stoppage += CONFIG.match.stoppage.restart; // пауза стандарта — в добавку
     playWhistle(CONFIG.audio.field.whistleRestart); // мяч мёртв — короткий свисток
-    const taker = type === 'goalkick'
-      ? team.keeper
-      : this.nearestToPoint(team.fieldPlayers, x, z);
-    this.restart = { type, team, x, z, taker, phase: 'dead', t: 0 };
+    const direct = type === 'free' || type === 'penalty';
+    const taker = type === 'goalkick' ? team.keeper
+      : type === 'penalty' ? team.players[9] : this.nearestToPoint(team.fieldPlayers,x,z);
+    this.restart = { type, team, x, z, taker, phase: 'dead', t: 0, direct };
+    this._releaseKeeperHolds();
+    this._penaltyFlight = 0;
 
     this.toucher = null;
-    for (const p of this._all) p.isToucher = false;
+    for (const p of this._all) {
+      p.isToucher=false;
+      p.aerialStrike=null;
+      p.pendingStrike=null;
+      p.feint = null;
+      p.slideFinish = null;
+      p.guarding = false;
+      if (p.ai) {
+        p.ai.feint = null;
+        p.ai.onBall = p.ai.jockey = false;
+      }
+      p.keptTouch=false;
+      p.ownEpisodeT=0;
+      p.cancelBallApproach();
+    }
     this.possession = team; // тренеры строятся: одни в атаку, другие в оборону
     for (const t of this.teams) {
+      t.angles.clear();
+      t.shortRunner=null;
+      t._passWait=null;
       t.receiver = null;
       t.receiveSpace = false;
       t.receiveTarget = null;
@@ -1351,7 +1368,8 @@ export class Match {
     }
     if (team === this.humanTeam && type !== 'goalkick') this.setControlled(taker, 1.0);
 
-    const label = { throwin: 'АУТ', corner: 'УГЛОВОЙ', goalkick: 'ОТ ВОРОТ' };
+    const label = { throwin:'АУТ', corner:'УГЛОВОЙ', goalkick:'ОТ ВОРОТ',
+      offside:'ВНЕ ИГРЫ', free:'ШТРАФНОЙ', penalty:'ПЕНАЛЬТИ' };
     this.hud.flash.textContent = label[type];
     this.hud.flash.classList.add('show');
     this.flashTimer = CONFIG.restart.flashTime;
@@ -1372,14 +1390,15 @@ export class Match {
   // Куда исполнитель смотрит, пока ждёт (человек может довернуть стиком)
   _restartFaceTarget(r) {
     const F = CONFIG.field;
+    if (r.direct) return {x:r.team.side*F.length/2, z:0};
     if (r.type === 'corner') return { x: r.team.side * (F.length / 2 - 11), z: 0 };
-    if (r.type === 'goalkick') return { x: 0, z: 0 };
+    if (r.type === 'goalkick' || r.type==='offside') return { x: 0, z: 0 };
     return { x: r.x + r.team.side * 12, z: r.z * 0.2 };
   }
 
   // Направление розыгрыша: стик человека, иначе разумный дефолт вперёд-внутрь
-  _restartAim(r) {
-    const im = this.input.move;
+  _restartAim(r, aim) {
+    const im = aim || this.input.move;
     const l = Math.hypot(im.x, im.z);
     if (r.team === this.humanTeam && l > 0.3) return { x: im.x / l, z: im.z / l };
     if (r.type === 'throwin') {
@@ -1402,6 +1421,8 @@ export class Match {
     b.spin = 0;
     b.afterTouch = 0;
     b.goalScored = false;
+    b.inGoalNet = 0;
+    b.cutFrame = false;
     b.netContact = null;
     if (b.mark) b.mark.visible = false;
   }
@@ -1440,10 +1461,129 @@ export class Match {
 
   // Жизнь стандарта: свисток → установка мяча → подход → исполнение.
   // Человек бьёт своими кнопками (та же полоска), AI — после короткой паузы
+  // После свистка оставляем несколько кадров на падение. При склейке все
+  // занимают места одновременно. С этого момента до касания у них нет права
+  // преследовать мяч или сокращать дистанцию.
+  updateFreePlayer(p,dt) {
+    const r=this.restart;
+    const a=p.group.position;
+    const axis=r.axis;
+    if (r.phase==='approach' && p===r.taker) {
+      const K=CONFIG.restart.free;
+      const u=Math.min(1,r.t/K.runTime);
+      const left=K.stand-(K.stand-K.contact)*Math.pow(u,1.56);
+      p.aiUpdate(dt,{x:axis.x,z:axis.z},{face:Math.atan2(axis.x,axis.z)});
+      a.x=r.x-axis.x*left;
+      a.z=r.z-axis.z*left;
+      p.shadow.position.x=a.x;
+      p.shadow.position.z=a.z;
+      return;
+    }
+    const face=Math.atan2(r.x-a.x,r.z-a.z);
+    p.aiUpdate(dt,{x:0,z:0},{face});
+  }
+
+  updateFreeKick(r) {
+    const K=CONFIG.restart.free;
+    const foe=this.otherTeam(r.team);
+    const human=r.team===this.humanTeam;
+    const penalty=r.type==='penalty';
+    const humanKeeper=penalty && foe===this.humanTeam;
+    const input=this.input;
+    if (r.phase==='dead') {
+      if (r.t<CONFIG.restart.outDelay) return;
+      this._placeBall(r.x,r.z);
+      this.replay.stop();
+      r.axis=kickAxis(r);
+      for (const [p,a] of positionsForKick(r,foe)) {
+        p.reset(a.x,a.z,Math.atan2(r.x-a.x,r.z-a.z));
+      }
+      r.t=0;
+      r.phase='ready';
+      // Кнопки эпизода до свистка не должны сами исполнить стандарт.
+      for(const action of [input.shot,input.through,input.pass]) {
+        action.cancel();
+        action.defending=false;
+      }
+      input.cancelCross();
+      input.consumeSwipe();
+      if (human) this._setTempHint(penalty ? 'ПЕНАЛЬТИ · ↑ ↓ угол · УДАР (D) сила'
+        : 'ШТРАФНОЙ · ↑ ↓ угол · УДАР (D) или ПАС (S)');
+      else if (humanKeeper) this._setTempHint('ПЕНАЛЬТИ · держи ↑ или ↓ для броска вратаря');
+      return;
+    }
+    if (r.phase==='approach') {
+      if (r.t<K.runTime) return;
+      const a=r.axis, p=r.taker, k=r.kick;
+      p.group.position.set(r.x-a.x*K.contact,0,r.z-a.z*K.contact);
+      p.vel.multiplyScalar(.46);
+      p.lastKick={foot:p.kickFoot(this.ball),contact:'instep'};
+      p.faceStrike(Math.atan2(k.dir.x,k.dir.z));
+      if (k.pass) {
+        this.executeRestartPass(r,k.pass,k.charge,k.dir);
+        return;
+      }
+      p.sendBall(this.ball,k.dir,k.power,k.lift);
+      p.kickCooldown=CONFIG.player.kickCooldown;
+      p.playStrike('setpiece');
+      p.recordShot();
+      this.ball.afterTouch=0;
+      if (penalty) {
+        this._penaltyFlight=1.35;
+        // Решение вратаря фиксируется до того, как он узнает траекторию.
+        const dz=humanKeeper ? input.move.z : r.guess;
+        if (Math.abs(dz)>.3) {
+          const G=CONFIG.ai.keeper;
+          foe.keeper.startKeeperDive(0,Math.sign(dz),{
+            dur:G.diveTime, speed:G.diveSpeed, recover:G.recover, lift:.23,
+            liftIn:.21,face:Math.atan2(foe.side,0),
+          });
+        }
+      }
+      this._finishRestart();
+      return;
+    }
+
+    let aim, charge;
+    if (!human) {
+      if(r.t<CONFIG.restart.aiDelay) return;
+      if (!penalty && (r.axis.dist>K.shotRange || Math.abs(r.axis.x)<K.angle ||
+          matchRandom.next()>K.shootChance)) {
+        this.executeAIRestart(r);
+        return;
+      }
+      const roll=([lo,hi])=>lo+(hi-lo)*matchRandom.next();
+      aim=(matchRandom.next()<.5?-1:1)*roll(K.aiAim);
+      charge=roll(K.aiCharge);
+    } else {
+      const pass=input.pass.consume();
+      const through=input.through.consume();
+      const shot=input.shot.consume();
+      const cross=input.consumeCross();
+      const swipe=input.consumeSwipe();
+      if (pass===null && through===null && shot===null && !swipe && !cross) return;
+      charge = shot ?? pass ?? through ?? cross?.charge ?? swipe?.power ?? .5;
+      const released = input.releasedAim(pass, through, shot);
+      aim=swipe?.dir.z ?? released?.z ?? input.move.z;
+      if(!penalty && shot===null && swipe?.kind!=='shot') {
+        const dir=swipe?.dir || this._restartAim(r, released);
+        r.kick={pass:through!==null || cross || swipe?'through':'pass',charge,dir};
+      }
+    }
+    r.phase='approach';
+    r.t=0;
+    r.kick??=aimKick(r,aim,charge);
+    if (penalty && !humanKeeper) r.guess=matchRandom.next()<.18?0:matchRandom.next()<.5?-1:1;
+  }
+
   updateRestart(dt) {
     const R = CONFIG.restart;
     const r = this.restart;
     r.t += dt;
+    if (r.direct) {
+      this.updateFreeKick(r);
+      return;
+    }
 
     // Замах вбрасывания: клип идёт, мяч в руках — выпуск ровно в кадре броска
     // (руки и мяч синхронны; не по таймеру, чтобы не зависеть от длины клипа)
@@ -1504,9 +1644,13 @@ export class Match {
     const cross = this.input.consumeCross();
     const shot = this.input.shot.consume();
     const swipe = this.input.consumeSwipe();
-    const aim = this._restartAim(r);
+    const aim = this._restartAim(r, this.input.releasedAim(pass, through, shot));
 
-    if (r.type === 'corner') {
+    if (r.type==='offside') {
+      if (pass!==null || shot!==null || through!==null || cross || swipe)
+        this.executeRestartPass(r, through !== null ? 'through' : 'pass',
+          pass ?? through ?? shot ?? cross?.charge ?? .4, aim);
+    } else if (r.type === 'corner') {
       if (cross) this.executeCorner(r, cross);
       else if (swipe) this.executeCornerSwipe(r, swipe);
       else if (pass !== null) this.executeRestartPass(r, 'pass', pass, aim);
@@ -1524,6 +1668,7 @@ export class Match {
   }
 
   _finishRestart() {
+    if (this.restart?.direct) this._restoreHint();
     this.restart = null;
     this.state = 'play';
   }
@@ -1532,11 +1677,17 @@ export class Match {
   // (releaseClip) — updateRestart следит за временем клипа (фидбек Олега)
   _scheduleThrow(r, dir, power) {
     const R = CONFIG.restart.throwIn;
+    // Даже при нажатии одной стрелки вдоль бровки мяч должен пересечь линию.
+    // Используем одно направление для выпуска, кистей и поворота корпуса.
+    const inward = -Math.sign(r.z);
     const dl = Math.hypot(dir.x, dir.z) || 1;
-    r.pending = { dir: { x: dir.x / dl, z: dir.z / dl }, power };
+    const z = Math.max(R.intoField, inward * dir.z / dl);
+    const x = Math.sign(dir.x) * Math.sqrt(Math.max(0, 1 - z * z));
+    const heading = x === 0 ? { x: 0, z: inward } : { x, z: inward * z };
+    r.pending = { dir: heading, power };
     r.phase = 'throw';
     r.t = 0;
-    r.taker.rot = Math.atan2(dir.x, dir.z);
+    r.taker.rot = Math.atan2(heading.x, heading.z);
     // Клип стартует с фазы замаха — мяч уйдёт из рук ровно на броске (releaseClip)
     r.taker.playOneShot('throwin', R.clipRate, R.clipStart);
   }
@@ -1557,7 +1708,8 @@ export class Match {
       const tp = taker.group.position;
       this.ball.mesh.position.set(tp.x + nd.x * 0.35, R.releaseY, tp.z + nd.z * 0.35);
     }
-    this.ball.strike(nd, r.pending.power, R.lift);
+    r.taker.sendBall(this.ball,nd,r.pending.power,R.lift);
+    if (r.pending.pass) r.team.commitPass(r.pending.pass,taker);
     this.ball.spin = 0;
     this.ball.afterTouch = 0; // руками мяч в полёте не докручивают
     taker.kickCooldown = CONFIG.player.kickCooldown;
@@ -1570,12 +1722,13 @@ export class Match {
     const R = CONFIG.restart.throwIn;
     let power = R.powerMin + (R.powerMax - R.powerMin) * charge; // >1 — передержка
     let dir = aim;
-    const assist = this.resolvePass(r.taker, type, power, new THREE.Vector3(aim.x, 0, aim.z));
+    const assist = this.resolvePass(r.taker, type, power, new THREE.Vector3(aim.x, 0, aim.z), {charge});
     if (assist) {
       dir = { x: assist.dir.x, z: assist.dir.z };
       power = Math.min(assist.power, R.powerMax * 1.15); // руками сильнее не бросить
     }
     this._scheduleThrow(r, dir, power);
+    r.pending.pass = assist?.pass;
   }
 
   // Планшет: бросок по нарисованному направлению, длина жеста = сила
@@ -1607,10 +1760,11 @@ export class Match {
     const cfg = type === 'through' ? P.through : P.pass;
     let power = cfg.powerMin + (cfg.powerMax - cfg.powerMin) * charge;
     const aimVec = new THREE.Vector3(aim.x, 0, aim.z);
-    const assist = this.resolvePass(r.taker, type, power, aimVec);
+    const assist = this.resolvePass(r.taker, type, power, aimVec, {charge});
     const dir = assist ? assist.dir : aimVec;
     if (assist) power = assist.power;
-    this.ball.strike(dir, power, cfg.lift);
+    r.taker.sendBall(this.ball,dir, power, cfg.lift);
+    if (assist) r.team.commitPass(assist.pass,r.taker);
     r.taker.rot = Math.atan2(dir.x, dir.z);
     r.taker.kickCooldown = P.kickCooldown;
     r.taker.playStrike('setpiece'); // стандарт: игрок стоит, время на замах есть
@@ -1740,8 +1894,7 @@ export class Match {
     const K = CONFIG.ai.keeper;
     const pass = team.choosePass(taker, this.ball);
     if (pass) {
-      taker.aiKick(this.ball, pass.dir, pass.power, pass.lift, 0, 'setpiece');
-      team.commitPass(pass, taker);
+      if (taker.aiKick(this.ball, pass.dir, pass.power, pass.lift, 0, 'setpiece')) team.commitPass(pass, taker);
     } else {
       const zs = Math.sign(r.z || 1);
       const dl = Math.hypot(team.side, zs * 0.5);
@@ -1765,12 +1918,15 @@ export class Match {
     const team = this.humanTeam;
     if (!team || !team.keeper) return;
     const ours = this.toucher && this.toucher.team === team;
-    const held = this.input.through.held;
-    if (!held || ours) return;
+    const through=this.input.through;
+    const held = through.held || through.ordering || through.consumePeek()!==null;
+    if (!held || ours || this.possession===team || team.receiver) return;
     team.keeper.gkOrder = true;
-    this.input.through.cancel();
+    const released=!through.held && !through.ordering;
+    through.cancel();
+    through.ordering=!released;
     if (!this._gkOrderHintShown) {
-      this._setTempHint('ВРАТАРЬ ПОШЁЛ НА ВЫХОД');
+      this._setTempHint('ВРАТАРЬ ПОШЁЛ НА ВЫХОД',CONFIG.ai.keeper.orderHint);
       this._gkOrderHintShown = true;
     }
   }
@@ -1785,6 +1941,13 @@ export class Match {
     const human = p.team === this.humanTeam;
     const ai = p.ai;
     ai.holdAge = (ai.holdAge || 0) + dt;
+    // В прыжке и на траве удерживаем мяч. Команда броска дождётся подъёма.
+    if (p.diveT > 0 || p.downT > 0 || p.jumpT > 0) {
+      if (human && this.controlled !== p) this.setControlled(p, 0);
+      p.aiUpdate(dt, { x: 0, z: 0 });
+      p.holdBallInHands(this.ball, K.holdY);
+      return;
+    }
 
     // Выбор сделан: клип идёт, мяч остаётся в кистях до кадра выпуска
     if (ai.act) {
@@ -1805,7 +1968,7 @@ export class Match {
       // Пока мяч в руках — управление на вратаре: человек целится и выбирает
       if (this.controlled !== p) this.setControlled(p, 0);
       if (!this._keeperHintShown) {
-        this._setTempHint('ВРАТАРЬ ЗАБРАЛ МЯЧ: УДАР — ВЫБИТЬ НОГОЙ · ПАС — БРОСОК РУКОЙ · сам вынесет через 6 сек');
+        this._setTempHint('МЯЧ У ВРАТАРЯ · ПАС — РУКОЙ · УДАР — НОГОЙ · 6 СЕК');
         this._keeperHintShown = true;
       }
       const pass = this.input.pass.consume();
@@ -1813,7 +1976,7 @@ export class Match {
       const shot = this.input.shot.consume();
       const cross = this.input.consumeCross();
       const swipe = this.input.consumeSwipe();
-      const aim = this._keeperAim(p);
+      const aim = this.input.releasedAim(pass, through, shot) || this._keeperAim(p);
 
       if (shot !== null || cross) {
         this._keeperPunt(p, aim, shot !== null ? shot : cross.charge); // выбить ногой
@@ -1858,7 +2021,7 @@ export class Match {
       const l = Math.hypot(dir.x, dir.z) || 1;
       d = { x: dir.x / l, z: dir.z / l };
     } else {
-      const zs = Math.abs(pos.z) > 2 ? Math.sign(pos.z) : (Math.random() < 0.5 ? -1 : 1);
+      const zs = Math.abs(pos.z) > 2 ? Math.sign(pos.z) : (matchRandom.next() < 0.5 ? -1 : 1);
       const dl = Math.hypot(p.team.side, zs * 0.55) || 1;
       d = { x: p.team.side / dl, z: (zs * 0.55) / dl };
     }
@@ -1874,12 +2037,12 @@ export class Match {
     const l = Math.hypot(aim.x, aim.z) || 1;
     let dir = { x: aim.x / l, z: aim.z / l };
     let power = K.throwPower * (0.6 + 0.6 * Math.min(1, charge));
-    const assist = this.resolvePass(p, type, power, new THREE.Vector3(dir.x, 0, dir.z));
+    const assist = this.resolvePass(p, type, power, new THREE.Vector3(dir.x, 0, dir.z), {charge});
     if (assist) {
       dir = { x: assist.dir.x, z: assist.dir.z };
       power = Math.min(assist.power, K.throwPower * 1.6); // рукой сильнее не бросить
     }
-    p.ai.act = { type: 'throw', dir, power, lift: K.throwLift, release: K.throwClip.release };
+    p.ai.act = { type: 'throw', pass:assist?.pass, dir, power, lift: K.throwLift, release: K.throwClip.release };
     p.rot = Math.atan2(dir.x, dir.z);
     p.playOneShot('gk_throw', K.throwClip.rate, K.throwClip.start);
   }
@@ -1911,8 +2074,11 @@ export class Match {
       lift = Math.max(lift, act.type === 'throw' ? 6.5 : lift + 4);
     }
     const h = act.type === 'throw' ? K.holdY + 0.45 : CONFIG.ball.radius + 0.35;
-    this.ball.mesh.position.set(pos.x + act.dir.x * 0.45, h, pos.z + act.dir.z * 0.45);
-    this.ball.strike(act.dir, act.power, lift);
+    if(!p.steps?.keeper?.place(p,this.ball)) {
+      this.ball.mesh.position.set(pos.x + act.dir.x * 0.45, h, pos.z + act.dir.z * 0.45);
+    }
+    p.sendBall(this.ball,act.dir, act.power, lift);
+    if (act.pass) p.team.commitPass(act.pass,p);
     this.ball.spin = 0;
     this.ball.afterTouch = 0;
     p.kickCooldown = CONFIG.player.kickCooldown * 2; // свой же вынос не ловим сразу
@@ -1938,7 +2104,8 @@ export class Match {
   }
 
   // Временная строка-подсказка (вратарь с мячом, интро) вместо постоянной
-  _setTempHint(text) {
+  _setTempHint(text,ttl=0) {
+    this._hintTTL=ttl;
     if (this.hud.hint) {
       this.hud.hint.textContent = text;
       this.hud.hint.classList.remove('dim'); // временная подсказка всегда видна
@@ -1950,8 +2117,8 @@ export class Match {
   _restoreHint() {
     if (this._tempHint && this.hud.hint) this.hud.hint.innerHTML = this._hintHTML;
     this._tempHint = false;
+    this._hintTTL=0;
     this._keeperHintShown = false;
-    this._gkOrderHintShown = false;  // подсказка про выход вратаря — один раз за матч
     this.hintTimer = 0; // базовая шпаргалка повисит и погаснет заново
   }
 
@@ -2014,6 +2181,7 @@ export class Match {
     this.score[scorerIdx]++;
     this.kickoffTeam = 1 - scorerIdx; // разыгрывает пропустившая команда
     this.state = 'goalpause';
+    this.controlledMarker.visible = false;
     this.stateTimer = 0;
     this.stoppage += CONFIG.match.stoppage.goal; // празднование — в добавку
     playWhistle(CONFIG.audio.field.whistleGoal); // судья фиксирует гол
@@ -2035,7 +2203,7 @@ export class Match {
     this.litFlares('goal', scorerIdx);
     this.hud.flash.textContent = 'ГОЛ!';
     this.hud.flash.classList.add('show');
-    this.flashTimer = 2.0;
+    this.flashTimer = Math.min(2, CONFIG.goal.resetDelay);
 
     // Титр под криком: автор гола и минута — как плашка в эфире. Автор —
     // последний касавшийся из забившей команды (свой гол подписываем
@@ -2101,7 +2269,7 @@ export class Match {
   // Снимок статистики на начало матча: stats копятся сквозь рестарты (их
   // агрегирует автосимуляция), а плашка обязана показывать ЭТОТ матч
   _markStats() {
-    const keys = ['shot', 'pass', 'passOk', 'save'];
+    const keys = ['shot','pass','passOk','save','foul','offside','block'];
     this._statsMark = {};
     for (const k of keys) this._statsMark[k] = [...this.stats[k]];
   }
@@ -2129,6 +2297,9 @@ export class Match {
       ['ВЛАДЕНИЕ', `${poss[0]}%`, `${poss[1]}%`],
       ['ТОЧНОСТЬ ПАСА', `${acc(0)}%`, `${acc(1)}%`],
       ['СЕЙВЫ', d('save', 0), d('save', 1)],
+      ['БЛОКИ', d('block',0), d('block',1)],
+      ['НАРУШЕНИЯ', d('foul',0), d('foul',1)],
+      ['ВНЕ ИГРЫ', d('offside',0), d('offside',1)],
     ];
     body.innerHTML = rows.map(([label, a, b]) =>
       `<div class="st-row"><span class="st-a">${a}</span>` +
@@ -2163,10 +2334,14 @@ export class Match {
   }
 
   updateHUD() {
+    if (this._hudState !== this.state) {
+      this._hudState = this.state;
+      document.body.dataset.match = this.state;
+    }
     this.updatePlate();
 
     // Контекстные тач-кнопки (как в мобильных футсимах): владеем мячом —
-    // ПАС/УДАР, обороняемся — КОРПУС/ВЫНОС. CSS переключает по data-phase
+    // ПАС/УДАР, обороняемся — КОРПУС/ОТБОР. CSS переключает по data-phase
     const phase = this.possession === this.humanTeam ? 'attack' : 'defend';
     if (phase !== this._phase) {
       this._phase = phase;
