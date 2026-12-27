@@ -5,7 +5,7 @@ import { matchRandom, sequence } from './match-random.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
-import { drive, playTouch, setForTurn } from './ground.js';
+import { drive, playTouch, pressMove, setForTurn } from './ground.js';
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs } from './headshape.js';
@@ -2767,10 +2767,12 @@ export class Player {
     // толчок мяча обязан случиться раньше, чем ведение вернёт его под ногу.
     // Не исполнился (нет мяча, кулдаун) — заказ снимаем, иначе он дождался
     // бы владения и выстрелил сам по себе через секунду.
-    if (input.consumeFeint && input.consumeFeint()) {
+    const fake = input.touch?.fake;
+    if (fake) input.touch.fake = false;
+    if (input.consumeFeint?.() || fake) {
       const fl = Math.hypot(input.move.x, input.move.z);
       const stick = fl > 0.01 ? { x: input.move.x / fl, z: input.move.z / fl } : null;
-      this.tryFeint(ball, stick);
+      this.tryFeint(ball, stick, {fake});
     }
     const feintMove = this.updateFeint(dt, ball);
 
@@ -2785,8 +2787,15 @@ export class Player {
     const defending=m?.state==='play' && !this.isToucher &&
       (owner ? owner.team!==this.team : m.possession!==this.team) &&
       ball.mesh.position.y<P.kickMaxBallY;
-    const jockey=defending && input.pass.held && !downed && !!owner && !owner.isKeeper;
-    if (jockey) input.pass.defending=true;
+    const touch = input.touch;
+    const marking = touch?.action === 'mark';
+    // Между касаниями ведущего арбитр на несколько кадров освобождает мяч.
+    // На удержанном ОТБОРЕ продолжаем перекрывать линию между ним и воротами.
+    const jockey=defending && !downed && !owner?.isKeeper &&
+      (marking || (input.pass.held && !!owner));
+    const pressing=defending && touch?.action === 'press' && !downed &&
+      !owner?.isKeeper && this.diveT<=0 && this.tackleT<=0 && !feintMove;
+    if (jockey && input.pass.held) input.pass.defending=true;
     if (defending && input.shot.held && owner && !owner.isKeeper) input.shot.defending=true;
     const aiming = input.shot.held && !input.shot.defending;
     const speedNow = Math.hypot(this.vel.x, this.vel.z);
@@ -2819,7 +2828,9 @@ export class Player {
     const brake = aiming && !this.chargeRun && !aerialIntent;
 
     // --- Бег: плавный разгон к желаемой скорости (спринт — быстрее) ---
-    let sprinting = input.sprint && !brake;
+    // На дальней передаче ПРЕСС даёт ускорение и под высоким мячом.
+    const chase = touch?.action === 'press' && dClaim > CONFIG.touch.press.sprint;
+    let sprinting = (input.sprint || chase) && !brake;
     let approachMove = null;
     let strikeMove = null;
     let approachIntentAtContact = null;
@@ -3105,12 +3116,17 @@ export class Player {
       if (feintMove.cap != null) maxSpeed = feintMove.cap;
     }
 
+    if (pressing) {
+      const move = pressMove(pos, ball, input.move);
+      mvx = move.x;
+      mvz = move.z;
+    }
     if (jockey && this.tackleT<=0 && !feintMove) {
-      const op=owner.group.position, G=P.ground;
+      const op=owner?.group.position || bpEarly, velocity=owner?.vel || ball.vel, G=P.ground;
       const goal=this.team.ownGoalX-op.x;
       const len=Math.hypot(goal,op.z)||1;
-      const dx=op.x+goal/len*G.contain+owner.vel.x*.16-pos.x;
-      const dz=op.z-op.z/len*G.contain+owner.vel.z*.16-pos.z;
+      const dx=op.x+goal/len*G.contain+velocity.x*.16-pos.x;
+      const dz=op.z-op.z/len*G.contain+velocity.z*.16-pos.z;
       const d=Math.hypot(dx,dz);
       const k=1/Math.max(1.8,d);
       mvx=dx*k+input.move.x*.60;
@@ -3123,7 +3139,7 @@ export class Player {
       const k=Math.min(1,dt*((urgent || feintMove) ? APP.accel : P.accel));
       this.vel.x+=(mvx*maxSpeed-this.vel.x)*k;
       this.vel.z+=(mvz*maxSpeed-this.vel.z)*k;
-    } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,urgent || jockey);
+    } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,urgent || jockey || pressing);
     pos.x += this.vel.x * dt;
     pos.z += this.vel.z * dt;
 
@@ -3193,7 +3209,7 @@ export class Player {
       const want2 = d * Math.min(1, turn * dt);
       this.rot += Math.max(-step, Math.min(step, want2));
     }
-    this.guarding = jockey;
+    this.guarding = jockey || pressing;
     if (jockey && speed<4.6 && !this.tackleT) {
       const angle=Math.atan2(bpEarly.x-pos.x,bpEarly.z-pos.z)-this.rot;
       this.rot+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,dt*P.turnRate);
@@ -3336,6 +3352,15 @@ export class Player {
 
     // Борьба корпусом (ресёрч 12): кнопка ПАСА, когда мяч не у нас, —
     // навал плечом на владельца / оттеснение соперника под верховым мячом
+    // Правый палец не взводит игровые удары в обороне. ПРЕСС предлагает
+    // тот же выпад, что и ОТБОР, только когда до мяча уже достать ногой.
+    const duel = touch?.duel;
+    if (duel) touch.duel = null;
+    if (defending && !downed && owner && !owner.isKeeper && !this.tackleT) {
+      if (duel === 'shoulder') this.tryChallenge(ball);
+      else if (duel === 'poke' || (pressing && dist <= CONFIG.touch.press.toe))
+        this.poke(ball, owner);
+    }
     if (pass!==null && !downed && (input.pass.defending || (defending && owner))) {
       if (owner && owner.team!==this.team && !owner.isKeeper) this.tryChallenge(ball);
       pass=null;
@@ -3517,7 +3542,7 @@ export class Player {
           this.team.startManualOneTwo(this);
         }
       } else if (s.type === 'cross') {
-        this.doCross(s.v, input, ball);
+        this.doCross(s.v, s.v.aim ? {move: s.v.aim} : input, ball);
       } else if (s.type === 'shot') {
         // ЛОЖНЫЙ УДАР: Shift удерживается в момент удара — полный замах,
         // мяча нога не касается, защитники бросаются в блок. Модификатор

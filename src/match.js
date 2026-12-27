@@ -553,7 +553,11 @@ export class Match {
   }
 
   _showKickoffHint() {
-    const pass = this.input.padConnected ? 'A' : matchMedia('(pointer: coarse)').matches ? 'ПАС' : 'S';
+    if (this.input.touch?.enabled && !this.input.padConnected) {
+      this._setTempHint('ПАС — НАЧАТЬ  ·  СЛЕВА СТИК  ·  РЫВОК — ДЕРЖАТЬ');
+      return;
+    }
+    const pass = this.input.padConnected ? 'A' : 'S';
     this._setTempHint('АТАКУЕМ ВПРАВО →  ·  ' + pass + ' — НАЧАТЬ');
   }
 
@@ -1507,7 +1511,10 @@ export class Match {
       }
       input.cancelCross();
       input.consumeSwipe();
-      if (human) this._setTempHint(penalty ? 'ПЕНАЛЬТИ · ↑ ↓ угол · УДАР (D) сила'
+      if (human && input.touch?.enabled) this._setTempHint(penalty
+        ? 'ПЕНАЛЬТИ · СТИК ↑ ↓ · ДЕРЖИ УДАР'
+        : 'ШТРАФНОЙ · СТИК ↑ ↓ · УДАР ИЛИ ПАС');
+      else if (human) this._setTempHint(penalty ? 'ПЕНАЛЬТИ · ↑ ↓ угол · УДАР (D) сила'
         : 'ШТРАФНОЙ · ↑ ↓ угол · УДАР (D) или ПАС (S)');
       else if (humanKeeper) this._setTempHint('ПЕНАЛЬТИ · держи ↑ или ↓ для броска вратаря');
       return;
@@ -1919,7 +1926,8 @@ export class Match {
     if (!team || !team.keeper) return;
     const ours = this.toucher && this.toucher.team === team;
     const through=this.input.through;
-    const held = through.held || through.ordering || through.consumePeek()!==null;
+    const held = through.held || through.ordering || through.consumePeek()!==null ||
+      this.input.touch?.action === 'keeper';
     if (!held || ours || this.possession===team || team.receiver) return;
     team.keeper.gkOrder = true;
     const released=!through.held && !through.ordering;
@@ -2222,6 +2230,10 @@ export class Match {
 
   // Любая кнопка действия: «дальше» в заставке, празднике и повторах
   _actionPressed() {
+    if (this.input.touch?.skip) {
+      this.input.touch.skip = false;
+      return true;
+    }
     return this.input.pass.consume() !== null ||
       this.input.through.consume() !== null ||
       this.input.shot.consume() !== null ||
@@ -2340,9 +2352,10 @@ export class Match {
     }
     this.updatePlate();
 
-    // Контекстные тач-кнопки (как в мобильных футсимах): владеем мячом —
-    // ПАС/УДАР, обороняемся — КОРПУС/ОТБОР. CSS переключает по data-phase
+    // Кнопки переключаются вместе с командным владением. Один отскок
+    // не должен менять раскладку под пальцем.
     const phase = this.possession === this.humanTeam ? 'attack' : 'defend';
+    this.input.touch?.sync(this.state, phase);
     if (phase !== this._phase) {
       this._phase = phase;
       document.body.dataset.phase = phase;

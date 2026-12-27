@@ -1,6 +1,6 @@
 // Единый слой ввода: клавиатура + геймпад + тач (виртуальный стик и кнопки).
 // Классическая раскладка (решение Олега, 17.07.2026), у кнопок два смысла —
-// в атаке и в обороне (оборонительные придут с AI в Фазе 2–3):
+// в атаке и в обороне. Раскладка планшета в touch-pad.js.
 //   стрелки — движение (и прицел по створу во время удара)
 //   S — пас            / в защите: сопровождение владеющего мячом
 //   D — удар (держать) / в защите: отбор
@@ -8,21 +8,15 @@
 //   W — пас на ход     / в защите: ВРАТАРЬ НА ВЫХОД (держать)
 //   Shift — ФИНТ (нажать; какой — решает направление стрелок относительно
 //           курса) / удержание: техничный приём и близкий контроль
-//   Пробел — зарезервирован: игра в стеночку (будущее)
+//   Q — смена игрока. Q+S — стеночка, Q+W — заброс.
 // ВСЕ действия — с замахом: держишь кнопку — сила растёт, отпустил — исполнение.
 
 import { CONFIG } from './config.js';
-import { screenRect, toScreen, onScreen } from './tvset.js';
+import { TouchPad } from './touch-pad.js';
 
 // Боевые кнопки: нажатие любой из них при зажатом Q/LB означает, что модификатор
 // использован как КОМБО, и смены игрока на отпускании быть не должно
 const COMBO_KEYS = new Set(['KeyS', 'KeyW', 'KeyA', 'KeyD']);
-
-// Игра идёт ВНУТРИ рамки телевизора, а не во весь экран (см. src/tvset.js).
-// Поэтому всё, что раньше считалось от window.innerWidth/innerHeight —
-// зоны стика и свайпа, позиция стика, сила и скорость жеста — считается от
-// прямоугольника стекла. Иначе правая зона начиналась бы под пластиком
-// корпуса, а стик появлялся бы со сдвигом на толщину рамки.
 
 // Кнопка с замахом: копит силу, пока держится; на отпускании отдаёт силу 0..overCap.
 // Значение выше 1.0 = ПЕРЕДЕРЖКА: исполнение сильнее задуманного (мяч за поле).
@@ -105,13 +99,13 @@ export class Input {
     this.through = new ChargeAction(CONFIG.player.passChargeTime, cap); // W / геймпад Y
     this.shot = new ChargeAction(CONFIG.shot.chargeTime, cap);          // D / геймпад B
 
-    // Навес (A / геймпад B) — своя стейт-машина, как в PES: полоска, затем
+    // Навес (A / геймпад X) — своя стейт-машина, как в PES: полоска, затем
     // окно «замаха ноги», где доп. тапы меняют тип навеса (×1 / ×2 / ×3)
     this._cross = { state: 'idle', charge: 0, taps: 0, timer: 0, prevHeld: false };
     this._crossEvent = null;
     this._crossPressEdge = false; // фронт нажатия: в обороне это ПОДКАТ
 
-    this.sprint = false; // E / ⚡ на таче / RB на геймпаде — мяч хуже контролируется
+    this.sprint = false; // E / РЫВОК на таче / RT на геймпаде — мяч хуже контролируется
 
     // ФИНТ (Shift на клавиатуре / LT-L2 на геймпаде, правило с 31.07.2026).
     // У модификатора два смысла, как у Q: ФРОНТ НАЖАТИЯ — заказ финта (какого
@@ -139,7 +133,6 @@ export class Input {
 
     this._padMove = { x: 0, z: 0 };
     this._pad = { pass: false, shot: false, cross: false, through: false, sprint: false };
-    this._touch = { pass: false, shot: false, sprint: false, cross: false, through: false, feint: false };
     this._swipeEvent = null; // свайп-удар с тача: {dir, power, curl}
 
     // Смена управляемого игрока (Фаза 2): Q / LB — событие-«фронт», не удержание.
@@ -181,7 +174,7 @@ export class Input {
       this.keys.delete(e.code);
     });
 
-    this._initTouch();
+    this.touch = new TouchPad(this);
     window.addEventListener('blur',()=>this.clear());
   }
 
@@ -205,256 +198,13 @@ export class Input {
       a.cancel();
       a.defending=false;
     }
-    this._stick.x=this._stick.y=0;
-    this._stick.id=null;
-    this._swipe.id=null;
-    this._swipe.active=false;
+    this.touch.clear();
     this._swipeEvent=null;
-    document.getElementById('stick-base').style.display='none';
-    document.getElementById('btn-shoot').classList.remove('gesture-active');
-    document.getElementById('btn-feint').classList.remove('on');
-    this.clearTrail();
-    for (const k in this._touch) this._touch[k]=false;
     this._switchQueued=this._feintQueued=this._feintPrev=this._crossPressEdge=false;
     this._cross.prevHeld=false;
     this._padSwitchPrev=this._padSwitchHeld=false;
     this.cancelCross();
     this.feintHeld=this.sprint=false;
-  }
-
-  // Виртуальный стик: появляется там, где лёг палец (левые 55% экрана)
-  _initTouch() {
-    const base = document.getElementById('stick-base');
-    const knob = document.getElementById('stick-knob');
-    this._stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
-    const R = 45; // радиус хода стика в пикселях
-
-    window.addEventListener('pointerdown', (e) => {
-      if (this.suspended || e.pointerType !== 'touch') return;
-      if (!onScreen(e)) return;          // палец на корпусе телевизора, не в игре
-      const sp = toScreen(e);
-      const sr = screenRect();
-      if (sp.x > sr.width * 0.55) return; // правая зона — под кнопки
-      if (this._stick.id !== null) return;
-      this._stick.id = e.pointerId;
-      this._stick.ox = e.clientX;
-      this._stick.oy = e.clientY;
-      base.style.display = 'block';
-      base.style.left = (sp.x - 60) + 'px';
-      base.style.top = (sp.y - 60) + 'px';
-      knob.style.transform = 'translate(0px, 0px)';
-    });
-    window.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== this._stick.id) return;
-      let dx = e.clientX - this._stick.ox;
-      let dy = e.clientY - this._stick.oy;
-      const len = Math.hypot(dx, dy);
-      if (len > R) { dx = (dx / len) * R; dy = (dy / len) * R; }
-      this._stick.x = dx / R;
-      this._stick.y = dy / R;
-      this._rememberAim(this._stick.x, this._stick.y);
-      knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    });
-    const endStick = (e) => {
-      if (e.pointerId !== this._stick.id) return;
-      this._stick.id = null;
-      this._stick.x = 0;
-      this._stick.y = 0;
-      base.style.display = 'none';
-    };
-    window.addEventListener('pointerup', endStick);
-    window.addEventListener('pointercancel', endStick);
-
-    // Тач-кнопки теперь тоже с замахом: держишь — копится сила
-    const bindHold = (id, flag) => {
-      const el = document.getElementById(id);
-      el.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        if(this.suspended) return;
-        this._touch[flag]=true;
-        if (flag==='pass' || flag==='through') {
-          this[flag].feed(0,true);
-          this[flag].remember(this._stick.x, this._stick.y);
-        }
-        el.setPointerCapture?.(e.pointerId);
-      });
-      const up = (e) => { e.stopPropagation(); this._touch[flag] = false; };
-      el.addEventListener('pointerup', up);
-      el.addEventListener('pointercancel', (e) => {
-        up(e);
-        if (flag==='pass' || flag==='through') this[flag].cancel();
-      });
-      el.addEventListener('pointerleave', up);
-    };
-    bindHold('btn-pass', 'pass');
-    bindHold('btn-through', 'through');
-    bindHold('btn-sprint', 'sprint');
-    bindHold('btn-feint', 'feint');   // держать = техничный приём, нажать = финт
-
-    // Кнопка ⇄ — смена игрока: событие по касанию (как Q), не удержание
-    const switchBtn = document.getElementById('btn-switch');
-    if (switchBtn) {
-      switchBtn.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        if (!this.suspended) this._switchQueued = true;
-      });
-    }
-    // Навесы и пас на ход на таче — только жестом-свайпом («как нарисовал, так и полетело»)
-
-    this._initSwipe();
-  }
-
-  // Два жеста с общей визуализацией:
-  // - круг НАВЕС: свободный росчерк в правой зоне;
-  // - кнопка УДАР: тап/удержание сохраняет обычный удар, а движение пальца
-  //   превращает кнопку в направленный удар с нарисованной траекторией.
-  // Направление пальца — куда, длина — сила, ИЗГИБ — подкрутка.
-  _initSwipe() {
-    this._swipe = { id: null, pts: [], kind: null, active: false };
-
-    const viz = document.getElementById('gesture-viz');
-    const vctx = viz ? viz.getContext('2d') : null;
-    const fitViz = () => {
-      if (viz) {
-        const r = screenRect();
-        viz.width = Math.max(1, Math.round(r.width));
-        viz.height = Math.max(1, Math.round(r.height));
-      }
-    };
-    fitViz();
-    window.addEventListener('resize', fitViz);
-    const clearViz = () => { if (vctx) vctx.clearRect(0, 0, viz.width, viz.height); };
-    this.clearTrail = clearViz;
-    const drawViz = () => {
-      if (!vctx) return;
-      const pts = this._swipe.pts;
-      clearViz();
-      if (pts.length < 2) return;
-      const a = pts[0];
-      const b = pts[pts.length - 1];
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
-      const power = Math.min(1.3, len / (screenRect().height * 0.35));
-      // цвета шкалы замаха: жёлтый, в передержке — красный
-      const col = power > 1 ? 'rgba(224,74,48,0.85)' : 'rgba(232,212,77,0.7)';
-      // след пальца — сама траектория (изгиб = подкрутка виден глазами)
-      vctx.beginPath();
-      vctx.moveTo(pts[0].x, pts[0].y);
-      for (const p of pts) vctx.lineTo(p.x, p.y);
-      vctx.strokeStyle = col;
-      vctx.lineWidth = 5;
-      vctx.lineCap = 'round';
-      vctx.lineJoin = 'round';
-      vctx.stroke();
-      // кольцо силы вокруг начальной точки: заполняется с длиной свайпа
-      vctx.beginPath();
-      vctx.arc(a.x, a.y, 26, -Math.PI / 2, -Math.PI / 2 + (power / 1.3) * Math.PI * 2);
-      vctx.strokeStyle = col;
-      vctx.lineWidth = 3;
-      vctx.stroke();
-      // точка-кончик
-      vctx.beginPath();
-      vctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
-      vctx.fillStyle = col;
-      vctx.fill();
-    };
-
-    const shotBtn = document.getElementById('btn-shoot');
-    shotBtn.addEventListener('pointerdown', (e) => {
-      if (this.suspended || e.pointerType !== 'touch' || this._swipe.id !== null) return;
-      e.preventDefault();
-      e.stopPropagation();
-      shotBtn.setPointerCapture?.(e.pointerId);
-      shotBtn.classList.add('gesture-active');
-      this.shot.feed(0,true);
-      this.shot.remember(this._stick.x, this._stick.y);
-      this._touch.shot = true; // пока палец стоит — прежний замах кнопкой
-      this._swipe.id = e.pointerId;
-      this._swipe.kind = 'shot';
-      this._swipe.active = false;
-      this._swipe.pts = [{ ...toScreen(e), t: e.timeStamp }];
-    });
-
-    window.addEventListener('pointerdown', (e) => {
-      if (this.suspended || e.pointerType !== 'touch') return;
-      if (!onScreen(e)) return;          // палец на корпусе телевизора, не в игре
-      if (toScreen(e).x <= screenRect().width * 0.55) return; // левая зона — стик
-      if (e.target && e.target.classList && e.target.classList.contains('tbtn')) return;
-      if (this._swipe.id !== null) return;
-      this._swipe.id = e.pointerId;
-      this._swipe.kind = 'cross';
-      this._swipe.active = true;
-      this._swipe.pts = [{ ...toScreen(e), t: e.timeStamp }];
-    });
-    window.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== this._swipe.id) return;
-      const sp = toScreen(e);
-      this._swipe.pts.push({ x: sp.x, y: sp.y, t: e.timeStamp });
-      if (this._swipe.kind === 'shot' && !this._swipe.active) {
-        const a = this._swipe.pts[0];
-        if (Math.hypot(sp.x - a.x, sp.y - a.y) < 28) return;
-        // Палец явно пошёл рисовать: отменяем накопленный обычный замах,
-        // чтобы после жеста не вылетели два мяча подряд.
-        this._swipe.active = true;
-        this._touch.shot = false;
-        this.shot.cancel();
-      }
-      drawViz();
-    });
-    const endSwipe = (e, cancelled = false) => {
-      if (e.pointerId !== this._swipe.id) return;
-      const pts = this._swipe.pts;
-      const kind = this._swipe.kind;
-      const active = this._swipe.active;
-      this._swipe.id = null;
-      this._swipe.kind = null;
-      this._swipe.active = false;
-      if (kind === 'shot') {
-        this._touch.shot = false;
-        if (cancelled) this.shot.cancel();
-        shotBtn.classList.remove('gesture-active');
-      }
-      clearViz(); // жест закончен — след убираем сразу
-      if (cancelled || (kind === 'shot' && !active)) return;
-      if (pts.length < 2) {
-        // Тап без движения в правой зоне: в обороне это подкат (круг ПОДКАТ)
-        if (kind === 'cross') this._crossPressEdge = true;
-        return;
-      }
-      const a = pts[0];
-      const b = pts[pts.length - 1];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const len = Math.hypot(dx, dy);
-      if (len < (kind === 'shot' ? 28 : 36)) {
-        // Короткий росчерк-тап — тоже подкат в обороне, не свайп
-        if (kind === 'cross') this._crossPressEdge = true;
-        return;
-      }
-
-      // Сила: длина свайпа относительно трети экрана
-      const power = Math.min(1.3, Math.max(0.2, len / (screenRect().height * 0.35)));
-
-      // Скорость жеста (экранов в секунду): медленный — свеча, резкий — прострел
-      const durMs = Math.max(1, (pts[pts.length - 1].t || 0) - (a.t || 0));
-      let speed = (len / screenRect().height) / (durMs / 1000);
-      if (durMs < 40) speed = 2; // защита от синтетических событий
-
-      // Подкрутка: насколько середина траектории отклонилась от прямой (со знаком)
-      const m = pts[(pts.length / 2) | 0];
-      const devSigned = ((m.x - a.x) * dy - (m.y - a.y) * dx) / len; // px, >0 — палец гнул вправо
-      const curl01 = Math.max(-1, Math.min(1, devSigned / (len * 0.25)));
-
-      // Экран → мир: вправо = +X, вверх экрана = -Z
-      this._swipeEvent = {
-        kind,
-        dir: { x: dx / len, z: dy / len },
-        power,
-        speed,
-        curl: curl01,
-      };
-    };
-    window.addEventListener('pointerup', (e) => endSwipe(e));
-    window.addEventListener('pointercancel', (e) => endSwipe(e, true));
   }
 
   consumeSwipe() {
@@ -507,7 +257,7 @@ export class Input {
     return this.keys.has('KeyQ') || this._padSwitchHeld;
   }
 
-  // Смена игрока: одноразовое событие (Q / LB); на планшете — только авто
+  // Смена игрока: одноразовое событие (Q / LB / СМЕНА).
   consumeSwitch() {
     const v = this._switchQueued;
     this._switchQueued = false;
@@ -531,8 +281,10 @@ export class Input {
     if (this.keys.has('ArrowRight')) x += 1;
     if (this.keys.has('ArrowUp')) z -= 1;
     if (this.keys.has('ArrowDown')) z += 1;
-    x += this._padMove.x + this._stick.x;
-    z += this._padMove.z + this._stick.y;
+    this.touch.update(dt);
+    const action = this.touch.action;
+    x += this._padMove.x + this.touch.stick.x;
+    z += this._padMove.z + this.touch.stick.y;
     const len = Math.hypot(x, z);
     if (len > 1) { x /= len; z /= len; }
     this.move.x = x;
@@ -542,22 +294,22 @@ export class Input {
     // модификатора Q/LB В МОМЕНТ НАЖАТИЯ: у паса это заявка на стеночку,
     // у паса на ход — на ЗАБРОС
     const mod = this.comboHeld;
-    this.pass.feed(dt, this.keys.has('KeyS') || this._pad.pass || this._touch.pass, mod);
-    this.through.feed(dt, this.keys.has('KeyW') || this._pad.through || this._touch.through, mod);
-    this.shot.feed(dt, this.keys.has('KeyD') || this._pad.shot || this._touch.shot, mod);
+    this.pass.feed(dt, this.keys.has('KeyS') || this._pad.pass || action === 'pass', mod);
+    this.through.feed(dt, this.keys.has('KeyW') || this._pad.through || action === 'through', mod);
+    this.shot.feed(dt, this.keys.has('KeyD') || this._pad.shot || action === 'shot', mod);
 
     // Навес: полоска → окно тапов → событие {charge, taps}
-    this._feedCross(dt, this.keys.has('KeyA') || this._pad.cross || this._touch.cross);
+    this._feedCross(dt, this.keys.has('KeyA') || this._pad.cross);
 
     // Спринт — простое удержание
-    this.sprint = this.keys.has('KeyE') || this._pad.sprint || this._touch.sprint;
+    this.sprint = this.keys.has('KeyE') || this._pad.sprint || action === 'sprint';
 
     // ФИНТ. Фронт нажатия ставится в очередь и живёт до тех пор, пока его не
     // заберут: заказ финта, как и заказ удара, не имеет права сгореть в том же
     // кадре — иначе на 120-герцовом планшете он терялся бы чаще, чем на 60 Гц.
     // Забирает его Player.update один раз (consumeFeint).
     const feintNow = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ||
-      this._pad.feint || this._touch.feint;
+      this._pad.feint;
     if (feintNow && !this._feintPrev) this._feintUsed = false;
     // Боевая кнопка, нажатая при зажатом Shift, — это КОМБО (ложный удар),
     // и финта на отпускании быть не должно
@@ -567,7 +319,7 @@ export class Input {
     }
     if (!feintNow && this._feintPrev && !this._feintUsed) this._feintQueued = true;
     this._feintPrev = feintNow;
-    this.feintHeld = feintNow;
+    this.feintHeld = feintNow || action === 'feint';
 
     this._rememberAim(x, z);
   }
@@ -646,17 +398,18 @@ export class Input {
       this.through.held || this.through.consumePeek() !== null ||
       this.shot.held || this.shot.consumePeek() !== null ||
       this._cross.state === 'charging' || this._cross.state === 'window' ||
-      this._crossEvent !== null;
+      this._crossEvent !== null || this.touch.action === 'cross';
   }
 
   // Для шкалы силы в UI
   get charging() {
     return (this.pass.held && !this.pass.defending) || this.through.held ||
-      (this.shot.held && !this.shot.defending) || this._cross.state === 'charging';
+      (this.shot.held && !this.shot.defending) || this._cross.state === 'charging' ||
+      this.touch.action === 'cross';
   }
 
   get chargeLevel() {
-    let m = 0;
+    let m = this.touch.crossPower;
     for (const a of [this.pass, this.through, this.shot]) {
       if (a.held && !a.defending) m = Math.max(m, a.charge01);
     }

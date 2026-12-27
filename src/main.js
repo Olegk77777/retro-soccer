@@ -283,9 +283,11 @@ fetch('./data/tv-presets.json')
 const fsExit = document.getElementById('fs-exit');
 
 function setFullscreen(on, save = true) {
+  input.touch.clear();
   document.body.classList.toggle('tv-full', on);
   invalidateScreenRect();
   resize();
+  input.touch.layout.apply();
   if (save) remember('f98.fullscreen', on ? '1' : '0');
 }
 
@@ -317,7 +319,10 @@ document.addEventListener('fullscreenchange', () => {
 // Режим переживает перезапуск: снимать ролики удобнее без лишнего клика.
 // Настоящий полноэкранный режим браузера при загрузке не попросишь — он
 // требует жеста пользователя, поэтому восстанавливаем только спрятанный корпус.
-if (localStorage.getItem('f98.fullscreen') === '1') setFullscreen(true, false);
+// На планшете пульт уводил кнопки на ширину ладони вглубь экрана.
+// Без явного выбора сразу играем от края до края, сохраняя выход к пульту.
+const savedScreen = localStorage.getItem('f98.fullscreen');
+if (savedScreen === '1' || (savedScreen === null && input.touch.enabled)) setFullscreen(true, false);
 
 // --- Клавиша НАСТРОЙКИ: меню на стекле ---
 const settingsPanel = document.getElementById('settings');
@@ -675,22 +680,33 @@ let paused=false, startWasDown=false;
 // Под рукой именно те кнопки, с которых поставили матч на паузу.
 function pauseGuide(device) {
   const touch=device==='touch', pad=device==='pad';
-  const keys=pad ? ['', 'A','Y','B','X'] : touch ? ['', 'ПАС / КОРПУС','НА ХОД / ВЫХОД','УДАР / ОТБОР','ЖЕСТ / ПОДКАТ'] : ['', 'S','W','D','A'];
-  pauseCard.querySelectorAll('b').forEach((el,i)=>{el.textContent=keys[i]});
+  pauseCard.classList.toggle('touch-guide', touch);
+  const keys=pad ? ['', 'A','Y','B','X'] : ['', 'S','W','D','A'];
+  pauseCard.querySelectorAll('#pause-buttons b').forEach((el,i)=>{el.textContent=keys[i]});
   document.getElementById('pause-options').textContent = pad
     ? 'Стик — движение  ·  RT — рывок  ·  LB — смена  ·  LT — финт'
-    : touch ? 'Левый палец — движение  ·  ⇄ — смена игрока'
+    : touch ? 'С РЫВКА можно сразу вести палец на ПАС или УДАР. Маленькая стрелка на кнопке — жест вверх.'
     : 'Стрелки — движение  ·  E — рывок  ·  Q — смена  ·  Shift — финт';
 }
 
 function togglePause(device) {
   if (gateOpen || match?.state==='fulltime' || settingsPanel.classList.contains('show')) return;
-  if (!paused) pauseGuide(typeof device==='string'?device:matchMedia('(pointer:coarse)').matches?'touch':'keys');
+  if (!paused) pauseGuide(typeof device==='string' ? device : input.touch.enabled ? 'touch' : 'keys');
+  document.body.classList.remove('pad-edit');
   paused=!paused;
   document.body.classList.toggle('paused',paused);
   pauseCard.hidden=!paused;
   input.clear();
 }
+document.getElementById('touch-pause').addEventListener('click', () => togglePause('touch'));
+document.getElementById('touch-edit').addEventListener('click', e => {
+  e.stopPropagation();
+  document.body.classList.add('pad-edit');
+  input.touch.layout.apply();
+});
+document.getElementById('pad-done').addEventListener('click', () => {
+  document.body.classList.remove('pad-edit');
+});
 board.addEventListener('pointerdown',e=>e.stopPropagation());
 board.addEventListener('click',togglePause);
 pauseCard.addEventListener('pointerdown',e=>e.stopPropagation());

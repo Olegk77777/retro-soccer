@@ -769,6 +769,63 @@ export function runMatchTests(game = window.DBG) {
     ok(face.morphTargetInfluences[morph.shout] === 0 && face.material.map === neutral &&
       face.material.emissiveMap === neutral, 'К розыгрышу лицо возвращается в исходную позу');
     ok(ballError < 0.001, 'Вращение и тень мяча при замедлении', ballError);
+    // За экранным ромбом проверяем реальные игровые последствия. Контакты
+    // и команды те же, что на планшете. Координаты здесь в условном стекле.
+    const touch = input.touch;
+    const point = (x, y) => ({ pointerId: 4, clientX: x, clientY: y, timeStamp: 1 });
+    const diamond = ['shoot','through','sprint','pass'].map((id,j) => ({
+      x: [200,130,270,200][j], y: [100,170,170,240][j], r: 44,
+      el: document.getElementById('btn-' + id),
+    }));
+    const thumb = j => {
+      m.updateHUD();
+      touch.hand = { id:4, buttons:diamond, size:88 };
+      const b = diamond[j];
+      touch.startAction(b, point(b.x,b.y));
+    };
+    const lift = cancel => touch.up(point(touch.hand?.lastX, touch.hand?.lastY), cancel);
+    const [chaser] = defend(6);
+    thumb(2);
+    step(8);
+    ok(chaser.vel.x > 1 && !input.charging, 'ПРЕСС сближается с мячом без стика');
+    lift();
+    const [close,other] = defend(1.1);
+    thumb(2);
+    step();
+    ok(m.lastTouch === close && other.kickCooldown > 0, 'ПРЕСС отбирает в пределах досягаемости');
+    lift();
+    step();
+    ok(!close.pendingStrike && !input.strikeCommitted, 'После перехвата нет автоматического удара');
+    const [tackler] = defend(2.1);
+    thumb(1);
+    step();
+    lift();
+    ok(tackler.tackleT > 0 && !input.strikeCommitted, 'В защите слева подкат без навеса');
+    defend(6);
+    thumb(0);
+    touch.move(point(200,40));
+    step(3);
+    ok(home.keeper.gk.orderT > 0 && !input.charging, 'ОТБОР вверх зовёт вратаря');
+    lift();
+    start();
+    thumb(2);
+    step();
+    touch.move(point(200,240));
+    step(4);
+    ok(!input.sprint && input.pass.held && input.charging, 'Перекат пальца с РЫВКА на ПАС');
+    lift(true);
+    step(2);
+    ok(!input.strikeCommitted && ball.vel.length() < 1, 'Прерванное касание не отдаёт пас');
+    thumb(2);
+    touch.up(point(200,100),false);
+    ok(input.shot.held && !input.pass.held, 'Быстрый переход на УДАР целиком между кадрами');
+    start(32,22);
+    thumb(3);
+    touch.move(point(200,180));
+    step(12);
+    lift();
+    step(3);
+    ok(ball.vel.y > 2 && ball.vel.z < 0, 'ПАС вверх подаёт в штрафную');
     return { checks, samples, norm, posError, ballError };
   } finally {
     input.clear();

@@ -19,6 +19,25 @@ export function drive(p, vx, vz, dt, urgent) {
   v.z += dz * k;
 }
 
+// Помощь правому большому пальцу. На ходу целимся чуть впереди мяча,
+// перед контактом тормозим. Левый стик разрешает закрыть линию передачи
+// и в любой момент начать отход к своим воротам.
+export function pressMove(pos, ball, stick) {
+  const c = CONFIG.touch.press;
+  const b = ball.mesh.position;
+  let x = b.x - pos.x, z = b.z - pos.z;
+  const t = Math.min(c.lead, Math.hypot(x,z) * c.lookAhead);
+  x += ball.vel.x * t;
+  z += ball.vel.z * t;
+  const d = Math.hypot(x,z);
+  if (x * stick.x + z * stick.z < c.retreat * d) return stick;
+  const k = Math.min(1, Math.max(0, (d - c.standOff) / c.brake)) / (d || 1);
+  x = x * k + stick.x * c.steer;
+  z = z * k + stick.z * c.steer;
+  const scale = Math.max(1, Math.hypot(x,z));
+  return {x: x / scale, z: z / scale};
+}
+
 export function reachFor(p, ball) {
   const C = CONFIG.player.ground;
   const rel = Math.hypot(ball.vel.x - p.vel.x, ball.vel.z - p.vel.z);

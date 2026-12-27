@@ -30,6 +30,19 @@ export const CONFIG = {
   // за матч) остаются сопоставимы при любом темпе.
   gameSpeed: 0.95,
 
+  // Планшет. Доли размеров кнопки и стика, чтобы жест не зависел от Retina.
+  touch: {
+    stickTravel: .30, dead: .105, response: .82,
+    hitSlop: .21, flick: .41, vertical: 1.45, roll: .90, hold: .23,
+    // Для нарисованной траектории надо сознательно выйти за край кнопки.
+    drawShot: .79, drawField: .64, fullStroke: .35,
+    // Пока держат ПРЕСС, выбираем курс. Темп и отбор остаются общими.
+    press: {
+      lead: .32, lookAhead: .055, brake: 1.85, standOff: .43,
+      steer: .58, retreat: -.6, sprint: 3.3, toe: 1.17,
+    },
+  },
+
   field: {
     length: 105,          // метры, по оси X (стандарт ФИФА)
     width: 68,            // метры, по оси Z
