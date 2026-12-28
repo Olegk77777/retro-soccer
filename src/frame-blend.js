@@ -27,9 +27,9 @@ class Body {
     const rig = this.p.poseBlend?.bones;
     if (rig && rig !== this.rig) {
       this.rig = rig;
-      this.joints = rig
-        .filter((j) => j.matrixAutoUpdate)
-        .map((joint) => ({
+      const view=rig.filter(j=>j.matrixAutoUpdate);
+      if (this.p.hair?.tail) view.push(this.p.hair.tail);
+      this.joints = view.map((joint) => ({
           joint,
           v: new THREE.Vector3(),
           q: new THREE.Quaternion(),

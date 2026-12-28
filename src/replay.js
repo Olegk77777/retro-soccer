@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { FieldTrack } from './field-track.js';
 import { SAMPLE_SIZE } from './fabric.js';
+import { hasTail } from './hair.js';
 
 // Сколько чисел на одного игрока в кадре: x, y, z, поворот, наклон,
 // индекс клипа, время внутри клипа, выражение лица и дыхание.
@@ -35,17 +36,22 @@ const endRotation = new THREE.Quaternion();
 const ballRotation = new THREE.Quaternion();
 const endPosition = new THREE.Vector3();
 
+function recordTurn(dst, offset, q) {
+  dst[offset] = Math.round(q.x*32767);
+  dst[offset+1] = Math.round(q.y*32767);
+  dst[offset+2] = Math.round(q.z*32767);
+  dst[offset+3] = Math.round(q.w*32767);
+}
+
 function recordJoints(dst, offset, bones) {
   if (bones?.length !== JOINTS) {
     dst[offset] = -32768;
     return;
   }
   for (const bone of bones) {
-    const q = bone.quaternion, v = bone.position;
-    dst[offset++] = Math.round(q.x*32767);
-    dst[offset++] = Math.round(q.y*32767);
-    dst[offset++] = Math.round(q.z*32767);
-    dst[offset++] = Math.round(q.w*32767);
+    const v = bone.position;
+    recordTurn(dst,offset,bone.quaternion);
+    offset+=4;
     dst[offset++] = Math.round(v.x*100);
     dst[offset++] = Math.round(v.y*100);
     dst[offset++] = Math.round(v.z*100);
@@ -148,7 +154,11 @@ export class Replay {
     // Для неподвижной сетки достаточно пустого кадра. У движущейся
     // сохраняем смещения узлов по трём осям, включая движение вдоль швов.
     this.nets = (ball.goals?.panels || []).map(panel => ({ panel, frames: new Array(this.cap) }));
-    this.jointStride = players.length * POSE;
+    // Сначала все кости в прежнем порядке. В конце кадра только
+    // подвесы длинных волос, для двух игроков это ещё 16 байт.
+    this.tails=players.filter(p=>hasTail(p.look)).map(p=>({p,live:new THREE.Quaternion()}));
+    this.tailOffset=players.length*POSE;
+    this.jointStride = this.tailOffset + this.tails.length*4;
     this.joints = new Int16Array(this.cap * this.jointStride);
     this.fabricStride = players.length * SAMPLE_SIZE;
     this.fabric = new Int8Array(this.cap * this.fabricStride);
@@ -242,6 +252,12 @@ export class Replay {
       d[o++] = p.currentAction ? p.currentAction.time : 0;
       d[o++] = p.cheer || 0;
       d[o++] = p.steps?.effort || 0;
+    }
+    for (const {p} of this.tails) {
+      const tail=p.hair?.tail;
+      if (tail) recordTurn(frame.joints,joint,tail.quaternion);
+      else frame.joints[joint]=-32768;
+      joint+=4;
     }
     d[o] = possessionIdx;
   }
@@ -344,6 +360,9 @@ export class Replay {
     this.segments = segments;
     this.segIndex = -1;
     this.cam = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+    for (const {p,live} of this.tails) {
+      if (p.hair?.tail) live.copy(p.hair.tail.quaternion);
+    }
     this.playing = true;
     // Куда ушёл эпизод по Z — на ту сторону и уходят камеры «у бровки»
     this._nearSide = this.data[this._at(goal) + 2] >= 0 ? 1 : -1;
@@ -472,10 +491,18 @@ export class Replay {
         const clip = d[a + o + 5];
         if (names && clip >= 0) p.setReplayPose(names[clip | 0], d[a + o + 6]);
       }
-      // Волосы на повторе живут своей пружиной: запись хранит позы костей, а
-      // причёска в скелет не входит. Без этого вызова хвост на самом крупном
-      // плане матча стоял бы колом — ровно там, где его только и видно.
-      if (p.hair) p.hair.update(dt);
+    }
+    // При переходе к другой камере пружина не получает ложный рывок.
+    let ta=(a/this.stride)*this.jointStride+this.tailOffset;
+    let tb=(b/this.stride)*this.jointStride+this.tailOffset;
+    for (const {p} of this.tails) {
+      const q=p.hair?.tail?.quaternion;
+      if (q && from.joints[ta]!==-32768 && to.joints[tb]!==-32768) {
+        endRotation.fromArray(to.joints,tb).normalize();
+        q.fromArray(from.joints,ta).normalize().slerp(endRotation,k);
+      } else if (q) q.identity();
+      ta+=4;
+      tb+=4;
     }
 
     this._updateCam(dt, (this.pos - seg.from) / Math.max(1, seg.to - seg.from));
@@ -601,6 +628,9 @@ export class Replay {
   }
 
   stop() {
+    if (this.playing) {
+      for (const {p,live} of this.tails) p.hair?.tail?.quaternion.copy(live);
+    }
     for (const p of this.players) p.cloth?.resume();
     for (const {panel, frames} of this.nets) {
       if (this.playing) panel.showNet(panel.asleep ? null : panel.motion);

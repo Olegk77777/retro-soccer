@@ -314,6 +314,8 @@ export async function checkFabric({match:m}) {
   if (active.some(n=>n<100)) throw Error('Нет маски свободного участка '+active);
   const dt=1/60;
   const trace=[];
+  const hair=m.allPlayers.find(o=>o.hair?.tail)?.hair;
+  const tail=hair?.tail;
   const error=(a,b)=>a.reduce((max,x,i)=>Math.max(max,Math.abs(x-b[i])),0);
   p.reset(0,-8,0);
   m.state='play';
@@ -330,6 +332,9 @@ export async function checkFabric({match:m}) {
     p.group.position.addScaledVector(p.vel,dt);
     m.ball.mesh.position.copy(p.group.position).z+=.7;
     p._updateAnim(dt,speed);
+    // Отклоняем подвес в разных плоскостях. Тот же кадр при смене
+    // камеры должен вернуть тот же угол, даже если время не шло.
+    if(tail) tail.rotation.set(.42*Math.sin(j*.064),0,.21*Math.cos(j*.105));
     const end=f.pose.slice();
     frame.show(.37);
     mixError=Math.max(mixError,error(f.pose,end.map((x,i)=>from[i]+.37*(x-from[i]))));
@@ -340,12 +345,12 @@ export async function checkFabric({match:m}) {
     const count=r.count;
     r.elapsed+=dt;
     r.record(dt,1);
-    if (count!==r.count) trace.push({pose:end,effort:p.steps.effort});
+    if (count!==r.count) trace.push({pose:end,effort:p.steps.effort,tail:tail?.quaternion.clone()});
     if(j===260) r.markGoal(r.players.indexOf(p));
   }
   if (!(torque>.005 && torque<=.0151)) throw Error('Поворот не сдвинул подол');
   if (mixError>1e-7 || asymmetry<.012 || !r.start(1)) throw Error('Не записались штанины или повтор '+JSON.stringify({mixError,asymmetry,count:r.count}));
-  let maxError=0, frames=0;
+  let maxError=0, tailError=0, frames=0;
   const velocity=f.velocity.slice(), saved=trace.at(-1).pose;
   do {
     for (let step=0;step<20;step++) {
@@ -355,11 +360,17 @@ export async function checkFabric({match:m}) {
       const a=trace[i],b=trace[i+1]||a;
       maxError=Math.max(maxError,error(f.pose,a.pose.map((x,k)=>x+amount*(b.pose[k]-x))));
       if (Math.abs(p.replayEffort-(a.effort+amount*(b.effort-a.effort)))>1e-6) throw Error('Дыхание в повторе');
+      if(tail) {
+        const sample=a.tail.clone().slerp(b.tail,amount);
+        tailError=Math.max(tailError,sample.angleTo(tail.quaternion));
+      }
       if (error(velocity,f.velocity)) throw Error('Повтор изменил скорость узлов');
       frames++;
     }
   } while (r.skipSegment());
+  if(tail && (tailError>.0001 || trace.at(-1).tail.angleTo(tail.quaternion)>.00001))
+    throw Error('Хвост в повторе сместился на '+tailError);
   if (error(saved,f.pose)) throw Error('После повтора осталась форма из прошлого');
   if (maxError>.000126) throw Error('Отклонение ткани '+maxError);
-  return {active,frames,mm:1000*maxError,asymmetry,torque,mixError,bytes:r.fabric.byteLength};
+  return {active,frames,mm:1000*maxError,asymmetry,torque,mixError,tailError,bytes:r.fabric.byteLength};
 }

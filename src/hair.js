@@ -95,6 +95,12 @@ const STYLES = {
   },
 };
 
+// Повтор заранее резервирует место только под длинные стрижки.
+// В момент создания матча сама трёхмерная модель ещё может грузиться.
+export function hasTail(look) {
+  return !!STYLES[look?.hair]?.tail;
+}
+
 function profileAt(z) {
   const P = HEAD_PROFILE;
   if (z <= P[0][0]) return P[0];
@@ -337,37 +343,51 @@ function capGeometry(style,variant) {
   return {near,far};
 }
 
-/** Хвост: сплюснутый клин, висит от подвеса вниз-назад. Ось Y — ВДОЛЬ хвоста,
- *  чтобы пружине оставалось только повернуть объект. */
+// Пряди собраны у затылка, после резинки расходятся и сужаются к концу.
+// Вершины идут по дуге вдоль направления покоя. Продольные пряди
+// читают ту же круговую текстуру, что и основная часть причёски.
 function tailGeometry(t) {
-  const w = t.w * 0.5;
-  const d = t.thick * 0.5;
-  const L = t.len;
-  const v = [
-    -w, 0, -d, w, 0, -d, w, 0, d, -w, 0, d,                     // основание
-    -w * 0.8, -L * 0.55, -d * 0.9, w * 0.8, -L * 0.55, -d * 0.9,
-    w * 0.8, -L * 0.55, d * 0.9, -w * 0.8, -L * 0.55, d * 0.9,  // середина
-    -w * 0.35, -L, -d * 0.5, w * 0.35, -L, -d * 0.5,
-    w * 0.35, -L, d * 0.5, -w * 0.35, -L, d * 0.5,              // кончик
-  ];
-  const idx = [];
-  for (let r = 0; r < 2; r += 1) {
-    const a = r * 4;
-    const b = a + 4;
-    for (let k = 0; k < 4; k += 1) {
-      const k1 = (k + 1) % 4;
-      idx.push(a + k, b + k, b + k1, a + k, b + k1, a + k1);
+  const sides=25, v=[], idx=[], tones=[], uv=[];
+  // Доля длины, полнота пучка, свет. Верхние ряды уходят внутрь волос.
+  const rings=[[-.067,.34,.62],[-.03,.64,.88],[0,.74,.89],[.036,.63,.65],
+    [.042,.595,.21],[.052,.61,.28],[.078,.60,.29],[.084,.55,.23],
+    [.103,.69,.76],[.145,.92,.9],[.23,1,.93],[.35,.974,.98],
+    [.47,.916,1],[.57,.864,.94],[.70,.738,1.05],[.81,.592,1.04],
+    [.898,.455,1.08],[.975,.227,.85],[1,.043,.66]];
+  const axis=1/Math.hypot(1,.34);
+  for(let k=0;k<rings.length;k++) {
+    const [s,fat,shade]=rings[k];
+    const tied=s<.095;
+    for(let i=0;i<sides;i++) {
+      const a=i*Math.PI*2/sides;
+      const lock=.64*Math.sin(a*8+2*s)+.37*Math.cos(a*5-4*s);
+      const loose=tied ? 0 : ease(.08,.3,s);
+      const u=s+lock*ease(.72,1,s)*.048;
+      const swing=a-.31*s+.058*Math.sin(s*6+a*2);
+      const bulk=fat*(1+.135*lock*loose);
+      const d=.5*t.thick*Math.cos(swing)*bulk;
+      const bow=Math.sin(Math.max(0,s)*Math.PI);
+      const x=.5*t.w*Math.sin(swing)*bulk+.004*bow*Math.cos(s*5);
+      const y=-t.len*axis*u-.34*axis*d+.006*bow;
+      const z=-t.len*axis*.34*u+axis*d-.017*bow+.016*ease(.043,-.066,s);
+      v.push(x,y,z);
+      const light=shade*(1+loose*lock*.27);
+      tones.push(light,light,light*.97);
+      const r=.444-.37*s;
+      uv.push(.5+r*Math.sin(a),.5+r*Math.cos(a));
+      if(k) {
+        const j=(k-1)*sides+i, n=(k-1)*sides+(i+1)%sides;
+        idx.push(j,n,n+sides,j,n+sides,j+sides);
+      }
     }
   }
-  idx.push(8, 10, 9, 8, 11, 10);          // торец кончика
-  idx.push(0, 1, 2, 0, 2, 3);             // торец основания
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(v.length).fill(1),3));
-  const uv=[];
-  for(let i=0;i<v.length;i+=3) uv.push(.5+v[i]*3.5, .65-v[i+1]/L*.34);
+  const end=(rings.length-1)*sides;
+  for(let k=1;k<sides-1;k++) idx.push(0,k+1,k,end,end+k,end+k+1);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  geo.setIndex(orientOutward(v, idx));
+  geo.setIndex(orientOutward(v,idx));
   geo.computeVertexNormals();
   return geo;
 }
@@ -508,6 +528,7 @@ export class HairRig {
     if (!this.ready) {
       this.tip.set(restTipX, restTipY, restTipZ);
       this.vel.set(0, 0, 0);
+      t.quaternion.identity();
       this.ready = true;
       return;
     }
@@ -515,6 +536,7 @@ export class HairRig {
     if (this.tip.distanceToSquared(anchor) > HAIR.teleport * HAIR.teleport) {
       this.tip.set(restTipX, restTipY, restTipZ);
       this.vel.set(0, 0, 0);
+      t.quaternion.identity();
       return;
     }
 
@@ -546,13 +568,18 @@ export class HairRig {
     if (ang > HAIR.maxTilt) {
       _dir.lerp(restW, 1 - HAIR.maxTilt / ang).normalize();
     }
-    this.tip.set(anchor.x + _dir.x * len,
-                 anchor.y + _dir.y * len,
-                 anchor.z + _dir.z * len);
-
-    // Поворот подвеса: из направления покоя в текущее, в ЛОКАЛЬНЫХ осях кости
-    _qInv.copy(_qBone).invert();
-    _dir.applyQuaternion(_qInv).normalize();
+    // При торможении и развороте волосы упираются в шею. В осях головы
+    // передняя граница зависит от отклонения пучка мимо плеча.
+    _dir.applyQuaternion(_qInv.copy(_qBone).invert()).normalize();
+    const limit=-.035+.29*ease(.20,.68,Math.abs(_dir.x));
+    if (_dir.z>limit) {
+      const stretch=Math.sqrt((1-limit*limit)/Math.max(.00001,1-_dir.z*_dir.z));
+      _dir.set(_dir.x*stretch,_dir.y*stretch,limit).normalize();
+      this.vel.applyQuaternion(_qInv);
+      this.vel.z=Math.min(0,this.vel.z);
+      this.vel.applyQuaternion(_qBone);
+    }
     t.quaternion.setFromUnitVectors(this.rest, _dir);
+    this.tip.copy(_dir.applyQuaternion(_qBone)).multiplyScalar(len).add(anchor);
   }
 }
