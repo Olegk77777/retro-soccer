@@ -39,9 +39,11 @@ const BANK = {
 };
 
 const buffers = {};        // имя → AudioBuffer
+let lift = null;            // подъём из начала murmur_high, отделённый от непрерывной петли
 let mix = null;            // узлы микшера, пока звук не разрешён — null
 let started = false;       // петли фона уже запущены
 let loading = false;
+let earlyLoaded = false;
 let intensity = 0;         // 0..1, куда ведёт игра
 let ultras = null;         // состояние волны фанатского сектора
 let muted = false;
@@ -57,11 +59,10 @@ const fired = {};          // сколько раз сыграно каждое 
 function readers(buf) {
   const mono = CONFIG.audio.tv.mono;
   const n = buf.numberOfChannels;
+  const chans = Array.from({length:n}, (_,ch) => buf.getChannelData(ch));
   if (!mono || n === 1) {
-    return { count: n, at: (ch, i) => buf.getChannelData(ch)[i] };
+    return { count: n, at: (ch, i) => chans[ch][i] };
   }
-  const chans = [];
-  for (let ch = 0; ch < n; ch++) chans.push(buf.getChannelData(ch));
   return {
     count: 1,
     at: (_ch, i) => { let s = 0; for (const c of chans) s += c[i]; return s / n; },
@@ -90,8 +91,8 @@ function prepareLoop(ctx, buf) {
     // Хвост, оставшийся за краем петли, вливаем в её начало по косинусу:
     // равная мощность, иначе на стыке проседает громкость
     for (let i = 0; i < cross; i++) {
-      const k = 0.5 - 0.5 * Math.cos((i / cross) * Math.PI);
-      dst[i] = dst[i] * k + src.at(ch, cut + len - cross + i) * (1 - k);
+      const angle = (i / cross) * Math.PI * .5;
+      dst[i] = dst[i] * Math.sin(angle) + src.at(ch, cut + len - cross + i) * Math.cos(angle);
     }
   }
   return out;
@@ -122,6 +123,18 @@ async function fetchClip(name) {
     // decodeAudioData работает и на спящем контексте — ждать жеста не надо
     const buf = await ctx.decodeAudioData(raw);
     buffers[name] = spec.loop ? prepareLoop(ctx, buf) : prepareOneShot(ctx, buf);
+    if (name==='murmur_high') {
+      // В секундах 4,6–9,0 уровень дорожки сам растёт почти на 10 дБ.
+      // Сохраняем всплеск отдельно, а в фоновом слое выравниваем его.
+      const data=buffers[name].getChannelData(0);
+      const start=Math.floor(4*ctx.sampleRate), end=Math.floor(8*ctx.sampleRate);
+      lift=ctx.createBuffer(1,end-start,ctx.sampleRate);
+      lift.getChannelData(0).set(data.subarray(start,end));
+      for (let i=start; i<Math.min(data.length,12*ctx.sampleRate); i++) {
+        const t=i/ctx.sampleRate;
+        data[i]*=1-.57*Math.min(1,(t-4)/.94,(12-t)/6.3);
+      }
+    }
   } catch (e) {
     // Один потерянный клип не должен утаскивать за собой весь зал:
     // без него просто не будет своего события, остальное играет
@@ -138,14 +151,14 @@ export function loadCrowd() {
   const early = Object.keys(BANK).filter((n) => BANK[n].early);
   const rest = Object.keys(BANK).filter((n) => !BANK[n].early);
   Promise.all(early.map(fetchClip))
-    .then(() => { ensureMix(); startBeds(); })
+    .then(() => { earlyLoaded=true; ensureMix(); startBeds(); })
     .then(() => Promise.all(rest.map(fetchClip)))
     .catch((e) => console.warn('[crowd] банк не собрался:', e));
   // Файлы могут доехать раньше первого касания — тогда петли заводит жест
   onAudioUnlock(() => { ensureMix(); startBeds(); });
 }
 
-// Есть ли чем играть зал. false — значит sfx.js крутит синтез как раньше.
+// Есть ли чем играть зал. В отсутствие основной записи включается резерв.
 export function crowdReady() {
   return !!buffers.base;
 }
@@ -212,148 +225,246 @@ function playLoop(name, dest, offset = 0) {
   return src;
 }
 
-// Фоновые петли: заводятся один раз и крутятся до конца матча.
-// Взвинченный слой стартует со СВОЕЙ точки буфера — иначе оба слоя дышат
-// в такт и на кроссфейде слышно, что это одна и та же запись
+// Розовый шум (спад ~3 дБ/октаву) — ближе к голосу толпы, чем белый
+export function makeNoiseBuffer(c, seconds = 4) {
+  const len = Math.floor(c.sampleRate * seconds);
+  const fade = Math.floor(c.sampleRate * 0.05);
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const d = buf.getChannelData(0);
+  let b0 = 0, b1 = 0, b2 = 0;
+  for (let i = 0; i < len+fade; i++) {
+    const w = Math.random() * 2 - 1;
+    b0 = 0.99765 * b0 + w * 0.0990460;
+    b1 = 0.96300 * b1 + w * 0.2965164;
+    b2 = 0.57000 * b2 + w * 1.0526913;
+    const v = (b0 + b1 + b2 + w * 0.1848) * 0.22;
+    if (i<len) d[i]=v;
+    else {
+      const j=i-len, a=j/fade*Math.PI*.5;
+      d[j]=d[j]*Math.sin(a)+v*Math.cos(a);
+    }
+  }
+  return buf;
+}
+
+// Слабый резерв на время загрузки. Он проходит через ту же ручку громкости,
+// что и записи. Когда основной фон приходит, гасим и останавливаем источник.
 function startBeds() {
-  if (started || !mix || !buffers.base) return;
-  playLoop('base', mix.base);
-  // Взвинченный слой входит со СВОЕЙ точки буфера: обе записи сделаны одной
-  // моделью и дышат похоже, а стартовав вместе, они дышали бы В ТАКТ — на
-  // кроссфейде было бы слышно, что это одна и та же дорожка
-  if (buffers.murmur_high) {
-    playLoop('murmur_high', mix.hot, buffers.murmur_high.duration * 0.37);
-  }
-  started = true;
-  applyIntensity(CONFIG.audio.crowd.settle);  // въезжаем в гул, а не включаем рубильником
-}
-
-function applyIntensity(tau) {
-  if (!mix) return;
-  const A = CONFIG.audio.crowd;
-  const k = Math.max(0, Math.min(1, intensity));
-  const t = mix.ctx.currentTime;
-  // Ровный слой немного уступает место взвинченному, но не уходит совсем:
-  // зал не превращается в другой зал, он заводится
-  mix.base.gain.setTargetAtTime(A.base * (1 - A.baseDuck * k), t, tau);
-  mix.hot.gain.setTargetAtTime(A.hot * Math.pow(k, A.hotCurve), t, tau);
-  // Верх полосы открывается вместе с напряжением: дальний ровный гул глухой,
-  // а крик ближе и ярче. Тот же приём, что был у синтеза
-  mix.lp.frequency.setTargetAtTime(
-    CONFIG.audio.tv.lp * (1 + A.brighten * k), t, tau * 1.4);
-}
-
-// ===== Публичное управление =====
-
-// Напряжение эпизода 0..1: атака у ворот — зал гудит громче и злее.
-export function setCrowdIntensity(x) {
-  intensity = Math.max(0, Math.min(1, x));
-  if (!mix) { ensureMix(); startBeds(); }
-  applyIntensity(CONFIG.audio.crowd.settle);
-}
-
-// Разовое событие поверх фона. gain — доля от штатной громкости события.
-function fire(name, gain = 1, rate = 1) {
-  fired[name] = (fired[name] || 0) + 1;   // приёмка: что зал успел сыграть за матч
-  if (!mix || !buffers[name]) return false;
-  const src = mix.ctx.createBufferSource();
-  src.buffer = buffers[name];
-  src.playbackRate.value = rate;
-  const g = mix.ctx.createGain();
-  g.gain.value = gain;
-  src.connect(g);
-  g.connect(mix.event);
-  src.start();
-  src.onended = () => { try { g.disconnect(); } catch (e) { /* уже отцеплен */ } };
-  return true;
-}
-
-// Гол: рёв поверх фона, и сам фон на минуту остаётся взвинченным.
-export function crowdGoal() {
-  const A = CONFIG.audio.events;
-  ensureMix();
-  startBeds();
-  if (!fire('goal_roar', A.goal)) return false;
-  // Записи мало: она кончится, а стадион после гола гудит ещё долго.
-  // Держим взвинченный слой поднятым и отпускаем его медленно
-  if (mix) {
-    const t = mix.ctx.currentTime;
-    mix.hot.gain.cancelScheduledValues(t);
-    mix.hot.gain.setValueAtTime(mix.hot.gain.value, t);
-    mix.hot.gain.linearRampToValueAtTime(CONFIG.audio.crowd.hot * A.goalHot, t + 0.4);
-    mix.hot.gain.setTargetAtTime(CONFIG.audio.crowd.hot * 0.35, t + A.goalHold, A.goalTail);
-  }
-  if (ultras) ultras.wait = A.goalUltrasPause;   // дудки не лезут в рёв
-  return true;
-}
-
-// Опасный момент: сейв, штанга, промах в считанных сантиметрах.
-export function crowdGasp(strength = 1) {
-  ensureMix();
-  return fire('near_miss', CONFIG.audio.events.gasp * strength);
-}
-
-// Аплодисменты: выход команд, хорошая комбинация, конец матча.
-export function crowdApplause(strength = 1) {
-  ensureMix();
-  return fire('applause', CONFIG.audio.events.applause * strength);
-}
-
-// Свист и улюлюканье: грубый подкат, снос сзади.
-export function crowdJeer(strength = 1) {
-  ensureMix();
-  return fire('whistles', CONFIG.audio.events.jeer * strength);
-}
-
-// ===== Фанатский сектор =====
-
-// Дудки и барабан приходят ВОЛНАМИ, а не гудят ровным слоем. Вираж не
-// поёт непрерывно все девяносто минут: он заводится, тянет минуту-другую
-// и замолкает. Ровный слой на всём матче читается «зациклили дорожку»,
-// и это первое, что слышно в дешёвой игре.
-export function updateCrowd(dt) {
-  ticks++;
-  if (!mix || !started) return;
-  const A = CONFIG.audio.ultras;
-  if (!ultras) ultras = { on: false, wait: A.firstGap, left: 0 };
-
-  if (ultras.on) {
-    ultras.left -= dt;
-    if (ultras.left <= 0) {
-      const t = mix.ctx.currentTime;
-      mix.ultras.gain.setTargetAtTime(0, t, A.fadeOut);
-      if (ultras.src) {
-        const src = ultras.src;
-        // stop с запасом: обрываем уже после того, как гейн доехал до нуля
-        try { src.stop(t + A.fadeOut * 5); } catch (e) { /* уже остановлен */ }
-        ultras.src = null;
-      }
-      ultras.on = false;
-      ultras.wait = A.minGap + Math.random() * (A.maxGap - A.minGap);
+  if (!mix || started) return;
+  const c=mix.ctx, now=c.currentTime;
+  if (!earlyLoaded || !buffers.base) {
+    if (!mix.reserve) {
+      const src=c.createBufferSource(), lp=c.createBiquadFilter();
+      src.buffer=makeNoiseBuffer(c);
+      src.loop=true;
+      lp.type='lowpass';
+      lp.frequency.value=925;
+      const level=c.createGain();
+      level.gain.value=0;
+      level.gain.setTargetAtTime(.13,now,.42);
+      src.connect(lp);
+      lp.connect(level);
+      level.connect(mix.bus);
+      src.start();
+      mix.reserve={src,lp,level};
     }
     return;
   }
+  if (mix.reserve) {
+    mix.reserve.level.gain.setTargetAtTime(0,now,.23);
+    mix.reserve.src.stop(now+1.4);
+    mix.reserve=null;
+  }
+  playLoop('base',mix.base,Math.random()*buffers.base.duration);
+  if (buffers.murmur_high) {
+    const hot=playLoop('murmur_high',mix.hot,buffers.murmur_high.duration*range(.33,.85));
+    // Сдвиг скорости разводит циклы двух тридцатисекундных дорожек.
+    hot.playbackRate.value=.988;
+  }
+  started=true;
+  applyIntensity(true);
+}
 
-  ultras.wait -= dt;
-  if (ultras.wait > 0) return;
-  // В острый момент вираж не запевает — там зал орёт, а не поёт
-  if (intensity > A.calmBelow) { ultras.wait = A.retry; return; }
+const E=CONFIG.audio.events, A=CONFIG.audio.crowd;
+let lastHeat=-1, lastLift=-Infinity, lastGasp=-Infinity, lastClap=-Infinity;
+let goalAt=-Infinity, paused=false;
+const active=new Map();
+const range=(a,b)=>a+Math.random()*(b-a);
 
-  const pick = Math.random() < A.drumShare ? 'drums_chant' : 'horns';
-  if (!buffers[pick]) { ultras.wait = A.retry; return; }
-  const src = playLoop(pick, mix.ultras);
-  if (!src) { ultras.wait = A.retry; return; }
-  const t = mix.ctx.currentTime;
-  mix.ultras.gain.setValueAtTime(0.0001, t);
-  mix.ultras.gain.setTargetAtTime(A.gain * (0.7 + Math.random() * 0.5), t, A.fadeIn);
-  ultras.src = src;
-  ultras.on = true;
-  ultras.left = A.minLen + Math.random() * (A.maxLen - A.minLen);
+function applyIntensity(force=false) {
+  if (!mix) return;
+  const t=mix.ctx.currentTime;
+  const since=t-goalAt;
+  // Пропуск повтора и переход к центру не обрывают послевкусие гола.
+  const afterglow=Math.exp(-Math.max(0,since-E.goalHold)/E.goalTail);
+  const k=Math.max(intensity,afterglow*E.goalHot);
+  if (!force && Math.abs(k-lastHeat)<.012) return;
+  const tau=k>lastHeat ? A.rise : A.settle;
+  if (started) {
+    mix.base.gain.setTargetAtTime(A.base*(1-A.baseDuck*Math.min(1,k)),t,tau);
+    mix.hot.gain.setTargetAtTime(A.hot*Math.pow(k,A.hotCurve),t,tau);
+    mix.lp.frequency.setTargetAtTime(CONFIG.audio.tv.lp*(1+A.brighten*Math.min(1,k)),t,tau);
+    if (ultras?.on) mix.ultras.gain.setTargetAtTime(ultras.level*(1-.8*k),t,Math.max(tau,.48));
+  }
+  if (mix.reserve) {
+    mix.reserve.level.gain.setTargetAtTime(.13+.20*k,t,tau);
+    mix.reserve.lp.frequency.setTargetAtTime(925+1100*k,t,tau);
+  }
+  // В записи возбуждённого сектора есть настоящий подъём около 4,6 с.
+  // Подводим его к острому эпизоду. Отбой и гол могут прервать этот слой.
+  if (!paused && k>=A.liftAt && lastHeat<A.liftAt && since>E.goalTail &&
+      t-lastLift>A.liftCd && t-lastGasp>2) {
+    if (fire('lift',A.lift,{offset:range(.07,.42),attack:.46,hold:.75,fade:1.65})) lastLift=t;
+  }
+  lastHeat=k;
+}
+
+export function setCrowdIntensity(x) {
+  intensity=Math.max(0,Math.min(1,x));
+}
+
+function hush(name,fade=.13) {
+  const clip=active.get(name);
+  if (!clip) return;
+  const t=mix.ctx.currentTime, gain=clip.level.gain;
+  active.delete(name);
+  // При добивании отложенные хлопки за сейв ещё не начались.
+  if (t<=clip.start) {
+    clip.src.stop(t);
+    return;
+  }
+  if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(t);
+  else {
+    const current=gain.value;
+    gain.cancelScheduledValues(t);
+    gain.setValueAtTime(current,t);
+  }
+  gain.linearRampToValueAtTime(0,t+fade);
+  clip.src.stop(t+fade+.02);
+}
+
+// Фрагменты одних и тех же записей звучат по-разному. Время атаки и спада
+// задаём в секундах звукового контекста, без таймеров страницы.
+function fire(name,gain,{delay=0,offset=0,attack=.08,hold=2,fade=2,rate=range(.965,1.035)}={}) {
+  const buf=name==='lift' ? lift : buffers[name];
+  if (!mix || !buf || !audioLive() || muted) return false;
+  const c=mix.ctx, t=c.currentTime+delay;
+  const len=Math.min(hold+fade,(buf.duration-offset)/rate);
+  if (len<=attack) return false;
+  hush(name);
+  const src=c.createBufferSource(), level=c.createGain();
+  src.buffer=buf;
+  src.playbackRate.value=rate;
+  level.gain.value=0;
+  level.gain.setValueAtTime(0,t);
+  level.gain.linearRampToValueAtTime(gain,t+attack);
+  level.gain.setValueAtTime(gain,t+Math.min(hold,len));
+  level.gain.linearRampToValueAtTime(0,t+len);
+  src.connect(level);
+  level.connect(mix.event);
+  src.start(t,offset);
+  src.stop(t+len+.01);
+  active.set(name,{src,level,start:t});
+  fired[name]=(fired[name]||0)+1;
+  src.onended=()=>{
+    level.disconnect();
+    if (active.get(name)?.src===src) active.delete(name);
+  };
+  return true;
+}
+
+function stopWave(fade,wait) {
+  const t=mix.ctx.currentTime;
+  if (ultras?.on) {
+    mix.ultras.gain.setTargetAtTime(0,t,fade);
+    ultras.src.stop(t+fade*5);
+  }
+  ultras={on:false,wait,left:0};
+}
+
+export function crowdGoal() {
+  if (!mix || !audioLive()) return false;
+  goalAt=mix.ctx.currentTime;
+  // Стойка и рикошет могут предшествовать голу в одном шаге физики.
+  for (const name of ['near_miss','whistles','applause','lift']) hush(name);
+  stopWave(.09,E.goalUltrasPause);
+  intensity=.27;
+  applyIntensity(true);
+  // У исходника почти полсекунды тихого входа. Оставляем паузу под сетку.
+  return fire('goal_roar',E.goal,{offset:.29,attack:.16,hold:5.7,fade:9.4});
+}
+
+export function crowdGasp(strength=1,reason='miss') {
+  if (!mix || !audioLive()) return false;
+  const t=mix.ctx.currentTime;
+  if (t-goalAt<4 || t-lastGasp<E.gaspCd) return false;
+  const save=reason==='save', post=reason==='post';
+  hush('lift',.27);
+  const ok=fire('near_miss',E.gasp*strength,{
+    delay:post ? .135 : .19, offset:save ? range(1.85,2.18) : post ? .16 : range(.74,1.24),
+    attack:post ? .14 : .24, hold:save ? .68 : post ? 1.64 : 1.15, fade:2.45,
+    rate:post?range(.94,1):range(.98,1.055),
+  });
+  if (ok) {
+    lastGasp=t;
+    if (save) crowdApplause(.65,'save');
+  }
+  return ok;
+}
+
+export function crowdApplause(strength=1,reason='intro') {
+  if (!mix || !audioLive()) return false;
+  const t=mix.ctx.currentTime;
+  if (reason==='end') {
+    stopWave(.26,E.goalUltrasPause);
+    hush('whistles');
+    hush('lift');
+  }
+  const brief=reason==='catch' || reason==='save';
+  if (brief && (t-lastClap<E.clapCd || t-goalAt<5)) return false;
+  const ok=fire('applause',E.applause*strength,brief
+    ? {delay:reason==='save'?1.05:.26,offset:range(2.4,4.4),attack:.49,hold:1.1,fade:2.3}
+    : {delay:reason==='end' ? .4 : 0,attack:.32,hold:3.1,fade:5.6});
+  if (ok) lastClap=t;
+  return ok;
+}
+
+export function crowdJeer(strength=1) {
+  return fire('whistles',E.jeer*strength,{offset:.69,delay:.15,attack:.47,hold:1.32,fade:3.15});
+}
+
+export function updateCrowd(dt,onBreak=false) {
+  ticks++;
+  if (!mix || !audioLive()) return;
+  if (onBreak!==paused) {
+    paused=onBreak;
+    mix.bus.gain.setTargetAtTime(paused?A.breakGain:1,mix.ctx.currentTime,.17);
+  }
+  applyIntensity();
+  if (!started || paused || muted) return;
+  const U=CONFIG.audio.ultras;
+  if (!ultras) ultras={on:false,wait:U.firstGap,left:0};
+  if (ultras.on) {
+    ultras.left-=dt;
+    if (ultras.left<=0) stopWave(U.fadeOut,range(U.minGap,U.maxGap));
+    return;
+  }
+  ultras.wait-=dt;
+  if (ultras.wait>0) return;
+  if (intensity>U.calmBelow) { ultras.wait=U.retry; return; }
+  const pick=Math.random()<U.drumShare?'drums_chant':'horns';
+  const src=playLoop(pick,mix.ultras,Math.random()*(buffers[pick]?.duration||0));
+  if (!src) { ultras.wait=U.retry; return; }
+  const t=mix.ctx.currentTime;
+  const level=U.gain*range(.78,1.12)*(pick==='horns'?1.52:1);
+  mix.ultras.gain.setValueAtTime(0,t);
+  mix.ultras.gain.setTargetAtTime(level*(1-.8*intensity),t,U.fadeIn);
+  ultras={src,level,on:true,left:range(U.minLen,U.maxLen),wait:0};
 }
 
 // ===== Громкость =====
 
-// Ползунок в меню. 0 — зал молчит совсем (и петли не крутятся зря).
+// Ползунок в меню. 0 — зал молчит совсем. Фон идёт непрерывно.
 export function setCrowdVolume(v) {
   CONFIG.audio.master = Math.max(0, Math.min(1, v));
   muted = CONFIG.audio.master <= 0.001;
@@ -393,7 +504,7 @@ export function crowdDebug() {
     ready: crowdReady(),
     loaded: Object.keys(buffers),
     intensity,
-    ticks,
+    ticks, paused, reserve: !!mix.reserve, active:[...active.keys()],
     fired: { ...fired },                                    // 0 — значит главный цикл не зовёт updateCrowd
     wave: ultras ? { on: ultras.on, wait: +ultras.wait.toFixed(1), left: +ultras.left.toFixed(1) } : null,
     base: +mix.base.gain.value.toFixed(3),

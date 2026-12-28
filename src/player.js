@@ -19,7 +19,7 @@ import { kitTextureWithNumber, copyShortsPanel, paintBoot } from './kitnum.js';
 import { bakeClothMask, makeClothMaterial, updateCloth } from './cloth.js';
 import { addRim } from './rimlight.js';
 import { predictLanding, pursuitBall, loftPower, passPower, meetGround } from './ai/steering.js';
-import { crowdJeer, ballKick } from './sfx.js';
+import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 
 // Один .glb на всех: грузится единожды, каждый игрок получает клон со скелетом.
 // Исходные материалы НЕ трогаем — каждый клон собирает свои (цвет команды).
@@ -29,7 +29,7 @@ import { crowdJeer, ballKick } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=stride81')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=sound98a')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -1551,7 +1551,7 @@ export class Player {
   // мяч уже отправлен; false — если игрок промахнулся (мяч не тронут).
   // Корпус при трюке НЕ доворачивается: он и так стоит правильно — спиной к
   // цели, — а прежний доворот на 180° и был тем самым «выворачиванием».
-  playTrick(trick, ball, dir, power, lift, curl = 0) {
+  playTrick(trick, ball, dir, power, lift, curl = 0, sound='pass') {
     const P = CONFIG.player;
     this.lastKick = { foot: trick.foot, contact: trick.kind };
     this.playTrickClip(trick.clip);
@@ -1572,6 +1572,7 @@ export class Player {
       power * trick.powerK,
       lift * (trick.liftK != null ? trick.liftK : 1),
       curl,
+      sound,
     );
   }
 
@@ -2734,10 +2735,11 @@ export class Player {
     // вперёд, а корпус потом доворачивался — до 180° за считаные кадры. Замер
     // по двум матчам: 42 % касаний AI шли под углом больше 100° к взгляду.
     const trick = this.trickTouch(ndir.x, ndir.z, ball);
+    const contactSound=anim==='instep'||anim==='side' ? 'kick' : 'pass';
     if (trick) {
-      return this.playTrick(trick, ball, ndir, power, lift, curl);
+      return this.playTrick(trick, ball, ndir, power, lift, curl, contactSound);
     }
-    if (!this.sendBall(ball, ndir, power, lift, curl)) return false;
+    if (!this.sendBall(ball, ndir, power, lift, curl, contactSound)) return false;
     this.lastKick = { foot, contact: 'inside' };
     this.faceStrike(Math.atan2(ndir.x, ndir.z)); // корпус ДОЕЗЖАЕТ в удар, не щёлкает
     this.kickCooldown = CONFIG.player.kickCooldown;
@@ -3535,7 +3537,7 @@ export class Player {
         if (ptrick) {
           if (!this.playTrick(ptrick, ball, pdir, ppow, plift)) return;
         } else {
-          if (!this.sendBall(ball, pdir, ppow, plift)) return;
+          if (!this.sendBall(ball, pdir, ppow, plift,0,'pass')) return;
           this.lastKick = {foot:this.kickFoot(ball),contact:'inside'};
           this.kickCooldown = P.kickCooldown;
           // СЕМЕЙСТВО КЛИПОВ ПО ВИДУ ПАСА. Раньше человек на любой передаче
@@ -3972,7 +3974,7 @@ export class Player {
     const nz = dz / dist;
     const dir = new THREE.Vector3(nx * ca - nz * sa, 0, nx * sa + nz * ca);
 
-    this.sendBall(ball, dir, power, lift, spin);
+    this.sendBall(ball, dir, power, lift, spin,'pass');
     this.lastKick = { foot, contact: 'inside' };
     this.faceStrike(Math.atan2(dir.x, dir.z));
     this.kickCooldown = CONFIG.player.kickCooldown;
@@ -4047,7 +4049,7 @@ export class Player {
         : null;
       if (assist) {
         if (!this.sendBall(ball, assist.dir, assist.power,
-          assist.lift != null ? assist.lift : P.through.lift)) return;
+          assist.lift != null ? assist.lift : P.through.lift,0,'pass')) return;
         if (assist.pass) this.team.commitPass(assist.pass,this);
         this.faceStrike(Math.atan2(assist.dir.x, assist.dir.z));
         this.kickCooldown = P.kickCooldown;
@@ -4056,7 +4058,7 @@ export class Player {
       }
       const fw = this.applyFootwork(curl, ball);
       const power = P.through.powerMin + (P.through.powerMax - P.through.powerMin) * (charge / 0.45);
-      this.sendBall(ball, dir, power * fw.powerF, P.through.lift, curl * 0.5 * fw.curlF);
+      this.sendBall(ball, dir, power * fw.powerF, P.through.lift, curl * 0.5 * fw.curlF,'pass');
     } else {
       // Тип дуги по скорости жеста (экранов/сек): медленный — свеча,
       // средний — настильный, резкий — низовой прострел
@@ -4419,7 +4421,7 @@ export class Player {
     ball.seq=(ball.seq||0)+1;
     ball.strikeAge=0;
     ball.vel.copy(launch);
-    ballKick(launch.length() / CONFIG.audio.field.kickRef); // мимо ball.strike
+    ballKick(launch.length() / CONFIG.audio.field.kickRef, styleName==='header'?'head':'kick');
     ball.spin = curl; // щечка подкручена внутрь ноги, подъём/носок — чистые
     ball.afterTouch = B.afterTouchTime; // докрутка направлением доступна и тут
     // Клип по типу удара. У головы и удара с лёта клип задан в стиле ЖЁСТКО
@@ -5044,7 +5046,8 @@ export class Player {
       this.recordShot();
       ball.spin = r.spin;
     }
-    ballKick(ball.vel.length() / CONFIG.audio.field.kickRef); // замыкание — тоже удар
+    const sound=as.styleName==='header' ? 'head' : as.passKind || as.pass ? 'pass' : 'kick';
+    ballKick(ball.vel.length() / CONFIG.audio.field.kickRef,sound);
     ball.afterTouch = CONFIG.ball.afterTouchTime;
     // Проводка идёт своим резким темпом: замах мог тянуться под медленный мяч,
     // но НОГА ПОСЛЕ УДАРА всегда допрямляется быстро — иначе конец клипа
@@ -5692,7 +5695,7 @@ export class Player {
       const nz = (matchRandom.next() * 2 - 1) * F.noise;
       const d = { x: sf.dir.x + nz * -sf.dir.z, z: sf.dir.z + nz * sf.dir.x };
       const dl = Math.hypot(d.x, d.z) || 1;
-      this.sendBall(ball, { x: d.x / dl, z: d.z / dl }, power, F.lift);
+      this.sendBall(ball, { x: d.x / dl, z: d.z / dl }, power, F.lift,0,'kick');
       ball.afterTouch = 0;
       this.tackleHit = true;
       this.lastStrikeStyle = 'slide';
@@ -5805,6 +5808,7 @@ export class Player {
     owner.kickCooldown=Math.max(owner.kickCooldown,C.takeTime);
     owner.controlling=owner.hasBall=false;
     owner.ownEpisodeT=0;
+    ballTouch(Math.hypot(x*2.6-ball.vel.x,z*2.6-ball.vel.z),false);
     ball.vel.set(x*2.6,0,z*2.6);
     return true;
   }
@@ -5944,8 +5948,6 @@ export class Player {
     const bp = ball.mesh.position;
     const c = contact || this.bodyContactPoint(bp);
     const part = T.parts[c.part] || T.parts.chest;
-    // Приём — тоже касание, но вдвое тише удара той же скорости мяча
-    ballKick(ball.vel.length() * 0.5 / CONFIG.audio.field.kickRef);
 
     // Мяч встаёт на точку касания (сдвиг ограничен — телепорта не видно)
     const dx = c.x - bp.x;
@@ -6080,6 +6082,7 @@ export class Player {
     const drop = T.dropSpeed * part.drop *
       Math.max(0.2, Math.min(1, (c.y - T.bodyLowY) / (T.dropRefY - T.bodyLowY)));
     if (this.team?.match.contact?.(this)===false) return;
+    ballTouch(Math.hypot(vx-ball.vel.x,drop+ball.vel.y,vz-ball.vel.z),true,c.part);
     ball.vel.set(vx, -drop, vz);
     ball.spin = 0;
     ball.afterTouch = 0;

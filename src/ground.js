@@ -122,6 +122,7 @@ export function playTouch(p, ball, dx, dz, close) {
     vz += ball.vel.z * spill;
     p.trapCushion = Math.max(p.trapCushion || 0, C.trapTime);
   }
+  ball.onTouch?.(Math.hypot(vx-ball.vel.x,vz-ball.vel.z),cushioning);
   ball.vel.x = vx;
   ball.vel.z = vz;
   ball.spin = 0;
@@ -159,6 +160,7 @@ export function setForTurn(p, ball, gx, gz) {
     1 / span,
     (C.nudge + Math.hypot(p.vel.x, p.vel.z)) / Math.max(0.01, Math.hypot(dx, dz))
   );
+  ball.onTouch?.(Math.hypot(dx*k-ball.vel.x,dz*k-ball.vel.z),true);
   ball.vel.x = dx * k;
   ball.vel.z = dz * k;
   ball.spin = 0;
