@@ -146,7 +146,7 @@ export class Replay {
     this.playTime = 0;
     this.sounds = new FieldTrack(this.cap);
     // Для неподвижной сетки достаточно пустого кадра. У движущейся
-    // сохраняем только отклонения по нормали, по одному числу на узел.
+    // сохраняем смещения узлов по трём осям, включая движение вдоль швов.
     this.nets = (ball.goals?.panels || []).map(panel => ({ panel, frames: new Array(this.cap) }));
     this.jointStride = players.length * POSE;
     this.joints = new Int16Array(this.cap * this.jointStride);
@@ -206,8 +206,8 @@ export class Replay {
     for (const {panel, frames} of this.nets) {
       if (panel.asleep) frames[this.head] = null;
       else {
-        const sample = frames[this.head] ??= new Float32Array(panel.count);
-        sample.set(panel.offset);
+        const sample = frames[this.head] ??= new Float32Array(panel.motion.length);
+        sample.set(panel.motion);
       }
     }
     this._capture(this, this.head, possessionIdx);
@@ -603,7 +603,7 @@ export class Replay {
   stop() {
     for (const p of this.players) p.cloth?.resume();
     for (const {panel, frames} of this.nets) {
-      if (this.playing) panel.showNet(panel.asleep ? null : panel.offset);
+      if (this.playing) panel.showNet(panel.asleep ? null : panel.motion);
       frames.fill(null);
     }
     this.playing = false;

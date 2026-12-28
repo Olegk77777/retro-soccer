@@ -303,8 +303,9 @@ export class Ball {
       } else this.vel.y = 0;
     }
 
-    // Полная остановка на малой скорости
-    if (p.y <= B.radius + 0.001 && this.vel.lengthSq() < B.stopSpeed * B.stopSpeed) {
+    // В нижней части сетки мяч на миг замирает перед отдачей.
+    // Пока нити нагружены, порог остановки на траве съедал каждый её шаг.
+    if (!this.netContact && p.y <= B.radius + 0.001 && this.vel.lengthSq() < B.stopSpeed * B.stopSpeed) {
       this.vel.set(0, 0, 0);
     }
 
