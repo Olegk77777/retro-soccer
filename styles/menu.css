@@ -12,16 +12,16 @@
 #pause-card { text-align:center; padding-bottom:.75em; }
 #pause-card header, .settings-head {
   display:flex; align-items:center; padding:.28em .85em .36em;
-  background:var(--tv-head); font-size:1.35em; letter-spacing:.05em; color:var(--tv-gold);
+  background:var(--tv-head); font-size:1.35em; letter-spacing:.012em; color:var(--tv-gold);
 }
 #pause-card header strong, .settings-head h2 { transform:skewX(var(--tv-skew)); }
 #pause-clock {
-  margin-left:auto; font-variant-numeric:tabular-nums; color:var(--tv-white);
+  margin-left:auto; font-weight:700; font-variant-numeric:tabular-nums; color:var(--tv-white);
   transform:skewX(var(--tv-skew)); letter-spacing:.02em;
 }
 #pause-summary {
   display:flex; gap:.4em; align-items:center; padding:.25em .95em .3em;
-  font:italic 700 1.3em/1.36 var(--tv-font); border-bottom:.13em dotted #ffffffb0;
+  font:italic 700 1.28em/1.36 var(--tv-font); border-bottom:.13em dotted #ffffffb0;
 }
 #ps-home,#ps-away { flex:1; }
 #ps-score { font-size:1.35em; color:var(--tv-gold); letter-spacing:.055em; }
@@ -42,7 +42,7 @@
   display:grid; place-items:center; color:var(--tv-gold);
   font-weight:700; background-color:#07174796;
 }
-#touch-guide b { font-size:.81em; letter-spacing:.075em; }
+#touch-guide b { font-size:.84em; letter-spacing:.028em; }
 #pause-card b:empty { visibility:hidden; }
 #pause-card .side {
   font:italic 600 .78em/1.6 var(--tv-font);
@@ -54,9 +54,9 @@
 }
 #pause-card button, #settings button {
   background:var(--tv-head); color:var(--tv-white); border:0; border-radius:0;
-  cursor:pointer; font:italic 600 .82em/1.25 var(--tv-font);
+  cursor:pointer; font:italic 700 .82em/1.25 var(--tv-font);
   padding:.43em .76em; min-height:clamp(39px,5.2cqh,58px);
-  text-shadow:var(--tv-shade); letter-spacing:.05em;
+  text-shadow:var(--tv-shade); letter-spacing:.024em;
 }
 .pause-nav { display:flex; padding:0 .82em; gap:3px; }
 #pause-card .pause-nav button { padding-inline:.32em; flex:1 1 auto; }
@@ -132,13 +132,13 @@
 }
 #settings output {
   text-align:right; line-height:1.12; color:var(--tv-gold);
-  font-size:.95em; font-variant-numeric:tabular-nums;
+  font-size:.95em; font-weight:700; font-variant-numeric:tabular-nums;
 }
 #set-assist-val::after,#set-pass-assist-val::after { content:'%'; }
 #settings select {
   color:var(--tv-white); background:var(--tv-ink); border:1px solid #98b7facc;
   border-radius:0; cursor:pointer; text-align:left; padding:.26em .38em;
-  width:100%; min-width:0; font:500 .92em/1.35 var(--tv-font);
+  width:100%; min-width:0; font:700 .92em/1.35 var(--tv-font);
   text-transform:uppercase; letter-spacing:.042em; min-height:2.12em;
 }
 #settings select:disabled { opacity:.63; cursor:default; }
@@ -179,7 +179,11 @@
   #pause-buttons,.touch-guide #touch-guide { grid-template-columns:1fr 3.44em 1fr; }
   #pause-card .side { font-size:.76em; }
   #settings .sect { padding-inline:.74em; }
-  #settings .adjust { gap:.45em; grid-template-columns:34% 1fr 24%; }
+  /* Длинный выбранный темп помещается над ползунком даже на телефоне. */
+  #settings .adjust { gap:.23em .45em; grid-template-columns:1fr 1fr; }
+  #settings .adjust input[type=range] { grid-row:2; grid-column:1/-1; height:1.85em; }
+  #settings .adjust:not(.choice) { padding-top:.42em; }
+  #settings .adjust.choice { grid-template-columns:34% 1fr; }
   #settings .stadium-options { grid-template-columns:1fr; }
   #settings .stadium-options label { grid-template-columns:5.4em 1fr; }
   #settings .settings-head { gap:.22em; padding-left:.5em; }

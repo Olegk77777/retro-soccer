@@ -51,14 +51,17 @@ function loadImage(path) {
   return p;
 }
 
-// Шрифт эфира тот же, что у телеграфики (Oswald, узкий гротеск с кириллицей).
-// Ждать его ОБЯЗАТЕЛЬНО: без загруженного шрифта canvas посчитает ширину по
-// запасному, и номер уедет из центра спины.
+// Узкий Oswald остался на ткани. После смены шрифта эфира он больше
+// не встречается в разметке. fonts.ready сам не начнёт его загрузку.
+// До измерения номера и фамилии явно запрашиваем цифры и кириллицу.
 let fontsReady = null;
 function whenFonts() {
   if (!fontsReady) {
-    fontsReady = (document.fonts && document.fonts.ready)
-      ? document.fonts.ready.catch(() => null)
+    fontsReady = document.fonts?.load
+      ? Promise.all([
+          document.fonts.load('700 64px Oswald', '10'),
+          document.fonts.load('500 32px Oswald', 'АБВ'),
+        ]).catch(() => null)
       : Promise.resolve();
   }
   return fontsReady;
@@ -171,8 +174,7 @@ function draw(canvas, img, look) {
   g.textBaseline = 'middle';
 
   const numH = (KITNUM.numTop - KITNUM.numBottom) * s;
-  // Начертание ровно то, что грузит index.html (400/500/700). Попроси 600 —
-  // браузер подменит его синтетическим полужирным, и цифра поплывёт.
+  // Толщина должна соответствовать начертанию из whenFonts.
   g.font = `700 ${Math.round(numH)}px Oswald, "Arial Narrow", sans-serif`;
   const nx = cx(KITNUM.centerX);
   const ny = cy((KITNUM.numTop + KITNUM.numBottom) / 2);

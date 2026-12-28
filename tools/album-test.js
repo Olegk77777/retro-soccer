@@ -23,6 +23,11 @@ export async function checkAlbum({ match, renderer } = window.DBG) {
     p.faceMesh.skeleton.bones.map(b => [...b.position.toArray(), ...b.quaternion.toArray()])));
   const time = match.clock;
   await photos('#cover-pair', 2);
+  await document.fonts.ready;
+  const face = (selector, name) => getComputedStyle(pick(selector)).fontFamily.includes(name)
+    && [...document.fonts].some(f => f.family.includes(name) && f.status === 'loaded');
+  ok(face('#sg-teams','Match 98 Air') && face('#cover-pair .sticker-label b','Match 98 Print'),
+    'Для эфира и наклеек загрузились обе гарнитуры');
   const before = pose();
   const shaders = renderer.info.programs.length;
   const teamNames = match.teams.map(t => t.data.name);
@@ -57,6 +62,8 @@ export async function checkAlbum({ match, renderer } = window.DBG) {
         if (!data[3]) throw Error('В центре портрета пусто');
         images.add(data.join(','));
       }
+      ok(all('#album-grid .sticker-label b').every(b => b.scrollWidth <= b.clientWidth + 1),
+        'Фамилии уместились в жёлтую полосу ' + side);
       all('#album-grid button')[0].click();
       ok(pick('#album-detail b').textContent === roster[0].name &&
         pick('#album-detail .role').textContent === 'Вратарь', 'Выбор голкипера ' + side);
@@ -99,6 +106,13 @@ export async function checkTitles({ match: m, CONFIG } = window.DBG) {
   ok(visible('scoreboard') && read('sb-time') === '03:03' && !visible('matchcard'), 'Переход к часам матча');
   ok(visible('nameplate') && read('np-name') === player.name && read('np-num') === String(player.number),
     'Плашка игрока с мячом');
+  // Все цифры занимают одно знакоместо. Переход 11:11 → 00:00 не сдвигает флаги.
+  const context = document.createElement('canvas').getContext('2d');
+  const font = getComputedStyle(el('sb-time'));
+  context.font = font.fontWeight + ' 100px ' + font.fontFamily;
+  const digits = [...'0123456789'].map(d => context.measureText(d).width);
+  ok(font.fontFamily.includes('Match 98 Air') && Math.max(...digits) - Math.min(...digits) < .01,
+    'У секундомера постоянная ширина цифр');
   m.touchLog.push({ p:player });
   m.ball.mesh.position.x = team.side * 53;
   m.onGoal();

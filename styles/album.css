@@ -25,10 +25,10 @@
 .match-bill { transform:skewX(var(--tv-skew)); }
 #sg-teams {
   color:var(--tv-head); font-size:2.08em; font-weight:700; line-height:1.22;
-  letter-spacing:.005em; white-space:nowrap;
+  letter-spacing:-.012em; white-space:nowrap;
 }
 #sg-venue {
-  font-size:.9em; letter-spacing:.078em; font-weight:500;
+  font-size:.9em; letter-spacing:.035em; font-weight:700;
   margin:.45em 0 0; padding-top:.32em;
   border-top:.18em dotted currentColor; white-space:nowrap;
 }
@@ -37,7 +37,7 @@
 #light-modes, #level-modes { margin:.26em 0; }
 #sound-gate :is(#light-modes,#level-modes) button,
 #sound-gate .sg-row button, #sound-gate #cover-links button, #match-book .book-nav button {
-  min-height:clamp(36px,6cqh,64px); font-weight:700; letter-spacing:.045em;
+  min-height:clamp(36px,6cqh,64px); font-weight:700; letter-spacing:.02em;
   display:flex; align-items:center; justify-content:center; gap:.48em;
   color:var(--tv-white); background:var(--tv-head); text-shadow:var(--tv-shade); flex:1;
 }
@@ -46,7 +46,7 @@
   border:1px solid #172e6957; text-shadow:none;
 }
 #level-modes .short-level { display:none; }
-#sound-gate #level-modes button { font-size:max(10px,.83em); letter-spacing:.025em; }
+#sound-gate #level-modes button { font-size:max(10px,.82em); letter-spacing:.004em; }
 #sound-gate :is(#light-modes,#level-modes) [aria-pressed=true] {
   color:var(--tv-white); background:var(--tv-head); text-shadow:var(--tv-shade);
   box-shadow:inset 0 -.2em #3058ad;
@@ -73,7 +73,7 @@
 }
 #sound-gate .sg-row #sg-yes {
   flex:2.06; color:var(--tv-ink); background:#ffd321; text-shadow:none;
-  font-size:1.12em; box-shadow:0 .2em 0 #cb4a1f; letter-spacing:.018em;
+  font-size:1.14em; box-shadow:0 .2em 0 #cb4a1f; letter-spacing:.008em;
 }
 #sg-yes i {
   width:0; height:0; border-block:.38em solid transparent;
@@ -96,7 +96,7 @@
   transform:translateX(-50%) skewX(var(--tv-skew)); font-size:min(1.52cqw,2.52cqh);
 }
 #sound-gate #cover-links button, #match-book .book-nav button {
-  box-shadow:0 .18em 0 #050c34; letter-spacing:.05em;
+  box-shadow:0 .18em 0 #050c34; letter-spacing:.025em;
 }
 #sound-gate #cover-links button::before {
   content:''; height:.33em; width:.33em; background:var(--tv-gold);
@@ -149,7 +149,7 @@
   align-items:center; justify-content:center; color:#142449;
 }
 .sticker-label b {
-  background:#ffdc44; font:700 8.5cqw/1 var(--tv-font); letter-spacing:.014em;
+  background:#ffdc44; font:700 9.1cqw/1 var(--print-font); letter-spacing:-.012em;
   display:grid; align-items:center; flex:1; min-width:0; height:92%;
   border:1px solid #171f3b; white-space:nowrap;
 }
@@ -157,7 +157,7 @@
 .sticker-flag .flag { width:20cqw; box-shadow:0 0 0 .8cqw #ffffeb, 0 0 0 1.3cqw #172247; }
 .country {
   position:absolute; bottom:3.5%; left:5%; right:5%; height:4.9%;
-  font:700 4.45cqw/1 var(--tv-font); letter-spacing:.24em;
+  font:700 4.28cqw/1 var(--print-font); letter-spacing:.19em;
   display:flex; align-items:center; gap:3.5%;
 }
 .country::before,.country::after { content:''; flex:1; height:55%; background:var(--ink); }
@@ -192,17 +192,17 @@
 @container (max-width: 730px) and (min-aspect-ratio: 1/1) {
   .cover { font-size:clamp(11px,1.9cqw,14px); }
   #sg-teams { font-size:3.5cqw; }
-  #sg-venue { font-size:min(2cqw,11px); letter-spacing:.04em; }
+  #sg-venue { font-size:clamp(9.5px,1.75cqw,11px); letter-spacing:.012em; white-space:normal; text-wrap:balance; }
   #cover-links { font-size:clamp(10px,1.92cqw,14px); width:44%; }
   #sound-gate #cover-links button { letter-spacing:.018em; }
   #sound-gate #cover-links button::before { display:none; }
   #sound-gate #level-modes button {
-    flex:1 0 auto; letter-spacing:0; font-size:clamp(10px,2.18cqw,12px);
+    flex:1 0 auto; letter-spacing:0; font-size:clamp(10px,1.88cqw,12px);
   }
-  #sound-gate .sg-row #sg-yes { line-height:1.1; font-size:1em; }
-  #sound-gate .sg-row #sg-no { white-space:nowrap; }
+  #sound-gate .sg-row #sg-yes { line-height:1.12; font-size:clamp(10px,1.83cqw,14px); text-wrap:balance; }
+  #sound-gate .sg-row #sg-no { font-size:max(10px,.88em); white-space:nowrap; }
 }
-@container (max-width: 548px) and (min-aspect-ratio: 1/1) {
+@container (max-width: 580px) and (min-aspect-ratio: 1/1) {
   #level-modes .short-level { display:inline; }
   #level-modes .long-level, #sg-yes i { display:none; }
   #sound-gate .sg-row #sg-no { font-size:10px; }
@@ -253,7 +253,7 @@
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6%;
   position:absolute; top:46%; left:50%; transform:translate(-50%, -50%);
   width:min(82%,117cqh); font-size:min(3.58cqh,3.46cqw);
-  color:var(--tv-white); font-weight:500;
+  color:var(--tv-white); font-weight:700;
 }
 #roster section {
   background:var(--tv-slab); padding:.16em .64em .45em; box-shadow:.08em .12em .08em #07143d66;
@@ -261,18 +261,18 @@
 #roster h2 {
   display:flex; gap:.52em; align-items:center; margin:0 0 .13em;
   border-bottom:.094em dotted #fffee9e6; padding:.15em .34em .32em;
-  font:700 1.4em/1.18 var(--tv-font); letter-spacing:.018em; text-shadow:var(--tv-shade);
+  font:700 1.48em/1.12 var(--tv-font); letter-spacing:-.012em; text-shadow:var(--tv-shade);
 }
 #match-book #roster button {
   display:grid; grid-template-columns:21% auto; align-items:center;
   width:100%; line-height:1.67; text-align:left;
-  text-shadow:var(--tv-shade); letter-spacing:.03em;
+  text-shadow:var(--tv-shade); letter-spacing:.008em;
 }
-#roster button .tv-caption { justify-self:start; }
+#roster button .tv-caption { justify-self:start; font-size:1.16em; line-height:1.08; }
 #roster button:nth-child(odd) { background-color:#0a1d6d35; }
 #roster .roster-num {
-  font-weight:600; font-size:.89em; color:var(--tv-gold);
-  font-variant-numeric:tabular-nums; text-align:right; padding-right:.94em;
+  font-weight:700; font-size:1em; color:var(--tv-gold);
+  font-variant-numeric:tabular-nums; text-align:right; padding-right:.81em;
 }
 #match-book #roster button:is(:focus-visible,:active),
 #match-book #roster button:is(:focus-visible,:active) .roster-num {
@@ -309,7 +309,7 @@
 }
 .album-page header {
   grid-column:1/-1; justify-content:space-between;
-  font:700 min(4.1cqh,4.1cqw)/1.18 var(--tv-font); letter-spacing:.06em;
+  font:700 min(4.1cqh,4.1cqw)/1.18 var(--tv-font); letter-spacing:.02em;
   color:var(--tv-ink);
 }
 #album-team { gap:.45em; transform:skewX(var(--tv-skew)); }
@@ -331,11 +331,10 @@
 }
 #album-grid::after {
   content:''; align-self:stretch;
-  background:url(../textures/tv/football98.svg) center / 106% auto no-repeat;
+  background:url(../textures/tv/football98.svg?v=air86) center / 106% auto no-repeat;
   transform:rotate(-8deg);
 }
 #album-grid .sticker { box-shadow:1px 2px 0 #13204450; }
-#album-grid .sticker-label b { font-size:8.8cqw; }
 #album-grid .sticker::before { border-color:#202a4966; }
 #album-grid button { transition:transform .15s; }
 #album-grid button:is(:focus-visible,[aria-pressed=true]) {
@@ -363,8 +362,8 @@
 }
 .album-data {
   display:flex; transform:skewX(var(--tv-skew)); justify-content:space-between;
-  padding:.46em .85em; margin-top:2.8cqh; color:var(--tv-white);
-  background:var(--tv-head); font:500 min(2.85cqw,2.85cqh)/1.18 var(--tv-font);
+  padding:.46em .64em; margin-top:2.8cqh; gap:.45em; white-space:nowrap; color:var(--tv-white);
+  background:var(--tv-head); font:700 min(2.36cqw,2.72cqh)/1.18 var(--tv-font);
 }
 .album-data .selected-name { display:none; }
 .album-data .height { color:var(--tv-gold); }
@@ -389,7 +388,7 @@
   .album-data .role { padding-inline:.5em; }
   #album-grid { order:2; gap:1.35cqh 3%; }
   #roster { width:94%; font-size:min(3.45cqh,4.49cqw); top:47%; }
-  #roster h2 { font-size:1.22em; }
+  #roster h2 { font-size:1.28em; }
   #match-book #roster button { line-height:min(5.78cqh,2.04em); }
   #roster .roster-num { padding-right:.64em; }
   #match-book .book-nav { font-size:min(3.7cqw,2.42cqh); width:90%; }
@@ -429,7 +428,7 @@
 }
 #air-loading::before {
   content:''; display:block; width:100%; aspect-ratio:3/1; margin:0 auto .35em;
-  background:url(../textures/tv/football98.svg) center/contain no-repeat;
+  background:url(../textures/tv/football98.svg?v=air86) center/contain no-repeat;
 }
 /* Майка вместо пустого портрета. Цвет, в том числе у вратаря, и номер
    берутся из состава. Первый готовый кадр заменяет её без таймера. */

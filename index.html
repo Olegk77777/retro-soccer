@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Футбол 98</title>
   <link rel="icon" href="./textures/tv/leather.svg" type="image/svg+xml">
-  <link rel="preload" href="./textures/type/oswald-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="./textures/type/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./textures/type/match98-air-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./textures/type/match98-print-bold.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     :root {
-      --tv-font: "Oswald", "PT Sans Narrow", "Arial Narrow", Arial, sans-serif;
+      --tv-font: "Match 98 Air", "Arial Narrow", Arial, sans-serif;
+      --print-font: "Match 98 Print", Arial, sans-serif;
       --tv-navy: #131a3c;
       --tv-navy-deep: #080c22;
       --tv-gold: #f2c73d;
@@ -287,12 +288,12 @@
       border: 2px solid rgba(246,248,255,.74); background: rgba(6,14,34,.43);
       color: #fff; text-shadow: 0 1px 3px #050819;
       display: flex; align-items: center; justify-content: center; flex-direction: column;
-      font: 600 calc(.214 * var(--key))/1.08 var(--tv-font); letter-spacing: .032em;
+      font: 700 calc(.205 * var(--key))/1.08 var(--tv-font); letter-spacing: .012em;
       touch-action: none; -webkit-appearance: none; appearance: none;
       pointer-events: auto;
     }
     .tbtn i {
-      font: 500 .61em/1.1 var(--tv-font); margin-top: .28em;
+      font: 700 .64em/1.1 var(--tv-font); margin-top: .28em;
       letter-spacing: .04em; color: #ffe997; pointer-events: none;
     }
     .tbtn i::before {
@@ -356,9 +357,9 @@
     }
 
   </style>
-  <link rel="stylesheet" href="./styles/telecast.css?v=portrait86">
-  <link rel="stylesheet" href="./styles/album.css?v=portrait86">
-  <link rel="stylesheet" href="./styles/menu.css?v=portrait86">
+  <link rel="stylesheet" href="./styles/telecast.css?v=portrait87">
+  <link rel="stylesheet" href="./styles/album.css?v=portrait87">
+  <link rel="stylesheet" href="./styles/menu.css?v=portrait87">
 </head>
 <body>
 <script>
@@ -656,7 +657,7 @@
   <section id="sound-gate" aria-label="Главное меню" aria-busy="true">
     <div id="air-loading" role="status">ПОДГОТОВКА ЭФИРА</div>
     <div class="cover">
-      <img class="cover-title" src="./textures/tv/football98.svg" alt="Футбол 98">
+      <img class="cover-title" src="./textures/tv/football98.svg?v=portrait87" alt="Футбол 98">
       <div class="match-bill">
         <div id="sg-teams"></div>
         <div id="sg-venue"></div>
@@ -754,59 +755,59 @@
        вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
   <script type="importmap">
     { "imports": {
-      "./src/telecast.js": "./src/telecast.js?v=portrait86",
-      "./src/album.js": "./src/album.js?v=portrait86",
-      "./src/stickers.js": "./src/stickers.js?v=portrait86",
-      "./src/pack.js": "./src/pack.js?v=portrait86",
-      "./src/config.js": "./src/config.js?v=portrait86",
-      "./src/face.js": "./src/face.js?v=portrait86",
-      "./src/gaze.js": "./src/gaze.js?v=portrait86",
-      "./src/hair.js": "./src/hair.js?v=portrait86",
-      "./src/cloth.js": "./src/cloth.js?v=portrait86",
-      "./src/sleeves.js": "./src/sleeves.js?v=portrait86",
-      "./src/player.js": "./src/player.js?v=portrait86",
-      "./src/balance.js": "./src/balance.js?v=portrait86",
-      "./src/strike-motion.js": "./src/strike-motion.js?v=portrait86",
-      "./src/footwork.js": "./src/footwork.js?v=portrait86",
-      "./src/ground.js": "./src/ground.js?v=portrait86",
-      "./src/match.js": "./src/match.js?v=portrait86",
-      "./src/free-kick.js": "./src/free-kick.js?v=portrait86",
-      "./src/input.js": "./src/input.js?v=portrait86",
-      "./src/divots.js": "./src/divots.js?v=portrait86",
-      "./src/replay.js": "./src/replay.js?v=portrait86",
-      "./src/field-track.js": "./src/field-track.js?v=portrait86",
-      "./src/field-sound.js": "./src/field-sound.js?v=portrait86",
-      "./src/match-sound.js": "./src/match-sound.js?v=portrait86",
-      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=portrait86",
-      "./src/sfx.js": "./src/sfx.js?v=portrait86",
-      "./src/audioctx.js": "./src/audioctx.js?v=portrait86",
-      "./src/crowd.js": "./src/crowd.js?v=portrait86",
-      "./src/turf-blades.js": "./src/turf-blades.js?v=portrait86",
-      "./src/turf.js": "./src/turf.js?v=portrait86",
-      "./src/daylight.js": "./src/daylight.js?v=portrait86",
-      "./src/terraces.js": "./src/terraces.js?v=portrait86",
-      "./src/scene.js": "./src/scene.js?v=portrait86",
-      "./src/canopy.js": "./src/canopy.js?v=portrait86",
-      "./src/sun-shadows.js": "./src/sun-shadows.js?v=portrait86",
-      "./src/stadium-light.js": "./src/stadium-light.js?v=portrait86",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=portrait86",
-      "./src/quadpool.js": "./src/quadpool.js?v=portrait86",
-      "./src/rimlight.js": "./src/rimlight.js?v=portrait86",
-      "./src/crt.js": "./src/crt.js?v=portrait86",
-      "./src/broadcast.js": "./src/broadcast.js?v=portrait86",
-      "./src/radar.js": "./src/radar.js?v=portrait86",
-      "./src/ball.js": "./src/ball.js?v=portrait86",
-      "./src/goal.js": "./src/goal.js?v=portrait86",
-      "./src/corners.js": "./src/corners.js?v=portrait86",
-      "./src/kitnum.js": "./src/kitnum.js?v=portrait86",
-      "./src/frame-blend.js": "./src/frame-blend.js?v=portrait86",
-      "./src/fabric.js": "./src/fabric.js?v=portrait86",
-      "./src/headshape.js": "./src/headshape.js?v=portrait86",
-      "./src/officials.js": "./src/officials.js?v=portrait86",
+      "./src/telecast.js": "./src/telecast.js?v=portrait87",
+      "./src/album.js": "./src/album.js?v=portrait87",
+      "./src/stickers.js": "./src/stickers.js?v=portrait87",
+      "./src/pack.js": "./src/pack.js?v=portrait87",
+      "./src/config.js": "./src/config.js?v=portrait87",
+      "./src/face.js": "./src/face.js?v=portrait87",
+      "./src/gaze.js": "./src/gaze.js?v=portrait87",
+      "./src/hair.js": "./src/hair.js?v=portrait87",
+      "./src/cloth.js": "./src/cloth.js?v=portrait87",
+      "./src/sleeves.js": "./src/sleeves.js?v=portrait87",
+      "./src/player.js": "./src/player.js?v=portrait87",
+      "./src/balance.js": "./src/balance.js?v=portrait87",
+      "./src/strike-motion.js": "./src/strike-motion.js?v=portrait87",
+      "./src/footwork.js": "./src/footwork.js?v=portrait87",
+      "./src/ground.js": "./src/ground.js?v=portrait87",
+      "./src/match.js": "./src/match.js?v=portrait87",
+      "./src/free-kick.js": "./src/free-kick.js?v=portrait87",
+      "./src/input.js": "./src/input.js?v=portrait87",
+      "./src/divots.js": "./src/divots.js?v=portrait87",
+      "./src/replay.js": "./src/replay.js?v=portrait87",
+      "./src/field-track.js": "./src/field-track.js?v=portrait87",
+      "./src/field-sound.js": "./src/field-sound.js?v=portrait87",
+      "./src/match-sound.js": "./src/match-sound.js?v=portrait87",
+      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=portrait87",
+      "./src/sfx.js": "./src/sfx.js?v=portrait87",
+      "./src/audioctx.js": "./src/audioctx.js?v=portrait87",
+      "./src/crowd.js": "./src/crowd.js?v=portrait87",
+      "./src/turf-blades.js": "./src/turf-blades.js?v=portrait87",
+      "./src/turf.js": "./src/turf.js?v=portrait87",
+      "./src/daylight.js": "./src/daylight.js?v=portrait87",
+      "./src/terraces.js": "./src/terraces.js?v=portrait87",
+      "./src/scene.js": "./src/scene.js?v=portrait87",
+      "./src/canopy.js": "./src/canopy.js?v=portrait87",
+      "./src/sun-shadows.js": "./src/sun-shadows.js?v=portrait87",
+      "./src/stadium-light.js": "./src/stadium-light.js?v=portrait87",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=portrait87",
+      "./src/quadpool.js": "./src/quadpool.js?v=portrait87",
+      "./src/rimlight.js": "./src/rimlight.js?v=portrait87",
+      "./src/crt.js": "./src/crt.js?v=portrait87",
+      "./src/broadcast.js": "./src/broadcast.js?v=portrait87",
+      "./src/radar.js": "./src/radar.js?v=portrait87",
+      "./src/ball.js": "./src/ball.js?v=portrait87",
+      "./src/goal.js": "./src/goal.js?v=portrait87",
+      "./src/corners.js": "./src/corners.js?v=portrait87",
+      "./src/kitnum.js": "./src/kitnum.js?v=portrait87",
+      "./src/frame-blend.js": "./src/frame-blend.js?v=portrait87",
+      "./src/fabric.js": "./src/fabric.js?v=portrait87",
+      "./src/headshape.js": "./src/headshape.js?v=portrait87",
+      "./src/officials.js": "./src/officials.js?v=portrait87",
       "three": "./vendor/three.module.js",
       "three/addons/": "./vendor/jsm/"
     } }
   </script>
-  <script type="module" src="./src/main.js?v=portrait86"></script>
+  <script type="module" src="./src/main.js?v=portrait87"></script>
 </body>
 </html>
