@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -22 758 264">
+  <title>Футбол ’98</title>
+  <defs>
+    <!-- Буквы вывески построены в одной сетке. У внутренностей обратный контур. -->
+    <g id="type" fill-rule="evenodd">
+      <path d="M33 0h23v10Q89 10 89 50T56 91v12H33V91Q0 91 0 50T33 10zM33 28Q22 28 22 50T33 73zM56 28v45Q67 73 67 50T56 28z"/>
+      <path d="M88 3h25l12 49L137 3h24l-27 82q-5 16-21 16H96V81h9q6 0 7-7z"/>
+      <path d="M163 3h68v20h-22v78h-24V23h-22z"/>
+      <path d="M237 3h61v20h-38v15h11q31 0 31 31t-31 32h-34zM260 56v26h8q11 0 11-13t-11-13z"/>
+      <path d="M341 1q35 0 35 35v32q0 35-35 35t-35-35V36q0-35 35-35zM341 21q-11 0-11 13v36q0 13 11 13t11-13V34q0-13-11-13z"/>
+      <path d="M393 3h64v98h-24V23h-18l-2 41q-2 37-24 37h-10V80h3q8 0 9-23z"/>
+    </g>
+    <g id="date" fill-rule="evenodd">
+      <path d="M-19 1h15l-7 32h-10z"/>
+      <path d="M13 5Q54-10 76 15q9 10 9 32v40q0 46-44 46-40 0-40-35v-6h31q0 16 11 16 12 0 12-19V72Q48 81 31 81 0 81 0 43 0 16 13 5zM42 25Q30 25 30 42q0 17 12 17 13 0 13-17T42 25z"/>
+      <path d="M137 0q41 0 41 35 0 19-15 28 18 8 18 31 0 39-44 39T93 94q0-22 18-31-15-9-15-28 0-35 41-35zM137 24q-12 0-12 15t12 15q12 0 12-15t-12-15zM137 76q-13 0-13 16t13 16q13 0 13-16t-13-16z"/>
+    </g>
+    <circle id="disc" r="63"/>
+  </defs>
+  <path d="M5 87l164-35-14 28zm17 34 105-28-16 28z" fill="#df3926"/>
+  <path d="M8 139l139-27-21 26z" fill="#224490"/>
+  <path fill="#fcca22" d="M29 235Q212 130 741 152 313 157 29 235"/>
+  <path fill="#e63226" d="M35 215Q223 132 743 159 380 155 35 215"/>
+  <path fill="#132e70" d="M19 203Q209 122 736 152 301 142 19 203"/>
+  <g transform="translate(89 110) rotate(-15)">
+    <use href="#disc" y="6" fill="#102558" stroke="#102558" stroke-width="6"/>
+    <use href="#disc" fill="#fffced" stroke="#fffced" stroke-width="10"/>
+    <use href="#disc" fill="#fffced" stroke="#0b2355" stroke-width="5"/>
+    <path d="M-63 1Q-33 65 54 30A62 62 0 0 1-63 1" fill="#abc3ce"/>
+    <g fill="#0b2355">
+      <path d="M-30-9-6-26 17-10 8 18h-29zM-21-59Q-8-67 16-61L6-50l-17 1zM-61-16Q-55-33-44-41L-41-20-56-4zM39-47Q52-38 60-21l-9 6-17-14zM-54 30l21 2 9 18-8 6Q-47 48-54 30zM30 22l23-5q-4 17-23 33l-9-4zM-5 52l23 8-32 4z"/>
+    </g>
+    <path d="M-2-53-6-24M-42-23-26-8M36-31 15-9M-34 34-20 16M7 15 33 25M-20-59-45-40M16-60 41-45M-57-6Q-59 16-52 32M-26 48-5 54 23 46M52 21Q60 1 51-15" fill="none" stroke="#0b2355" stroke-width="2.8"/>
+  </g>
+  <g transform="translate(159 54) rotate(-4) skewX(-11) scale(.86 1.1)" stroke-linejoin="round">
+    <use href="#type" y="6" stroke="#fff8de" stroke-width="15" fill="#fff8de"/>
+    <use href="#type" y="6" stroke="#bba785" stroke-width="4" fill="#bba785"/>
+    <use href="#type" stroke="#fffae7" stroke-width="3" fill="#102f7b" paint-order="stroke"/>
+    <g transform="translate(496 -14)">
+      <use href="#date" fill="#142755" y="6" stroke="#fff9e5" stroke-width="23"/>
+      <use href="#date" fill="#142755" y="5" stroke="#102961" stroke-width="13"/>
+      <use href="#date" fill="#e33924" stroke="#102961" stroke-width="12"/>
+      <use href="#date" fill="#fdd22c" stroke="#fff7e1" stroke-width="3"/>
+    </g>
+  </g>
+</svg>

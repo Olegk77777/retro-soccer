@@ -269,7 +269,7 @@ export function kitTextureWithNumber(path, look) {
   tex.colorSpace = THREE.SRGBColorSpace;
   texCache.set(key, tex);
 
-  Promise.all([loadImage(path), whenFonts()])
+  tex.userData.printed = Promise.all([loadImage(path), whenFonts()])
     .then(([img]) => {
       draw(canvas, img, look);
       tex.needsUpdate = true;

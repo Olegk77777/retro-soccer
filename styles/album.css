@@ -1,0 +1,436 @@
+/* Обложка летнего выпуска. Под вырубкой остаётся живое поле. */
+#sound-gate, #match-book {
+  position:absolute; inset:0; z-index:21;
+  font-family:var(--tv-font); color:var(--tv-ink);
+  -webkit-tap-highlight-color:transparent; overflow:hidden;
+}
+#sound-gate { background:url(../textures/tv/cover.svg) center / 100% 100% no-repeat; }
+#sound-gate.hide { display:none; }
+#sound-gate::after, #album::after {
+  content:''; position:absolute; pointer-events:none; inset:0; z-index:10;
+  background:var(--tv-print); opacity:.14; mix-blend-mode:multiply;
+}
+#sound-gate button, #match-book button {
+  position:relative; appearance:none; font:inherit; color:inherit; border:0;
+  padding:0; background:none; cursor:pointer; border-radius:0;
+}
+.cover {
+  position:absolute; width:36.8%; left:4.2%; top:51%; transform:translateY(-50%);
+  text-align:center; font-size:min(1.54cqw,2.65cqh);
+}
+.cover-title {
+  display:block; width:120%; margin:0 -10% -1.5%; height:auto;
+  transform:translateX(3%); pointer-events:none;
+}
+.match-bill { transform:skewX(var(--tv-skew)); }
+#sg-teams {
+  color:var(--tv-head); font-size:2.08em; font-weight:700; line-height:1.22;
+  letter-spacing:.005em; white-space:nowrap;
+}
+#sg-venue {
+  font-size:.9em; letter-spacing:.078em; font-weight:500;
+  margin:.45em 0 0; padding-top:.32em;
+  border-top:.18em dotted currentColor; white-space:nowrap;
+}
+.cover-controls { margin:7.5% 2% 0 0; transform:skewX(var(--tv-skew)); }
+#light-modes, #level-modes, .sg-row { display:flex; gap:3px; }
+#light-modes, #level-modes { margin:.26em 0; }
+#sound-gate :is(#light-modes,#level-modes) button,
+#sound-gate .sg-row button, #sound-gate #cover-links button, #match-book .book-nav button {
+  min-height:clamp(36px,6cqh,64px); font-weight:700; letter-spacing:.045em;
+  display:flex; align-items:center; justify-content:center; gap:.48em;
+  color:var(--tv-white); background:var(--tv-head); text-shadow:var(--tv-shade); flex:1;
+}
+#sound-gate :is(#light-modes,#level-modes) button {
+  font-size:.96em; background:#ede3c8; color:var(--tv-head);
+  border:1px solid #172e6957; text-shadow:none;
+}
+#level-modes .short-level { display:none; }
+#sound-gate #level-modes button { font-size:max(10px,.83em); letter-spacing:.025em; }
+#sound-gate :is(#light-modes,#level-modes) [aria-pressed=true] {
+  color:var(--tv-white); background:var(--tv-head); text-shadow:var(--tv-shade);
+  box-shadow:inset 0 -.2em #3058ad;
+}
+#light-modes button::before {
+  display:block; content:''; width:1em; height:1em; background:currentColor;
+  transform:skewX(11deg);
+  -webkit-mask:center / contain no-repeat var(--icon); mask:center / contain no-repeat var(--icon);
+}
+#light-modes [aria-pressed=true]::before { background:var(--tv-gold); }
+#light-modes [value=day] {
+  --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Cpath stroke='black' stroke-width='2.4' d='M12 0v4m0 16v4M0 12h4m16 0h4M3 3l3 3m12 12l3 3M3 21l3-3M18 6l3-3'/%3E%3C/svg%3E");
+}
+#light-modes [value=evening] {
+  --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 15a7 7 0 0 1 14 0zM0 17h24v2H0zM5 21h14v2H5z'/%3E%3Cpath stroke='black' stroke-width='2.2' d='M12 2v4M0 14h3m18 0h3M3 5l3 3m12 0 3-3'/%3E%3C/svg%3E");
+}
+#light-modes [value=night] {
+  --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14 1a11 11 0 1 0 9 15A10 10 0 0 1 14 1'/%3E%3C/svg%3E");
+}
+#sound-gate .sg-row { margin-top:.9em; }
+#sound-gate .sg-row button {
+  min-height:clamp(43px,7.9cqh,81px); font-size:.91em;
+  box-shadow:0 .22em 0 #04194d;
+}
+#sound-gate .sg-row #sg-yes {
+  flex:2.06; color:var(--tv-ink); background:#ffd321; text-shadow:none;
+  font-size:1.12em; box-shadow:0 .2em 0 #cb4a1f; letter-spacing:.018em;
+}
+#sg-yes i {
+  width:0; height:0; border-block:.38em solid transparent;
+  border-left:.65em solid var(--tv-red); transform:skewX(11deg);
+}
+#cover-pair {
+  position:absolute; left:73.5%; top:43.5%;
+  width:min(42cqw,67cqh); transform:translate(-50%,-50%);
+  display:flex; align-items:center; justify-content:center;
+}
+#cover-pair button {
+  flex:0 0 49.5%; transform:rotate(-5deg) translateY(-4%);
+  transition:transform .18s ease-out; z-index:2; text-align:center;
+}
+#cover-pair button+button { transform:rotate(5deg) translateY(5%); z-index:1; margin-left:2%; }
+#sound-gate #cover-pair button:focus-visible { z-index:5; }
+#cover-links, .book-nav {
+  position:absolute; display:flex; gap:3px; align-items:stretch;
+  width:min(40cqw,67cqh); top:74%; left:73%;
+  transform:translateX(-50%) skewX(var(--tv-skew)); font-size:min(1.52cqw,2.52cqh);
+}
+#sound-gate #cover-links button, #match-book .book-nav button {
+  box-shadow:0 .18em 0 #050c34; letter-spacing:.05em;
+}
+#sound-gate #cover-links button::before {
+  content:''; height:.33em; width:.33em; background:var(--tv-gold);
+}
+@media (hover:hover) {
+  #sound-gate #cover-pair button:is(:hover,:focus-visible) { z-index:4; transform:rotate(-3deg) translateY(-9%) scale(1.04); }
+  #sound-gate #cover-pair button+button:is(:hover,:focus-visible) { transform:rotate(3deg) translateY(-3%) scale(1.04); }
+  #sound-gate :is(#light-modes,#level-modes,.sg-row,#cover-links) button:hover,
+  #match-book :is(.book-nav,#album-switch) button:hover { filter:brightness(1.17); }
+}
+#sound-gate :is(#light-modes,#level-modes,.sg-row,#cover-links) button:active,
+#match-book .book-nav button:active { top:2px; }
+
+/* Наклейка — белый высечной край, тонкая чёрная линейка, фото с трибуной
+   и цветной полосой. Единица текста внутри — ширина самой наклейки. */
+.sticker {
+  container-type:inline-size; position:relative; display:block; width:100%; aspect-ratio: .756;
+  background:var(--tv-paper); border:1px solid #1b2443; overflow:hidden;
+  box-shadow:1px 2px 0 #c4baa4, 2px 4px 0 #15112396, 4px 8px 13px #11152b59;
+  color:#101a35; text-align:center;
+}
+.sticker::before {
+  position:absolute; inset:1.8% 2.4%; content:''; border:1px solid #222745;
+}
+.sticker::after {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:var(--tv-print), radial-gradient(circle,#17191f59 .6px,transparent .8px) 0 0 / 3px 3px;
+  mix-blend-mode:multiply; opacity:.25;
+}
+.photo {
+  position:absolute; display:block; overflow:hidden; inset:3.45% 4.6% 19%;
+  background:#7d94a6 url(../textures/tv/terrace.webp) var(--seat) center / cover;
+  border:1px solid #192442;
+}
+.photo::before {
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(ellipse at 48% 43%,#fffeda8a,transparent 70%);
+}
+.photo canvas { display:block; position:relative; width:100%; height:100%; transform:scaleY(-1);
+  opacity:0; transition:opacity .18s; filter:contrast(1.07) saturate(1.14); }
+.photo canvas.printed { opacity:1; }
+.shirt-no {
+  position:absolute; top:4.5%; right:6%; font:700 11cqw/1.18 var(--tv-font);
+  min-width:19%; color:var(--tv-paper); background:var(--tv-head);
+  border: .6cqw solid var(--tv-paper); transform:skewX(-9deg);
+  box-shadow:.7cqw .8cqw 0 var(--tv-red);
+}
+.sticker-label {
+  position:absolute; left:5%; right:5%; bottom:8.7%; height:12.6%; display:flex;
+  align-items:center; justify-content:center; color:#142449;
+}
+.sticker-label b {
+  background:#ffdc44; font:700 8.5cqw/1 var(--tv-font); letter-spacing:.014em;
+  display:grid; align-items:center; flex:1; min-width:0; height:92%;
+  border:1px solid #171f3b; white-space:nowrap;
+}
+.sticker-flag { width:23%; display:grid; place-content:center; transform:rotate(-5deg) skewX(-7deg); }
+.sticker-flag .flag { width:20cqw; box-shadow:0 0 0 .8cqw #ffffeb, 0 0 0 1.3cqw #172247; }
+.country {
+  position:absolute; bottom:3.5%; left:5%; right:5%; height:4.9%;
+  font:700 4.45cqw/1 var(--tv-font); letter-spacing:.24em;
+  display:flex; align-items:center; gap:3.5%;
+}
+.country::before,.country::after { content:''; flex:1; height:55%; background:var(--ink); }
+.country::after { background:linear-gradient(90deg,#173785 0 33%,#0e8751 33% 60%,#ffbd20 60% 80%,#e33129 80%); }
+
+/* Высокое стекло: афиша сверху, кнопки вокруг свободного края карточек. */
+@container (min-aspect-ratio: 19/10) {
+  .cover { top:49%; }
+  .cover-title { width:min(116%,87cqh); margin-inline:auto; transform:translateX(-2%); }
+  .cover-controls { margin-top:min(6%,4.6cqh); }
+  #cover-pair { top:43%; }
+}
+@container (min-aspect-ratio: 23/10) {
+  .cover-title { width:78cqh; transform:none; }
+  .cover-controls { margin-top:3.2cqh; }
+}
+@container (max-height: 490px) and (min-aspect-ratio: 1/1) {
+  .cover { font-size:clamp(11.5px,1.65cqw,3.2cqh); }
+  #sg-venue { font-size:.84em; }
+  #sg-teams { font-size:min(3.3cqw,6.2cqh); }
+  #sound-gate :is(#light-modes,#level-modes) button { min-height:max(27px,8.6cqh); }
+  #sound-gate .sg-row button { min-height:max(30px,10cqh); }
+  #cover-links { font-size:min(1.65cqw,3.5cqh); width:40cqw; }
+  #sound-gate #cover-links button::before { display:none; }
+  #sound-gate .sg-row { margin-top:.6em; }
+}
+@container (max-aspect-ratio: 12/10) and (min-aspect-ratio: 1/1) {
+  .cover { font-size:1.69cqw; }
+  #cover-links { font-size:1.7cqw; top:68%; width:44%; }
+  #cover-pair { top:45%; }
+}
+@container (max-width: 730px) and (min-aspect-ratio: 1/1) {
+  .cover { font-size:clamp(11px,1.9cqw,14px); }
+  #sg-teams { font-size:3.5cqw; }
+  #sg-venue { font-size:min(2cqw,11px); letter-spacing:.04em; }
+  #cover-links { font-size:clamp(10px,1.92cqw,14px); width:44%; }
+  #sound-gate #cover-links button { letter-spacing:.018em; }
+  #sound-gate #cover-links button::before { display:none; }
+  #sound-gate #level-modes button {
+    flex:1 0 auto; letter-spacing:0; font-size:clamp(10px,2.18cqw,12px);
+  }
+  #sound-gate .sg-row #sg-yes { line-height:1.1; font-size:1em; }
+  #sound-gate .sg-row #sg-no { white-space:nowrap; }
+}
+@container (max-width: 548px) and (min-aspect-ratio: 1/1) {
+  #level-modes .short-level { display:inline; }
+  #level-modes .long-level, #sg-yes i { display:none; }
+  #sound-gate .sg-row #sg-no { font-size:10px; }
+  #sound-gate #light-modes button { gap:.24em; font-size:10px; }
+  #cover-links { font-size:clamp(10px,2.28cqw,12px); }
+}
+@container (aspect-ratio < 1/1) {
+  #sound-gate { background:none; }
+  #sound-gate::before {
+    content:''; position:absolute; inset:0;
+    background:url(../textures/tv/cover-portrait.svg) center / 100% 100% no-repeat;
+  }
+  .cover { position:static; transform:none; font-size:min(3.9cqw,2.24cqh); }
+  .cover-title, .match-bill, .cover-controls {
+    position:absolute; left:50%; margin:0; width:83%;
+    transform:translateX(-50%) skewX(var(--tv-skew));
+  }
+  .cover-title { top:2.6%; width:min(84cqw,51cqh); transform:translateX(-50%); }
+  .match-bill { top:20%; }
+  #sg-venue { border:0; font-size:.95em; margin:.22em 0 0; padding:0; }
+  .cover-controls { top:64%; width:84%; }
+  #sound-gate :is(#light-modes,#level-modes) button {
+    min-height:clamp(36px,5.8cqh,76px); background:var(--tv-paper);
+  }
+  #sound-gate :is(#light-modes,#level-modes) [aria-pressed=true] {
+    background:var(--tv-head); box-shadow:inset 0 -.23em #315fc4;
+  }
+  #cover-pair { top:46.5%; left:50%; width:min(72cqw,43cqh); }
+  #cover-links { left:50%; width:84%; font-size:min(3.4cqw,2.12cqh); top:88%; }
+  #sound-gate #cover-links button { min-height:clamp(36px,5.8cqh,78px); }
+}
+@container (max-aspect-ratio: 1/2) {
+  .cover-title { top:4%; width:90%; }
+  .match-bill { top:18%; }
+  #cover-pair { width:81%; top:44%; }
+  .cover-controls { top:63%; }
+}
+@container (height < 620px) and (aspect-ratio < 1/1) {
+  #sound-gate :is(#light-modes,#level-modes) button, #sound-gate #cover-links button { min-height:5.8cqh; }
+  #sound-gate .sg-row { margin-top:1.2cqh; }
+  #sound-gate .sg-row button { min-height:7.5cqh; }
+}
+
+/* Два листа телевизионного титра. Сам фон прямой, как на видеомикшере.
+   Буквы наклонены отдельно, чтобы первый и последний номера шли по отвесу. */
+#match-book { z-index:38; background:#06183b2b; }
+#roster {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6%;
+  position:absolute; top:46%; left:50%; transform:translate(-50%, -50%);
+  width:min(82%,117cqh); font-size:min(3.58cqh,3.46cqw);
+  color:var(--tv-white); font-weight:500;
+}
+#roster section {
+  background:var(--tv-slab); padding:.16em .64em .45em; box-shadow:.08em .12em .08em #07143d66;
+}
+#roster h2 {
+  display:flex; gap:.52em; align-items:center; margin:0 0 .13em;
+  border-bottom:.094em dotted #fffee9e6; padding:.15em .34em .32em;
+  font:700 1.4em/1.18 var(--tv-font); letter-spacing:.018em; text-shadow:var(--tv-shade);
+}
+#match-book #roster button {
+  display:grid; grid-template-columns:21% auto; align-items:center;
+  width:100%; line-height:1.67; text-align:left;
+  text-shadow:var(--tv-shade); letter-spacing:.03em;
+}
+#roster button .tv-caption { justify-self:start; }
+#roster button:nth-child(odd) { background-color:#0a1d6d35; }
+#roster .roster-num {
+  font-weight:600; font-size:.89em; color:var(--tv-gold);
+  font-variant-numeric:tabular-nums; text-align:right; padding-right:.94em;
+}
+#match-book #roster button:is(:focus-visible,:active),
+#match-book #roster button:is(:focus-visible,:active) .roster-num {
+  color:var(--tv-ink); background:var(--tv-gold); text-shadow:none;
+}
+@media (hover:hover) {
+  #match-book #roster button:hover { background-color:#4162bf; }
+}
+#match-book .book-nav {
+  top:auto; bottom:3.8%; left:50%; font-size:clamp(12px,min(2.8cqh,2.8cqw),25px);
+  width:min(85cqw,max(46cqw,58cqh));
+}
+#match-book .book-nav button[aria-pressed=true] {
+  background:var(--tv-gold); color:var(--tv-ink); text-shadow:none;
+}
+#match-book .book-nav #book-back { margin-right:.65em; }
+#book-back::before {
+  content:''; width:0; border-block:.34em solid transparent; border-right:.54em solid var(--tv-gold);
+}
+#match-book .book-nav button { min-height:clamp(33px,6.6cqh,80px); }
+
+/* Печатный разворот: 11 игроков и знак выпуска. Справа — выбранный крупно. */
+#album {
+  position:absolute; inset:0; color:var(--tv-ink);
+  background:#fffae7 url(../textures/tv/page.svg) center / 100% 100% no-repeat;
+}
+.album-page {
+  position:absolute; width:min(88cqw,116cqh); top:45%; left:50%;
+  transform:translate(-50%,-50%);
+  display:grid; grid-template-columns:61% 33%; gap:1.8cqh 6%;
+}
+.album-page header, #album-team, #album-switch {
+  display:flex; align-items:center;
+}
+.album-page header {
+  grid-column:1/-1; justify-content:space-between;
+  font:700 min(4.1cqh,4.1cqw)/1.18 var(--tv-font); letter-spacing:.06em;
+  color:var(--tv-ink);
+}
+#album-team { gap:.45em; transform:skewX(var(--tv-skew)); }
+#album-team .flag { transform:skewX(11deg); }
+#album-switch { transform:skewX(var(--tv-skew)); gap:3px; }
+#match-book #album-switch button {
+  background:var(--tv-head); color:white; text-shadow:var(--tv-shade);
+  font-size:.64em; padding:.42em 1.5em; letter-spacing:.09em;
+}
+@container (max-height: 485px) {
+  #match-book #album-switch button { font-size:11px; padding:.31em 1em; }
+}
+#match-book #album-switch [aria-pressed=true] {
+  background:var(--tv-gold); color:var(--tv-ink); text-shadow:none;
+}
+#album-grid {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:1.45cqh 4%; align-items:center;
+}
+#album-grid::after {
+  content:''; align-self:stretch;
+  background:url(../textures/tv/football98.svg) center / 106% auto no-repeat;
+  transform:rotate(-8deg);
+}
+#album-grid .sticker { box-shadow:1px 2px 0 #13204450; }
+#album-grid .sticker-label b { font-size:8.8cqw; }
+#album-grid .sticker::before { border-color:#202a4966; }
+#album-grid button { transition:transform .15s; }
+#album-grid button:is(:focus-visible,[aria-pressed=true]) {
+  outline: max(2px,.4cqh) solid var(--tv-red); outline-offset:1px;
+  transform:rotate(-2deg) scale(1.04); z-index:2;
+}
+@media (hover:hover) {
+  #album-grid button:hover { transform:translateY(-3%) scale(1.06); z-index:3; }
+}
+#album-detail { align-self:center; min-width:0; }
+#album-detail .sticker { transform:rotate(3deg); }
+.album-data {
+  display:flex; transform:skewX(var(--tv-skew)); justify-content:space-between;
+  padding:.46em .85em; margin-top:2.8cqh; color:var(--tv-white);
+  background:var(--tv-head); font:500 min(2.85cqw,2.85cqh)/1.18 var(--tv-font);
+}
+.album-data .selected-name { display:none; }
+.album-data .height { color:var(--tv-gold); }
+@container (max-aspect-ratio: 6/5) {
+  #roster { width:90%; font-size:min(3.42cqh,3.84cqw); gap:3%; }
+  #roster section { padding-inline:.4em; }
+  #match-book .book-nav { width:78%; }
+}
+@container (aspect-ratio < 1/1) {
+  .album-page { width:min(88cqw,58cqh); display:flex; flex-direction:column; gap:1.5cqh; }
+  .album-page header { font-size:min(5.8cqw,3.5cqh); }
+  #album-detail { order:1; display:flex; width:96%; gap:7%; align-items:center; justify-content:center; }
+  #album-detail .sticker { width:min(33cqw,16cqh); flex:none; }
+  #album-detail .album-data {
+    display:grid; justify-content:stretch; text-align:center; gap:.26em; margin:0; min-width:47%;
+    font-size:min(4.6cqw,2.7cqh); padding:0 0 .55em;
+  }
+  .album-data .selected-name {
+    display:block; color:var(--tv-ink); background:var(--tv-gold);
+    font-size:1.12em; font-weight:700; padding:.32em .56em; margin-bottom:.15em;
+  }
+  .album-data .role { padding-inline:.5em; }
+  #album-grid { order:2; gap:1.35cqh 3%; }
+  #roster { width:94%; font-size:min(3.45cqh,4.49cqw); top:47%; }
+  #roster h2 { font-size:1.22em; }
+  #match-book #roster button { line-height:min(5.78cqh,2.04em); }
+  #roster .roster-num { padding-right:.64em; }
+  #match-book .book-nav { font-size:min(3.7cqw,2.42cqh); width:90%; }
+}
+@container (max-height: 485px) {
+  #roster { top:44%; }
+  #match-book .book-nav { bottom:2.7%; width:min(69cqw, 91cqh); }
+  #match-book .book-nav button { min-height:8.8cqh; }
+  .album-page { top:44%; }
+}
+
+/* Пока на линии только заставка, у ещё не подключённых кнопок нет зоны
+   нажатия. Телевизионная таблица исчезает сразу по готовности управления. */
+#air-loading { display:none; }
+/* Настроечная таблица видна только пока браузер подключает игру. */
+#sound-gate[aria-busy] {
+  background:
+    repeating-linear-gradient(0deg,#0a143926 0 1px,transparent 1px 3px),
+    linear-gradient(90deg,#cac9c0 0 14.286%,#d3c428 14.286% 28.571%,
+      #23baba 28.571% 42.857%,#2fa453 42.857% 57.143%,#b13092 57.143% 71.429%,
+      #c23130 71.429% 85.714%,#293d96 85.714%);
+}
+#sound-gate[aria-busy]::before {
+  content:''; position:absolute; inset:81% 0 0;
+  background:linear-gradient(90deg,#131519 0 14.286%,#35363a 14.286% 28.571%,
+    #55565a 28.571% 42.857%,#78797c 42.857% 57.143%,#a2a1a2 57.143% 71.429%,
+    #bfbfbc 71.429% 85.714%,#e5e5dc 85.714%);
+  border-block:1.3cqh solid #10131a;
+}
+#sound-gate[aria-busy] > :not(#air-loading) { display:none; }
+#sound-gate[aria-busy] #air-loading {
+  display:block; position:absolute; z-index:2; top:44%; left:50%;
+  transform:translate(-50%,-50%); width:min(84cqw,83cqh);
+  color:var(--tv-white); background:var(--tv-head); text-align:center;
+  font:italic 600 min(4.5cqw,4cqh)/1.3 var(--tv-font); letter-spacing:.1em;
+  padding:.72em 1em; border-bottom:.14em solid var(--tv-gold);
+}
+#air-loading::before {
+  content:''; display:block; width:100%; aspect-ratio:3/1; margin:0 auto .35em;
+  background:url(../textures/tv/football98.svg) center/contain no-repeat;
+}
+/* Майка вместо пустого портрета. Цвет, в том числе у вратаря, и номер
+   берутся из состава. Первый готовый кадр заменяет её без таймера. */
+.photo:not(:has(.printed))::before {
+  inset:14% 3% 9%;
+  clip-path:polygon(36% 2%,42% 6%,50% 7%,58% 6%,64% 2%,86% 12%,100% 39%,
+    82% 48%,77% 36%,78% 96%,64% 98%,36% 98%,22% 96%,23% 36%,18% 48%,0 39%,14% 12%);
+  background:
+    radial-gradient(ellipse 18% 14% at 50% 0%,#151a3c 68%,#eee8cb 71% 83%,transparent 86%),
+    linear-gradient(65deg,transparent 0 22%,#0b15282b 25%,transparent 28%),
+    linear-gradient(-65deg,transparent 0 22%,#0b15282b 25%,transparent 28%),
+    repeating-linear-gradient(90deg,#fffee30c 0 5%,#14172f09 5% 10%),var(--shirt);
+}
+.photo:not(:has(.printed))::after {
+  content:attr(data-number); position:absolute; inset:0; display:grid; place-items:center;
+  color:var(--number); font:700 30cqw/1 var(--tv-font);
+  text-shadow:.045em .04em 0 #10204442;
+}
