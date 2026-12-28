@@ -245,7 +245,7 @@ function strandTexture() {
   strands.anisotropy=2;
   // Сразу доступна процедурная основа. В неё же загружается карта
   // волокон, одна на все стрижки. Не меняем материал после компиляции.
-  strands.userData.ready=new THREE.ImageLoader().loadAsync('./textures/faces/strands.jpg?v=skin100').then(img=>{
+  strands.userData.ready=new THREE.ImageLoader().loadAsync('./textures/faces/strands.jpg?v=skin102').then(img=>{
     g.resetTransform();
     g.globalAlpha=.86;
     g.drawImage(img,0,0,768,768);

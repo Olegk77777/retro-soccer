@@ -9,11 +9,14 @@ import { FieldBalance, Support } from './balance.js';
 import { StrikeMotion, groundShot } from './strike-motion.js';
 import { FirstTouch } from './inside-foot.js';
 import { Dribble } from './dribble.js';
+import { FeintMotion, wrongFoot } from './feint-motion.js';
+import { VolleyMotion } from './volley-motion.js';
 
 const TAU = Math.PI * 2;
 const clamp = THREE.MathUtils.clamp;
 const smooth = (v) => ((v = clamp(v, 0, 1)), v * v * (3 - 2 * v));
 const xAxis = new THREE.Vector3(1, 0, 0);
+const shinFrame = new THREE.Quaternion(0, 0, 1, 0);
 const dir = new THREE.Vector3(),
   axis = new THREE.Vector3(),
   pole = new THREE.Vector3();
@@ -40,7 +43,7 @@ function align(out, direction) {
   return out.setFromRotationMatrix(basis.makeBasis(axis, direction, pole));
 }
 
-function legIK(leg, ankle, footPitch, turn, weight, flex, crouch, roll = 0, open = 0, relax = 0) {
+function legIK(leg, ankle, footPitch, turn, weight, flex, crouch, roll = 0, open = 0, relax = 0, hinge = 0) {
   const { upper, lower, foot, toe, a, b, side } = leg;
   hip.copy(upper.position).multiplyScalar(0.01).applyQuaternion(body).add(root);
   dir.subVectors(ankle, hip);
@@ -54,6 +57,15 @@ function legIK(leg, ankle, footPitch, turn, weight, flex, crouch, roll = 0, open
   // В пасе щёчкой нога раскрывается из бедра. Голеностопу остаётся
   // только часть угла между бегом и направлением паса.
   pole.set((0.11 + 0.94 * crouch + Math.abs(roll) * 0.57) * side + Math.sin(open), 0, Math.cos(open));
+  if (hinge) {
+    // При проходе стопы выше колена продольная ось игрока почти
+    // параллельна ноге. Переносим плоскость сгиба вместе с бедром.
+    target.set(0,-1,0).applyQuaternion(body);
+    q.setFromUnitVectors(target,dir);
+    const out=clamp(.08*side+.63*open,-.44,.44);
+    target.set(Math.sin(out),0,Math.cos(out)).applyQuaternion(body).applyQuaternion(q);
+    pole.lerp(target,hinge);
+  }
   axis.crossVectors(dir, pole).normalize();
   pole.crossVectors(axis, dir);
   const along = (length * length + a * a - b * b) / (2 * length);
@@ -80,8 +92,20 @@ function legIK(leg, ankle, footPitch, turn, weight, flex, crouch, roll = 0, open
     footPitch+=Math.max(0,follow-footPitch)*relax*smooth((height-.169)/.147);
   }
   leg.swingPitch=footPitch;
-  dest.setFromEuler(euler.set(footPitch, turn, roll, roll ? 'ZXY' : 'YXZ')).multiply(leg.flat);
-  foot.quaternion.slerp(q.copy(calf).invert().multiply(dest), weight);
+  dest.setFromEuler(euler.set(footPitch, turn, roll, roll ? 'ZXY' : 'YXZ'));
+  q.copy(calf).invert().multiply(dest);
+  if (hinge) {
+    // Носок продолжает линию голени. Небольшой поворот голеностопа
+    // допускает удар щёчкой, остальной разворот принимает таз.
+    dest.copy(shinFrame).multiply(q);
+    euler.setFromQuaternion(dest,'YXZ');
+    euler.x=clamp(euler.x,-.34,.83);
+    euler.y=clamp(euler.y,-.39,.39);
+    euler.z=clamp(euler.z,-.24,.24);
+    dest.setFromEuler(euler).premultiply(shinFrame);
+    q.slerp(dest,hinge);
+  }
+  foot.quaternion.slerp(q.multiply(leg.flat), weight);
   toe.quaternion.slerp(leg.toeFlat, weight);
   return length;
 }
@@ -151,10 +175,35 @@ function armPose(leg, model, swing, run, guard, keeper, height, spread, brace, e
   hand.quaternion.copy(leg.restHand);
 }
 
+// Направления плеча и предплечья задаём отдельно, в осях футболиста.
+// При сильном наклоне ладонь остаётся наверху, локоть не распрямляется в линию.
+function strikeArm(leg, model, support, strength, across, weight) {
+  if (weight<=0) return;
+  const {side,arm,fore,hand}=leg;
+  parent.identity();
+  for (let o=arm.parent;o && o!==model;o=o.parent) parent.premultiply(o.quaternion);
+  const w=strength, u=across;
+  if (support) {
+    dir.set(side*(.75-.18*u),-.56+1.36*w-1.34*u,.42-.91*u);
+    target.set(side*(.39+.24*u),-.39+1.62*w-1.82*u,.53-.35*u);
+  } else {
+    dir.set(side*(.41+.22*w-.43*u),-.89+.40*w-.14*u,-.63+1.28*u);
+    target.set(side*(.26+.18*w-1.13*u),-.63+.28*w+.85*u,.11+.57*u);
+  }
+  dir.normalize();
+  target.normalize();
+  thigh.setFromUnitVectors(axis.copy(xAxis).multiplyScalar(side),dir).multiply(leg.restArm);
+  calf.setFromUnitVectors(dir,target).multiply(thigh).multiply(leg.restFore);
+  arm.quaternion.slerp(q.copy(parent).invert().multiply(thigh),weight);
+  fore.quaternion.slerp(q.copy(thigh).invert().multiply(calf),weight);
+  hand.quaternion.slerp(q.setFromEuler(euler.set(.13*side,.17*side,.09)).multiply(leg.restHand),weight);
+}
+
 export class Footwork {
   constructor(p) {
     this.balance = !p.isKeeper && p.team ? new FieldBalance() : null;
     this.motion = this.balance ? new StrikeMotion() : null;
+    this.feint = this.balance ? new FeintMotion() : null;
     this.dribble = this.balance ? new Dribble() : null;
     this.first = this.balance ? new FirstTouch() : null;
     const bone = (n) => p.model.getObjectByName('mixamorig' + n);
@@ -217,6 +266,7 @@ export class Footwork {
   }
 
   reset() {
+    this.volley = null;
     this.balance?.reset();
     this.motion?.reset();
     this.first?.reset();
@@ -611,6 +661,24 @@ export class Footwork {
     return this.phase;
   }
 
+  startVolley(strike,side) {
+    this.volley=new VolleyMotion(strike,side);
+  }
+
+  applyVolley(p) {
+    const v=this.volley;
+    if (!v.pose(p,this,root,body)) return;
+    for (const leg of this.limbs) {
+      const support=leg.side!==v.side;
+      if (support) {
+        const toe=-v.side*.14+.55*v.turn+v.pivot;
+        legIK(leg,v.plant,.34*v.sweep*v.force,toe,v.w,.012,0,0,toe*.69,0,1);
+      } else v.kickLeg(leg,root,body);
+      leg.shoulder.quaternion.slerp(leg.restShoulder,v.w);
+      strikeArm(leg,p.model,support,.22+.78*v.force,v.across,v.w*v.arm);
+    }
+  }
+
   apply(p) {
     const kick = this.kick;
     const keeper = this.keeper;
@@ -649,7 +717,8 @@ export class Footwork {
     const elbows = balance ? balance.guard : guard;
     // В развороте с мячом нет отдельного клипа. Продолжаем тот же шаг,
     // разгружаем внутреннюю ногу и вытягиваем руки для равновесия.
-    const spin = p.feint?.kind === 'roul' ? Math.sin((Math.PI * p.feint.t) / p.feint.dur) ** 2 : 0;
+    const feint = p.feint && !kick ? this.feint : null;
+    const spin = feint && p.feint.kind==='roul' ? Math.sin(Math.PI*p.feint.t/p.feint.dur)**2 : 0;
     const moving = this.move;
     const standing = kick ? 0 : this.atCenter*(1-moving);
     // В свободной стойке вес опирается преимущественно на одну ногу.
@@ -723,23 +792,23 @@ export class Footwork {
     // Во время замаха таз разворачивается, затем плечи гасят вращение.
     // Переход к бегу идёт по той же фазе шага, которая шла до удара.
     const guided = kick?.shot || kick?.pass;
-    const loading = !kick && this.motion?.weight > 0;
+    const loading = !feint && !kick && this.motion?.weight > 0;
     const elapsed = kick ? Math.max(0, kick.t - (guided && !kick.preStep ? 0 : 1 / 60)) : 0;
     const progress = kick ? clamp(elapsed / kick.life, 0, 1) : 0;
     const power = kick ? 1 - smooth((progress - 0.3) / 0.7) : 0;
     const follow = kick
       ? Math.sin(Math.min(1, elapsed / Math.min(C.swing, kick.life * 0.64)) * Math.PI * 0.5)
       : 0;
-    const wind = loading ? this.motion.weight : this.wind * (1 - 0.45 * rush * (1 - this.prepared));
+    const wind = feint ? 0 : loading ? this.motion.weight : this.wind * (1 - 0.45 * rush * (1 - this.prepared));
     const touch =
       (1 - smooth(this.age / this.time)) *
       (this.cushion + (1 - this.cushion) * smooth(this.age / 0.043));
     const first = !kick && this.first?.ready ? this.first : null;
     const dribble = first && this.age >= first.age ? 0 : touch;
     const reaching = this.meet > dribble;
-    const brush = !first && !kick && !spin && !loading &&
+    const brush = !feint && !first && !kick && !spin && !loading &&
       (this.dribble?.active || this.dribble?.brushed || this.dribble?.load > .01) ? this.dribble : null;
-    const grip = brush || (first && !first.taken) ? 0 : (1 - power) * (1 - wind * 0.8) * Math.max(this.meet, dribble);
+    const grip = feint || brush || (first && !first.taken) ? 0 : (1 - power) * (1 - wind * 0.8) * Math.max(this.meet, dribble);
     const working = reaching ? this.meetSide : this.side;
     // Одна и та же бутса часто сразу подталкивает принятый мяч.
     // В перекрытии движений переносим цель плавно между двумя точками.
@@ -839,6 +908,9 @@ export class Footwork {
     }
     if (first) first.pose(p, this, 1 - wind, root, body);
     if (brush) brush.pose(p, this, root, body, 1 - wind);
+    if (feint) feint.body(p,this,root,body,s,c);
+    const bite = balance && !feint && !kick && !p.isToucher && p.ai?.feint && p.team.match.controlled!==p
+      ? wrongFoot(p.ai.feint,s,c,this,root) : 0;
     if (keeper?.dive) keeper.diveBody(root, body, this.spine, this.neck, this.chest);
     else if (keeper?.gather) keeper.bend(root, this.spine, this.neck, this.chest);
     this.hips.position.copy(root).applyQuaternion(this.up).multiplyScalar(100);
@@ -898,7 +970,7 @@ export class Footwork {
         turn += .11 * side * mark;
         const grounded = Math.abs(ph) <= support*.5;
         if (loading) ankle.z -= this.motion.trail * wind * this.motion.run;
-        if (kick || this.goalLift || spin || (wind > .95 && (!loading || this.motion.run < .35)) ||
+        if (kick || this.goalLift || feint || (wind > .95 && (!loading || this.motion.run < .35)) ||
             (working === side && (brush ? brush.w : grip) > .87))
           leg.support.reset();
         else turn = leg.support.place(p, ankle, s, c, turn, grounded ? 0 : u, side*mark);
@@ -954,13 +1026,12 @@ export class Footwork {
         turn += ((catchBall ? first.turn : first.supportTurn) - turn) * w;
         first.clear(p, this, leg, ankle, pitch, turn);
       }
-      if (spin) {
-        const inside = side === -p.feint.side;
-        ankle.y += ((inside ? 0.182 : 0.085) - ankle.y) * spin;
-        ankle.z += ((inside ? 0.235 : -0.09) - ankle.z) * spin;
-        ankle.x += (side * 0.148 - ankle.x) * spin;
-        pitch *= 1 - spin;
+      if (feint) {
+        feint.foot(p,leg,ankle,pitch,turn,s,c);
+        pitch=feint.pitch;
+        turn=feint.turn;
       }
+      if (bite*side>0) ankle.x+=.103*bite*air;
       if (loading) {
         const foot = side === this.windSide;
         // Долгое удержание на рывке не должно заморозить цикл бега.
@@ -1034,17 +1105,18 @@ export class Footwork {
       const opening = Math.min(1, receiving + sending);
       const open = turn * (power && side === kick.side
         ? power * (kick.pass ? C.inside.knee : C.kneeTurn)
-        : brush ? brush.open * C.kneeTurn
+        : feint ? .71*feint.hold : brush ? brush.open * C.kneeTurn
         : opening * C.inside.knee + (side === working ? grip * C.kneeTurn * (1 - opening) : 0));
       const flex = balance ? .58 + .65 * run - free*(.33+.18*run) : .34 + .66 * run;
       const fix = loading && side !== this.windSide ? wind : guided && side !== kick.side ? power : 0;
       const plantedForPass=first?.w ? (side===first.side ? first.w : first.support) : 0;
-      const held = Math.max(power,wind,this.goalLift,plantedForPass,brush?.open || 0,working===side ? grip : 0);
+      const held = Math.max(power,wind,feint?.hold || 0,this.goalLift,plantedForPass,brush?.open || 0,working===side ? grip : 0);
       const relax = air>0 && leg.support
         ? straight*moving*(.26+.64*run)*(1-held)*(brush ? .68 : 1)*(1-spin)*smooth(u/.235)*(1-smooth((u-.504)/.22))
         : 0;
+      const hinge=feint ? feint.hold : kick?.shot ? power : loading && !this.motion.passing ? wind : 0;
       const length = legIK(leg, ankle, pitch, turn, 1, C.flex * (flex + (.44 - flex) * fix),
-        keeper?.low || 0, bank, open, relax);
+        keeper?.low || 0, bank, open, relax, hinge);
       if (!guided) this.motion?.record(p, leg, hip, dir, length, leg.swingPitch, turn, s, c);
       if (toeBend > 0) {
         leg.toe.quaternion.premultiply(q.setFromAxisAngle(leg.toeAxis,-toeBend*(1-held)));
@@ -1096,6 +1168,14 @@ export class Footwork {
           stroke += ((other ? .48 - .92 * across : -.44 + 1.08 * across) * amount - stroke) * w;
           counter += w * amount * (other ? 2.55 - 1.22 * across : .64 + .35 * across);
         }
+        if (feint) {
+          const lift=Math.max(0,-side*feint.drive);
+          const lead=side===feint.side;
+          const strokeTo=side*feint.drive*.32+(lead ? .53 : -.54)*feint.swing;
+          stroke+=feint.w*(strokeTo-stroke);
+          counter+=feint.w*(.31+.38*feint.open+.68*lift);
+          extend+=feint.w*(.15+.42*lift+(lead ? .45*feint.swing : 0));
+        }
         const brace = Math.max(0, -side * counterweight);
         armPose(
           leg,
@@ -1122,6 +1202,14 @@ export class Footwork {
         }
         // Контакт ногой происходит точно в момент команды. Руки доводят
         // противовес по инерции, начиная с реального положения перед ударом.
+        if ((guided && kick.shot) || (loading && !this.motion.passing)) {
+          const force=guided ? smooth((kick.pace-.72)/.28) : smooth((this.motion.arm-.55)/.36);
+          const carry=guided ? smooth((elapsed+.024)/.30) : 0;
+          const active=guided ? power : wind;
+          const raise=guided ? .72 : .58+.17*smooth((this.motion.time-.217)/.41);
+          strikeArm(leg,p.model,side!==(guided ? kick.side : this.windSide),
+            raise,carry,active*force*.89);
+        }
         if (kick && elapsed < C.balance) {
           const carry = 1 - smooth(elapsed / C.balance);
           leg.arm.quaternion.slerp(leg.beforeArm, carry);

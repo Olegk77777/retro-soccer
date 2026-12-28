@@ -127,7 +127,8 @@ export class Input {
     // Теперь Shift, использованный модификатором, финта не даёт вовсе, а
     // задержка на длительность нажатия (60–120 мс) не ощущается.
     this.feintHeld = false;
-    this._feintQueued = false;
+    this._feintQueued = null;
+    this._fakeRelease = false;
     this._feintPrev = false;
     this._feintUsed = false;
 
@@ -155,6 +156,13 @@ export class Input {
       if (e.repeat) return;
       if (this.suspended) return;
       this.keys.add(e.code);
+      // Shift может успеть нажаться и отпуститься между шагами. Запоминаем
+      // начало, но решение о финте по-прежнему принимаем на отпускании.
+      if (this.shiftHeld && !this._feintPrev) {
+        this._feintPrev = true;
+        this._feintUsed = this.strikeCommitted;
+      }
+      if (this.shiftHeld && COMBO_KEYS.has(e.code)) this._feintUsed = true;
       // Тап может целиком поместиться между двумя кадрами.
       const action=({KeyS:this.pass,KeyW:this.through,KeyD:this.shot})[e.code];
       if (action) action.feed(0,true,this.comboHeld);
@@ -171,6 +179,7 @@ export class Input {
     window.addEventListener('keyup', (e) => {
       if (this.suspended) return;
       if (e.code === 'KeyQ' && this.keys.has(e.code) && !this._comboUsed) this._switchQueued = true;
+      if (e.code==='KeyD' && this.keys.has(e.code) && this.shiftHeld) this._fakeRelease=true;
       this.keys.delete(e.code);
     });
 
@@ -200,12 +209,15 @@ export class Input {
     }
     this.touch.clear();
     this._swipeEvent=null;
-    this._switchQueued=this._feintQueued=this._feintPrev=this._crossPressEdge=false;
+    this._feintQueued=null;
+    this._switchQueued=this._fakeRelease=this._feintPrev=this._crossPressEdge=false;
     this._cross.prevHeld=false;
     this._padSwitchPrev=this._padSwitchHeld=false;
     this.cancelCross();
     this.feintHeld=this.sprint=false;
   }
+
+  get hasSwipe() { return !!this._swipeEvent; }
 
   consumeSwipe() {
     const v = this._swipeEvent;
@@ -253,6 +265,10 @@ export class Input {
 
   // Модификатор комбо: Q (клавиатура) или LB/L1 (геймпад) удерживается.
   // С мячом Q+ПАС / LB+ПАС = СТЕНОЧКА: отдал — и рванул вперёд
+  get shiftHeld() {
+    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+  }
+
   get comboHeld() {
     return this.keys.has('KeyQ') || this._padSwitchHeld;
   }
@@ -264,11 +280,11 @@ export class Input {
     return v;
   }
 
-  // Заказ финта: одноразовое событие (фронт Shift / LT)
+  // Направление зафиксировано на отпускании, событие расходуется один раз.
   consumeFeint() {
-    const v = this._feintQueued;
-    this._feintQueued = false;
-    return v;
+    const request = this.touch.feint || this._feintQueued;
+    this.touch.feint = this._feintQueued = null;
+    return request;
   }
 
   update(dt) {
@@ -287,6 +303,7 @@ export class Input {
     z += this._padMove.z + this.touch.stick.y;
     const len = Math.hypot(x, z);
     if (len > 1) { x /= len; z /= len; }
+    const prevX=this.move.x, prevZ=this.move.z;
     this.move.x = x;
     this.move.z = z;
 
@@ -308,8 +325,7 @@ export class Input {
     // заберут: заказ финта, как и заказ удара, не имеет права сгореть в том же
     // кадре — иначе на 120-герцовом планшете он терялся бы чаще, чем на 60 Гц.
     // Забирает его Player.update один раз (consumeFeint).
-    const feintNow = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ||
-      this._pad.feint;
+    const feintNow = this.shiftHeld || this._pad.feint;
     if (feintNow && !this._feintPrev) this._feintUsed = false;
     // Боевая кнопка, нажатая при зажатом Shift, — это КОМБО (ложный удар),
     // и финта на отпускании быть не должно
@@ -317,9 +333,14 @@ export class Input {
         this._cross.state === 'charging')) {
       this._feintUsed = true;
     }
-    if (!feintNow && this._feintPrev && !this._feintUsed) this._feintQueued = true;
+    if (!feintNow && this._feintPrev && !this._feintUsed) {
+      // Стик и курок или стрелки и Shift могут вернуться одновременно.
+      const aim = len>.01 ? {x,z} : {x:prevX,z:prevZ};
+      this._feintQueued = {aim, fake:false};
+    }
     this._feintPrev = feintNow;
-    this.feintHeld = feintNow || action === 'feint';
+    this.feintHeld = feintNow || action === 'feint' || (this._fakeRelease && this.shot.consumePeek()!==null);
+    this._fakeRelease = false;
 
     this._rememberAim(x, z);
   }

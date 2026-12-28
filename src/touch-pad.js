@@ -74,7 +74,7 @@ export class TouchPad {
     if (charged(this.action)) this.input[this.action].cancel();
     this.finishHand();
     this.duel = null;
-    this.fake = false;
+    this.feint = null;
   }
 
   finishHand() {
@@ -222,7 +222,10 @@ export class TouchPad {
 
   // Только шаг игры двигает таймеры. У паузы и у фоновой вкладки нет заряда.
   update(dt) {
-    if (this.hand) this.hand.t += dt;
+    if (this.hand) {
+      this.hand.t += dt;
+      this.hand.lifted = null;
+    }
     if (this.action === 'cross') {
       const {x,y} = this.stick, d = Math.hypot(x,y);
       if (d > .3) this.hand.aim = {x:x/d, z:y/d};
@@ -235,7 +238,12 @@ export class TouchPad {
   }
 
   up(e, cancelled) {
-    if (e.pointerId === this.stick.id) return this.endStick();
+    if (e.pointerId === this.stick.id) {
+      // Если оба пальца подняты между двумя шагами, порядок pointerup
+      // не должен менять направление финта. Держим его до ближайшего шага.
+      if (!cancelled && this.hand) this.hand.lifted = {x:this.stick.x, z:this.stick.y};
+      return this.endStick();
+    }
     const h = this.hand;
     if (!h || h.id !== e.pointerId) return;
     if (cancelled) return this.cancelHand();
@@ -248,13 +256,14 @@ export class TouchPad {
         i._crossEvent = {charge:Math.max(.15, this.crossPower), taps:1, aim:h.aim};
         break;
       case 'feint':
-        if (h.t < C.hold) i._feintQueued = true;
+      case 'fake':
+        if (this.action === 'fake' || h.t < C.hold) {
+          const aim = this.stick.id === null && h.lifted ? h.lifted : {x:this.stick.x, z:this.stick.y};
+          this.feint = {aim, fake:this.action === 'fake'};
+        }
         break;
       case 'mark':
         this.duel = h.t < C.hold ? 'poke' : 'shoulder';
-        break;
-      case 'fake':
-        this.fake = true;
         break;
       case 'draw':
         i._swipeEvent = stroke(h.points, h.button ? 'shot' : 'cross', screenRect().height);
