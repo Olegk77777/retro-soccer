@@ -116,8 +116,7 @@ function profileAt(z) {
   return P[P.length - 1];
 }
 
-// Геометрия кэшируется по стилю: 22 игрока делят четыре буфера вместо
-// сорока четырёх своих. Материал — по цвету волос.
+// Геометрия общая у одинаковых стрижек. Материал кэшируем по цвету волос.
 const geoCache = new Map();
 const matCache = new Map();
 
@@ -181,10 +180,10 @@ export function hairline(style,variant,angle) {
   // Приводим угол к одной стороне пробора, включая отдельные пряди.
   angle=Math.atan2(Math.sin(angle),Math.cos(angle));
   const a=Math.abs(angle), tight=style==='thin', cut=style==='short';
-  const height=cut ? [.010,-.006,.008,-.002,.002,-.004,.013,-.007][variant] :
-    style==='afro' ? (variant%2 ? .002:-.003) : style==='long' ? .008 : .002;
-  const corner=(tight ? .015 : cut ? .006+.003*Math.sin(variant) : .005)
-    * Math.exp(-((a-.68)**2)/.054);
+  const height=cut ? [.012,-.002,.008,.002,.004,-.005,.014,.006][variant] :
+    style==='afro' ? (variant%2 ? .008:.004) : style==='long' ? .012 : .009;
+  const corner=(tight ? .007 : cut ? .003+.002*Math.sin(variant) : .004)
+    * Math.exp(-((a-.67-.043*Math.sin(variant+2*angle))**2)/.054);
   const part=cut && [1,3,5].includes(variant);
   // Небольшое скругление перед виском. У основания волос
   // ограничиваем ширину, чтобы под ухом не появлялся острый клин.
@@ -192,15 +191,19 @@ export function hairline(style,variant,angle) {
   const fade=1-ease(.047,.205,side);
   const temple=1.708+height*.31-(.017+.007*Math.sin(variant+2))*fade
     +.0019*Math.sin(14*angle+variant)*fade;
-  const sidePart=part ? Math.sin(variant)*.59 : 0;
+  const sidePart=part ? Math.sin(variant)*.59 : style==='long' ? .32 : 0;
   // Отклоняем чёлку относительно пробора. У очень коротких стрижек
   // линия выше и ровнее, у длинных оставляем небольшие залысины.
   const fore=angle-sidePart;
   const fringe=(part ? .0051 : .0027)*Math.cos((part ? 3.6 : 6)*fore+variant)
     +(cut ? .0025:.0012)*Math.cos(9*fore-variant)*ease(.92,.04,a)
     +(cut && variant===5 ? .0055*ease(.42,0,Math.abs(fore-.18)) : 0);
-  const brow=st.lowFront+height+corner-fringe;
-  const front=THREE.MathUtils.lerp(brow,temple,ease(.57,1.135,a));
+  const sweep=part ? Math.sign(sidePart)*angle : 0;
+  const fall=part ? ease(-.33,.55,sweep)*[0,.009,0,.005,0,.015][variant] : 0;
+  const recede=(tight ? .005 : cut && variant===6 ? .008 : .003)
+    *ease(.24,.72,a)*(.97+.29*Math.sin(variant+angle*2.));
+  const brow=st.lowFront+height+corner+recede-(tight ? .37:.71)*fringe-fall;
+  const front=THREE.MathUtils.lerp(brow,temple,ease(.46+(tight ? .084:0),1.13,a));
   const neck=st.lowBack+height-.003*Math.cos(7*angle+variant);
   return THREE.MathUtils.lerp(front,neck,ease(1.70,2.08,a))
     +.00106*Math.sin(17*angle+variant)+.00079*Math.cos(37*angle-variant);
@@ -213,7 +216,7 @@ function strandTexture() {
   if (strands) return strands;
   const c=document.createElement('canvas');
   c.width=c.height=768;
-  const g=c.getContext('2d');
+  const g=c.getContext('2d',{willReadFrequently:true});
   g.scale(1.5,1.5);
   g.fillStyle='#787878';
   g.fillRect(0,0,512,512);
@@ -244,8 +247,25 @@ function strandTexture() {
   // волокон, одна на все стрижки. Не меняем материал после компиляции.
   strands.userData.ready=new THREE.ImageLoader().loadAsync('./textures/faces/strands.jpg?v=skin100').then(img=>{
     g.resetTransform();
-    g.globalAlpha=.69;
+    g.globalAlpha=.86;
     g.drawImage(img,0,0,768,768);
+    // Короткие волоски на висках видны сквозь неровную кромку стрижки.
+    // Маска живёт во внешнем кольце общей карты и следует за волокнами.
+    // У дальнего плана mip-уровни собирают их в плотную массу.
+    const pixels=g.getImageData(0,0,768,768), a=pixels.data;
+    for(let y=0;y<768;y++)for(let x=0;x<768;x++){
+      const i=(y*768+x)*4;
+      const luma=a[i];
+      a[i]=a[i+1]=a[i+2]=104+(luma-104)*1.41;
+      const depth=1.-Math.sqrt((x-383.5)**2+(y-383.5)**2)/376.32;
+      if(depth>.156 || depth<-.03) continue;
+      const t=Math.atan2(y-383.5,x-383.5)+.19*depth;
+      const curl=.004*Math.sin(t*21)+.006*Math.cos(t*39)+.004*Math.sin(t*83);
+      const fibre=.027*Math.sin(t*493+1.6*Math.cos(t*73))+.014*Math.sin(t*887+.69);
+      const root=depth+curl+fibre+(luma-104)*.00062;
+      a[i+3]=255*ease(-.012,.112,root);
+    }
+    g.putImageData(pixels,0,0);
     strands.needsUpdate=true;
   }).catch(()=>console.warn('Нет карты волос, оставляем базовые пряди'));
   return strands;
@@ -254,46 +274,52 @@ function strandTexture() {
 function capGeometry(style,variant) {
   const st=STYLES[style], n=HAIR.segments;
   const tight=style==='thin', curly=style==='afro', long=style==='long';
-  const volume=style==='short' ? [.34,1.20,.59,.69,.65,1.23,.29,.87][variant]
-    : curly ? (variant%2 ? .56 : .96) : long ? .72:1;
+  const volume=style==='short' ? [.34,1.03,.51,.59,.65,1.11,.29,.81][variant]
+    : curly ? (variant%2 ? .43 : .79) : long ? .64:1;
   const swept=long ? .55 : tight || curly ? 0 : [.0,-1,.29,.89,.18,-.94,0,.16][variant];
-  const grain=curly ? .0035 : tight ? .00054 : .00144;
+  const grain=curly ? .0031 : tight ? .00038 : .00134;
   const verts=[],tones=[],idx=[],uv=[];
   const tau=Math.PI*2;
   const rows=[-.04,0,.027,.075,.14,.225,.315,.415,.52,.61,.69,.765,.836,.903,.956];
   // Основание погружено в кожу. Толщина отсчитывается от местной
   // кромки, даже если линия лба высоко на виске.
-  function strand(a,t,raise=0,tint=1,drop=0) {
+  function strand(a,t) {
     const low=hairline(style,variant,a);
     const layer=Math.max(0,t);
     const sin=Math.sin(a), cos=Math.cos(a);
-    const z=low+(1.818-low)*Math.sin(layer*Math.PI/2)-drop;
+    const z=low+(1.818-low)*Math.sin(layer*Math.PI/2);
     const p=profileAt(z), top=ease(1.735,1.818,z)*ease(0,.32,t);
     const crown=1-ease(1.800,1.818,z);
     // У висков и на затылке объём постепенно сходит на нет.
     // Одновременно на коже прорисованы отдельные короткие волосы.
     const side=ease(.71,1.15,Math.acos(cos));
     const startSide=(long ? .0011 : tight ? .0025 : .0021)*side;
-    const root=t<0 ? -.006 : -.00046-startSide+(.0026+startSide)*ease(0,.158,t);
+    const root=t<0 ? -.006 : -.00121-startSide+(.00335+startSide)*ease(0,.158,t);
     const band=top*.69+.31*layer;
-    const contour=1+.34*swept*sin+.17*Math.cos(2*a+variant)*crown;
+    const contour=1+.51*swept*sin+.17*Math.cos(2*a+variant)*crown;
     const wave=.44*Math.sin(11*a+layer*7+variant)+.38*Math.cos(19*a-12*layer)
              + .19*Math.cos(37*a+variant+13*layer);
-    const curl=curly ? .75*Math.cos(39*layer+21*a)+.62*Math.cos(36*a-32*layer) : 0;
+    const curl=curly ? .47*Math.cos(28*layer+16*a)+.39*Math.cos(21*a-22*layer) : 0;
     const part=ease(.045,0,Math.abs(Math.sin(a-.58*swept+.22*layer)));
-    const growth=st.grow*volume*contour*ease(0,.26,t)*(.19+.81*ease(1.695,1.782,z));
-    const loft=t<0 ? 0 : growth+Math.min(1,layer*15)*grain*(wave+curl)+raise;
+    const hairMass=st.grow*volume*contour*ease(0,curly ? .28 : .39,t);
+    const growth=hairMass*(.17+.83*ease(1.695,1.782,z))*(1.-.20*side*(1.-top));
+    const loft=t<0 ? 0 : growth+Math.min(1,layer*15)*grain*(wave+curl);
     const thick=root+(loft-growth*.59*part*Math.abs(swept))*crown;
     const taper=1-ease(1.815,1.818,z);
     const x=(p[1]+thick)*sin*taper+.011*swept*top;
     const y=z-HEAD_BONE_Z+top*(st.lift*volume*(.78+.22*contour)+(loft-growth)*.78);
     const depth=((p[2]+thick)*cos-p[3])*taper-.008*(1-taper)-.009*Math.abs(swept)*top;
     verts.push(x,y,depth);
-    const tilt=a+variant*1.32+(.34*swept+.045)*top+.026*wave;
+    const tilt=a+variant*1.32+(.64*swept+.045)*top+.021*wave;
     const r=.49*(1-layer);
     uv.push(.5+r*Math.sin(tilt),.5+r*Math.cos(tilt));
-    const value=Math.max(.32,(.63+.57*band+.26*wave+.24*curl)*tint);
-    tones.push(value*1.04,value,value*.94);
+    // Под углом пробора видны более тёмные корни. Мелкие прядки
+    // у виска прорастают через этот слой до того, как он станет плотным.
+    const shade=ease(.012,.27,layer);
+    const roots=(.35+.65*shade)*(1.-.29*part*Math.abs(swept));
+    const ribbon=.79+.21*Math.sin(39*tilt+1.4*wave);
+    const value=Math.max(.128,(.84+.81*band+.21*wave+.13*curl)*roots*ribbon);
+    tones.push(value*1.022,value,value*(.94+.14*(1.-shade)));
   }
   for (let row=0;row<rows.length;row++) {
     for(let j=0;j<n;j++) strand(tau*j/n,rows[row]);
@@ -308,32 +334,74 @@ function capGeometry(style,variant) {
   strand(0,1);
   for(let j=0;j<n;j++) idx.push(top-n+j,top-n+(j+1)%n,top);
   orientOutward(verts,idx);
+  // Переход от тонкой кромки к коже. Тёмная подложка уходит
+  // внутрь черепа. При повороте головы за прядями нет просвета.
+  const root0=verts.length/3;
+  for(const level of [0,2,3,4,5]) {
+    for(let j=0;j<n;j++) {
+      const v=level*n+j, a=tau*j/n;
+      const back=level===0 ? .004 : level===2 ? .0021 : .00125;
+      verts.push(verts[3*v]-back*Math.sin(a),verts[3*v+1]-.00055,verts[3*v+2]-back*Math.cos(a));
+      uv.push(.5+.33*Math.sin(a),.5+.33*Math.cos(a));
+      tones.push(.265,.249,.232);
+    }
+  }
+  for(let i=0;i<4;i++)for(let j=0;j<n;j++){
+    const u=root0+i*n+j,v=root0+i*n+(j+1)%n;
+    idx.push(u,v,v+n,u,v+n,u+n);
+  }
   const fieldCount=idx.length;
 
+  // Привязка к тому же треугольнику, который виден на экране.
+  // Вычисление новой точки на непрерывном профиле давало зазоры в
+  // несколько миллиметров на завитках и у макушки при взгляде сбоку.
+  function lock(a,t,lift,tint,drop=0) {
+    const angle=((a/tau-Math.floor(a/tau))*n)%n;
+    const j=Math.floor(angle), x=angle-j;
+    let i=1;
+    while(i<rows.length-2 && rows[i+1]<t)i++;
+    const y=Math.min(1,(t-rows[i])/(rows[i+1]-rows[i]));
+    const u=i*n+j,v=i*n+(j+1)%n;
+    const from=u, mid=x>y ? v : u+n, to=v+n;
+    const first=1-Math.max(x,y), last=Math.min(x,y), middle=Math.abs(x-y);
+    for(let k=0;k<3;k++) {
+      const p=3*from+k,q=3*mid+k,r=3*to+k;
+      verts.push(verts[p]*first+verts[q]*middle+verts[r]*last);
+      tones.push((tones[p]*first+tones[q]*middle+tones[r]*last)*tint);
+    }
+    const tilt=Math.PI*.5*ease(.19,.96,t);
+    verts[verts.length-3]+=lift*Math.sin(a)*Math.cos(tilt);
+    verts[verts.length-2]+=lift*Math.sin(tilt)-drop;
+    verts[verts.length-1]+=lift*Math.cos(a)*Math.cos(tilt);
+    for(let k=0;k<2;k++) {
+      const at=uv[from*2+k]*first+uv[mid*2+k]*middle+uv[to*2+k]*last;
+      uv.push(.5+(at-.5)*.713);
+    }
+  }
   // На ближнем плане над общей поверхностью видны пряди, собранные
   // в сужающиеся пучки. Они входят в тот же меш и не требуют прозрачности.
   let seed=0x145267+variant;
   const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
-  const count=tight ? 196 : curly ? 632 : 387;
+  const count=tight ? 273 : curly ? 872 : 642;
   for (let j=0;j<count;j++) {
     const a=j*2.3999632;
-    const t=j%4===0 ? .002+rand()*.037 : .018+rand()*.781;
-    const bend=(rand()-.5)*(curly ? .19 : .096);
-    const dir=swept*.125+(.5-rand())*.036;
-    const span=(tight ? .082 : curly ? .092 : .184)*(.64+rand()*.87);
-    const w=(curly ? .053 : tight ? .018 : .027)*(.54+rand()*.82);
-    const lift=(tight ? .0011 : curly ? .0034 : .0027)*(.48+rand()*.63);
-    const tint=.86+rand()*.62;
+    const t=j%4===0 ? .023+rand()*.127 : .061+rand()*.72;
+    const bend=curly ? (rand()-.5)*.126 : swept*.034+(rand()-.5)*.041;
+    const dir=swept*.152+(.5-rand())*.064;
+    const span=(tight ? .068 : curly ? .073 : .161)*(.74+rand()*.69);
+    const w=(curly ? .021 : tight ? .009 : .010)*(.45+rand()*.84);
+    const lift=(tight ? .00081 : curly ? .0023 : .0016)*(.59+rand()*.79);
+    const tint=.78+rand()**2*1.53;
     const start=verts.length/3;
     for(let k=0;k<4;k++) {
       const f=k/3;
       const tilt=a+dir*f+bend*Math.sin(f*Math.PI);
-      const h=Math.min(.97,t+span*f);
-      const point=lift*(Math.sin(f*Math.PI)*1.34-.36);
-      const width=w*(k===0 ? .13 : k===3 ? .37 : 1);
-      strand(tilt-width,h,point,tint*.73);
-      strand(tilt,h,point+(k>0 && k<3 ? lift*.64 : 0),tint);
-      strand(tilt+width,h,point,tint*.84);
+      const h=Math.min(.956,t+span*f);
+      const point=lift*(Math.sin(f*Math.PI)*1.28-.62);
+      const width=w*(k===0 ? .08 : k===3 ? .096 : 1);
+      lock(tilt-width,h,point,tint*.73);
+      lock(tilt,h,point+(k>0 && k<3 ? lift*.64 : 0),tint);
+      lock(tilt+width,h,point,tint*.84);
       if (!k) continue;
       for (let v=start+3*(k-1);v<start+3*(k-1)+2;v++) idx.push(v,v+1,v+4,v,v+4,v+3);
     }
@@ -344,18 +412,18 @@ function capGeometry(style,variant) {
   for(let j=0;j<510;j++) {
     const a=-1.48+2.96*(j+rand())/510;
     const temple=ease(.69,1.12,Math.abs(a));
-    const drift=.026*swept+.041*temple*Math.sign(a)+.044*(rand()-.5);
+    const drift=.073*swept+.028*temple*Math.sign(a)+.064*(rand()-.5);
     const drop=(.00078+rand()**1.3*.0034)*(1.+.54*temple);
-    const lift=.00145+temple*.00192+rand()*.00128;
-    const width=.00082+.00168*rand();
-    const span=.038+.075*rand(), tone=1.39+1.34*rand();
+    const lift=.00193+temple*.00219+rand()*.00193;
+    const width=.00072+.00116*rand();
+    const span=.078+.119*rand(), tone=.87+1.23*rand();
     const start=verts.length/3;
     for(let k=0;k<4;k++) {
       const f=k/3, angle=a+drift*f;
       const w=width*(k===0 ? .24 : k===3 ? .15 : 1);
-      const h=span*f*f;
-      const root=lift*(k===0 ? -.36 : k===1 ? .86 : k===2 ? 1.14 : -.43);
-      for(const s of [-1,1])strand(angle+s*w,h,root,tone,drop*(1-f));
+      const h=span*f*(.56+.44*f);
+      const root=lift*(k===0 ? -.29 : k===1 ? .69 : k===2 ? .79 : -.39);
+      for(const s of [-1,1])lock(angle+s*w,h,root,tone*(1.-.35*f),drop*(1-f));
       const v=start+2*k;
       if(k)idx.push(v-2,v-1,v+1,v-2,v+1,v);
     }
@@ -404,7 +472,7 @@ function tailGeometry(t) {
       v.push(x,y,z);
       const light=shade*(1+loose*lock*.27);
       tones.push(light,light,light*.97);
-      const r=.444-.37*s;
+      const r=.344-.32*s;
       uv.push(.5+r*Math.sin(a),.5+r*Math.cos(a));
       if(k) {
         const j=(k-1)*sides+i, n=(k-1)*sides+(i+1)%sides;
@@ -428,13 +496,14 @@ function material(colorHex) {
   if (matCache.has(key)) return matCache.get(key);
   const col = new THREE.Color(key).multiplyScalar(2.6).add(new THREE.Color(.0041,.0035,.0031));
   // У светлых волос тёмное основание и холодные блики, без жёлтого канта.
-  if(col.r>.39)col.multiply(new THREE.Color(.72,.75,1.0));
+  if(col.r>.39)col.multiply(new THREE.Color(.55,.63,.86));
+  if(col.r<.076)col.multiply(new THREE.Color(1.44,1.51,1.72));
   const map=strandTexture();
   const m = new THREE.MeshLambertMaterial({
-    color: col, map, emissiveMap:map, vertexColors:true,
+    color: col, map, emissiveMap:map, vertexColors:true, alphaTest:.42,
     // Тот же уровень, что у кожи: без него причёска на вечернем поле
     // проваливается в чёрный силуэт. Число одно на обоих — CONFIG.player.emissive.
-    emissive: col.clone().multiplyScalar(CONFIG.player.emissive.skin),
+    emissive: col.clone().multiplyScalar(CONFIG.player.emissive.skin*(col.r>.12 ? .69:1)),
   });
   // Макушка — то место, где контровик от мачт читается лучше всего.
   addRim(m, CONFIG.atmosphere.rim.hairScale);

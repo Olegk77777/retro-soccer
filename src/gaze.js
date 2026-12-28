@@ -235,8 +235,11 @@ export function eyeShader(shader,mat) {
         p+=look*dot(look,p)*.65;
         float d=length(p);
         float band=clamp(pixel*.66,.011,.09);
-        float ring=1.-smoothstep(uEye.x-band,uEye.x+band,d);
         float angle=atan(p.y,p.x+.00002);
+        // Край радужки заходит под полупрозрачную склеру. Мягкая
+        // кайма и тонкие неровности читаются только вблизи.
+        float edge=uEye.x+close*(.0032*sin(17.*angle+uEye.w)+.0019*sin(37.*angle));
+        float ring=1.-smoothstep(edge-band-.019,edge+band+.028,d);
         float fiber=sin(34.*angle+5.*sin(angle*9.)-d*24.)*.5+
           .34*cos(57.*angle+d*17.)+.16*sin(89.*angle+4.*angle*d);
         float fringe=sin(angle*19.+sin(angle*5.)*2.);
@@ -254,21 +257,28 @@ export function eyeShader(shader,mat) {
           vec3 fibres=textureGrad(uIrisMap,uIrisCenter+offset,eyeDx*.55,eyeDy*.55).rgb*uIrisGain;
           iris=mix(iris,fibres*(.78+.28*annulus),.93*close);
         }
-        iris=mix(iris,vec3(.006,.004,.003),smoothstep(uEye.x-.081,uEye.x+.01,d));
+        float border=smoothstep(edge-.095,edge-.005,d);
+        iris=mix(iris,vec3(.006,.004,.003),border*(.88-.038*fringe));
+        iris*=1.+.16*close*clamp(-p.y*2.9,-1.,1.);
         iris=mix(iris,vec3(.0027,.0020,.0022),pupil);
         // Под верхними ресницами и в обоих уголках белок почти не ловит свет.
         float corner=smoothstep(.49,.995,abs(arc));
-        float top=smoothstep(-1.3,4.6,h);
-        vec3 white=mix(vec3(.192,.175,.161),vec3(.090,.049,.039),corner);
+        float top=smoothstep(-1.57,4.57,h+.21*arc);
+        float blush=bell((arc+.68)/.251);
+        vec3 white=mix(vec3(.196,.177,.166),vec3(.123,.061,.053),corner);
+        white+=blush*vec3(.025,-.013,-.016);
+        white*=1.-.22*bell((d-edge-.028)/.075);
         float branch=sin(10.*arc+bias*31.);
         float veins=bell((h-1.48-1.18*arc-branch*.38)/.145)
           +bell((h+.89+2.23*arc+.26*sin(arc*13.))/.105);
         white*=1.-vec3(.12,.48,.41)*veins*close*smoothstep(.36,.81,abs(arc));
-        float caruncle=1.-smoothstep(-.92,-.70,arc);
-        white=mix(white,vec3(.233,.061,.048),caruncle);
+        float caruncle=1.-smoothstep(-.889,-.689,arc+.034*h-.011*sin(7.*h));
+        white=mix(white,vec3(.279,.083,.074),caruncle);
         vec3 globe=mix(white,iris,ring);
-        globe*=(1.-.61*top)*(1.-.45*corner)*(1.-.34*vFace.z);
-        globe*=.82+.18*smoothstep(-3.82,-1.4,h);
+        float hood=top*(.68+.19*smoothstep(-.006,.36,vFace.z));
+        globe*=(1.-hood)*(1.-.34*corner)*(1.-.31*vFace.z);
+        globe*=.66+.34*smoothstep(-3.82,-1.31,h);
+        globe*=1.-.23*close*smoothstep(2.45,4.26,h)*(.53+.47*sin(103.*arc-1.8*h));
         // Тонкая водяная плёнка над линзой глаза. На общем плане оставляем
         // средний блик от неба, на ближнем видны отдельные светильники.
         vec2 slope=q*vec2(.96,1.24)+p*vec2(.83,.91);
@@ -281,8 +291,11 @@ export function eyeShader(shader,mat) {
         float pane=smoothstep(-.85,-.19,skyLight.x)*(1.-smoothstep(.08,.45,skyLight.x));
         float torn=.5+.28*sin(skyLight.x*31.+uEye.w*.8)+.22*cos(34.*skyLight.z+skyLight.x*5.);
         float horizon=bell((skyLight.y-.088-.06*sin(skyLight.x*5.))/.093);
-        wet=moist*(vec3( .0082,.012,.017)*(sky*(.47+.62*pane+.57*torn)+.38*horizon)
-          +vec3(.044,.030,.027)*bell((h+3.21-.1*sin(arc*7.))/.25));
+        float streak=bell((skyLight.x+.21-.17*skyLight.z)/.135)*bell((skyLight.y-.34)/.18);
+        float film=bell((h+3.18-.165*sin(arc*5.23+bias*.7))/.34);
+        wet=moist*(vec3(.009,.012,.017)*(sky*(.59+.68*pane+.65*torn)+.56*horizon)
+          +vec3(.063,.066,.071)*(streak+.49*film)
+          +vec3(.041,.017,.016)*caruncle*bell((h+.89)/1.27));
         float glossPower=1./(.00215+band*band*2.05);
         float power=glossPower*.00235;
         #if NUM_DIR_LIGHTS > 0
@@ -321,7 +334,13 @@ export function eyeShader(shader,mat) {
         float duct=bell((arc+.85)/.143)*bell((h+1.67)/2.5);
         skin*=1.-close*(lash*.72+fold*.20);
         skin+=close*(duct*vec3(.059,.015,.011)+margin*vec3(.034,.012,.01));
-        wet+=close*(1.-vFace.z)*.049*vec3(1.,.93,.91)*margin*strands;
+        // У нижнего века свет собирается в узкой дуге слезы. Она
+        // прерывается у ресниц и пропадает вместе с глазной щелью.
+        float meniscus=h+3.58-.14*sin(6.7*arc+1.2*bias);
+        float glint=.24+.76*bell((arc-.14*bias+.11*uGaze.x)/.29);
+        float sparkle=.45+.55*sin(47.*arc-.18*h+3.12*bias);
+        float thread=bell(meniscus/.17)*centre*(glint+.17*duct)*(.74+.56*sparkle);
+        wet+=close*(1.-vFace.z)*vec3(1.,.93,.91)*(.037*margin*strands+.24*thread);
       }
       if(inner>.001) {
         // Зубной ряд остаётся у верхней челюсти. При спокойном вдохе

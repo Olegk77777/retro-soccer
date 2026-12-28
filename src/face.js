@@ -433,6 +433,7 @@ export function faceTexture(look = {}, shout = false) {
   const style = look.hair || 'short';
   if (style !== 'none') {
     const variant = haircut(look);
+    const rootCol=mix(hairCol,[16,13,16],.40);
     for (let k=0; k<CW; k++) {
       const angle=(k/CW-.5)*Math.PI*2;
       const edge=Y((hairline(style,variant,angle)-1.574)/.241);
@@ -441,15 +442,16 @@ export function faceTexture(look = {}, shout = false) {
       const temple=smooth(.74,1.18,Math.abs(angle));
       const fringe=roll(seed,3200+k);
       const fade=1+temple*1.16;
-      const depth=(2.2+2.6*fringe)*fade;
+      const depth=(2.8+3.4*fringe)*fade;
       const stop=edge+depth*(.34+.52*roll(seed,6900+k));
-      const grad=g.createLinearGradient(0,edge-5*fade,0,stop+2*fade);
-      grad.addColorStop(0,css(hairCol,.94));
-      grad.addColorStop(.56,css(hairCol,.49+.28*fringe));
+      const grad=g.createLinearGradient(0,edge-11*fade,0,stop+2*fade);
+      grad.addColorStop(0,css(rootCol,1.));
+      grad.addColorStop(.42,css(rootCol,.82+.16*fringe));
+      grad.addColorStop(.66,css(rootCol,.49+.14*fringe));
       grad.addColorStop(1,css(hairCol,0));
       g.fillStyle=grad;
       g.fillRect(k,0,1,stop+fade*2);
-      g.strokeStyle=css(hairCol,.22+.39*roll(seed,5200+k));
+      g.strokeStyle=css(rootCol,.27+.42*roll(seed,5200+k));
       g.lineWidth=.47+.48*roll(seed,6100+k);
       g.beginPath();
       g.moveTo(k-.45,edge-3);

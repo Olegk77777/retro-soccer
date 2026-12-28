@@ -122,6 +122,16 @@ export function checkPortrait({match, camera} = window.DBG) {
       }
     }
     ok(edgeDelta<.00001,'У волос и кожи одна линия стыка с обеих сторон пробора');
+    const styles=new Set(players.map(o=>o.hair?.cuts).filter(Boolean));
+    const fibres=new Set(players.map(o=>o.hair?.cap?.material.map).filter(Boolean));
+    ok(styles.size>=4 && fibres.size===1,'Одна карта волокон обслуживает все стрижки');
+    for(const {near,far} of styles){
+      const pos=near.getAttribute('position');
+      if(![pos,near.getAttribute('uv'),near.getAttribute('color')].every(a=>a.array.every(Number.isFinite))
+          || near.index.array.some(i=>i>=pos.count))throw Error('Прядь вышла за поверхность');
+      if(far.getAttribute('position')!==pos || far.drawRange.count>=near.index.count*.5)
+        throw Error('Лишние пряди на общем плане');
+    }
     // Лица различаются даже при одинаковом масштабе черепа. Сравниваем
     // вынос подбородка, положение уголка рта и разность высот бровей.
     const shapes=head.morphTargetDictionary;
