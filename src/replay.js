@@ -21,8 +21,9 @@ import { hasTail } from './hair.js';
 import { shotFocus } from './expression.js';
 
 // Сколько чисел на одного игрока в кадре: x, y, z, поворот, наклон,
-// индекс клипа, время внутри клипа, празднование, дыхание, усилие при ударе.
-const PER_PLAYER = 10;
+// индекс клипа, время внутри клипа, крик, дыхание, усилие при ударе,
+// реакция на гол (от досады до улыбки).
+const PER_PLAYER = 11;
 // Поворот храним целиком. Интерполяция углов 179° и −179° иначе
 // прокручивала рисунок мяча на полный оборот в двух кадрах повтора.
 const BALL_SLOTS = 7;
@@ -254,6 +255,7 @@ export class Replay {
       d[o++] = p.cheer || 0;
       d[o++] = p.steps?.effort || 0;
       d[o++] = shotFocus(p.steps);
+      d[o++] = p.goalReaction || 0;
     }
     for (const {p} of this.tails) {
       const tail=p.hair?.tail;
@@ -482,6 +484,7 @@ export class Replay {
       const cheer = lerp(o, 7);
       p.replayEffort = lerp(o, 8);
       p.replayFocus = lerp(o, 9);
+      p.replayReaction = lerp(o, 10);
       p.cloth?.read(from.fabric,(a/this.stride)*this.fabricStride+n*SAMPLE_SIZE,
         (b/this.stride)*this.fabricStride+n*SAMPLE_SIZE,k,to.fabric);
       if (p.cheer || cheer) p.setCheer(cheer);
@@ -561,15 +564,19 @@ export class Replay {
     } else this._smoothTarget.lerp(this._look,1-Math.exp(-P.ease*dt));
     const k=THREE.MathUtils.smoothstep(t,.08,.94);
     const distance=THREE.MathUtils.lerp(P.start,P.end,k);
+    // Оператор держит дистанцию. Объектив плавно переходит от
+    // празднования с партнёрами к улыбке после прыжка.
+    this.cam.fov=THREE.MathUtils.lerp(CONFIG.camera.fov,P.endFov,k);
     this.cam.pos.set(pos.x+distance*Math.sin(this._portraitYaw),
-      pos.y+this._smoothTarget.y-P.low,
+      pos.y+this._smoothTarget.y-THREE.MathUtils.lerp(P.low,P.lowEnd,k),
       pos.z+distance*Math.cos(this._portraitYaw));
     this.cam.look.copy(pos).add(this._smoothTarget);
-    this.cam.look.y-=THREE.MathUtils.lerp(.31,.072,k);
+    this.cam.look.y+=THREE.MathUtils.lerp(-.31,P.lift,k);
   }
 
   _updateCam(dt, t01) {
     if(this.seg.target==='scorer' && this.scorerIndex>=0) return this._portrait(dt,t01);
+    this.cam.fov=null;
     const R=CONFIG.replay, seg=this.seg;
     const {x:tx,y:ty,z:tz}=this.ball.mesh.position;
     if (!this._camInit) {

@@ -35,10 +35,10 @@ let style = qs.get('kit') || 'winter';
 let strip = qs.get('strip')==='studio' ? 'studio' : 'team';
 let autoYaw=null;
 let shot = qs.get('view') || 'full';
-const moods=['match','effort','press','goal'];
+const moods=['match','effort','press','goal','smile','regret'];
 let mood=moods.includes(qs.get('expression')) ? qs.get('expression'):'match';
 let cycleTime=0;
-const faceCue={effort:0,focus:0,cheer:0};
+const faceCue={effort:0,focus:0,cheer:0,reaction:0};
 let yaw = rad(Number(qs.get('yaw') || 31)), elevation = 0, zoom=1;
 let playing = !qs.has('pose') && !qs.has('t');
 let frame = Number(qs.get('t') || .35), rate = 0, request=0;
@@ -149,10 +149,11 @@ function expression(h,snap=false) {
   }
   const cycle=$('cycle').checked;
   if(cycle) {
-    cycleTime=(cycleTime+h)%10;
-    const state=cycleTime<2.3 || cycleTime>=9 ? 'match' :
+    cycleTime=(cycleTime+h)%13;
+    const state=cycleTime<2.3 || cycleTime>=12.2 ? 'match' :
       cycleTime<4.7 ? 'effort' : cycleTime<5.95 ? 'press' :
-      cycleTime<6.53 ? 'match' : 'goal';
+      cycleTime<6.53 ? 'match' : cycleTime<8.52 ? 'goal' :
+      cycleTime<10.27 ? 'smile' : cycleTime<10.76 ? 'match':'regret';
     if(state!==mood) {
       mood=state;
       select('moods',mood);
@@ -163,6 +164,8 @@ function expression(h,snap=false) {
   const goal=mood==='goal' || (!cycle && mood==='match' && $('cheer').checked);
   faceCue.effort+=(effort-faceCue.effort)*blend;
   faceCue.focus+=(+(mood==='press')-faceCue.focus)*blend;
+  const reaction=mood==='regret' ? -1 : mood==='smile' || goal ? 1 : 0;
+  faceCue.reaction+=(reaction-faceCue.reaction)*blend;
   faceCue.cheer+=(+goal-faceCue.cheer)*blend;
   if(!goal && faceCue.cheer<.002)faceCue.cheer=0;
 }

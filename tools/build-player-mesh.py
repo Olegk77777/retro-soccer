@@ -282,30 +282,16 @@ THUMB = [(.798,-.053,1.424,.0128,1.27),(.812,-.061,1.418,.0118,.58),
 # посадку головы. Прежний ровный конус давал «голова на карандаше» — на общем
 # плане это первое, что выдаёт заглушку. Масса при этом уходит НАЗАД: спереди
 # горло, сзади мышцы, поэтому центр сечения смещён в плюс.
-# ВЕРХ ШЕИ СУЖЕН вместе с новой челюстью. Прежние кольца были рассчитаны на
-# неправдоподобно широкое нижнее кольцо головы (130 мм на уровне челюсти);
-# с честной челюстью запас «шея внутри головы» падал до 1.8–4.4 мм при правиле
-# проекта 6 мм, а касательный стык двух оболочек — это чёрный пунктир по
-# челюсти. Замер после правки: запас на 1.598 стал +6.2 мм, на 1.618 +17.8.
-# НИЖНИЕ кольца (1.492, 1.528) не трогать: там шея переходит в трапецию плеч.
+# Вверху профиль переходит в общую с челюстью и затылком поверхность.
+# Два нижних сечения согласованы с воротником и плечами.
 NECK = [
-    (1.492, 0.079, 0.074, 0.006),   # основание — переходит в трапецию торса
-    (1.516, 0.070, 0.067, 0.005),
-    (1.532, 0.062, 0.060, 0.005),
-    (1.545, 0.058, 0.056, 0.005),
-    (1.553, 0.056, 0.054, 0.005),
-    (1.560, 0.054, 0.053, 0.004),
-    (1.568, 0.053, 0.053, 0.003),
-    (1.574, 0.053, 0.054, 0.003),
-    (1.582, 0.053, 0.055, 0.003),
-    (1.592, 0.053, 0.055, 0.002),
-    (1.598, 0.051, 0.053, 0.002),
-    (1.610, 0.048, 0.048, 0.001),
-    (1.624, 0.043, 0.042, 0.000),
-    (1.635, 0.034, 0.034, 0.000),
-    (1.644, 0.026, 0.027, 0.000),
+    (1.492, .079, .074, .006),
+    (1.516, .070, .067, .005),
+    (1.530, .0635, .061, .005),
+    (1.539, .0595, .058, .005),
+    (1.545, .058, .056, .005),
+    (1.551, .0565, .0545, .005),
 ]
-NECK_N = 48
 
 # Размеры в метрах от подошвы. Подбородок и темя задают масштаб развёртки.
 # Боковая линия нижней челюсти уходит вверх под ухо. Низ затылка должен
@@ -1100,42 +1086,89 @@ def build_hand(b, sign, wrist):
         b.cap(root,'skin',old,(0.,0.))
 
 
-def build_neck(b):
-    n = NECK_N
-    rings = []
-    for z, rx, ry, y0 in NECK:
-        pts = []
-        for k,(x,y,h) in enumerate(ring_xy(z,rx,ry,n,y0=y0)):
-            # Тяжи мышц от грудины к основанию уха и гортань.
-            a = math.acos(math.cos(TAU*k/n))
-            v = _ease(1.509,1.612,h)
-            bulge = .0052*_bell((a-.41-1.04*v)/.24)
-            bulge -= .0032*_bell((a-.67-1.04*v)/.21)
-            bulge += .0036*_bell(a/.32)*_bell((h-1.558)/.012)
-            # Там, где кончается кадык, шея проходит под челюстью
-            # к сосцевидному отростку за ухом.
-            back = .0102*_ease(1.520,1.591,h)
-            bulge += .0051*_bell(a/.7)*_bell((h-1.593)/.015)
-            bulge -= .0020*_bell(a/.34)*_bell((h-1.574)/.011)
-            bulge += .0035*_bell((a-1.57)/.64)*_bell((h-1.594)/.029)
-            # У затылка шея продолжается вверх за ухо. Сзади контур
-            # проходит от трапеции к основанию черепа плавной дугой.
-            rear=_ease(1.14,2.84,a)
-            nape=.062-.006*_bell((h-1.593)/.032)+.012*_ease(1.600,1.643,h)
-            back += rear*_ease(1.529,1.561,h)*(nape-(ry+y0+back))
-            flank=_bell((a-1.92)/.74)*_bell((h-1.615)/.020)
-            bulge += .0062*flank
-            bulge -= .0046*_bell((a-1.23)/.84)*_bell((h-1.578)/.024)
-            bulge += .0044*_bell((a-1.81)/.47)*_bell((h-1.605)/.018)
-            pts.append((x+bulge*math.sin(TAU*k/n),y+back-bulge*math.cos(a),h))
-        rings.append(b.ring(pts))
-    uv = (0.5, 0.5)
-    for i in range(len(rings) - 1):
-        b.bridge(rings[i], rings[i + 1], 'skin', lambda r, k: uv,
-                 lambda r, k: (0.0, 0.0))
-    b.cap(rings[0], 'skin', uv, (0.0, 0.0))
-    b.cap(rings[-1], 'skin', uv, (0.0, 0.0))
-    return rings
+def jaw_edge(a):
+    """Край под подбородком, ниже угла челюсти, у основания затылка."""
+    t = math.acos(math.cos(a))
+    return (HEAD[0][0] + .004*_ease(.13,.82,t) + .021*_ease(.62,1.43,t)
+            + .017*_ease(1.36,2.28,t) + .020*_ease(2.17,3.14,t))
+
+
+def throat(a, z, rx, ry, y0):
+    c,s = math.cos(a), math.sin(a)
+    t = math.acos(c)
+    # Скос под челюстью. Мышцы добавляем на всей шее после сшивания.
+    bulge = -.0024*_bell((t-1.23)/.84)*_bell((z-1.578)/.024)
+    back = .0102*_ease(1.520,1.591,z)
+    back += _ease(1.14,2.84,t)*_ease(1.529,1.561,z)*(.062-(ry+y0+back))
+    return Vector(((rx+bulge)*s,y0+back-(ry+bulge)*c,z))
+
+
+def build_neck(b, turns, rim, border):
+    """Касательные у нижней челюсти и гортани задают изгиб кожи.
+    Верхний ряд шеи — это те же вершины, что и нижний ряд лица.
+    Второй слой UV кодирует долю движения подбородка и переход тона."""
+    n=len(rim)
+    # Разворачиваем меридианы к углам челюсти. Так расстояние до
+    # уха распределяется по поверхности без диагональной складки.
+    angles=[TAU*u-.236*math.sin(2*TAU*u)-.091*math.sin(TAU*u) for u in turns[:-1]]
+    rings=[b.ring([throat(a,*row) for a in angles]) for row in NECK]
+    curves=[]
+    for k,u in enumerate(turns[:-1]):
+        a=TAU*u
+        t=math.acos(math.cos(a))
+        rear=_ease(1.27,2.93,t)
+        side=_bell((t-1.63)/.73)
+        start=b.verts[rings[-1][k]]
+        end=b.verts[rim[k]]
+        below=b.verts[rings[-2][k]]
+        above=Vector(head_point(jaw_edge(a)+.0025,a)[0])
+        length=(end-start).length
+        tangent=(start-below).normalized()
+        # Под челюстью идёт короткая горизонтальная плоскость. Две
+        # боковые поверхности сходятся сразу за прилегающей мочкой уха.
+        tangent.x*=.58
+        tangent.y*=.70
+        handle=start+tangent*length*(.34+.10*side)
+        handle.y+=.0033*_bell(t/.81)
+        handle.x+=.0014*math.sin(a)*side
+        finish=end-(above-end).normalized()*length*(.34-.05*rear)
+        curves.append((start,handle,finish,end))
+    blend=[0.]*len(rings)
+    for t in (.14,.29,.45,.60,.74,.85,.93):
+        q=1.-t
+        points=[]
+        for a,b0,c,d in curves:
+            points.append(q*q*q*a+3*q*q*t*b0+3*q*t*t*c+t*t*t*d)
+        rings.append(b.ring(points))
+        blend.append(t)
+    # От основания грудины к участку за ухом. Положение определяем в
+    # пространстве тела, чтобы мышца переходила между рядами без излома.
+    for ring,t in zip(rings,blend):
+        for vi in ring:
+            p=b.verts[vi]
+            a=math.atan2(p.x,.010-p.y)
+            angle=abs(a)
+            line=.28+1.44*_ease(1.478,1.619,p.z)+.022*math.sin(a)
+            bulge=.0044*_bell((angle-line)/.25) - .0023*_bell((angle-line-.29)/.24)
+            bulge+=.0038*_bell(angle/.26)*_bell((p.z-1.548)/.010)
+            bulge-=.0019*_bell((angle-.37)/.19)*_bell((p.z-1.545)/.029)
+            bulge*=_ease(1.49,1.526,p.z)*(1.-_ease(.45,.99,t))
+            p.x+=math.sin(a)*bulge
+            p.y-=math.cos(a)*bulge
+    rings.append(rim)
+    blend.append(1.)
+    def uv(i,k):
+        # Непрерывный шаг вдоль шеи. Горизонтальный шов один с лицом.
+        j=k%n
+        distance=(b.verts[rings[i][j]]-b.verts[rim[j]]).length
+        return (.5+turns[k],border[k][1]-distance/(HEAD[-1][0]-HEAD[0][0]))
+    def code(i,k):
+        t=blend[i]
+        return (10.,0.) if t==1. else (-1.-_ease(.0,1.,t),1.-_ease(.16,.97,t))
+    for i in range(len(rings)-1):
+        b.bridge(rings[i],rings[i+1],'head',lambda r,k:uv(i+r,k),lambda r,k:code(i+r,k))
+    # Крышка скрыта внутри футболки, вторая крышка в челюсти не нужна.
+    b.cap(rings[0],'head',(.5,-.31),(-1.,1.))
 
 
 def _sample(rows,i,z,j):
@@ -1387,9 +1420,13 @@ def build_head(b):
         *(EYE_Y+i*.001 for i in (-14,-11.5,-9,-6.5,-5.2,-4.45,-4.1,-3.3,-2.,-.7,0.,.9,2.5,3.8,4.6,5.35,6.2,7.3,8.4,9.6,11.,13.)),
         *(MOUTH_Y+i*.001 for i in (-10,-8.5,-7,-5,-3.5,-2.25,-1.44,-.66,0,.66,1.44,2.6,3.7,5.2,6.6,8.3,10.4))
     ]))
-    rings, masks = [], []
+    rings, masks, mapping = [], [], []
     for z in zs:
-        coords, mask = zip(*(head_point(z, TAU*a) for a in turns[:-1]))
+        # Лоб, веки и рот сохраняют исходные координаты развёртки.
+        # К уху и затылку край кожи поднимается вместе с челюстью.
+        row=[z+max(0.,(1.648-z)/(1.648-z0))*(jaw_edge(TAU*a)-z0) for a in turns]
+        mapping.append([(.5+a,(h-z0)/(z1-z0)) for a,h in zip(turns,row)])
+        coords, mask = zip(*(head_point(h, TAU*a) for a,h in zip(turns[:-1],row)))
         rings.append(b.ring(coords))
         masks.append(mask)
     for i,(r0,r1) in enumerate(zip(rings,rings[1:])):
@@ -1397,29 +1434,14 @@ def build_head(b):
             j1 = (j+1)%n
             quad = ((i,j),(i,j+1),(i+1,j+1),(i+1,j))
             b.face([r0[j],r0[j1],r1[j1],r1[j]], 'head',
-                   [(.5+turns[k],(zs[r]-z0)/(z1-z0)) for r,k in quad],
+                   [mapping[r][k] for r,k in quad],
                    [masks[r][k%n] for r,k in quad])
     crown = b.ring([(0.,HEAD[-1][3],HEAD_CROWN)])[0]
     for k in range(n):
         u0,u1=.5+turns[k],.5+turns[k+1]
         b.face([rings[-1][k],rings[-1][(k+1)%n],crown], 'head',
                [(u0,1.),(u1,1.),((u0+u1)*.5,1.)], [(0.,0.)]*3)
-    # Подбородок закругляется внутрь. Край профиля не лежит
-    # в одной плоскости, обычная крышка дала бы треугольные тени.
-    outside = rings[0]
-    for r in (.89,.68,.39):
-        inside = []
-        for vi in rings[0]:
-            v = b.verts[vi]
-            inside.append((v.x*r,-.044+(v.y+.044)*r,
-                           1.577+(v.z-1.577)*r-.0038*math.sin(math.pi*r)))
-        inner = b.ring(inside)
-        b.bridge(inner,outside,'head',lambda r,k:(.5+turns[k],0.),lambda r,k:(0.,0.))
-        outside=inner
-    b.cap(outside, 'head', (.5,0.), (0.,0.))
-    build_ears(b)
-    build_lashes(b)
-    return rings
+    return turns,rings[0],mapping[0]
 
 
 def build_lashes(b):
@@ -1980,9 +2002,22 @@ def main():
         mark('arm', s)
         build_leg(b, s)
         mark('leg', s)
-    build_neck(b)
+    from collections import Counter
+    start=len(b.faces)
+    turns,rim,border=build_head(b)
+    mark('head')
+    build_neck(b,turns,rim,border)
     mark('neck')
-    build_head(b)
+    edges=Counter()
+    for ids,*_ in b.faces[start:]:
+        for i,j in zip(ids,ids[1:]+ids[:1]):
+            edges[tuple(sorted((i,j)))]+=1
+    used={v for edge in edges for v in edge}
+    chi=len(used)-len(edges)+len(b.faces)-start
+    assert chi==2 and all(n==2 for n in edges.values()), 'Разрыв или двойная оболочка на шее'
+    print('ГОЛОВА И ШЕЯ: единая поверхность, границ 0, характеристика Эйлера',chi)
+    build_ears(b)
+    build_lashes(b)
     mark('head')
     _saddle, shorts_legs = build_shorts(b)
     mark('seat')
@@ -1990,7 +2025,6 @@ def main():
         for i in indices:
             sections[i] = ('shorts', side)
 
-    from collections import Counter
     # После выбора любого из двух рукавов все стороны замкнуты.
     # На развилке одна физическая точка представлена двумя индексами.
     for cut in ('sleeve','long'):
@@ -2179,7 +2213,7 @@ def bake_ambient(me, sections):
         if part=='long' and abs(p.x)>.327:
             amount = max(.86,amount)
         if part == 'neck':
-            amount *= 1. - (.35+.27*_ease(0.,-.05,p.y))*math.exp(-((p.z-1.58)/.030)**2)
+            amount *= 1. - (.13+.23*_ease(.015,-.046,p.y))*math.exp(-((p.z-1.556)/.035)**2)
         if part == 'leg' and p.z > .53:
             amount *= 1. - .26*min(1., (p.z-.53)/.115)**2
         ao.data[v.index].color = (amount, amount, amount, 1.)

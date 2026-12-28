@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sheets, project, W, H } from './bake-faces.mjs';
-import { sampleExpression, shotFocus } from '../src/expression.js';
+import { sampleExpression, shotFocus, afterGoal, shoutPause } from '../src/expression.js';
 
 const json=file=>JSON.parse(readFileSync(new URL('../'+file,import.meta.url)));
 const ids=Object.keys(sheets);
@@ -42,10 +42,10 @@ test('Уголки рта, зрачки и ноздри попадают в ко
   }
 });
 
-function read(t,effort=0,cheer=0,x=.02,y=-.04,dist=7,seed=.38,focus=0){
+function read(t,effort=0,cheer=0,x=.02,y=-.04,dist=7,seed=.38,focus=0,reaction=0){
   const face={set(a,b,c,d){this.values=[a,b,c,d];}};
   const gaze={...face},mouth={...face},muscles={...face};
-  sampleExpression(gaze,mouth,face,t,seed,effort,cheer,x,y,.92,dist,focus,muscles);
+  sampleExpression(gaze,mouth,face,t,seed,effort,cheer,x,y,.92,dist,focus,muscles,reaction);
   return [...gaze.values.slice(0,3),...mouth.values.slice(0,3),...face.values,...muscles.values];
 }
 test('Шаг до удара, контакт и проводка отражаются на бровях и губах',()=>{
@@ -68,7 +68,7 @@ test('В альбоме, матче и на стенде одна версия �
   assert.ok(read('src/pack.js').includes("'?v="+version+"'"));
   for (const page of ['index.html','tools/model-preview.html']) {
     const {imports}=JSON.parse(read(page).match(/<script type="importmap">([^<]+)<\/script>/)[1]);
-    const modules=['gaze','headshape','expression','face','hair','pack','player','sleeves','replay'];
+    const modules=['gaze','headshape','expression','celebration','face','hair','pack','player','sleeves','replay'];
     if(page==='index.html') modules.push('stickers');
     for(const key of modules) {
       const name='./src/'+key+'.js';
@@ -99,6 +99,21 @@ test('Индивидуальная посадка глаз и очертания
     }
   }
   assert.equal(poses.size,22);
+});
+
+test('Гол даёт разные реакции обеих команд. Во время короткого вдоха улыбка остаётся',()=>{
+  const team={}, scorer={team}, a={team,homeIdx:3}, b={team,homeIdx:6}, keeper={team:{},isKeeper:true};
+  const party={scorer,team,joiners:[a,b],t:.66};
+  const reaction=p=>afterGoal(party,p,5);
+  assert.ok(reaction(a)>reaction(b));
+  assert.ok(reaction(keeper)<0);
+  assert.ok(shoutPause(1)<.5 && shoutPause(1.6)===1);
+  party.t=2.6;
+  const face=p=>read(2.6,.4,0,.02,-.04,7,.38,0,reaction(p));
+  assert.ok(face(scorer)[11]>.55 && face(scorer)[5]===0);
+  assert.ok(face(a)[11]>.4 && face(keeper)[11]<-.15 && face(keeper)[1]>face(a)[1]);
+  party.t=5;
+  for(const p of [a,b,keeper,scorer]) assert.equal(reaction(p),0);
 });
 
 test('Взгляд привязан к позе и записанному времени. Монтаж и другая частота кадров не меняют лицо',()=>{

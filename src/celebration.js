@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { separateBodies } from './ground.js';
+import { afterGoal, shoutPause } from './expression.js';
 
 export class Celebration {
   constructor() {
@@ -87,6 +88,7 @@ export class Celebration {
     if (!this.active) return false;
     const C = CONFIG.celebration;
     this.t += dt;
+    for(const p of players) p.goalReaction=afterGoal(this,p,C.time);
 
     const scorer = this.scorer;
     if (scorer) {
@@ -103,7 +105,7 @@ export class Celebration {
       if (scorer.steps) scorer.steps.goalLift = jump;
       const lift = THREE.MathUtils.smoothstep(this.t, 0, C.cheerIn);
       const relax = THREE.MathUtils.smoothstep(this.t, C.highTime, C.highTime + C.cheerOut);
-      scorer.setCheer(lift * (1 - relax) * (0.76 + 0.24 * jump));
+      scorer.setCheer(lift * (1 - relax) * (0.76 + 0.24 * jump) * shoutPause(this.t));
       scorer.aiUpdate(dt, move, { sprint: d > 6 });
       p.y = jump * C.jumpHeight;
       raiseArms(scorer, this.t);
@@ -185,6 +187,8 @@ export class Celebration {
   stop() {
     this.active = false;
     this.cam = null;
+    for(const team of [this.team,this.other])
+      for(const p of team?.players || []) p.goalReaction=0;
     if (this.scorer?.steps) this.scorer.steps.goalLift = 0;
     if (this.scorer) {
       this.scorer.setCheer(0);

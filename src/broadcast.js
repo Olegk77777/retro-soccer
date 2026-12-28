@@ -5,6 +5,14 @@ import { CONFIG } from './config.js';
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const radians = Math.PI / 180;
 
+// Вертикальному стеклу нужен запас по ширине на поворот головы.
+// У остальных камер угол обзора остаётся прежним.
+export function filmFov(shot,aspect) {
+  if(!shot?.fov) return CONFIG.camera.fov;
+  const scale=Math.max(1,.61/aspect);
+  return 2*Math.atan(Math.tan(shot.fov*radians*.5)*scale)/radians;
+}
+
 function makePointer(preview = false) {
   // Тёмная подложка оставляет стрелку различимой на белой разметке.
   const c = document.createElement('canvas');
@@ -131,7 +139,8 @@ export class Broadcast {
       this.tele=clamp(demand+(diff+displacement)*decay,0,1);
       this.zoomSpeed=(this.zoomSpeed-rate*displacement)*decay;
     }
-    let fov = cutscene ? C.fov : this.fov;
+    const film=match?.replay?.cam || match?.celebration?.cam || match?.introCam;
+    let fov = cutscene ? filmFov(film,camera.aspect) : this.fov;
     if (match?.introCam?.fading) {
       const k=THREE.MathUtils.smoothstep(match.introCam.mix,0,1);
       fov=THREE.MathUtils.lerp(this.fov,C.fov,k);

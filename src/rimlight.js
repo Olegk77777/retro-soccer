@@ -156,6 +156,18 @@ const RIM_BODY = /* glsl */`
       float damp=.72*uAct.w+.25*smoothstep(.0009,.005,uExpression.x);
       reflectedLight.directDiffuse+=vec3(.94,.97,1.)*sheen*(.036*spec+
         (.23+.13*damp)*skinSheen);
+      #if NUM_POINT_LIGHTS > 0
+        // В эфире полутон лица сжимается в ТВ-проходе. Стены чаши
+        // возвращают рассеянный свет и в теневую сторону. Его направление
+        // и цвет берём от реального неба и газона, сохраняя контактные тени.
+        vec3 ambientSkin=sqrt(max(vec3(0.),reflectedLight.indirectDiffuse));
+        float facingUp=inverseTransformDirection(geometryNormal,viewMatrix).y;
+        float returnLight=.35+.65*smoothstep(-.76,.38,facingUp);
+        returnLight*=close*(1.-max(eye,inner))*step(-.5,vFace.w);
+        returnLight*=1.-smoothstep(.36,.70,diffuseColor.r);
+        vec3 skyTint=mix(vec3(.175,.259,.304),vec3(.10,.191,.276),uDay);
+        reflectedLight.indirectDiffuse+=ambientSkin*returnLight*skyTint;
+      #endif
       // Красноватый полутон в тонкой коже уха и на крыльях носа.
       float temple=bell((abs(uv.x-.5)-.257)/.032)*bell((height-1.679)/.034);
       float wing=bell(arc+.84)*bell((height-1.655)/.009);

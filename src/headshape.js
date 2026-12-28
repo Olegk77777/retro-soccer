@@ -130,6 +130,14 @@ function fieldHead(close) {
     // С дальнего плана ресницы меньше пикселя. У ушной раковины
     // сохраняем только основание, наружный край, складку и центр.
     if(tag>=3 && tag<8) { mapped[i]=0; continue; }
+    if(tag<0) {
+      // В горловине достаточно трёх сечений. Выше сохраняем
+      // поперечные ряды, которые движутся за подбородком.
+      const row=tag===-1 ? Math.round(45*(position.getY(i)-1.492)) : Math.round(-tag*6);
+      const key='neck/'+row+'/'+Math.round((u-.5)*29);
+      to=groups.get(key);
+      if (to===undefined) groups.set(key,keep.length);
+    }
     if(tag>=1 && tag<3) {
       const ring=1-uv1.getY(i);
       const band=ring<3 ? 0 : ring<7 ? 1 : ring<12 ? 2 : 3;
@@ -259,6 +267,8 @@ export function buildHeadMorphs(gltf) {
   const uv1 = geo.attributes.uv1;
   const uv = geo.attributes.uv;
   const bell = x=>Math.exp(-x*x);
+  const jawEdge=new Map();
+  const throat=[];
 
   for (let i=0; i<n; i++) {
     const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
@@ -267,6 +277,16 @@ export function buildHeadMorphs(gltf) {
     anatomy[i*3]=region>8 ? region-10 : 0;
     anatomy[i*3+1]=region>=3 ? 1-uv1.getY(i) : 0;
     const j=i*3;
+    if(region<0) {
+      throat.push(i);
+      mimics[j+1]=uv1.getY(i)-1;
+      continue;
+    }
+    if(region>8) {
+      const u=uv.getX(i);
+      const edge=jawEdge.get(u);
+      if(edge==null || uv.getY(i)>uv.getY(edge)) jawEdge.set(u,i);
+    }
     wide[j]=x*A.wide;
     long[j+1]=(y-HEADSHAPE.boneY)*A.long;
     const low=1-smooth((y-HEADSHAPE.jawFull)/(HEADSHAPE.jawTop-HEADSHAPE.jawFull));
@@ -364,6 +384,20 @@ export function buildHeadMorphs(gltf) {
     press[j+2]=.00153*browHead-.00223*mouth+.002*masseter+.00065*nostril;
   }
 
+  // Одна продольная линия у челюсти и шеи. От верхней точки к
+  // воротнику затухают и личные пропорции, и движение при крике.
+  // Положение костей отдельно задают веса, записанные в модель.
+  for(const i of throat) {
+    const edge=jawEdge.get(uv.getX(i)), w=-1-uv1.getX(i);
+    if(!w || edge==null) continue;
+    const j=i*3,k=edge*3;
+    for(const shape of [wide,long,jaw,cheek,lips,mandible,muzzle,uneven,shout,press,smileLift]){
+      shape[j]=shape[k]*w;
+      shape[j+1]=shape[k+1]*w;
+      shape[j+2]=shape[k+2]*w;
+    }
+    anatomy[j+2]=anatomy[k+2]*w;
+  }
   geo.setAttribute('anatomy',new THREE.BufferAttribute(anatomy,3));
   geo.setAttribute('mimics',new THREE.BufferAttribute(mimics,3));
   // Относительные морфы: в атрибутах лежат СМЕЩЕНИЯ, а не готовые позиции.

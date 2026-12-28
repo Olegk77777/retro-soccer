@@ -525,9 +525,12 @@ export class Match {
       else cam.look.copy(forward.group.position).setY(CONFIG.player.height);
       cam.scan.z=-4+6.5*smooth01((k-.28)/.5);
       cam.pos.set(cam.look.x+s*(P.x+k*.08),cam.look.y+.021,cam.look.z+P.z-P.dolly*k);
-      cam.look.x+=s*.095;
-      cam.look.y-=P.below;
-      cam.look.z-=.04;
+      // На вертикальном экране оставляем лицо ближе к центру.
+      const lead=smooth01(((this._introAspect||16/9)-.48)/.69);
+      cam.look.x+=s*.095*lead;
+      cam.look.y+=P.lift;
+      cam.look.z-=.04*lead;
+      cam.fov=THREE.MathUtils.lerp(P.startFov,P.endFov,smooth01(k));
     } else if (this.introPhase==='pull') {
       const k=smooth01(this.introT/I.pullTime), A=I.pull, B=I.mid;
       cam.pos.set((A.x+(B.x-A.x)*k)*s, A.y+(B.y-A.y)*k, A.z+(B.z-A.z)*k);

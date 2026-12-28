@@ -5,6 +5,7 @@ import { updateEyes } from '../src/gaze.js';
 import { sunRig } from '../src/canopy.js';
 import { dressPlayers } from '../src/sleeves.js';
 import { FrameBlend } from '../src/frame-blend.js';
+import { filmFov } from '../src/broadcast.js';
 
 export function checkStadium(game=window.DBG) {
   const {scene,camera,match,crt,renderer,ball,CONFIG:C}=game;
@@ -273,12 +274,15 @@ export function checkBroadcast(game=window.DBG) {
     const phase=m.introPhase, shot=m.introCam;
     if(phases.at(-1)!==phase) phases.push(phase);
     checkFrame(shot);
+    cam.fov=filmFov(shot,cam.aspect);
+    cam.updateProjectionMatrix();
     cam.position.copy(shot.pos);
     cam.lookAt(shot.look);
     cam.updateMatrixWorld();
     updateEyes(m,cam);
     if(phase==='portrait') {
       p.steps.head.getWorldPosition(head);
+      if(cam.fov>=C.camera.fov && cam.aspect>=.7) throw Error('Камера пропустила портрет');
       if(Math.abs(head.project(cam).y)>.87) throw Error('Голова за кадром');
       low=Math.min(low,view.x);
       high=Math.max(high,view.x);
@@ -316,7 +320,8 @@ export function checkScorer(game=window.DBG) {
   const {match:m,camera}=game, r=m.replay, scorer=r.players[9];
   const cam=camera.clone(), head=cam.position.clone();
   const dt=1/60, period=1/r.rate;
-  let peak=0, edge=0, nearest=Infinity;
+  let peak=0, edge=0, nearest=Infinity, tight=Infinity, crown=0;
+  const apex=head.clone();
   if (m.state!=='intro' || !scorer.steps) throw Error('Нужна новая вкладка');
   for(let i=0;i<24;i++) m.update(dt);
   const sample=()=>{r.elapsed+=period; r.record(period,0);};
@@ -342,15 +347,20 @@ export function checkScorer(game=window.DBG) {
     cam.lookAt(r.cam.look);
     cam.updateMatrixWorld();
     nearest=Math.min(nearest,prev.distanceTo(r.cam.look));
-    for(const aspect of [16/9,9/16]) {
+    for(const aspect of [16/9,9/16,.45]) {
       cam.aspect=aspect;
+      cam.fov=filmFov(r.cam,aspect);
+      tight=Math.min(tight,cam.fov);
       cam.updateProjectionMatrix();
-      scorer.steps.head.getWorldPosition(head).project(cam);
+      scorer.steps.head.getWorldPosition(head);
+      apex.copy(head).y+=.212*scorer.tall;
+      crown=Math.max(crown,apex.project(cam).y);
+      head.project(cam);
       edge=Math.max(edge,Math.abs(head.x),Math.abs(head.y));
     }
   }
-  const stats={peak,edge,nearest,delay};
-  if(peak>11 || edge>.65 || nearest<2 || nearest>3.6) {
+  const stats={peak,edge,nearest,delay,tight,crown};
+  if(peak>11 || edge>.65 || nearest<2 || nearest>3.6 || tight>16 || !(crown<.93)) {
     throw Error('Герой вне кадра или скачок камеры '+JSON.stringify(stats));
   }
   return stats;

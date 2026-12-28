@@ -335,8 +335,8 @@ export class Player {
         this.faceMesh = o;
         this.restFace = faceTex;
         // Общая основа кожи и личная карта лица подключаются в face.js.
-        // ГОЛОВЕ И КОЖЕ ОБЯЗАН ДОСТАТЬСЯ ОДИН ИТОГ: они стыкуются ровно на
-        // челюсти, и разные ветки дают тёмное кольцо под подбородком.
+        // Шея и челюсть — единая поверхность. У лица и рук общий
+        // базовый тон и нижний предел яркости при переходе в тень.
         mat = new THREE.MeshLambertMaterial({ map: faceTex, emissiveMap: faceTex });
         mat.userData.gaze=new THREE.Vector3();
         mat.userData.expression=new THREE.Vector3();
@@ -1344,6 +1344,7 @@ export class Player {
 
   reset(x = -3, z = 0, rot = Math.PI / 2) {
     this.scanTarget=null;
+    this.goalReaction=0;
     this.setCheer(0);
     this.group.position.set(x, 0, z);
     // Причёску тоже «телепортируем»: пружина считает разницу положений за

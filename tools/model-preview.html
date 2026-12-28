@@ -58,8 +58,8 @@
     #features{gap:12px}
     #features .checks{gap:16px}
     #features .label{font-size:14px}
-    #moods button{font:500 15px var(--tv)}
-    #moods button:first-child{flex-grow:1.3}
+    #moods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+    #moods button{font:500 15px var(--tv);width:auto;padding:7px 2px}
     #surface-note{color:var(--gold);font-size:13px}
     #tex>div{flex:1 1 244px;min-width:0}
     #tex>div canvas{margin-top:5px}
@@ -159,6 +159,7 @@
         <div class="row" id="moods" role="group" aria-label="Выражение лица">
           <button data-id="match">Как в игре</button><button data-id="effort">Вдох</button>
           <button data-id="press">Удар</button><button data-id="goal">Гол</button>
+          <button data-id="smile">Улыбка</button><button data-id="regret">Досада</button>
         </div>
         <div class="checks">
           <label><input id="cycle" type="checkbox">По кругу</label>
@@ -216,6 +217,7 @@
       "./src/body-light.js": "./src/body-light.js?v=skin100",
       "./src/gaze.js": "./src/gaze.js?v=skin100",
       "./src/expression.js": "./src/expression.js?v=skin100",
+      "./src/celebration.js": "./src/celebration.js?v=skin100",
       "./src/hair.js": "./src/hair.js?v=skin100",
       "./src/cloth.js": "./src/cloth.js?v=skin100",
       "./src/sleeves.js": "./src/sleeves.js?v=skin100",

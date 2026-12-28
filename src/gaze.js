@@ -63,8 +63,9 @@ export function updateEyes(match,camera,preview=null) {
     const distance=aim.length();
     aim.normalize().applyQuaternion(rotation.invert());
     const focus=preview?.focus ?? (replay.playing ? player.replayFocus||0 : shotFocus(player.steps));
+    const reaction=preview?.reaction ?? (replay.playing ? player.replayReaction||0 : player.goalReaction||0);
     sampleExpression(gaze,expression,action,time,mat.map.userData.phase,
-      effort,cheer,aim.x,aim.y,aim.z,distance,focus,muscles);
+      effort,cheer,aim.x,aim.y,aim.z,distance,focus,muscles,reaction);
     flex(face,muscles.x,muscles.y);
   }
 }
@@ -79,6 +80,7 @@ const common=/* glsl */`
   uniform vec4 uEye;
   varying vec3 vRight, vUp;
   varying vec4 vFace;
+  varying float vThroat;
 `;
 
 export function eyeShader(shader,mat) {
@@ -123,7 +125,9 @@ export function eyeShader(shader,mat) {
       float lashes=min(0.,mimics.z);
       float lift=-uGaze.y*.0038-.00085*uGaze.z+side*.00145*uAct.y+.0026*uMuscles.z;
       float focus=.00178*effort*(1.-uExpression.z)+.00056*uExpression.z;
-      transformed.y+=inner*(lift-focus)+mimics.y*(lift+.0011*uExpression.z);
+      vThroat=max(0.,-mimics.y);
+      transformed.y+=inner*(lift-focus)+max(0.,mimics.y)*(lift+.0011*uExpression.z);
+      transformed.y+=max(0.,-uMuscles.y)*(.0051*inner-.0027*max(0.,mimics.y));
       transformed.x+=sign(position.x)*(-inner*focus*.51+nostril*.18*uExpression.x);
       transformed.z+=.00093*inner*effort+.00065*nostril*uExpression.z;
       float travel=anatomy.y*blink;
@@ -155,7 +159,7 @@ export function eyeShader(shader,mat) {
     float bell(float d) { return exp(-d*d); }
   `+shader.fragmentShader
     .replace('#include <map_fragment>',/* glsl */`
-      vec2 uv=fract(vMapUv);
+      vec2 uv=vec2(fract(vMapUv.x),min(1.,vMapUv.y));
       vec4 faceTexel=texture2D(map,vMapUv);
       vec3 skin=faceTexel.rgb;
       float eye=clamp(vFace.x,0.,1.);
@@ -181,17 +185,20 @@ export function eyeShader(shader,mat) {
       float socket=bell((h-1.)/12.)*bell(arc*.82);
       photo*=vec3(1.08,.997,.956)+cheek*vec3(.10,-.035,-.022)+vermilion*vec3(.10,-.08,-.031);
       skin=mix(skin,photo,amount*(.925+.065*vermilion-.11*socket));
+      vec3 throat=uPigment.rgb*vec3(.37626,.19462,.13014)*vec3(.957,.912,.897);
+      skin=mix(skin,throat,vThroat);
+      faceTexel.a=mix(faceTexel.a,.135,vThroat);
       float ear=max(0.,vFace.w);
       skin*=1.-ear*vec3(.68,.85,.87);
       float speck=skinGrain(vMapUv*vec2(8.,4.)+vec2(1.73,3.87)*uEye.w);
       float grains=(1.-max(eye,inner))*close*(1.-.76*socket)*(1.-.58*vermilion);
-      grains*=smoothstep(-117.,-86.,h)*(1.-smoothstep(51.,84.,h));
+      grains*=max(.84*vThroat,smoothstep(-117.,-86.,h)*(1.-smoothstep(51.,84.,h)));
       // Складки расходятся от уголка глаза только при работе щеки.
       // На замахе собирается переносица, на вдохе чуть приподнимается лоб.
       float folds=0.;
       if(close>.001 && xx<1.07 && h>-73. && h<56.) {
         float load=uMuscles.x+.43*uAct.w;
-        float joy=uMuscles.y;
+        float joy=max(0.,uMuscles.y);
         float crow=(xx-.616)*76.;
         float crowAt=h+.17*bias-.21*sin(.34*crow+bias)-1.67*speck;
         float lines=bell((crowAt-.26*crow-.23)/.56)*.61+
@@ -286,6 +293,13 @@ export function eyeShader(shader,mat) {
           }
         #endif
         #if NUM_POINT_LIGHTS > 0
+          // Светлая полоса открытой чаши между трибунами и козырьком.
+          // В ней по-разному читаются белок, тёмная радужка и зрачок.
+          float opening=bell((skyLight.y-.215-.06*sin(5.*skyLight.x))/.17);
+          float canopy=(.43+.57*pane)*(.67+.33*torn)*opening;
+          float globeFill=.17*(1.-.54*top)*(1.-.28*corner);
+          wet+=moist*facing*(sqrt(max(globe,vec3(0.)))*globeFill*vec3(1.0,.96,.94)
+            +vec3(.089,.103,.13)*canopy);
           for(int i=0;i<NUM_POINT_LIGHTS;i++){
             vec3 L=normalize(pointLights[i].position+vViewPosition);
             float shine=pow(max(0.,dot(N,normalize(L+V))),glossPower);

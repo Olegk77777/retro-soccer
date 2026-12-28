@@ -175,6 +175,9 @@ export async function checkExpressions({match:m,camera}=window.DBG) {
   const near=camera.clone(),far=camera.clone();
   p.reset(0,-8,0);
   m.ball.mesh.position.set(1.2,.11,-2);
+  const mate=m.teams[0].players[7],rival=m.teams[1].players[0];
+  mate.reset(1.4,-8,0);
+  rival.reset(-2,-8,0);
   near.position.copy(p.group.position).y+=1.66;
   near.position.z+=1.5;
   far.position.copy(near.position).z+=45;
@@ -182,7 +185,8 @@ export async function checkExpressions({match:m,camera}=window.DBG) {
     updateEyes(m,near);
     const {gaze,expression,action,muscles}=face.material.userData;
     return [...gaze.toArray(),...expression.toArray(),...action.toArray(),...muscles.toArray(),
-      ...['press','smile','shout'].map(k=>face.morphTargetInfluences[face.morphTargetDictionary[k]])];
+      ...['press','smile','shout'].map(k=>face.morphTargetInfluences[face.morphTargetDictionary[k]]),
+      mate.faceMesh.material.userData.muscles.y,rival.faceMesh.material.userData.muscles.y];
   }
   sample();
   const lashCount=()=> {
@@ -192,6 +196,28 @@ export async function checkExpressions({match:m,camera}=window.DBG) {
     return count;
   };
   const lashes=lashCount();
+  for(const q of all) {
+    const {eyes}=q.restFace.userData;
+    const [left,right]=q.look.head.lids;
+    if(Math.abs(eyes.y-eyes.z-left)>1e-6 || Math.abs(eyes.y+eyes.z-right)>1e-6)
+      throw Error('Высота век не совпала с портретом '+q.look.face);
+  }
+  // Челюсть и шея встречаются в общих треугольниках. Переход
+  // идёт от неподвижного края у воротника до движения за подбородком.
+  const {attributes:{uv1,position},index}=face.geometry;
+  const jaw=face.geometry.morphAttributes.position[face.morphTargetDictionary.shout];
+  let neck=0, joins=0, bottom=0, motion=0;
+  for(let i=0;i<uv1.count;i++) if(uv1.getX(i)<0) {
+    neck++;
+    if(position.getY(i)<1.515) bottom=Math.max(bottom,Math.abs(jaw.getY(i)));
+    motion=Math.max(motion,Math.abs(jaw.getY(i)));
+  }
+  for(let i=0;i<index.count;i+=3) {
+    const a=uv1.getX(index.getX(i)),b=uv1.getX(index.getX(i+1)),c=uv1.getX(index.getX(i+2));
+    if(Math.min(a,b,c)<0 && Math.max(a,b,c)>8) joins++;
+  }
+  if(!neck || joins<140 || bottom || motion<.008)
+    throw Error('Крепление челюсти '+JSON.stringify({neck,joins,bottom,motion}));
   updateEyes(m,far);
   if(lashes<300 || lashCount())throw Error('Проверить ресницы и дальнюю сетку');
   m.state='play';
@@ -204,6 +230,8 @@ export async function checkExpressions({match:m,camera}=window.DBG) {
     p.steps.wind=contact ? 1 : j>=195 && j<207 ? .42 : 0;
     p.steps.effort=(1+Math.sin(j*.071))*.5;
     p.setCheer(Math.max(0,Math.min(1,(j-249)/17,(370-j)/24)));
+    mate.goalReaction=.84*Math.max(0,Math.min(1,(j-265)/22,(381-j)/15));
+    rival.goalReaction=-.93*Math.max(0,Math.min(1,(j-242)/17,(378-j)/34));
     const before=r.count;
     r.record(dt,0,contact);
     if(r.count!==before)frames.set(r.count-1,sample());
@@ -211,7 +239,7 @@ export async function checkExpressions({match:m,camera}=window.DBG) {
     if(j===231)r.markGoal(r.players.indexOf(p));
   }
   if(!r.start(0)) throw Error('Не записан повтор');
-  let peak=0,hits=0,smiles=0,blinks=0,tested=0;
+  let peak=0,hits=0,smiles=0,blinks=0,tested=0,paired=0;
   const checked=new Set();
   do {
     for(const [i,ref] of frames){
@@ -224,13 +252,14 @@ export async function checkExpressions({match:m,camera}=window.DBG) {
       if(i%1 && view[14]>.99)hits++;
       if(view[15]>.6)smiles++;
       if(view[2]>.9)blinks++;
+      if(view[17]>.38 && view[18]<-.29)paired++;
       checked.add(i);
       tested++;
     }
   } while(r._nextSegment());
-  if(!(peak<.001 && hits && smiles && blinks && tested>checked.size))
-    throw Error('Мимика в повторе '+JSON.stringify({peak,hits,smiles,blinks,tested}));
-  return {unique,lashes,peak,hits,smiles,blinks,tested,frames:checked.size};
+  if(!(peak<.001 && hits && smiles && blinks && paired && tested>checked.size))
+    throw Error('Мимика в повторе '+JSON.stringify({peak,hits,smiles,blinks,paired,tested}));
+  return {unique,lashes,neck,joins,motion,peak,hits,smiles,blinks,paired,tested,frames:checked.size};
 }
 
 // Отдельная вкладка. Здесь намеренно меняется состояние матча.
