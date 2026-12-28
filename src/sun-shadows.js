@@ -67,7 +67,7 @@ export class SunShadows {
       this.net.add(net);
     }
     scene.add(this.net);
-    const capacity=2*(16*maxCasters+this.crew.length*2+this.goals.frames.length+2*this.flags.length+5);
+    const capacity=2*(16*maxCasters+this.crew.length*2+this.goals.frames.length+this.goals.supports.length+2*this.flags.length+5);
     const geo=new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry());
     this.segments=new THREE.InstancedBufferAttribute(new Float32Array(capacity*4),4);
     this.shapes=new THREE.InstancedBufferAttribute(new Float32Array(capacity*3),3);
@@ -135,6 +135,7 @@ export class SunShadows {
       }
     }
     for(const frame of this.goals.frames) this.line(frame.a0,frame.a1,CONFIG.goal.postRadius);
+    for(const {a0,a1,radius} of this.goals.supports) this.line(a0,a1,radius);
     // Полоса от печатного борта до проекции его верхней кромки.
     // Маска общая с людьми — две тени на земле не суммируются.
     const {field:F,boards:B}=CONFIG;

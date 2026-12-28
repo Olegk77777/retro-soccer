@@ -86,6 +86,10 @@ export class FrameBlend {
     this.spin = new THREE.Quaternion();
     this.ballEnd = new THREE.Vector3();
     this.spinEnd = new THREE.Quaternion();
+    this.nets = (match.ball.goals?.panels || []).map(panel => ({
+      panel, start: new Float32Array(panel.positions.length),
+      end: new Float32Array(panel.positions.length), moving: false,
+    }));
     this.marker = new THREE.Vector3();
     this.eye = new THREE.Vector3();
     this.look = new THREE.Vector3();
@@ -99,6 +103,11 @@ export class FrameBlend {
     this.segment = m.replay.seg;
     this.ball.copy(b.position);
     this.spin.copy(b.quaternion);
+    // Пишем видимые вершины. Во время повтора пружины уже спят.
+    for (const n of this.nets) {
+      n.moving = n.panel.deformed;
+      if (n.moving) n.start.set(n.panel.positions);
+    }
     for (const p of this.players) p.capture();
     this.cut = m.replay.cam || m.celebration.cam || m.introCam;
     if (this.cut) {
@@ -119,6 +128,13 @@ export class FrameBlend {
     this.spinEnd.copy(b.quaternion);
     b.position.lerpVectors(this.ball, this.ballEnd, k);
     b.quaternion.slerpQuaternions(this.spin, this.spinEnd, k);
+    for (const {panel,start,end,moving} of this.nets) {
+      if (!moving && !panel.deformed) continue;
+      const from = moving ? start : panel.rest;
+      end.set(panel.positions);
+      for (let i=0; i<end.length; i++) panel.positions[i] = from[i]+(end[i]-from[i])*k;
+      panel.positionsChanged();
+    }
     m.ball.updateShadow();
     for (const p of this.players) p.show(k);
     const star = m.controlledMarker.position;
@@ -144,6 +160,11 @@ export class FrameBlend {
     m.controlledMarker.position.copy(this.marker);
     b.position.copy(this.ballEnd);
     b.quaternion.copy(this.spinEnd);
+    for (const {panel,end,moving} of this.nets) {
+      if (!moving && !panel.deformed) continue;
+      panel.positions.set(end);
+      panel.positionsChanged();
+    }
     m.ball.updateShadow();
     for (const p of this.players) p.restore();
     this.active = false;
