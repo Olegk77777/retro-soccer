@@ -130,10 +130,15 @@ const light=/* glsl */`
       detail*=.59+.64*lightness;
     #endif
     if(vSilk.x<0.) {
-      totalEmissiveRadiance*=.055;
-      diffuseColor.rgb*=vec3(.58,.71,1.);
-      reflectedLight.directDiffuse*=vec3(.58,.71,1.);
-      reflectedLight.indirectDiffuse*=vec3(.58,.71,1.);
+      vec2 yarn=(vMapUv-vec2(.002,.973))/vec2(.009,.021);
+      float rib=yarn.x*138.+yarn.y*4.;
+      float weave=cos(6.2832*rib)*(1.-smoothstep(.21,.61,fwidth(rib)));
+      vec3 elastic=vec3(.58,.71,1.)*(1.+.28*weave);
+      totalEmissiveRadiance*=.065;
+      reflectedLight.directDiffuse*=elastic;
+      reflectedLight.indirectDiffuse*=elastic;
+      energy*=.6;
+      through=0.;
     }
     reflectedLight.directDiffuse+=scatter*detail*(reflectance*energy+warm*tint);
     reflectedLight.indirectDiffuse+=scatter*through*(.117+.082*vSilk.y)*

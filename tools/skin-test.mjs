@@ -68,13 +68,18 @@ test('В альбоме, матче и на стенде одна версия �
   assert.ok(read('src/pack.js').includes("'?v="+version+"'"));
   for (const page of ['index.html','tools/model-preview.html']) {
     const {imports}=JSON.parse(read(page).match(/<script type="importmap">([^<]+)<\/script>/)[1]);
-    const modules=['gaze','headshape','expression','celebration','face','hair','pack','player','sleeves','replay'];
+    const modules=['gaze','headshape','expression','celebration','face','hair','hair-fibres',
+      'hair-groom','hair-light','hair-motion','frame-blend','pack','player','sleeves','replay'];
     if(page==='index.html') modules.push('stickers');
     for(const key of modules) {
       const name='./src/'+key+'.js';
       assert.equal(imports[name],name+'?v='+version,page+' '+key);
     }
   }
+  assert.ok(read('src/hair.js').includes('locks.png?v='+version));
+  const atlas=readFileSync(new URL('../textures/faces/locks.png', import.meta.url));
+  assert.equal(atlas.toString('ascii',1,4),'PNG');
+  assert.deepEqual([atlas.readUInt32BE(16),atlas.readUInt32BE(20)],[1024,1024]);
   for(const name of ['irises','pores','strands']){
     const file=readFileSync(new URL('../textures/faces/'+name+'.jpg',import.meta.url));
     assert.equal(file.readUInt16BE(0),0xffd8);

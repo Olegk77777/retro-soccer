@@ -65,6 +65,7 @@ export async function checkHair({match:m,renderer}){
   requireTest(players.length>=18&&subjects.length>=2,'Отсутствует причёска');
   const stats={};
   let bytes=0,far=0,near=0;
+  const fibres={};
   for(const p of players){
     const h=p.hair;
     requireTest(h.motion.pose.length===hairSize(p.look),'Размер причёски для повтора');
@@ -77,6 +78,21 @@ export async function checkHair({match:m,renderer}){
     h.render(30);
   }
   for(const c of styles){
+    const kind=players.find(p=>p.hair.cuts===c).hair.motion.kind;
+    // По две вершины на волосок и шесть индексов на участок. Вместе
+    // проверяем ширину, разброс и количество отдельных волос на портрете.
+    const f=c.filaments, width=f.attributes.strandWidth.array;
+    let peak=0;
+    for(let i=0;i<width.length;i+=4){
+      requireTest(width[i]===-width[i+2]&&width[i+1]===width[i+3],'Несимметричный волосок');
+      peak=Math.max(peak,Math.abs(width[i]));
+    }
+    const count=f.attributes.position.count/2-f.index.count/6;
+    requireTest(count>200&&peak>0&&peak<=5800,'Недостаточно тонких волосков');
+    if(kind==='tied'||kind==='loose'){
+      requireTest(count>=2000,'Слишком редкий слой у длинных волос');
+      fibres[kind]={count,diameter:peak/50};
+    }
     bytes+=c.far.index.array.byteLength;
     requireTest(c.far.index.array.every(i=>i<c.near.attributes.position.count),'Лишняя вершина на общем плане');
     for(const g of [c.near,c.filaments]){
@@ -147,5 +163,5 @@ export async function checkHair({match:m,renderer}){
     requireTest(s.head>0&&s.body>0,'Волосы прошли сквозь тело '+kind+' '+JSON.stringify(s));
   }
   const playBytes=r.cap*(r.jointStride-r.hairOffset)*2;
-  return {stats,far,near,bytes,playBytes,programs:renderer.info.programs.length,contactError};
+  return {stats,fibres,far,near,bytes,playBytes,programs:renderer.info.programs.length,contactError};
 }

@@ -19,7 +19,7 @@ export function filamentLayer(kind,variant){
     const free=o.guide!==undefined,pre=o.pre||0;
     const trailing=free && !(o.w<.0025 && !pre);
     const count=long?(trailing?(tied?(o.guide===0?4:11):8):length<6?2:6):(length<6?1:3);
-    const n=o.far?1:count;
+    const n=o.far?1:o.lightLayer?3:count;
     paths.push({path,frame,o,n});
     vertices+=2*(length+1)*n;
     indices+=6*length*n;
@@ -38,16 +38,16 @@ export function filamentLayer(kind,variant){
       const length=path.length-1,free=o.guide!==undefined,pre=o.pre||0;
       const ends=free||!long;
       for(let j=0;j<count;j++){
-        const looseTip=rand()<.09;
+        const looseTip=rand()<(o.lightLayer?.025:.09);
         const base=span(-.955,.955);
         const hue=span(-.8,1);
         const pitch=span(0,6.28);
-        const r=span(.000035,.000092)*(looseTip?.84:1)*(long?1:.83);
-        const albedo=o.tone*(.13+2.12*rand()**1.31);
+        const r=span(.000017,.000053)*(looseTip?.84:1)*(long?1:.83);
+        const albedo=o.tone*(.19+1.91*rand()**1.26);
         const move=span(5,12)*(loose?1.42:tied?1:.64);
-        const sweep=span(-1,1)*(looseTip?.0062:.00155)*(long?1:.232);
+        const sweep=span(-1,1)*(looseTip?.0062:.00155)*(o.lightLayer?.37:long?1:.232);
         const lift=(long?span(.0008,.0044):span(.0003,.0021))*
-          (looseTip?span(1.19,2.22):1);
+          (looseTip?span(1.19,2.22):1)*(o.lightLayer?.49:1);
         const spread=span(-1,1)*(looseTip?.012:.0063)*(long?1:.227);
         const tail=ends?span(-.03,looseTip?.072:.035):0;
         const motion=span(.9,1.31);
@@ -89,7 +89,7 @@ export function filamentLayer(kind,variant){
             binding[b]=joint;binding[b+1]=Math.round((at-joint)*8192);
             binding[b+2]=Math.round(sway*8192);binding[b+3]=Math.round((.92+.14*oscill)*8192);
             width[c]=Math.round(side*radius*1e8);
-            width[c+1]=looseTip?5734:7946;
+            width[c+1]=looseTip?7864:11312;
           }
         }
       }
