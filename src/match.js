@@ -5,7 +5,7 @@
 
 import { matchRandom } from './match-random.js';
 import * as THREE from 'three';
-import { sanction, positionsForKick, aimKick, kickAxis } from './free-kick.js';
+import { sanction, positionsForKick, aimKick, kickAxis, runUpDistance } from './free-kick.js';
 import { takeSnapshot, flagged } from './line.js';
 import { chaseCost, feetPass } from './ai/shape.js';
 import { separateBodies, reachFor, shotBlock, rebound } from './ground.js';
@@ -933,7 +933,7 @@ export class Match {
     // Кольцевая запись для повтора: пишем позы уже ПОСЛЕ движения всех тел,
     // вместе с тем, чья была атака — по ней потом отматываем комбинацию.
     // Паузу после гола тоже пишем: мяч в сетке и первая реакция — часть эпизода.
-    this.replay.record(dt, this.teams.indexOf(this.possession));
+    this.replay.record(dt, this.teams.indexOf(this.possession), !!this.shotBy && this.ball.strikeAge === 0);
 
     this.updateHUD();
   }
@@ -1478,9 +1478,7 @@ export class Match {
     const a=p.group.position;
     const axis=r.axis;
     if (r.phase==='approach' && p===r.taker) {
-      const K=CONFIG.restart.free;
-      const u=Math.min(1,r.t/K.runTime);
-      const left=K.stand-(K.stand-K.contact)*Math.pow(u,1.56);
+      const left=runUpDistance(r.t);
       p.aiUpdate(dt,{x:axis.x,z:axis.z},{face:Math.atan2(axis.x,axis.z)});
       a.x=r.x-axis.x*left;
       a.z=r.z-axis.z*left;

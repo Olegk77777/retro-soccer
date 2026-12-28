@@ -29,7 +29,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=sound98a')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=strike82')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -1094,6 +1094,13 @@ export class Player {
   // которого производная на концах нулевая: слой не имеет права добавлять
   // рывка ни на старте, ни в самой ценной точке движения.
   _updateStrikeLean(dt) {
+    // У наземного удара разворот уже следует за постановкой стопы.
+    // Второй наклон по времени клипа дал бы рывок после контакта.
+    if (this.steps?.kick?.shot) {
+      this._leanT = this._leanP = this._leanR = this._leanW = this._leanA = 0;
+      this._leanWant = null;
+      return;
+    }
     const L = CONFIG.player.anim.strikeLean;
     if (!L || !L.enabled) return;
     let want = (this._leanT > 0 && this._leanWant) ? this._leanWant : null;

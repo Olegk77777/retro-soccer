@@ -683,10 +683,19 @@ export function runMatchTests(game = window.DBG) {
       airborne = false;
     let norm = 0,
       posError = 0,
+      hitSamples = 0,
+      hitTime = 0,
+      hitY = 0,
       samples = 0,
       ballError = 0;
     for (let n = 0; n < 2400; n++) {
       step();
+      if (!n) {
+        // Удар между двумя кадрами заполненного кольца. Эталон берём
+        // у живого игрока до начала повтора, с точностью упаковки позы.
+        hitTime = r.elapsed;
+        hitY = Math.round(scorer.poseBlend.bones[0].position.y * 100);
+      }
       states.add(m.state);
       if (['goalpause', 'celebration', 'replay'].includes(m.state) && m.controlledMarker.visible)
         hidden = false;
@@ -735,9 +744,15 @@ export function runMatchTests(game = window.DBG) {
         const bone = scorer.poseBlend.bones[0];
         const off = (f) =>
           (r._at(f) / r.stride) * r.jointStride + r.players.indexOf(scorer) * 25 * 7 + 5;
-        const a = r.joints[off(idx)],
-          b = r.joints[off(Math.min(idx + 1, r.seg.to))];
-        posError = Math.max(posError, Math.abs(bone.position.y - 0.01 * (a + (b - a) * (r.pos - idx))));
+        const next = Math.min(idx + 1, r.seg.to), fraction = r.pos - idx;
+        const a = r.joints[off(idx)], b = r.joints[off(next)];
+        let expected = a + (b - a) * fraction;
+        if (r.sampleTime[r._at(idx) / r.stride] < hitTime && hitTime < r.sampleTime[r._at(next) / r.stride]) {
+          // В середине интервала значение проходит точно через позу удара.
+          expected += (hitY - (a + b) / 2) * (1 - Math.abs(2 * fraction - 1));
+          hitSamples++;
+        }
+        posError = Math.max(posError, Math.abs(bone.position.y - 0.01 * expected));
         for (const j of scorer.poseBlend.bones)
           norm = Math.max(norm, Math.abs(j.quaternion.length() - 1));
         samples++;
@@ -763,6 +778,7 @@ export function runMatchTests(game = window.DBG) {
       'Две камеры повтора, сохранённая поза и нормальные повороты костей',
       [samples, norm, posError, [...angles]]
     );
+    ok(hitSamples >= 2, 'Фаза удара в заполненном кольце повтора', hitSamples);
     ok(salute >= 12, 'К концу празднования автор машет трибуне одной рукой', salute);
     ok(!missingCam.length && cut < 1e-4, 'Камера и мяч встают на место в первый кадр каждого плана', [missingCam, cut]);
     ok(cheer > 24 && echo > 6 && before === 0, 'Реакция автора на гол видна и в повторе только после гола', [cheer, echo, before]);
