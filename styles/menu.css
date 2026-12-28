@@ -1,0 +1,199 @@
+/* Пауза повторяет эфирную таблицу. В центре — раскладка того устройства,
+   с которого остановили матч. Во время перестановки кнопок поле открыто. */
+#pause-card, #settings {
+  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+  z-index:22; width:min(94%,32em); max-height:94%; box-sizing:border-box;
+  font:500 clamp(16px,min(3cqw,2.7cqh),28px)/1.3 var(--tv-font);
+  color:var(--tv-white); background:var(--tv-slab); text-shadow:var(--tv-shade);
+  box-shadow:.08em .15em .045em #0512397a;
+  overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y;
+  scrollbar-color:var(--tv-gold) var(--tv-head); scrollbar-width:thin;
+}
+#pause-card { text-align:center; padding-bottom:.75em; }
+#pause-card header, .settings-head {
+  display:flex; align-items:center; padding:.28em .85em .36em;
+  background:var(--tv-head); font-size:1.35em; letter-spacing:.05em; color:var(--tv-gold);
+}
+#pause-card header strong, .settings-head h2 { transform:skewX(var(--tv-skew)); }
+#pause-clock {
+  margin-left:auto; font-variant-numeric:tabular-nums; color:var(--tv-white);
+  transform:skewX(var(--tv-skew)); letter-spacing:.02em;
+}
+#pause-summary {
+  display:flex; gap:.4em; align-items:center; padding:.25em .95em .3em;
+  font:italic 700 1.3em/1.36 var(--tv-font); border-bottom:.13em dotted #ffffffb0;
+}
+#ps-home,#ps-away { flex:1; }
+#ps-score { font-size:1.35em; color:var(--tv-gold); letter-spacing:.055em; }
+#pause-buttons, .touch-guide #touch-guide {
+  display:grid; grid-template-columns:1fr 4.15em 1fr; align-items:stretch;
+  margin:.58em 0 0; line-height:1.48;
+}
+.touch-guide #pause-buttons { display:none; }
+.touch-guide #touch-edit { display:block; }
+#pause-card :is(#pause-buttons,#touch-guide) > * { padding-block:.17em; }
+#pause-card :is(#pause-buttons,#touch-guide) > :is(:nth-child(6n+4),:nth-child(6n+5),:nth-child(6n+6)) {
+  background:#06155748;
+}
+#pause-card :is(#pause-buttons,#touch-guide) span:nth-child(3n+1) { text-align:right; }
+#pause-card :is(#pause-buttons,#touch-guide) span:nth-child(3n) { text-align:left; }
+#pause-card :is(#pause-buttons,#touch-guide) span { padding-inline:.78em; }
+#pause-card :is(#pause-buttons,#touch-guide) b {
+  display:grid; place-items:center; color:var(--tv-gold);
+  font-weight:700; background-color:#07174796;
+}
+#touch-guide b { font-size:.81em; letter-spacing:.075em; }
+#pause-card b:empty { visibility:hidden; }
+#pause-card .side {
+  font:italic 600 .78em/1.6 var(--tv-font);
+  letter-spacing:.1em; color:#ffeb97;
+}
+#pause-options {
+  display:block; font:400 .78em/1.4 var(--tv-font); letter-spacing:.03em;
+  max-width:32em; margin:.85em auto; padding:0 1em;
+}
+#pause-card button, #settings button {
+  background:var(--tv-head); color:var(--tv-white); border:0; border-radius:0;
+  cursor:pointer; font:italic 600 .82em/1.25 var(--tv-font);
+  padding:.43em .76em; min-height:clamp(39px,5.2cqh,58px);
+  text-shadow:var(--tv-shade); letter-spacing:.05em;
+}
+.pause-nav { display:flex; padding:0 .82em; gap:3px; }
+#pause-card .pause-nav button { padding-inline:.32em; flex:1 1 auto; }
+#pause-card #pause-resume, #settings.quick :is(#stadium-done,#sound-done) {
+  margin-top:.5em; background:var(--tv-gold); color:var(--tv-ink);
+  font-size:1em; font-weight:700; text-shadow:none;
+  box-shadow:inset 0 -.12em 0 #ee9c24;
+}
+#pause-card #pause-resume { width:calc(100% - 1.64em); }
+#pause-resume::before { content:''; display:inline-block; margin-right:.55em; border:solid transparent;
+  border-width:.32em 0 .32em .58em; border-left-color:var(--tv-red); }
+
+/* Настройки и справочник. Главные регуляторы наверху, пояснения разворачиваются
+   по желанию. Шапка остаётся на стекле даже в самом конце длинного раздела. */
+#settings {
+  z-index:25; display:none; width:min(95%,38em); background:rgba(15,41,116,.94);
+  font-size:clamp(16px,min(2.3cqw,2.33cqh),25px); padding-bottom:.55em;
+  scroll-padding-top:4.5em; scroll-padding-bottom:1.2em;
+}
+#settings.show { display:block; }
+.settings-head {
+  position:sticky; top:0; z-index:7; background:var(--tv-ink);
+  gap:.6em; padding:.3em .48em .3em .72em;
+}
+.settings-head h2 { font:700 1.12em/1.36 var(--tv-font); margin:0 auto 0 0; }
+#settings .settings-head button { background:#254aa1; font-size:.61em; font-style:normal; }
+#settings #settings-close {
+  font:500 1.18em/1 var(--tv-font); order:2; padding:0 0 .12em; width:1.5em;
+  min-width:40px; color:var(--tv-white);
+}
+#settings h3 {
+  margin:0; background:#244baf; border-top:1px solid #99b3fb78;
+  cursor:pointer; letter-spacing:.07em; outline-offset:-3px;
+  font:italic 600 1.08em/1.32 var(--tv-font); padding:.48em .9em;
+  color:var(--tv-gold); display:flex; align-items:center; gap:.66em;
+}
+#settings h3::before {
+  content:''; display:inline-block; width:0; height:0;
+  border:solid transparent; border-width:.25em 0 .25em .42em;
+  border-left-color:currentColor; transform:rotate(90deg);
+}
+#settings h3.folded { background:#163781; color:var(--tv-white); }
+#settings h3.folded::before { transform:none; }
+#settings h3.folded + .sect { display:none; }
+#settings .sect { padding:.42em 1.05em .64em; }
+#settings .row { margin:.4em 0; letter-spacing:.012em; line-height:1.44; font-weight:400; }
+#settings .key { color:var(--tv-gold); font-weight:600; }
+#settings summary { color:#ffeb9f; cursor:pointer; padding:.36em 0 .1em; font-size:.91em; }
+#settings :is(.adjust,.sound-mix label,.stadium-options label) {
+  display:grid; align-items:center; gap:.65em; min-height:2.4em;
+}
+#settings :is(.adjust,.sound-mix label) { grid-template-columns: 36% 1fr 22%; }
+#settings .adjust.choice { grid-template-columns:36% 1fr; }
+#settings label { min-width:0; }
+#settings .adjust + .adjust, #settings .sound-mix label + label { border-top:1px dotted #fff6; }
+#settings input[type=range] {
+  appearance:none; background:none; display:block; width:100%; margin:0;
+  height:2.4em; min-width:0; cursor:pointer; touch-action:pan-y;
+}
+#settings input[type=range]::-webkit-slider-runnable-track {
+  height:7px; background:repeating-linear-gradient(90deg,#031448 0 1px,#a3bdf1 1px 5%);
+}
+#settings input[type=range]::-webkit-slider-thumb {
+  appearance:none; width:17px; height:23px; border:2px outset #ffe88e;
+  margin-top:-8px; background:var(--tv-gold); box-shadow:2px 2px #06173a;
+}
+#settings input[type=range]::-moz-range-track {
+  height:7px; background:repeating-linear-gradient(90deg,#031448 0 1px,#a3bdf1 1px 5%);
+}
+#settings input[type=range]::-moz-range-thumb {
+  width:14px; height:20px; border:2px outset #ffe88e; border-radius:0;
+  background:var(--tv-gold); box-shadow:2px 2px #06173a;
+}
+#settings output {
+  text-align:right; line-height:1.12; color:var(--tv-gold);
+  font-size:.95em; font-variant-numeric:tabular-nums;
+}
+#set-assist-val::after,#set-pass-assist-val::after { content:'%'; }
+#settings select {
+  color:var(--tv-white); background:var(--tv-ink); border:1px solid #98b7facc;
+  border-radius:0; cursor:pointer; text-align:left; padding:.26em .38em;
+  width:100%; min-width:0; font:500 .92em/1.35 var(--tv-font);
+  text-transform:uppercase; letter-spacing:.042em; min-height:2.12em;
+}
+#settings select:disabled { opacity:.63; cursor:default; }
+#settings .stadium-options { display:grid; grid-template-columns:1fr 1fr; gap:0 1.3em; }
+#settings .stadium-options label { grid-template-columns:1fr; gap:.18em; padding:.26em 0; }
+#settings #sound-defaults { background:#264eaa; font-style:normal; margin-top:.38em; }
+#stadium-done, #sound-done { display:none; }
+
+/* Из паузы — узкая панель справа, чтобы сразу видеть изменения на газоне. */
+#settings.quick {
+  width:min(21em,94%); left:auto; right:3%; transform:translateY(-50%);
+  padding:0; background:rgba(15,41,116,.91);
+}
+#settings.quick > :not(.settings-head),
+#settings.quick :is(.row,.adjust,details,#settings-fold) { display:none; }
+#settings.quick:not(.audio-only) #stadium-section + .sect,
+#settings.quick.audio-only #sound-section + .sect { display:block; }
+#settings.quick .settings-head { font-size:1.17em; }
+#settings.quick .stadium-options { grid-template-columns:1fr; }
+#settings.quick .stadium-options label {
+  grid-template-columns:5.4em 1fr; gap:.26em; min-height:2.63em; padding:.14em 0;
+}
+#settings.quick .sound-mix label { grid-template-columns:4.35em 1fr 2.6em; min-height:3.12em; }
+#settings.quick :is(#stadium-done,#sound-done) { display:block; width:100%; }
+#settings.quick #sound-defaults { width:100%; }
+@media (hover:hover) {
+  #pause-card button:hover, #settings button:hover, #settings h3:hover { background:#3364d5; }
+  #pause-card #pause-resume:hover, #settings.quick :is(#stadium-done,#sound-done):hover { background:#ffec94; }
+}
+#pause-card button:active, #settings button:active { transform:translateY(1px); }
+@container (max-width: 530px) {
+  #pause-card { font-size:clamp(15px,4.48cqw,20px); }
+  #pause-summary { gap:.24em; padding:.4em .6em; font-size:1.06em; }
+  .pause-nav { padding-inline:.52em; flex-wrap:wrap; }
+  #pause-card .pause-nav button { flex-basis:31%; }
+  #pause-card #pause-resume { width:calc(100% - 1.04em); }
+  #pause-card :is(#pause-buttons,#touch-guide) span { padding-inline:.35em; }
+  #pause-buttons,.touch-guide #touch-guide { grid-template-columns:1fr 3.44em 1fr; }
+  #pause-card .side { font-size:.76em; }
+  #settings .sect { padding-inline:.74em; }
+  #settings .adjust { gap:.45em; grid-template-columns:34% 1fr 24%; }
+  #settings .stadium-options { grid-template-columns:1fr; }
+  #settings .stadium-options label { grid-template-columns:5.4em 1fr; }
+  #settings .settings-head { gap:.22em; padding-left:.5em; }
+  #settings .settings-head h2 { font-size:.92em; }
+}
+@container (max-height: 520px) {
+  #pause-card { font-size:clamp(13px,3.84cqh,18px); width:min(93%,40em); padding-bottom:.43em; }
+  #pause-card header { font-size:1.14em; padding-block:.13em; }
+  #pause-summary { padding-block:.1em; font-size:1.07em; }
+  #pause-buttons,.touch-guide #touch-guide { margin:.22em 0 0; line-height:1.23; }
+  #pause-options { margin:.4em auto; max-width:none; }
+  #pause-card button,#settings button { min-height:34px; }
+  #pause-card #pause-resume { margin-top:.28em; }
+  #settings.quick .stadium-options label { min-height:33px; padding:.06em 0; }
+  #settings.quick select { min-height:31px; padding-block:0; }
+  #settings.quick .settings-head { padding-block:.12em; }
+}

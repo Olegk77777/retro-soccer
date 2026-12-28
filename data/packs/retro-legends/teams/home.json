@@ -1,6 +1,8 @@
 {
   "name": "БРАЗИЛИА",
   "short": "БРЗ",
+  "flag": "./textures/tv/canary.svg",
+  "cover": 9,
   "colors": {
     "primary": "#f6cf19",
     "gk": "#155c38"

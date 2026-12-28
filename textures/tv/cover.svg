@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="none">
+  <defs>
+    <pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle r="1.6" cx="3" cy="3" fill="#234491"/></pattern>
+    <linearGradient id="fade" x2=".8" y2=".5"><stop stop-color="white"/><stop offset="1"/></linearGradient>
+    <mask id="tint"><path d="M0 0h1440v900H0z" fill="url(#fade)"/></mask>
+  </defs>
+  <!-- Широкая дуга обложки открывает живой стадион справа. -->
+  <path fill="#132b71" d="M0 0H1340Q718 160 667 900H0Z"/>
+  <path fill="#395fbb" d="M0 0H1310Q680 177 608 900H0Z"/>
+  <path fill="#ffcd28" d="M0 0H1242Q665 154 574 900H0Z"/>
+  <path fill="#faf1d8" d="M0 0H1210Q630 164 563 900H0Z"/>
+  <path fill="url(#dots)" opacity=".35" mask="url(#tint)" d="M0 0H1180Q646 157 549 900H0Z"/>
+  <path fill="#153687" d="M0 0H1030Q397 52 0 263Z"/>
+  <path fill="#f7be1c" d="M0 0H1000Q365 59 0 218Z"/>
+  <path fill="#d93424" d="M0 0H970Q392 53 0 194Z"/>
+  <path fill="#f3572e" d="M0 0H869Q285 63 0 158Z"/>
+  <path fill="#e03826" d="M0 0H707Q286 37 0 117Z"/>
+  <path fill="#faf1d8" d="M0 118Q222 33 755 0 282 40 0 137Z"/>
+  <path fill="#13296c" d="M0 794Q510 965 1440 704V900H0Z"/>
+  <path fill="#234798" d="M0 827Q585 967 1440 763V900H0Z"/>
+  <path fill="url(#dots)" d="M0 851Q586 972 1440 803V900H0Z"/>
+  <path fill="#ffce21" d="M530 900Q1116 864 1440 756V900Z"/>
+  <path fill="#f9efcf" d="M710 900Q1186 861 1440 768V900Z"/>
+  <path fill="#e03826" d="M835 900Q1223 861 1440 789V900Z"/>
+</svg>

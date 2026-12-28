@@ -4,14 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Футбол 98</title>
-  <link rel="icon" href="data:,">
-  <!-- Шрифт телеграфики: узкий гротеск с кириллицей — так выглядели плашки
-       трансляций 90-х. Jersey 10 / Press Start 2P из первоначального плана
-       отпали: у Jersey 10 нет кириллицы, а пиксельный шрифт — это приставка,
-       а не телевизор. Не загрузился — падаем на системный узкий гротеск. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="icon" href="./textures/tv/leather.svg" type="image/svg+xml">
+  <link rel="preload" href="./textures/type/oswald-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./textures/type/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     :root {
       --tv-font: "Oswald", "PT Sans Narrow", "Arial Narrow", Arial, sans-serif;
@@ -221,500 +216,10 @@
       .tv-key { width: auto; min-width: 62px; }
     }
 
-    /* Плашка игрока с мячом: номер и фамилия внизу кадра, как в футсимах.
-       Собрана из тех же кирпичей, что табло — это графика ОДНОГО эфира. */
-    #nameplate {
-      /* Выше шпаргалки и бегущей строки составов */
-      position: fixed; left: 18px; bottom: 58px;
-      display: none; align-items: stretch;
-      transform: skewX(var(--tv-skew));
-      font-family: var(--tv-font);
-      background: var(--tv-slab);
-      color: #fff; font-size: 18px; font-weight: 700; letter-spacing: 3px;
-      pointer-events: none; z-index: 10;
-    }
-    #nameplate.show { display: flex; }
-
-    /* Плашка статистики на финальном свистке — телеграфика УТ-1: тот же
-       скошенный блок и золотой акцент, что у заставки матча */
-    #stats-card {
-      position: fixed; left: 50%; bottom: 18%;
-      transform: translateX(-50%) translateY(18px);
-      font-family: var(--tv-font); text-align: center;
-      opacity: 0; pointer-events: none; z-index: 11;
-      transition: opacity 0.5s ease-out, transform 0.5s ease-out;
-    }
-    #stats-card.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    #stats-title {
-      display: block; transform: skewX(var(--tv-skew));
-      background: var(--tv-slab); color: #fff;
-      font-size: clamp(15px, 2.4vw, 26px); font-weight: 700;
-      letter-spacing: 4px; padding: 4px 26px; margin-bottom: 6px;
-    }
-    #stats-body {
-      display: block; transform: skewX(var(--tv-skew));
-      background: var(--tv-slab); color: #fff;
-      font-size: clamp(11px, 1.7vw, 18px); font-weight: 500;
-      letter-spacing: 2px; padding: 8px 22px;
-    }
-    #stats-body .st-row {
-      display: grid; grid-template-columns: 3.5em 1fr 3.5em;
-      gap: 10px; padding: 2px 0; align-items: baseline;
-    }
-    #stats-body .st-label { color: var(--tv-gold); font-weight: 600; }
-    #stats-body .st-a { text-align: right; }
-    #stats-body .st-b { text-align: left; }
-
-    /* Радар — служебная графика, как полоска силы: БЕЗ скоса (skew исказил
-       бы геометрию поля) и без плашки телеграфики. Внизу по центру, как в
-       PES; на таче стик слева и кнопки справа его не задевают. */
-    #radar {
-      position: fixed; left: 50%; bottom: 10px;
-      transform: translateX(-50%);
-      width: clamp(111px, 15%, 207px);
-      aspect-ratio: 105 / 68;
-      display: none;
-      pointer-events: none; z-index: 9;
-    }
-    #radar.show { display: block; }
-    #np-mark { width: 7px; align-self: stretch; background: #888; }
-    #np-num {
-      display: flex; align-items: center; padding: 2px 10px 1px;
-      color: var(--tv-gold);
-      background: rgba(0, 0, 0, 0.35);
-      font-variant-numeric: tabular-nums;
-    }
-    #np-name { display: flex; align-items: center; padding: 2px 13px 1px; }
-
-    /* Логотип телеканала в ЛЕВОМ верхнем углу — настоящий «жучок» эфира.
-       Картинку назначает ПАК атрибутики (data/packs/<id>/pack.json →
-       textures.channelLogo): у своей сборки реальный УТ-1, у публичной
-       вымышленный УГ-1. Пак без логотипа — блок просто не показывается. */
-    #channel-logo {
-      position: fixed; top: 38px; left: 28px;
-      height: clamp(40px, 7.6vh, 78px); width: auto;
-      opacity: 0.82; pointer-events: none; display: none;
-      filter: drop-shadow(0 0 6px rgba(120, 200, 255, 0.55))
-              drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.55));
-    }
-    #channel-logo.show { display: block; }
-
-    /* ================= ТЕЛЕГРАФИКА =================
-       Стиль один на всю инфографику матча и снят с логотипа УТ-1: плоский
-       скошенный блок, тяжёлый узкий гротеск с наклоном, никаких градиентов,
-       рамок и объёмных теней. Раньше плашки были «объёмными» — тёмно-синий
-       градиент с окантовкой и подложкой; рядом с минималистичным жучком
-       канала это выглядело из разных эпох (фидбек Олега 27.07.2026).
-
-       Наклон делает САМ блок (skewX), текст наклоняется вместе с ним — ровно
-       как в знаке УТ-1, где курсив и есть вся форма. Поэтому обратного
-       раскоса у текста нет: он не нужен и только вернул бы прямые буквы. */
-    :root { --tv-skew: -11deg; --tv-slab: rgba(6, 8, 16, 0.74); }
-
-    #scoreboard {
-      position: fixed; top: 12px; left: 50%;
-      transform: translateX(-50%) skewX(var(--tv-skew));
-      display: flex; align-items: stretch;
-      font-family: var(--tv-font);
-      background: var(--tv-slab);
-      color: #fff; font-weight: 700; font-size: 19px; letter-spacing: 3px;
-      cursor: pointer; z-index: 10; border: 0; padding: 0;
-    }
-    #pause-card {
-      position: fixed; top: 52%; left: 50%; z-index: 36; cursor: pointer;
-      width: min(476px, 90%); transform: translate(-50%,-50%);
-      color: white; border: 0; border-left: 5px solid var(--tv-gold);
-      background: rgba(7,12,24,.96); padding: clamp(7px,2.3cqh,16px) clamp(12px,3cqw,25px);
-      font: 700 clamp(16px,4cqh,24px)/1.3 var(--tv-font); letter-spacing: 3px;
-    }
-    #pause-buttons { display:grid; gap:.16em .4em; grid-template-columns: 1fr auto 1fr;
-      text-align:left; font: 500 clamp(12px,2.55cqh,17px)/1.24 var(--tv-font);
-      padding: .45em 0; margin:.28em 0; border-block: 1px solid #ffffff40; letter-spacing: .02em; }
-    #pause-buttons span:nth-child(3n+1) { text-align:right; }
-    #pause-buttons b { padding:0 .7em; text-align:center; color:var(--tv-gold); }
-    #pause-options { font:400 clamp(11px,2.45cqh,15px)/1.3 var(--tv-font);
-      display:block; margin:.36em 0 .68em; letter-spacing:.02em; }
-    #pause-buttons .side { color:#bcc7dc; letter-spacing:.12em; font-size:.87em; }
-    .paused :is(#hint,#matchcard,#lineups,#power,#nameplate,#goal-card,#goal-flash,#replay-tag),
-    #tv-screen:has(#settings.show) :is(#pause-card,#touch-pad,#power,#hint) { visibility:hidden; }
-    .paused #lineups-text { animation-play-state:paused; }
-    #scoreboard span { display: flex; align-items: center; }
-    .sb-team { padding: 3px 12px 2px; }
-    /* Метка команды — тот же скошенный штрих, что «1» в знаке канала */
-    .sb-mark { width: 7px; align-self: stretch; background: #888; }
-    #sb-score {
-      color: var(--tv-gold); padding: 3px 13px 2px;
-      background: rgba(0, 0, 0, 0.35);
-    }
-    #sb-time {
-      color: #8fe05a; min-width: 44px; justify-content: flex-end;
-      padding: 3px 12px 2px; font-weight: 500;
-      font-variant-numeric: tabular-nums;
-    }
-
-    #goal-flash {
-      position: fixed; top: 34%; left: 0; right: 0;
-      text-align: center; font-family: var(--tv-font);
-      color: #fff; font-weight: 700; font-size: 9vw; letter-spacing: 10px;
-      text-shadow: 0 0 18px rgba(255,255,120,0.9), 4px 4px 0 #000;
-      opacity: 0; pointer-events: none;
-      transition: opacity 0.15s;
-    }
-    #goal-flash.show { opacity: 1; }
-
-    /* Титр автора гола: тот же плоский скошенный блок */
-    #goal-card {
-      position: fixed; bottom: 12%; left: 50%;
-      transform: translate(-50%, 0) skewX(var(--tv-skew)) translateY(14px);
-      display: flex; align-items: stretch; font-family: var(--tv-font);
-      background: var(--tv-slab);
-      color: #fff; font-size: 19px; font-weight: 700; letter-spacing: 3px;
-      opacity: 0; pointer-events: none; z-index: 10;
-      transition: opacity 0.25s ease-out, transform 0.25s ease-out;
-    }
-    #goal-card.show {
-      opacity: 1;
-      transform: translate(-50%, 0) skewX(var(--tv-skew)) translateY(0);
-    }
-    #goal-card .gc-mark { width: 7px; align-self: stretch; background: #888; }
-    #goal-card .gc-team { padding: 4px 14px 3px; }
-    #goal-card .gc-min {
-      padding: 4px 12px 3px; color: var(--tv-gold);
-      background: rgba(0, 0, 0, 0.35);
-    }
-
-    /* Повтор: плашка с красным «глазом» записи и полосы видеомагнитофона */
-    #replay-tag {
-      position: fixed; top: 56px; left: 50%;
-      transform: translateX(-50%) skewX(var(--tv-skew));
-      display: none; align-items: center; gap: 9px;
-      font-family: var(--tv-font); font-size: 16px; font-weight: 700;
-      letter-spacing: 4px; color: #fff; padding: 2px 13px 1px;
-      background: var(--tv-slab);
-      pointer-events: none; z-index: 10;
-    }
-    #replay-tag.show { display: flex; }
-    #replay-tag::before {
-      content: ''; width: 10px; height: 10px; border-radius: 50%;
-      background: #e0332a; box-shadow: 0 0 7px rgba(224,51,42,0.9);
-      animation: rec-blink 1s steps(1, end) infinite;
-    }
-    @keyframes rec-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0.15; } }
-    /* Тонкие бегущие полосы поверх кадра — «лента прокручивается».
-       Живут на СТЕКЛЕ, а не на body: иначе полосы поползли бы и по корпусу. */
-    body.replaying #tv-screen::after {
-      content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 9;
-      background: repeating-linear-gradient(
-        180deg,
-        rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 1px,
-        rgba(0,0,0,0) 1px, rgba(0,0,0,0) 5px);
-      animation: tape-roll 1.4s linear infinite;
-    }
-    @keyframes tape-roll { from { background-position-y: 0; } to { background-position-y: 40px; } }
-
-    /* Заставка перед матчем: кто с кем, где и когда — как титр в начале эфира */
-    #matchcard {
-      position: fixed; left: 50%; bottom: 9%;
-      transform: translateX(-50%) translateY(18px);
-      font-family: var(--tv-font); text-align: center;
-      opacity: 0; pointer-events: none; z-index: 10;
-      transition: opacity 0.5s ease-out, transform 0.5s ease-out;
-    }
-    #matchcard.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    #mc-teams {
-      display: flex; align-items: stretch; justify-content: center;
-      transform: skewX(var(--tv-skew));
-      background: var(--tv-slab);
-      color: #fff; font-size: clamp(15px, 3.45cqh, 32px); font-weight: 700;
-      letter-spacing: .15em;
-    }
-    #mc-venue {
-      margin-top: min(6px,.66cqh); color: rgba(255,255,255,0.91);
-      font-size: clamp(10px,1.74cqh,16px); letter-spacing: .17em;
-      text-shadow: 1px 1px 0 #000;
-    }
-
-    /* Панель настроек: ретро-оверлей в духе ТВ-меню */
-    #settings {
-      /* Меню живёт НА СТЕКЛЕ телевизора, поэтому размеры — в процентах от
-         экрана, а не во vw/vh: иначе панель вылезала бы за рамку корпуса */
-      position: fixed; top: 4%; left: 50%; transform: translateX(-50%);
-      width: min(600px, 94%); max-height: 90%; overflow-y: auto;
-      background: rgba(0, 0, 10, 0.92); color: #ddd;
-      border: 1px solid rgba(255,255,255,0.45);
-      padding: 18px 22px; z-index: 12; display: none;
-      font-size: 13px; line-height: 1.55;
-      touch-action: pan-y;
-    }
-    #settings.show { display: block; }
-    #settings h2 {
-      margin: 0 0 12px; font-size: 16px; letter-spacing: 4px; color: #fff;
-    }
-    #settings h3 {
-      margin: 16px 0 6px; font-size: 13px; letter-spacing: 2px; color: #e8d44d;
-      border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 4px;
-    }
-    /* Секции меню складываются: справочник управления — это стена текста,
-       и без сворачивания до настроек камеры приходилось листать полэкрана
-       (фидбек Олега 27.07.2026). Разметку секций собирает main.js по <h3> —
-       так новый раздел не требует ни строчки вёрстки. */
-    #settings h3 {
-      cursor: pointer; user-select: none; display: flex; align-items: center;
-      gap: 8px; touch-action: manipulation;
-    }
-    #settings h3::before {
-      content: '▾'; font-size: 11px; width: 10px; flex: 0 0 auto;
-      color: rgba(255,255,255,0.55); transition: transform 0.12s;
-    }
-    #settings h3.folded::before { transform: rotate(-90deg); }
-    #settings h3:hover { color: #fff; }
-    #settings .sect { overflow: hidden; }
-    #settings h3.folded + .sect { display: none; }
-    #settings-fold {
-      position: absolute; top: 12px; right: 44px;
-      background: none; border: 1px solid rgba(255,255,255,0.3);
-      color: #ddd; font-family: var(--tv-font); font-size: 11px;
-      letter-spacing: 1px; padding: 2px 8px; cursor: pointer;
-      touch-action: manipulation;
-    }
-    #settings-fold:active { background: rgba(255,255,255,0.18); }
-    #settings .row { margin: 3px 0; }
-    #settings .key { color: #fff; font-weight: bold; }
-    #settings select {
-      width: min(270px, 100%); margin-left: 6px; padding: 4px 8px;
-      background: #111521; color: #eee;
-      border: 1px solid rgba(255,255,255,0.45);
-      font-family: var(--tv-font); font-size: 12px; letter-spacing: 1px;
-    }
-    #settings-close {
-      position: absolute; top: 10px; right: 14px;
-      background: none; border: none; color: #eee; font-size: 20px;
-      font-family: inherit; cursor: pointer; padding: 4px 8px;
-      touch-action: manipulation;
-    }
-    #settings .stadium-options {
-      display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px 10px;
-      margin-bottom: 8px; font-family: var(--tv-font);
-    }
-    #settings .stadium-options label { display: grid; gap: 3px; color: #d9dce6; }
-    #settings .stadium-options select {
-      width: 100%; min-width: 0; margin: 0; height: 34px;
-      background-color: #202b44; border: 1px solid #66738e;
-      font: 500 13px/1 var(--tv-font); letter-spacing: .04em;
-    }
-    #settings .stadium-options select:disabled { opacity: .54; }
-    #stadium-done, #sound-done { display: none; }
-    .sound-mix { display: grid; font: 500 15px/1.2 var(--tv-font); color: white; }
-    .sound-mix label { display: grid; align-items: center; grid-template-columns: 74px minmax(0,1fr) 46px;
-      min-height: 43px; gap: 8px; }
-    .sound-mix input { width: 100%; min-width: 0; margin: 0; height: 38px; touch-action: none;
-      cursor: pointer; accent-color: var(--tv-gold); }
-    .sound-mix output { text-align: right; color: var(--tv-gold); font-variant-numeric: tabular-nums; }
-    #sound-defaults { color: var(--tv-gold); background: transparent; border: none; font: 500 13px var(--tv-font);
-      padding: 9px 0; letter-spacing: .09em; cursor: pointer; touch-action: manipulation; }
-    #settings.quick.audio-only #sound-section, #settings.quick.audio-only #sound-section + .sect { display: block; }
-    #settings.quick.audio-only #stadium-section, #settings.quick.audio-only #stadium-section + .sect { display: none; }
-    /* Те же элементы управления на паузе занимают только край экрана. */
-    #settings.quick {
-      box-sizing: border-box; width: min(316px,94%); left: auto; right: 3%; top: 50%;
-      transform: translateY(-50%); max-height: 92%; padding: 13px 17px 16px;
-      background: rgba(7,12,24,.95); border: none; border-left: 4px solid var(--tv-gold);
-      font: 400 15px/1.3 var(--tv-font); color: white; z-index: 37;
-    }
-    #settings.quick > * { display: none; }
-    #settings.quick #stadium-section, #settings.quick #settings-close,
-    #settings.quick #stadium-section + .sect { display:block; }
-    #settings.quick :is(#stadium-section,#sound-section) {
-      font: 700 18px/1.5 var(--tv-font); letter-spacing:.14em; margin:0 0 10px;
-      color:white; pointer-events:none;
-    }
-    #settings.quick :is(#stadium-section,#sound-section)::before, #settings.quick .row { display:none; }
-    #settings.quick #settings-close { top: 6px; right: 7px; min-width: 39px; min-height: 39px; }
-    #settings.quick .stadium-options { grid-template-columns:1fr; }
-    #settings.quick .stadium-options label {
-      grid-template-columns: 37% minmax(0,1fr); align-items:center; font-size:14px;
-    }
-    #settings.quick .stadium-options select { height:39px; }
-    #settings.quick :is(#stadium-done,#sound-done) {
-      display:block; width:100%; margin: 12px 0 0; padding: 9px 7px; border: 0;
-      font: 700 15px/1.4 var(--tv-font); color:var(--tv-navy-deep);
-      letter-spacing:.1em; background: var(--tv-gold); cursor:pointer;
-    }
-    @media (max-height:410px) {
-      #settings.quick { padding: 8px 12px; }
-      #settings.quick .stadium-options { gap:4px; }
-      #settings.quick :is(#stadium-section,#sound-section) { margin-bottom:5px; }
-      #settings.quick .stadium-options select { height:31px; }
-      #settings.quick :is(#stadium-done,#sound-done) { margin: 7px 0 0; padding:6px; }
-    }
-    #hint {
-      position: fixed; bottom: 16px; left: 16px;
-      color: rgba(255,255,255,0.65); font-size: 13px;
-      pointer-events: none;
-      text-shadow: 1px 1px 0 #000;
-      transition: opacity 1.2s ease-out;
-    }
-    /* Шпаргалка гаснет, когда игра пошла: в эфире нет строки с раскладкой.
-       Временные подсказки (стандарты, вратарь) зажигают её снова. */
-    #hint.dim { opacity: 0; }
-
-    /* Бегущая строка с составами — как в начале трансляции 90-х.
-       Полоса идёт ровно, без скоса: скошенная лента при движении «плывёт»
-       и читается хуже. Наклон живёт в самих буквах — этого хватает, чтобы
-       строка была из той же графики, что табло и жучок канала. */
-    #lineups {
-      position: fixed; left: 0; right: 0; bottom: 0;
-      height: 30px; overflow: hidden; display: none;
-      background: var(--tv-slab);
-      pointer-events: none; z-index: 11;
-    }
-    #lineups.show { display: block; }
-    #lineups-text {
-      position: absolute; top: 0; left: 0; white-space: nowrap;
-      height: 100%; display: flex; align-items: center;
-      font-family: var(--tv-font); font-weight: 500; font-style: italic;
-      font-size: 16px; letter-spacing: 2px; color: #fff;
-      /* Стартовая позиция и длина прохода считаются в JS от реальной ширины
-         текста — иначе скорость строки зависела бы от длины состава */
-      animation: lineups-roll var(--roll, 14s) linear 1 forwards;
-      will-change: transform;
-    }
-    @keyframes lineups-roll {
-      from { transform: translateX(var(--from, 100vw)); }
-      to   { transform: translateX(var(--to, -100%)); }
-    }
-    #lineups-text .lu-team { color: var(--tv-gold); font-weight: 700; font-style: normal; }
-    #lineups-text .lu-num { color: #8fe05a; }
-    #lineups-text .lu-sep { color: rgba(255,255,255,0.35); padding: 0 14px; }
-
-    /* Шкала замаха удара */
-    #power {
-      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
-      width: 180px; height: 10px; display: none;
-      border: 1px solid rgba(255,255,255,0.5); background: rgba(0,0,0,0.5);
-    }
-    #power-fill { height: 100%; width: 0%; background: #e8d44d; }
-    #power-fill.over { background: #e04a30; } /* красная зона: передержка */
-
-    /* ================= СТАРТОВЫЙ ВОПРОС ПРО ЗВУК =================
-       Браузер разрешает звук только после нажатия, и разрешение живёт РОВНО
-       ОДИН документ — после перезагрузки страницы всё заново. Пока вопроса
-       не было, первым жестом оказывалось нажатие ПАС на розыгрыше, и вся
-       заставка шла в тишине (фидбек Олега 30.07.2026). Теперь игра стартует
-       с этой плашки: пока она висит, матч заморожен, а ответ «ДА» заводит
-       звук прямо в обработчике нажатия.
-
-       Графика — та же телеграфика эфира: плоские скошенные блоки, узкий
-       гротеск, один золотой акцент. Живёт НА СТЕКЛЕ телевизора, поэтому
-       размеры в процентах от экрана, а не во vw/vh (как у #settings). */
-    #sound-gate {
-      position: absolute; inset: 0; z-index: 20; color:white;
-      display: flex; align-items: flex-end; justify-content: center;
-      background:linear-gradient(transparent 40%,rgba(2,6,15,.2) 58%,rgba(2,6,15,.82));
-      font-family:var(--tv-font); -webkit-tap-highlight-color:transparent;
-      padding: 0 5% max(6cqh,env(safe-area-inset-bottom));
-    }
-    #sound-gate.hide { display:none; }
-    #tv-screen:has(#sound-gate:not(.hide)) :is(#scoreboard,#matchcard,#hint,#lineups,#nameplate) {visibility:hidden}
-    #tv-screen:has(#sound-gate:not(.hide)) #lineups-text {animation-play-state:paused}
-    .sg-card { text-align:center; width:min(92%,500px); }
-    .sg-kicker, #sg-teams, #sg-venue, .sg-btn, #light-modes button {
-      transform:skewX(var(--tv-skew)); font-family:inherit; font-weight:700;
-      color:white; letter-spacing:.095em; background:rgba(6,10,25,.91);
-    }
-    .sg-kicker {
-      display:inline-block; padding:2px 14px 3px; color:var(--tv-navy-deep);
-      font-size:clamp(12px,2cqh,16px); letter-spacing:.22em; background:var(--tv-gold);
-    }
-    #sg-teams {
-      margin:3px auto; border-inline:5px solid var(--tv-gold);
-      font-size:clamp(20px,min(5.5cqw,4.7cqh),40px); padding:2px 0 4px;
-    }
-    #sg-venue { margin:0 0 14px; font-size:clamp(10px,1.95cqh,15px); padding:4px; font-weight:500; }
-    .sg-row, #light-modes { display:flex; gap:4px; margin:5px auto 0; }
-    .sg-btn, #light-modes button {
-      font-size:clamp(13px,min(3.3cqw,2.25cqh),19px);
-      border:0; padding:0; min-height:clamp(42px,6.4cqh,54px); flex:1; cursor:pointer;
-    }
-    #light-modes button { color:#e0e1e4; background:rgba(17,27,52,.9); }
-    #light-modes button[aria-pressed=true] { background:#ece9da; color:var(--tv-navy-deep); }
-    .sg-btn.sg-main { background:var(--tv-gold); color:var(--tv-navy-deep); }
-    #sound-gate button:active { transform:skewX(var(--tv-skew)) translateY(1px); }
-    #sound-gate button:focus-visible { outline:2px solid white; outline-offset:2px; }
-    @container (max-height: 430px) {
-      #sound-gate {padding-bottom:5cqh}
-      #sg-venue {display:none}
-      .sg-card {width:min(86%,365px)}
-      .sg-kicker { font-size:10px; }
-      #sg-teams { font-size:20px; }
-    }
-    /* Управление и эфирная графика считаются от самого экрана, без рамки ТВ. */
-    #tv-screen { container-type: size; min-height: 0; }
-    body[data-match="intro"] #scoreboard { visibility: hidden; }
-    body[data-match="intro"] #hint:not(:empty) { top: 3%; max-width: 65%; }
-    @container (max-aspect-ratio: 1/1) {
-      body.touch #matchcard { bottom: max(42px,5.4cqh); }
-      #mc-teams { font-size: clamp(14px, 4.4cqw, 28px); }
-      #mc-venue { font-size: clamp(9px, 2.65cqw, 14px); }
-    }
-    #hint:not(:empty) {
-      top: 56px; bottom: auto; left: 50%; transform: translateX(-50%);
-      background: var(--tv-slab); color: #fff; text-align: center;
-      width: max-content; max-width: 80%; padding: 4px 12px;
-      font: 500 14px var(--tv-font); letter-spacing: 1px; z-index: 11;
-    }
-    #power { z-index: 12; bottom: 13px; width: clamp(84px, 15%, 175px); height: 6px; }
-    #radar { bottom: 25px; }
-    #tv-screen:has(#lineups.show) #radar { bottom: 51px; }
-    #tv-screen:has(#lineups.show) #power { bottom: 36px; }
-    #goal-flash { font-size: min(8cqw,14cqh); letter-spacing: .09em; }
-    #stats-card { top: 51%; bottom: auto; width: min(412px, 78%); }
-    #stats-card.show { transform: translate(-50%,-50%); }
-    #stats-title { font-size: clamp(14px,3cqh,25px); padding: 6px 10px; letter-spacing: 2px; }
-    #stats-body { font-size: clamp(12px,2.4cqh,18px); padding: 6px 12px; }
-    #stats-body .st-row { grid-template-columns: 1fr 2.6fr 1fr; gap: 4px; }
-    #stats-body .st-label { white-space: nowrap; }
-    #stats-title::before { content: 'МАТЧ ОКОНЧЕН'; color:var(--tv-gold);
-      font-size: .75em; letter-spacing: .2em; display:block; }
-    body[data-match="fulltime"] :is(#scoreboard,#goal-flash,#nameplate,#power,#hint,#lineups),
-    body:is([data-match="goalpause"],[data-match="celebration"]) :is(#nameplate,#power,#hint),
-    body:is([data-match="fulltime"],[data-match="goalpause"],[data-match="celebration"],[data-match="replay"],.paused)
-      :is(#touch-pad,#gesture-viz,#radar) { display: none !important; }
-    @container (max-height: 505px) {
-      #scoreboard { top: 6px; font-size: 14px; letter-spacing: 2px; }
-      .sb-team, #sb-score, #sb-time { padding: 2px 8px; }
-      #channel-logo { top: 13px; left: 18px; height: 34px; }
-      #hint:not(:empty) { top: 35px; font-size: 12px; padding: 2px 8px; }
-      #lineups { height: 18px; }
-      #lineups-text { font-size: 11px; }
-      #nameplate { font-size: 13px; left: 13px; bottom: 24px; letter-spacing: 2px; }
-      #radar { width: clamp(73px, 12%, 112px); bottom: 16px; }
-      #power { bottom: 5px; }
-      #tv-screen:has(#lineups.show) #radar { bottom: 32px; }
-      #tv-screen:has(#lineups.show) #power { bottom: 22px; }
-      #stats-card { width: min(344px,72%); }
-      #stats-body .st-row { padding: 0; }
-    }
     @media (max-width: 580px) {
       #tv-panel { flex-wrap: wrap; gap: 4px 8px; justify-content: space-evenly; }
       .tv-key { min-width: 48px; }
       .knob { flex: 0 0 20%; }
-    }
-    @container (max-width: 555px) {
-      #pause-card { padding-inline: 8px; }
-      #pause-buttons { font-size: clamp(10px,3.5cqw,15px); gap: .35em .2em; align-items:center; }
-      #pause-buttons b { padding-inline: .32em; white-space: nowrap; }
-      #pause-options { font-size: 12px; }
-      #scoreboard { top: 11px; font-size: 14px; letter-spacing: 2px; }
-      .sb-team, #sb-score, #sb-time { padding: 3px 8px; }
-      #channel-logo { left: 8px; top: 11px; height: 30px; }
-      #stats-card { width: 88%; }
-      #stats-body { font-size: 12px; letter-spacing: 1px; }
-      #stats-title { font-size: 16px; }
-      #hint:not(:empty) { top: 46px; font-size: 12px; }
-      #radar { left: 12px; transform: none; width: 90px; }
-      #power { left: 12px; transform: none; }
-      #nameplate { bottom: 117px; left: 12px; font-size: 13px; letter-spacing: 1px; }
     }
 
     /* Два больших пальца. Круг стика и ромб не привязаны к экранным
@@ -808,37 +313,20 @@
     #gesture-viz { position: fixed; inset: 0; pointer-events: none; z-index: 7; display: none; }
     #gesture-viz.drawing { display: block; }
 
-    /* На паузе подсказка повторяет расположение кнопок. Перетаскивание
-       доступно только после явного входа в настройку. */
-    #pause-card { box-sizing: border-box; text-align: center; }
-    #pause-resume, #touch-edit, #pause-stadium, #pause-sound, #pad-tools button {
-      background: transparent; border: 0; color: var(--tv-gold);
-      padding: 7px 15px; cursor: pointer; min-height: 42px; touch-action: manipulation;
-      font: 600 clamp(13px, 2.4cqh, 17px)/1.3 var(--tv-font); letter-spacing: .09em;
+    /* Перетаскивать кнопки можно только из паузы. */
+    #pad-tools button {
+      background: transparent; border:0; color:var(--tv-white);
+      padding:7px 15px; cursor:pointer; min-height:42px;
+      font:600 clamp(13px, 2.4cqh, 17px)/1.3 var(--tv-font); letter-spacing:.09em;
     }
-    #pause-card.touch-guide button { padding-inline: clamp(4px,1.35cqw,8px); letter-spacing: .04em; }
-    .touch-guide #pause-buttons { display: none; }
-    .touch-guide #touch-edit { display: inline-block; }
-    .touch-guide #pause-resume, #pad-tools #pad-done {
-      background: var(--tv-gold); color: var(--tv-navy-deep);
-    }
-    .touch-guide #touch-guide {
-      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-      padding: .5em 0; gap: .28em .8em; margin: .44em 0;
-      font: 500 clamp(13px,2.45cqh,17px)/1.25 var(--tv-font);
-      border-block: 1px solid #ffffff40; letter-spacing: .01em;
-    }
-    #touch-guide span:nth-child(3n + 1) { text-align: right; }
-    #touch-guide span:nth-child(3n) { text-align: left; }
-    #touch-guide b { color: var(--tv-gold); font-size: .85em; letter-spacing: .08em; }
-    #touch-guide .side { color: #bcc7dc; font-size: .84em; letter-spacing: .09em; }
+    #pad-tools #pad-done { background:var(--tv-gold); color:var(--tv-ink); }
     .touch.pad-edit #touch-pad { display: block !important; }
     .pad-edit #pad-tools {
       position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%;
       transform: translateX(-50%); padding: 10px 14px; z-index: 37;
       font: 500 clamp(14px,2.1cqh,16px)/1.25 var(--tv-font); color: white;
       width: max-content; max-width: 94%; box-sizing: border-box;
-      text-align: center; background: rgba(7,12,24,.94); border-top: 3px solid var(--tv-gold);
+      text-align: center; background: var(--tv-head); border-top: 3px solid var(--tv-gold);
       display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px;
     }
     #pad-tools strong { font-weight: 500; width: 100%; padding: 0 0 6px; letter-spacing: .04em; }
@@ -854,37 +342,37 @@
     @container (max-width: 680px) {
       .touch #touch-pad { --unit: clamp(50px, min(13.8cqw, 15cqh), 65px); }
       #left-pad { left: max(5cqw, env(safe-area-inset-left)); }
-      .touch #nameplate { bottom: 35px; left: 14px; font-size: 14px; }
     }
     @container (max-width: 555px) {
       .touch #touch-pad { --bottom: max(93px, 12cqh); }
-      .touch #nameplate { bottom: max(255px, calc(12cqh + 164px)); }
-      .touch #hint:not(:empty) { top: 99px; }
       .touch #touch-pause, .touch #fs-exit { top: 48px; }
-      .touch :is(#power, #radar) { left: 50%; transform: translateX(-50%); }
-      .touch #radar { width: clamp(65px, 21cqw, 94px); }
-      #touch-guide { font-size: 13px; }
-      #touch-edit, #pause-stadium, #pause-sound, .touch-guide #pause-resume { padding-inline: 5px; font-size: 11px; }
     }
     @container (max-height: 505px) {
       .touch #touch-pad { --bottom: max(30px, 8cqh); }
       .touch #touch-pause, .touch #fs-exit { top: 6px; width: 39px; height: 39px; }
       .touch.tv-full #fs-exit { right: calc(max(13px, env(safe-area-inset-right)) + 46px); }
-      .touch #nameplate { bottom: 23px; font-size: 12px; }
-      .touch-guide #touch-guide { margin: .2em 0; padding: .24em 0; gap: .14em .65em; }
       #pad-tools strong { padding-bottom: 1px; }
       .pad-edit #pad-tools { padding: 4px 8px; }
     }
 
   </style>
+  <link rel="stylesheet" href="./styles/telecast.css?v=album84">
+  <link rel="stylesheet" href="./styles/album.css?v=album84">
+  <link rel="stylesheet" href="./styles/menu.css?v=album84">
 </head>
 <body>
 <div id="tv">
  <div id="tv-screen">
   <canvas id="game"></canvas>
   <img id="channel-logo" alt="">
-  <button type="button" aria-label="Пауза или продолжение игры" title="Пауза (P)" id="scoreboard"><span class="sb-mark" id="sb-home-mark"></span><span class="sb-team" id="sb-home">КРА</span><span id="sb-score">0:0</span><span class="sb-team" id="sb-away">СИН</span><span class="sb-mark" id="sb-away-mark"></span><span id="sb-time">0'</span></button>
-  <section role="dialog" aria-label="Пауза" hidden id="pause-card">ПАУЗА
+  <button type="button" aria-label="Пауза или продолжение игры" title="Пауза (P)" id="scoreboard"><span class="sb-mark" id="sb-home-mark"></span><span class="sb-team" id="sb-home">КРА</span><span id="sb-score">0:0</span><span class="sb-team" id="sb-away">СИН</span><span class="sb-mark" id="sb-away-mark"></span><span id="sb-time">00:00</span></button>
+  <section role="dialog" aria-label="Пауза" hidden id="pause-card">
+    <header><strong>Пауза</strong><span id="pause-clock"></span></header>
+    <div id="pause-summary">
+      <span id="ps-home-mark"></span><span id="ps-home"></span>
+      <strong id="ps-score"></strong>
+      <span id="ps-away"></span><span id="ps-away-mark"></span>
+    </div>
     <span id="pause-buttons">
       <span class="side">С МЯЧОМ</span><b></b><span class="side">В ОБОРОНЕ</span>
       <span>Пас в ноги</span><b></b><span>Сопровождение</span>
@@ -900,14 +388,19 @@
       <span>Рывок</span><b>СПРАВА</b><span>Прессинг</span>
     </span>
     <span id="pause-options"></span>
-    <button type="button" id="pause-stadium">СТАДИОН</button>
-    <button type="button" id="pause-sound">ЗВУК</button>
-    <button type="button" id="touch-edit">НАСТРОИТЬ</button>
+    <div class="pause-nav">
+      <button type="button" id="pause-roster">СОСТАВЫ</button>
+      <button type="button" id="pause-stadium">СТАДИОН</button>
+      <button type="button" id="pause-sound">ЗВУК</button>
+      <button type="button" id="touch-edit">КНОПКИ</button>
+      <button type="button" id="pause-settings">НАСТРОЙКИ</button>
+    </div>
     <button type="button" id="pause-resume">ПРОДОЛЖИТЬ</button>
   </section>
   <div id="goal-flash">ГОЛ!</div>
-  <div id="goal-card"><span class="gc-mark" id="gc-mark"></span><span class="gc-team" id="gc-team"></span><span class="gc-min" id="gc-min"></span></div>
+  <div id="goal-card"><span id="gc-num"></span><span class="gc-mark" id="gc-mark"></span><span class="gc-team" id="gc-team"></span><span class="gc-min" id="gc-min"></span></div>
   <div id="replay-tag">ПОВТОР</div>
+  <div id="replay-wipe" aria-hidden="true"></div>
   <div id="matchcard">
     <div id="mc-teams">
       <span class="mc-mark" id="mc-home-mark"></span><span id="mc-home"></span><span class="mc-dash">—</span><span id="mc-away"></span><span class="mc-mark" id="mc-away-mark"></span>
@@ -916,63 +409,56 @@
   </div>
   <div id="nameplate"><span id="np-mark"></span><span id="np-num"></span><span id="np-name"></span></div>
   <canvas id="radar"></canvas>
-  <div id="stats-card"><span id="stats-title"></span><div id="stats-body"></div></div>
+  <section id="stats-card">
+    <h2>Матч окончен</h2>
+    <div id="stats-title">
+      <span id="st-home-mark"></span><span id="st-home"></span>
+      <strong id="st-score"></strong>
+      <span id="st-away"></span><span id="st-away-mark"></span>
+    </div>
+    <div id="stats-body"></div>
+  </section>
 
-  <div id="settings">
-    <button id="settings-close" aria-label="Закрыть">✕</button>
-    <button id="settings-fold">СВЕРНУТЬ ВСЁ</button>
-    <h2>НАСТРОЙКИ</h2>
+  <div id="settings" role="dialog" aria-labelledby="settings-title">
+    <div class="settings-head">
+      <button id="settings-close" aria-label="Закрыть">×</button>
+      <h2 id="settings-title">Настройки</h2>
+      <button id="settings-fold">СВЕРНУТЬ ВСЁ</button>
+    </div>
 
-    <h3 data-open="1">ИЗОБРАЖЕНИЕ</h3>
-    <div class="row" style="color:rgba(255,255,255,0.5)">Основная картинка настраивается на КОРПУСЕ телевизора: ручки <span class="key">КАНАЛ</span>, <span class="key">ЯРКОСТЬ</span>, <span class="key">КОНТРАСТ</span>, <span class="key">ЦВЕТ</span> и клавиши <span class="key">ЧЁТКОСТЬ</span> / <span class="key">ГАЗОН</span>. Рисунок покоса выбирается ниже, в разделе <span class="key">СТАДИОН</span>. Ручку можно крутить мышью, пальцем или колесом; двойной щелчок по ручке возвращает её в середину. Все положения запоминаются.</div>
-
-    <h3 data-open="1">ТЕЛЕВИЗОР (панель справа)</h3>
-    <div class="row"><span class="key">КАНАЛ</span> — переключает ТРАКТ «телеканала», а не степень испорченности картинки: <span class="key">ТВ-эфир 98</span> (камертон проекта — трансляция конца 90-х), <span class="key">Антенна</span> (мягче, теплее, шумнее), <span class="key">VHS-запись</span> (цвет уплыл, срывы строк), <span class="key">Чистый RGB</span> (самый резкий). Ручка щёлкает по положениям и идёт по кругу</div>
-    <div class="row"><span class="key">ЯРКОСТЬ · КОНТРАСТ · ЦВЕТ</span> — живая подстройка ПОВЕРХ канала, от −10 до +10. Смена канала их не сбрасывает, как на настоящем телевизоре. Двойной щелчок по ручке — обратно в ноль</div>
-    <div class="row"><span class="key">ЧЁТКОСТЬ</span> — разрешение внутреннего рендера: 240p (совсем PS1) · 360p · 480p · 720p · 1080p. По умолчанию 1080p — на iPad оно «летает и не греет». Строчность кинескопа и зерно от разрешения НЕ зависят: полосы всегда как у ТВ 90-х. Слабое железо просядет по FPS — ставь 480p</div>
-    <div class="row"><span class="key">ГАЗОН</span> — износ поля: 0% ухоженное · 50% умеренные следы игры · 100% сильно вытоптанное</div>
-    <div class="row"><span class="key">Логотип слева вверху</span> — «жучок» телеканала. Он часть ПАКА атрибутики: в своей сборке настоящий УТ-1, в публичной вымышленный УГ-1. Меняется файлом, не кодом</div>
-    <div class="row"><span class="key">ВО ВЕСЬ ЭКРАН</span> — прячет корпус телевизора с ручками, картинка занимает всё окно. Обратно — маленькая кнопка <span class="key">⤡</span> в правом верхнем углу или <span class="key">Esc</span>. Режим запоминается</div>
-    <div class="row"><span class="key">Бегущая строка</span> — в начале матча внизу один быстрый проход с составами обеих команд, как в трансляции 90-х. Имена и номера — из состава, значит в публичной сборке поедут псевдонимы</div>
-    <div class="row"><span class="key">Разделы этого меню</span> — складываются: щелчок по заголовку сворачивает раздел, кнопка <span class="key">СВЕРНУТЬ ВСЁ</span> — сразу все. Справочник управления по умолчанию свёрнут, чтобы настройки были под рукой. Что свёрнуто — запоминается</div>
-    <div class="row"><span class="key">Плашка внизу кадра</span> — номер и фамилия игрока, у которого мяч; мяч ничей — подписан тот, кем управляешь. Цветная метка слева — форма его команды</div>
-
-    <h3 data-open="1">ГЕЙМПЛЕЙ</h3>
-    <div class="row">
-      <label for="set-difficulty">Уровень:</label>
+    <h3 id="play-section" data-key="ГЕЙМПЛЕЙ" data-open="1">ИГРА</h3>
+    <div class="adjust choice">
+      <label for="set-difficulty">Уровень</label>
       <select id="set-difficulty" aria-label="Уровень сложности"></select>
-      <span id="set-difficulty-note" style="color:rgba(255,255,255,0.5)"></span>
     </div>
-    <div class="row" style="color:rgba(255,255,255,0.5)"><span class="key">НОВИЧОК</span> — базовый баланс, каким игра была до введения уровней: соперник осторожен в передачах, оборона сдерживает и почти не идёт в отбор, на подачу в штрафную никто не выбрасывается. Хорош для тестов и для того, чтобы разобраться с управлением.</div>
-    <div class="row" style="color:rgba(255,255,255,0.5)"><span class="key">ЛЮБИТЕЛЬ</span> — соперник ищет комбинации (стеночка, игра третьего, подключения фулбека), заводит в штрафную вторую волну, отбирает мяч и в своей половине, на подачу выбрасывается один защитник. Вратари ОБЕИХ команд быстрее реагируют и чаще берут намертво.</div>
-    <div class="row" style="color:rgba(255,255,255,0.5)"><span class="key">ПРОФЕССИОНАЛ</span> — плотный прессинг по всему полю, сдерживающий не отстаёт на спринте, защитники читают финты, на подачу выбрасываются двое, а компьютер вступает в верховую борьбу с той же дистанции, что и ты. Помощь в ударах и пасах на высоких уровнях ниже — ползунками ниже её можно вернуть.</div>
-    <div class="row" style="color:rgba(255,255,255,0.5)">Уровень применяется сразу, менять можно и по ходу матча. Запоминается; в адресе работает <span class="key">?difficulty=pro</span> — посмотреть уровень, не трогая настройку.</div>
-    <div class="row">
-      Темп игры:
-      <input id="set-tempo" type="range" min="70" max="110" step="5" style="vertical-align:middle;width:180px">
-      <span id="set-tempo-val"></span>
-    </div>
-    <div class="row" style="color:rgba(255,255,255,0.5)">Ход всего матча целиком — как <span class="key">Game Speed</span> в PES. Ниже 100% игра идёт размереннее: эпизод разворачивается дольше, у тебя больше времени поднять голову и выбрать пас, движения читаются мягче. Меняется только темп, не баланс: соотношения «успею — не успею» те же, и счёт остаётся прежним. Трибуны, дым и сам телевизор идут своим темпом всегда.</div>
-    <div class="row">
-      <label for="set-radar">Радар:</label>
+    <label class="adjust">Темп игры
+      <input id="set-tempo" type="range" min="70" max="110" step="5">
+      <output for="set-tempo" id="set-tempo-val"></output>
+    </label>
+    <div class="adjust choice">
+      <label for="set-radar">Радар</label>
       <select id="set-radar" aria-label="Радар">
         <option value="1">ВКЛ</option>
         <option value="0">ВЫКЛ</option>
       </select>
     </div>
-    <div class="row" style="color:rgba(255,255,255,0.5)">Мини-карта внизу кадра, как в PES: видно открывания и забегания за пределами телекадра — пас на ход перестаёт играться вслепую.</div>
-    <div class="row">
-      Помощь в ударах:
-      <input id="set-assist" type="range" min="10" max="30" step="5" style="vertical-align:middle;width:180px">
-      <span id="set-assist-val"></span>%
-    </div>
-    <div class="row" style="color:rgba(255,255,255,0.5)">Дотягивает почти точные удары к створу, глушит разброс и усиливает докрутку в полёте. Прицел внутри створа не трогает — чувство управляемости прежнее. Явный промах останется промахом.</div>
-    <div class="row">
-      Помощь в пасах:
-      <input id="set-pass-assist" type="range" min="10" max="30" step="5" style="vertical-align:middle;width:180px">
-      <span id="set-pass-assist-val"></span>%
-    </div>
-    <div class="row" style="color:rgba(255,255,255,0.5)">Шире ищет адресата по направлению и подтягивает силу паса к дистанции до него. Пас без партнёра в конусе летит ровно как нарисован; сильная передержка всё равно уводит мяч дальше.</div>
+    <label class="adjust">Помощь в ударах
+      <input id="set-assist" type="range" min="10" max="30" step="5">
+      <output for="set-assist" id="set-assist-val"></output>
+    </label>
+    <label class="adjust">Помощь в пасах
+      <input id="set-pass-assist" type="range" min="10" max="30" step="5">
+      <output for="set-pass-assist" id="set-pass-assist-val"></output>
+    </label>
+    <details>
+      <summary>Об уровнях и помощи</summary>
+      <div class="row"><span class="key">Новичок</span> — соперник осторожно пасует и даёт время на приём мяча. Удобно освоить управление.</div>
+      <div class="row"><span class="key">Любитель</span> — в ход идут стеночки и подключения защитников. Вратари быстрее реагируют, у чужих ворот приходится торопиться.</div>
+      <div class="row"><span class="key">Профессионал</span> — прессинг по всему полю. В штрафной сразу двое борются за верховой мяч. При смене уровня помощь в ударах и передачах меняется вместе с ним.</div>
+      <div class="row"><span class="key">Темп</span> — скорость матча. Сбавь её, если нужно больше времени на выбор паса.</div>
+      <div class="row"><span class="key">Радар</span> показывает открывания партнёров за краем кадра.</div>
+      <div class="row"><span class="key">Помощь в ударах</span> слегка поправляет направление у штанги. <span class="key">Помощь в пасах</span> расширяет поиск партнёра и подстраивает силу передачи.</div>
+    </details>
 
     <h3 id="stadium-section" data-open="1">СТАДИОН</h3>
     <div class="stadium-options">
@@ -992,7 +478,7 @@
       <label>Износ
         <select id="set-wear"></select>
       </label>
-      <label>Камера в игре
+      <label>Камера
         <select id="set-angle">
           <option value="tv">ЭФИР 98</option>
           <option value="wide">ОБЩИЙ ПЛАН</option>
@@ -1008,16 +494,17 @@
       </label>
     </div>
     <button type="button" id="stadium-done">ГОТОВО</button>
-    <div class="row">Перед матчем выбери свет касанием или стрелками ← →. Вечером тень крыши ложится на центр поля. Изменить свет, газон, ракурс и форму можно и в паузе кнопкой «Стадион».</div>
-    <div class="row" style="color:rgba(255,255,255,0.5)"><span class="key">КЛАССИКА</span> — прежние частые прямые полосы и вариант по умолчанию. <span class="key">ШИРОКИЕ</span> — десять широких прямых проходов. <span class="key">80-Е</span> — вложенные полукруги вокруг центра поля, как на референсе. Износ можно менять и клавишей <span class="key">ГАЗОН</span> на корпусе. В режиме <span class="key">ЭФИР 98</span> камера плавно отдаляется при длинных передачах.</div>
-    <div class="row">
-      Пиротехника на трибунах:
-      <input id="set-pyro" type="range" min="0" max="150" step="50" style="vertical-align:middle;width:180px">
-      <span id="set-pyro-val"></span>
-    </div>
-    <div class="row" style="color:rgba(255,255,255,0.5)">Фанатский сектор зажигает файеры на выходе команд и после гола своей команды: белое ядро, ореол цвета формы и столб дыма, который ветер сносит через лучи прожекторов. Часть дыма остывает, сползает с трибуны и стелется пеленой по газону. Дым — самая дорогая часть кадра, поэтому на слабом планшете ставь МЕНЬШЕ или ВЫКЛ.</div>
-    <div class="row" style="color:rgba(255,255,255,0.5)">Той же ручкой управляется <span class="key">серпантин</span>: на выходе команд и после гола фанатский сектор бросает ленты и бумажный дождь цветов своей формы.</div>
-    <div class="row" style="color:rgba(255,255,255,0.5)"><span class="key">Мошкара</span> у ламп мачт и <span class="key">волна на трибунах</span> идут всегда и настройки не требуют: мошкара живёт целиком в видеокарте, волна — прямо в материале секторов. Волна проходит по чаше сама, в спокойные минуты матча.</div>
+    <label class="adjust">Пиротехника
+      <input id="set-pyro" type="range" min="0" max="150" step="50">
+      <output for="set-pyro" id="set-pyro-val"></output>
+    </label>
+    <details>
+      <summary>О поле и трансляции</summary>
+      <div class="row">Выбери время игры на обложке или поменяй свет на паузе. Вечером тень крыши ложится на центр поля. Ночью включаются прожекторы.</div>
+      <div class="row"><span class="key">Покос</span> — частые или широкие полосы, а также полукруги, как в восьмидесятые. Износ травы меняется отдельно.</div>
+      <div class="row"><span class="key">Эфир 98</span> — камера отдаляется при длинных передачах. «Общий план» и «Сверху» дают другой обзор поля.</div>
+      <div class="row"><span class="key">Пиротехника</span> — сколько файеров и серпантина появится при выходе команд и после гола. Если игра замедляется, убавь дым.</div>
+    </details>
 
     <h3 id="sound-section" data-open="1">ЗВУК МАТЧА</h3>
     <div class="sound-mix">
@@ -1030,15 +517,29 @@
     <div class="row">«Поле» меняет громкость мяча, бутс, перчаток и ворот. Арбитр и трибуны звучат отдельно. Чтобы включить звук после тихого старта, подними нужный ползунок или верни звук эфира.</div>
 
     <h3 data-open="1">КАМЕРА</h3>
-    <div class="row">
-      Подлёт к дальней бровке:
-      <input id="set-far" type="range" min="0" max="30" step="1" style="vertical-align:middle;width:180px">
-      <span id="set-far-val"></span>
-    </div>
-    <div class="row" style="color:rgba(255,255,255,0.5)">Камера приближается, когда мяч уходит на дальнюю сторону — дальний игрок не мельчает.</div>
+    <label class="adjust">Подлёт к дальней бровке
+      <input id="set-far" type="range" min="0" max="30" step="1">
+      <output for="set-far" id="set-far-val"></output>
+    </label>
+    <div class="row">Камера приближается, когда мяч уходит на дальнюю сторону — дальний игрок не мельчает.</div>
+
+    <h3 data-open="0">ИЗОБРАЖЕНИЕ</h3>
+    <div class="row">Чтобы увидеть панель телевизора, выйди из полноэкранного режима кнопкой справа вверху или клавишей Esc. Поверни ручку мышью, пальцем или колёсиком. Двойной щелчок по ручке возвращает её в среднее положение.</div>
+    <div class="row"><span class="key">Канал</span> — выбери телетрансляцию 98-го, тёплую антенну с помехами, запись на видеокассете или чистый RGB.</div>
+    <div class="row"><span class="key">Яркость, контраст и цвет</span> регулируются от −10 до +10. При смене канала ручки сохраняют положение.</div>
+    <div class="row"><span class="key">Чёткость</span> — от 240 до 1080 строк. Если игра замедляется, попробуй 480 строк.</div>
+    <div class="row"><span class="key">Газон</span> — от свежей травы до вытоптанного поля. Рисунок покоса выбери в разделе «Стадион».</div>
+    <div class="row"><span class="key">Во весь экран</span> — скрыть корпус телевизора. Игра запомнит твой выбор.</div>
+
+    <h3 data-open="0">ТЕЛЕГРАФИКА</h3>
+    <div class="row"><span class="key">Табло</span> — счёт и время матча. Коснись табло, чтобы взять паузу.</div>
+    <div class="row"><span class="key">Бегущая строка</span> представляет обе команды перед стартовым свистком. Полные списки и альбом открываются из меню или на паузе.</div>
+    <div class="row"><span class="key">Титр внизу</span> — флаг, номер и фамилия футболиста с мячом. Если мяч свободен, подписан игрок под твоим управлением.</div>
 
     <h3 data-open="0">УПРАВЛЕНИЕ — КЛАВИАТУРА</h3>
-    <div class="row"><span class="key">P или нажатие на табло</span> — пауза и краткая памятка по кнопкам. Нажми ЗВУК, чтобы настроить трибуны, поле и свисток. В настройках матч тоже останавливается.</div>
+    <div class="row"><span class="key">Главное меню</span> — ← → меняют время матча, ↑ ↓ выбирают уровень. Enter или пробел запускают игру со звуком, Esc — без звука. Для выбора кнопки нажми Tab, затем Enter.</div>
+    <div class="row"><span class="key">Составы и альбом</span> — выбери фамилию в списке или портрет на обложке. В списках ↑ ↓ выбирают игрока, ← → меняют команду. В альбоме ← → листают игроков, ↑ ↓ меняют команду. Esc возвращает в меню или на паузу.</div>
+    <div class="row"><span class="key">P или нажатие на табло</span> — пауза и краткая памятка по кнопкам. На паузе доступны СОСТАВЫ, СТАДИОН, ЗВУК и НАСТРОЙКИ. Tab выбирает кнопку, Enter нажимает её. Esc закрывает открытое меню или снимает паузу.</div>
     <div class="row"><span class="key">В обороне</span> — держи S, чтобы закрыть путь к воротам, и подправляй позицию стрелками. Отпусти рядом с соперником для борьбы плечом. D — отбор ногой, когда мяч открыт. A — подкат.</div>
     <div class="row"><span class="key">Штрафной</span> — S сыграть коротко, W дать на ход. Для удара выбери угол ↑ или ↓ и зажми D. Отпусти для разбега. Полная шкала повышает риск пробить выше.</div>
     <div class="row"><span class="key">Пенальти</span> — ↑ или ↓ задаёт угол, без стрелок удар по центру. Сила на D. Если бьёт соперник, держи ↑ или ↓ в момент удара для броска вратаря.</div>
@@ -1094,6 +595,7 @@
     <div class="row"><span class="key">После удара наклонить левый стик вбок</span> — подкрутка мяча в полёте (тот же приём, что жест-докрутка на планшете)</div>
 
     <h3 data-open="0">УПРАВЛЕНИЕ — ПЛАНШЕТ</h3>
+    <div class="row"><span class="key">Альбом</span> — коснись портрета в меню или фамилии в СОСТАВАХ, чтобы открыть наклейку. Команду можно сменить вверху страницы. Составы доступны и на паузе.</div>
     <div class="row"><span class="key">ПАС</span> — начать матч. Слева веди стик большим пальцем. Отклоняй чуть-чуть для шага или до края для бега. Чем дольше держишь кнопку передачи или удара, тем сильнее бьёшь.</div>
     <div class="row"><span class="key">С мячом</span> — снизу ПАС в ноги, слева НА ХОД, сверху УДАР, справа РЫВОК. Можно вести палец с РЫВКА на другую кнопку и отпускать там. Стиком выбирай направление, во время полёта мяча можно докрутить удар.</div>
     <div class="row"><span class="key">Смахни вверх</span> от ПАСА для навеса, от НА ХОД для заброса за спины защитников. С фланга навес наводится в штрафную. УДАР во время полёта — замкнуть с лёта или головой. ПАС до приёма — сыграть в касание.</div>
@@ -1102,7 +604,7 @@
     <div class="row"><span class="key">ОТБОР</span> — короткое нажатие для выпада ногой. Удерживай для сопровождения, отпусти для борьбы корпусом. Смахни вверх и держи для выхода вратаря. Слева ПОДКАТ — рискованный отбор в скольжении.</div>
     <div class="row"><span class="key">Стандарты</span> — ПАС разыгрывает аут, угловой и штрафной. На угловом смахни ПАС вверх для подачи. На штрафном и пенальти стиком выбери угол, держи УДАР для силы. На чужом пенальти держи стик в сторону броска. Вратарь с мячом бросает рукой по ПАСУ, выбивает ногой по УДАРУ.</div>
     <div class="row"><span class="key">Ручная траектория</span> — проведи длинную линию от УДАРА или по свободному полю справа для подачи. Направление, длина и изгиб задают полёт мяча. Касание пустого места в обороне безопасно.</div>
-    <div class="row"><span class="key">Пауза</span> — коснись табло или кнопки паузы. В разделе ЗВУК можно отдельно настроить трибуны, поле и свисток. Выбери НАСТРОИТЬ, чтобы двигать стик и кнопки, поменять размер или закрепить стик. СБРОС возвращает стандартное расположение. Коснись поля во время празднования или повтора, чтобы пропустить.</div>
+    <div class="row"><span class="key">Пауза</span> — коснись табло или кнопки паузы. На паузе доступны СОСТАВЫ, СТАДИОН, ЗВУК и НАСТРОЙКИ. В разделе ЗВУК можно отдельно настроить трибуны, поле и свисток. Выбери КНОПКИ, чтобы двигать стик и кнопки, поменять размер или закрепить стик. СБРОС возвращает стандартное расположение. Коснись поля во время празднования или повтора, чтобы пропустить.</div>
     <h3 data-open="0">МЕХАНИКИ УДАРА (авто)</h3>
     <div class="row">Тип выбирается сам: <span class="key">с места</span> — щёчка (точно) · <span class="key">на скорости/с хода</span> — подъём (мощно, ныряет) · <span class="key">тап</span> — носок (добивание)</div>
     <div class="row">Бьющая нога — от положения корпуса к мячу: мяч слева → левая, справа → правая; крутка «наружу» = внешняя сторона стопы (шведка)</div>
@@ -1141,22 +643,62 @@
   <div id="lineups"><div id="lineups-text"></div></div>
   <button id="fs-exit" title="Свернуть (Esc)" aria-label="Свернуть">⤡</button>
 
-  <!-- Вопрос про звук: первое, что видит игрок. Ответ «ДА» — это тот самый
-       жест, без которого браузер (особенно Safari на iPad) не отдаёт звук.
-       Пока плашка висит, игровое время стоит: заставка не проскочит, пока
-       читают вопрос. Механика — src/main.js. -->
-  <div id="sound-gate">
-    <div class="sg-card">
-      <div class="sg-kicker">ФУТБОЛ 98</div>
-      <div id="sg-teams"></div>
-      <div id="sg-venue"></div>
-      <div id="light-modes" role="group" aria-label="Время матча"></div>
-      <div class="sg-row">
-        <button id="sg-yes" class="sg-btn sg-main">ИГРАТЬ СО ЗВУКОМ</button>
-        <button id="sg-no" class="sg-btn">БЕЗ ЗВУКА</button>
+  <!-- Выбор звука остаётся первым жестом входа в матч для Safari. -->
+  <section id="sound-gate" aria-label="Главное меню" aria-busy="true">
+    <div id="air-loading" role="status">ПОДГОТОВКА ЭФИРА</div>
+    <div class="cover">
+      <img class="cover-title" src="./textures/tv/football98.svg" alt="Футбол 98">
+      <div class="match-bill">
+        <div id="sg-teams"></div>
+        <div id="sg-venue"></div>
+      </div>
+      <div class="cover-controls">
+        <div id="light-modes" role="group" aria-label="Время матча"></div>
+        <div id="level-modes" role="group" aria-label="Уровень сложности"></div>
+        <div class="sg-row">
+          <button id="sg-yes"><i aria-hidden="true"></i>ИГРАТЬ СО ЗВУКОМ</button>
+          <button id="sg-no">БЕЗ ЗВУКА</button>
+        </div>
       </div>
     </div>
-  </div>
+    <div id="cover-pair"></div>
+    <nav id="cover-links" aria-label="Перед матчем">
+      <button id="sg-roster">СОСТАВЫ</button>
+      <button id="sg-album">АЛЬБОМ</button>
+      <button id="sg-settings">НАСТРОЙКИ</button>
+    </nav>
+  </section>
+
+  <section id="match-book" role="dialog" aria-label="Составы и альбом" aria-modal="true" hidden>
+    <div id="roster" hidden></div>
+    <div id="album" hidden>
+      <div class="album-page">
+        <header>
+          <div id="album-team"></div>
+          <div id="album-switch" role="group" aria-label="Страница сборной"></div>
+        </header>
+        <div id="album-grid"></div>
+        <aside id="album-detail" aria-live="polite"></aside>
+      </div>
+    </div>
+    <nav class="book-nav" aria-label="Просмотр составов">
+      <button id="book-back">НАЗАД</button>
+      <button id="book-sheets">СОСТАВЫ</button>
+      <button id="book-cards">АЛЬБОМ</button>
+    </nav>
+  </section>
+
+  <template id="sticker-template">
+    <span class="sticker">
+      <span class="photo"><canvas aria-hidden="true"></canvas></span>
+      <span class="shirt-no"></span>
+      <span class="sticker-label">
+        <span class="sticker-flag"></span>
+        <b></b>
+      </span>
+      <span class="country"></span>
+    </span>
+  </template>
 
   <div id="tv-glass"></div>
  </div><!-- /#tv-screen -->
@@ -1181,7 +723,9 @@
     // Ловушка ошибок: модульные скрипты падают молча, выводим сбой на экран
     window.addEventListener('error', (e) => {
       const h = document.getElementById('hint');
-      h.classList.remove('dim'); // строка обычно погашена — иначе сбой не увидеть
+      if (e.target?.tagName === 'SCRIPT' && document.getElementById('sound-gate').hasAttribute('aria-busy'))
+        document.getElementById('air-loading').textContent = 'НЕ УДАЛОСЬ ЗАГРУЗИТЬ ИГРУ · ОБНОВИ СТРАНИЦУ';
+      h.classList.remove('dim');
       h.textContent =
         'ОШИБКА: ' + (e.message || 'загрузка ' + (e.target && e.target.src ? e.target.src : '?'));
     }, true);
@@ -1201,52 +745,55 @@
        вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
   <script type="importmap">
     { "imports": {
-      "./src/pack.js": "./src/pack.js?v=strike82",
-      "./src/config.js": "./src/config.js?v=strike82",
-      "./src/face.js": "./src/face.js?v=strike82",
-      "./src/gaze.js": "./src/gaze.js?v=strike82",
-      "./src/hair.js": "./src/hair.js?v=strike82",
-      "./src/cloth.js": "./src/cloth.js?v=strike82",
-      "./src/sleeves.js": "./src/sleeves.js?v=strike82",
-      "./src/player.js": "./src/player.js?v=strike82",
-      "./src/balance.js": "./src/balance.js?v=strike82",
-      "./src/strike-motion.js": "./src/strike-motion.js?v=strike82",
-      "./src/footwork.js": "./src/footwork.js?v=strike82",
-      "./src/ground.js": "./src/ground.js?v=strike82",
-      "./src/match.js": "./src/match.js?v=strike82",
-      "./src/free-kick.js": "./src/free-kick.js?v=strike82",
-      "./src/input.js": "./src/input.js?v=strike82",
-      "./src/divots.js": "./src/divots.js?v=strike82",
-      "./src/replay.js": "./src/replay.js?v=strike82",
-      "./src/field-track.js": "./src/field-track.js?v=strike82",
-      "./src/field-sound.js": "./src/field-sound.js?v=strike82",
-      "./src/match-sound.js": "./src/match-sound.js?v=strike82",
-      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=strike82",
-      "./src/sfx.js": "./src/sfx.js?v=strike82",
-      "./src/audioctx.js": "./src/audioctx.js?v=strike82",
-      "./src/crowd.js": "./src/crowd.js?v=strike82",
-      "./src/turf-blades.js": "./src/turf-blades.js?v=strike82",
-      "./src/turf.js": "./src/turf.js?v=strike82",
-      "./src/daylight.js": "./src/daylight.js?v=strike82",
-      "./src/terraces.js": "./src/terraces.js?v=strike82",
-      "./src/scene.js": "./src/scene.js?v=strike82",
-      "./src/canopy.js": "./src/canopy.js?v=strike82",
-      "./src/sun-shadows.js": "./src/sun-shadows.js?v=strike82",
-      "./src/stadium-light.js": "./src/stadium-light.js?v=strike82",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=strike82",
-      "./src/quadpool.js": "./src/quadpool.js?v=strike82",
-      "./src/rimlight.js": "./src/rimlight.js?v=strike82",
-      "./src/crt.js": "./src/crt.js?v=strike82",
-      "./src/broadcast.js": "./src/broadcast.js?v=strike82",
-      "./src/radar.js": "./src/radar.js?v=strike82",
-      "./src/ball.js": "./src/ball.js?v=strike82",
-      "./src/goal.js": "./src/goal.js?v=strike82",
-      "./src/corners.js": "./src/corners.js?v=strike82",
-      "./src/kitnum.js": "./src/kitnum.js?v=strike82",
+      "./src/telecast.js": "./src/telecast.js?v=album84",
+      "./src/album.js": "./src/album.js?v=album84",
+      "./src/stickers.js": "./src/stickers.js?v=album84",
+      "./src/pack.js": "./src/pack.js?v=album84",
+      "./src/config.js": "./src/config.js?v=album84",
+      "./src/face.js": "./src/face.js?v=album84",
+      "./src/gaze.js": "./src/gaze.js?v=album84",
+      "./src/hair.js": "./src/hair.js?v=album84",
+      "./src/cloth.js": "./src/cloth.js?v=album84",
+      "./src/sleeves.js": "./src/sleeves.js?v=album84",
+      "./src/player.js": "./src/player.js?v=album84",
+      "./src/balance.js": "./src/balance.js?v=album84",
+      "./src/strike-motion.js": "./src/strike-motion.js?v=album84",
+      "./src/footwork.js": "./src/footwork.js?v=album84",
+      "./src/ground.js": "./src/ground.js?v=album84",
+      "./src/match.js": "./src/match.js?v=album84",
+      "./src/free-kick.js": "./src/free-kick.js?v=album84",
+      "./src/input.js": "./src/input.js?v=album84",
+      "./src/divots.js": "./src/divots.js?v=album84",
+      "./src/replay.js": "./src/replay.js?v=album84",
+      "./src/field-track.js": "./src/field-track.js?v=album84",
+      "./src/field-sound.js": "./src/field-sound.js?v=album84",
+      "./src/match-sound.js": "./src/match-sound.js?v=album84",
+      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=album84",
+      "./src/sfx.js": "./src/sfx.js?v=album84",
+      "./src/audioctx.js": "./src/audioctx.js?v=album84",
+      "./src/crowd.js": "./src/crowd.js?v=album84",
+      "./src/turf-blades.js": "./src/turf-blades.js?v=album84",
+      "./src/turf.js": "./src/turf.js?v=album84",
+      "./src/daylight.js": "./src/daylight.js?v=album84",
+      "./src/terraces.js": "./src/terraces.js?v=album84",
+      "./src/scene.js": "./src/scene.js?v=album84",
+      "./src/canopy.js": "./src/canopy.js?v=album84",
+      "./src/sun-shadows.js": "./src/sun-shadows.js?v=album84",
+      "./src/stadium-light.js": "./src/stadium-light.js?v=album84",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=album84",
+      "./src/quadpool.js": "./src/quadpool.js?v=album84",
+      "./src/rimlight.js": "./src/rimlight.js?v=album84",
+      "./src/crt.js": "./src/crt.js?v=album84",
+      "./src/broadcast.js": "./src/broadcast.js?v=album84",
+      "./src/radar.js": "./src/radar.js?v=album84",
+      "./src/ball.js": "./src/ball.js?v=album84",
+      "./src/goal.js": "./src/goal.js?v=album84",
+      "./src/corners.js": "./src/corners.js?v=album84",
+      "./src/kitnum.js": "./src/kitnum.js?v=album84",
       "three": "./vendor/three.module.js",
       "three/addons/": "./vendor/jsm/"
     } }
   </script>
-  <script type="module" src="./src/main.js?v=strike82"></script>
+  <script type="module" src="./src/main.js?v=album84"></script>
 </body>
 </html>

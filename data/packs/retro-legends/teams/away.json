@@ -1,6 +1,8 @@
 {
   "name": "ГАЛЛИЯ",
   "short": "ГАЛ",
+  "flag": "./textures/tv/tricolour.svg",
+  "cover": 10,
   "colors": {
     "primary": "#173b8f",
     "gk": "#17191c"

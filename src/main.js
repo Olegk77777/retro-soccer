@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
+import { mountAlbum, stepFocus } from './album.js';
 import { Divots } from './divots.js';
 import { lightingChoice } from './daylight.js';
 import { buildStadium } from './scene.js';
@@ -405,25 +406,46 @@ if (savedScreen === '1' || (savedScreen === null && input.touch.enabled)) setFul
 
 // --- Клавиша НАСТРОЙКИ: меню на стекле ---
 const settingsPanel = document.getElementById('settings');
-document.getElementById('key-menu').addEventListener('click', (e) => {
+const settingsKey = document.getElementById('key-menu');
+const settingsClose = document.getElementById('settings-close');
+let settingsReturn;
+function openSettings(e) {
   e.stopPropagation();
-  if (settingsPanel.classList.contains('quick')) {
-    settingsPanel.classList.remove('quick','show','audio-only');
-  } else settingsPanel.classList.toggle('show');
+  if (album?.open || document.body.classList.contains('pad-edit')) return;
+  settingsReturn = e.currentTarget;
+  settingsPanel.classList.add('show');
+  settingsPanel.scrollTop = 0;
+  settingsClose.focus({preventScroll:true});
+}
+for (const id of ['sg-settings', 'pause-settings'])
+  document.getElementById(id).addEventListener('click',openSettings);
+settingsKey.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (settingsPanel.classList.contains('show')) settingsClose.click();
+  else openSettings(e);
 });
-document.getElementById('settings-close').addEventListener('click', (e) => {
+settingsClose.addEventListener('click', (e) => {
   e.stopPropagation();
   settingsPanel.classList.remove('show','quick','audio-only');
+  settingsPanel.querySelector('h2').textContent = 'Настройки';
+  settingsReturn?.focus({preventScroll:true});
+  settingsReturn = null;
 });
-const closeSettings=document.getElementById('settings-close');
-for (const id of ['stadium-done','sound-done']) {
-  document.getElementById(id).addEventListener('click',()=>closeSettings.click());
-}
+for (const done of settingsPanel.querySelectorAll('#stadium-done,#sound-done'))
+  done.addEventListener('click',()=>settingsClose.click());
 window.addEventListener('keydown',e=>{
-  if (e.key==='Escape' && settingsPanel.classList.contains('show')) {
+  if (!settingsPanel.classList.contains('show')) return;
+  // У селекторов и ползунков остаются их родные стрелки и пробел.
+  e.stopImmediatePropagation();
+  if (e.key === 'Tab') {
     e.preventDefault();
-    e.stopImmediatePropagation();
-    closeSettings.click();
+    stepFocus(settingsPanel, e.shiftKey);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    settingsClose.click();
+  } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('h3')) {
+    e.preventDefault();
+    if (!e.repeat) e.target.click();
   }
 },true);
 
@@ -444,10 +466,12 @@ for (const head of [...settingsPanel.querySelectorAll('h3')]) {
     node = next;
   }
   head.after(body);
-  const key = `f98.fold.${head.textContent.trim()}`;
+  const key = `f98.fold.${head.dataset.key || head.textContent.trim()}`;
   const saved = localStorage.getItem(key);
   const open = saved !== null ? saved === '1' : head.dataset.open !== '0';
   head.classList.toggle('folded', !open);
+  head.tabIndex = 0;
+  head.setAttribute('role','button');
   head.addEventListener('click', () => {
     head.classList.toggle('folded');
     remember(key, head.classList.contains('folded') ? '0' : '1');
@@ -457,6 +481,7 @@ for (const head of [...settingsPanel.querySelectorAll('h3')]) {
 }
 
 function syncFoldBtn() {
+  for (const {head} of sections) head.setAttribute('aria-expanded', !head.classList.contains('folded'));
   const anyOpen = sections.some((s) => !s.head.classList.contains('folded'));
   foldBtn.textContent = anyOpen ? 'СВЕРНУТЬ ВСЁ' : 'РАЗВЕРНУТЬ ВСЁ';
 }
@@ -597,15 +622,15 @@ if (soundGate) {
   let tabNavigation=false;
   soundGate.addEventListener('pointerdown',()=>{ tabNavigation=false; });
   window.addEventListener('keydown', (e) => {
+    if (album?.open) { album.key(e); return; }
     if (!gateOpen) return;
     e.stopPropagation();
     e.preventDefault();
     if (e.key==='Tab') {
       tabNavigation=true;
-      const controls=[...soundGate.querySelectorAll('button')];
-      const i=controls.indexOf(document.activeElement);
-      controls[(i<0 ? (e.shiftKey ? controls.length-1 : 0) :
-         (i+(e.shiftKey?-1:1)+controls.length)%controls.length)].focus();
+      stepFocus(soundGate,e.shiftKey);
+    } else if (e.key==='ArrowUp'||e.key==='ArrowDown') {
+      album?.stepLevel(e.key==='ArrowDown'?1:-1);
     } else if (e.key==='ArrowRight'||e.key==='ArrowLeft') {
       const i=selector.selectedIndex+(e.key==='ArrowRight'?1:-1);
       const next=buttons.children[(i+buttons.children.length)%buttons.children.length];
@@ -687,7 +712,6 @@ passSlider.addEventListener('input', () => {
 // Иначе получилась бы ровно та ловушка, что была с ручками грейдинга: два
 // писателя в одно поле и молча удвоенный эффект.
 const diffSelect = document.getElementById('set-difficulty');
-const diffNote = document.getElementById('set-difficulty-note');
 
 // Смена уровня возвращает помощь к уровневой и снимает «владение» человека:
 // иначе на новом уровне остались бы старые проценты (см. комментарий выше)
@@ -707,7 +731,6 @@ if (diffSelect) {
   const showLevel = (level) => {
     if (!level) return;
     diffSelect.value = level.id;
-    if (diffNote) diffNote.textContent = level.comment || '';
   };
   showLevel(currentLevel());
   diffSelect.addEventListener('change', () => {
@@ -717,6 +740,9 @@ if (diffSelect) {
     syncAssistUI();
   });
 }
+
+const album = match ? mountAlbum(renderer,match,LEVELS,diffSelect) : null;
+soundGate?.removeAttribute('aria-busy');
 
 // Пиротехника: множитель бюджета файеров. 0 — выкл (дым — самая дорогая
 // часть кадра на планшете), 100% — как задумано, 150% — вовсю.
@@ -799,9 +825,13 @@ function pauseGuide(device) {
 }
 
 function togglePause(device) {
-  if (gateOpen || match?.state==='fulltime' || settingsPanel.classList.contains('show')) return;
+  if (gateOpen || album?.open || match?.state==='fulltime' || settingsPanel.classList.contains('show')) return;
   if (!paused) pauseGuide(typeof device==='string' ? device : input.touch.enabled ? 'touch' : 'keys');
   document.body.classList.remove('pad-edit');
+  if (!paused && match) {
+    document.getElementById('pause-clock').textContent = match.hud.time.textContent;
+    document.getElementById('ps-score').textContent = match.score.join(':');
+  }
   paused=!paused;
   document.body.classList.toggle('paused',paused);
   pauseCard.hidden=!paused;
@@ -811,7 +841,10 @@ for (const key of ['stadium','sound']) {
   document.getElementById('pause-'+key).addEventListener('click',e=>{
     e.stopPropagation();
     settingsPanel.classList.toggle('audio-only',key==='sound');
+    settingsPanel.querySelector('h2').textContent = key === 'sound' ? 'Звук матча' : 'Стадион';
+    settingsReturn = e.currentTarget;
     settingsPanel.classList.add('quick','show');
+    settingsClose.focus({preventScroll:true});
     settingsPanel.scrollTop=0;
   });
 }
@@ -827,7 +860,24 @@ document.getElementById('pad-done').addEventListener('click', () => {
 board.addEventListener('pointerdown',e=>e.stopPropagation());
 board.addEventListener('click',togglePause);
 pauseCard.addEventListener('pointerdown',e=>e.stopPropagation());
-pauseCard.addEventListener('click',togglePause);
+document.getElementById('pause-resume').addEventListener('click',togglePause);
+window.addEventListener('keydown',e=>{
+  if (!paused || document.body.classList.contains('pad-edit')) return;
+  if (e.key==='Tab') {
+    e.preventDefault();
+    stepFocus(pauseCard,e.shiftKey);
+  } else if (e.key==='Escape') {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    togglePause();
+  } else if (e.key==='Enter'||e.key===' ') {
+    e.preventDefault();
+    if (!e.repeat) {
+      if (pauseCard.contains(document.activeElement)) document.activeElement.click();
+      else togglePause();
+    }
+  }
+},true);
 window.addEventListener('keydown',e=>{
   if (e.code==='KeyP' && !e.repeat) togglePause('keys');
 });

@@ -1,0 +1,349 @@
+/* Стекло — система координат и для планшета, и для корпуса с ручками. */
+@font-face {
+  font-family: Oswald; font-weight: 400 700; font-display: swap;
+  src: url(../textures/type/oswald-latin.woff2) format("woff2");
+}
+@font-face {
+  font-family: Oswald; font-weight: 400 700; font-display: swap;
+  src: url(../textures/type/oswald-cyrillic.woff2) format("woff2");
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+:root {
+  --tv-skew: -11deg;
+  --tv-slab: rgba(24, 56, 147, .86);
+  --tv-head: #122866;
+  --tv-ink: #0a1b50;
+  --tv-gold: #ffda43;
+  --tv-paper: #fff9e8;
+  --tv-white: #fffdf4;
+  --tv-red: #d63722;
+  --tv-print: url(../textures/tv/press.svg);
+  --tv-shade: .065em .08em .018em #061136;
+}
+#tv-screen { container-type: size; min-height: 0; }
+#tv-screen [hidden] { display: none !important; }
+#tv-screen button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#tv-screen :is(button, [role=button], select, input):focus-visible {
+  outline: 3px solid #ffed83; outline-offset: 2px; box-shadow:0 0 0 5px var(--tv-ink);
+}
+#tv-screen :is(#sound-gate,#match-book,#pause-card,#settings) * { box-sizing: border-box; }
+#tv-screen:has(#sound-gate:not(.hide),#match-book:not([hidden]),#settings.show)
+:is(#scoreboard,#matchcard,#hint,#lineups,#nameplate,#pause-card,#radar,#power,#touch-pad,#touch-pause,#fs-exit,#goal-card,#goal-flash,#replay-tag,#stats-card),
+.paused :is(#hint,#matchcard,#lineups,#power,#nameplate,#goal-card,#goal-flash,#replay-tag,#scoreboard) { visibility: hidden; }
+#tv-screen:has(#sound-gate:not(.hide),#match-book:not([hidden]),#settings.show) #lineups-text,
+.paused #lineups-text { animation-play-state: paused; }
+#tv-screen:has(#match-book:not([hidden]),#settings.show) #sound-gate { visibility:hidden; }
+#tv-screen:has(#sound-gate:not(.hide),#match-book:not([hidden])) #channel-logo { visibility:hidden; }
+#channel-logo {
+  position: fixed; top: 4%; left: 3%; height: min(7cqh,10cqw);
+  display: none; opacity:.86; pointer-events:none;
+  filter: drop-shadow(1px 2px 1px #0008);
+}
+#channel-logo.show { display:block; }
+.flag {
+  display:inline-block; flex:none; width:1.42em; aspect-ratio:3/2;
+  background-size:100% 100%; box-shadow:0 0 0 1px #fff6, .07em .09em .04em #030e37b3;
+}
+.tv-caption { display:inline-block; transform:skewX(var(--tv-skew)); }
+
+/* Эфир. Общая кромка плашки и тёмный отпечаток на один телевизионный
+   пиксель вправо и вниз. На флагах и радаре скоса нет. */
+#tv-screen {
+  --air-size:clamp(15px,min(2.2cqw,3.1cqh),32px);
+  --safe: max(3.2cqh, 10px, env(safe-area-inset-top));
+  --crawl:clamp(21px,3.8cqh,40px);
+  --bottom: max(1.4cqh,env(safe-area-inset-bottom),7px);
+}
+#scoreboard, #nameplate, #goal-card, #mc-teams, #replay-tag, #goal-flash {
+  display:flex; align-items:center;
+  white-space:nowrap; color:var(--tv-white); background:var(--tv-slab);
+  font:700 var(--air-size)/1.12 var(--tv-font); letter-spacing:.04em;
+  text-shadow:var(--tv-shade); box-shadow:0 .09em .035em #06143973;
+}
+#scoreboard,#nameplate,#goal-card,#replay-tag,#goal-flash,#matchcard,#lineups,#stats-card {
+  position:fixed; z-index:10; pointer-events:none;
+}
+#scoreboard, #nameplate, #goal-card, #replay-tag, #goal-flash, #mc-teams, #mc-venue {
+  transform:translateX(-50%) skewX(var(--tv-skew));
+}
+:is(#scoreboard,#nameplate,#goal-card,#mc-teams) .flag {
+  transform:skewX(11deg); width:1.23em;
+}
+#scoreboard {
+  top:var(--safe); left:50%; padding:0 0 0 .59em;
+  cursor:pointer; border:0; pointer-events:auto; border-radius:0;
+  font-variant-numeric:tabular-nums; appearance:none;
+}
+.sb-team { padding:0 .55em; }
+#sb-score,#sb-time,#np-num,#gc-num,#gc-min {
+  display:grid; place-content:center; min-height:1.64em;
+  font-variant-numeric:tabular-nums; text-align:center;
+}
+#sb-score,#gc-min {
+  background:var(--tv-ink); color:var(--tv-gold);
+  padding:0 .48em; letter-spacing:.08em; font-size:1.06em;
+}
+#sb-time {
+  color:var(--tv-white); min-width:3.7em; align-self:stretch;
+  background:var(--tv-head); margin-left:.56em; font-weight:500;
+  border-left:.13em solid var(--tv-gold); letter-spacing:.035em;
+}
+#nameplate {
+  display:none; left:max(3.4%,env(safe-area-inset-left)); bottom:max(6.4%,calc(var(--crawl) + 9px));
+  padding-left:.57em; transform:skewX(var(--tv-skew)); font-size:calc(var(--air-size) * .86);
+}
+#nameplate.show { display:flex; }
+#np-num,#gc-num { color:var(--tv-gold); padding:0 .54em; min-width:2.05em; }
+#np-name { padding:0 .76em 0 0; }
+#np-mark { margin-right:.15em; }
+#goal-flash {
+  display:none; left:50%; top:calc(var(--safe) + 2.08 * var(--air-size));
+  color:var(--tv-gold); background:var(--tv-head);
+  letter-spacing:.09em; padding:.23em .88em .27em; font-size:var(--air-size);
+}
+#goal-flash.show { display:flex; }
+body[data-match=goalpause] #goal-flash {
+  top:auto; bottom:calc(12% + 2.13 * var(--air-size)); font-size:calc(1.45 * var(--air-size));
+  background:var(--tv-red); color:white;
+}
+#goal-card {
+  display:none; bottom:12%; left:50%; font-size:calc(1.2 * var(--air-size));
+  padding-left:.6em;
+}
+#goal-card.show { display:flex; }
+#gc-mark { order:-1; margin-right:.28em; }
+#gc-num:empty { display:none; }
+#gc-team { padding-right:.85em; }
+#gc-min { letter-spacing:.025em; }
+#goal-card.show, #goal-flash.show, #replay-tag.show { animation:caption-in .24s ease-out both; }
+#replay-tag {
+  display:none; top:var(--safe); left:50%;
+  padding:.25em .76em .31em; font-size:calc(.95 * var(--air-size)); letter-spacing:.085em;
+}
+#replay-tag.show { display:flex; }
+#replay-tag::before {
+  content:''; width:.49em; height:.49em; margin-right:.62em;
+  background:#ff482f; border-radius:50%; transform:skewX(11deg);
+  animation:rec-blink 1.1s steps(1,end) infinite;
+}
+@keyframes rec-blink { 0%,55%{opacity:1} 56%,100%{opacity:.25} }
+body.replaying #tv-screen::after {
+  content:''; position:absolute; inset:0; pointer-events:none; z-index:9;
+  background:repeating-linear-gradient(180deg,#ffffff0d 0 1px,transparent 1px 5px);
+  animation:tape-roll 1.4s linear infinite;
+}
+@keyframes tape-roll { to{background-position-y:40px} }
+@keyframes caption-in {
+  from { clip-path:inset(-10% 100% -10% -10%); }
+  to { clip-path:inset(-10%); }
+}
+
+/* Наплыв перед первым ракурсом повтора. Плашка целиком уходит за стекло.
+   Анимируется только преобразование слоя, повтор и игровое время не сдвигаются. */
+#replay-wipe { display:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .replaying #replay-wipe {
+    display:grid; place-items:center; position:absolute; pointer-events:none;
+    z-index:14; inset:-2% auto -2% 0; width:clamp(34cqw,53cqh,65cqw);
+    transform:translateX(145cqw) skewX(-17deg);
+    background:linear-gradient(90deg, transparent 0 9%, #153b99 9% 11%, transparent 11% 13%,
+      var(--tv-gold) 13% 17%, var(--tv-red) 17% 21%, var(--tv-head) 21% 79%,
+      #254fb7 79% 85%, var(--tv-paper) 85% 87%, transparent 87%);
+    animation:replay-wipe .51s cubic-bezier(.21,.48,.78,.55) both;
+  }
+  .replaying.paused #replay-wipe,
+  .replaying #tv-screen:has(#settings.show) #replay-wipe { visibility:hidden; }
+  #replay-wipe::after {
+    content:''; width:114%; aspect-ratio:3/1; transform:skewX(17deg);
+    background:url(../textures/tv/football98.svg) center/contain no-repeat;
+    filter:drop-shadow(0 2px 0 var(--tv-ink));
+  }
+}
+@keyframes replay-wipe {
+  from { transform:translateX(-140%) skewX(-17deg); }
+  to { transform:translateX(135cqw) skewX(-17deg); }
+}
+
+/* Представление матча на заставке. Смена плана не перезапускает титр. */
+#matchcard {
+  display:none; left:50%; bottom:12%; width:max-content;
+  text-align:center; transform:translateX(-50%);
+}
+#matchcard.show { display:block; animation:caption-in .4s ease-out; }
+#mc-teams,#mc-venue { position:relative; left:50%; width:max-content; }
+#mc-teams {
+  font-size:min(4.6cqh,4.9cqw); padding:.32em .72em;
+  gap:.56em; justify-content:center;
+}
+#mc-teams .flag { width:1.39em; }
+.mc-dash { color:var(--tv-gold); }
+#mc-venue {
+  background:var(--tv-head); color:var(--tv-white); padding:.3em .9em;
+  font:500 min(2.3cqh,2.7cqw)/1.25 var(--tv-font); letter-spacing:.11em;
+  text-shadow:var(--tv-shade); border-top:2px dotted #fff9;
+}
+#hint { pointer-events:none; }
+#hint.dim { opacity:0; }
+#hint:not(:empty) {
+  position:fixed; bottom:auto; top:calc(var(--safe) + 2 * var(--air-size)); left:50%;
+  transform:translateX(-50%); max-width:69%; width:max-content; box-sizing:border-box;
+  color:var(--tv-white); background:var(--tv-head); text-align:center;
+  padding:.32em .78em .42em; z-index:11; letter-spacing:.052em;
+  font:500 clamp(12px,min(2.18cqh,2.4cqw),21px)/1.28 var(--tv-font);
+  text-shadow:var(--tv-shade); transition:opacity .35s;
+}
+body[data-match=intro] #hint:not(:empty) { top:var(--safe); }
+#tv-screen:has(#goal-flash.show) #hint:not(:empty) { top:calc(var(--safe) + 3.9 * var(--air-size)); }
+
+/* Лента с составами идёт один раз. Её полосу оставляем свободной
+   под радаром и шкалой удара, даже если человек сразу развёл с центра. */
+#lineups {
+  display:none; inset:auto 0 0; height:var(--crawl); background:var(--tv-slab);
+  overflow:hidden; pointer-events:none;
+}
+#lineups.show { display:block; }
+#lineups-text {
+  position:absolute; top:0; left:0; height:100%; width:max-content; display:flex; align-items:center;
+  white-space:nowrap; font:italic 500 calc(var(--crawl) * .6)/1.1 var(--tv-font);
+  letter-spacing:.05em; color:var(--tv-white); text-shadow:var(--tv-shade);
+  animation:lineups-roll var(--roll,14s) linear 1 forwards;
+}
+.lu-num { margin-right:.19em; color:var(--tv-gold); font-weight:700; }
+.lu-team { font-weight:700; padding:.4em .85em; background:var(--tv-ink); }
+.lu-sep { padding:0 .84em; color:#fff9; }
+@keyframes lineups-roll { from { transform:translateX(100cqw); } to { transform:translateX(-100%); } }
+
+/* Статистика относится только к завершившемуся матчу. */
+#stats-card {
+  display:none; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:min(70cqw,68cqh); text-align:center; color:var(--tv-white);
+  font:500 min(3.1cqh,3.4cqw)/1.26 var(--tv-font);
+  text-shadow:var(--tv-shade); background:var(--tv-slab);
+  box-shadow:.07em .15em .1em #05123970;
+}
+#stats-card.show { display:block; animation:caption-in .33s ease-out; }
+#stats-card h2 {
+  margin:0; padding:.25em .55em; color:var(--tv-gold); background:var(--tv-head);
+  font:700 1.27em/1.36 var(--tv-font); letter-spacing:.035em; font-style:italic;
+}
+#stats-title {
+  display:flex; justify-content:space-evenly; gap:.45em; padding:.38em .65em;
+  align-items:center; font:italic 700 1.16em/1.2 var(--tv-font);
+  border-bottom:.1em dotted var(--tv-white);
+}
+#st-score { color:var(--tv-gold); font-size:1.33em; }
+#st-away,#st-home { flex:1; }
+#stats-body { padding:.38em .48em .55em; }
+.st-row { display:grid; grid-template-columns:1fr 2.7fr 1fr; align-items:center; padding:.29em 0; }
+.st-row:nth-child(odd) { background:#081d703f; }
+.st-a,.st-b { color:var(--tv-gold); font-weight:700; font-variant-numeric:tabular-nums; }
+.st-label { font-size:.88em; letter-spacing:.055em; transform:skewX(var(--tv-skew)); }
+
+/* Геометрия радара остаётся прямой. Шкала из делений загорается по мере замаха. */
+#tv-screen:has(#lineups.show) { --bottom:calc(var(--crawl) + 6px); }
+#radar,#power {
+  position:fixed; display:none; left:50%; pointer-events:none;
+  transform:translateX(-50%); width:clamp(114px,15.5cqw,23.8cqh); z-index:9;
+}
+#radar { bottom:calc(var(--bottom) + 1.85cqh); aspect-ratio:105 / 68; }
+#radar.show { display:block; }
+#power {
+  bottom:var(--bottom); height:clamp(5px,.93cqh,10px);
+  background:#101639b8; box-shadow:0 0 0 1px #fffcde98;
+}
+#power::after {
+  content:''; position:absolute; inset:0;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(5% - 1px),#0b1f51 calc(5% - 1px) 5%);
+}
+#power-fill { height:100%; width:0; background:var(--tv-gold); }
+#power-fill.over { background:#ff3829; }
+body:is([data-match=intro],[data-match=fulltime],[data-match=replay]) #scoreboard,
+body[data-match=fulltime] :is(#goal-flash,#goal-card,#nameplate,#power,#hint,#lineups),
+body:is([data-match=goalpause],[data-match=celebration],[data-match=replay]) :is(#nameplate,#power,#hint,#lineups),
+body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=celebration],[data-match=replay],.paused)
+  :is(#touch-pad,#gesture-viz,#radar) { display:none !important; }
+
+/* Слева остаётся подпись игрока. Титр представления команд располагаем
+   в просвете между руками, на высоком стекле над полем. */
+.touch #mc-teams { font-size:min(4.6cqh,2.48cqw); }
+.touch #mc-venue { font-size:min(2.3cqh,1.54cqw); }
+@container (max-aspect-ratio: 1/1) {
+  .touch #matchcard { top:max(16cqh,calc(var(--safe) + max(8.6cqw,46px) + 55px)); bottom:auto; }
+  .touch[data-match=intro] #hint:not(:empty) { max-width:55%; }
+  .touch #mc-teams { font-size:4.55cqw; }
+  .touch #mc-venue { font-size:2.66cqw; }
+}
+.touch #nameplate {
+  bottom:calc(var(--bottom) + .35cqh);
+  font-size:clamp(13px,min(2.48cqh,2.58cqw),23px);
+}
+.touch .tbtn {
+  background:rgba(12,35,93,.52);
+  text-shadow:.07em .09em .025em #010829;
+}
+.touch .tbtn i { color:#fff0a7; }
+.touch .tbtn.on { color:var(--tv-ink); background:var(--tv-gold); border-color:#fff; text-shadow:none; }
+.touch .tbtn.on i { color:inherit; }
+.touch .tbtn.alt { background:#d24729; color:white; }
+.touch #stick-base { background-color:#12265c52; }
+.touch #stick-knob { background-color:#fff9e8a3; }
+.touch #stick-base.on #stick-knob { background:var(--tv-gold); }
+.touch #touch-pause,.touch #fs-exit { background-color:#0d2664aa; }
+@container (max-width: 800px) {
+  .touch #nameplate { left:2%; font-size:13px; }
+  #stats-card { width:min(84cqw,74cqh); }
+  #mc-teams { font-size:min(4.85cqw,4.65cqh); }
+}
+@container (max-width: 590px) {
+  #tv-screen #scoreboard { font-size:clamp(13px,3.5cqw,17px); }
+  #channel-logo { height:8cqw; top:var(--safe); left:2.5%; }
+  .sb-team { padding:0 .32em; }
+  #sb-score { padding:0 .34em; }
+  #sb-time { margin-left:.35em; min-width:3.48em; }
+  .touch #touch-pause, .touch #fs-exit { top:calc(var(--safe) + max(8.6cqw,46px)); }
+  .touch #hint:not(:empty) { top:calc(var(--safe) + max(8.6cqw,46px) + 49px); }
+  #stats-card { font-size:3.72cqw; width:90%; }
+  #stats-title { font-size:1.05em; }
+  #matchcard { bottom:max(6cqh,calc(var(--crawl) + 12px)); }
+  #goal-card { font-size:4.4cqw; }
+  body[data-match=goalpause] #goal-flash { bottom:calc(12% + 8cqw); }
+  #mc-venue { font-size:2.8cqw; }
+  .touch #nameplate { bottom:calc(var(--bottom) + 6.5cqh); font-size:12px; }
+  .touch #radar { width:clamp(69px,21cqw,92px); }
+  .touch #power { width:25cqw; }
+  .touch #tv-screen:has(#lineups.show) #nameplate { bottom:calc(var(--bottom) + .3cqh); }
+}
+/* Узкий телефон. Оставляем коридор для радара и замаха по центру
+   даже под самой длинной фамилией. Номер остаётся двухзначным. */
+@container (max-width: 425px) {
+  .touch #nameplate {
+    font-size:clamp(10px,3.16cqw,12px); padding-left:.35em;
+    letter-spacing:.02em;
+  }
+  .touch #np-num { min-width:1.22em; padding:0 .33em; }
+  .touch #np-name { padding-right:.48em; }
+  .touch #np-mark { margin-right:0; }
+}
+@container (max-height: 505px) {
+  #channel-logo { top:var(--safe); height:8.6cqh; }
+  .touch #nameplate, #nameplate { font-size:12px; bottom:var(--bottom); }
+  .touch #tv-screen:has(#lineups.show) #nameplate { bottom:var(--bottom); }
+  #radar,#power { width:clamp(73px,12cqw,23cqh); }
+  #mc-teams { font-size:clamp(14px,min(4.2cqw,4.8cqh),23px); }
+  #mc-venue { font-size:clamp(10px,min(2.45cqh,2.5cqw),13px); }
+  .touch #hint:not(:empty) { max-width:54%; }
+  .touch[data-match=intro] #hint:not(:empty) { top:var(--safe); font-size:11px; }
+}
+@container (max-height: 505px) and (aspect-ratio > 1/1) {
+  .touch #matchcard { bottom:calc(var(--crawl) + 9px); }
+}
+@container (max-height: 505px) and (min-width: 430px) {
+  .touch #touch-pause,.touch #fs-exit { top:6px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #tv-screen *, #tv-screen ::before, #tv-screen ::after {
+    animation:none !important; transition:none !important;
+  }
+  #lineups.show { display:none; }
+  #tv-screen:has(#lineups.show) { --bottom:max(7px,1.4cqh); }
+}

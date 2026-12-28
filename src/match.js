@@ -12,6 +12,7 @@ import { separateBodies, reachFor, shotBlock, rebound } from './ground.js';
 import { attackHeat, missStrength, restartHeat } from './match-sound.js';
 import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
+import { clockText, goalMinute, paintFlag } from './telecast.js';
 import { Player, setLookTarget } from './player.js';
 import { Team } from './ai/team.js';
 import { updateFieldPlayer } from './ai/fieldplayer.js';
@@ -231,6 +232,7 @@ export class Match {
       card: document.getElementById('goal-card'),
       cardMark: document.getElementById('gc-mark'),
       cardTeam: document.getElementById('gc-team'),
+      cardNumber: document.getElementById('gc-num'),
       cardMin: document.getElementById('gc-min'),
       matchcard: document.getElementById('matchcard'),
       // Плашка игрока с мячом (номер + фамилия) — как в футсимах
@@ -255,16 +257,14 @@ export class Match {
     this.hud.home.textContent = teamsData[0].short;
     this.hud.away.textContent = teamsData[1].short;
 
-    // Цвет формы — метка команды на табло и в титрах (данные, не код)
+    // Цвет формы для фанатского сектора и флаг для эфира берём из пака.
     this._teamColors = teamsData.map((t) => (t.colors && t.colors.primary) || '#cccccc');
-    const paintMark = (id, color) => {
-      const el = document.getElementById(id);
-      if (el) el.style.background = color;
-    };
-    paintMark('sb-home-mark', this._teamColors[0]);
-    paintMark('sb-away-mark', this._teamColors[1]);
-    paintMark('mc-home-mark', this._teamColors[0]);
-    paintMark('mc-away-mark', this._teamColors[1]);
+    for (const [side, team] of teamsData.entries()) {
+      const which = side ? 'away' : 'home';
+      document.getElementById('ps-' + which).textContent = team.name;
+      for (const id of ['sb','mc','st','ps'])
+        paintFlag(document.getElementById(id + '-' + which + '-mark'), team);
+    }
     const mcHome = document.getElementById('mc-home');
     const mcAway = document.getElementById('mc-away');
     const mcVenue = document.getElementById('mc-venue');
@@ -282,7 +282,8 @@ export class Match {
     this.introCam = null;
     this.introPhase = null;
     this.introT = 0;
-    this._hudCache = '';
+    this._hudSecond = -1;
+    this._hudScore = '';
     this._phase = ''; // фаза для контекстных тач-кнопок (атака/оборона)
 
     // Пас-ассист для игроков человека (AI пасует своим умом в team.js).
@@ -423,8 +424,8 @@ export class Match {
     const from = el.clientWidth;
     const width = txt.scrollWidth;
     const speed = Math.max(40, CONFIG.intro.lineupSpeed);
-    txt.style.setProperty('--from', `${from}px`);
-    txt.style.setProperty('--to', `${-width}px`);
+    // Концы пути в CSS привязаны к стеклу и всей строке. При повороте
+    // планшета даже после старта в кадр попадёт последняя фамилия.
     txt.style.setProperty('--roll', `${(from + width) / speed}s`);
     // Перезапуск анимации: без сброса второй матч не поехал бы вовсе
     txt.style.animation = 'none';
@@ -2212,6 +2213,7 @@ export class Match {
     // И фанатский сектор забившей зажигает файеры. Сектор СВОЙ, то есть за
     // своими воротами: t.side — это сторона ЧУЖИХ ворот (куда команда атакует).
     this.litFlares('goal', scorerIdx);
+    this.hud.lineups?.classList.remove('show');
     this.hud.flash.textContent = 'ГОЛ!';
     this.hud.flash.classList.add('show');
     this.flashTimer = Math.min(2, CONFIG.goal.resetDelay);
@@ -2220,12 +2222,12 @@ export class Match {
     // последний касавшийся из забившей команды (свой гол подписываем
     // командой: имя защитника в титре гола выглядело бы наградой)
     if (this.hud.card) {
-      const min = Math.max(1, Math.min(90, Math.floor(this.clock / 60)));
       const scorer = this._scorerPlayer;
-      this.hud.cardMark.style.background = this._teamColors[scorerIdx];
+      paintFlag(this.hud.cardMark, this.teams[scorerIdx].data);
+      this.hud.cardNumber.textContent = scorer?.number ?? '';
       this.hud.cardTeam.textContent = (scorer && scorer.name)
         ? scorer.name : this._teamNames[scorerIdx];
-      this.hud.cardMin.textContent = `${min}'`;
+      this.hud.cardMin.textContent = goalMinute(this.clock);
       this.hud.card.classList.add('show');
       this.goalCardTimer = CONFIG.match.goalCardTime;
     }
@@ -2320,19 +2322,21 @@ export class Match {
       `<div class="st-row"><span class="st-a">${a}</span>` +
       `<span class="st-label">${label}</span><span class="st-b">${b}</span></div>`).join('');
     const names = this._teamNames || ['', ''];
-    const title = document.getElementById('stats-title');
-    if (title) title.textContent = `${names[0]} ${this.score[0]}:${this.score[1]} ${names[1]}`;
+    document.getElementById('st-home').textContent = names[0];
+    document.getElementById('st-away').textContent = names[1];
+    document.getElementById('st-score').textContent = this.score.join(':');
     card.classList.add('show');
   }
 
   // Плашка внизу кадра: чей сейчас мяч. Имя и номер приходят из состава
-  // (data/teams/*.json → squad), метка — цвет формы команды. Никого с мячом —
+  // (data/teams/*.json → squad), метка — флаг команды. Никого с мячом —
   // подписываем управляемого игрока, чтобы курсор всегда был назван.
   // В заставке, повторе и празднике плашки нет: там своя графика.
   updatePlate() {
     const h = this.hud;
     if (!h.plate) return;
-    const quiet = this.state === 'intro' || this.state === 'replay' || this.state === 'celebration';
+    const quiet = this.state === 'intro' || this.state === 'replay' || this.state === 'celebration'
+      || this.state === 'fulltime' || this.state === 'goalpause';
     const p = quiet ? null : (this.toucher || this.controlled);
     // Ключ-кэш: трогаем DOM только когда игрок реально сменился
     const key = p ? `${p.name}|${p.number}|${this.teams.indexOf(p.team)}` : '';
@@ -2342,7 +2346,7 @@ export class Match {
       h.plate.classList.remove('show');
       return;
     }
-    h.plateMark.style.background = this._teamColors[Math.max(0, this.teams.indexOf(p.team))];
+    paintFlag(h.plateMark, p.team.data);
     h.plateNum.textContent = p.number != null ? String(p.number) : '';
     h.plateName.textContent = p.name;
     h.plate.classList.add('show');
@@ -2364,15 +2368,18 @@ export class Match {
       document.body.dataset.phase = phase;
     }
 
-    // После 90-й табло показывает «90+X'» — добавленное время эпохи уже было
-    const rawMin = Math.floor(this.clock / 60);
-    const min = Math.min(90, rawMin);
-    const extra = rawMin > 90 ? rawMin - 90 : 0;
-    const key = `${this.score[0]}:${this.score[1]}|${min}+${extra}`;
-    if (key === this._hudCache) return;
-    this._hudCache = key;
-    this.hud.score.textContent = `${this.score[0]}:${this.score[1]}`;
-    this.hud.time.textContent = extra > 0 ? `90+${extra}'` : `${min}'`;
+    // Табло меняется раз за игровую секунду, при голе — сразу.
+    const second = Math.floor(this.clock);
+    const score = this.score[0] + ':' + this.score[1];
+    if (this._hudScore !== score) {
+      this.hud.score.textContent = score;
+      this._hudScore = score;
+    }
+    if (this._hudSecond !== second) {
+      const time = clockText(this.clock);
+      if (this.hud.time.textContent !== time) this.hud.time.textContent = time;
+      this._hudSecond = second;
+    }
   }
 
   // Добавленное время: копилка событий, округлённая вверх до целой минуты
