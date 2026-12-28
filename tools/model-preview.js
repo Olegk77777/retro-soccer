@@ -1,0 +1,451 @@
+// Стенд загружает самого участника матча. У него та же модель, одежда,
+// шаг и волосы. По ?pose=run&t=.35 можно отдельно разобрать исходный клип.
+// ?fit=1 вписывает в контрольный кадр даже лежащего вратаря.
+import * as T from 'three';
+import { PACK } from '../src/pack.js';
+import { Player } from '../src/player.js';
+import { updateEyes } from '../src/gaze.js';
+import { dressPlayers } from '../src/sleeves.js';
+import { updateCloth } from '../src/cloth.js';
+import { initRim, updateRim, rimRig } from '../src/rimlight.js';
+import { lightRig } from '../src/stadium-light.js';
+
+const $ = id => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+const clamp = T.MathUtils.clamp, rad = T.MathUtils.degToRad;
+const dt = 1/60;
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(18,1,.03,180);
+const vector = () => new T.Vector3();
+const origin = vector(), aim = vector(), aux = vector();
+const key = new T.DirectionalLight(0xfff7ef,2.25);
+const bounce = new T.DirectionalLight(0xd7e6ff,.74);
+const sky = new T.HemisphereLight(0xe5edff,0xc9bdb9,.79);
+const edge = new T.DirectionalLight(0xd7e5ff,2.6);
+const players = new Map();
+const ball = {mesh:new T.Object3D(), vel:vector()};
+const game = {
+  ball, replay:{elapsed:0}, state:'intro', kickoffTeam:0,
+  teams:[{players:[]}], allPlayers:[],
+};
+const cards = [];
+let renderer, player, team = qs.get('team')==='away' ? 1 : 0;
+let style = qs.get('kit') || 'winter';
+let shot = qs.get('view') || 'full';
+let yaw = rad(Number(qs.get('yaw') || 31)), elevation = 0, zoom=1;
+let playing = !qs.has('pose') && !qs.has('t');
+let frame = Number(qs.get('t') || .35), rate = 0, request=0;
+let userTime=0, buffer=0, shadow;
+const raw = () => $('clip').value!=='field';
+function fault(e) {
+  $('busy').textContent='Не удалось открыть просмотр';
+  $('err').textContent=e?.stack || String(e);
+  console.error(e);
+}
+function select(id,k) {
+  for (const b of $(id).querySelectorAll('button')) {
+    b.setAttribute('aria-pressed',String(b.dataset.id===String(k)));
+  }
+}
+function pick(id,fn) {
+  $(id).onclick=e=>{
+    const hit=e.target.closest('button');
+    if (hit && !hit.disabled) fn(hit.dataset.id);
+  };
+}
+
+async function rebuild() {
+  const token=++request;
+  const slot=+$('who').value, id=team*11+slot;
+  const roster=PACK.teams[team];
+  if (!players.has(id)) {
+    const p=new Player(scene,{look:roster.squad[slot],
+      kitTexture:slot===0 ? roster.kits.goalkeeper : roster.kits.home});
+    p.homeIdx=slot;
+    p.isKeeper=!slot;
+    p.group.visible=p.shadow.visible=false;
+    p.team={match:game,side:team ? -1:1,opponents:[]};
+    players.set(id,p);
+  }
+  const p=players.get(id);
+  await p.modelReady;
+  if (!p.model || !p.kitMesh || !p.faceMesh) throw Error('Модель футболиста не загружена');
+  if (request!==token) return;
+  if (player) player.group.visible=false;
+  player=p;
+  player.group.visible=true;
+  if (qs.has('nomip')) {
+    const tex=p.kitMesh.material.map;
+    tex.generateMipmaps=false;
+    tex.minFilter=T.NearestFilter;
+    tex.needsUpdate=true;
+  }
+  if(qs.has('double')) p.model.traverse(o=>{if(o.isMesh) o.material.side=T.DoubleSide;});
+  game.teams[0].players[9]=p;
+  game.allPlayers=[p];
+  p.scanTarget=vector();
+  if ($('clip').options.length===1) {
+    for(const name of Object.keys(p.actions).sort()) $('clip').add(new Option(name,name));
+    const first=qs.get('pose');
+    if(first && p.actions[first]) $('clip').value=first;
+  }
+  const look=p.look;
+  $('num').textContent=look.number;
+  $('name').textContent=look.name;
+  $('height').textContent=look.height+' см';
+  $('side').textContent=roster.name;
+  $('busy').textContent='';
+  dress();
+  resetPose();
+  window.__dbg={player:p,model:p.model,look,hair:p.hair,rig:p,game,render:draw};
+}
+function changeTeam(id,slot) {
+  team=+id;
+  select('teams',team);
+  $('who').replaceChildren();
+  PACK.teams[team].squad.forEach((s,i)=>$('who').add(new Option(s.number+'   '+s.name,i)));
+  $('who').selectedIndex=clamp(slot||0,0,$('who').options.length-1);
+  return rebuild();
+}
+function dress(){
+  if (!player) return;
+  select('kit',player.isKeeper ? 'long':style);
+  for (const b of $('kit').children) b.disabled=player.isKeeper;
+  dressPlayers([player],style);
+}
+
+function resetPose() {
+  if (!player) return;
+  player.endReplayPose();
+  player.reset(0,0,0);
+  player.scanTarget=vector();
+  player.rot=player.group.rotation.y=0;
+  player.guarding=false;
+  player.cloth.reset();
+  rate=+$('spd').value;
+  buffer=0;
+  if(raw()) {
+    // Прогреваем ткань до выбранного кадра без промотки самого просмотра.
+    const pos=frame;
+    frame=Math.max(0,pos-24*dt/player.actions[$('clip').value].getClip().duration);
+    while(frame+dt/player.actions[$('clip').value].getClip().duration<pos-1e-6) step(dt);
+    frame=pos;
+    step(0);
+  } else {
+    for(let i=0;i<40;i++) step(dt);
+  }
+}
+function step(h){
+  const p=player, pos=p.group.position;
+  game.replay.elapsed+=h;
+  const speed=+$('spd').value;
+  const before=rate;
+  rate += clamp(speed-rate,-h*16,h*11);
+  if(before>0 && rate===0) {
+    for(const leg of p.steps.limbs) leg.support?.reset();
+  }
+  p.vel.set(0,0,rate);
+  pos.z+=rate*h;
+  // Игрок движется в мировых координатах. Так опорная нога, плечи
+  // и воздух на разгоне ведут себя точно так же, как на стадионе.
+  ball.mesh.position.copy(pos).add(aux.set(0,.11,12));
+  const scan=Math.sin(game.replay.elapsed*1.06);
+  p.scanTarget.copy(pos).add(aux.set(scan*2.2,1.69-rate*.129,10));
+  const expression=+$('cheer').checked;
+  if(p.cheer!==expression) p.setCheer(expression);
+  if (raw()) {
+    const name=$('clip').value;
+    const dur=p.actions[name].getClip().duration;
+    if(h) frame=(frame+h/dur)%1;
+    p.setReplayPose(name,frame*dur);
+    p.hair?.update(h);
+    if(h) updateCloth(p,h);
+  } else {
+    game.state=rate<.12 ? 'intro':'play';
+    p._updateAnim(h,rate);
+    frame=p.locoPhase;
+  }
+}
+
+// Свет стенда постоянен относительно камеры, как при предметной съёмке.
+function studioLights(cam) {
+  const night=$('night').checked;
+  sky.intensity=night ? .45:.72;
+  key.color.set(night?0xdce8ff:0xfff8ef);
+  key.intensity=night?2.12:2.52;
+  edge.intensity=night?4.4:2.62;
+  bounce.intensity=night ? .41:.54;
+  const place=(l,x,y,z)=>l.position.set(x,y,z).applyQuaternion(cam.quaternion);
+  place(key,-.92,1,1.15);
+  place(edge,1,.48,-1);
+  place(bounce,.85,.15,.42);
+  lightRig.uDay.value=night ? 0:1;
+  lightRig.uRoof.value.set(-.6,.65,24,0);
+  rimRig.uRimW.value[0]=night?1:.62;
+  updateRim(cam,night ? null:key.position);
+}
+
+function contactShadow() {
+  const cv=document.createElement('canvas');
+  cv.width=cv.height=128;
+  const g=cv.getContext('2d'),fade=g.createRadialGradient(64,64,2,64,64,64);
+  fade.addColorStop(0,'#111820');fade.addColorStop(.35,'#111820a8');fade.addColorStop(1,'#11182000');
+  g.fillStyle=fade;g.fillRect(0,0,128,128);
+  const map=new T.CanvasTexture(cv);
+  const discs=[0,1,2].map(()=>{
+    const plane=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+      transparent:true,depthWrite:false,map}));
+    plane.rotation.order='YXZ';
+    plane.rotation.x=-Math.PI/2;
+    scene.add(plane);
+    return plane;
+  });
+  return (p,h)=>{
+    discs[2].scale.set(1.66*h,1.02*h,1);
+    discs[2].material.opacity=.15;
+    discs[2].position.copy(p.group.position);
+    p.steps.limbs.forEach((leg,k)=>{
+      const foot=leg.foot.getWorldPosition(aux);
+      const plane=discs[k], toe=leg.toe.getWorldPosition(plane.position);
+      const air=clamp(toe.y/h-.02,0,.45);
+      plane.rotation.y=Math.atan2(toe.x-foot.x,toe.z-foot.z);
+      plane.position.lerp(foot,.43).setY(.002);
+      plane.material.opacity=.42/(1+air*18);
+      plane.scale.set((.22+.42*air)*h,(.53+.5*air)*h,1);
+    });
+  };
+}
+
+// Контрольные виды сохраняют прежний масштаб стенда. Горизонт лица
+// берём от кости и в стойке, и в низком проходе с мячом.
+function diagnostics() {
+  const sc=clamp(Number(qs.get('scale'))||1,1,3);
+  for(const [name,dist,y,fov,a,h] of [
+    ['Лицо',.59,1.70,30,.1,420],['Затылок',.59,1.70,30,Math.PI+.3,420],
+    ['Плечи',1.25,1.42,34,.55,420],['Рост',3.60,.95,34,.55,560],
+    ['Спина',2.2,1.25,34,Math.PI+.25,560],['Заставка',2.94,.42,33,.75,560],
+    ['Эфир',61,.95,33,.55,560],
+  ]) {
+    const div=document.createElement('div'),cap=document.createElement('span');
+    const cv=document.createElement('canvas');
+    div.className='cell';cap.className='cap';cap.textContent=name;
+    cv.width=380*sc;cv.height=h*sc;
+    div.append(cv,cap);$('views').append(div);
+    cards.push({name,dist,y,fov,a,cv,ctx:cv.getContext('2d'),cam:new T.PerspectiveCamera(fov,380/h,.03,250)});
+  }
+}
+function point(cam,angle,pitch,d) {
+  cam.position.copy(aim).add(aux.set(Math.sin(angle)*Math.cos(pitch),
+    Math.sin(pitch),Math.cos(angle)*Math.cos(pitch)).multiplyScalar(d));
+  cam.lookAt(aim);
+  cam.updateMatrixWorld();
+  studioLights(cam);
+  updateEyes(game,cam);
+  renderer.render(scene,cam);
+}
+function panel() {
+  const p=player,s=p.model.scale.y;
+  for(const [id,map] of [['texFace',p.faceMesh.material.map],['texKit',p.kitMesh.material.map]]){
+    const cv=$(id),ctx=cv.getContext('2d');
+    ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.drawImage(map.image,0,0,cv.width,cv.height);
+  }
+  cards.forEach(({cv,ctx,cam,dist,a,y,name},i)=>{
+    let d=s*dist;
+    if(i<2) p.steps.head.getWorldPosition(aim).y+=s*.065;
+    else aim.copy(origin).y+=s*y;
+    if(qs.has('fit') && name==='Рост'){
+      const box=new T.Box3().setFromObject(p.model,true);
+      box.getCenter(aim);
+      d=.54*box.getSize(aux).length()/Math.sin(Math.atan(Math.tan(rad(cam.fov*.5))*cam.aspect));
+    }
+    renderer.setSize(cv.width,cv.height,false);
+    point(cam,a+yaw-.54,i===5?.16:.06,d);
+    ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.drawImage(renderer.domElement,0,0);
+  });
+}
+function draw() {
+  if(!player)return;
+  const p=player,h=p.model.scale.y;
+  origin.copy(p.group.position);
+  shadow(p,h);
+  p.setCheer(+$('cheer').checked);
+  // Подмена только на время рисования. Сравниваются один шаг и одна
+  // поза вплоть до кистей. Настоящая симуляция при этом продолжает идти.
+  const f=p.cloth, compare=!$('cloth').checked;
+  if(compare) { reference.set(f.pose); f.pose.fill(0); }
+  try {
+    if($('lab').open) panel();
+    const host=$('studio');
+    const w=host.clientWidth, y=host.clientHeight;
+    if (!w || !y) return;
+    const ratio=Math.min(2,Math.max(1.35,devicePixelRatio),1920/Math.max(w,y));
+    // На планшете повторное присвоение размера каждый кадр очищает
+    // буфер холста, даже если ширина и высота не изменились.
+    const rw=Math.round(w*ratio),rh=Math.round(y*ratio);
+    if(renderer.domElement.width!==rw || renderer.domElement.height!==rh) renderer.setSize(rw,rh,false);
+    camera.aspect=w/y;
+    camera.fov=shot==='face' ? 16:18;
+    camera.updateProjectionMatrix();
+    const reach=clamp(rate/7,0,1);
+    let height;
+    aim.copy(origin);
+    if(shot==='face'){
+      p.steps.head.getWorldPosition(aim).y+=h*.054;
+      height=.356;
+    } else if(shot==='kit'){
+      p.steps.hips.getWorldPosition(aim);
+      aim.y+=h*.087;
+      aim.z+=h*reach*.105;
+      height=1.11;
+    } else if (shot==='boots') {
+      aim.y+=h*(.207+.063*reach);
+      aim.z+=h*.086;
+      height=.59+.23*reach;
+    } else {
+      aim.y+=h*.921;
+      height=2.14;
+    }
+    const minAspect=shot==='face'?.84:shot==='boots'?1.04:shot==='kit'?.78:.62;
+    const d=height*h/(2*Math.tan(rad(camera.fov*.5))) * Math.max(1,minAspect/camera.aspect)/zoom;
+    point(camera,yaw,elevation+(shot==='boots'?.21:.022),d);
+    $('t').value=frame;
+    $('tval').value=Number(frame).toFixed(2);
+  } finally {
+    if(compare) f.pose.set(reference);
+  }
+}
+
+function play(ok) {
+  playing=ok;
+  $('play').setAttribute('aria-pressed',String(playing));
+  $('play').textContent=playing?'Пауза':'Движение';
+}
+function speed(value,field=true) {
+  $('spd').value=value;
+  select('moves',$('spd').value);
+  $('spdv').textContent=Number($('spd').value).toFixed(1).replace('.',',')+' м/с';
+  if(!field)return;
+  if(raw()) { $('clip').value='field';resetPose(); }
+  if (player && +value && shot!=='face' && Math.abs(Math.sin(yaw))<.8) yaw=rad(62);
+  play(true);
+}
+function view(id) {
+  $('studio').dataset.shot=shot=id;
+  select('shots',shot);
+  elevation=0;zoom=1;
+}
+function interact() {
+  const cv=renderer.domElement;
+  const fingers=new Map();
+  const distance=()=>{
+    const [a,b]=fingers.values();
+    return b ? Math.hypot(a.x-b.x,a.y-b.y):0;
+  };
+  cv.onpointerdown=e=>{
+    cv.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId,e);
+    $('spin').checked=false;
+  };
+  cv.onpointermove=e=>{
+    const old=fingers.get(e.pointerId);
+    if(!old)return;
+    const before=distance();
+    fingers.set(e.pointerId,e);
+    if(fingers.size===1) {
+      yaw-=(e.x-old.x)*5.8/cv.clientWidth;
+      elevation=clamp(elevation+(e.y-old.y)*1.85/cv.clientHeight,-.4,.65);
+    } else if (before>1) zoom=clamp(zoom*distance()/before,.65,2.5);
+  };
+  cv.onpointercancel=cv.onpointerup=cv.onlostpointercapture=e=>fingers.delete(e.pointerId);
+  cv.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.65,2.5);};
+  cv.ondblclick=()=>{yaw=rad(31);view(shot);};
+  cv.tabIndex=0;
+  cv.setAttribute('aria-label','Футболист. Стрелки поворачивают камеру, пробел останавливает движение');
+  cv.onkeydown=e=>{
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight') yaw+=(e.key==='ArrowLeft'?-1:1)*.15;
+    else if(e.key===' ')play(!playing);
+    else return;
+    e.preventDefault();
+  };
+}
+
+function save(sheet=false) {
+  draw();
+  const c=document.createElement('canvas'),g=c.getContext('2d');
+  const images=sheet ? cards.map(card=>card.cv):[renderer.domElement];
+  c.width=images.reduce((n,x)=>n+x.width,0);
+  c.height=Math.max(...images.map(x=>x.height));
+  g.fillStyle=$('night').checked?'#142635':'#d5d6d5';
+  g.fillRect(0,0,c.width,c.height);
+  let x=0;
+  for (const image of images){g.drawImage(image,x,0);x+=image.width;}
+  const link=document.createElement('a');
+  link.download=player.look.name+'-'+(sheet?'ракурсы':shot)+'.png';
+  link.href=c.toDataURL();
+  link.click();
+}
+function tick(now){
+  const elapsed=Math.min(.1,Math.max(0,(now-userTime)/1000));
+  userTime=now;
+  if (playing) {
+    buffer+=elapsed;
+    while(buffer>=dt){step(dt);buffer-=dt;}
+  }
+  if($('spin').checked) yaw+=elapsed*.64;
+  draw();
+  requestAnimationFrame(tick);
+}
+let reference;
+async function main(){
+  if (!PACK.teams) throw Error('Не удалось прочесть составы');
+  renderer=new T.WebGLRenderer({alpha:true,antialias:true});
+  $('studio').append(renderer.domElement);
+  initRim();
+  scene.add(key,bounce,sky,edge);
+  shadow=contactShadow();
+  diagnostics();
+  interact();
+  PACK.teams.forEach((t,i)=>{
+    const button=document.createElement('button');
+    button.textContent=t.name;
+    button.dataset.id=i;
+    button.style.setProperty('--team',t.colors.primary);
+    $('teams').append(button);
+  });
+  $('cloth').checked=!qs.has('nocloth');
+  $('spin').checked=qs.has('spin');
+  $('night').checked=qs.get('light')==='night';
+  $('night').onchange=()=>$('studio').classList.toggle('night',$('night').checked);
+  $('night').onchange();
+  $('lab').open=qs.has('pose') || qs.has('fit') || qs.has('lab');
+  play(playing);
+  speed(qs.get('speed')||0,false);
+  view(shot);
+  await changeTeam(team,Number(qs.get('i')||9));
+  reference=new Float32Array(player.cloth.pose.length);
+  pick('teams',n=>changeTeam(n,+$('who').value).catch(fault));
+  $('who').onchange=()=>rebuild().catch(fault);
+  pick('kit',k=>{style=k;dress();});
+  pick('moves',v=>speed(v));
+  pick('shots',view);
+  $('spd').oninput=()=>speed($('spd').value);
+  $('clip').onchange=()=>{frame=0;resetPose();play(true);};
+  $('t').oninput=()=>{
+    play(false);
+    frame=+$('t').value;
+    if(raw()) resetPose();
+    else {
+      player.locoPhase=frame;
+      for(const leg of player.steps.limbs) leg.support?.reset();
+      player._updateAnim(0,rate);
+    }
+  };
+  $('play').onclick=()=>play(!playing);
+  $('shot').onclick=()=>save();
+  $('sheet').onclick=()=>save(true);
+  userTime=performance.now();
+  requestAnimationFrame(tick);
+}
+main().catch(fault);

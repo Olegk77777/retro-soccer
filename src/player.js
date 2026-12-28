@@ -280,7 +280,7 @@ export class Player {
     // Набор по видам: заявку на замыкание подаёт любая боевая кнопка.
     this._eatEdge = { shot: false, pass: false, through: false };
 
-    loadPlayerModel()
+    this.modelReady = loadPlayerModel()
       .then((gltf) => this.attachModel(gltf))
       .catch((e) => console.error('Модель игрока не загрузилась, остаёмся на капсуле:', e));
 

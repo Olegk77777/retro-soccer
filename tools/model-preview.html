@@ -1,343 +1,163 @@
 <!doctype html>
-<!--
-  СТЕНД МОДЕЛИ ИГРОКА. Открывать при запущенном сервере:
-      http://localhost:8123/tools/model-preview.html
-  Параметры адреса: ?team=home&i=9&pose=run&t=0.35&pack=wc98-real
-  &fit=1 — держать всю фигуру в плане «рост», в том числе подкат и бросок.
-
-  Зачем отдельная страница. Судить модель по игре невозможно: камера там живёт
-  своей жизнью, крупный план бывает только в повторе гола, а лицо занимает
-  полсотни пикселей. Стенд ставит фигуру в четыре заранее выбранных плана —
-  лицо, бюст, рост, и ТОТ ЖЕ масштаб, что даёт рабочая ТВ-камера в игре
-  (игрок ~5% высоты кадра). Последний план — главный: всё, что не читается
-  на нём, в матче не существует.
-
-  Материалы собираются ровно как в src/player.js, иначе стенд врёт.
--->
-<meta charset="utf-8">
-<link rel="icon" href="data:,">
-<title>Стенд модели — Футбол 98</title>
-<!-- Тот же шрифт, что в эфире: номер на спине рисуется им, и без него
-     стенд показывал бы запасной гротеск, то есть врал. -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-  body { margin:0; background:#15161a; color:#cfd2d8; font:13px/1.4 -apple-system,system-ui,sans-serif; }
-  #bar { padding:8px 12px; display:flex; gap:14px; align-items:center; flex-wrap:wrap;
-         border-bottom:1px solid #2a2c33; }
-  select, input, button { background:#22242b; color:#e6e8ee; border:1px solid #383b44;
-                          border-radius:4px; padding:4px 7px; font:inherit; }
-  label { opacity:.7; }
-  #views { display:grid; grid-template-columns:repeat(7, 1fr); gap:2px; }
-  .cell { position:relative; }
-  .cell canvas { display:block; width:100%; }
-  .cap { position:absolute; left:6px; top:4px; font-size:11px; opacity:.65;
-         text-shadow:0 1px 2px #000; }
-  #err { color:#ff8b7a; padding:6px 12px; white-space:pre-wrap; }
-</style>
-<div id="bar">
-  <label>Игрок <select id="who"></select></label>
-  <label>Клип <select id="clip"></select></label>
-  <label>Кадр <input id="t" type="range" min="0" max="1" step="0.01" value="0.35"></label>
-  <span id="tval">0.35</span>
-  <label><input id="spin" type="checkbox"> вращать</label>
-  <label><input id="play" type="checkbox"> играть клип</label>
-  <label>Скорость бега <input id="spd" type="range" min="0" max="9" step="0.1" value="6"></label>
-  <span id="spdv">6.0</span> м/с
-  <button id="shot">Скачать кадр</button>
-</div>
-<div id="views"></div>
-<!-- Текстуры игрока крупно: без них не понять, номер не нарисовался или просто
-     не попал в кадр. Атлас формы показан как есть, лицо — увеличенным. -->
-<div id="tex" style="display:flex;gap:12px;padding:10px 12px;align-items:flex-start">
-  <div><div style="opacity:.6;font-size:11px">атлас формы</div><canvas id="texKit" width="512" height="512"
-    style="image-rendering:pixelated;width:512px;border:1px solid #333"></canvas></div>
-  <div><div style="opacity:.6;font-size:11px">лицо</div><canvas id="texFace" width="256" height="128"
-    style="image-rendering:pixelated;width:256px;border:1px solid #333"></canvas></div>
-</div>
-<div id="err"></div>
-
-<script type="importmap">
-  { "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/jsm/" } }
-</script>
-<script type="module">
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
-
-// НАШИ модули грузим ДИНАМИЧЕСКИ и с меткой времени. Встроенный браузер
-// превью игнорирует Cache-Control и держит ES-модули и .glb в своём кэше:
-// правку в src/ на стенде видно только после закрытия вкладки, а это ровно
-// тот цикл, ради которого стенд и существует. Метка ломает кэш по URL.
-// Боевой index.html так не делает: там кэш работает на пользу.
-const V = `?v=${Date.now()}`;
-const [
-  { faceTexture }, { HairRig }, { kitTextureWithNumber },
-  { bakeClothMask, makeClothMaterial, updateCloth, clothTime },
-  { buildDerivedClips }, { buildHeadMorphs, applyHeadShape },
-] = await Promise.all([
-  import(`../src/face.js${V}`), import(`../src/hair.js${V}`),
-  import(`../src/kitnum.js${V}`), import(`../src/cloth.js${V}`),
-  import(`../src/anim.js${V}`), import(`../src/headshape.js${V}`),
-]);
-
-const qs = new URLSearchParams(location.search);
-const err = (e) => { document.getElementById('err').textContent += `\n${e && e.stack || e}`; };
-window.addEventListener('error', (e) => err(e.error || e.message));
-
-// Четыре плана. dist — метры до цели, h — высота цели, fov — как у ТВ-камеры.
-// «эфир» повторяет игровой масштаб: fov 33 и 61 м от камеры до центра поля.
-// «заставка» — ПАРАДНЫЙ план модели (ресёрч 20, §1): камера облёта мяча стоит
-// в 2.94 м от него на высоте 0.46 м, голова в кадр не влезает, зато бутса
-// занимает 146–217 пикселей. Всё, что нарисовано на бутсе и гетре, судят
-// именно здесь. ?scale=2 удваивает холсты: при 380×560 бутса выходит 91 px,
-// при 760×1120 — 182, то есть как в игре на 1080p.
-const SC = Math.max(1, +(qs.get('scale') || 1));
-const VIEWS = [
-  { name: 'лицо',    dist: 0.58, aim: 1.70, fov: 30, w: 380, h: 420, yaw: 0.10 },
-  { name: 'затылок', dist: 0.58, aim: 1.70, fov: 30, w: 380, h: 420, yaw: Math.PI + 0.30 },
-  { name: 'бюст',    dist: 1.25, aim: 1.42, fov: 34, w: 380, h: 420, yaw: 0.55 },
-  { name: 'рост',    dist: 3.60, aim: 0.95, fov: 34, w: 380, h: 560, yaw: 0.55 },
-  { name: 'спина',   dist: 2.20, aim: 1.25, fov: 34, w: 380, h: 560, yaw: Math.PI + 0.25 },
-  { name: 'заставка', dist: 2.94, aim: 0.42, fov: 33, w: 380, h: 560, yaw: 0.75, pitch: 0.16 },
-  { name: 'эфир',    dist: 61.0, aim: 0.95, fov: 33, w: 380, h: 560, yaw: 0.55 },
-].map((v) => ({ ...v, w: v.w * SC, h: v.h * SC }));
-
-const renderer = new THREE.WebGLRenderer({ antialias: false });
-renderer.setPixelRatio(1);
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#1b2a17');
-
-// Свет как на ночном стадионе: слабый общий плюс четыре «мачты» сверху.
-scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-  const d = new THREE.DirectionalLight(0xfff2dd, 0.55);
-  d.position.set(x * 8, 12, z * 8);
-  scene.add(d);
-}
-
-const cells = [];
-for (const v of VIEWS) {
-  const cell = document.createElement('div');
-  cell.className = 'cell';
-  const cv = document.createElement('canvas');
-  cv.width = v.w; cv.height = v.h;
-  const cap = document.createElement('div');
-  cap.className = 'cap'; cap.textContent = v.name;
-  cell.append(cv, cap);
-  document.getElementById('views').append(cell);
-  const cam = new THREE.PerspectiveCamera(v.fov, v.w / v.h, 0.05, 200);
-  cells.push({ v, cv, ctx: cv.getContext('2d'), cam });
-}
-
-let gltf = null, model = null, mixer = null, action = null, squad = [], look = null;
-let rig = null, hair = null;
-const vel = new THREE.Vector3();
-let lastTime = performance.now();
-
-async function loadPack() {
-  const packs = await (await fetch('../data/packs.json')).json();
-  const id = qs.get('pack') || packs.active;
-  const pack = await (await fetch(`../data/packs/${id}/pack.json`)).json();
-  const teamFile = pack.teams[qs.get('team') || 'home'];
-  // Осторожно с путями: `'../data/...'.replace('./','')` съедает точку ИЗ «..»
-  // и превращает путь в '.data/...' — сервер отдаёт страницу 404, а JSON.parse
-  // спотыкается на «<!DOCTYPE». Правим только ведущее './'.
-  const rel = (p) => `../${String(p).replace(/^\.\//, '')}`;
-  const team = await (await fetch(`../data/packs/${id}/${teamFile.replace(/^\.\//, '')}`)).json();
-  team._rel = rel;
-  return team;
-}
-
-// Отладочные ключи в адресе — для поиска причины артефактов методом
-// исключения. Классический случай: тёмный пунктир по стыку деталей может быть
-// (а) разрывом оболочки от вершинного шейдера ткани, (б) затеканием соседней
-// зоны атласа при минификации, (в) отсечением задних граней на скользящем
-// угле. Три версии — три переключателя, каждый отменяет ровно одну.
-//   ?nocloth  — выключить ветер в ткани
-//   ?nomip    — выключить мипы у атласа формы
-//   ?double   — рисовать материалы с двух сторон
-const DBG = new URLSearchParams(location.search);
-
-function buildMaterials(root, kitPath, L) {
-  const out = {};
-  const faceTex = faceTexture(L || {});
-  const kitTex = kitTextureWithNumber(kitPath + V, L || {});
-  if (DBG.has('nomip')) {
-    kitTex.generateMipmaps = false;
-    kitTex.minFilter = THREE.NearestFilter;
-    kitTex.needsUpdate = true;
-  }
-  root.traverse((o) => {
-    if (!o.isMesh) return;
-    o.frustumCulled = false;
-    const n = o.material.name;
-    let mat;
-    if (n === 'head') {
-      mat = new THREE.MeshLambertMaterial({ map: faceTex, emissiveMap: faceTex });
-      mat.emissive.setScalar(0.45);
-    } else if (n === 'kit') {
-      mat = new THREE.MeshLambertMaterial({ map: kitTex, emissive: 0x737373, emissiveMap: kitTex });
-    } else {
-      const c = new THREE.Color(L && L.skin ? L.skin : '#c49b7c');
-      mat = new THREE.MeshLambertMaterial({ color: c, emissive: c.clone().multiplyScalar(0.45) });
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <base href="../">
+  <link rel="icon" href="data:,">
+  <title>Футбол 98 · Крупный план</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {color-scheme:dark;--paper:#f8f5e7;--ink:#112a29;--muted:#a9baba;--gold:#ffd34d;--line:#395351;--tv:'Oswald','Arial Narrow',sans-serif}
+    * {box-sizing:border-box}
+    body{margin:0;background:#0a1d1c;color:var(--paper);font:15px/1.4 -apple-system,system-ui,sans-serif}
+    h1,h2,p{margin:0}button,select,input {font:inherit;accent-color:var(--gold)}
+    button,select,a{touch-action:manipulation;cursor:pointer}
+    select,button{border:1px solid var(--line);color:var(--paper);background:var(--ink);border-radius:3px;padding:8px}
+    select{max-width:100%;min-width:0;text-overflow:ellipsis}
+    button:hover,select:hover{border-color:var(--muted)}
+    a{color:var(--paper);text-decoration-thickness:1px;text-underline-offset:5px}
+    button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+    .top,#shell,.lab{width:min(1390px,100%);margin:auto}
+    .top{height:70px;display:flex;align-items:center;gap:18px;padding-inline:28px;font:500 16px var(--tv);text-transform:uppercase;letter-spacing:.03em}
+    .logo{font:bold italic 24px/1 var(--tv);letter-spacing:-.025em;transform:skew(-6deg)}
+    .logo b{color:var(--gold)}
+    h1{font-size:15px;letter-spacing:.13em;padding:2px 0 2px 18px;border-left:1px solid var(--line);color:var(--muted)}
+    .top a{margin-left:auto}
+    #shell{display:grid;grid-template-columns:minmax(0,1fr) clamp(318px,29vw,388px);padding:0 26px}
+    #studio{height:clamp(650px,calc(100svh - 118px),1060px);position:relative;isolation:isolate;overflow:hidden;
+      background:radial-gradient(ellipse at 48% 33%,#ededeb,#d0d2d0 68%,#babdbb);color:#193532}
+    #studio.night{background:radial-gradient(ellipse at 48% 33%,#476377,#1b3041 65%,#111f2f);color:var(--paper)}
+    #studio canvas{display:block;position:relative;width:100%;height:100%;z-index:1;cursor:grab;touch-action:none;user-select:none}
+    #studio canvas:active{cursor:grabbing}
+    #studio::before,#studio::after{content:'';position:absolute;top:20px;bottom:20px;width:12px;border-block:2px solid;opacity:.54;pointer-events:none}
+    #studio::before{left:20px;border-left:2px solid;mask:linear-gradient(#000 12px,transparent 12px calc(100% - 12px),#000 0)}
+    #studio::after{right:20px;border-right:2px solid;mask:linear-gradient(#000 12px,transparent 12px calc(100% - 12px),#000 0)}
+    #num{position:absolute;font:700 clamp(140px,24vw,360px)/1 var(--tv);right:5%;top:3%;opacity:.061;letter-spacing:-.035em}
+    #legend{position:absolute;left:5%;top:5%;text-transform:uppercase;font:500 14px/1.3 var(--tv);letter-spacing:.1em}
+    #legend h2{font:700 clamp(26px,3.15vw,50px)/1.32 var(--tv);letter-spacing:-.015em}
+    #legend p{margin-top:.35em;letter-spacing:.04em;font-size:15px}
+    #studio:not([data-shot="full"]) #legend,#studio:not([data-shot="full"]) #num,#studio:not([data-shot="full"]) #tip{display:none}
+    #tip{position:absolute;left:5%;bottom:5%;text-align:center;pointer-events:none;font:500 13px var(--tv);letter-spacing:.03em}
+    #busy{position:absolute;z-index:2;inset:40% 0 auto;padding:24px;text-align:center;pointer-events:none;font:500 18px var(--tv)}
+    #busy:empty{display:none}
+    aside{padding:clamp(20px,2.4vw,38px);display:flex;flex-direction:column;justify-content:center;gap:22px;background:var(--ink);border-top:4px solid var(--gold)}
+    .group{display:grid;gap:10px}
+    .row{display:flex;gap:6px;align-items:center}
+    .row>button,.row>select{flex:1 1 0;width:0}
+    .k{font:500 14px var(--tv);text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+    #who{font:500 21px var(--tv);width:100%}
+    .teams button{font:500 15px var(--tv);letter-spacing:.02em}
+    .row button{padding:9px 3px;font-size:14px}
+    #kit button{font:500 14px var(--tv)}
+    #kit button:nth-child(2){flex-grow:1.42}
+    .teams button:before{content:'';display:inline-block;width:8px;height:10px;margin-right:6px;background:var(--team);border:1px solid #0002}
+    button[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:600}
+    button:disabled{opacity:.48;cursor:default}
+    .label{display:flex;justify-content:space-between;align-items:center}
+    #spdv{font:500 15px var(--tv);color:var(--gold);font-variant-numeric:tabular-nums}
+    input[type=range]{width:100%;margin:0;height:22px}
+    .checks{display:flex;gap:12px;flex-wrap:wrap}
+    .checks label{display:flex;gap:7px;align-items:center;font-size:14px;cursor:pointer}
+    .checks input{margin:0;width:16px;height:16px}
+    .action{border-top:1px solid var(--line);padding-top:18px;gap:10px}
+    .action button{font:500 16px var(--tv);text-transform:uppercase;letter-spacing:.06em}
+    button#play{color:var(--ink);background:var(--gold);border-color:var(--gold)}
+    #play:before{content:'▶';font:700 12px system-ui;margin-right:9px}
+    #play[aria-pressed=true]:before{content:'Ⅱ';font-size:14px}
+    .lab{padding:13px 26px 24px;color:var(--muted)}
+    summary{cursor:pointer;width:max-content;font-size:14px}
+    .expert{display:flex;gap:18px;align-items:center;padding:14px 0;flex-wrap:wrap}
+    .expert label{display:flex;align-items:center;gap:10px}
+    #views{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+    .cell{position:relative;background:#464f51}
+    .cell canvas{width:100%;display:block}
+    .cap{position:absolute;top:4px;left:6px;font-size:11px;text-shadow:0 1px 2px #000;color:white}
+    #tex{display:flex;flex-wrap:wrap;gap:18px;margin-top:10px;font-size:13px}
+    #tex canvas{display:block;max-width:100%}
+    #err{color:#ffac91;white-space:pre-wrap;font-size:14px}
+    @media(max-width:1040px){
+      #shell{padding:0 14px}.top{padding-inline:16px} #tip{display:none}aside{padding:18px;gap:19px}
+      #legend h2{font-size:24px}#legend{left:7%;top:5%}#legend,#legend p,#tip{font-size:12px}
     }
-    mat.name = n;
-    if (DBG.has('double')) mat.side = THREE.DoubleSide;
-    if (n === 'kit') {
-      bakeClothMask(o.geometry);
-      out.cloth = makeClothMaterial(mat);
-      out.kitMesh = o;
-      out.kitTex = kitTex;
+    @media(max-width:780px) and (orientation:portrait),(max-width:690px) {
+      .top{height:52px;gap:12px}.logo{font-size:19px}h1,.top a{font-size:12px}h1{padding-left:12px}
+      #shell{grid-template-columns:1fr;padding:0}
+      #studio{height:clamp(385px,60svh,690px)}
+      aside{padding:16px;gap:14px}#legend{left:8%;top:6%}#legend h2{font-size:20px}
+      #num{font-size:27vw;right:7%}#tip{display:none}
+      .k{font-size:12px}#who{font-size:17px}
+      #views{grid-template-columns:repeat(3,1fr)}
+      .lab{padding:12px 16px}#tex>div{max-width:100%}
+      .group{gap:7px}#studio{position:sticky;top:0;z-index:3;max-height:55svh}.row button{padding:10px 3px}
     }
-    o.material = mat;
-  });
-  return out;
-}
-
-async function main() {
-  const team = await loadPack();
-  squad = team.squad || [];
-  gltf = await new GLTFLoader().loadAsync(`../models/player.glb${V}`);
-  // Ступени лестницы бега и зеркальные удары левой собираются В РАНТАЙМЕ, а не
-  // лежат в glb. Без этого вызова просмотрщик показывал только сырой пак и
-  // проверить в нём walk/jog/sprint или kick_run_l было нельзя.
-  try { buildDerivedClips(gltf); } catch (e) { console.error('производные клипы:', e); }
-  try { buildHeadMorphs(gltf); } catch (e) { console.error('морфы черепа:', e); }
-
-  const who = document.getElementById('who');
-  squad.forEach((s, i) => who.append(new Option(`${s.number} ${s.name}`, i)));
-  who.value = qs.get('i') || 9;
-
-  const clipSel = document.getElementById('clip');
-  gltf.animations.map((a) => a.name).sort().forEach((n) => clipSel.append(new Option(n, n)));
-  clipSel.value = qs.get('pose') || 'idle';
-
-  const rebuild = () => {
-    if (model) scene.remove(model);
-    look = squad[+who.value] || null;
-    model = cloneSkeleton(gltf.scene);
-    const P = { modelScale: 1, baseHeightCm: 180 };
-    const tall = look && look.height ? look.height / P.baseHeightCm : 1;
-    const wide = look && look.build ? look.build : 1;
-    model.scale.set(tall * wide, tall, tall * wide);
-    const kit = (team.kits && (look === squad[0] ? team.kits.goalkeeper : team.kits.home)) || '';
-    rig = buildMaterials(model, team._rel(kit), look);
-    // Показать текстуры. Атлас дорисовывается асинхронно (ждёт PNG и шрифт),
-    // поэтому перерисовываем предпросмотр несколько раз в первую секунду.
-    const showTex = () => {
-      const kc = document.getElementById('texKit').getContext('2d');
-      kc.imageSmoothingEnabled = false;
-      kc.clearRect(0, 0, 512, 512);
-      if (rig.kitTex && rig.kitTex.image) kc.drawImage(rig.kitTex.image, 0, 0, 512, 512);
-      const fc = document.getElementById('texFace').getContext('2d');
-      fc.imageSmoothingEnabled = false;
-      const ft = faceTexture(look || {});
-      if (ft.image) fc.drawImage(ft.image, 0, 0, 128, 128);
-    };
-    showTex();
-    for (const ms of [120, 400, 900, 2000]) setTimeout(showTex, ms);
-    scene.add(model);
-    // Форма черепа назначается ПОСЛЕ материалов: искать голову приходится по
-    // имени материала, а buildMaterials их пересоздаёт.
-    const headScale = applyHeadShape(model, look);
-    hair = new HairRig(model, look, headScale);
-    window.__dbg = { model, hair, rig, look, headScale, render: () => renderOnce() };   // для консоли
-    mixer = new THREE.AnimationMixer(model);
-    setClip();
-  };
-  const setClip = () => {
-    if (action) action.stop();
-    const c = gltf.animations.find((a) => a.name === clipSel.value);
-    if (!c) return;
-    action = mixer.clipAction(c);
-    action.play();
-  };
-  who.onchange = rebuild;
-  clipSel.onchange = setClip;
-  rebuild();
-
-  const tIn = document.getElementById('t');
-  tIn.value = qs.get('t') || '0.35';
-  const tVal = document.getElementById('tval');
-  let spinAng = 0;
-
-  document.getElementById('shot').onclick = () => {
-    const all = document.createElement('canvas');
-    all.width = cells.reduce((s, c) => s + c.v.w, 0);
-    all.height = Math.max(...cells.map((c) => c.v.h));
-    const g = all.getContext('2d');
-    g.fillStyle = '#15161a'; g.fillRect(0, 0, all.width, all.height);
-    let x = 0;
-    for (const c of cells) { g.drawImage(c.cv, x, 0); x += c.v.w; }
-    const a = document.createElement('a');
-    a.download = `model-${look ? look.name : 'x'}-${clipSel.value}.png`;
-    a.href = all.toDataURL();
-    a.click();
-  };
-
-  function frame() {
-    requestAnimationFrame(frame);
-    renderOnce();
-  }
-
-  // Один кадр по требованию. Нужен ПРИЁМНИКУ КАДРОВ: пока страницу дёргает
-  // отладочный JS панели превью, requestAnimationFrame у неё не тикает, и
-  // снятые с холстов картинки показывают состояние ДО загрузки атласа (кит
-  // чёрный). Ручной кадр перед снятием обходит это. Доступен как __dbg.render().
-  function renderOnce() {
-    const now = performance.now();
-    const dt = Math.min(.1, (now-lastTime)/1000);
-    lastTime = now;
-    if (!mixer || !action) return;
-    if (document.getElementById('play').checked) {
-      mixer.update(dt);
-      tIn.value = ((action.time / action.getClip().duration) % 1).toFixed(2);
-    } else {
-      action.time = +tIn.value * action.getClip().duration;
-      mixer.update(0);
+    @media(min-width:691px) and (max-height:630px) and (orientation:landscape) {
+      .top{height:46px}#studio,aside{height:calc(100svh - 46px)}#studio{position:sticky;top:0}
+      aside{justify-content:flex-start;overflow:auto}
     }
-    tVal.textContent = (+tIn.value).toFixed(2);
-    // Ткань и волосы — теми же вызовами, что в игре, и в том же порядке
-    const sp = +document.getElementById('spd').value;
-    document.getElementById('spdv').textContent = sp.toFixed(1);
-    clothTime.value += dt;
-    vel.set(0, 0, sp);               // бежим вперёд, в +Z как в игре
-    if (rig && rig.cloth && !DBG.has('nocloth')) updateCloth(rig.cloth, rig.kitMesh, vel, +tIn.value);
-    if (hair) hair.update(dt);
-    if (document.getElementById('spin').checked) spinAng += dt * 0.6;
-    model.rotation.y = spinAng;
-
-    for (const c of cells) {
-      const { v, cam } = c;
-      // Смотрим В ЛИЦО: модель по умолчанию смотрит в +Z, значит камера
-      // стоит со стороны +Z и глядит назад.
-      const a = v.yaw + spinAng;
-      // pitch — доля дистанции, на которую камера поднята над целью (у
-      // «заставки» она смотрит на бутсы чуть сверху, как камера облёта)
-      cam.position.set(Math.sin(a) * v.dist, v.aim + v.dist * (v.pitch ?? 0.06), Math.cos(a) * v.dist);
-      cam.lookAt(0, v.aim, 0);
-      if (qs.has('fit') && v.name === 'рост') {
-        // Габарит пересчитывается по согнутым вершинам текущего кадра.
-        // Обычная камера теряла лежащего игрока за краем и мешала проверке.
-        model.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(model, true);
-        const center = box.getCenter(new THREE.Vector3());
-        const radius = box.getSize(new THREE.Vector3()).length() * 0.5;
-        const halfFov = Math.atan(Math.tan(THREE.MathUtils.degToRad(v.fov / 2)) * Math.min(1, v.w / v.h));
-        const dist = radius * 1.08 / Math.sin(halfFov);
-        cam.position.copy(center).add(new THREE.Vector3(Math.sin(a), 0.12, Math.cos(a)).normalize().multiplyScalar(dist));
-        cam.lookAt(center);
-      }
-      renderer.setSize(v.w, v.h, false);
-      renderer.render(scene, cam);
-      c.ctx.clearRect(0, 0, v.w, v.h);
-      c.ctx.drawImage(renderer.domElement, 0, 0);
-    }
-  }
-  frame();
-}
-
-main().catch(err);
-</script>
+  </style>
+</head>
+<body>
+  <header class="top"><div class="logo">Футбол <b>98</b></div><h1>Крупный план</h1><a href="./?v=portrait83" id="match">К матчу ↗</a></header>
+  <main id="shell">
+    <div id="studio" data-shot="full">
+      <div id="num" aria-hidden="true"></div>
+      <div id="legend"><span id="side"></span><h2 id="name"></h2><p id="height"></p></div>
+      <p id="tip">Потяни, чтобы повернуть</p>
+      <p id="busy" role="status">Готовим форму…</p>
+    </div>
+    <aside aria-label="Просмотр игрока">
+      <div class="group">
+        <label for="who" class="k">Состав</label>
+        <div class="row teams" id="teams"></div>
+        <select id="who"></select>
+      </div>
+      <div class="group">
+        <span class="k">Камера</span>
+        <div class="row" id="shots">
+          <button data-id="full">Рост</button><button data-id="face">Лицо</button>
+          <button data-id="kit">Форма</button><button data-id="boots">Бутсы</button>
+        </div>
+        <div class="checks"><label><input id="spin" type="checkbox">Облёт</label><label><input id="night" type="checkbox">Прожекторы</label></div>
+      </div>
+      <div class="group">
+        <span class="k">Экипировка</span>
+        <div class="row" id="kit">
+          <button data-id="short">Летняя</button><button data-id="long">Длинный&nbsp;рукав</button><button data-id="winter">Зимняя</button>
+        </div>
+        <div class="checks"><label><input id="cloth" type="checkbox" checked>Физика ткани</label><label><input id="cheer" type="checkbox">Эмоция гола</label></div>
+      </div>
+      <div class="group">
+        <div class="label"><label class="k" for="spd">Движение</label><span id="spdv"></span></div>
+        <div class="row" id="moves">
+          <button data-id="0">Стойка</button><button data-id="1.5">Шаг</button>
+          <button data-id="4.3">Бег</button><button data-id="8.2">Рывок</button>
+        </div>
+        <input id="spd" type="range" min="0" max="9" step="0.1" value="0">
+      </div>
+      <div class="action row"><button id="play" aria-pressed="true">Пауза</button><button id="shot">Снять кадр</button></div>
+    </aside>
+  </main>
+  <section class="lab">
+    <div id="err" role="alert"></div>
+    <details id="lab">
+      <summary>Анимации, ракурсы и текстуры</summary>
+      <div class="expert">
+        <label>Клип <select id="clip"><option value="field">Как в матче</option></select></label>
+        <label>Кадр <input id="t" type="range" min="0" max="1" step="0.005" value="0.35"></label>
+        <output id="tval">0.35</output>
+        <button id="sheet">Сохранить ракурсы</button>
+      </div>
+      <div id="views"></div>
+      <div id="tex"><div>Форма<canvas id="texKit" width="512" height="512"></canvas></div>
+        <div>Карта кожи<canvas id="texFace" width="512" height="256"></canvas></div></div>
+    </details>
+  </section>
+  <script type="importmap">
+    {"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}
+  </script>
+  <script type="module" src="./tools/model-preview.js?v=portrait83"></script>
+</body>
+</html>
