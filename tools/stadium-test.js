@@ -268,6 +268,7 @@ export function checkBroadcast(game=window.DBG) {
   check(positions().every((x,i) => x===before[i]),'После построения все 25 фигур на местах');
   const view=p.faceMesh.material.userData.gaze;
   let low=1, high=-1, floor=0, blink=0;
+  const glance=[];
   const {lineupTime,ballTime,portraitTime,pullTime}=C.intro;
   for(let i=0;i<Math.ceil((lineupTime+ballTime+portraitTime+pullTime)/dt)+2;i++) {
     m.update(dt);
@@ -286,6 +287,7 @@ export function checkBroadcast(game=window.DBG) {
       if(Math.abs(head.project(cam).y)>.87) throw Error('Голова за кадром');
       low=Math.min(low,view.x);
       high=Math.max(high,view.x);
+      glance.push({time:m.introT/portraitTime,y:view.y,head:p.lookYaw,x:view.x});
     }
     blink=Math.max(blink,view.z);
     for (const l of p.steps.limbs) {
@@ -300,6 +302,11 @@ export function checkBroadcast(game=window.DBG) {
   check(phases.join('/')==='lineups/ball/portrait/pull/wait','Составы, мяч, нападающий и выход на розыгрыш');
   check(m.clock===0 && !m.hud.lineups.classList.contains('show'),'Составы ушли до запуска часов матча');
   check(high-low>.055,'На крупном плане взгляд движется вместе с целью');
+  const at=t=>glance.find(c=>c.time>=t);
+  const held=at(.29), eyes=at(.41), turned=at(.68), down=at(.88);
+  check(Math.abs(held.x-eyes.x)>.14 && Math.abs(turned.head-eyes.head)>.12,
+    'Взгляд опережает поворот головы на следующего партнёра');
+  check(down.y>turned.y+.028,'Перед свистком взгляд опускается');
   check(floor<.035,'У центральной точки обе стопы стоят на газоне');
   check(p.scanTarget==null && !p.steps.wind,'Перед свистком сняты цель поворота и замах');
   const t=m.replay.elapsed;

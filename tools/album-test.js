@@ -80,6 +80,8 @@ export async function checkAlbum({ match, renderer } = window.DBG) {
   ok(pick('#match-book').hidden && !pick('#sound-gate').classList.contains('hide'), 'Возврат на обложку');
   ok(match.state === 'intro' && match.clock === time && pose() === before, 'Время и позы игроков сохранены');
   ok(renderer.info.programs.length === shaders, 'Программы фотосъёмки освобождены');
+  const gl=renderer.getContext();
+  ok(!gl.isContextLost() && gl.getError()===gl.NO_ERROR,'После печати обеих команд WebGL работает без ошибок');
   return { checks, photos:images.size, shaders };
 }
 

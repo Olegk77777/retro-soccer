@@ -523,7 +523,12 @@ export class Match {
       const head=forward._headBoneLook;
       if(head) head.getWorldPosition(cam.look);
       else cam.look.copy(forward.group.position).setY(CONFIG.player.height);
-      cam.scan.z=-4+6.5*smooth01((k-.28)/.5);
+      // Рывок глаз занимает доли секунды. Шея догоняет цель
+      // обычным поворотом игрока. Перед розыгрышем взгляд опускается.
+      const across=smooth01((k-.335)/.073);
+      const down=smooth01((k-.784)/.089);
+      cam.scan.z=-4+5.88*across+.72*down;
+      cam.scan.y=1.6+.45*across-1.72*down;
       cam.pos.set(cam.look.x+s*(P.x+k*.08),cam.look.y+.021,cam.look.z+P.z-P.dolly*k);
       // На вертикальном экране оставляем лицо ближе к центру.
       const lead=smooth01(((this._introAspect||16/9)-.48)/.69);

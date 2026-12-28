@@ -87,17 +87,23 @@ async function portrait(renderer, player, side) {
   const saved = renderer.getRenderTarget();
   const alpha = renderer.getClearAlpha();
   const pixels = new Uint8Array(WIDTH * HEIGHT * 4);
-  let read;
   try {
-    renderer.setClearAlpha(0);
-    renderer.setRenderTarget(target);
-    renderer.render(studio, camera);
-    read = renderer.readRenderTargetPixelsAsync(target, 0, 0, WIDTH, HEIGHT, pixels);
+    let read;
+    try {
+      renderer.setClearAlpha(0);
+      renderer.setRenderTarget(target);
+      renderer.render(studio, camera);
+      read = renderer.readRenderTargetPixelsAsync(target, 0, 0, WIDTH, HEIGHT, pixels);
+    } finally {
+      // Матч получает свой кадр обратно до первого await.
+      renderer.setRenderTarget(saved);
+      renderer.setClearAlpha(alpha);
+    }
+    await read;
+    return new ImageData(new Uint8ClampedArray(pixels.buffer), WIDTH, HEIGHT);
   } finally {
-    // Возвращаем стекло до первого await. Стадион продолжает жить, пока
-    // GPU отдаёт фото. Геометрия и карты общие с игроком, их не освобождаем.
-    renderer.setRenderTarget(saved);
-    renderer.setClearAlpha(alpha);
+    // Дожидаемся сигнала видеокарты перед удалением программы и цели.
+    // Геометрия и карты общие с игроком, их не освобождаем.
     model.traverse(o => {
       if (!o.isMesh) return;
       o.material.dispose();
@@ -105,8 +111,6 @@ async function portrait(renderer, player, side) {
     });
     target.dispose();
   }
-  await read;
-  return new ImageData(new Uint8ClampedArray(pixels.buffer), WIDTH, HEIGHT);
 }
 
 // У сборных один срок ожидания сразу на весь альбом. Если файл

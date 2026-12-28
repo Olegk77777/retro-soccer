@@ -61,6 +61,8 @@
     #moods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
     #moods button{font:500 15px var(--tv);width:auto;padding:7px 2px}
     #surface-note{color:var(--gold);font-size:13px}
+    #gaze-tip{color:var(--muted);font-size:13px;text-align:right}
+    #surface-note:not(:empty)+#gaze-tip{display:none}
     #tex>div{flex:1 1 244px;min-width:0}
     #tex>div canvas{margin-top:5px}
     #strip button{font:500 14px var(--tv)}
@@ -155,7 +157,7 @@
         <div class="checks"><label><input id="spin" type="checkbox">Облёт</label><label><input id="night" type="checkbox">Прожекторы</label></div>
       </div>
       <div class="group" id="features">
-        <div class="label"><span class="k">Мимика</span><span id="surface-note" role="status"></span></div>
+        <div class="label"><span class="k">Мимика</span><span id="surface-note" role="status"></span><span id="gaze-tip">Направь взгляд касанием</span></div>
         <div class="row" id="moods" role="group" aria-label="Выражение лица">
           <button data-id="match">Как в игре</button><button data-id="effort">Вдох</button>
           <button data-id="press">Удар</button><button data-id="goal">Гол</button>

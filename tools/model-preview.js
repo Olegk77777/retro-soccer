@@ -6,6 +6,7 @@ import { PACK } from '../src/pack.js';
 import { Player } from '../src/player.js';
 import { kitTextureWithNumber } from '../src/kitnum.js';
 import { updateEyes } from '../src/gaze.js';
+import { faceTexture } from '../src/face.js';
 import { dressPlayers } from '../src/sleeves.js';
 import { updateCloth } from '../src/cloth.js';
 import { initRim, updateRim, rimRig } from '../src/rimlight.js';
@@ -39,6 +40,7 @@ const moods=['match','effort','press','goal','smile','regret'];
 let mood=moods.includes(qs.get('expression')) ? qs.get('expression'):'match';
 let cycleTime=0;
 const faceCue={effort:0,focus:0,cheer:0,reaction:0};
+let attention=null;
 let yaw = rad(Number(qs.get('yaw') || 31)), elevation = 0, zoom=1;
 let playing = !qs.has('pose') && !qs.has('t');
 let frame = Number(qs.get('t') || .35), rate = 0, request=0;
@@ -75,7 +77,13 @@ async function rebuild() {
     players.set(id,p);
   }
   const p=players.get(id);
+  // Подбираем комплект и кожу параллельно загрузке модели. На первом
+  // кадре даём печати номера закончиться, ограничивая ожидание на слабой сети.
+  const sample=strip==='studio' && !p.isKeeper && PACK.textures.studio;
+  const kit=kitTextureWithNumber(sample || p.kitTexture,p.look);
+  const surface=faceTexture(p.look).userData.surface;
   await p.modelReady;
+  await Promise.race([Promise.all([surface.ready,kit.userData.printed]),new Promise(done=>setTimeout(done,460))]);
   if (!p.model || !p.kitMesh || !p.faceMesh) throw Error('Модель футболиста не загружена');
   if (request!==token) return;
   if (player) player.group.visible=false;
@@ -169,8 +177,47 @@ function expression(h,snap=false) {
   faceCue.cheer+=(+goal-faceCue.cheer)*blend;
   if(!goal && faceCue.cheer<.002)faceCue.cheer=0;
 }
+// Взгляд переходит от партнёра к мячу раньше доворота головы.
+// Длительность фиксаций разная, а на паузе часы остаются на том же кадре.
+const marks=[[0,.32,.03],[1.32,-1.93,-.21],[2.41,-1.48,-.85],[2.96,.70,.23],
+  [5.34,2.89,.18],[6.82,.91,-.24],[8.30,-.76,.41],[8.95,-2.29,.07],[11.23,.32,.03]];
+function scan(p,h) {
+  const t=game.replay.elapsed;
+  const pos=p.group.position, target=p.scanTarget;
+  if(shot!=='face') {
+    target.copy(pos).add(aux.set(2.2*Math.sin(t*1.06),1.69-rate*.129,10));
+    return;
+  }
+  const phase=p.restFace.userData.phase;
+  const clock=(t+phase*4.3)%12.21;
+  let i=marks.length-1;
+  while(i && clock<marks[i][0])i--;
+  const [start,x,y]=marks[i], prev=marks[i ? i-1 : marks.length-1];
+  const k=T.MathUtils.smoothstep(clock-start,0,.083+.048*phase);
+  const side=phase>.5 ? 1 : -1;
+  const drop=Math.max(0,-faceCue.reaction)*2.1+faceCue.focus*1.37;
+  target.set(pos.x+side*T.MathUtils.lerp(prev[1],x,k)*(1-.81*faceCue.focus),
+    pos.y+1.69-rate*.129+T.MathUtils.lerp(prev[2],y,k)-drop,pos.z+10);
+  if(attention) {
+    const a=attention;
+    a.t+=h;
+    const weight=1-T.MathUtils.smoothstep(a.t,1.64,1.81);
+    const shift=T.MathUtils.smoothstep(a.t,0,.094);
+    aux.copy(a.from).lerp(a.to,shift).add(pos);
+    target.lerp(aux,weight);
+    if(!weight)attention=null;
+  }
+}
+function directGaze(x,y){
+  if(!player || shot!=='face') return;
+  const from=player.scanTarget.clone().sub(player.group.position);
+  const to=vector().set(7.4*x+.84*Math.sin(yaw),1.69+4.6*y,10);
+  attention={from,to,t:playing ? 0:.1};
+  scan(player,0);
+}
 function resetPose(phase=null) {
   if (!player) return;
+  attention=null;
   player.endReplayPose();
   player.reset(0,0,0);
   player.scanTarget=vector();
@@ -214,9 +261,8 @@ function step(h){
   // Игрок движется в мировых координатах. Так опорная нога, плечи
   // и воздух на разгоне ведут себя точно так же, как на стадионе.
   ball.mesh.position.copy(pos).add(aux.set(0,.11,12));
-  const scan=Math.sin(game.replay.elapsed*1.06);
-  p.scanTarget.copy(pos).add(aux.set(scan*2.2,1.69-rate*.129,10));
   expression(h);
+  scan(p,h);
   if(p.cheer!==faceCue.cheer) p.setCheer(faceCue.cheer);
   if (raw()) {
     const name=$('clip').value;
@@ -420,6 +466,8 @@ function view(id) {
     else if(mood==='goal')mood='match';
   }
   $('studio').dataset.shot=shot=id;
+  attention=null;
+  if(player)scan(player,0);
   select('moods',mood);
   if(player)expression(0,true);
   select('shots',shot);
@@ -428,6 +476,7 @@ function view(id) {
 function interact() {
   const cv=renderer.domElement;
   const fingers=new Map();
+  let press=null;
   const distance=()=>{
     const [a,b]=fingers.values();
     return b ? Math.hypot(a.x-b.x,a.y-b.y):0;
@@ -435,12 +484,15 @@ function interact() {
   cv.onpointerdown=e=>{
     cv.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId,e);
+    press=fingers.size===1 && e.button===0 && shot==='face' ? e : null;
     $('spin').checked=false;
     autoYaw=null;
   };
   cv.onpointermove=e=>{
     const old=fingers.get(e.pointerId);
     if(!old)return;
+    if(press && Math.hypot(e.x-press.x,e.y-press.y)<6) return;
+    press=null;
     const before=distance();
     fingers.set(e.pointerId,e);
     if(fingers.size===1) {
@@ -448,13 +500,28 @@ function interact() {
       elevation=clamp(elevation+(e.y-old.y)*1.85/cv.clientHeight,-.4,.65);
     } else if (before>1) zoom=clamp(zoom*distance()/before,.65,2.5);
   };
-  cv.onpointercancel=cv.onpointerup=cv.onlostpointercapture=e=>fingers.delete(e.pointerId);
+  cv.onpointerup=e=>{
+    if(press?.pointerId===e.pointerId && Math.hypot(e.x-press.x,e.y-press.y)<6){
+      const box=cv.getBoundingClientRect();
+      directGaze(clamp(2*(e.x-box.left)/box.width-1,-1,1),clamp(1-2*(e.y-box.top)/box.height,-1,1));
+    }
+    press=null;
+    fingers.delete(e.pointerId);
+  };
+  cv.onpointercancel=cv.onlostpointercapture=e=>{
+    if(press?.pointerId===e.pointerId)press=null;
+    fingers.delete(e.pointerId);
+  };
   cv.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.65,2.5);};
   cv.ondblclick=()=>{autoYaw=null;yaw=rad(31);view(shot);};
   cv.tabIndex=0;
-  cv.setAttribute('aria-label','Футболист. Стрелки поворачивают камеру, пробел останавливает движение');
+  cv.setAttribute('aria-label','Футболист. Стрелки поворачивают камеру, пробел останавливает движение. В режиме «Лицо» удерживай Shift со стрелкой, чтобы направить взгляд');
   cv.onkeydown=e=>{
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight') {
+    if(e.shiftKey && shot==='face' && e.key.startsWith('Arrow')) {
+      directGaze(.76*((e.key==='ArrowRight')-(e.key==='ArrowLeft')),
+        .78*((e.key==='ArrowUp')-(e.key==='ArrowDown')));
+    }
+    else if(e.key==='ArrowLeft'||e.key==='ArrowRight') {
       autoYaw=null;
       yaw+=(e.key==='ArrowLeft'?-1:1)*.15;
     }
