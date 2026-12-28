@@ -788,6 +788,7 @@ function resize() {
   const h = Math.max(1, Math.round(r.height));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  match?.frameLineups(camera.aspect);
   broadcast.resize(w,h);
   camera.updateProjectionMatrix();
   crt.resize(w, h);
@@ -851,6 +852,12 @@ for (const key of ['stadium','sound']) {
   });
 }
 document.getElementById('touch-pause').addEventListener('click', () => togglePause('touch'));
+// Касание титра действует как первый ПАС. Оно не попадает в стик
+// и не ставит второй удар в очередь при смене плана.
+document.getElementById('lineups-skip').addEventListener('click', () => {
+  if (match?.showingLineups && !gateOpen && !paused && !settingsPanel.classList.contains('show'))
+    match.skipLineups = true;
+});
 document.getElementById('touch-edit').addEventListener('click', e => {
   e.stopPropagation();
   document.body.classList.add('pad-edit');
@@ -965,7 +972,8 @@ function frame() {
   const receiver = match?.passTarget();
   if (stopped && motion) motion.state = null;
   try {
-    motion?.show(accumulator / playStep);
+    if (!gateOpen && match?.showingLineups) motion.lineUp();
+    else motion?.show(accumulator / playStep);
     drawFrame(dt, t, receiver);
   } finally {
     broadcast.restoreVisibility();

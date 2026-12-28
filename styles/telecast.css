@@ -45,8 +45,8 @@
 :is(#scoreboard,#matchcard,#hint,#lineups,#nameplate,#pause-card,#radar,#power,#touch-pad,#touch-pause,#fs-exit,#goal-card,#goal-flash,#replay-tag,#stats-card),
 .paused :is(#hint,#matchcard,#lineups,#power,#nameplate,#goal-card,#goal-flash,#replay-tag,#scoreboard) { visibility: hidden; }
 #tv-screen:has(#sound-gate:not(.hide),#match-book:not([hidden]),#settings.show)
-:is(#lineups-text,#matchcard,#goal-card,#goal-flash,#replay-wipe,#stats-card),
-body.paused :is(#lineups-text,#matchcard,#goal-card,#goal-flash,#replay-wipe) {
+:is(#lineups .team-sheet,#matchcard,#goal-card,#goal-flash,#replay-wipe,#stats-card),
+body.paused :is(#lineups .team-sheet,#matchcard,#goal-card,#goal-flash,#replay-wipe) {
   animation-play-state:paused;
 }
 #tv-screen:has(#match-book:not([hidden]),#settings.show) #sound-gate { visibility:hidden; }
@@ -68,7 +68,6 @@ body.paused :is(#lineups-text,#matchcard,#goal-card,#goal-flash,#replay-wipe) {
 #tv-screen {
   --air-size:clamp(15px,min(2.2cqw,3.1cqh),32px);
   --safe: max(3.2cqh, 10px, env(safe-area-inset-top));
-  --crawl:clamp(21px,3.8cqh,40px);
   --bottom: max(1.4cqh,env(safe-area-inset-bottom),7px);
 }
 #scoreboard, #nameplate, #goal-card, #mc-teams, #replay-tag, #goal-flash {
@@ -106,7 +105,7 @@ body.paused :is(#lineups-text,#matchcard,#goal-card,#goal-flash,#replay-wipe) {
   border-left:.13em solid var(--tv-gold); letter-spacing:.02em;
 }
 #nameplate {
-  display:none; left:max(3.4%,env(safe-area-inset-left)); bottom:max(6.4%,calc(var(--crawl) + 9px));
+  display:none; left:max(3.4%,env(safe-area-inset-left)); bottom:max(6.4%,var(--bottom));
   padding-left:.57em; transform:skewX(var(--tv-skew)); font-size:calc(var(--air-size) * .86);
 }
 #nameplate.show { display:flex; }
@@ -212,23 +211,55 @@ body.replaying #tv-screen::after {
 body[data-match=intro] #hint:not(:empty) { top:var(--safe); }
 #tv-screen:has(#goal-flash.show) #hint:not(:empty) { top:calc(var(--safe) + 3.9 * var(--air-size)); }
 
-/* Лента с составами идёт один раз. Её полосу оставляем свободной
-   под радаром и шкалой удара, даже если человек сразу развёл с центра. */
-#lineups {
-  display:none; inset:auto 0 0; height:var(--crawl); background:var(--tv-slab);
-  overflow:hidden; pointer-events:none;
-}
+/* Составы у верхней кромки. Внизу остаётся живая шеренга команд.
+   На входе короткое раскрытие по строкам, далее неподвижный титр. */
+#lineups { display:none; inset:0; }
 #lineups.show { display:block; }
-#lineups-text {
-  position:absolute; top:0; left:0; height:100%; width:max-content; display:flex; align-items:center;
-  white-space:nowrap; font:italic 700 calc(var(--crawl) * .61)/1.1 var(--tv-font);
-  letter-spacing:.018em; color:var(--tv-white); text-shadow:var(--tv-shade);
-  animation:lineups-roll var(--roll,14s) linear 1 forwards;
+#lineups-skip {
+  position:absolute; inset:0; width:100%; height:100%; padding:0; cursor:pointer;
+  appearance:none; background:none; border:0; pointer-events:auto;
 }
-.lu-num { margin-right:.19em; color:var(--tv-gold); font-weight:700; }
-.lu-team { font-weight:700; padding:.4em .85em; background:var(--tv-ink); }
-.lu-sep { padding:0 .84em; color:#fff9; }
-@keyframes lineups-roll { from { transform:translateX(100cqw); } to { transform:translateX(-100%); } }
+#tv-screen #lineups-skip:focus-visible { outline-offset:-5px; }
+#lineups, #channel-logo { --sheet-top:var(--safe); }
+#lineups .team-sheet {
+  top:var(--sheet-top); transform:translateX(-50%); width:min(91%,92cqh); gap:7%;
+  height:min(61.6cqh,108cqw,calc(65cqh - var(--sheet-top)));
+  font-size:min(3.02cqh,4.12cqw,calc((65cqh - var(--sheet-top)) / 20.5));
+  white-space:nowrap; animation:reveal-teams .32s steps(12,end) both;
+}
+#lineups section {
+  display:grid; grid-template-rows:auto repeat(11,minmax(0,1fr));
+  background-color:rgba(26,55,148,.81);
+}
+#lineups h2 { font-size:1.53em; }
+#lineups .roster-row { background:none; line-height:1.04; }
+#lineups .roster-row .tv-caption {
+  font-size:1.31em; transform:skewX(var(--tv-skew)) scaleX(1.075); transform-origin:left;
+}
+#lineups .roster-num { font-size:1.06em; padding-right:.74em; }
+@keyframes reveal-teams { from { clip-path:inset(0 0 100%); } to { clip-path:inset(0 0 -2%); } }
+#tv-screen:has(#sound-gate:not(.hide)) #lineups,
+body:not([data-match=intro]) #lineups,
+body[data-match=intro]:not(.pad-edit) #tv-screen:has(#lineups.show)
+  :is(#touch-pad,#gesture-viz,#radar,#power,#hint) { display:none !important; }
+body[data-match=intro] #tv-screen:has(#lineups.show) #channel-logo {
+  left:50%; transform:translateX(-50%); top:calc(var(--sheet-top) + 1.6cqh);
+  height:min(3.07cqh,2.86cqw);
+}
+@container (aspect-ratio < 5/4) or ((width < 890px) and (aspect-ratio < 3/2)) or (width < 560px) {
+  .touch[data-match=intro] #tv-screen:has(#lineups.show) :is(#touch-pause,#fs-exit) {
+    top:max(env(safe-area-inset-top),6px);
+  }
+  .touch :is(#lineups,#channel-logo) {
+    --sheet-top:max(var(--safe),calc(env(safe-area-inset-top) + 54px));
+  }
+}
+@container (max-aspect-ratio: 1/1) {
+  #lineups .team-sheet { width:94%; }
+  #lineups section { padding-inline:.43em; }
+  #lineups .roster-row .tv-caption { font-size:1.25em; transform:skewX(var(--tv-skew)); }
+  #lineups .roster-num { padding-right:.64em; }
+}
 
 /* Статистика относится только к завершившемуся матчу. */
 #stats-card {
@@ -257,7 +288,6 @@ body[data-match=intro] #hint:not(:empty) { top:var(--safe); }
 .st-label { font-size:.9em; letter-spacing:.015em; transform:skewX(var(--tv-skew)); }
 
 /* Геометрия радара остаётся прямой. Шкала из делений загорается по мере замаха. */
-#tv-screen:has(#lineups.show) { --bottom:calc(var(--crawl) + 6px); }
 #radar,#power {
   position:fixed; display:none; left:50%; pointer-events:none;
   transform:translateX(-50%); width:clamp(114px,15.5cqw,23.8cqh); z-index:9;
@@ -321,14 +351,13 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
   .touch #hint:not(:empty) { top:calc(var(--safe) + max(8.6cqw,46px) + 49px); }
   #stats-card { font-size:3.72cqw; width:90%; }
   #stats-title { font-size:1.05em; }
-  #matchcard { bottom:max(6cqh,calc(var(--crawl) + 12px)); }
+  #matchcard { bottom:max(6cqh,var(--bottom)); }
   #goal-card { font-size:4.4cqw; }
   body[data-match=goalpause] #goal-flash { bottom:calc(12% + 8cqw); }
   #mc-venue { font-size:2.8cqw; }
   .touch #nameplate { bottom:calc(var(--bottom) + 6.5cqh); font-size:12px; }
   .touch #radar { width:clamp(69px,21cqw,92px); }
   .touch #power { width:25cqw; }
-  .touch #tv-screen:has(#lineups.show) #nameplate { bottom:calc(var(--bottom) + .3cqh); }
 }
 /* Узкий телефон. Оставляем коридор для радара и замаха по центру
    даже под самой длинной фамилией. Номер остаётся двухзначным. */
@@ -344,7 +373,6 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
 @container (max-height: 505px) {
   #channel-logo { top:var(--safe); height:8.6cqh; }
   .touch #nameplate, #nameplate { font-size:12px; bottom:var(--bottom); }
-  .touch #tv-screen:has(#lineups.show) #nameplate { bottom:var(--bottom); }
   #radar,#power { width:clamp(73px,12cqw,23cqh); }
   #mc-teams { font-size:clamp(14px,min(4.2cqw,4.8cqh),23px); }
   #mc-venue { font-size:clamp(10px,min(2.45cqh,2.5cqw),13px); }
@@ -352,7 +380,7 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
   .touch[data-match=intro] #hint:not(:empty) { top:var(--safe); font-size:11px; }
 }
 @container (max-height: 505px) and (aspect-ratio > 1/1) {
-  .touch #matchcard { bottom:calc(var(--crawl) + 9px); }
+  .touch #matchcard { bottom:max(6cqh,var(--bottom)); }
 }
 @container (max-height: 505px) and (min-width: 430px) {
   .touch #touch-pause,.touch #fs-exit { top:6px; }
@@ -361,6 +389,4 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
   #tv-screen *, #tv-screen ::before, #tv-screen ::after {
     animation:none !important; transition:none !important;
   }
-  #lineups.show { display:none; }
-  #tv-screen:has(#lineups.show) { --bottom:max(7px,1.4cqh); }
 }

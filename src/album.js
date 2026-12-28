@@ -25,6 +25,24 @@ function flag(team) {
   return mark;
 }
 
+// В меню строка ведёт к наклейке. В передаче те же фамилии и номера
+// должны читаться одновременно, без фокуса и кнопок между ними.
+function teamSheet(team, openPlayer) {
+  const panel = document.createElement('section');
+  const title = document.createElement('h2');
+  title.append(flag(team), span(caption(team.name), 'tv-caption'));
+  panel.append(title);
+  for (const [i, player] of team.squad.entries()) {
+    const row = openPlayer
+      ? button('', () => openPlayer(i), `${player.number} · ${player.name}`)
+      : document.createElement('div');
+    row.className = 'roster-row';
+    row.append(span(player.number, 'roster-num'), span(caption(player.name), 'tv-caption'));
+    panel.append(row);
+  }
+  return panel;
+}
+
 // Порядок Tab ограничиваем текущей страницей. Вне неё у корпуса есть
 // свои кнопки, а на паузе за таблицей ещё и команда «Продолжить».
 export function stepFocus(root, back) {
@@ -145,16 +163,8 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     const page = button(team.short, () => showAlbum(t,featured[t]), team.name);
     tabs.append(page);
 
-    const panel = document.createElement('section');
-    const title = document.createElement('h2');
-    title.append(flag(team), span(caption(team.name), 'tv-caption'));
-    panel.append(title);
-    for (const [i,player] of team.squad.entries()) {
-      const row = button('', () => showAlbum(t,i), `${player.number} · ${player.name}`);
-      row.append(span(player.number, 'roster-num'), span(caption(player.name),'tv-caption'));
-      panel.append(row);
-    }
-    sheet.append(panel);
+    sheet.append(teamSheet(team, i => showAlbum(t,i)));
+    el('lineups').querySelector('.team-sheet').append(teamSheet(team));
   }
   el('sg-roster').addEventListener('click', showRoster);
   el('sg-album').addEventListener('click', () => showAlbum(side,chosen < 0 ? featured[side] : chosen));

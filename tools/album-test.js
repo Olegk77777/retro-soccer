@@ -97,7 +97,26 @@ export async function checkTitles({ match: m, CONFIG } = window.DBG) {
     checks.push(title);
   }
   el('sg-no').click();
-  ok(visible('matchcard') && !visible('scoreboard'), 'До свистка в кадре только представление команд');
+  ok(visible('lineups') && !visible('matchcard') && !visible('scoreboard'),
+    'До выхода на центральный круг видны только составы');
+  const sheets = [...el('lineups').querySelectorAll('section')];
+  ok(sheets.length === 2 && sheets.every((team,side) => {
+    const rows = [...team.querySelectorAll('.roster-row')];
+    const data = m.teams[side].data;
+    return team.querySelector('h2').textContent.toUpperCase() === data.name &&
+      getComputedStyle(team.querySelector('.flag')).backgroundImage !== 'none' &&
+      rows.length === 11 && rows.every((row,i) => {
+        const player = data.squad[i];
+        return row.querySelector('.roster-num').textContent === String(player.number) &&
+          row.querySelector('.tv-caption').textContent.toUpperCase() === player.name;
+      });
+  }), 'Два флага, 22 номера и фамилии в порядке из заявки');
+  const t = CONFIG.intro.lineupTime;
+  for (let i=0; i<Math.floor(t*60)-1; i++) m.update(1/60);
+  ok(visible('lineups') && !m.clock && m.introPhase==='lineups', 'На чтение составов не тратится время матча');
+  for (let i=0; i<3; i++) m.update(1/60);
+  ok(!visible('lineups') && visible('matchcard') && m.introPhase==='ball' && !m.clock,
+    'Крупный план мяча сменяет таблицы без наложения титров');
   m.beginIntroKickoff();
   m.clock = 183.5;
   const team = m.teams[0], player = team.players[9];
@@ -137,7 +156,11 @@ export async function checkTitles({ match: m, CONFIG } = window.DBG) {
   // Доводим паузу до следующей игры с тем же шагом, что и в матче.
   for (let i = 0; i <= 60 * CONFIG.match.fulltimePause + 1 && m.state === 'fulltime'; i++)
     m.update(1/60);
-  ok(m.state === 'intro' && visible('matchcard') && !visible('stats-card') &&
+  ok(m.state === 'intro' && visible('lineups') && !visible('matchcard') && !visible('stats-card') &&
     read('sb-score') === '0:0' && read('sb-time') === '00:00', 'В новый матч перешли с нуля');
+  el('lineups-skip').click();
+  m.update(1/60);
+  ok(m.state !== 'intro' && !visible('lineups') && !visible('matchcard') && !m.introCam,
+    'Одно касание пропускает представление без зависшего титра и камеры');
   return { checks };
 }
