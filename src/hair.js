@@ -151,11 +151,15 @@ export function hairline(style,variant,angle) {
   const fall=part ? ease(-.33,.55,sweep)*[0,.009,0,.005,0,.015][variant] : 0;
   const recede=(tight ? .005 : cut && variant===6 ? .008 : .003)
     *ease(.24,.72,a)*(.97+.29*Math.sin(variant+angle*2.));
-  const brow=st.lowFront+height+corner+recede-(tight ? .37:.71)*fringe-fall;
+  const brow=st.lowFront+height+corner+recede-(tight ? .37:.71)*fringe-fall
+    +(part?.007+.003*Math.cos(5*fore):cut?.001:0);
   const front=THREE.MathUtils.lerp(brow,temple,ease(.46+(tight ? .084:0),1.13,a));
-  const neck=st.lowBack+height-.003*Math.cos(7*angle+variant);
+  const cropped=style!=='long';
+  const blend=cropped?1-ease(1.78,2.74,a):0;
+  const neck=st.lowBack+height-.003*Math.cos(7*angle+variant)
+    +blend*(.019+.004*Math.cos(variant))-(cropped?.004*Math.cos(variant*3):0);
   // За виском волосы заходят под верх уха, к затылку сбегают ниже.
-  return THREE.MathUtils.lerp(front,neck,ease(1.70,2.08,a))
+  return THREE.MathUtils.lerp(front,neck,ease(1.70,cropped?2.29:2.08,a))
     +.00106*Math.sin(17*angle+variant)+.00079*Math.cos(37*angle-variant);
 }
 
@@ -249,13 +253,22 @@ function strandTexture() {
 function capGeometry(style,variant,kind) {
   const st=STYLES[style], n=HAIR.segments;
   const tight=style==='thin', curly=style==='afro', long=style==='long';
-  const volume=style==='short' ? [.34,1.03,.51,.59,.65,1.11,.29,.81][variant]
-    : curly ? (variant%2 ? .43 : .79) : long ? .30:1;
+  const volume=style==='short' ? [.29,.79,.47,.57,.65,.81,.24,.62][variant]
+    : curly ? (variant%2 ? .33 : .66) : long ? .30:1;
   const swept=long ? .14 : tight || curly ? 0 : [.0,-1,.29,.89,.18,-.94,0,.16][variant];
   const grain=curly ? .0031 : tight ? .00038 : long ? .00074 : .00134;
   const verts=[],tones=[],idx=[],uv=[],bind=[],fibre=[];
   const tau=Math.PI*2;
   const rows=[-.04,0,.027,.075,.14,.225,.315,.415,.52,.61,.69,.765,.836,.903,.956];
+  // У короткого затылка реальный просвет между редкими корнями
+  // появляется раньше плотного слоя. Под ним на лице видна щетина.
+  function thinning(a,t){
+    if(long)return 0;
+    const side=ease(.73,1.61,Math.acos(Math.cos(a)));
+    const fall=tight?.239:.178-.032*volume;
+    const end=.111+side*(fall-.111+.019*Math.cos(21*a+variant));
+    return (.47+.53*side)*(1-ease(-.008,end,t));
+  }
   // Основание погружено в кожу. Толщина отсчитывается от местной
   // кромки, даже если линия лба высоко на виске.
   function strand(a,t,store=true) {
@@ -279,7 +292,11 @@ function capGeometry(style,variant,kind) {
     const hairMass=st.grow*volume*contour*ease(0,curly ? .28 : .39,t);
     const growth=hairMass*(.17+.83*ease(1.695,1.782,z))*(1.-.20*side*(1.-top));
     const loft=t<0 ? 0 : (growth+Math.min(1,layer*15)*grain*(wave+curl))*(long?.49:1);
-    const thick=root+(loft-growth*.59*part*Math.abs(swept))*crown-(long?.00191*top:0);
+    // На виске и за ухом длина плавно сходит на нет. Высокий зачёс
+    // остаётся над лбом, не расширяя затылок под прямым углом.
+    const trim=long?0:ease(1.761,1.676,z)*ease(.65,1.64,Math.acos(cos));
+    const thick=root+(loft-growth*.59*part*Math.abs(swept))*(1.-.74*trim)*crown-
+      (long?.00191*top:.00235*trim*ease(0,.13,t));
     const taper=1-ease(1.815,1.818,z);
     const x=(p[1]+thick)*sin*taper+.011*swept*top;
     const y=z-HEAD_BONE_Z+top*(st.lift*volume*(.78+.22*contour)+(loft-growth)*.78);
@@ -291,7 +308,7 @@ function capGeometry(style,variant,kind) {
     const tilt=a+variant*1.32+(.64*swept+.045)*top+.021*wave;
     const r=.49*(1-layer);
     uv.push(.25+.5*r*Math.sin(tilt),.5+r*Math.cos(tilt));
-    bind.push(-1,0,.125*ease(.18,.83,layer),.34);
+    bind.push(-1,thinning(a,layer),.125*ease(.18,.83,layer),.34);
     fibre.push(-sin*layer,1-layer,-cos*layer);
     // Под углом пробора видны более тёмные корни. Мелкие прядки
     // у виска прорастают через этот слой до того, как он станет плотным.
@@ -299,7 +316,7 @@ function capGeometry(style,variant,kind) {
     const roots=(.35+.65*shade)*(1.-.29*part*Math.abs(swept));
     const ribbon=.81+.155*Math.sin(39*tilt+1.4*wave);
     const value=Math.max(.128,(.84+.81*band+.21*wave+.13*curl)*roots*ribbon);
-    const base=long ? .57*value+.29*roots:value*1.05;
+    const base=long ? .57*value+.29*roots:value*1.05+.23*trim*(1.-shade);
     tones.push(base*1.002,base,base*(.955+.12*(1.-shade)));
   }
   for (let row=0;row<rows.length;row++) {
@@ -324,7 +341,7 @@ function capGeometry(style,variant,kind) {
       const back=level===0 ? .004 : level===2 ? .0021 : .00125;
       verts.push(verts[3*v]-back*Math.sin(a),verts[3*v+1]-.00055,verts[3*v+2]-back*Math.cos(a));
       uv.push(.25+.165*Math.sin(a),.5+.33*Math.cos(a));
-      bind.push(-1,0,0,.09);
+      bind.push(-1,thinning(a,rows[level]),0,.09);
       fibre.push(0,1,0);
       tones.push(.265,.249,.232);
     }

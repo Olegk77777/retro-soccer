@@ -441,20 +441,21 @@ export function faceTexture(look = {}, shout = false) {
       // плотность к щеке редеет, нижнего сплошного канта нет.
       const temple=smooth(.74,1.18,Math.abs(angle));
       const fringe=roll(seed,3200+k);
+      const trim=style==='long'?0:smooth(.87,1.87,Math.abs(angle));
       const fade=.79+temple*.65;
       const depth=(2.8+3.4*fringe)*fade;
       const stop=edge+depth*(.34+.52*roll(seed,6900+k));
-      const grad=g.createLinearGradient(0,edge-11*fade,0,stop+2*fade);
+      const grad=g.createLinearGradient(0,edge-(11+14*trim)*fade,0,stop+2*fade);
       grad.addColorStop(0,css(rootCol,1.));
-      grad.addColorStop(.42,css(rootCol,.82+.16*fringe));
-      grad.addColorStop(.66,css(rootCol,.49+.14*fringe));
+      grad.addColorStop(.42,css(rootCol,.82+.16*fringe-.128*trim));
+      grad.addColorStop(.66,css(rootCol,.49+.14*fringe-.169*trim));
       grad.addColorStop(1,css(hairCol,0));
       g.fillStyle=grad;
       g.fillRect(k,0,1,stop+fade*2);
-      g.strokeStyle=css(rootCol,.20+.33*roll(seed,5200+k));
+      g.strokeStyle=css(rootCol,(.20+.33*roll(seed,5200+k))*(1-.4*trim));
       g.lineWidth=.31+.39*roll(seed,6100+k);
       g.beginPath();
-      g.moveTo(k-.45,edge-3);
+      g.moveTo(k-.45,edge-3-9*trim);
       const sweep=2.6*temple*Math.sign(angle)+1.72*(fringe-.38);
       g.quadraticCurveTo(k+sweep,edge+.62,k+sweep*.60,edge+(.61+fringe*3.97)*fade);
       g.stroke();

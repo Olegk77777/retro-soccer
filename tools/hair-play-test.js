@@ -51,6 +51,15 @@ function reportRig(h,s){
     const r=Math.hypot(p[a]-p[b],p[a+1]-p[b+1],p[a+2]-p[b+2])/d;
     s.part=Math.max(s.part,r);
   }
+  // Проверяем именно ту таблицу, из которой видеокарта читает изгиб.
+  h.render(1.8);
+  const table=h.comb.buffer.image;
+  requireTest(table.height===3&&table.width===g.rest.length/3,'Размер карты движения');
+  for(let j=0;j<g.count;j++){
+    const base=table.width*8+4*j;
+    for(let k=0;k<3;k++)requireTest(table.data[base+k]===m.tips[3*j+k],'Потерян изгиб кончиков');
+    s.tip=Math.max(s.tip,Math.hypot(table.data[base],table.data[base+1],table.data[base+2]));
+  }
   const f=g.lead*ROW+3*LINKS;
   s.travel=Math.max(s.travel,Math.hypot(...m.offsets.slice(f,f+3)));
   requireTest(m.pose.every(Number.isFinite),'Неустойчивость положения');
@@ -72,9 +81,15 @@ export async function checkHair({match:m,renderer}){
     h.render(30);
     requireTest(!h.filaments.visible&&!h.fringe.visible&&h.cap.geometry===h.cuts.far,'Детали на общем плане');
     far+=h.cap.geometry.drawRange.count/3;
+    h.render(14);
+    requireTest(h.cap.geometry===h.cuts.far,'Дрожание при приближении');
+    h.render(4.7);
+    requireTest(h.filaments.visible&&Math.abs(h.comb.close.value-.5)<.001,'Резкая смена детализации');
     h.render(1);
     requireTest(h.filaments.visible&&h.fringe.visible&&h.cap.geometry===h.cuts.near,'Плоская причёска на портрете');
     near=Math.max(near,(h.cap.geometry.index.count*2+h.filaments.geometry.index.count)/3);
+    h.render(14);
+    requireTest(h.cap.geometry===h.cuts.near,'Дрожание при отдалении');
     h.render(30);
   }
   for(const c of styles){
@@ -110,7 +125,7 @@ export async function checkHair({match:m,renderer}){
   r.stop();
   for(const [i,p] of subjects.entries()){
     p.reset(i*3-3,-9,0);
-    stats[p.hair.motion.kind]={stretch:0,head:1,body:1,bend:0,part:0,travel:0};
+    stats[p.hair.motion.kind]={stretch:0,head:1,body:1,bend:0,part:0,travel:0,tip:0};
   }
   const snapshots=[];
   let contact=-1;
@@ -158,6 +173,7 @@ export async function checkHair({match:m,renderer}){
   }
   requireTest(contactError<.0000103,'Потеря позы на контакте '+contactError);
   for(const [kind,s] of Object.entries(stats)){
+    requireTest(s.tip>.001&&s.tip<.012,'Изгиб кончиков '+kind+' '+s.tip);
     requireTest(s.stretch<.00001&&s.travel>.045&&s.travel<.34,'Длина и инерция '+kind+' '+JSON.stringify(s));
     requireTest(s.bend<70&&s.part<2.6,'Залом или разрыв прядей '+kind+' '+JSON.stringify(s));
     requireTest(s.head>0&&s.body>0,'Волосы прошли сквозь тело '+kind+' '+JSON.stringify(s));

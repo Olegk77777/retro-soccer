@@ -32,13 +32,13 @@ export function combGeometry(g,kind,variant,surface){
   const span=(a,b)=>a+rand()*(b-a);
   const point=(a,t)=>V(...surface(a,t));
   const axis=V(),right=V(),outside=V(),n=V(),last=V();
-  function put(v,shine,shade,dye,flex,joint){
+  function put(v,shine,shade,dye,flex,joint,trim=0){
     verts.push(v.x,v.y,v.z);
     normals.push(n.x,n.y,n.z);
     fibre.push(axis.x,axis.y,axis.z);
     const tone=Math.max(shine<0?.008:.055,shade);
     tones.push(tone*(1+dye*.073),tone,tone*(1-dye*.145));
-    if(joint<0)bind.push(-1,0,flex,shine);
+    if(joint<0)bind.push(-1,trim,flex,shine);
     else {
       const first=Math.floor(joint);
       bind.push(first,joint-first,flex,shine);
@@ -107,7 +107,8 @@ export function combGeometry(g,kind,variant,surface){
         if(!o.fine)p.addScaledVector(outside,(.5-x*x)*w*(o.round??.29));
         n.copy(outside).addScaledVector(right,x*(o.fine?.09:.48)).normalize();
         const edge=1.-Math.abs(x)*(o.fine?.015:.086);
-        put(p,sheen*edge,value*edge,dye,z*(brow?1.12:1),guide);
+        const trim=(o.nape||0)*fade(.13,.88,o.reverse?t:1-t);
+        put(p,sheen*edge,value*edge,dye,z*(brow?1.12:1),guide,trim);
         stripUV(uv,tile,x*flip,t);
         if(i&&col){
           const c=k+col;
@@ -477,6 +478,50 @@ export function combGeometry(g,kind,variant,surface){
     }
   }
 
+  // Пробор, короткие виски и ниспадающие пряди у лба. Похожие
+  // волоски собираются вокруг одной волны, но концы не на одной линии.
+  function fringe(){
+    const direction=[.14,-.93,.54,.87,.26,-.81,.12,-.43][variant];
+    const volume=thin?.18:curly?.47:[.24,.86,.46,.77,.51,1,.29,.64][variant];
+    const sweep=thin||curly?.13:direction;
+    const groups=thin?13:curly?21:17;
+    const each=thin?6:curly?8:11;
+    for(let j=0;j<groups;j++){
+      const a=2*((j+.51)/groups-.5)+span(-.032,.032);
+      const v=volume*(.67+.27*Math.cos(a*3)+.22*Math.sin(a*13+variant));
+      const fall=span(.005,.019)*v, bend=sweep*span(.25,.56)*v;
+      const reach=span(.19,.53)*(.42+.67*volume);
+      const roll=span(2.62,4.63);
+      const crest=span(.002,.0071)*v;
+      for(let i=0;i<each;i++){
+        const phi=a+span(-.073,.073);
+        const offset=bend+span(-.047,.047);
+        const height=reach*span(.75,1.18);
+        const length=fall*span(.63,1.24);
+        const depth=span(.0017,.0032);
+        const phase=span(-.6,.6);
+        const path=[];
+        const stages=curly?12:9;
+        for(let k=0;k<=stages;k++){
+          const t=k/stages,h=Math.sin(t*pi);
+          const w=curly?.051*Math.sin(9*t+roll):.029*Math.sin(roll*t+phase);
+          const angle=phi-offset*(1.-t)+w*h;
+          const p=point(angle,height*(1.-t)+.023*t);
+          const end=fade(.58,1,t);
+          const r=(crest+depth)*h+(depth+.0018)*end-.0014*(1.-t);
+          p.addScaledVector(scalp(p),r+v*(curly?.0041:.0017)*Math.sin(roll*2*t+phase)*h);
+          p.y-=length*end;
+          p.x+=.27*length*Math.sin(t*roll+phase)*end;
+          path.push(p);
+        }
+        lock(path,{w:span(.00067,.00298)*(.49+.68*volume),
+          fine:true,sway:thin?.24:.56+.29*volume,sheen:curly?.47:.72,root:.32,
+          taper:.38,twist:span(-.38,.41),min:.025,tone:span(.73,1.29),
+          tile:(i<2?4:i<6?8:12)+(i+j)%4,flip:j%2});
+      }
+    }
+  }
+
   if(tied||loose){
     if(tied)elastic();
     lengthLayers();
@@ -489,15 +534,34 @@ export function combGeometry(g,kind,variant,surface){
     const lean=span(-.035,.035)+Math.sin(a)*(tied?.141:.032);
     const strand=[];
     const shift=span(.00032,.00185)*(1+.32*back);
+    const trim=loose||tied?0:fade(.77,-.085,Math.cos(a));
     for(let k=0;k<=4;k++){
       const t=k/4;
-      const p=point(a+lean*t,.008+(tied?.192:.122)*t);
+      const p=point(a+lean*t,.008+.052*trim+(tied?.192:.122)*t);
       p.addScaledVector(scalp(p),.0022*Math.sin(.26+t*pi));
       p.y-=shift*(1-t);
       strand.push(p);
     }
-    lock(strand,{w:span(.00034,.00092),fine:true,tone:span(.38,.897),root:.27,
+    lock(strand,{w:span(.00034,.00092)*(1.-.55*trim),nape:.94*trim,fine:true,tone:span(.38,.897),root:.27,
       tile:9+j%6,flip:j%2,sway:.13});
+  }
+  if(!tied&&!loose){
+    fringe();
+    // Тонкий край на затылке. Начало в тени верхнего слоя, конец
+    // касается короткой щетины и не выступает за профиль шеи.
+    for(let i=0;i<124;i++){
+      const a=pi+span(-1.91,1.91);
+      const shift=.037*Math.sin(a*4)+span(-.03,.03);
+      const start=span(.129,.233),end=span(.057,.117);
+      const strand=[];
+      for(let j=0;j<=4;j++){
+        const t=j/4,p=point(a+shift*t,start*(1-t)+end*t);
+        p.addScaledVector(scalp(p),.0012*t+.0008*Math.sin(t*pi));
+        strand.push(p);
+      }
+      lock(strand,{w:span(.00036,.00105),nape:.81,reverse:true,root:.37,fine:true,sway:.042,
+        tone:span(.52,1.04),sheen:.39,tile:7+i%8,flip:i%2});
+    }
   }
   if(tied||loose){
     // Пряди у висков короче основной массы, немного огибают ухо.

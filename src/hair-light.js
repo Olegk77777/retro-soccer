@@ -95,7 +95,7 @@ const move=/* glsl */`
     }
   }
   vFibre=normalize(mat3(modelViewMatrix)*strandAxis);
-  vSilk=vec2(knot.w,knot.x>=0.?1.:0.);
+  vSilk=vec2(knot.w,knot.x>=0.?1.:-knot.y);
 `;
 
 // Два отражения вдоль волокна. Первое почти бесцветное, второе проходит
@@ -186,6 +186,11 @@ function patch(shader){
   shader.fragmentShader='uniform float uClose;varying vec3 vFibre;varying vec2 vSilk;\n'+shader.fragmentShader
     .replace('#include <map_fragment>',`
       #include <map_fragment>
+      if(vSilk.y<0.){
+        float density=1.+vSilk.y;
+        float noise=texture2D(map,vMapUv,-.81).r-.48;
+        diffuseColor.a*=mix(1.,smoothstep(-.012,1.,density+.56*noise),uClose);
+      }
       if(vMapUv.x>.4999){
         // У скользящего света должны остаться видны отдельные нити.
         float bias=1.-smoothstep(2.,6.,length(vViewPosition));

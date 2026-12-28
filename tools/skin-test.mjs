@@ -69,7 +69,7 @@ test('В альбоме, матче и на стенде одна версия �
   for (const page of ['index.html','tools/model-preview.html']) {
     const {imports}=JSON.parse(read(page).match(/<script type="importmap">([^<]+)<\/script>/)[1]);
     const modules=['gaze','headshape','expression','celebration','face','hair','hair-fibres',
-      'hair-groom','hair-light','hair-motion','frame-blend','pack','player','sleeves','replay'];
+      'hair-groom','hair-light','hair-motion','frame-blend','pack','roles','player','sleeves','replay'];
     if(page==='index.html') modules.push('stickers');
     for(const key of modules) {
       const name='./src/'+key+'.js';
