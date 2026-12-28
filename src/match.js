@@ -461,6 +461,8 @@ export class Match {
     if (this.hud.matchcard) this.hud.matchcard.classList.add('show');
     this.controlledMarker.visible = false; // звезда не мельтешит в кино-кадре
     this._setTempHint('');
+    // Заставку открывают между шагами физики. Табло уже должно быть скрыто.
+    this.updateHUD();
   }
 
   updateIntro(dt) {
@@ -2231,6 +2233,8 @@ export class Match {
       this.hud.card.classList.add('show');
       this.goalCardTimer = CONFIG.match.goalCardTime;
     }
+    // Событие приходит после шага матча. Обновляем счёт вместе с титром.
+    this.updateHUD();
   }
 
   // Любая кнопка действия: «дальше» в заставке, празднике и повторах

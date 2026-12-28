@@ -70,3 +70,55 @@ export async function checkAlbum({ match, renderer } = window.DBG) {
   ok(renderer.info.programs.length === shaders, 'Программы фотосъёмки освобождены');
   return { checks, photos:images.size, shaders };
 }
+
+// Отдельная свежая вкладка. Матч стартует без звука. Два контрольных
+// события задаём явно, чтобы проверить именно подписи и смену экранов.
+export async function checkTitles({ match: m, CONFIG } = window.DBG) {
+  const el = id => document.getElementById(id);
+  const read = id => el(id).textContent;
+  const visible = id => el(id).getClientRects().length && getComputedStyle(el(id)).visibility === 'visible';
+  if (m.state !== 'intro' || el('sound-gate').classList.contains('hide'))
+    throw Error('Нужна новая вкладка с обложкой');
+  const checks = [];
+  function ok(value, title) {
+    if (!value) throw Error(title);
+    checks.push(title);
+  }
+  el('sg-no').click();
+  ok(visible('matchcard') && !visible('scoreboard'), 'До свистка в кадре только представление команд');
+  m.beginIntroKickoff();
+  m.clock = 183.5;
+  const team = m.teams[0], player = team.players[9];
+  m.toucher = player;
+  m.updateHUD();
+  ok(visible('scoreboard') && read('sb-time') === '03:03' && !visible('matchcard'), 'Переход к часам матча');
+  ok(visible('nameplate') && read('np-name') === player.name && read('np-num') === String(player.number),
+    'Плашка игрока с мячом');
+  m.touchLog.push({ p:player });
+  m.ball.mesh.position.x = team.side * 53;
+  m.onGoal();
+  ok(visible('goal-card') && !visible('nameplate') && !visible('lineups'), 'Чистое место под голевой титр');
+  ok(read('gc-min') === '4′' && read('gc-num') === String(player.number) &&
+    read('gc-team') === player.name && read('sb-score') === '1:0', 'Номер, автор, минута и счёт');
+  m.clock = 5461;
+  m.updateHUD();
+  ok(read('sb-time') === '90+2′', 'Добавленная минута');
+  m.fullTime();
+  m.updateHUD();
+  const card = el('stats-card');
+  await Promise.all(card.getAnimations().map(a => a.finished));
+  ok(visible('stats-card') && !visible('scoreboard') && !visible('goal-card') &&
+    read('st-score') === '1:0', 'На финальном свистке осталась итоговая таблица');
+  const sides = card.querySelectorAll('.st-a,.st-b,#st-home-mark,#st-away-mark');
+  const box = card.getBoundingClientRect();
+  ok(sides.length === 16 && [...sides].every(el => {
+    const b = el.getBoundingClientRect();
+    return b.width && b.left >= box.left && b.right <= box.right && b.bottom <= box.bottom;
+  }), 'Оба флага и две полные колонки из семи показателей');
+  // Доводим паузу до следующей игры с тем же шагом, что и в матче.
+  for (let i = 0; i <= 60 * CONFIG.match.fulltimePause + 1 && m.state === 'fulltime'; i++)
+    m.update(1/60);
+  ok(m.state === 'intro' && visible('matchcard') && !visible('stats-card') &&
+    read('sb-score') === '0:0' && read('sb-time') === '00:00', 'В новый матч перешли с нуля');
+  return { checks };
+}

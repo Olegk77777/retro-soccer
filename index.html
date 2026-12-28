@@ -361,6 +361,15 @@
   <link rel="stylesheet" href="./styles/menu.css?v=album84">
 </head>
 <body>
+<script>
+  // Пока грузятся модули, таблица настройки должна занимать то же стекло,
+  // что и меню. Иначе у планшета на мгновение появляется пульт справа.
+  try {
+    const full = localStorage.getItem('f98.fullscreen');
+    if (full === '1' || (full === null && matchMedia('(pointer: coarse)').matches))
+      document.body.classList.add('tv-full');
+  } catch { /* В локальном просмотрщике хранилище может быть отключено. */ }
+</script>
 <div id="tv">
  <div id="tv-screen">
   <canvas id="game"></canvas>

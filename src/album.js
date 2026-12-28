@@ -50,6 +50,12 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     card.querySelector('.country').textContent = team.name;
     card.querySelector('.sticker-flag').append(flag(team));
     card.style.setProperty('--ink', team.colors.primary);
+    // Пока загружается модель, в карточке видна майка той же команды.
+    const kit = (index === 0 && team.colors.gk) || team.colors.primary;
+    const rgb = parseInt(kit.slice(1), 16);
+    const light = (rgb >> 16) * .299 + (rgb >> 8 & 255) * .587 + (rgb & 255) * .114;
+    card.style.setProperty('--shirt', kit);
+    card.style.setProperty('--number', light > 146 ? 'var(--tv-ink)' : 'var(--tv-paper)');
     card.style.setProperty('--seat', (player.number * 43 % 100) + '%');
     return card;
   }

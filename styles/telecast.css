@@ -30,8 +30,11 @@
 #tv-screen:has(#sound-gate:not(.hide),#match-book:not([hidden]),#settings.show)
 :is(#scoreboard,#matchcard,#hint,#lineups,#nameplate,#pause-card,#radar,#power,#touch-pad,#touch-pause,#fs-exit,#goal-card,#goal-flash,#replay-tag,#stats-card),
 .paused :is(#hint,#matchcard,#lineups,#power,#nameplate,#goal-card,#goal-flash,#replay-tag,#scoreboard) { visibility: hidden; }
-#tv-screen:has(#sound-gate:not(.hide),#match-book:not([hidden]),#settings.show) #lineups-text,
-.paused #lineups-text { animation-play-state: paused; }
+#tv-screen:has(#sound-gate:not(.hide),#match-book:not([hidden]),#settings.show)
+:is(#lineups-text,#matchcard,#goal-card,#goal-flash,#replay-wipe,#stats-card),
+body.paused :is(#lineups-text,#matchcard,#goal-card,#goal-flash,#replay-wipe) {
+  animation-play-state:paused;
+}
 #tv-screen:has(#match-book:not([hidden]),#settings.show) #sound-gate { visibility:hidden; }
 #tv-screen:has(#sound-gate:not(.hide),#match-book:not([hidden])) #channel-logo { visibility:hidden; }
 #channel-logo {

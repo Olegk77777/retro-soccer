@@ -390,11 +390,25 @@
 /* Пока на линии только заставка, у ещё не подключённых кнопок нет зоны
    нажатия. Телевизионная таблица исчезает сразу по готовности управления. */
 #air-loading { display:none; }
-#sound-gate[aria-busy] { background-color:var(--tv-head); }
+/* Настроечная таблица видна только пока браузер подключает игру. */
+#sound-gate[aria-busy] {
+  background:
+    repeating-linear-gradient(0deg,#0a143926 0 1px,transparent 1px 3px),
+    linear-gradient(90deg,#cac9c0 0 14.286%,#d3c428 14.286% 28.571%,
+      #23baba 28.571% 42.857%,#2fa453 42.857% 57.143%,#b13092 57.143% 71.429%,
+      #c23130 71.429% 85.714%,#293d96 85.714%);
+}
+#sound-gate[aria-busy]::before {
+  content:''; position:absolute; inset:81% 0 0;
+  background:linear-gradient(90deg,#131519 0 14.286%,#35363a 14.286% 28.571%,
+    #55565a 28.571% 42.857%,#78797c 42.857% 57.143%,#a2a1a2 57.143% 71.429%,
+    #bfbfbc 71.429% 85.714%,#e5e5dc 85.714%);
+  border-block:1.3cqh solid #10131a;
+}
 #sound-gate[aria-busy] > :not(#air-loading) { display:none; }
 #sound-gate[aria-busy] #air-loading {
-  display:block; position:absolute; z-index:2; top:48%; left:50%;
-  transform:translate(-50%,-50%); width:min(78cqw,101cqh);
+  display:block; position:absolute; z-index:2; top:44%; left:50%;
+  transform:translate(-50%,-50%); width:min(84cqw,83cqh);
   color:var(--tv-white); background:var(--tv-head); text-align:center;
   font:italic 600 min(4.5cqw,4cqh)/1.3 var(--tv-font); letter-spacing:.1em;
   padding:.72em 1em; border-bottom:.14em solid var(--tv-gold);
@@ -403,9 +417,20 @@
   content:''; display:block; width:100%; aspect-ratio:3/1; margin:0 auto .35em;
   background:url(../textures/tv/football98.svg) center/contain no-repeat;
 }
-/* Номер на месте снимка, пока к планшету идёт модель футболиста. */
+/* Майка вместо пустого портрета. Цвет, в том числе у вратаря, и номер
+   берутся из состава. Первый готовый кадр заменяет её без таймера. */
+.photo:not(:has(.printed))::before {
+  inset:14% 3% 9%;
+  clip-path:polygon(36% 2%,42% 6%,50% 7%,58% 6%,64% 2%,86% 12%,100% 39%,
+    82% 48%,77% 36%,78% 96%,64% 98%,36% 98%,22% 96%,23% 36%,18% 48%,0 39%,14% 12%);
+  background:
+    radial-gradient(ellipse 18% 14% at 50% 0%,#151a3c 68%,#eee8cb 71% 83%,transparent 86%),
+    linear-gradient(65deg,transparent 0 22%,#0b15282b 25%,transparent 28%),
+    linear-gradient(-65deg,transparent 0 22%,#0b15282b 25%,transparent 28%),
+    repeating-linear-gradient(90deg,#fffee30c 0 5%,#14172f09 5% 10%),var(--shirt);
+}
 .photo:not(:has(.printed))::after {
   content:attr(data-number); position:absolute; inset:0; display:grid; place-items:center;
-  background:var(--ink); color:var(--tv-paper); font:700 53cqw/1 var(--tv-font);
-  text-shadow:.05em .06em 0 #14264da8;
+  color:var(--number); font:700 30cqw/1 var(--tv-font);
+  text-shadow:.045em .04em 0 #10204442;
 }
