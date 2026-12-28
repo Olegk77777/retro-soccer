@@ -35,6 +35,10 @@ let style = qs.get('kit') || 'winter';
 let strip = qs.get('strip')==='studio' ? 'studio' : 'team';
 let autoYaw=null;
 let shot = qs.get('view') || 'full';
+const moods=['match','effort','press','goal'];
+let mood=moods.includes(qs.get('expression')) ? qs.get('expression'):'match';
+let cycleTime=0;
+const faceCue={effort:0,focus:0,cheer:0};
 let yaw = rad(Number(qs.get('yaw') || 31)), elevation = 0, zoom=1;
 let playing = !qs.has('pose') && !qs.has('t');
 let frame = Number(qs.get('t') || .35), rate = 0, request=0;
@@ -72,6 +76,7 @@ async function rebuild() {
   }
   const p=players.get(id);
   await p.modelReady;
+  await p.portraitReady;
   if (!p.model || !p.kitMesh || !p.faceMesh) throw Error('Модель футболиста не загружена');
   if (request!==token) return;
   if (player) player.group.visible=false;
@@ -97,6 +102,9 @@ async function rebuild() {
   $('name').textContent=look.name;
   $('height').textContent=look.height+' см';
   $('side').textContent=roster.name;
+  const mapped=!!p.restFace.userData.surface.print.value;
+  $('surface').disabled=!mapped;
+  $('surface-note').textContent=mapped ? '' : 'Базовая кожа';
   $('busy').textContent='';
   dress();
   resetPose();
@@ -126,6 +134,32 @@ function dress(){
   dressPlayers([player],style);
 }
 
+// Тот же набор мышц, что на поле. Здесь можно посмотреть отдельное
+// выражение без разбега, в том числе на остановленной анимации.
+function expression(h,snap=false) {
+  if(shot!=='face') {
+    faceCue.cheer=+$('cheer').checked;
+    return;
+  }
+  const cycle=$('cycle').checked;
+  if(cycle) {
+    cycleTime=(cycleTime+h)%10;
+    const state=cycleTime<2.3 || cycleTime>=9 ? 'match' :
+      cycleTime<4.7 ? 'effort' : cycleTime<5.95 ? 'press' :
+      cycleTime<6.53 ? 'match' : 'goal';
+    if(state!==mood) {
+      mood=state;
+      select('moods',mood);
+    }
+  }
+  const blend=snap ? 1 : 1-Math.exp(-h*11.5);
+  const effort=mood==='effort' || mood==='press' ? 1 : player.steps.effort;
+  const goal=mood==='goal' || (!cycle && mood==='match' && $('cheer').checked);
+  faceCue.effort+=(effort-faceCue.effort)*blend;
+  faceCue.focus+=(+(mood==='press')-faceCue.focus)*blend;
+  faceCue.cheer+=(+goal-faceCue.cheer)*blend;
+  if(!goal && faceCue.cheer<.002)faceCue.cheer=0;
+}
 function resetPose(phase=null) {
   if (!player) return;
   player.endReplayPose();
@@ -173,8 +207,8 @@ function step(h){
   ball.mesh.position.copy(pos).add(aux.set(0,.11,12));
   const scan=Math.sin(game.replay.elapsed*1.06);
   p.scanTarget.copy(pos).add(aux.set(scan*2.2,1.69-rate*.129,10));
-  const expression=+$('cheer').checked;
-  if(p.cheer!==expression) p.setCheer(expression);
+  expression(h);
+  if(p.cheer!==faceCue.cheer) p.setCheer(faceCue.cheer);
   if (raw()) {
     const name=$('clip').value;
     const dur=p.actions[name].getClip().duration;
@@ -262,15 +296,18 @@ function point(cam,angle,pitch,d) {
   cam.lookAt(aim);
   cam.updateMatrixWorld();
   studioLights(cam);
-  updateEyes(game,cam);
+  updateEyes(game,cam,shot==='face' ? faceCue:null);
   renderer.render(scene,cam);
 }
 function panel() {
   const p=player,s=p.model.scale.y;
-  for(const [id,map] of [['texFace',p.faceMesh.material.map],['texKit',p.kitMesh.material.map]]){
+  const skin=p.restFace.userData.surface;
+  for(const [id,map] of [['texFace',p.faceMesh.material.map],['texKit',p.kitMesh.material.map],
+      ['texSkin',skin.print.value],['texIris',skin.irisMap.value]]){
     const cv=$(id),ctx=cv.getContext('2d');
     ctx.clearRect(0,0,cv.width,cv.height);
-    ctx.drawImage(map.image,0,0,cv.width,cv.height);
+    cv.parentElement.hidden=!map;
+    if(map)ctx.drawImage(map.image,0,0,cv.width,cv.height);
   }
   cards.forEach(({cv,ctx,cam,dist,a,y,name},i)=>{
     let d=s*dist;
@@ -294,7 +331,11 @@ function draw(forcePanel=false) {
   const p=player,h=p.model.scale.y;
   origin.copy(p.group.position);
   shadow(p,h);
-  p.setCheer(+$('cheer').checked);
+  expression(0,!playing);
+  p.setCheer(faceCue.cheer);
+  const skin=p.restFace.userData.surface;
+  const strength=skin.tone.value.w;
+  if(shot==='face' && !$('surface').checked)skin.tone.value.w=0;
   // Подмена только на время рисования. Сравниваются один шаг и одна
   // поза вплоть до кистей. Настоящая симуляция при этом продолжает идти.
   const f=p.cloth, compare=!$('cloth').checked;
@@ -342,6 +383,7 @@ function draw(forcePanel=false) {
     $('t').value=frame;
     $('tval').value=Number(frame).toFixed(2);
   } finally {
+    skin.tone.value.w=strength;
     if(compare) f.pose.set(reference);
   }
 }
@@ -364,7 +406,13 @@ function speed(value,field=true) {
   play(true);
 }
 function view(id) {
+  if(id==='face' && shot!=='face' && !$('cycle').checked) {
+    if($('cheer').checked)mood='goal';
+    else if(mood==='goal')mood='match';
+  }
   $('studio').dataset.shot=shot=id;
+  select('moods',mood);
+  if(player)expression(0,true);
   select('shots',shot);
   elevation=0;zoom=1;
 }
@@ -466,6 +514,9 @@ async function main(){
     $('teams').append(button);
   });
   $('cloth').checked=!qs.has('nocloth');
+  $('cycle').checked=qs.get('expression')==='cycle';
+  $('cheer').checked=mood==='goal';
+  $('surface').checked=!qs.has('base');
   $('spin').checked=qs.has('spin');
   $('night').checked=qs.get('light')==='night';
   $('night').onchange=()=>$('studio').classList.toggle('night',$('night').checked);
@@ -482,6 +533,21 @@ async function main(){
   pick('kit',k=>{style=k;dress();});
   pick('moves',v=>speed(v));
   pick('shots',view);
+  pick('moods',id=>{
+    $('cycle').checked=false;
+    mood=id;
+    $('cheer').checked=id==='goal';
+    select('moods',id);
+    expression(0,!playing);
+  });
+  $('cycle').onchange=()=>{
+    if($('cycle').checked) {
+      cycleTime=0;
+      $('cheer').checked=false;
+      play(true);
+    } else $('cheer').checked=mood==='goal';
+    expression(0);
+  };
   $('spd').oninput=()=>speed($('spd').value);
   $('clip').onchange=()=>{frame=0;resetPose();play(true);};
   $('t').oninput=()=>{

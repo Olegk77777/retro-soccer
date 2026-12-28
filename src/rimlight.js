@@ -115,8 +115,9 @@ const RIM_BODY = /* glsl */`
     #endif
     float gloss=1.;
     #ifdef FACE_DETAIL
-      gloss=clamp(.11+1.38*faceTexel.a,.13,1.26);
-      response.y*=.82;
+      gloss=vFace.w<-.5 ? 0. : clamp(.11+1.38*faceTexel.a,.13,1.26);
+      response.y*=.73;
+      response*=1.-max(eye,inner);
     #endif
     // Френель: чем сильнее грань отвернулась от камеры, тем ближе она к силуэту.
     // Здесь он только ВЕС, самостоятельного свечения не даёт.
@@ -151,10 +152,10 @@ const RIM_BODY = /* glsl */`
     reflectedLight.directDiffuse += (vec3(uReflection)+response.x*vec3(1.,.73,.57)) *
       bounce*diffuseColor.rgb + uReflection*response.y*spec*gloss*mix(vec3(.32),diffuseColor.rgb,.42);
     #ifdef FACE_DETAIL
-      float sheen=gloss*close*(1.-max(eye,inner));
-      float damp=smoothstep(.0009,.005,uExpression.x);
+      float sheen=gloss*close*(1.-max(eye,inner))*(1.-.75*socket);
+      float damp=.72*uAct.w+.25*smoothstep(.0009,.005,uExpression.x);
       reflectedLight.directDiffuse+=vec3(.94,.97,1.)*sheen*(.036*spec+
-        (.25+.11*damp)*skinSheen);
+        (.23+.13*damp)*skinSheen);
       // Красноватый полутон в тонкой коже уха и на крыльях носа.
       float temple=bell((abs(uv.x-.5)-.257)/.032)*bell((height-1.679)/.034);
       float wing=bell(arc+.84)*bell((height-1.655)/.009);
@@ -173,11 +174,20 @@ const RIM_BODY = /* glsl */`
       vec3 windowDir=normalize(vec3(-uRoof.x,.47,-uRoof.y));
       float openSky=max(0.,dot(n,windowDir));
       float shine=pow(max(0.,dot(reflected,windowDir)),8.);
-      reflectedLight.indirectDiffuse += (.041+.19*sky) * base * vec3(.97,.94,1.05)
+      #ifdef FACE_DETAIL
+        float exposure=step(-.5,vFace.w)-.94*max(eye,inner)-.24*socket;
+        exposure=max(.02,exposure);
+      #else
+        float exposure=1.;
+      #endif
+      reflectedLight.indirectDiffuse += exposure*((.041+.19*sky) * base * vec3(.97,.94,1.05)
         + (.075*skySpec+.061*shine)*gloss*vec3(.85,.91,1.)
-        + .19*openSky*sky*base*vec3(1.24,.91,.86);
+        + .19*openSky*sky*base*vec3(1.24,.91,.86));
     }
     rimSum = min( rimSum * rimEdge * uRim.x * uRimScale, uRimMax );
+    #ifdef FACE_DETAIL
+      rimSum*=step(-.5,vFace.w)*(1.-.96*max(eye,inner))*(1.-.79*socket)*(1.-.87*ear);
+    #endif
     // Кайма НЕ белая: цвет лампы плюс доля собственного цвета ткани. Чистый
     // белый на тёмной форме читается неоном, а двадцать две белые обводки
     // превращают кадр в комикс.

@@ -212,8 +212,9 @@ let strands;
 function strandTexture() {
   if (strands) return strands;
   const c=document.createElement('canvas');
-  c.width=c.height=512;
+  c.width=c.height=768;
   const g=c.getContext('2d');
+  g.scale(1.5,1.5);
   g.fillStyle='#787878';
   g.fillRect(0,0,512,512);
   g.translate(256,256);
@@ -239,6 +240,14 @@ function strandTexture() {
   }
   strands=new THREE.CanvasTexture(c);
   strands.anisotropy=2;
+  // Сразу доступна процедурная основа. В неё же загружается карта
+  // волокон, одна на все стрижки. Не меняем материал после компиляции.
+  strands.userData.ready=new THREE.ImageLoader().loadAsync('./textures/faces/strands.jpg?v=skin100').then(img=>{
+    g.resetTransform();
+    g.globalAlpha=.69;
+    g.drawImage(img,0,0,768,768);
+    strands.needsUpdate=true;
+  }).catch(()=>console.warn('Нет карты волос, оставляем базовые пряди'));
   return strands;
 }
 
@@ -254,11 +263,11 @@ function capGeometry(style,variant) {
   const rows=[-.04,0,.027,.075,.14,.225,.315,.415,.52,.61,.69,.765,.836,.903,.956];
   // Основание погружено в кожу. Толщина отсчитывается от местной
   // кромки, даже если линия лба высоко на виске.
-  function strand(a,t,raise=0,tint=1) {
+  function strand(a,t,raise=0,tint=1,drop=0) {
     const low=hairline(style,variant,a);
     const layer=Math.max(0,t);
     const sin=Math.sin(a), cos=Math.cos(a);
-    const z=low+(1.818-low)*Math.sin(layer*Math.PI/2);
+    const z=low+(1.818-low)*Math.sin(layer*Math.PI/2)-drop;
     const p=profileAt(z), top=ease(1.735,1.818,z)*ease(0,.32,t);
     const crown=1-ease(1.800,1.818,z);
     // У висков и на затылке объём постепенно сходит на нет.
@@ -329,6 +338,28 @@ function capGeometry(style,variant) {
       for (let v=start+3*(k-1);v<start+3*(k-1)+2;v++) idx.push(v,v+1,v+4,v,v+4,v+3);
     }
   }
+  // Тонкие волоски в переходе от лба к виску. Начало погружено
+  // в кожу, над ним перехлёст с основной массой волос. На эфирной
+  // сетке этих треугольников нет, кожа сохраняет мягкую подложку.
+  for(let j=0;j<510;j++) {
+    const a=-1.48+2.96*(j+rand())/510;
+    const temple=ease(.69,1.12,Math.abs(a));
+    const drift=.026*swept+.041*temple*Math.sign(a)+.044*(rand()-.5);
+    const drop=(.00078+rand()**1.3*.0034)*(1.+.54*temple);
+    const lift=.00145+temple*.00192+rand()*.00128;
+    const width=.00082+.00168*rand();
+    const span=.038+.075*rand(), tone=1.39+1.34*rand();
+    const start=verts.length/3;
+    for(let k=0;k<4;k++) {
+      const f=k/3, angle=a+drift*f;
+      const w=width*(k===0 ? .24 : k===3 ? .15 : 1);
+      const h=span*f*f;
+      const root=lift*(k===0 ? -.36 : k===1 ? .86 : k===2 ? 1.14 : -.43);
+      for(const s of [-1,1])strand(angle+s*w,h,root,tone,drop*(1-f));
+      const v=start+2*k;
+      if(k)idx.push(v-2,v-1,v+1,v-2,v+1,v);
+    }
+  }
   const near=new THREE.BufferGeometry();
   near.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
   near.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
@@ -395,7 +426,9 @@ function tailGeometry(t) {
 function material(colorHex) {
   const key = colorHex || '#241812';
   if (matCache.has(key)) return matCache.get(key);
-  const col = new THREE.Color(key).multiplyScalar(2.32);
+  const col = new THREE.Color(key).multiplyScalar(2.6).add(new THREE.Color(.0041,.0035,.0031));
+  // У светлых волос тёмное основание и холодные блики, без жёлтого канта.
+  if(col.r>.39)col.multiply(new THREE.Color(.72,.75,1.0));
   const map=strandTexture();
   const m = new THREE.MeshLambertMaterial({
     color: col, map, emissiveMap:map, vertexColors:true,
@@ -465,6 +498,7 @@ export class HairRig {
 
     const color = (look && look.hairColor) || '#241812';
     const mat = material(color);
+    this.textureReady=mat.map.userData.ready;
 
     const variant = haircut(look);
     const key = style + '|' + variant;

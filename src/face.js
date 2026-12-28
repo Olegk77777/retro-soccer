@@ -1,4 +1,6 @@
-// Лицо игрока — ТЕКСТУРА, нарисованная кодом из данных состава.
+// Базовая карта головы, волос, ушей и блеска плюс отдельная UV-карта кожи.
+// Вторая карта загружается независимо. В ней нет зрачков и открытого рта.
+// Процедурная основа остаётся у судей, у старых составов и при сбое сети.
 //
 // Геометрия даёт веки, скулы, нос и объём губ. Шейдер gaze.js рисует
 // взгляд. На коже остаются брови, ресницы, линия рта и щетина. На эфирном плане эти детали собираются
@@ -12,7 +14,7 @@
 //   v — высота: 0 подбородок, 1 макушка.
 // Уши используют ту же цилиндрическую проекцию, центры по u = 0.25 / 0.75.
 //
-// Внешность — ДАННЫЕ (data/teams/*.json → squad): skin, hair, hairColor, beard.
+// Внешность в data/packs/*/teams/*.json → squad: skin, hair, hairColor, beard, face, iris.
 // Мелкие отличия (расстановка глаз, толщина бровей, ширина рта) выводятся из
 // ХЕША ФАМИЛИИ: 22 лица в кадре не должны быть одним лицом, но и заводить на
 // каждую бровь поле в JSON незачем.
@@ -21,8 +23,8 @@ import { hairline, haircut } from './hair.js';
 
 export const FACE = {
   // Цилиндрическая развёртка: большая часть ширины уходит на виски и затылок.
-  // 768×384 оставляет ~256 текселей лицу, хватает на веки и губы крупного плана.
-  // С уменьшенными копиями до 25 таких карт занимают 37.5 МиБ.
+  // 768×384 для профиля без UV. Когда загружены отдельные губы и брови,
+  // основной слой обслуживает уши, виски и блеск, ему хватает 512×256.
   w: 768,
   h: 384,
   // Высоты в долях развёртки (v): 0 — подбородок, 1 — макушка
@@ -93,7 +95,87 @@ function beardOf(seed) {
 }
 
 // --- рисование ---------------------------------------------------------------
-const cache = new Map();
+const cache = new Map(), skinMaps=new Map();
+
+// Весь стадион пользуется одной картой из четырёх радужек. Центр,
+// оттенок и масштаб остаются личными, даже у двух кареглазых игроков.
+const irisMap={value:null}, hasIris={value:0};
+const pores={value:null}, poreScale={value:0};
+const pixels=new THREE.TextureLoader();
+let irisReady, grainReady;
+function pigment(path,name) {
+  return pixels.loadAsync(path).then(tex=>{
+    tex.flipY=false;
+    tex.colorSpace=THREE.SRGBColorSpace;
+    tex.name=name;
+    tex.anisotropy=2;
+    return tex;
+  });
+}
+function irisTexture() {
+  return irisReady ??=pigment('./textures/faces/irises.jpg?v=skin100','iris').then(tex=>{
+    irisMap.value=tex;
+    hasIris.value=1;
+  }).catch(()=>console.warn('Нет карты радужек, оставляем процедурный рисунок'));
+}
+
+// Одна нейтральная высотная карта для всех оттенков кожи и обоих
+// материалов. Мип-уровни гасят поры на дальнем плане и на косых гранях.
+function microRelief() {
+  return grainReady ??=pixels.loadAsync('./textures/faces/pores.jpg?v=skin100').then(tex=>{
+    tex.name='skin/pores';
+    tex.flipY=false;
+    tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;
+    pores.value=tex;
+    poreScale.value=1;
+  }).catch(()=>console.warn('Мелкий рельеф кожи отключён'));
+}
+
+export function skinDetail(shader) {
+  shader.uniforms.uPores=pores;
+  shader.uniforms.uPoreScale=poreScale;
+  // Производные положения дают касательные поверхности в пространстве
+  // вида. Рельеф поворачивается вместе с головой и не ползёт за камерой.
+  shader.fragmentShader=/* glsl */`
+    uniform sampler2D uPores;
+    uniform float uPoreScale;
+    float skinGrain(vec2 coord) {
+      return (texture2D(uPores,coord).r-.5804)*uPoreScale;
+    }
+    vec3 reliefNormal(vec3 N,vec3 P,float layer) {
+      vec3 X=dFdx(P), Y=dFdy(P);
+      vec3 Tx=cross(Y,N), Ty=cross(N,X);
+      float area=dot(X,Tx);
+      vec3 slope=(Tx*dFdx(layer)+Ty*dFdy(layer))*sign(area)/max(1.e-10,abs(area));
+      return normalize(N-slope*min(1.,.184/max(.001,length(slope))));
+    }
+  `+shader.fragmentShader;
+}
+
+// Одна личная карта на обе позы рта, альбом, матч и все камеры повтора.
+// В shader.uniforms попадают те же объекты, в том числе при компиляции
+// до окончания загрузки. Скелет и движение от времени ответа не зависят.
+function faceSurface(look,base) {
+  const id=look.face;
+  const key=id+'|'+look.skin;
+  if(skinMaps.has(key)) return skinMaps.get(key);
+  const {r,g,b}=base.userData.complexion;
+  const tone={value:new THREE.Vector4(r/.37626,g/.19462,b/.13014,0)};
+  const print={value:null};
+  const skin={tone,print,irisMap,hasIris};
+  const path='./textures/faces/'+id+'.jpg?v=skin100';
+  const ready=id ? pigment(path,'skin/'+id).then(tex=>{
+    print.value=tex;
+    tone.value.w=1;
+    return true;
+  }).catch(()=>{
+    console.warn('Нет карты лица '+id+', используем базовую кожу');
+    return false;
+  }) : false;
+  skin.ready=Promise.all([ready,irisTexture(),microRelief()]).then(([ok])=>ok);
+  skinMaps.set(key,skin);
+  return skin;
+}
 
 /**
  * Текстура лица под внешность игрока.
@@ -101,11 +183,11 @@ const cache = new Map();
  */
 export function faceTexture(look = {}, shout = false) {
   const key = [look.name || '', look.skin || '', look.hair || '', look.hairColor || '',
-    look.beard || '', look.number || 0, shout].join('|');
+    look.beard || '', look.number || 0, look.face||'', look.iris||'', shout].join('|');
   if (cache.has(key)) return cache.get(key);
 
-  const CW = FACE.w;
-  const CH = FACE.h;
+  const CW = look.face ? 512 : FACE.w;
+  const CH = look.face ? 256 : FACE.h;
   const c = document.createElement('canvas');
   c.width = CW;
   c.height = CH;
@@ -505,8 +587,18 @@ export function faceTexture(look = {}, shout = false) {
   g.putImageData(pix,0,0);
   const tex = new THREE.CanvasTexture(c);
   const light=skin[0]>169 && roll(seed,11)<.45;
-  tex.userData.iris=new THREE.Color(light ? '#65756e' : skin[0]<146 ? '#563427' : '#69452b');
+  tex.userData.iris=new THREE.Color(look.iris || (light ? '#59665e' : skin[0]<146 ? '#3e291e' : '#583b22'));
+  const iris=tex.userData.iris;
+  const id=iris.b>.88*iris.g ? 3 : iris.g>.73*iris.r ? 2 : iris.r>.086 ? 1:0;
+  // Средний цвет в линейных единицах по кольцу 0.32…0.94 каждого диска.
+  const tint=[[.0435,.0115,.0042],[.1112,.0514,.0155],[.1268,.0940,.0427],[.0982,.1036,.0975]][id];
+  tex.userData.irisCenter=new THREE.Vector2(id%2*.5+.25,id>=2?.75:.25);
+  tex.userData.irisGain=new THREE.Vector3(iris.r/tint[0],iris.g/tint[1],iris.b/tint[2]);
   tex.userData.phase=roll(seed,274);
+  // Величины задаются один раз, форма глаза сохраняется и при смене
+  // текстуры рта. Ширина радужки, нависание верхнего века, асимметрия.
+  tex.userData.eyes=new THREE.Vector4(.421+.039*roll(seed,226),
+    .006+.117*roll(seed,224),.039*(roll(seed,487)*2-1),roll(seed,384));
   tex.userData.complexion=new THREE.Color().setRGB(skin[0]/255,skin[1]/255,skin[2]/255,THREE.SRGBColorSpace);
   // flipY = false, как и у атласа формы. Экспортёр glTF переворачивает V
   // (в glTF ось V смотрит вниз), поэтому макушка, лежащая в Blender на v = 1,
@@ -526,6 +618,7 @@ export function faceTexture(look = {}, shout = false) {
   tex.magFilter = THREE.LinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 1;
+  tex.userData.surface=faceSurface(look,tex);
   cache.set(key, tex);
   return tex;
 }

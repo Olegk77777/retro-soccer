@@ -31,7 +31,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=carry99')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=skin100')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -334,12 +334,14 @@ export class Player {
       if (src.name === 'head') {
         this.faceMesh = o;
         this.restFace = faceTex;
-        // Голова — единственная часть с рисованной текстурой (src/face.js).
+        // Общая основа кожи и личная карта лица подключаются в face.js.
         // ГОЛОВЕ И КОЖЕ ОБЯЗАН ДОСТАТЬСЯ ОДИН ИТОГ: они стыкуются ровно на
         // челюсти, и разные ветки дают тёмное кольцо под подбородком.
         mat = new THREE.MeshLambertMaterial({ map: faceTex, emissiveMap: faceTex });
         mat.userData.gaze=new THREE.Vector3();
         mat.userData.expression=new THREE.Vector3();
+        mat.userData.action=new THREE.Vector4(0,0,0,0);
+        mat.userData.muscles=new THREE.Vector4(0,0,0,0);
         mat.emissive.setScalar(EM.skin);
       } else if (src.name === 'kit' && kitTex) {
         mat = new THREE.MeshLambertMaterial({ map: kitTex, emissiveMap: kitTex });
@@ -401,6 +403,8 @@ export class Player {
     // Причёску и перчатки сажаем ПОСЛЕ подключения модели: если тут что-то
     // сломается, игрок останется с моделью и анимациями, а не свалится на капсулу
     this.attachHair(headScale);
+    this.portraitReady=Promise.all([faceTex.userData.surface.ready,this.hair?.textureReady])
+      .then(([ok])=>ok);
     this.attachGloves();
     this.body.visible = false;   // капсула была фолбэком — прячем
     this.nose.visible = false;

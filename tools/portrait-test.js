@@ -160,6 +160,79 @@ export function checkPortrait({match, camera} = window.DBG) {
   }
 }
 
+// Отдельная вкладка до свистка. В том числе проверяем удар ровно
+// посередине двух кадров записи и возврат после смены крупности.
+export async function checkExpressions({match:m,camera}=window.DBG) {
+  if(m.state!=='intro') throw Error('Нужна свежая вкладка');
+  const all=m.allPlayers, p=all[9], face=p.faceMesh, r=m.replay;
+  const maps=await Promise.all(all.map(o=>o.portraitReady));
+  const layers=all.map(o=>o.restFace.userData.surface);
+  const unique=new Set(layers.map(s=>s.print.value)).size;
+  if(!maps.every(Boolean)||unique!==22||!layers.every(s=>s.tone.value.w===1))
+    throw Error('Не загрузились все персональные карты');
+  if(!layers[0].irisMap.value || !layers.every(s=>s.irisMap===layers[0].irisMap))
+    throw Error('Нужна одна общая карта радужек');
+  const near=camera.clone(),far=camera.clone();
+  p.reset(0,-8,0);
+  m.ball.mesh.position.set(1.2,.11,-2);
+  near.position.copy(p.group.position).y+=1.66;
+  near.position.z+=1.5;
+  far.position.copy(near.position).z+=45;
+  function sample(){
+    updateEyes(m,near);
+    const {gaze,expression,action,muscles}=face.material.userData;
+    return [...gaze.toArray(),...expression.toArray(),...action.toArray(),...muscles.toArray(),
+      ...['press','smile','shout'].map(k=>face.morphTargetInfluences[face.morphTargetDictionary[k]])];
+  }
+  sample();
+  const lashCount=()=> {
+    const a=face.geometry.getAttribute('mimics');
+    let count=0;
+    for(let i=0;i<a.count;i++)if(a.getZ(i)<-.5)count++;
+    return count;
+  };
+  const lashes=lashCount();
+  updateEyes(m,far);
+  if(lashes<300 || lashCount())throw Error('Проверить ресницы и дальнюю сетку');
+  m.state='play';
+  r.stop();
+  const frames=new Map();
+  const dt=1/60;
+  for(let j=0;j<390;j++){
+    r.elapsed+=dt;
+    const contact=j===206;
+    p.steps.wind=contact ? 1 : j>=195 && j<207 ? .42 : 0;
+    p.steps.effort=(1+Math.sin(j*.071))*.5;
+    p.setCheer(Math.max(0,Math.min(1,(j-249)/17,(370-j)/24)));
+    const before=r.count;
+    r.record(dt,0,contact);
+    if(r.count!==before)frames.set(r.count-1,sample());
+    else if(contact)frames.set(before-.5,sample());
+    if(j===231)r.markGoal(r.players.indexOf(p));
+  }
+  if(!r.start(0)) throw Error('Не записан повтор');
+  let peak=0,hits=0,smiles=0,blinks=0,tested=0;
+  const checked=new Set();
+  do {
+    for(const [i,ref] of frames){
+      if(i<r.seg.from || i>r.seg.to)continue;
+      r.pos=i;
+      r._showFrame(0);
+      updateEyes(m,far);
+      const view=sample();
+      for(let k=0;k<view.length;k++)peak=Math.max(peak,Math.abs(view[k]-ref[k]));
+      if(i%1 && view[14]>.99)hits++;
+      if(view[15]>.6)smiles++;
+      if(view[2]>.9)blinks++;
+      checked.add(i);
+      tested++;
+    }
+  } while(r._nextSegment());
+  if(!(peak<.001 && hits && smiles && blinks && tested>checked.size))
+    throw Error('Мимика в повторе '+JSON.stringify({peak,hits,smiles,blinks,tested}));
+  return {unique,lashes,peak,hits,smiles,blinks,tested,frames:checked.size};
+}
+
 // Отдельная вкладка. Здесь намеренно меняется состояние матча.
 // Углы восстанавливаем по фактическим точкам суставов, без номеров клипов.
 export function checkMotion({match:m}) {

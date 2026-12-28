@@ -45,7 +45,7 @@ function studioEyes(shader) { eyeShader(shader, this); }
 async function portrait(renderer, player, side) {
   await player.modelReady;
   if (!player.model) return null;
-  await player.kitMesh?.material.map.userData.printed;
+  await Promise.all([player.kitMesh?.material.map.userData.printed,player.portraitReady]);
   const model = clone(player.model);
   const camera = pose(model, player, side);
   const studio = new THREE.Scene();
@@ -64,8 +64,10 @@ async function portrait(renderer, player, side) {
     if (player.hair?.cuts && o.geometry === player.hair.cuts.far)
       o.geometry = player.hair.cuts.near;
     const face = m.name === 'head';
-    if (face && o.morphTargetDictionary?.shout != null)
-      o.morphTargetInfluences[o.morphTargetDictionary.shout] = 0;
+    if (face) for(const key of ['shout','press','smile']) {
+      const i=o.morphTargetDictionary?.[key];
+      if(i!=null) o.morphTargetInfluences[i]=0;
+    }
     o.material = new THREE.MeshLambertMaterial({
       map: face ? player.restFace : m.map, color: m.color,
       vertexColors: m.vertexColors, side: m.side, alphaTest: m.alphaTest,
@@ -75,7 +77,9 @@ async function portrait(renderer, player, side) {
       // плане. Выбираем взгляд в объектив, даже если на паузе игрок моргнул.
       heads.chooseHead?.(o, 1);
       o.material.userData.gaze = new THREE.Vector3(side ? .12 : -.12, -.03, 0);
-      o.material.userData.expression = new THREE.Vector3();
+      o.material.userData.expression = new THREE.Vector3(0,.036,0);
+      o.material.userData.action = new THREE.Vector4(0,0,0,0);
+      o.material.userData.muscles = new THREE.Vector4(0,0,0,0);
       o.material.onBeforeCompile = studioEyes;
     }
   });

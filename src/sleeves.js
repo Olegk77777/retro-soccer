@@ -2,6 +2,7 @@
 // помечен -1 и -2. Выбираем индексы при надевании формы, без удвоения
 // вершин в памяти и без второго вызова рисования.
 import { contactShader } from './body-light.js';
+import { skinDetail } from './face.js';
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
@@ -74,6 +75,7 @@ export const tailoring = /* glsl */`
 // Тонкие перчатки полевого. У вратаря своя объёмная пара.
 // Сам рукав теперь находится на сетке формы.
 export function sleeveShader(shader,mat) {
+  skinDetail(shader);
   shader.uniforms.uSleeve=mat.userData.sleeve;
   shader.uniforms.uKnitLight={value:CONFIG.player.emissive.kit};
   shader.uniforms.uFit={value:mat.userData.fit};
@@ -114,6 +116,15 @@ export function sleeveShader(shader,mat) {
   shader.fragmentShader=common+'#define LONG_SLEEVES\nuniform float uKnitLight;\n'+
     shader.fragmentShader.replace('#include <color_fragment>',/* glsl */`
       #include <color_fragment>
+      // Та же плотность микрорельефа, что на щеке. Узоры закреплены
+      // в координатах до деформации скелетом, включая повороты шеи.
+      float girth=atan(vArm.x,vArm.z+.013)*1.168;
+      float neck=smoothstep(1.44,1.515,vArm.y)*(1.-smoothstep(.08,.132,abs(vArm.x)));
+      float pores=skinGrain(vec2(girth,vArm.y*15.9))*neck;
+      float underJaw=smoothstep(1.493,1.615,vArm.y)*neck;
+      vec3 hue=vec3(1.)+pores*vec3(.65,.84,.89)-underJaw*vec3(.16,.225,.236);
+      diffuseColor.rgb*=hue;
+      totalEmissiveRadiance*=hue;
       bool covered=uSleeve>1.5 && abs(vArm.x)>.743;
       if(covered) {
         float x=abs(vArm.x);
@@ -126,6 +137,9 @@ export function sleeveShader(shader,mat) {
         #endif
         diffuseColor.rgb=fabric*(1.+.046*weave);
         totalEmissiveRadiance=diffuseColor.rgb*uKnitLight;
-      }`);
+      }`)
+    .replace('#include <normal_fragment_maps>',/* glsl */`
+      #include <normal_fragment_maps>
+      normal=reliefNormal(normal,-vViewPosition,.00038*pores);`);
   contactShader(shader,mat,'vArm');
 }

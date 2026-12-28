@@ -18,10 +18,11 @@ import { CONFIG } from './config.js';
 import { FieldTrack } from './field-track.js';
 import { SAMPLE_SIZE } from './fabric.js';
 import { hasTail } from './hair.js';
+import { shotFocus } from './expression.js';
 
 // Сколько чисел на одного игрока в кадре: x, y, z, поворот, наклон,
-// индекс клипа, время внутри клипа, выражение лица и дыхание.
-const PER_PLAYER = 9;
+// индекс клипа, время внутри клипа, празднование, дыхание, усилие при ударе.
+const PER_PLAYER = 10;
 // Поворот храним целиком. Интерполяция углов 179° и −179° иначе
 // прокручивала рисунок мяча на полный оборот в двух кадрах повтора.
 const BALL_SLOTS = 7;
@@ -252,6 +253,7 @@ export class Replay {
       d[o++] = p.currentAction ? p.currentAction.time : 0;
       d[o++] = p.cheer || 0;
       d[o++] = p.steps?.effort || 0;
+      d[o++] = shotFocus(p.steps);
     }
     for (const {p} of this.tails) {
       const tail=p.hair?.tail;
@@ -479,6 +481,7 @@ export class Replay {
       p.group.rotation.x = lerp(o, 4);
       const cheer = lerp(o, 7);
       p.replayEffort = lerp(o, 8);
+      p.replayFocus = lerp(o, 9);
       p.cloth?.read(from.fabric,(a/this.stride)*this.fabricStride+n*SAMPLE_SIZE,
         (b/this.stride)*this.fabricStride+n*SAMPLE_SIZE,k,to.fabric);
       if (p.cheer || cheer) p.setCheer(cheer);
