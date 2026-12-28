@@ -2,28 +2,15 @@
 // метрах стадиона, поэтому свет остаётся на месте при панораме камеры.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { lightSources } from './daylight.js';
+import { sunRig, roofGLSL } from './canopy.js';
+import { chalkGLSL, grassFibre } from './turf.js';
 import { LightScore } from './light-score.js';
 
 // Мелкие пучки в один канал. Карта замыкается по обоим краям.
 // Собственный генератор не вмешивается в случайный выбор передач.
 function turf() {
-  const n = 512,
-    mask = n - 1;
-  const map = new Uint8Array(n * n);
-  let seed = 1998;
-  const pick = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
-  for (let i = 0; i < map.length; i++) map[i] = 100 + pick() * 55;
-  for (let i = 0; i < (n * n) / 3; i++) {
-    const x = pick() * n,
-      y = pick() * n;
-    const dx = pick() - 0.5,
-      length = 2 + pick() * 6;
-    const light = pick() * 156 - 78;
-    for (let j = 0; j < length; j++) {
-      const at = ((y + j) & mask) * n + ((x + dx * j) & mask);
-      map[at] = Math.max(0, Math.min(255, map[at] * 0.55 + 58 + light));
-    }
-  }
+  const n=512,map=grassFibre(n);
   const texture = new THREE.DataTexture(map, n, n, THREE.RedFormat);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.magFilter = THREE.LinearFilter;
@@ -36,6 +23,9 @@ function turf() {
 
 let blades;
 export const lightRig = {
+  ...sunRig,
+  uTurfDay: { value:new THREE.Vector3() },
+  uTurfShade: { value:new THREE.Vector3() },
   uMastPools: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
   uSector: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   uFire: { value: [new THREE.Vector3(), new THREE.Vector3()] },
@@ -52,8 +42,9 @@ export const windPattern = /* glsl */ `
   }
 `;
 const surface =
-  windPattern +
+  roofGLSL + windPattern +
   /* glsl */ `
+  uniform vec3 uTurfDay, uTurfShade;
   uniform vec4 uMastPools[4];
   uniform vec3 uSector[2], uFire[2];
   varying vec3 vStadium;
@@ -87,39 +78,119 @@ export function surfaceLight(shader, kind) {
       '#include <project_vertex>',
       '#include <project_vertex>\n vStadium=(modelMatrix*vec4(transformed,1.)).xyz;'
     );
-  if (kind === 'pitch') {
+  if(kind==='pitch'||kind==='apron') {
     shader.uniforms.uTurf = { value: (blades ??= turf()) };
-    shader.uniforms.uBlades = { value: CONFIG.atmosphere.pitchTexture.grain };
-    shader.fragmentShader = 'uniform sampler2D uTurf; uniform float uBlades;\n' + shader.fragmentShader;
+    shader.fragmentShader='uniform sampler2D uTurf;\n'+shader.fragmentShader;
   }
-  const body =
-    kind === 'crowd'
-      ? 'outgoingLight+=spill(vStadium)*(.15+diffuseColor.rgb);'
-      : kind === 'player'
-        ? 'outgoingLight*=fieldLight(vStadium.xz); outgoingLight+=spill(vStadium)*(.09+diffuseColor.rgb);'
-        : `vec3 lit=fieldLight(vStadium.xz);
-       float nearGrass=1.-smoothstep(7.,24.,distance(cameraPosition,vStadium));
-       if(nearGrass>0. && vStadium.y>-.01) {
-         vec2 uv=vStadium.xz*.39;
-         float grain=texture2D(uTurf,uv).r-.5;
-         float tuft=texture2D(uTurf,mat2(.21,.27,-.27,.21)*uv).r-.5;
-         lit*=1.+(grain+tuft*.45)*nearGrass*uBlades;
-       }
-       outgoingLight*=lit*vec3(.90,1.02,1.10);
-       outgoingLight+=spill(vStadium)*(.08+diffuseColor.rgb);`;
+  if (kind === 'pitch') {
+    const F=CONFIG.field;
+    shader.uniforms.uLine={value:CONFIG.atmosphere.pitchTexture.line};
+    shader.uniforms.uPitch={value:new THREE.Vector4(F.length/2,F.width/2,F.boxDepth,F.boxHalfWidth)};
+    shader.uniforms.uBlades = { value: CONFIG.atmosphere.pitchTexture.grain };
+    shader.fragmentShader = chalkGLSL+'uniform float uBlades,uMowing;\n' + shader.fragmentShader;
+  }
+  // Только прямой свет скрывается за крышей. Небо и отражение от газона
+  // остаются даже на тёмной половине. Мяч сохраняет яркость на дальнем плане.
+  if (kind==='player' || kind==='ball') {
+    shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>', `
+      if (uDay>.5) {
+        float key=daylight(vStadium)*(1.-.15*cloud(vStadium.xz));
+        reflectedLight.directDiffuse*=key;
+        reflectedLight.directSpecular*=key;
+        totalEmissiveRadiance*=${kind==='ball' ? '.74' : '.24'};
+      }
+      #include <aomap_fragment>`);
+  }
+  const body = {
+    crowd:`
+      if(uDay>.5) {
+        vec3 cloth=pow(max(outgoingLight,vec3(.0)),vec3(.85));
+        outgoingLight=(cloth+vec3(.018,.017,.016))*mix(vec3(.52,.59,.72),vec3(1.13,1.03,.9),daylight(vStadium));
+      }
+      outgoingLight+=spill(vStadium)*(.15+diffuseColor.rgb);`,
+    crew:`
+      if (vFogDepth<9.) discard;
+      outgoingLight*=uDay>.5 ? mix(vec3(.51,.61,.73),vec3(1.17,1.13,1.07),daylight(vStadium)) : vec3(.42,.45,.58);
+      outgoingLight+=spill(vStadium)*.28;`,
+    print:`
+      if(uDay>.5) outgoingLight*=mix(vec3(.49,.54,.68),vec3(1.19,1.15,1.08),daylight(vStadium));`,
+    net:'diffuseColor.a*=daylight(vStadium);',
+    ball:`
+      if(uDay>.5) outgoingLight+=.04*diffuseColor.rgb;
+      // Свет от дерна постепенно перекрывается самим мячом.
+      outgoingLight*=mix(vec3(.17,.23,.14),vec3(1.),smoothstep(-.016,.084,vStadium.y));`,
+    player:`
+      if(uDay<.5) outgoingLight*=fieldLight(vStadium.xz);
+      else outgoingLight+=(1.-daylight(vStadium))*
+        (diffuseColor.rgb*vec3(.15,.19,.24)+sqrt(max(diffuseColor.rgb,vec3(0.)))*.064);
+      outgoingLight+=spill(vStadium)*(.09+diffuseColor.rgb);`,
+    apron:`
+      float verge=smoothstep(.0,.048,outgoingLight.g-outgoingLight.r);
+      float clump=texture2D(uTurf,vStadium.xz*vec2(.035,.047)).r-.46;
+      float grain=texture2D(uTurf,vStadium.xz*.75).r-.46;
+      outgoingLight*=1.+verge*(.49*clump+1.1*grain);
+      vec3 tint=mix(vec3(1.04),uTurfDay*.94,verge);
+      outgoingLight*=uDay>.5 ? tint*mix(uTurfShade,vec3(1.),daylight(vStadium)) : fieldLight(vStadium.xz)*vec3(.68,.75,.91);
+      outgoingLight+=spill(vStadium)*(.08+diffuseColor.rgb);`,
+    pitch:`
+      vec2 p=vStadium.xz;
+      float dist=distance(cameraPosition,vStadium);
+      vec2 uv=p*.78;
+      float fine=texture2D(uTurf,uv).r-.46;
+      float clump=texture2D(uTurf,mat2(.152,.052,-.038,.179)*uv).r-.46;
+      float rough=texture2D(uTurf,mat2(.037,.029,-.021,.038)*p).r-.46;
+      float tuft=texture2D(uTurf,p*vec2(.022,.059)+.26).r-.46;
+      float nearGrass=1.-smoothstep(5.,25.,dist);
+      float blades=(fine*1.6+clump*.60)*nearGrass+rough*.29+tuft*.32;
+      // Стебли ложатся вдоль прохода катка. С противоположной трибуны
+      // светлая и тёмная полосы меняются местами. На линии блика нет.
+      vec2 view=(cameraPosition.xz-p)/max(.01,dist);
+      vec2 nap=vec2(0.,1.);
+      float track=p.x+uPitch.x;
+      if(uMowing<0.) {
+        track=length(p);
+        nap=vec2(-p.y,p.x)/max(.1,track);
+      }
+      float roll=sin((track+.044*sin(p.y*.24)+tuft*.29)*3.141593/abs(uMowing));
+      float glint=dot(nap,view)*(.066+.049*nearGrass+tuft*.13)*(smoothstep(-.09,.09,roll)-.5);
+      outgoingLight*=1.-glint+dot(view,view)*(.013+.04*nearGrass);
+      float white=chalk(p,clump+fine*.72);
+      vec3 chalkColor=vec3(.76,.78,.748)*(.93+.18*clump);
+      outgoingLight=mix(outgoingLight,chalkColor,white);
+      outgoingLight*=max(.12,1.+blades*uBlades);
+      vec3 lit;
+      if(uDay>.5) {
+        float sun=daylight(vStadium);
+        vec3 tint=mix(uTurfDay,vec3(1.12,1.13,1.08),white);
+        lit=tint*mix(uTurfShade,vec3(1.),sun)*(1.-.17*cloud(p)*sun);
+      } else {
+        lit=fieldLight(p)*mix(vec3(.72,.87,.92),vec3(.95,1.,1.04),white);
+      }
+      outgoingLight*=lit;
+      outgoingLight+=spill(vStadium)*(.08+diffuseColor.rgb);`,
+  }[kind];
   shader.fragmentShader =
     surface +
     shader.fragmentShader.replace('#include <opaque_fragment>', body + '\n#include <opaque_fragment>');
 }
 
 export function pitchLight(shader) {
+  shader.uniforms.uMowing=this.map.userData.mowing;
   surfaceLight(shader, 'pitch');
 }
 
+export function apronLight(shader) { surfaceLight(shader,'apron'); }
+export function ballLight(shader) { surfaceLight(shader,'ball'); }
+export function paintLight(shader) { surfaceLight(shader,'print'); }
+
 export class StadiumLight {
-  constructor(scene, masts, lamps, sky, rim) {
-    const { glass, halos, shafts, flares } = scene.userData;
-    this.data = { glass, halos, shafts, flares };
+  constructor(scene, masts, lamps, sky, rim, mode) {
+    this.data = scene.userData;
+    this.background=scene.background;
+    this.daylight=new THREE.DirectionalLight(0xffffff,0);
+    scene.add(this.daylight);
+    this.nightSky=sky.color.clone();
+    this.nightGround=sky.groundColor.clone();
     this.fog = scene.fog;
     this.lamps = lamps;
     this.sky = sky;
@@ -138,6 +209,55 @@ export class StadiumLight {
         i % 2 === 0 ? 0.88 : 0.14
       );
     });
+    this.select(mode);
+  }
+
+  select(id) {
+    const A=CONFIG.atmosphere, d=this.data;
+    if(!Object.hasOwn(A.lighting.modes,id) || id===this.mode) return;
+    const v=this.profile=A.lighting.modes[id];
+    this.mode=id;
+    this.sources=lightSources(id);
+    const night=!v.sun;
+    this.sun=night ? null : this.sources[0];
+    const fog=night ? A.haze : v;
+    this.fog.near=fog.near;
+    this.haze.set(night ? A.haze.color : v.fog);
+    this.background.userData.paint(v.horizon);
+    d.pitchTexture.userData.night(night);
+    for (const obj of d.nightLights) obj.visible=night;
+    d.midges.points.visible=night;
+    d.flashes.material.uniforms.uGain.value=A.flashes.gain*(night?1:.18);
+    d.canopy.material.color.setScalar(night ? .26 : 1);
+    for(const s of d.flashes.stands) {
+      const m=s.material;
+      m.userData.baseDim=night ? A.stands.exposure : v.crowd;
+      m.color.setScalar(m.userData.baseDim);
+    }
+    // Состав ламп инвариантен. При выборе света в паузе меняются
+    // яркости и общие параметры, шейдеры футболистов не перевыпускаются.
+    lightRig.uDay.value=night ? 0 : 1;
+    this.rim.uRimColor.value.set(night ? A.rim.color ?? A.light.mastColor : v.tint);
+    if(night) {
+      this.daylight.intensity=0;
+      this.sky.color.copy(this.nightSky);
+      this.sky.groundColor.copy(this.nightGround);
+    } else {
+      this.daylight.position.set(this.sun.x,this.sun.y,this.sun.z);
+      this.daylight.color.set(v.tint);
+      this.daylight.intensity=v.direct;
+      this.sky.color.set(v.sky);
+      this.sky.groundColor.set(v.ground);
+      lightRig.uRoof.value.setX(this.sun.x).setY(this.sun.z);
+      lightRig.uTurfDay.value.fromArray(v.turf);
+      lightRig.uTurfShade.value.fromArray(v.shade);
+      d.shadows.solar.power.value=v.shadow;
+      for (const m of d.glass) m.color.set(0x7b8287);
+    }
+  }
+
+  setShade(value) {
+    lightRig.uRoof.value.w=value;
   }
 
   update(dt, match) {
@@ -153,19 +273,28 @@ export class StadiumLight {
           : 'play';
     const v = this.score.update(dt, id),
       t = this.score.time;
+    data.flagTime.value=t;
     lightRig.uDrift.value.set(t * C.wind[0], t * C.wind[1], v.smoke);
-    this.exposure = v.exposure;
-    this.sky.intensity = L.hemiIntensity * v.sky;
-    this.fog.far = haze.far / v.haze;
-    this.fog.color.copy(this.haze).multiplyScalar(v.air);
-    for (let i = 0; i < 4; i++) {
+    const day=this.sun, p=this.profile;
+    this.exposure=day ? p.exposure*(1+(v.exposure-C.base.exposure)*.32) : v.exposure;
+    this.sky.intensity=day ? p.ambient : L.hemiIntensity*v.sky;
+    this.fog.far=day ? p.far : haze.far/v.haze;
+    this.fog.color.copy(this.haze).multiplyScalar(day ? 1 : v.air);
+    for(const u of data.airUniforms || []) {
+      u.uFogNear.value=this.fog.near;
+      u.uFogFar.value=this.fog.far;
+      if(u.uFireGain) u.uFireGain.value=day ? .24 : 1;
+      if(u.uFogColor) u.uFogColor.value.copy(this.fog.color);
+    }
+    for (let i = 0; i < this.lamps.length; i++) {
       const m = this.lamps[i];
-      const weight = L.weights[i] * v[C.channels[i]];
+      const weight = day ? 0 : L.weights[i] * v[C.channels[i]];
       this.weights[i] = weight;
-      this.rim.uRimW.value[i] = weight;
+      this.rim.uRimW.value[i] = day && i===0 ? .65 : weight;
       m.intensity = L.mastIntensity * weight * C.focus;
       m.color.set(C.tint[i]);
       lightRig.uMastPools.value[i].z = weight;
+      if(day) continue;
       const lamp = data.glass[i];
       lamp.color.copy(m.color).multiplyScalar(1.5 + weight * v.glow);
       const sprite = data.halos[i];
@@ -204,6 +333,6 @@ export class StadiumLight {
     }
     if (a > 0) spots[0].divideScalar(a);
     if (b > 0) spots[1].divideScalar(b);
-    for (const c of fires) c.multiplyScalar(C.spill);
+    for (const c of fires) c.multiplyScalar(C.spill*(day ? .22 : 1));
   }
 }

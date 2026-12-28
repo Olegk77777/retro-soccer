@@ -48,6 +48,35 @@ export class Broadcast {
     this.clip = new THREE.Vector3();
     this.offset = new THREE.Vector3();
     this.last = null;
+    this.mode = 'tv';
+    this.zoomSpeed=0;
+    this.tele = 0;
+    this.newAngle = false;
+    this.frustum = new THREE.Frustum();
+    this.projection = new THREE.Matrix4();
+    this.bounds = new THREE.Sphere(new THREE.Vector3(), 2.8);
+    this.outOfView = [];
+  }
+
+  // У отдельных частей анимированной модели границы от позы покоя.
+  // Проверяем фигуру целиком, с запасом на прыжок вратаря и вытянутые руки.
+  // Тени к этому моменту уже посчитаны, в том числе за краем кадра.
+  cull(camera, casters) {
+    this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.frustum.setFromProjectionMatrix(this.projection);
+    for (const {player} of casters) {
+      if (!player?.model?.visible || !player.group.visible) continue;
+      this.bounds.center.copy(player.group.position);
+      this.bounds.center.y += .93;
+      if (this.frustum.intersectsSphere(this.bounds)) continue;
+      this.outOfView.push(player.model);
+      player.model.visible = false;
+    }
+  }
+
+  restoreVisibility() {
+    for (const model of this.outOfView) model.visible = true;
+    this.outOfView.length = 0;
   }
 
   resize(w, h) {
@@ -64,7 +93,13 @@ export class Broadcast {
     );
   }
 
-  target(match, camera, look, pos, want, fx, fz, cutscene) {
+  setAngle(mode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.newAngle = true;
+  }
+
+  target(match, camera, look, pos, want, fx, fz, cutscene, speed = 0, dt = 1/60) {
     const C = CONFIG.camera,
       G = C.glass;
     // Узкий экран не может отдать столько же пространства направлению атаки.
@@ -76,7 +111,45 @@ export class Broadcast {
     const r = match?.restart;
     const spot =
       r?.direct && r.axis?.dist <= CONFIG.restart.free.wallRange && r.phase !== 'dead' ? r : null;
-    const fov = cutscene ? C.fov : this.fov;
+    const T = C.tele;
+    const live = !cutscene && !spot && !(this.last && match?._penaltyFlight > .5);
+    // Смотрим на сглаженную скорость мяча. У ближней бровки и на забросе
+    // отпускаем зум раньше, чем игрок добежит до края телевизионного кадра.
+    const room = (1 - THREE.MathUtils.smoothstep(speed, T.lowSpeed, T.highSpeed))
+      * (1 - THREE.MathUtils.smoothstep(fz, T.nearStart, T.nearEnd)) * (1 - this.narrow*.84);
+    const demand = live && this.mode === 'tv' ? room : 0;
+    if(this.newAngle || !live) {
+      this.tele=demand;
+      this.zoomSpeed=0;
+    } else {
+      // Объектив разгоняется и тормозит без рывка при смене владения.
+      // На длинной передаче открываем план быстрее, чем на ведении сужаем.
+      const rate=demand>this.tele ? T.zoomIn : T.zoomOut;
+      const diff=this.tele-demand;
+      const displacement=(this.zoomSpeed+rate*diff)*dt;
+      const decay=Math.exp(-rate*dt);
+      this.tele=clamp(demand+(diff+displacement)*decay,0,1);
+      this.zoomSpeed=(this.zoomSpeed-rate*displacement)*decay;
+    }
+    let fov = cutscene ? C.fov : this.fov;
+    if (match?.introCam?.fading) {
+      const k=THREE.MathUtils.smoothstep(match.introCam.mix,0,1);
+      fov=THREE.MathUtils.lerp(this.fov,C.fov,k);
+    }
+    if ((live || match?.introCam?.fading) && this.mode === 'aerial') {
+      want.set(fx*.925, 0, fz*.94);
+      pos.set(want.x, T.aerial, want.z+3.5);
+    } else if (this.tele > .0001) {
+      pos.y -= this.tele * T.lower;
+      pos.z -= this.tele * T.closer;
+      fov *= 1 - (1-T.zoom) * this.tele;
+      want.y -= this.tele*.57;
+    }
+    if (this.newAngle && live) {
+      camera.position.copy(pos);
+      look.copy(want);
+      this.newAngle = false;
+    }
     if (Math.abs(camera.fov - fov) > 0.001) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
@@ -170,6 +243,7 @@ export class Broadcast {
     const pixelsPerMetre =
       (this.height * 0.5 * camera.projectionMatrix.elements[5]) / camera.position.distanceTo(a.position);
     const width = clamp(size / pixelsPerMetre, 0.32, 1.24);
+    if (this.mode === 'aerial') a.position.z -= width*1.02;
     a.scale.set(width, width * G.flagHeight, 1);
   }
 }

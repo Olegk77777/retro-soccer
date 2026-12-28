@@ -55,10 +55,10 @@ export class Radar {
     ctx.clearRect(0, 0, pw, ph);
 
     // Подложка и разметка: тёмный газон, рамка, средняя линия, круг
-    ctx.fillStyle = 'rgba(8, 26, 14, 0.62)';
-    ctx.fillRect(0, 0, pw, ph);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-    ctx.lineWidth = 2;
+    ctx.fillStyle = 'rgba(8, 24, 20, .26)';
+    ctx.fillRect(pad, pad, pw-pad*2, ph-pad*2);
+    ctx.strokeStyle = 'rgba(242,244,226,.47)';
+    ctx.lineWidth = Math.max(1.2,pw/236);
     ctx.strokeRect(pad, pad, pw - pad * 2, ph - pad * 2);
     ctx.beginPath();
     ctx.moveTo(pw / 2, pad);
@@ -74,30 +74,31 @@ export class Radar {
     ctx.strokeRect(pw - pad - boxW, ph / 2 - boxH / 2, boxW, boxH);
 
     // Игроки: квадратики цветов формы — как метки на табло
-    const dot = Math.max(3, Math.round(pw * 0.014));
+    const dot = Math.max(2.75, pw * .0108);
+    const marker = (x,z,r,fill,edge,thickness)=>{
+      ctx.beginPath();
+      ctx.arc(fx(x),fz(z),r,0,Math.PI*2);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = thickness;
+      ctx.stroke();
+    };
     for (let ti = 0; ti < match.teams.length; ti++) {
-      const team = match.teams[ti];
-      ctx.fillStyle = match._teamColors ? match._teamColors[ti] : '#ccc';
-      for (const p of team.players) {
-        const gp = p.group.position;
-        ctx.fillRect(fx(gp.x) - dot / 2, fz(gp.z) - dot / 2, dot, dot);
+      const color = match._teamColors?.[ti] ?? '#cbcbbb';
+      for (const p of match.teams[ti].players) {
+        const {x,z} = p.group.position;
+        marker(x,z,dot,color,ti ? '#e1e4ec' : '#172420',dot*.32);
       }
     }
-
-    // Управляемый — мигающая белая обводка, тем же ритмом, что звезда-маркер
     const ctrl = match.controlled;
-    if (ctrl && Math.sin(this.blink * 7) > -0.4) {
-      const gp = ctrl.group.position;
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(fx(gp.x) - dot, fz(gp.z) - dot, dot * 2, dot * 2);
+    if (ctrl) {
+      const {x,z} = ctrl.group.position;
+      marker(x,z,dot*(1.82+.18*Math.sin(this.blink*6)),null,'#fff9de',dot*.44);
     }
-
-    // Мяч — белая точка поверх всех
-    const bp = match.ball.mesh.position;
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(fx(bp.x), fz(bp.z), dot * 0.7, 0, Math.PI * 2);
-    ctx.fill();
+    const {x,z} = match.ball.mesh.position;
+    marker(x,z,dot*1.25,'#fff','#151e1b',dot*.36);
   }
 }

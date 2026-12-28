@@ -13,14 +13,17 @@ import {
 import { Flares } from './flares.js';
 import { Confetti } from './confetti.js';
 import { CornerFlags } from './corners.js';
-import { StadiumLight, pitchLight } from './stadium-light.js';
+import { NearGrass } from './turf-blades.js';
+import { gradeTurf, mow } from './turf.js';
+import { terraceArtwork, buildTouchline } from './terraces.js';
+import { buildCanopy } from './canopy.js';
+import { StadiumLight, pitchLight, apronLight, paintLight } from './stadium-light.js';
 import { initRim, addRim, rimRig } from './rimlight.js';
 
 const STADIUM_TEXTURES = Object.freeze({
   pitchBalanced: './textures/stadium/pitch-balanced-98.png',
   pitchWorn: './textures/stadium/pitch-worn-98.png',
   grass: './textures/stadium/grass-98.png',
-  crowd: './textures/stadium/crowd-night-98-fine.png',
   // Щиты — часть атрибутики: их назначает пак (src/pack.js). null = остаются
   // процедурные щиты с выдуманными марками эпохи, нарисованные ниже на canvas.
   boards: PACK.textures.boards,
@@ -81,81 +84,15 @@ function drawMirroredTiles(ctx, img, width, height, tileSize) {
 // 0% — прежняя ухоженная плитка; 50% — умеренная карта всего поля;
 // 100% — сильно вытоптанная. Разметка остаётся кодом: так её размеры всегда
 // точны, а на дальней камере линии не мигают.
-/**
- * Развести яркость травы от её СОБСТВЕННОЙ средней. Зовётся один раз при
- * сборке текстуры (и при смене износа), поэтому в кадре не стоит ничего.
- *
- * Пивот считается по самой карте, а не берётся 0.5: газон живёт около 0.35
- * по яркости, и разведение вокруг середины шкалы просто утопило бы его.
- * Считаем по ЯРКОСТИ и масштабируем все три канала одинаково — иначе тёмные
- * места уходят в грязно-бурый, а светлые в кислотный салат.
- */
-function boostGrassContrast(ctx, w, h) {
-  const k = CONFIG.atmosphere.pitchTexture.contrast;
-  if (!(k > 1.001)) return;
-  const img = ctx.getImageData(0, 0, w, h);
-  const d = img.data;
-  let sum = 0;
-  for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-  const pivot = sum / (d.length / 4);
-  for (let i = 0; i < d.length; i += 4) {
-    const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    // Множитель на канал: сохраняет оттенок, меняет только светлоту
-    const s = y > 0.5 ? (pivot + (y - pivot) * k) / y : 1;
-    d[i] = Math.max(0, Math.min(255, d[i] * s));
-    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] * s));
-    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] * s));
-  }
-  ctx.putImageData(img, 0, 0);
-}
-
-// Покос — отдельный лёгкий слой поверх любой карты износа. Прямой вариант
-// рисуется полосами от бровки до бровки; круговой — концентрическими кольцами
-// вокруг центра поля, которые на каждой половине читаются полукругами.
-function paintMowingPattern(ctx, w, h, pattern, mow, scale, fallback = false) {
-  const toneStyle = (tone, index) => {
-    if (fallback) return index % 2 === 0 ? '#4d9038' : '#5aa344';
-    const value = tone * mow;
-    return value < 0
-      ? `rgba(0,0,0,${-value})`
-      : `rgba(255,255,215,${value})`;
-  };
-
-  if (pattern.kind === 'rings') {
-    const bandW = pattern.bandMeters * scale;
-    const maxR = Math.hypot(w / 2, h / 2);
-    const bands = Math.ceil(maxR / bandW);
-    ctx.save();
-    ctx.lineWidth = bandW + 1;
-    for (let i = bands - 1; i >= 0; i--) {
-      ctx.strokeStyle = toneStyle(pattern.tones[i % pattern.tones.length], i);
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2, (i + 0.5) * bandW, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-    return;
-  }
-
-  const stripeW = w / pattern.tones.length;
-  for (let i = 0; i < pattern.tones.length; i++) {
-    ctx.fillStyle = toneStyle(pattern.tones[i], i);
-    ctx.fillRect(i * stripeW, 0, stripeW + 1, h);
-  }
-}
-
-function createPitchTexture() {
+function createPitchTexture(night) {
   const F = CONFIG.field;
-  const scale = 10; // пикселей на метр
+  const scale = 16; // пикселей на метр
   const w = F.length * scale;
   const h = F.width * scale;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const ctx = c.getContext('2d');
-  const m = (v) => v * scale;
-  const cx = w / 2;
-  const cy = h / 2;
+  const ctx = c.getContext('2d',{willReadFrequently:true});
   const layers = { clean: null, balanced: null, worn: null };
   let wear = Math.max(0, Math.min(1, CONFIG.atmosphere.pitchWear.default));
   const patternConfig = CONFIG.atmosphere.pitchTexture;
@@ -171,16 +108,10 @@ function createPitchTexture() {
     layer.height = h;
     const lctx = layer.getContext('2d');
     lctx.imageSmoothingEnabled = true;
-    if (kind === 'clean') drawMirroredTiles(lctx, img, w, h, m(18));
+    if (kind === 'clean') drawMirroredTiles(lctx, img, w, h, 18*scale);
     else lctx.drawImage(img, 0, 0, w, h);
 
-    lctx.save();
-    lctx.globalCompositeOperation = 'screen';
-    if (kind === 'clean') lctx.fillStyle = 'rgba(95,185,65,0.46)';
-    else if (kind === 'balanced') lctx.fillStyle = 'rgba(95,150,65,0.42)';
-    else lctx.fillStyle = 'rgba(70,140,55,0.12)';
-    lctx.fillRect(0, 0, w, h);
-    lctx.restore();
+    gradeTurf(lctx,kind,scale);
     return layer;
   };
 
@@ -218,87 +149,29 @@ function createPitchTexture() {
   const paint = () => {
     ctx.clearRect(0, 0, w, h);
 
-    if (drawWearBase()) {
-      // Полосы не идеальная шахматка: сила каждой немного отличается, как после
-      // реальной стрижки и нескольких матчей, но ритм телеполя 90-х сохраняется.
-      //
-      // ПОРЯДОК ВАЖЕН: полосы кладутся ДО boostGrassContrast, потому что покос
-      // — это и есть газон, и разводить их яркость надо вместе с зернистостью
-      // травы. 28.07.2026 они стояли ПОСЛЕ, и Олег сразу это увидел: «полосы
-      // поперёк поля почти незаметны — их съела текстура газона». Замер
-      // подтвердил арифметику. Перепад между соседними полосами не изменился
-      // (6.19 → 6.37 из 255), а зерно вокруг них выросло вместе с контрастом
-      // (7.59 → 10.25), и полосы утонули: отношение полосы/зерно упало с 0.81
-      // до 0.62, а размах полос в кадре — с 8.6 % средней яркости до 5.5 %.
-      // Под общим множителем оба числа растут заодно, и отношение держится
-      // само — при любой будущей правке pitchTexture.contrast.
-      paintMowingPattern(ctx, w, h, findPattern(pattern), patternConfig.mow, scale);
-
-      // Собственный контраст ТРАВЫ — до света мачт и разметки, чтобы тронуть
-      // только сам газон (правило с 28.07.2026, фидбек Олега «газон раньше был
-      // не так равномерно освещён, это давало больший объём»).
-      //
-      // Замер объяснил жалобу точнее, чем она была сформулирована. Пятна
-      // прожекторов НЕ ослабли — локальный контраст поперёк кадра даже вырос
-      // (27.5% → 30.8%). Просела ФАКТУРА: абсолютный градиент яркости остался
-      // прежним (10.58 → 10.39), а средняя яркость газона поднялась с 86 до
-      // 105, и та же зернистость на более светлом основании читается на пятую
-      // часть слабее (12.3% → 9.9%). Трава превратилась в ровное сукно.
-      //
-      // Лечится в ИСТОЧНИКЕ, а не экспозицией: тянуть вниз весь кадр — значит
-      // снова похоронить трибуну, которую только что вытащили. Разводим
-      // яркость от СРЕДНЕЙ ПО КАРТЕ (не от 0.5: газон живёт около 0.35, и
-      // пивот в середине шкалы просто затемнил бы его целиком).
-      boostGrassContrast(ctx, w, h);
-
-      // Свет мачт: четыре пятна и потемневшие края. Ровное зелёное сукно —
-      // первый признак «примитивной» картинки, ночью так не бывает.
-      // Стоит ПОСЛЕ разведения: контраст пятен уже выставлен (30.8 %), и
-      // усиливать его заодно с травой нельзя — свет станет пятнистым.
-      paintPitchLight(ctx, w, h);
-    } else {
-      // Мгновенный фолбэк на время загрузки PNG и на случай 404.
-      ctx.fillStyle = '#559b3e';
-      ctx.fillRect(0, 0, w, h);
-      paintMowingPattern(ctx, w, h, findPattern(pattern), 1, scale, true);
-      for (let i = 0; i < 9000; i++) {
-        const x = Math.random() * w;
-        const y = Math.random() * h;
-        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)';
-        ctx.fillRect(x, y, 2, 2);
-      }
+    if(!drawWearBase()) {
+      ctx.fillStyle='rgb('+patternConfig.green.join(',')+')';
+      ctx.fillRect(0,0,w,h);
     }
-
-    // Разметка (белые линии). Размеры — стандарт ФИФА, в метрах × scale.
-    // Линии толще реальных (0.3 м): при сжатии кадра тонкие бьются в пунктир.
-    ctx.strokeStyle = '#e8e8e4';
-    ctx.fillStyle = '#e8e8e4';
-    ctx.lineWidth = 0.3 * scale;
-
-    ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, w - ctx.lineWidth * 2, h - ctx.lineWidth * 2);
-    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, m(9.15), 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, m(0.22), 0, Math.PI * 2); ctx.fill();
-
-    for (const side of [0, 1]) {
-      const dir = side === 0 ? 1 : -1;
-      const gx = side === 0 ? 0 : w;
-      ctx.strokeRect(side === 0 ? 0 : w - m(16.5), cy - m(20.16), m(16.5), m(40.32));
-      ctx.strokeRect(side === 0 ? 0 : w - m(5.5), cy - m(9.16), m(5.5), m(18.32));
-      ctx.beginPath(); ctx.arc(gx + dir * m(11), cy, m(0.22), 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath();
-      const a = Math.acos(m(5.5) / m(9.15));
-      if (side === 0) ctx.arc(gx + m(11), cy, m(9.15), -a, a);
-      else ctx.arc(gx - m(11), cy, m(9.15), Math.PI - a, Math.PI + a);
-      ctx.stroke();
-    }
+    mow(ctx,findPattern(pattern),scale);
+    if(night) paintPitchLight(ctx,w,h);
+    // Известь рисует шейдер в метрах поверх всех карт.
   };
 
   paint();
   const tex = configureColorTexture(new THREE.CanvasTexture(c));
-  // Сетка 10 см на точку нужна для покоса. Отдельные травинки на повторе
-  // рисует мелкая карта в координатах стадиона.
   tex.magFilter=THREE.LinearFilter;
+  // Отрицательный шаг означает круговой покос. При смене рисунка
+  // направление блика меняется одновременно с картой проходов.
+  const width=()=>findPattern(pattern).kind==='rings' ? -findPattern(pattern).bandMeters :
+    F.length/findPattern(pattern).tones.length;
+  tex.userData.mowing={value:width()};
+  tex.userData.night = (on) => {
+    if (night===on) return;
+    night=on;
+    paint();
+    markTextureDirty(tex);
+  };
   tex.userData.setWear = (value) => {
     wear = Math.max(0, Math.min(1, Number(value) || 0));
     paint();
@@ -309,6 +182,7 @@ function createPitchTexture() {
     const next = findPattern(String(value));
     if (!next || next.id === pattern) return;
     pattern = next.id;
+    tex.userData.mowing.value=width();
     paint();
     markTextureDirty(tex);
   };
@@ -374,10 +248,9 @@ function createApronTexture() {
     ctx.clearRect(0, 0, c.width, c.height);
     if (grass) {
       drawMirroredTiles(ctx, grass, c.width, c.height, m(18));
-      ctx.fillStyle = 'rgba(10,24,10,0.43)';
-      ctx.fillRect(0, 0, c.width, c.height);
+      gradeTurf(ctx,'clean',pxPerM);
     } else {
-      ctx.fillStyle = '#315d25';
+      ctx.fillStyle = 'rgb('+CONFIG.atmosphere.pitchTexture.green.join(',')+')';
       ctx.fillRect(0, 0, c.width, c.height);
       // Детерминированные тёмные/светлые точки — фолбэк тоже не однотонный.
       for (let i = 0; i < 4200; i++) {
@@ -442,38 +315,12 @@ function createApronTexture() {
 // Текстура толпы: тысячи МЕЛКИХ фигур. Крупные лица превращали дальнюю трибуну
 // в стену великанов — в кадре зритель был почти одного роста с футболистом.
 function createCrowdTexture() {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#1c2030';
-  ctx.fillRect(0, 0, c.width, c.height);
-  const palette = ['#c9b598', '#8898b8', '#b06858', '#d8d0c0', '#587858', '#6878a8', '#a8a098', '#404858'];
-  for (let i = 0; i < 6000; i++) {
-    ctx.fillStyle = palette[(Math.random() * palette.length) | 0];
-    ctx.fillRect(Math.random() * c.width, Math.random() * c.height, 2, 3);
-  }
-  const tex = configureColorTexture(new THREE.CanvasTexture(c), { anisotropy: 2 });
-  // Зеркальный повтор сшивает край пиксель-в-пиксель, даже если генератор
-  // картинки не сделал математически бесшовную текстуру.
-  tex.wrapS = THREE.MirroredRepeatWrapping;
-  textureClones.set(tex, []);
-  loadTextureImage(STADIUM_TEXTURES.crowd)
-    .then((img) => {
-      ctx.drawImage(img, 0, 0, c.width, c.height);
-      // Дальний сектор остаётся тёмным, но отдельные головы и флаги должны пережить CRT.
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.fillStyle = 'rgba(90,95,115,0.18)';
-      ctx.fillRect(0, 0, c.width, c.height);
-      ctx.restore();
-      markTextureDirty(tex);
-    })
-    .catch((e) => console.warn(e.message));
+  const tex = configureColorTexture(new THREE.CanvasTexture(terraceArtwork(PACK.teams)), { anisotropy: 4 });
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
   return tex;
 }
 
-// Возвращает четыре сектора: по ним потом рассыпаются вспышки фотокамер.
 function buildStands(scene) {
   const T = CONFIG.track;
   const S = CONFIG.atmosphere.stands;
@@ -502,7 +349,6 @@ function buildStands(scene) {
     tex.needsUpdate = true;
     tex.repeat.set(len / S.textureWorldWidth, 1);
     tex.offset.set(phase / S.textureWorldWidth, 0);
-    textureClones.get(crowd).push(tex);
     texturePhase += rawLen;
 
     // Свет уже «запечён» в изображении; Basic не гасит наклонный сектор.
@@ -559,6 +405,36 @@ function buildStands(scene) {
   return stands;
 }
 
+// У каждой лампы есть рефлектор и тёмная рама. Все четыре мачты
+// используют одну карту, яркость по-прежнему задаёт StadiumLight.
+function reflectorPanel() {
+  const c=document.createElement('canvas');
+  c.width=384;
+  c.height=256;
+  const g=c.getContext('2d');
+  g.fillStyle='#18202c';
+  g.fillRect(0,0,c.width,c.height);
+  for(let j=0;j<4;j++) for(let i=0;i<6;i++) {
+    const x=32+i*64, y=32+j*64;
+    g.strokeStyle='#6d7276';
+    g.lineWidth=2.5;
+    g.strokeRect(x-30,y-30,60,60);
+    const lamp=g.createRadialGradient(x-3,y-3,5,x,y,28);
+    lamp.addColorStop(0,'#ffffff');
+    lamp.addColorStop(.54,'#f9f8f4');
+    lamp.addColorStop(.77,'#cecfce');
+    lamp.addColorStop(.94,'#697480');
+    lamp.addColorStop(1,'#acb8ba');
+    g.fillStyle=lamp;
+    g.beginPath();
+    g.arc(x,y,28,0,2*Math.PI);
+    g.fill();
+  }
+  const map=new THREE.CanvasTexture(c);
+  map.colorSpace=THREE.SRGBColorSpace;
+  return map;
+}
+
 function buildFloodlights(scene) {
   // Столбам мачт кайма нужна не меньше, чем фигурам: серая труба на фоне
   // чёрного неба без неё вообще не читается как объём.
@@ -567,59 +443,86 @@ function buildFloodlights(scene) {
     CONFIG.atmosphere.rim.gearScale,
   );
   scene.userData.glass=[];
-  const lampGeo = new THREE.BoxGeometry(4.5, 3, 0.8);
+  const panel=reflectorPanel();
+  const lampGeo = new THREE.PlaneGeometry(4.5, 3);
+  const unit=new THREE.BoxGeometry(4.67,3.17,.65);
 
   // Мачты стоят там, где их видят пятна на газоне и веер теней —
   // координаты приходят из одного места (CONFIG.atmosphere.masts).
   for (const m of mastPositions()) {
     const poleGeo = new THREE.CylinderGeometry(0.35, 0.5, m.y - 0.5, 6);
     const pole = new THREE.Mesh(poleGeo, poleMat);
-    pole.position.set(m.x, (m.y - 0.5) / 2, m.z);
+    // Опора упирается в тыльную часть наклонного кожуха. Центр оптики
+    // остаётся на общей координате для лампы, света на поле и теней.
+    const rear = 1 + .94 / Math.hypot(m.x, m.z);
+    pole.position.set(m.x * rear, (m.y - .5) / 2, m.z * rear);
     scene.add(pole);
-    const lampMat = new THREE.MeshBasicMaterial({color:0xfff8dd});
+    const lampMat = new THREE.MeshBasicMaterial({map:panel,color:0xfff8dd});
     scene.userData.glass.push(lampMat);
     const lamp = new THREE.Mesh(lampGeo, lampMat);
     lamp.position.set(m.x, m.y, m.z);
     lamp.lookAt(0, 0, 0);
+    const housing=new THREE.Mesh(unit,poleMat);
+    housing.position.z=-.337;
+    lamp.add(housing);
     scene.add(lamp);
   }
   buildFloodlightHalos(scene);
   buildLightShafts(scene);
 }
 
-// До публичного релиза используем настоящие бренды эпохи: они сразу продают кадр как трансляцию 1998-го.
-// При подготовке релиза PNG можно заменить без правки геометрии или физики.
+// Надписи и графика щитов принадлежат активному паку.
 function createBoardTexture() {
   const c = document.createElement('canvas');
-  c.width = 1024;
-  // Щит имеет пропорцию примерно 48:1. Старые 1024×128 давали вертикальную
-  // плотность в шесть раз выше горизонтальной: mipmap выбирался слишком грубый
-  // и стирал буквы ещё ДО CRT. 1024×32 ближе к физической пропорции и резче.
-  c.height = 32;
+  c.width = 3072;
+  c.height = 88;
   const ctx = c.getContext('2d');
-  const ads = [
-    ['#c0341d', '#fff', 'СПОРТ·ТВ'],
-    ['#f2f2f2', '#1a2a6b', 'КИНЕСКОП'],
-    ['#12507a', '#ffd23f', 'ВОЛНА'],
-    ['#1f2d1a', '#7fd642', 'ЭФИР 98'],
-    ['#e8b21a', '#3a1a00', 'МЕТЕОР'],
-    ['#2a2a2a', '#e0e0e0', 'ОРБИТА·888'],
-  ];
-  const secW = c.width / ads.length;
+  const ads = PACK.textures.panels || [];
+  const secW = c.width / (ads.length || 1);
+  ctx.fillStyle = '#747570';
+  ctx.fillRect(0, 0, c.width, c.height);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  const fonts = ['italic 900 74px Arial', 'bold 85px "Times New Roman"',
+    'bold 80px Georgia', 'italic 900 76px Arial', 'bold 76px Arial', 'bold 82px "Times New Roman"'];
   ads.forEach(([bg, fg, text], i) => {
+    ctx.save();
+    ctx.translate(secW*(i+.5),c.height*.5);
     ctx.fillStyle = bg;
-    ctx.fillRect(i * secW, 0, secW, c.height);
+    ctx.fillRect(-secW/2+3,-44,secW-6,88);
     ctx.fillStyle = fg;
-    ctx.font = 'bold 22px "Arial Narrow", Arial, sans-serif';
-    ctx.fillText(text, i * secW + secW / 2, c.height / 2 + 2);
+    ctx.font = fonts[i%fonts.length];
+    const icon = i===2 || i===4;
+    if (icon) {
+      ctx.save();
+      ctx.translate(secW*.38,0);
+      if(i===4) ctx.rotate(-.58);
+      for(let j=-1;j<=1;j++) {
+        ctx.beginPath();
+        ctx.moveTo(-36,j*16);
+        ctx.bezierCurveTo(-12,j*16-21,9,j*16+19,36,j*16-1);
+        ctx.strokeStyle = fg;
+        ctx.lineWidth=8; ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.translate(icon?-secW*.092:0,5);
+    ctx.scale(secW*(icon ? .70 : .89)/Math.max(1,ctx.measureText(text).width),1);
+    ctx.fillText(text,0,0);
+    ctx.restore();
   });
+  const ink=ctx.createLinearGradient(0,0,0,c.height);
+  ink.addColorStop(0,'rgba(235,236,236,.44)');
+  ink.addColorStop(.055,'rgba(0,0,0,.0)');
+  ink.addColorStop(.85,'rgba(0,0,0,.025)');
+  ink.addColorStop(1,'rgba(0,0,0,.32)');
+  ctx.fillStyle=ink;
+  ctx.fillRect(0,0,c.width,c.height);
   const tex = configureColorTexture(new THREE.CanvasTexture(c), { anisotropy: 8 });
   // Для тонкой полосы щитов trilinear смешивал два mip-уровня и снова мыл
   // буквы. Берём один ближайший mip, но внутри него оставляем linear — резче,
   // без пиксельного мерцания при движении ТВ-камеры.
-  tex.minFilter = THREE.LinearMipmapNearestFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.wrapS = THREE.RepeatWrapping;
   textureClones.set(tex, []);
   if (STADIUM_TEXTURES.boards) {
@@ -652,6 +555,7 @@ function buildBoards(scene) {
     // Печатные щиты стоят прямо под прожекторами; Basic сохраняет их крупные цвета
     // после CRT и стоит дешевле освещаемого материала.
     const mat = new THREE.MeshBasicMaterial({ map: tex });
+    mat.onBeforeCompile=paintLight;
     const dark = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
     const geo = new THREE.BoxGeometry(len, visualH, 0.25);
     // текстура — на широкие грани (±Z бокса), торцы тёмные
@@ -674,30 +578,35 @@ function buildBoards(scene) {
   }
 }
 
-// Ночное небо: не плоская чернота, а зарево стадиона — над чашей висит
-// подсвеченная прожекторами дымка, выше она гаснет. Низкие камеры повторов
-// смотрят прямо в него, и «дыра» из чёрного цвета выдавала бы примитив.
+// Один фон на стадион, при смене времени меняется только градиент.
 function createSkyTexture() {
-  const c = document.createElement('canvas');
-  c.width = 4;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, c.height);
-  g.addColorStop(0, '#04060e');     // зенит
-  g.addColorStop(0.55, '#0a1024');
-  g.addColorStop(0.82, '#18243d');
-  g.addColorStop(1, '#2b3552');     // зарево над трибунами
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, c.width, c.height);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const c=document.createElement('canvas');
+  c.width=4;
+  c.height=256;
+  const ctx=c.getContext('2d');
+  const tex=new THREE.CanvasTexture(c);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  tex.userData.paint=(stops)=>{
+    const g=ctx.createLinearGradient(0,0,0,c.height);
+    stops.forEach((color,i)=>g.addColorStop([0,.55,.82,1][i],color));
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,c.width,c.height);
+    tex.needsUpdate=true;
+  };
   return tex;
 }
 
-export function buildStadium() {
+export function buildStadium(mode=CONFIG.atmosphere.lighting.default) {
   const F = CONFIG.field;
   const scene = new THREE.Scene();
-  scene.background = createSkyTexture(); // вечернее небо — матч под прожекторами
+  scene.background = createSkyTexture();
+  scene.userData.nightLights=[];
+  scene.userData.canopy=buildCanopy(scene);
+  // Когда камера уже над козырьком, его ближнее ребро может попасть в
+  // поле зрения поверх газона. Маска тени не зависит от видимости сетки.
+  scene.onBeforeRender=(_renderer,_scene,camera)=>{
+    scene.userData.canopy.visible=camera.position.y<CONFIG.atmosphere.roof.height-1.1;
+  };
   // Дымка. Прежние 130 м начинались ДАЛЬШЕ всего, что видно с ТВ-камеры
   // (дальняя трибуна — метров 120), поэтому воздушной перспективы не было
   // вовсе: дальняя половина поля читалась так же контрастно, как ближняя,
@@ -707,7 +616,9 @@ export function buildStadium() {
 
   // Газон с разметкой. MeshBasic = без освещения: яркая «запечённая» картинка,
   // как на PS1 — там свет на поле тоже был нарисован, а не посчитан.
-  const pitchTexture = createPitchTexture();
+  const pitchTexture = createPitchTexture(mode==='night');
+  scene.userData.pitchTexture=pitchTexture;
+  scene.userData.grass=new NearGrass(scene,pitchTexture);
   const pitch = new THREE.Mesh(
     new THREE.PlaneGeometry(F.length, F.width),
     new THREE.MeshBasicMaterial({ map: pitchTexture }),
@@ -730,13 +641,14 @@ export function buildStadium() {
   apron.position.y = -0.02;
   scene.add(apron);
   pitch.material.onBeforeCompile=pitchLight;
-  apron.material.onBeforeCompile=pitchLight;
+  apron.material.onBeforeCompile=apronLight;
 
   scene.userData.goals = new GoalSystem(scene);
   // Угловые флажки: четыре в углах поля, живут на ветру и гнутся от игроков
   scene.userData.corners = new CornerFlags(scene);
   buildBoards(scene);
   const stands = buildStands(scene);
+  buildTouchline(scene, stands, PACK.teams);
   buildFloodlights(scene);
 
   // Живой стадион: щелчки фотоаппаратов на трибунах, веер теней под
@@ -779,7 +691,7 @@ export function buildStadium() {
   scene.add(sky);
 
   initRim();
-  const live=new StadiumLight(scene,masts,lamps,sky,rimRig);
+  const live=new StadiumLight(scene,masts,lamps,sky,rimRig,mode);
   scene.userData.light=live;
   live.update(0,null);
 

@@ -1,3 +1,4 @@
+import { ballLight } from './stadium-light.js';
 // Мяч: простая аркадная физика — гравитация, отскок, качение с трением.
 // Никакого физического движка: для футбола хватает ручной математики, и её легко балансировать.
 
@@ -14,6 +15,8 @@ import { ballKick, ballBounce, ballBoard } from './sfx.js';
 function paintClassic(ctx) {
   const { width:w, height:h }=ctx.canvas;
   const image=ctx.createImageData(w,h);
+  const relief=new Uint8Array(w*h);
+  let seed=1998;
   const ico=new THREE.IcosahedronGeometry(1);
   const attr=ico.getAttribute('position');
   const vertices=[], faces=[];
@@ -43,9 +46,16 @@ function paintClassic(ctx) {
         if(r>hi) { next=hi; hi=r; index=j; }
         else if(r>next) next=r;
       }
-      const seam=Math.min(1,(hi-next)*75);
+      // Край кожаной панели скругляется у строчки. Чем ближе
+      // к ребру, тем резче загиб. Рельеф и цвет совпадают на стыке.
+      const edge=Math.min(1,(hi-next)*28);
+      const round=edge*(2-edge);
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+      const grain=seed/4294967296-.5;
+      relief[(h-1-y)*w+x]=24+round*(215+grain*28);
+      const seam=Math.min(1,(hi-next)*78);
       const k=(y*w+x)*4;
-      const shade=(index<vertices.length?28:247)*(.46+.54*seam);
+      const shade=(index<vertices.length?29:246)*(.40+.53*seam+.07*round)+grain*10;
       image.data[k]=shade;
       image.data[k+1]=shade;
       image.data[k+2]=shade*.965;
@@ -53,6 +63,13 @@ function paintClassic(ctx) {
     }
   }
   ctx.putImageData(image,0,0);
+  const bump=new THREE.DataTexture(relief,w,h,THREE.RedFormat);
+  bump.magFilter=THREE.LinearFilter;
+  bump.minFilter=THREE.LinearMipmapLinearFilter;
+  bump.wrapS=THREE.RepeatWrapping;
+  bump.generateMipmaps=true;
+  bump.needsUpdate=true;
+  return bump;
 }
 
 function createBallTexture() {
@@ -60,7 +77,7 @@ function createBallTexture() {
   c.width = 512;
   c.height = 256;
   const ctx = c.getContext('2d');
-  paintClassic(ctx);
+  const bump=paintClassic(ctx);
   const tex = new THREE.CanvasTexture(c);
   tex.magFilter = THREE.LinearFilter;
   // На рабочей ТВ-камере мяч занимает считаные пиксели: мипмапы не дают
@@ -83,7 +100,7 @@ function createBallTexture() {
     img.onerror = () => console.warn(`Не загрузилась текстура мяча: ${skin}`);
     img.src = skin;
   }
-  return tex;
+  return {map:tex,bump:skin?null:bump};
 }
 
 export class Ball {
@@ -92,12 +109,14 @@ export class Ball {
     // Панели отражают мачты. Поддержка яркости нужна лишь на общем плане.
     const leather = createBallTexture();
     this.mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(B.radius, 28, 20),
+      new THREE.SphereGeometry(B.radius, 48, 32),
       new THREE.MeshPhongMaterial({
-        map:leather, emissiveMap:leather, emissive:0x848484,
+        map:leather.map, emissiveMap:leather.map, emissive:0x848484,
+        bumpMap:leather.bump, bumpScale:.0015,
         specular:0x3a3938, shininess:24,
       }),
     );
+    this.mesh.material.onBeforeCompile=ballLight;
     // Тень мяча: не 12-угольник с жёстким краем, а мягкое пятно с полутенью —
     // тот же принцип, что у веера теней игроков (src/atmosphere.js).
     // Квадрат вдвое шире мяча: карта прозрачности сама скругляет и растушёвывает.
@@ -112,7 +131,7 @@ export class Ball {
       }),
     );
     this.shadow.rotation.x = -Math.PI / 2;
-    this.shadow.position.y = 0.02;
+    this.shadow.position.y = .006;
     this.vel = new THREE.Vector3();
     this.spin = 0; // подкрутка (эффект Магнуса): уводит летящий мяч вбок
     this.afterTouch = 0; // остаток окна докрутки после удара
@@ -135,7 +154,11 @@ export class Ball {
     this._markT = 0; // фаза «дыхания» кольца
 
     this.reset();
-    scene.add(this.mesh);
+    // Подъём центра при изменении видимого радиуса идёт до вращения.
+    // Ввод, отскоки и запись повтора всегда видят исходный mesh.position.
+    this.mount=new THREE.Group();
+    this.mount.add(this.mesh);
+    scene.add(this.mount);
     scene.add(this.shadow);
     scene.add(this.mark);
   }
@@ -182,22 +205,31 @@ export class Ball {
     const B=CONFIG.ball;
     const distance=camera.position.distanceTo(this.mesh.position);
     const diameter=height*camera.projectionMatrix.elements[5]*B.radius/Math.max(1,distance);
-    const scale=Math.max(1,Math.min(B.maxScale,B.displayPixels/diameter));
+    const natural=THREE.MathUtils.lerp(B.closeRadius/B.radius,1,THREE.MathUtils.smoothstep(distance,6,23));
+    const scale=Math.max(natural,Math.min(B.maxScale,B.displayPixels/diameter));
     this.mesh.scale.setScalar(scale);
+    this.mount.position.y=(scale-1)*B.radius*(1-THREE.MathUtils.smoothstep(this.mesh.position.y-B.radius,0,.26));
     const far=Math.max(0,Math.min(1,(12-diameter)/7));
     this.mesh.material.emissive.setScalar(.23+.48*far);
   }
 
   // Высокий мяч даёт более широкую и слабую полутень. При повторе
   // высота меняется по записи, физика мяча для этого не нужна.
-  updateShadow() {
+  updateShadow(sun=null) {
     const p=this.mesh.position;
     this.shadow.position.x=p.x;
     this.shadow.position.z=p.z;
     const h=Math.max(0,p.y-CONFIG.ball.radius);
+    const contact=1-THREE.MathUtils.smoothstep(h,0,.25);
+    // Размер проекции зависит только от записанной высоты. Плотное
+    // ядро под мячом сужаем внутри маски на величину видимого радиуса.
     const sc=1+Math.min(1.2,h/8);
     this.shadow.scale.set(sc,sc,1);
-    this.shadow.material.opacity=.42*Math.max(.12,1-h/13);
+    const mask=this.shadow.material.alphaMap;
+    const zoom=1/THREE.MathUtils.lerp(1,.73*this.mesh.scale.x,contact);
+    mask.repeat.setScalar(zoom);
+    mask.offset.setScalar((1-zoom)*.5);
+    this.shadow.material.opacity=sun ? .92*contact : .42*Math.max(.12,1-h/13)+.48*contact;
   }
 
   // Плюс в curl закручивает вправо, минус влево по ходу мяча.

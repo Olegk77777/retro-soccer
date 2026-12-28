@@ -9,23 +9,13 @@ import { surfaceLight, lightRig, windPattern } from './stadium-light.js';
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { SunShadows } from './sun-shadows.js';
+import { lightSources } from './daylight.js';
 
 // Четыре мачты по углам стадиона. Единственный источник правды о том,
 // откуда светит: столбы, гало, пятна на газоне и тени берут это.
 export function mastPositions() {
-  const F = CONFIG.field;
-  const M = CONFIG.atmosphere.masts;
-  const out = [];
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      out.push({
-        x: sx * (F.length / 2 + F.apron + M.marginX),
-        y: M.height,
-        z: sz * (F.width / 2 + F.apron + M.marginZ),
-      });
-    }
-  }
-  return out;
+  return lightSources('night');
 }
 
 // Пятна прожекторов, впечатанные прямо в текстуру газона: в рантайме
@@ -122,7 +112,10 @@ export function buildFloodlightHalos(scene) {
     scene.userData.halos.push(mat);
     const sprite = new THREE.Sprite(mat);
     sprite.position.set(m.x, m.y, m.z);
+    // Перед стеклом, чтобы при боковом ракурсе корпус не обрезал ореол.
+    sprite.position.multiplyScalar(1 - .92 / sprite.position.length());
     sprite.scale.set(H.size, H.size, 1);
+    scene.userData.nightLights.push(sprite);
     scene.add(sprite);
   }
 }
@@ -208,6 +201,7 @@ export function buildLightShafts(scene) {
     // стоят по углам сами по себе и поле между ними остаётся без причины
     aim.set(-m.x * 0.65, -m.y, -m.z * 0.65).normalize();
     cone.quaternion.setFromUnitVectors(down, aim);
+    scene.userData.nightLights.push(cone);
     scene.add(cone);
   }
 }
@@ -749,6 +743,7 @@ export class GroundShadows {
     this.cfg = S;
     this.masts = mastPositions();
     this.casters = [];
+    this.solar = new SunShadows(scene,maxCasters);
     this.maxCasters = maxCasters;
 
     const geo = new THREE.PlaneGeometry(1, 1);
@@ -843,7 +838,8 @@ export class GroundShadows {
     return index;
   }
 
-  update(weights=CONFIG.atmosphere.light.weights,camera=null) {
+  update(weights=CONFIG.atmosphere.light.weights,camera=null,sun=null,ball=null) {
+    this.solar.update(sun,this.casters,ball);
     const S = this.cfg;
     const d = this._dummy;
     let i = 0;
@@ -855,7 +851,7 @@ export class GroundShadows {
       const pose=a.player;
       if (pose?.group.visible===false) continue;
       const air=Math.max(0,pose?.group.position.y||0);
-      const close=camera && pose?.steps ? 1-THREE.MathUtils.smoothstep(
+      const close=!sun && camera && pose?.steps ? 1-THREE.MathUtils.smoothstep(
         camera.position.distanceTo(pose.group.position),S.detailNear,S.detailFar) : 0;
       if(close) pose.group.updateWorldMatrix(true,true);
       const flat=pose?.downT>0 || pose?.tackleT>0 || pose?.diveT>0;
@@ -877,6 +873,7 @@ export class GroundShadows {
           this.mesh.setMatrixAt(i++,d.matrix);
         }
       }
+      if (sun) continue;
       for (const m of this.masts) {
         const dx = px - m.x;
         const dz = pz - m.z;

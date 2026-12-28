@@ -12,7 +12,7 @@
 // контекст спит — тогда playWhistle честно возвращает false, а вызывающий
 // может повторить свисток позже (интро добирает его в момент розыгрыша).
 
-import { audioLive } from './audioctx.js';
+import { audioLive, tvOutput } from './audioctx.js';
 import { CONFIG } from './config.js';
 import {
   loadCrowd, crowdReady, setCrowdIntensity as sampleIntensity,
@@ -86,7 +86,7 @@ function ensureCrowd() {
   src.connect(hp);
   hp.connect(lp);
   lp.connect(gain);
-  gain.connect(c.destination);
+  gain.connect(tvOutput(c));
   src.start();
   lfo.start();
 
@@ -220,6 +220,11 @@ export function flareHiss(count = 1, seconds = 12) {
 // стерео, то есть единственные «полевые» звуки звучали современнее зала.
 
 let field = null;
+let film = null;
+
+export function trackFieldSounds(replay) {
+  film = replay;
+}
 function fieldBus() {
   const c = audioLive();
   if (!c) return null;
@@ -240,8 +245,32 @@ function fieldBus() {
   lp.Q.value = 0.7;
   bus.connect(hp);
   hp.connect(lp);
-  lp.connect(c.destination);
-  field = { bus };
+  lp.connect(tvOutput(c));
+  const replay=c.createGain();
+  replay.gain.value=CONFIG.audio.field.replayGain;
+  replay.connect(bus);
+  // Отражение от ярусов теряет верхние частоты. Два тихих отклика,
+  // без обратной связи и без задержки у самого касания.
+  const distant=c.createBiquadFilter();
+  distant.type='lowpass';
+  distant.frequency.value=1850;
+  lp.connect(distant);
+  for(const [lag,share] of CONFIG.audio.field.reflections) {
+    const delay=c.createDelay(.3), level=c.createGain();
+    delay.delayTime.value=lag;
+    level.gain.value=share;
+    distant.connect(delay);
+    delay.connect(level);
+    level.connect(tvOutput(c));
+  }
+  field = { bus, replay };
+  return bus;
+}
+
+function contactBus(play,level,slide=false) {
+  const bus=fieldBus();
+  if(film?.playing) return field.replay;
+  film?.sounds.write(film.elapsed,play,level,slide);
   return bus;
 }
 
@@ -255,6 +284,8 @@ function fieldBus() {
 
 const lastAt = {};            // имя звука → currentTime последнего запуска
 function throttled(c, name, cd) {
+  // В запись уже вошли только разрешённые касания.
+  if(film?.playing) return false;
   const t = c.currentTime;
   if (lastAt[name] !== undefined && t - lastAt[name] < cd) return true;
   lastAt[name] = t;
@@ -292,7 +323,7 @@ export function ballKick(k) {
   const vol = A.kick * (0.18 + 0.82 * v * v); // тихое касание заметно тише удара
   if (vol < A.kickMin) return false;
   if (throttled(c, 'kick', A.kickCd)) return false;
-  const bus = fieldBus();
+  const bus = contactBus(ballKick,k);
   const t0 = c.currentTime + 0.005;
   const jitter = 0.92 + Math.random() * 0.16;  // два удара подряд не близнецы
 
@@ -318,7 +349,7 @@ export function ballBounce(vy) {
   const A = CONFIG.audio.field;
   if (!c || Math.abs(vy) < A.bounceMinVy) return false;
   if (throttled(c, 'bounce', A.bounceCd)) return false;
-  const bus = fieldBus();
+  const bus = contactBus(ballBounce,vy);
   const k = Math.min(1, Math.abs(vy) / 14);
   const t0 = c.currentTime + 0.005;
 
@@ -345,7 +376,7 @@ export function ballPost(k = 1) {
   const A = CONFIG.audio.field;
   if (!c) return false;
   if (throttled(c, 'post', A.postCd)) return false;
-  const bus = fieldBus();
+  const bus = contactBus(ballPost,k);
   const v = Math.max(0.3, Math.min(1, k));
   const t0 = c.currentTime + 0.005;
   // Резонансы трубы: основной + негармоничный партиал (металл, не колокол)
@@ -373,7 +404,7 @@ export function ballNet(impact) {
   if (throttled(c, 'net', A.netCd)) return false;
   const k = Math.min(1, impact / 25);
   const t0 = c.currentTime + 0.005;
-  noiseBurst(c, fieldBus(), t0, 0.12 + 0.08 * k, 1400, A.net * (0.35 + 0.65 * k), 'bandpass');
+  noiseBurst(c, contactBus(ballNet,impact), t0, 0.12 + 0.08 * k, 1400, A.net * (0.35 + 0.65 * k), 'bandpass');
   return true;
 }
 
@@ -383,7 +414,7 @@ export function ballBoard(v) {
   const A = CONFIG.audio.field;
   if (!c || Math.abs(v) < A.boardMinV) return false;
   if (throttled(c, 'board', 0.2)) return false;
-  const bus = fieldBus();
+  const bus = contactBus(ballBoard,v);
   const k = Math.min(1, Math.abs(v) / 18);
   const t0 = c.currentTime + 0.005;
   const osc = c.createOscillator();
@@ -407,7 +438,7 @@ export function gloveCatch() {
   const A = CONFIG.audio.field;
   if (!c) return false;
   if (throttled(c, 'glove', 0.25)) return false;
-  const bus = fieldBus();
+  const bus = contactBus(gloveCatch,1);
   const t0 = c.currentTime + 0.005;
   noiseBurst(c, bus, t0, 0.06, 800, A.glove * 0.8);
   const osc = c.createOscillator();
@@ -421,6 +452,24 @@ export function gloveCatch() {
   g.connect(bus);
   osc.start(t0);
   osc.stop(t0 + 0.12);
+  return true;
+}
+
+export function turfBrush(strength,slide=false) {
+  const c=audioLive();
+  if(!c || strength<.08 || throttled(c,slide ? 'slide' : 'stud',slide ? .25 : .09)) return false;
+  const level=CONFIG.audio.field.turf*Math.min(1,strength);
+  const bus=contactBus(turfBrush,strength,slide);
+  const time=c.currentTime+.008;
+  if(slide) {
+    // Колено задевает траву, ткань тормозит, в конце остаётся низкий шорох.
+    noiseBurst(c,bus,time,.132,2400,level,'bandpass');
+    noiseBurst(c,bus,time+.036,.19,1430,level*.82,'bandpass');
+    noiseBurst(c,bus,time+.12,.18,670,level*.42);
+  } else {
+    noiseBurst(c,bus,time,.051,2850,level*.81,'bandpass');
+    noiseBurst(c,bus,time+.021,.082,1650,level*.34,'bandpass');
+  }
   return true;
 }
 

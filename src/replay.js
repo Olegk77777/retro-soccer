@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { FieldTrack } from './field-track.js';
 
 // Сколько чисел на одного игрока в кадре: x, y, z, поворот, наклон,
 // индекс клипа, время внутри клипа, выражение лица.
@@ -127,23 +128,6 @@ const ANGLES = {
       };
     },
   },
-  // Крупный план: празднование, лица и жесты — камера почти на газоне
-  closeup: {
-    id: 'closeup',
-    place(ctx) {
-      const d = 13.5 - 2.5 * ctx.t;
-      const vx = ctx.vel.x, vz = ctx.vel.z;
-      const s = Math.hypot(vx, vz);
-      // Заходим спереди-сбоку от бегущего: видно фигуру, а не спину
-      const fx = s > 0.4 ? vx / s : ctx.goalSide;
-      const fz = s > 0.4 ? vz / s : 0;
-      return {
-        x: ctx.target.x + fx * d * 0.75 + fz * d * 0.5,
-        y: 3.6 - 0.5 * ctx.t,
-        z: ctx.target.z + fz * d * 0.75 - fx * d * 0.5,
-      };
-    },
-  },
 };
 
 export class Replay {
@@ -155,6 +139,14 @@ export class Replay {
     this.stride = BALL_SLOTS + players.length * PER_PLAYER + 1;
     this.cap = Math.ceil(R.memory * R.rate);
     this.data = new Float32Array(this.cap * this.stride);
+    // Время игры в каждом образце. На стандартах запись идёт с пропусками.
+    this.elapsed = 0;
+    this.sampleTime = new Float32Array(this.cap);
+    this.playTime = 0;
+    this.sounds = new FieldTrack(this.cap);
+    // Для неподвижной сетки достаточно пустого кадра. У движущейся
+    // сохраняем только отклонения по нормали, по одному числу на узел.
+    this.nets = (ball.goals?.panels || []).map(panel => ({ panel, frames: new Array(this.cap) }));
     this.jointStride = players.length * POSE;
     this.joints = new Int16Array(this.cap * this.jointStride);
     this.head = 0;        // куда пишем следующий кадр
@@ -194,6 +186,14 @@ export class Replay {
 
     const names = this._names();
     const d = this.data;
+    this.sampleTime[this.head] = this.elapsed;
+    for (const {panel, frames} of this.nets) {
+      if (panel.asleep) frames[this.head] = null;
+      else {
+        const sample = frames[this.head] ??= new Float32Array(panel.count);
+        sample.set(panel.offset);
+      }
+    }
     let o = this.head * this.stride;
 
     const bp = this.ball.mesh.position;
@@ -293,7 +293,17 @@ export class Replay {
       });
     }
     // 3. Празднование крупным планом — если запись успела его захватить
-    const partyFrom = clamp(goal + sec(R.afterGoal * 0.6));
+    // Перед первым живым выражением лица оставляем несколько кадров вдоха.
+    let partyFrom = clamp(goal + sec(R.afterGoal * 0.6));
+    if (this.scorerIndex >= 0) {
+      const cheer = BALL_SLOTS + PER_PLAYER * this.scorerIndex + 7;
+      for (let i = partyFrom; i <= last; i++) {
+        if (this.data[this._at(i) + cheer] > .02) {
+          partyFrom = Math.max(partyFrom, i - sec(R.partyLead));
+          break;
+        }
+      }
+    }
     if (last - partyFrom > sec(1.2) && this.scorerIndex >= 0) {
       segments.push({
         from: partyFrom,
@@ -376,6 +386,12 @@ export class Replay {
     const k = this.pos - i0;
     const a = this._at(i0);
     const b = this._at(i1);
+    const startTime=this.sampleTime[a/this.stride], endTime=this.sampleTime[b/this.stride];
+    this.playTime = (1-k)*startTime+k*endTime;
+    // Не проигрываем всё, что звучало в вырезанной паузе на стандарте.
+    // На крупном плане празднования оставляем только живые трибуны.
+    if (!dt || endTime-startTime>2/this.rate) this.sounds.seek(this.playTime);
+    else if(seg.target==='ball') this.sounds.through(this.playTime);
     const d = this.data;
     const lerp = (o, j) => d[a + o + j] + (d[b + o + j] - d[a + o + j]) * k;
     // Поворот интерполируем по кратчайшей дуге — иначе на переходе через π
@@ -391,6 +407,9 @@ export class Replay {
     this.ball.mesh.position.set(lerp(0, 0), lerp(0, 1), lerp(0, 2));
     this.ball.mesh.quaternion.fromArray(d,a+3).normalize().slerp(ballRotation.fromArray(d,b+3).normalize(),k);
     this.ball.updateShadow();
+    for (const {panel, frames} of this.nets) {
+      panel.showNet(frames[a / this.stride], frames[b / this.stride], k);
+    }
 
     const names = this._names();
     for (let n = 0; n < this.players.length; n++) {
@@ -423,20 +442,63 @@ export class Replay {
   // Камера повтора. Главное правило: она СТРОИТСЯ ВОКРУГ ЦЕЛИ и всегда на неё
   // смотрит. Цель — мяч (в эпизоде) или автор гола (в празновании); её
   // положение сглаживается, иначе рикошет дёргает кадр.
-  _updateCam(dt, t01) {
-    const R = CONFIG.replay;
-    const seg = this.seg;
-
-    // Цель кадра
-    let tx, ty, tz;
-    if (seg.target === 'scorer' && this.scorerIndex >= 0) {
-      const p = this.players[this.scorerIndex].group.position;
-      tx = p.x; ty = p.y + 1.1; tz = p.z;
-    } else {
-      const b = this.ball.mesh.position;
-      tx = b.x; ty = b.y; tz = b.z;
+  // Поскольку пробежка уже записана, можно заранее выбрать сторону,
+  // с которой партнёры и соперники реже всего заслоняют лицо. Азимут
+  // закреплён за планом и не зависит от рывков мгновенной скорости.
+  _portraitAngle() {
+    const P=CONFIG.replay.portrait, seg=this.seg, d=this.data;
+    const offset=BALL_SLOTS+PER_PLAYER*this.scorerIndex;
+    const a=this._at(seg.from)+offset, b=this._at(seg.to)+offset;
+    const dx=d[b]-d[a], dz=d[b+2]-d[a+2];
+    const forward=Math.hypot(dx,dz)>.65 ? Math.atan2(dx,dz) : d[b+3];
+    let best=Infinity, angle=forward;
+    for (const turn of P.angles) {
+      const yaw=forward+turn, x=Math.sin(yaw), z=Math.cos(yaw);
+      let cost=0;
+      for(let frame=seg.from;frame<=seg.to;frame+=Math.max(1,Math.round(this.rate/6))) {
+        const base=this._at(frame), i=base+offset;
+        const t=(frame-seg.from)/(seg.to-seg.from);
+        const reach=THREE.MathUtils.lerp(P.start,P.end,THREE.MathUtils.smoothstep(t,.08,.94));
+        cost+=1-Math.cos(yaw-d[i+3]);
+        const out=Math.abs(d[i]+reach*x)-CONFIG.field.length/2;
+        if(out>0 && Math.abs(d[i+2]+reach*z)<CONFIG.goal.width/2+1) cost+=30;
+        for(let j=0;j<this.players.length;j++) {
+          if(j===this.scorerIndex) continue;
+          const k=base+BALL_SLOTS+PER_PLAYER*j;
+          const ox=d[k]-d[i], oz=d[k+2]-d[i+2];
+          const depth=ox*x+oz*z;
+          if(depth<0 || depth>reach+.4) continue;
+          cost+=Math.max(0,.87-Math.abs(ox*z-oz*x))*(4+10*depth/reach);
+        }
+      }
+      if(cost<best) { best=cost; angle=yaw; }
     }
+    return angle;
+  }
 
+  _portrait(dt,t) {
+    const P=CONFIG.replay.portrait;
+    const scorer=this.players[this.scorerIndex], pos=scorer.group.position;
+    if(scorer.steps) scorer.steps.head.getWorldPosition(this._look).sub(pos);
+    else this._look.set(0,CONFIG.player.height*.9,0);
+    if(!this._camInit) {
+      this._portraitYaw=this._portraitAngle();
+      this._smoothTarget.copy(this._look);
+      this._camInit=true;
+    } else this._smoothTarget.lerp(this._look,1-Math.exp(-P.ease*dt));
+    const k=THREE.MathUtils.smoothstep(t,.08,.94);
+    const distance=THREE.MathUtils.lerp(P.start,P.end,k);
+    this.cam.pos.set(pos.x+distance*Math.sin(this._portraitYaw),
+      pos.y+this._smoothTarget.y-P.low,
+      pos.z+distance*Math.cos(this._portraitYaw));
+    this.cam.look.copy(pos).add(this._smoothTarget);
+    this.cam.look.y-=THREE.MathUtils.lerp(.31,.072,k);
+  }
+
+  _updateCam(dt, t01) {
+    if(this.seg.target==='scorer' && this.scorerIndex>=0) return this._portrait(dt,t01);
+    const R=CONFIG.replay, seg=this.seg;
+    const {x:tx,y:ty,z:tz}=this.ball.mesh.position;
     if (!this._camInit) {
       this._smoothTarget.set(tx, ty, tz);
       this._smoothVel.set(0, 0, 0);
@@ -496,6 +558,10 @@ export class Replay {
   }
 
   stop() {
+    for (const {panel, frames} of this.nets) {
+      if (this.playing) panel.showNet(panel.asleep ? null : panel.offset);
+      frames.fill(null);
+    }
     this.playing = false;
     this.cam = null;
     this.seg = null;

@@ -133,6 +133,49 @@ function patchCloth( shader ) {
   shader.vertexShader = shader.vertexShader
     .replace( '#include <common>', '#include <common>\n' + VERT_PARS )
     .replace( '#include <skinning_vertex>', '#include <skinning_vertex>\n' + VERT_BODY );
+  // Рисунок кроя остаётся на ткани при изменении позы. Уменьшаем контраст
+  // узора по размеру экранного пикселя, иначе гетры мерцают на общем плане.
+  shader.vertexShader = 'varying vec3 vCut;\n' +
+    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCut = position;');
+  shader.fragmentShader = 'varying vec3 vCut;\n' +
+    shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      vec3 pCut = vCut;
+      vec3 dx = fwidth(pCut);
+      float cut = length(dx);
+      if (cut < .024) {
+        float detail = 1.-smoothstep(.004,.024,cut);
+        float x = abs(pCut.x), y = pCut.y, z = pCut.z;
+        float f = 0.;
+        if (y>.115 && y<.52) {
+          // Продольная резинка гетр, отворот и кромка над бутсой.
+          float angle = atan(z, x-.092);
+          f = .035*cos(angle*68.)*(1.-smoothstep(.001,.004,cut));
+          f -= .17*exp(-abs(y-.45)*250.);
+          f -= .23*exp(-abs(y-.12)*97.);
+        } else if (y>.6) {
+          float w = x>.216 ? y : pCut.x;
+          float threads = w+.004*sin(40.*y+z*20.);
+          float weave = cos(threads*1080.)*cos(y*1220.);
+          f = .025*cos(threads*219.) + .032*weave*(1.-smoothstep(.001,.0035,cut));
+          if (y>1. && x<.216) {
+            float folds = y - 1.13 + pCut.x*.45 + z*.28;
+            float waist = 1.-smoothstep(.04,.21,abs(y-1.08));
+            float shoulder = smoothstep(.075,.185,x)*smoothstep(1.23,1.39,y);
+            f += (.14*sin(folds*126.) + .073*sin(folds*215.+x*63.)) * waist;
+            f += .13 * sin(x*164. + y*48. + z*27.) * shoulder;
+          } else if (y<1.) {
+            float pleat = (x-.076) * (1.-.42*(1.-y)) + .008*sin(41.*y+x*18.+z*8.);
+            f += (.118*cos(pleat*149.)+.052*sin(pleat*211.)) * smoothstep(.65,.95,y);
+            f -= .13*exp(-abs(y-.652)*215.);
+          } else {
+            f += .092*cos((y+z*.43)*155.+x*39.);
+            f -= .16*exp(-abs(x-.397)*180.);
+          }
+        }
+        diffuseColor.rgb *= 1.+f*detail;
+      }
+    `);
   const c = this.userData.cloth;
   shader.uniforms.uClothTime = clothTime;     // ОБЩИЙ объект на все 22
   shader.uniforms.uClothAir = c.air;          // личные

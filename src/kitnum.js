@@ -78,10 +78,53 @@ function pickInkColor(ctx, x, y, size) {
     : { ink: '#f2efe6', edge: 'rgba(0,0,0,0.45)' };
 }
 
+// На обеих сторонах бутсы одна развёртка в профиль. Зона над носком
+// свободна и задаёт цвет отдельных объёмных шнурков.
+export function paintBoot(g, number) {
+  const s=g.canvas.width/64;
+  const wine=number === 9 || number === 17;
+  g.save();
+  g.translate(16*s, 64*s);
+  g.scale(16*s, -16*s);
+  g.beginPath();
+  g.rect(0,0,1,1);
+  g.clip();
+  const leather=g.createLinearGradient(0,0,.16,1);
+  leather.addColorStop(0, wine?'#220f16':'#121119');
+  leather.addColorStop(.46, wine?'#601b2d':'#2a2831');
+  leather.addColorStop(.72, wine?'#491422':'#1c1a24');
+  leather.addColorStop(1, wine?'#2c0d1a':'#10101a');
+  g.fillStyle=leather;
+  g.fillRect(0,0,1,1);
+  g.fillStyle=wine?'#34131d':'#131116';
+  g.fillRect(0,0,1,.135);
+  g.fillStyle=wine?'#b5716d':'#c6b49c';
+  g.fillRect(.01,.132,.98,.021);
+  g.strokeStyle=wine?'#aa5a58':'#736967';
+  g.lineWidth=.009;
+  for(const x of [.02,.12,.22,.325,.35]) {
+    g.beginPath();
+    g.moveTo(x+.013,.165);
+    g.bezierCurveTo(x+.048,.29,x-.02,.424,x+.06,.645);
+    g.stroke();
+  }
+  g.beginPath();
+  g.moveTo(.33,.54);
+  g.bezierCurveTo(.47,.35,.57,.24,.77,.40);
+  g.quadraticCurveTo(.84,.48,1,.47);
+  g.moveTo(.755,.16);
+  g.lineTo(.822,.77);
+  g.lineTo(1,.76);
+  g.stroke();
+  g.fillStyle=wine?'#e0ac99':'#e4dacc';
+  g.fillRect(.02,.77,.14,.16);
+  g.restore();
+}
+
 function draw(canvas, img, look) {
   const s = KITNUM.scale;
   const S = 64 * s;
-  const g = canvas.getContext('2d');
+  const g = canvas.getContext('2d',{willReadFrequently:true});
   // Атлас и холст одного размера — рисуется 1:1. Если когда-нибудь подсунут
   // атлас другого размера, он растянется БЕЗ сглаживания: лучше видимые
   // кубики, чем молчаливое размытие швов.
@@ -89,6 +132,7 @@ function draw(canvas, img, look) {
   g.clearRect(0, 0, S, S);
   g.drawImage(img, 0, 0, S, S);
 
+  paintBoot(g, look?.number);
   copyShortsPanel(g);
   const num = look && look.number;
   if (num === undefined || num === null) return;

@@ -1,0 +1,324 @@
+// В новой вкладке на первом экране после загрузки модели:
+// (await import('./tools/stadium-test.js')).checkStadium(DBG)
+import { updateRim } from '../src/rimlight.js';
+import { updateEyes } from '../src/gaze.js';
+import { sunRig } from '../src/canopy.js';
+import { dressPlayers } from '../src/sleeves.js';
+
+export function checkStadium(game=window.DBG) {
+  const {scene,camera,match,crt,renderer,ball,CONFIG:C}=game;
+  if (match.state!=='intro' || !match.allPlayers.every(p=>p.steps)) {
+    throw new Error('Нужна свежая вкладка с загруженной моделью');
+  }
+  const d=scene.userData, light=d.light, marks=d.divots, r=match.replay;
+  const savedMode=light.mode, pos=camera.position.clone(), q=camera.quaternion.clone();
+  const wear=d.getPitchWear(), pattern=d.getPitchPattern(), shade=sunRig.uRoof.value.w;
+  const field=crt.ping;
+  const players=match.allPlayers, outfit=players.map(p=>p.sleeve.value);
+  const gl=renderer.getContext(), checks=[];
+  const ok=(condition,title)=>{
+    if(!condition) throw new Error(title);
+    checks.push(title);
+  };
+  const shot=(id,near=false,cull=false,press=true)=>{
+    light.select(id);
+    light.update(0,match);
+    if(near==='kit') {
+      camera.position.set(3.1,1.1,2.26);
+      camera.lookAt(-.72,1,.21);
+    } else if(near) {
+      camera.position.set(1.3,.34,1.15);
+      camera.lookAt(0,.12,0);
+    } else {
+      camera.position.set(0,21,49);
+      camera.lookAt(0,1,0);
+    }
+    camera.updateMatrixWorld();
+    d.grass.update(camera,crt.height,press ? match : null);
+    updateRim(camera,light.sun);
+    ball.forCamera(camera,crt.height);
+    ball.updateShadow(light.sun);
+    d.shadows.update(light.weights,camera,light.sun,ball);
+    // Два измерения одного кадра делаем при одной чётности телеразвёртки.
+    crt.ping=field;
+    crt.cut();
+    const b=game.broadcast;
+    try {
+      if(cull) b.cull(camera,d.shadows.casters);
+      crt.render(scene,camera,1,near==='kit'?4.25:near?1.76:0);
+      return b.outOfView.length;
+    } finally {
+      b.restoreVisibility();
+    }
+  };
+  const region=()=>{
+    const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+    const a=new Uint8Array(4*w*h);
+    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,a);
+    return a;
+  };
+  const changes=(a,b,threshold=9)=>{
+    let n=0;
+    for(let i=1;i<a.length;i+=4) if(Math.abs(a[i]-b[i])>threshold) n++;
+    return n;
+  };
+  try {
+    light.setShade(1);
+    ok(crt.targets.every(t=>t.stencilBuffer),'Маска пересечений теней на обеих поверхностях');
+    const warm=()=>{
+      shot('day'); shot('evening'); shot('night'); shot('day',true);
+      return renderer.info.programs.length;
+    };
+    const modes=warm();
+    ok(modes===warm(),'Смена дня и ночи повторно использует шейдеры');
+    ok(d.canopy.visible,'На низкой камере видны фермы и крыша');
+    camera.position.set(22,31,52);
+    camera.lookAt(-2,0,3);
+    camera.updateMatrixWorld();
+    crt.render(scene,camera,1);
+    ok(!d.canopy.visible,'Высокую камеру на входе не перекрывает край крыши');
+    shot('day',true);
+    const original=region(), hidden=shot('day',true,true), visible=region();
+    const diff=changes(original,visible,2);
+    ok(hidden>12 && diff<8,`Скрыты только невидимые фигуры, тени сохранены (скрыто ${hidden}, разница ${diff} пикс.)`);
+    ok(!game.broadcast.outOfView.length && match.allPlayers.every(p=>p.model.visible),'Видимость восстановлена перед следующим шагом');
+    ok(d.shadows.solar.mesh.geometry.instanceCount<=d.shadows.solar.segments.count,'Все проекции помещаются в буфер');
+    const radius=C.ball.radius, center=ball.mesh.getWorldPosition(pos.clone());
+    ok(Math.abs(center.y-C.ball.closeRadius)<1e-5 && ball.mesh.position.y===radius &&
+       Math.abs(radius*ball.mesh.scale.x-center.y)<1e-5,'Вблизи мяч касается травы, физический радиус не меняется');
+    ok(d.grass.ballLoad.value.z===1 && d.grass.feet.value>0,'Низкая камера учитывает мяч и опорные бутсы');
+    shot('day',true,false,false);
+    ok(changes(original,region(),3)>diff+4,'На уровне мяча видно примятую траву');
+    const strength=ball.shadow.material.opacity;
+    ball.mesh.position.y+=.4;
+    ball.updateShadow(light.sun);
+    d.grass.update(camera,crt.height,match);
+    ok(!d.grass.ballLoad.value.z,'После отскока стебли под мячом распрямляются');
+    ok(strength>.75 && ball.shadow.material.opacity===0,'При отскоке на свету остаётся только проекция мяча по лучу');
+    ball.mesh.position.y=radius;
+    shot('day');
+    ok(!d.grass.mesh.visible,'Общий план не рисует ближние травинки');
+    ok(ball.mesh.scale.x>=1,'На игровой камере мяч сохраняет читаемость');
+    const day=region();
+    ok(light.lamps.every(l=>l.intensity===0) && d.shadows.solar.mesh.visible &&
+       light.daylight.intensity>0 && !d.midges.points.visible,'На солнце мачты и мошкара погашены');
+    shot('evening');
+    const evening=region();
+    light.setShade(0);
+    shot('evening');
+    ok(changes(evening,region())>evening.length*.04,'Вечерняя тень крыши снимается с газона');
+    light.setShade(1);
+    shot('night');
+    const night=region();
+    ok(light.lamps.every(l=>l.intensity>0) && !d.shadows.solar.mesh.visible &&
+       !light.daylight.intensity && d.midges.points.visible,'Ночью активны четыре прожектора');
+    ok(changes(day,evening)>day.length*.04 && changes(night,day)>day.length*.09,'Три разных кадра матча');
+    ok(!d.shadows.solar.net.visible,'Ночью нет солнечной проекции ворот');
+    const grass=(id,wear)=>{
+      d.setPitchWear(wear);
+      d.setPitchPattern(id);
+      shot('day');
+      return region();
+    };
+    const newTurf=grass('classic',0), oldTurf=grass('classic',1);
+    ok(changes(newTurf,oldTurf,5)>day.length*.018,'Вытоптанные зоны видны на игровом плане');
+    const wide=grass('wide-98',0), curves=grass('arcs-80',0);
+    ok(changes(newTurf,wide,3)>day.length*.023 && changes(curves,wide,3)>day.length*.023,
+       'Три покоса меняют рисунок на том же дёрне');
+    ok(changes(newTurf,grass('classic',0),2)<8,'После смены износа и рисунка газон точно восстанавливается');
+    const uniform=style=>{
+      dressPlayers(players,style);
+      shot('day','kit');
+      return region();
+    };
+    // В этот ракурс впервые попадают козырёк и лампы за игроком.
+    // Стоимость смены формы сравниваем при одной и той же камере.
+    const short=uniform('short'), kitPrograms=renderer.info.programs.length;
+    const long=uniform('long'), gloves=uniform('winter');
+    ok(changes(short,long)>48 && changes(long,gloves)>12,'На крупном плане видны рукава и перчатки');
+    ok(players.filter(p=>p.isKeeper && p.gloves && p.sleeve.value===1).length===2,
+       'После смены формы сохранены вратарские перчатки');
+    const kitDiff=changes(short,uniform('short'),2);
+    ok(kitDiff<8, `Исходная форма восстановлена, разница ${kitDiff} пикс.`);
+    ok(renderer.info.programs.length===kitPrograms,'Смена формы без пересборки шейдеров');
+    d.setPitchWear(wear);
+    d.setPitchPattern(pattern);
+    const step=1/r.rate;
+    const sample=()=>{
+      r.elapsed+=step;
+      marks.step(match);
+      r.record(step,0);
+    };
+    match.state='play';
+    for(let i=0;i<r.cap+8;i++) sample();
+    marks.reset();
+    ball.mesh.position.set(0,C.ball.radius,0);
+    // Тот же счётчик касаний, что читает вратарь. Физику мяча не запускаем.
+    ball.seq=(ball.seq||0)+1;
+    ball.vel.set(28,2,0);
+    const panel=ball.goals.panels[0];
+    const vertex=Math.floor(panel.rows/2)*panel.cols+Math.floor(panel.cols/2);
+    const stretch=()=>(panel.positions[3*vertex]-panel.rest[3*vertex])*panel.normal.x;
+    panel.asleep=false;
+    panel.offset[vertex]=.4;
+    sample();
+    panel.reset();
+    const born=marks.origin.getZ(0);
+    ok(marks.mesh.geometry.instanceCount===1 && Math.abs(born-r.elapsed)<1e-4,'Удар поднимает дёрн в момент контакта');
+    for(let i=0;i<17;i++) sample();
+    ok(marks.mesh.geometry.instanceCount===1,'Один удар оставляет один след');
+    const p=match.allPlayers[9];
+    p.startTackle(1,0);
+    p.tackleT=C.player.tackle.time*.5;
+    sample();
+    sample();
+    ok(marks.mesh.geometry.instanceCount===2,'Подкат оставляет след без наложения в одной точке');
+    p.tackleT=0;
+    p.tackleDir=null;
+    r.markGoal(9);
+    for(let i=0;i<10;i++) sample();
+    ok(r.start(0) && r.playTime<born,'После оборота записи начало повтора предшествует удару');
+    const f=r.goalFrame-19;
+    const at=frame=>{
+      r.pos=frame;
+      r._showFrame(0);
+      marks.time.value=r.playTime;
+      shot('day',true);
+      return region();
+    };
+    const before=at(f-1);
+    at(f-.5);
+    ok(Math.abs(stretch()-.2)<.0001 && panel.offset[vertex]===0 && panel.asleep,
+       'Замедление интерполирует сетку, не запуская физику ворот');
+    at(f);
+    ok(Math.abs(stretch()-.4)<.0001,'На ударе сохранена полная глубина сетки');
+    const during=at(f+3.5), rewind=at(f-1);
+    ok(Math.abs(stretch())<.0001,'Перемотка убирает деформацию сетки');
+    const delta=changes(before,during), drift=changes(before,rewind);
+    ok(Math.abs(r.playTime-born+step)<.001,'Секунды повтора учитывают перемотку');
+    ok(delta>drift+4,'Удар виден на газоне, перемотка убирает будущий след');
+    ok(gl.getError()===gl.NO_ERROR,'Кадры без ошибок WebGL');
+    at(f);
+    r.stop();
+    ok(Math.abs(stretch())<.0001,'После пропуска повтора сетка возвращается в исходное положение');
+    return {checks,modes,delta,drift,hidden};
+  } finally {
+    if(r.playing) r.stop();
+    marks.reset();
+    match.state='intro';
+    ball.reset();
+    light.setShade(shade);
+    players.forEach((p,i)=>{p.sleeve.value=outfit[i];});
+    d.setPitchPattern(pattern);
+    d.setPitchWear(wear);
+    light.select(savedMode);
+    light.update(0,match);
+    camera.position.copy(pos);
+    camera.quaternion.copy(q);
+    camera.updateMatrixWorld();
+    ball.forCamera(camera,crt.height);
+    ball.updateShadow(light.sun);
+    crt.ping=field;
+    crt.cut();
+  }
+}
+
+// Отдельная новая вкладка, сразу после ответа про звук, до розыгрыша.
+// Проверка доходит до первой передачи и меняет состояние матча.
+export function checkBroadcast(game=window.DBG) {
+  const {camera,match:m,CONFIG:C}=game, checks=[];
+  const check=(b,label)=>{
+    if(!b) throw new Error(label);
+    checks.push(label);
+  };
+  const p=m.teams[m.kickoffTeam].players[9], dt=1/60;
+  if(m.introPhase!=='ball' || !p.steps) throw Error('Нужна новая вкладка с загруженной моделью');
+  const phases=[], cam=camera.clone(), toe=cam.position.clone(), head=toe.clone();
+  const view=p.faceMesh.material.userData.gaze;
+  let low=1, high=-1, floor=0, blink=0;
+  for(let i=0;i<480;i++) {
+    m.update(dt);
+    const phase=m.introPhase, shot=m.introCam;
+    if(phases.at(-1)!==phase) phases.push(phase);
+    checkFrame(shot);
+    cam.position.copy(shot.pos);
+    cam.lookAt(shot.look);
+    cam.updateMatrixWorld();
+    updateEyes(m,cam);
+    if(phase==='portrait') {
+      p.steps.head.getWorldPosition(head);
+      if(Math.abs(head.project(cam).y)>.87) throw Error('Голова за кадром');
+      low=Math.min(low,view.x);
+      high=Math.max(high,view.x);
+    }
+    blink=Math.max(blink,view.z);
+    for (const l of p.steps.limbs) {
+      floor=Math.max(floor,Math.abs(l.toe.getWorldPosition(toe).y));
+    }
+    if(phase==='wait') break;
+  }
+  function checkFrame(shot) {
+    if(!shot || !Number.isFinite(shot.pos.distanceTo(shot.look)) ||
+       shot.pos.distanceTo(shot.look)<.5) throw Error('Пустой кадр на склейке');
+  }
+  check(phases.join('/')==='ball/portrait/pull/wait','Перед розыгрышем три плана и ожидание паса');
+  check(high-low>.055,'На крупном плане взгляд движется вместе с целью');
+  check(floor<.035,'У центральной точки обе стопы стоят на газоне');
+  check(p.scanTarget==null && !p.steps.wind,'Перед свистком сняты цель поворота и замах');
+  const t=m.replay.elapsed;
+  const seed=p.faceMesh.material.map.userData.phase;
+  m.replay.elapsed=3.15+seed*1.93-.34-seed*3.7+.07;
+  updateEyes(m,cam);
+  check(view.z>.9,'Веки смыкаются в момент моргания');
+  m.replay.elapsed=t;
+  m.beginIntroKickoff();
+  for(let i=0;i<Math.ceil(C.intro.goTime/dt)+2;i++) m.update(dt);
+  check(!m.introCam && m.state!=='intro','Розыгрыш возвращает игровую камеру');
+  return {checks,phases,floor,blink,gazeRange:high-low};
+}
+
+// Бег после гола начинается поперёк направления атаки. Поворот со
+// скорости почти ноль раньше разворачивал камеру рывком на десятки метров.
+export function checkScorer(game=window.DBG) {
+  const {match:m,camera}=game, r=m.replay, scorer=r.players[9];
+  const cam=camera.clone(), head=cam.position.clone();
+  const dt=1/60, period=1/r.rate;
+  let peak=0, edge=0, nearest=Infinity;
+  if (m.state!=='intro' || !scorer.steps) throw Error('Нужна новая вкладка');
+  for(let i=0;i<24;i++) m.update(dt);
+  const sample=()=>{r.elapsed+=period; r.record(period,0);};
+  for(let i=0;i<r.rate*5;i++) sample();
+  r.markGoal(9);
+  for(let i=0;i<r.rate*5;i++) {
+    const t=i*period-1.44;
+    scorer.group.position.set(30,.36*Math.max(0,1-10*(t-.82)**2),-4+6*Math.max(0,t));
+    scorer.group.rotation.y=Math.max(0,Math.min(1,.5-3*t))*Math.PI/2;
+    scorer.setCheer(Math.max(0,Math.min(1,5*t)));
+    sample();
+  }
+  if(!r.start(0) || !r.skipSegment() || !r.skipSegment() || r.seg.target!=='scorer') {
+    throw Error('Нет финальной камеры');
+  }
+  const delay=(r.seg.from-r.goalFrame)*period;
+  if(delay<1.2 || delay>1.48) throw Error('В крупный план вошла пауза перед празднованием');
+  const prev=r.cam.pos.clone();
+  while(r.update(dt)) {
+    peak=Math.max(peak,r.cam.pos.distanceTo(prev)/dt);
+    prev.copy(r.cam.pos);
+    cam.position.copy(prev);
+    cam.lookAt(r.cam.look);
+    cam.updateMatrixWorld();
+    nearest=Math.min(nearest,prev.distanceTo(r.cam.look));
+    for(const aspect of [16/9,9/16]) {
+      cam.aspect=aspect;
+      cam.updateProjectionMatrix();
+      scorer.steps.head.getWorldPosition(head).project(cam);
+      edge=Math.max(edge,Math.abs(head.x),Math.abs(head.y));
+    }
+  }
+  const stats={peak,edge,nearest,delay};
+  if(peak>11 || edge>.65 || nearest<2 || nearest>3.6) {
+    throw Error('Герой вне кадра или скачок камеры '+JSON.stringify(stats));
+  }
+  return stats;
+}

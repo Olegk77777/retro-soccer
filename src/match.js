@@ -406,8 +406,8 @@ export class Match {
   }
 
   // ===== ТВ-заставка перед матчем (22.07.2026) =====
-  // Крупный план Tricolore на центральной точке → свисток → камера медленно
-  // отлетает и показывает пару нападающих → ПАС (любая кнопка действия)
+  // Мяч на центральной точке → взгляд нападающего → свисток → план
+  // розыгрыша. ПАС (любая кнопка действия) на любом плане
   // разыгрывает с центра, камера доезжает в игровое положение уже по живой
   // игре. Кадры и тайминги — CONFIG.intro; расстановка уже сделана kickoff().
   // Бегущая строка с составами: один быстрый проход в начале матча.
@@ -441,9 +441,10 @@ export class Match {
     this.introPhase = 'ball';
     this.introT = 0;
     this._introWhistled = false;
+    const A = CONFIG.intro.closeA;
     this.introCam = {
-      pos: new THREE.Vector3(),
-      look: new THREE.Vector3(),
+      pos: new THREE.Vector3(A.x * this.teams[this.kickoffTeam].side, A.y, A.z),
+      look: new THREE.Vector3(0, CONFIG.intro.closeLookY, 0),
       mix: 1,
       fading: false,
     };
@@ -488,6 +489,8 @@ export class Match {
 
     // Игроки стоят по местам и «дышат» (idle, вратарь — своей стойкой),
     // мяч мёртв на центральной точке
+    const forward=this.teams[this.kickoffTeam].players[9];
+    forward.scanTarget=this.introCam.scan || null;
     for (const p of this._all) p.aiUpdate(dt, { x: 0, z: 0 }, {});
     this.ball.mesh.position.set(0, CONFIG.ball.radius, 0);
     this.ball.vel.set(0, 0, 0);
@@ -505,36 +508,40 @@ export class Match {
       return;
     }
 
-    const cam = this.introCam;
-    const A = I.closeA;
-    const B = I.closeB;
-    if (this.introPhase === 'ball') {
-      // Крупный план: медленный облёт вокруг Tricolore-98
-      const k = smooth01(this.introT / I.ballTime);
-      cam.pos.set(
-        (A.x + (B.x - A.x) * k) * s,
-        A.y + (B.y - A.y) * k,
-        A.z + (B.z - A.z) * k,
-      );
+    // Новая камера отделяет монтажную склейку от плавной доводки.
+    // На первом шаге нового плана ставим и объектив, и точку фокуса.
+    if(this.introPhase==='ball' && this.introT>=I.ballTime) {
+      this.introPhase='portrait';
+      this.introT-=I.ballTime;
+      this.introCam={pos:new THREE.Vector3(),look:new THREE.Vector3(),mix:1,
+        scan:new THREE.Vector3(13*s,1.6,-4)};
+    } else if(this.introPhase==='portrait' && this.introT>=I.portraitTime) {
+      this.introPhase='pull';
+      this.introT-=I.portraitTime;
+      this.introCam={pos:new THREE.Vector3(),look:new THREE.Vector3(),mix:1};
+      this._introWhistled=playWhistle();
+      forward.scanTarget=null;
+    }
+    const cam=this.introCam;
+    if (this.introPhase==='ball') {
+      const k=smooth01(this.introT/I.ballTime);
+      const A=I.closeA, B=I.closeB;
+      cam.pos.set((A.x+(B.x-A.x)*k)*s, A.y+(B.y-A.y)*k, A.z+(B.z-A.z)*k);
       cam.look.set(0, I.closeLookY, 0);
-      if (this.introT >= I.ballTime) {
-        this.introPhase = 'pull';
-        this.introT = 0;
-        this._introWhistled = playWhistle(); // свисток — и камера пошла назад
-      }
-    } else if (this.introPhase === 'pull') {
-      // Отлёт: от мяча к общему плану с парой нападающих у центра
-      const k = smooth01(this.introT / I.pullTime);
-      cam.pos.set(
-        (B.x + (I.mid.x - B.x) * k) * s,
-        B.y + (I.mid.y - B.y) * k,
-        B.z + (I.mid.z - B.z) * k,
-      );
-      cam.look.set(
-        I.midLook.x * s * k,
-        I.closeLookY + (I.midLook.y - I.closeLookY) * k,
-        I.midLook.z * k,
-      );
+    } else if(this.introPhase==='portrait') {
+      const P=I.portrait, k=this.introT/I.portraitTime;
+      const head=forward._headBoneLook;
+      if(head) head.getWorldPosition(cam.look);
+      else cam.look.copy(forward.group.position).setY(CONFIG.player.height);
+      cam.scan.z=-4+6.5*smooth01((k-.28)/.5);
+      cam.pos.set(cam.look.x+s*(P.x+k*.08),cam.look.y+.021,cam.look.z+P.z-P.dolly*k);
+      cam.look.x+=s*.095;
+      cam.look.y-=P.below;
+      cam.look.z-=.04;
+    } else if (this.introPhase==='pull') {
+      const k=smooth01(this.introT/I.pullTime), A=I.pull, B=I.mid;
+      cam.pos.set((A.x+(B.x-A.x)*k)*s, A.y+(B.y-A.y)*k, A.z+(B.z-A.z)*k);
+      cam.look.set(I.midLook.x*s,I.midLook.y,I.midLook.z);
       if (this.introT >= I.pullTime) {
         this.introPhase = 'wait';
         this.introT = 0;
@@ -567,7 +574,9 @@ export class Match {
     this._restoreHint();
     if (this.hud.matchcard) this.hud.matchcard.classList.remove('show');
     this.controlledMarker.visible = true;
-    if (this.introCam) this.introCam.fading = true;
+    this.teams[this.kickoffTeam].players[9].scanTarget=null;
+    if(this.introPhase==='portrait' || this.introPhase==='ball') this.introCam=null;
+    else if (this.introCam) this.introCam.fading = true;
     // Свисток мог молчать до первого жеста (автоплей) — добираем его сейчас
     if (!this._introWhistled) this._introWhistled = playWhistle(0.55);
     const kt = this.teams[this.kickoffTeam];
@@ -678,6 +687,7 @@ export class Match {
 
   update(dt) {
     const M = CONFIG.match;
+    if (!this.replay.playing) this.replay.elapsed += dt;
     this.stateTimer += dt;
     this._penaltyFlight = Math.max(0,this._penaltyFlight-dt);
     if (this.switchCd > 0) this.switchCd -= dt;
@@ -2248,7 +2258,6 @@ export class Match {
     if (!this.replay || !this.replay.start(this._scorerIdx)) return false;
     this.state = 'replay';
     this.stateTimer = 0;
-    this.goals.reset();               // сетка перестаёт колыхаться от «того» мяча
     this.controlledMarker.visible = false; // курсор игрока — не эфирная графика
     if (this.replayTag) this.replayTag.classList.add('show');
     document.body.classList.add('replaying'); // полосы видеомагнитофона

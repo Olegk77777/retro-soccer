@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
+import { Divots } from './divots.js';
+import { lightingChoice } from './daylight.js';
 import { buildStadium } from './scene.js';
 import { Ball } from './ball.js';
 import { Broadcast } from './broadcast.js';
@@ -13,7 +15,9 @@ import { CRTPipeline } from './crt.js';
 import { Knob, screenRect, invalidateScreenRect } from './tvset.js';
 import { clothTime } from './cloth.js';
 import { updateRim } from './rimlight.js';
-import { updateCrowd } from './sfx.js';
+import { updateEyes } from './gaze.js';
+import { dressPlayers } from './sleeves.js';
+import { updateCrowd, trackFieldSounds } from './sfx.js';
 import { setCrowdVolume } from './crowd.js';
 import { Radar } from './radar.js';
 import { forceAudio, denyAudio } from './audioctx.js';
@@ -22,10 +26,12 @@ import {
 } from './difficulty.js';
 
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); // ступеньки = стиль PS1
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil:true }); // ступеньки = стиль PS1
 renderer.setPixelRatio(1); // рендерим в маленькую текстуру, ретина не нужна
 
-const scene = buildStadium();
+const viewOptions = new URLSearchParams(location.search);
+const requestedLight = viewOptions.get('light');
+const scene = buildStadium(lightingChoice(requestedLight,localStorage.getItem('f98.light')));
 
 // Уровень пиротехники читаем ЗДЕСЬ, а не вместе с остальными настройками
 // ниже: заставка матча зажигает файеры прямо в конструкторе Match, который
@@ -56,6 +62,7 @@ applyDifficulty(askedLevel() ||
 const goals = scene.userData.goals;
 const ball = new Ball(scene, goals);
 const broadcast = new Broadcast(scene);
+const divots = scene.userData.divots = new Divots(scene);
 const input = new Input();
 const crt = new CRTPipeline(renderer);
 
@@ -64,6 +71,7 @@ const crt = new CRTPipeline(renderer);
 let match = null;
 if (PACK.teams) {
   match = new Match(scene, ball, goals, input, PACK.teams);
+  trackFieldSounds(match.replay);
 } else {
   console.error('Пак без составов: матч не запущен.');
 }
@@ -95,6 +103,57 @@ if (channelLogo && PACK.textures.channelLogo) {
 const remember = (key, value) => {
   try { localStorage.setItem(key, String(value)); } catch (e) { /* приватный режим */ }
 };
+
+// Разовая ссылка может показать другой ракурс и экипировку. Личный
+// выбор меняется только при ручном переключении в самой игре.
+function loadOption(select,name) {
+  const valid=value=>[...select.options].some(o=>o.value===value);
+  const id=[viewOptions.get(name),localStorage.getItem('f98.'+name)].find(valid);
+  if(id!=null) select.value=id;
+}
+function saveOption(name,value) {
+  remember('f98.'+name,value);
+  if (!viewOptions.has(name)) return;
+  viewOptions.delete(name);
+  const url=new URL(location.href);
+  url.searchParams.delete(name);
+  history.replaceState(history.state,'',url);
+}
+
+// В заставке сразу видны все варианты света. В настройках матч на паузе,
+// поэтому смена времени не съедает разбег и не прерывает передачу.
+const stadium=scene.userData.light;
+const selector=document.getElementById('set-light');
+const shade=document.getElementById('set-shade');
+const buttons=document.getElementById('light-modes');
+function selectLight(id,save=false) {
+  stadium.select(id);
+  selector.value=stadium.mode;
+  for(const b of buttons.children) b.setAttribute('aria-pressed',b.value===stadium.mode);
+  shade.disabled=!stadium.sun;
+  if(save) saveOption('light',stadium.mode);
+  crt.cut();
+}
+for(const [id,mode] of Object.entries(CONFIG.atmosphere.lighting.modes)) {
+  selector.add(new Option(mode.label,id));
+  const b=document.createElement('button');
+  b.type='button';
+  b.value=id;
+  b.textContent=mode.label;
+  b.addEventListener('click',()=>selectLight(id,true));
+  buttons.appendChild(b);
+}
+document.getElementById('sg-teams').textContent=PACK.teams?.map(t=>t.name).join(' — ') || PACK.title;
+document.getElementById('sg-venue').textContent=PACK.venue;
+selector.addEventListener('change',()=>selectLight(selector.value,true));
+selectLight(stadium.mode);
+loadOption(shade,'shade');
+stadium.setShade(Number(shade.value));
+shade.addEventListener('change',()=>{
+  stadium.setShade(Number(shade.value));
+  saveOption('shade',shade.value);
+  crt.cut();
+});
 
 // --- Клавиша ЧЁТКОСТЬ: перебор ступеней внутреннего рендера ---
 // Строчность кинескопа и зерно к разрешению НЕ привязаны
@@ -131,6 +190,25 @@ keySharp.addEventListener('click', () => {
 const keyPitch = document.getElementById('key-pitch');
 const WEARS = [0, 25, 50, 75, 100];
 let wearIdx = 2;
+const wearSelect = document.getElementById('set-wear');
+for(const n of WEARS) wearSelect.add(new Option(n+'%',String(n)));
+wearSelect.addEventListener('change',()=>applyPitchWear(Number(wearSelect.value),true));
+const kitSelect = document.getElementById('set-kit');
+loadOption(kitSelect,'kit');
+dressPlayers(match?.allPlayers || [],kitSelect.value);
+kitSelect.addEventListener('change',()=>{
+  dressPlayers(match?.allPlayers || [],kitSelect.value);
+  saveOption('kit',kitSelect.value);
+  crt.cut();
+});
+const angleSelect = document.getElementById('set-angle');
+loadOption(angleSelect,'angle');
+broadcast.setAngle(angleSelect.value);
+angleSelect.addEventListener('change',()=>{
+  broadcast.setAngle(angleSelect.value);
+  saveOption('angle',angleSelect.value);
+  crt.cut();
+});
 
 function wearLabel(v) {
   if (v === 50) return 'середина';
@@ -144,6 +222,7 @@ function wearLabel(v) {
 function applyPitchWear(value, save = false) {
   const v = WEARS.reduce((a, b) => (Math.abs(b - value) < Math.abs(a - value) ? b : a), WEARS[2]);
   wearIdx = WEARS.indexOf(v);
+  wearSelect.value = String(v);
   keyPitch.querySelector('b').textContent = `${v}% ${wearLabel(v)}`;
   scene.userData.setPitchWear(v / 100);
   if (save) remember('f98.pitchWear', v);
@@ -328,12 +407,23 @@ if (savedScreen === '1' || (savedScreen === null && input.touch.enabled)) setFul
 const settingsPanel = document.getElementById('settings');
 document.getElementById('key-menu').addEventListener('click', (e) => {
   e.stopPropagation();
-  settingsPanel.classList.toggle('show');
+  if (settingsPanel.classList.contains('quick')) {
+    settingsPanel.classList.remove('quick','show');
+  } else settingsPanel.classList.toggle('show');
 });
 document.getElementById('settings-close').addEventListener('click', (e) => {
   e.stopPropagation();
-  settingsPanel.classList.remove('show');
+  settingsPanel.classList.remove('show','quick');
 });
+const closeSettings=document.getElementById('settings-close');
+document.getElementById('stadium-done').addEventListener('click',()=>closeSettings.click());
+window.addEventListener('keydown',e=>{
+  if (e.key==='Escape' && settingsPanel.classList.contains('show')) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    closeSettings.click();
+  }
+},true);
 
 // --- Складные разделы меню ---
 // Разметку собираем КОДОМ: каждый <h3> забирает под себя всё до следующего
@@ -458,6 +548,7 @@ function closeGate() {
   if (!gateOpen) return;
   gateOpen = false;
   soundGate.classList.add('hide');
+  crt.cut();
 }
 
 if (soundGate) {
@@ -502,11 +593,28 @@ if (soundGate) {
   // (src/input.js) сидят на window и зарегистрированы раньше нашего, поэтому
   // обычный слушатель их уже не остановит — нажатое во время вопроса копилось
   // бы в буфере намерений и разыграло мяч сразу после ответа.
+  let tabNavigation=false;
+  soundGate.addEventListener('pointerdown',()=>{ tabNavigation=false; });
   window.addEventListener('keydown', (e) => {
     if (!gateOpen) return;
     e.stopPropagation();
     e.preventDefault();
-    if (e.key === 'Enter' || e.key === ' ') document.getElementById('sg-yes').click();
+    if (e.key==='Tab') {
+      tabNavigation=true;
+      const controls=[...soundGate.querySelectorAll('button')];
+      const i=controls.indexOf(document.activeElement);
+      controls[(i<0 ? (e.shiftKey ? controls.length-1 : 0) :
+         (i+(e.shiftKey?-1:1)+controls.length)%controls.length)].focus();
+    } else if (e.key==='ArrowRight'||e.key==='ArrowLeft') {
+      const i=selector.selectedIndex+(e.key==='ArrowRight'?1:-1);
+      const next=buttons.children[(i+buttons.children.length)%buttons.children.length];
+      if(buttons.contains(document.activeElement)) next.focus();
+      next.click();
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      const focus=document.activeElement;
+      if (tabNavigation && soundGate.contains(focus) && focus.matches('button')) focus.click();
+      else document.getElementById('sg-yes').click();
+    }
     else if (e.key === 'Escape') document.getElementById('sg-no').click();
   }, true);
 }
@@ -698,6 +806,11 @@ function togglePause(device) {
   pauseCard.hidden=!paused;
   input.clear();
 }
+document.getElementById('pause-stadium').addEventListener('click',e=>{
+  e.stopPropagation();
+  settingsPanel.classList.add('quick','show');
+  settingsPanel.scrollTop=0;
+});
 document.getElementById('touch-pause').addEventListener('click', () => togglePause('touch'));
 document.getElementById('touch-edit').addEventListener('click', e => {
   e.stopPropagation();
@@ -735,6 +848,9 @@ const CUT_DOT = 0.906;
 const prevCamPos = new THREE.Vector3(0, CONFIG.camera.height, CONFIG.camera.distance);
 const prevCamDir = new THREE.Vector3(0, 0, -1);
 const camDir = new THREE.Vector3();
+let lastIntro=null;
+let lastFilm=null;
+let lastSegment=null;
 
 // Плавная кривая 0..1 для выхода из ТВ-заставки (копия smooth01 из match.js)
 function smooth01(t) {
@@ -761,7 +877,10 @@ function frame() {
     accumulator-=playStep;
     if (accumulator < playStep) motion?.capture();
     input.update(playStep);
-    if (match) match.update(playStep);
+    if (match) {
+      match.update(playStep);
+      divots.step(match);
+    }
     if (match?.state!=='replay' && match?.state!=='celebration') {
       const event=ball.update(playStep);
       goals.update(playStep,match?.allPlayers);
@@ -772,7 +891,7 @@ function frame() {
   if (scene.userData.flashes) scene.userData.flashes.update(dt);
   if (scene.userData.flares) scene.userData.flares.update(dt);
   scene.userData.light.update(dt,match);
-  if (scene.userData.midges) scene.userData.midges.update(dt);
+  if (!stadium.sun) scene.userData.midges.update(dt);
   // Флажки полощет ВЕТЕР, а ветер — это стадион, а не футбол: время реальное,
   // как у дыма и волны в футболках. Толчки от игроков приходят событиями.
   if (scene.userData.corners) {
@@ -790,6 +909,7 @@ function frame() {
     motion?.show(accumulator / playStep);
     drawFrame(dt, t, receiver);
   } finally {
+    broadcast.restoreVisibility();
     motion?.restore();
   }
   requestAnimationFrame(frame);
@@ -817,7 +937,11 @@ function drawFrame(dt, t, receiver) {
 
   // Низкочастотный фильтр позиции и скорости мяча: убирает дрожь от касаний
   // и отскоков, из-за которой камера дёргалась (фидбек Олега 22.07).
-  if (!camInit) {
+  const rc = match?.replay?.cam || match?.celebration?.cam;
+  // После повтора мяч уже в центре. Сбрасываем также накопленное
+  // упреждение, иначе камера пролетает полполя от места гола.
+  const backToGame = lastFilm && !rc;
+  if (!camInit || backToGame) {
     camBallPos.copy(ball.mesh.position);
     camBallVel.copy(ball.vel);
     camInit = true;
@@ -849,12 +973,15 @@ function drawFrame(dt, t, receiver) {
   // Приоритет камер: повтор → празднование → ТВ-заставка → живая ТВ-камера.
   // У повтора и празднования камеры свои и уже плавные, поэтому обычное
   // сглаживание тут только смазало бы кадр.
-  const rc = (match && match.replay && match.replay.cam)
-    || (match && match.celebration && match.celebration.cam);
   const ic = match && match.introCam;
   const cutscene=!!rc || !!ic;
-  broadcast.target(match,camera,camLook,camPos,camLookTarget,fx,fz,cutscene);
-  if (rc) {
+  broadcast.target(match,camera,camLook,camPos,camLookTarget,fx,fz,cutscene,ballSpeed,dt);
+  if (gateOpen && match?.state==='intro') {
+    // Дальний план со стороны верхнего сектора. Свет виден ещё до свистка.
+    if (broadcast.mode==='aerial') camera.position.set(-2+1.1*Math.sin(t*.09),C.tele.aerial,6.5);
+    else camera.position.set(22+2*Math.sin(t*.09),31,52);
+    camLook.set(-2,0,3);
+  } else if (rc) {
     const view = motion.camera(rc, CUT_DIST);
     camera.position.copy(view.pos);
     camLook.copy(view.look);
@@ -863,6 +990,9 @@ function drawFrame(dt, t, receiver) {
     const k = smooth01(view.mix);
     camera.position.lerpVectors(camPos, view.pos, k);
     camLook.lerpVectors(camLookTarget, view.look, k);
+  } else if (backToGame || (lastIntro && !lastIntro.fading)) {
+    camera.position.copy(camPos);
+    camLook.copy(camLookTarget);
   } else {
     // Быстрый эпизод (прострел, дальний перевод) — камера живее, штиль — плавнее
     const kCam = Math.min(1,
@@ -876,8 +1006,17 @@ function drawFrame(dt, t, receiver) {
   // а не на игрока: сам контровик считается в шейдере (src/rimlight.js).
   camera.updateMatrixWorld();
   broadcast.finish(match,camera,camLook,ball,cutscene || !!broadcast.last,receiver);
-  updateRim(camera);
-  scene.userData.shadows.update(scene.userData.light.weights,camera);
+  // Под высоким мячом остаётся одно пятно по лучу солнца. При контакте
+  // добавляется мягкое затемнение непосредственно под кожей мяча.
+  ball.updateShadow(stadium.sun);
+  if (match) {
+    const r=match.replay;
+    divots.time.value=r.playing ? r.playTime : r.elapsed;
+  }
+  scene.userData.grass.update(camera,crt.height,match);
+  updateRim(camera,stadium.sun);
+  scene.userData.shadows.update(stadium.weights,camera,stadium.sun,ball);
+  if(match) updateEyes(match,camera);
 
   // СКЛЕЙКА. У ТВ-прохода есть буфер истории (послесвечение люминофора и
   // чересстрочность), и на монтажном стыке — смене ракурса повтора, старте
@@ -892,12 +1031,17 @@ function drawFrame(dt, t, receiver) {
   camera.getWorldDirection(camDir);
   const jump = camera.position.distanceToSquared(prevCamPos) > CUT_DIST * CUT_DIST
     || camDir.dot(prevCamDir) < CUT_DOT;
-  if (jump) crt.cut();
+  const segment=match?.replay?.seg ?? null;
+  if (jump || lastIntro!==ic || lastFilm!==rc || lastSegment!==segment) crt.cut();
+  lastSegment=segment;
+  lastIntro=ic;
+  lastFilm=rc;
   prevCamPos.copy(camera.position);
   prevCamDir.copy(camDir);
 
+  broadcast.cull(camera,scene.userData.shadows.casters);
   if (NO_CRT) renderer.render(scene, camera);
-  else crt.render(scene, camera, t);
+  else crt.render(scene, camera, t, cutscene ? camera.position.distanceTo(camLook) : 0);
 }
 
 // Отладка: ?nocrt в адресе — рендер без CRT-прохода

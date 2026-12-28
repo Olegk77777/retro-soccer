@@ -35,7 +35,7 @@ async function loadPack() {
   const id = asked && registry.packs?.includes(asked) ? asked : registry.active;
 
   const base = `./data/packs/${id}/`;
-  const pack = await fetchJSON(`${base}pack.json`);
+  const pack = await fetchJSON(`${base}pack.json?v=air80f`);
   // Пути к составам — относительно папки пака (это его данные),
   // пути к текстурам — от корня сайта (они общие для всех паков).
   const teams = await Promise.all([

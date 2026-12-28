@@ -101,6 +101,9 @@ const FRAG = /* glsl */ `
   uniform float uCurvature;     // кривизна кинескопа
   uniform float uOverscan;      // насколько растр выходит за видимую часть стекла
   uniform float uIris;
+  uniform vec4 uGrade;
+  uniform sampler2D tDepth;
+  uniform vec4 uLens;   // ближайшая плоскость, дальняя, наводка, радиус в долях высоты
   uniform float uExposure;      // экспозиция ПЕРЕД тонмаппингом
   uniform float uGamma;         // гамма кинескопа (sRGB ≈ 2.2, ТВ 90-х чуть выше)
   uniform float uChroma;        // ширина размытия цветности, ТВ-пиксели
@@ -140,6 +143,31 @@ const FRAG = /* glsl */ `
   // Выбран сознательно: ACES обесцвечивает света и превращает тёплый свет
   // мачт в белое пятно, а этот сжимает только верхушку и оставляет лампам,
   // файерам и жёлтой форме их цвет.
+  // Относительная расфокусировка фона по реальному расстоянию до объекта.
+  // Положительна только за плоскостью резкости, лицо и мяч никогда не размываем.
+  float defocus(vec2 uv) {
+    float depth=texture2D(tDepth,uv).x;
+    return 1.-uLens.z*mix(1./uLens.x,1./uLens.y,depth);
+  }
+  vec3 telephoto(vec2 uv,vec3 signal){
+    float d=defocus(uv);
+    float spread=smoothstep(.115,.91,d);
+    if(spread<.025) return signal;
+    vec2 radius=vec2(1./uAspect,1.)*spread*uLens.w;
+    vec3 color=signal*.55;
+    float total=.55;
+    // Выборки на спирали. У кромки рукава игнорируем ближние пиксели.
+    vec2 dir=vec2(1.,0.);
+    for(int i=0;i<12;i++){
+      vec2 at=uv+dir*sqrt((float(i)+.5)/12.)*radius;
+      float w=smoothstep(.04,.25,defocus(at));
+      color+=texture2D(tDiffuse,at).rgb*w;
+      total+=w;
+      dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+    }
+    return mix(signal,color/total,smoothstep(.1,.5,d));
+  }
+
   vec3 tonemapNeutral(vec3 c) {
     const float START = 0.76;      // 0.8 - 0.04
     const float DESAT = 0.15;
@@ -279,6 +307,7 @@ const FRAG = /* glsl */ `
     // Halation: свет от ярких мест растекается в стекле экрана. Ореол чуть
     // теплее источника — так ведёт себя люминофор. Считается ДО тонмаппинга:
     // после него лампе уже нечем светиться, она сжата в единицу.
+    if(uLens.w>.0) col=telephoto(uv,col);
     col += texture2D(tBloom, uv).rgb * uBloom * vec3(1.06, 1.0, 0.92);
 
     // Экспозиция и сведение HDR в диапазон экрана.
@@ -293,22 +322,23 @@ const FRAG = /* glsl */ `
     // множители ПОВЕРХ пресета: пресет задаёт характер канала, ручка правит
     // его под свою комнату, ровно как на настоящем телевизоре.
     float luma = dot(col, LUMA);
-    col = mix(vec3(luma), col, uSaturation * uColorKnob) * uTint * uBrightness * uGain;
+    col = mix(vec3(luma), col, uSaturation * uColorKnob * uGrade.x) * uTint * uBrightness * uGain;
 
     // Контраст вокруг средних тонов: главный рычаг «сочности»
-    col = (col - 0.5) * uContrast * uContrastKnob + 0.5;
+    col = (col - 0.5) * uContrast * uContrastKnob * uGrade.y + 0.5;
 
     // Подъём ТЁМНЫХ УЧАСТКОВ. uLift поднимает весь кадр (свечение стекла),
     // а это — только тени: полутени игроков и дальние углы перестают быть
     // чёрными дырами, света при этом не трогаются вовсе.
     float dk = 1.0 - smoothstep(0.0, 0.44, dot(col, LUMA));
-    col += uToe * dk * vec3(0.84, 0.92, 1.12);   // и уводит их в стадионную синеву
+    col += uToe * mix(.47,1.,uGrade.w) * dk * vec3(0.84, 0.92, 1.12);   // и уводит их в стадионную синеву
 
     // Разделение тонов: света уходят в тёплый, тени — в синеву стадионной ночи
     float l2 = clamp(dot(col, LUMA), 0.0, 1.0);
     float hi = smoothstep(0.28, 0.92, l2);
-    vec3 warm = vec3(1.0 + uWarmth * 0.5, 1.0, 1.0 - uWarmth * 0.42);
-    vec3 cool = vec3(1.0 - uWarmth * 0.30, 1.0 - uWarmth * 0.08, 1.0 + uWarmth * 0.44);
+    float split = uWarmth * uGrade.z;
+    vec3 warm = vec3(1.0 + split * 0.5, 1.0, 1.0 - split * 0.42);
+    vec3 cool = vec3(1.0 - split * 0.30, 1.0 - split * 0.08, 1.0 + split * 0.44);
     col *= mix(cool, warm, hi);
 
     // Полосы развёртки — структура самого экрана, поэтому ПОСЛЕ грейдинга
@@ -319,7 +349,7 @@ const FRAG = /* glsl */ `
     col += (rand(uv * uGrainRes + vec2(uTime * 60.0)) - 0.5) * uNoise;
 
     // Виньетка по углам
-    float vig = 1.0 - uVignette * dot(cc, cc) * 0.7;
+    float vig = 1.0 - uVignette * uGrade.w * dot(cc, cc) * 0.7;
     col *= vig;
 
     // Подъём чёрного: стекло кинескопа всегда чуть светится и отражает комнату
@@ -369,6 +399,7 @@ export class CRTPipeline {
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
       depthBuffer: true,
+      stencilBuffer: true,
       type: canHDR ? THREE.HalfFloatType : THREE.UnsignedByteType,
     };
 
@@ -380,6 +411,12 @@ export class CRTPipeline {
       new THREE.WebGLRenderTarget(320, 240, sceneOpts),
       new THREE.WebGLRenderTarget(320, 240, { ...sceneOpts }),
     ];
+    // Одни и те же 24 бита глубины и 8 бит маски для объектива и теней.
+    for (const target of this.targets) {
+      const depth=new THREE.DepthTexture(320,240,THREE.UnsignedInt248Type);
+      depth.format=THREE.DepthStencilFormat;
+      target.depthTexture=depth;
+    }
     this.ping = 0;
     this.target = this.targets[0];   // текущий буфер сцены (для отладки и замеров)
 
@@ -440,6 +477,9 @@ export class CRTPipeline {
         uCurvature: { value: 0.1 },
         uOverscan: { value: R.overscan },
         uIris: { value: 1 },
+        uGrade: { value:new THREE.Vector4(1,1,1,1) },
+        tDepth: { value:this.targets[0].depthTexture },
+        uLens: { value:new THREE.Vector4() },
         uExposure: { value: R.exposure },
         uGamma: { value: R.gamma },
         uChroma: { value: 2.6 },
@@ -602,15 +642,21 @@ export class CRTPipeline {
     r.render(this.blurScene, this.quadCam);
   }
 
-  render(scene, camera, time) {
+  render(scene, camera, time, focus = 0) {
     const cur = this.targets[this.ping];
     const prev = this.targets[1 - this.ping];
     this.target = cur;
 
     const u = this.material.uniforms;
     u.uTime.value = time;
+    if(scene.userData.light?.profile) u.uGrade.value.fromArray(scene.userData.light.profile.grade);
     u.uIris.value = scene.userData.light?.exposure ?? 1;
     u.uField.value = this.ping;      // чётность поля меняется каждый кадр
+    const lens=CONFIG.render.lens;
+    const open=focus>0 && this.height>=lens.minimum
+      ? 1-THREE.MathUtils.smoothstep(focus,lens.start,lens.end) : 0;
+    u.tDepth.value=cur.depthTexture;
+    u.uLens.value.set(camera.near,camera.far,focus,lens.radius*open);
     u.tDiffuse.value = cur.texture;
     u.tPrev.value = prev.texture;
     u.uHistory.value = this._cut > 0 ? 0 : 1;

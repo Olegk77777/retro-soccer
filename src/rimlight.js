@@ -1,4 +1,6 @@
 import { surfaceLight } from './stadium-light.js';
+import { eyeShader } from './gaze.js';
+import { sleeveShader } from './sleeves.js';
 // Контровой свет от мачт: светящаяся кайма по плечам, макушке и краю бедра
 // у фигуры, между которой и камерой оказалась дальняя лампа.
 //
@@ -76,9 +78,13 @@ export function initRim() {
  * Раз в кадр, ПОСЛЕ camera.lookAt: переводим мачты в пространство вида.
  * Четыре вектора на всю сцену — не на игрока.
  */
-export function updateRim(camera) {
+export function updateRim(camera,sun=null) {
   if (!_masts.length) return;
   const inv = camera.matrixWorldInverse;
+  if(sun) {
+    rimRig.uRimMast.value[0].set(sun.x,sun.y,sun.z).transformDirection(inv);
+    return;
+  }
   for (let i = 0; i < 4; i++) rimRig.uRimMast.value[i].copy(_masts[i]).applyMatrix4(inv);
 }
 
@@ -103,6 +109,14 @@ const RIM_PARS = /* glsl */`
 // только НЕПРЯМОЙ (правило «затенение окружающим светом не умножает прямой»).
 const RIM_BODY = /* glsl */`
   if ( uRim.x * uRimScale > 0.0 ) {
+    vec2 response=uSkin;
+    #ifdef LONG_SLEEVES
+      if(covered) response=vec2(0.,1.);
+    #endif
+    float gloss=1.;
+    #ifdef FACE_DETAIL
+      gloss=clamp(.22+1.74*faceTexel.a,.26,1.)+max(0.,faceTexel.a-.45)*3.2;
+    #endif
     // Френель: чем сильнее грань отвернулась от камеры, тем ближе она к силуэту.
     // Здесь он только ВЕС, самостоятельного свечения не даёт.
     float rimEdge = pow( 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ), uRim.y );
@@ -112,17 +126,35 @@ const RIM_BODY = /* glsl */`
     for ( int i = 0; i < 4; i ++ ) {
       // Позиция фрагмента в пространстве вида = -vViewPosition, поэтому
       // вектор «фрагмент -> лампа» это сложение, без единого varying.
-      vec3  rimL = normalize( uRimMast[ i ] + vViewPosition );
+      if (uDay>.5 && i>0) break;
+      vec3 rimL = uDay>.5 ? uRimMast[0] : normalize(uRimMast[i]+vViewPosition);
       float rimN = max( dot( geometryNormal, rimL ), 0.0 );        // грань повёрнута К лампе
       float rimB = clamp( -dot( rimL, geometryViewDir ), 0.0, 1.0 ); // лампа ЗА объектом
       // Широкий блик от той же лампы на мокрой форме и коже.
       vec3 h = normalize(rimL + geometryViewDir);
-      spec += uRimW[i] * rimN * pow(max(0.,dot(geometryNormal,h)),22.+12.*uSkin.x);
+      spec += uRimW[i] * rimN * pow(max(0.,dot(geometryNormal,h)),22.+12.*response.x);
       bounce += uRimW[i]*max(0.,.49+dot(geometryNormal,rimL))*.33;
       rimSum += uRimW[ i ] * rimN * pow( rimB, uRim.z );
     }
-    reflectedLight.directDiffuse += (vec3(uReflection)+uSkin.x*vec3(1.,.73,.57)) *
-      bounce*diffuseColor.rgb + uReflection*uSkin.y*spec*mix(vec3(.32),diffuseColor.rgb,.42);
+    reflectedLight.directDiffuse += (vec3(uReflection)+response.x*vec3(1.,.73,.57)) *
+      bounce*diffuseColor.rgb + uReflection*response.y*spec*gloss*mix(vec3(.32),diffuseColor.rgb,.42);
+    // На коже остаётся широкое отражение неба, даже если солнце за спиной.
+    // Оно сильнее видно на смуглой коже и исчезает на полностью чёрном цвете.
+    if (response.x > .0 && uDay > .5) {
+      vec3 base = sqrt(max(diffuseColor.rgb, vec3(0.)));
+      vec3 n=inverseTransformDirection(geometryNormal,viewMatrix);
+      float sky = clamp(n.y*.7+.5, .0, 1.);
+      vec3 reflected=inverseTransformDirection(reflect(-geometryViewDir, geometryNormal),viewMatrix);
+      float skySpec=pow(max(0.,reflected.y+.04),3.);
+      // Открытый участок неба напротив солнца. При повороте головы
+      // отражение скользит по скулам и гаснет под надбровными дугами.
+      vec3 windowDir=normalize(vec3(-uRoof.x,.47,-uRoof.y));
+      float openSky=max(0.,dot(n,windowDir));
+      float shine=pow(max(0.,dot(reflected,windowDir)),8.);
+      reflectedLight.indirectDiffuse += (.041+.19*sky) * base * vec3(.97,.94,1.05)
+        + (.075*skySpec+.061*shine)*gloss*vec3(.85,.91,1.)
+        + .19*openSky*sky*base*vec3(1.24,.91,.86);
+    }
     rimSum = min( rimSum * rimEdge * uRim.x * uRimScale, uRimMax );
     // Кайма НЕ белая: цвет лампы плюс доля собственного цвета ткани. Чистый
     // белый на тёмной форме читается неоном, а двадцать две белые обводки
@@ -150,6 +182,8 @@ export function injectRim(shader, scale, skin=false) {
 // на каждый материал дала бы разный текст, а значит и разные программы.
 function patchRimOnly(shader) {
   injectRim(shader, this.userData.rimScale ?? 1, this.name === 'head' || this.name === 'skin');
+  if (this.userData.gaze) eyeShader(shader,this);
+  if (this.userData.sleeve) sleeveShader(shader,this);
 }
 
 /**

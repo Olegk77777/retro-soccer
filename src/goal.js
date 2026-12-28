@@ -1,3 +1,4 @@
+import { paintLight } from './stadium-light.js';
 // Полная система ворот: точный каркас, непрерывные столкновения и пружинная сетка.
 // Физического движка нет намеренно: геометрия ворот простая, поэтому ручная
 // математика точнее, дешевле для iPad и полностью управляется через config.js.
@@ -88,6 +89,7 @@ function getNetMaterial() {
     side: THREE.DoubleSide,
     depthWrite: false,
   });
+  netMaterial.onBeforeCompile=paintLight;
   return netMaterial;
 }
 
@@ -288,39 +290,45 @@ class NetPanel {
         if (e > energy) energy = e;
       }
     }
-    this.dirty = true;
-    this.syncGeometry();
-
     // Успокоилось — полотно засыпает ровно в позе покоя. Порог берём заметно
     // ниже пикселя на игровом плане (1 мм), чтобы засыпание не было видно.
     if (energy < 0.001) {
       this.offset.fill(0);
       this.velocity.fill(0);
-      this.syncGeometry();
       this.asleep = true;
     }
+    this.dirty = true;
+    this.syncGeometry();
   }
 
   reset() {
     this.offset.fill(0);
     this.velocity.fill(0);
+    this.asleep = true;
     this.dirty = true;
     this.syncGeometry();
-    this.asleep = true;
   }
 
   syncGeometry() {
     if (!this.dirty) return;
+    this.showNet(this.asleep ? null : this.offset);
+    this.dirty = false;
+  }
+
+  // В повторе меняются только координаты для рисования. У пружин остаются
+  // собственные скорости и смещения, даже при перемотке через момент удара.
+  showNet(a, b = a, t = 0) {
+    if (!a && !b && this.deformed === false) return;
+    this.deformed = !!(a || b);
     const n = this.normal;
     for (let i = 0; i < this.count; i++) {
       const j = i * 3;
-      const d = this.offset[i];
+      const d = a === b ? (a ? a[i] : 0) : (a ? a[i] * (1 - t) : 0) + (b ? b[i] * t : 0);
       this.positions[j] = this.rest[j] + n.x * d;
       this.positions[j + 1] = this.rest[j + 1] + n.y * d;
       this.positions[j + 2] = this.rest[j + 2] + n.z * d;
     }
     this.mesh.geometry.attributes.position.needsUpdate = true;
-    this.dirty = false;
   }
 }
 

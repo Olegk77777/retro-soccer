@@ -174,6 +174,7 @@ export class Footwork {
     this.defence = 0;
     this.brake = 0;
     this.kick = null;
+    this.atCenter=false;
     this.wind = 0;
     this.windSide = -1;
     this.prepared = 0;
@@ -412,10 +413,12 @@ export class Footwork {
       }
       if (load > 0 && this.wind < 0.15) this.windSide = p.kickFoot(match.ball) === 'L' ? 1 : -1;
     }
+    // До свистка обе бутсы стоят на газоне. Удержание замаха здесь
+    // оставляло носок одной ноги в воздухе на все время ожидания.
+    this.atCenter=match?.state==='intro' && !p.isKeeper && speed<.12 &&
+      match.teams[match.kickoffTeam]?.players[9]===p;
     if (
-      match &&
-      (match.state === 'kickoff' || match.state === 'intro') &&
-      speed < 0.12 &&
+      match?.state === 'kickoff' && speed < 0.12 &&
       match.ball.mesh.position.distanceToSquared(p.group.position) < 1.21 &&
       match.teams[match.kickoffTeam]?.players[9] === p
     ) {
@@ -488,6 +491,7 @@ export class Footwork {
     // разгружаем внутреннюю ногу и вытягиваем руки для равновесия.
     const spin = p.feint?.kind === 'roul' ? Math.sin((Math.PI * p.feint.t) / p.feint.dur) ** 2 : 0;
     const moving = this.move;
+    const standing = this.atCenter && !kick ? 1-moving : 0;
     const t = this.phase;
     const breath = Math.sin(this.t * 3.25 + this.offset);
     const stance = Math.cos(TAU * t),
@@ -500,12 +504,12 @@ export class Footwork {
       C.bend * guard -
       0.032 * this.brake +
       bob * (0.014 + 0.018 * run) +
-      0.0035 * breath;
+      0.0035 * breath + .012*standing;
     const sway =
       (0.021 - 0.014 * run) * stance * moving +
       0.012 * Math.sin(this.offset + this.t * 1.81) * (1 - moving);
     root.set(
-      sway,
+      sway+standing*.023*Math.sin(this.t*1.64+this.offset),
       hipY - this.ready * 0.062 + this.height * 0.033,
       -0.022 - 0.027 * guard - 0.026 * this.ready
     );
@@ -644,7 +648,8 @@ export class Footwork {
       0.67 / Math.max(0.1, Math.abs(strideZ)),
       0.39 / Math.max(0.1, Math.abs(strideX))
     );
-    const wing = 0.103 + 0.067 * (1 - moving) + 0.092 * guard + 0.079 * cross + 0.068 * this.ready;
+    const wing = 0.103 + 0.067 * (1 - moving) + 0.092 * guard + 0.079 * cross + 0.068 * this.ready
+      - .024*standing;
     for (const leg of this.limbs) {
       const side = leg.side;
       const ph = ((t + (side === 1 ? 0.5 : 1)) % 1) - 0.5;
@@ -654,12 +659,12 @@ export class Footwork {
       const lift =
         (0.105 + 0.23 * rush * (1 - cross) * (1 - back) + 0.026 * cross + 0.058 * back) *
         (1 + 0.47 * Math.cos(Math.PI * u));
-      const reach = 0.04 * (1 - moving) * side;
+      const reach = 0.04 * (1 - moving) * side+standing*(.063+side*.035);
       const dx = stride * strideX,
         dz = stride * strideZ;
       // При приёме опорная нога остаётся в шаге, вторая уступает мячу.
       let pitch = (0.2 + 0.89 * rush) * air * moving * (1.2 - u) * (1 - 0.82 * back) * (1 - 0.8 * cross);
-      let turn = side * (0.055 + 0.11 * guard);
+      let turn = side * (0.055 + 0.11 * guard + .085*standing);
       ankle.set(side * wing + dx, 0.085 + air * lift * moving, dz + reach);
       // В верхней точке прыжка колени согнуты, обычный бег в воздухе затихает.
       if (this.goalLift) {
@@ -724,7 +729,8 @@ export class Footwork {
         leg.shoulder.quaternion.copy(leg.restShoulder);
         const stroke =
           side * swing * moving * (0.33 + 0.63 * rush) * (1 - 0.56 * cross) * (1 - power * 0.72) +
-          side * (shift * (0.47 - 0.84 * follow) - this.windSide * wind * 0.48);
+          side * (shift * (0.47 - 0.84 * follow) - this.windSide * wind * 0.48)
+          + standing*(.036*Math.sin(2.56*this.t+side)-side*.043);
         const counter = guard + spin * 1.35 + wind * 0.65 + power * (side === kick?.side ? 0.55 : 2.45);
         armPose(
           leg,

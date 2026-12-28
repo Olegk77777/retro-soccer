@@ -19,7 +19,9 @@
 
 let ctx = null;
 let unlocked = false;
-let denied = false;        // игрок выбрал «БЕЗ ЗВУКА» в стартовом вопросе
+// Просмотр освещения стрелками ещё не означает согласие включить звук.
+let denied = !!document.getElementById('sound-gate');
+let output = null;
 const waiting = [];
 
 export function audioCtx() {
@@ -41,8 +43,27 @@ export function audioCtx() {
 // Контекст, готовый звучать прямо сейчас. null — значит жеста ещё не было
 // и посылать в него что-либо бессмысленно.
 export function audioLive() {
+  if (denied) return null;
   const c = audioCtx();
   return c && c.state === 'running' ? c : null;
+}
+
+// Свисток, удар и трибуны на голе складываются уже после своих регуляторов.
+// Мягко сжимаем только пики общей суммы. Подводим сигнал с запасом 9.5 дБ,
+// иначе сам вход WaveShaper обрезал бы всё выше единицы ещё до кривой.
+export function tvOutput(c) {
+  if (output) return output;
+  output=c.createGain();
+  output.gain.value=1/3;
+  const guard=c.createWaveShaper(), curve=new Float32Array(4097);
+  for(let i=0;i<curve.length;i++) {
+    const x=6*i/(curve.length-1)-3, mag=Math.abs(x);
+    curve[i]=mag<.62 ? x : Math.sign(x)*(.62+.30*Math.tanh((mag-.62)/.30));
+  }
+  guard.curve=curve;
+  output.connect(guard);
+  guard.connect(c.destination);
+  return output;
 }
 
 // Звук уже разрешён и хотя бы раз реально играл.

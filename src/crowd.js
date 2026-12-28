@@ -21,7 +21,7 @@
 // восемь клипов ЧЕРЕЗ ДИНАМИК ТЕЛЕВИЗОРА 98-го — вполне.
 
 import { CONFIG } from './config.js';
-import { audioCtx, audioLive, onAudioUnlock } from './audioctx.js';
+import { audioCtx, audioLive, onAudioUnlock, tvOutput } from './audioctx.js';
 
 const DIR = 'audio/crowd/';
 
@@ -191,7 +191,7 @@ function ensureMix() {
   comp.connect(hp);
   hp.connect(lp);
   lp.connect(master);
-  master.connect(ctx.destination);
+  master.connect(tvOutput(ctx));
 
   const layer = (v) => { const g = ctx.createGain(); g.gain.value = v; g.connect(bus); return g; };
   mix = {

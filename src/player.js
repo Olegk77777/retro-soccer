@@ -15,7 +15,7 @@ import { PoseBlend, blendTime } from './pose.js';
 import { faceTexture } from './face.js';
 import { HairRig } from './hair.js';
 import { attachGloves } from './gloves.js';
-import { kitTextureWithNumber, copyShortsPanel } from './kitnum.js';
+import { kitTextureWithNumber, copyShortsPanel, paintBoot } from './kitnum.js';
 import { bakeClothMask, makeClothMaterial, updateCloth } from './cloth.js';
 import { addRim } from './rimlight.js';
 import { predictLanding, pursuitBall, loftPower, passPower, meetGround } from './ai/steering.js';
@@ -29,7 +29,7 @@ import { crowdJeer, ballKick } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=air80f')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -97,6 +97,7 @@ function getKitTexture(gltf, texturePath, colorHex, look) {
     }
   }
   ctx.putImageData(id, 0, 0);
+  paintBoot(ctx, look?.number);
   copyShortsPanel(ctx);
   const tex = setupKitTexture(new THREE.CanvasTexture(c));
   kitTexCache.set(key, tex);
@@ -194,6 +195,7 @@ export class Player {
   constructor(scene, opts = {}) {
     const P = CONFIG.player;
     this.kitColor = opts.kitColor || null;
+    this.sleeve = { value: 0 };
     this.kitTexture = opts.kitTexture || null;
     // Внешность из JSON состава: рост, телосложение, тон кожи, причёска.
     // Так Роберто Карлос ниже и коренастее Блана без единой новой модели.
@@ -330,6 +332,7 @@ export class Player {
         // ГОЛОВЕ И КОЖЕ ОБЯЗАН ДОСТАТЬСЯ ОДИН ИТОГ: они стыкуются ровно на
         // челюсти, и разные ветки дают тёмное кольцо под подбородком.
         mat = new THREE.MeshLambertMaterial({ map: faceTex, emissiveMap: faceTex });
+        mat.userData.gaze=new THREE.Vector3();
         mat.emissive.setScalar(EM.skin);
       } else if (src.name === 'kit' && kitTex) {
         mat = new THREE.MeshLambertMaterial({ map: kitTex, emissiveMap: kitTex });
@@ -350,7 +353,13 @@ export class Player {
           mat.emissive.set(L.skin).multiplyScalar(EM.skin);
         }
       }
+      // В GLB записаны только локальные тени в складках и на стыках.
+      mat.vertexColors = o.geometry.hasAttribute('color');
       mat.name = src.name; // имена kit/skin/head нужны для перекраски из JSON
+      if(src.name==='skin') {
+        mat.userData.sleeve=this.sleeve;
+        mat.userData.kit=kitTex;
+      }
       if (src.name === 'kit') {
         // Ветер в футболке. Маска свободной ткани лежит во ВТОРОМ слое UV,
         // запечённом в Blender (tools/build-player-mesh.py). Геометрия у всех
@@ -422,6 +431,10 @@ export class Player {
     this.poseBlend = new PoseBlend(this.model);
     this.setupLoco(gltf);
     this.steps = new Footwork(this);
+    // Заставка ждёт жеста при нулевом игровом времени. Выбираем первый
+    // кадр сразу, иначе до свистка весь состав стоит в позе привязки.
+    this.poseBlend.mix(this.mixer,0);
+    this.hair?.update(0);
   }
 
   // Шаговые клипы живут иначе, чем всё остальное: они НЕ переключаются, а
@@ -878,7 +891,7 @@ export class Player {
     if (LK.enabled) {
       let yaw = 0;
       let pitch = 0;
-      const ball = active ? _lookTarget : null;
+      const ball = active ? (this.scanTarget || _lookTarget) : null;
       if (ball) {
         const dx = ball.x - this.group.position.x;
         const dz = ball.z - this.group.position.z;
@@ -1301,6 +1314,7 @@ export class Player {
   }
 
   reset(x = -3, z = 0, rot = Math.PI / 2) {
+    this.scanTarget=null;
     this.setCheer(0);
     this.group.position.set(x, 0, z);
     // Причёску тоже «телепортируем»: пружина считает разницу положений за

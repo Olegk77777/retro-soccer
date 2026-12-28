@@ -180,6 +180,42 @@ export function hairline(style, variant, angle) {
     + .00145*Math.sin(17*angle+variant) + .0008*Math.cos(23*angle-variant);
 }
 
+// Одна карта направления прядей на все цвета и стрижки. Макушка в центре
+// круга, у лба и на затылке наружное кольцо, без шва над переносицей.
+let strands;
+function strandTexture() {
+  if (strands) return strands;
+  const c=document.createElement('canvas');
+  c.width=c.height=512;
+  const g=c.getContext('2d');
+  g.fillStyle='#787878';
+  g.fillRect(0,0,512,512);
+  g.translate(256,256);
+  let state=985;
+  const rnd=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
+  for(let j=0;j<420;j++) {
+    const a=j*.618034*Math.PI*2, bend=(rnd()-.5)*26+7*Math.sin(5*a);
+    const root=100+rnd()*176, length=57+104*rnd();
+    g.save();
+    g.rotate(a);
+    for(let i=0;i<9;i++) {
+      const dx=7*(rnd()-.5), end=root+rnd()*35, start=Math.max(4,end-length-rnd()*25);
+      const shine=rnd()>.55;
+      g.strokeStyle=shine ? 'white' : 'black';
+      g.lineWidth=i ? .5+1.1*rnd() : 5;
+      g.globalAlpha=i ? .12+.48*rnd() : .11;
+      g.beginPath();
+      g.moveTo(end,dx);
+      g.quadraticCurveTo(.5*(start+end),dx+bend,start,dx*.6+bend*.34);
+      g.stroke();
+    }
+    g.restore();
+  }
+  strands=new THREE.CanvasTexture(c);
+  strands.anisotropy=2;
+  return strands;
+}
+
 function capGeometry(style,variant) {
   const n=HAIR.segments;
   const st=STYLES[style];
@@ -189,7 +225,7 @@ function capGeometry(style,variant) {
   const grain = curly ? .0055 : tight ? .00055 : .0018;
   const volume=style==='short' ? [.82, .58, 1.42, 1.08][variant] : 1;
   const base=tight ? 1.786 : 1.766;
-  const verts=[],tones=[],idx=[];
+  const verts=[],tones=[],idx=[],uv=[];
   // Сначала обтягиваем висок по сечениям головы, затем поднимаем макушку.
   // У каждой пряди меняются нормаль, высота и направление блика.
   const rows=[0,.12,.32,.58,.83,1,1.778,1.791,1.804,1.815];
@@ -217,7 +253,10 @@ function capGeometry(style,variant) {
       const y=z-HEAD_BONE_Z+top*(crown+grain*(coils+wave))*.98;
       const depth=(p[2]+g)*cs - p[3] - (swept ? .018 : .004)*top;
       verts.push(x,y,depth);
-      const tint=.72 + .40*high + .46*wave + .12*coils;
+      const tilt=a+variant*1.32+(swept ? .44 : .13)*top + .03*wave;
+      const r=.49*(1-row/rows.length);
+      uv.push(.5+r*Math.sin(tilt), .5+r*Math.cos(tilt));
+      const tint=.74 + .41*high + .38*wave + .14*coils;
       tones.push(tint*1.08,tint,tint*.92);
     }
     if (!row) continue;
@@ -230,10 +269,12 @@ function capGeometry(style,variant) {
   const top=verts.length/3;
   verts.push(swept ? .013 : .004,1.821+st.lift*volume-HEAD_BONE_Z,swept ? -.025 : -.011);
   tones.push(1.02,1,1);
+  uv.push(.5,.5);
   for(let j=0;j<n;j++) idx.push(top-n+j,top,top-n+(j+1)%n);
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   geo.setIndex(orientOutward(verts,idx));
   geo.computeVertexNormals();
   return geo;
@@ -266,6 +307,9 @@ function tailGeometry(t) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(v.length).fill(1),3));
+  const uv=[];
+  for(let i=0;i<v.length;i+=3) uv.push(.5+v[i]*3.5, .65-v[i+1]/L*.34);
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   geo.setIndex(orientOutward(v, idx));
   geo.computeVertexNormals();
   return geo;
@@ -274,9 +318,10 @@ function tailGeometry(t) {
 function material(colorHex) {
   const key = colorHex || '#241812';
   if (matCache.has(key)) return matCache.get(key);
-  const col = new THREE.Color(key);
+  const col = new THREE.Color(key).multiplyScalar(2.32);
+  const map=strandTexture();
   const m = new THREE.MeshLambertMaterial({
-    color: col, vertexColors:true,
+    color: col, map, emissiveMap:map, vertexColors:true,
     // Тот же уровень, что у кожи: без него причёска на вечернем поле
     // проваливается в чёрный силуэт. Число одно на обоих — CONFIG.player.emissive.
     emissive: col.clone().multiplyScalar(CONFIG.player.emissive.skin),

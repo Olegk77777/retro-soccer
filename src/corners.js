@@ -152,11 +152,11 @@ export class CornerFlags {
         new THREE.MeshLambertMaterial({ color: C.poleColor, emissive: 0x4a4a4a }),
         CONFIG.atmosphere.rim.gearScale,
       ),
-      flagMat: new THREE.MeshLambertMaterial({
+      flagMat: addRim(new THREE.MeshLambertMaterial({
         map: flagTexture(),
         emissive: 0x333333,
         side: THREE.DoubleSide,
-      }),
+      }),CONFIG.atmosphere.rim.gearScale),
     };
     this.flags = [];
     for (const sx of [-1, 1]) {

@@ -97,6 +97,7 @@ export const FIRE_FRAG = /* glsl */ `
   varying float vAlpha;
   varying float vFog;
   uniform float uFogKill;
+  uniform float uFireGain;
   void main() {
     vec2 d = vUv - 0.5;
     float r2 = dot(d, d) * 4.0;
@@ -104,7 +105,7 @@ export const FIRE_FRAG = /* glsl */ `
     float k = 1.0 - r2;
     // Цвет на альфу НЕ умножаем: аддитивный бленд three.js — это
     // src.rgb * src.a + dst, множитель уже внутри.
-    float a = vAlpha * k * k * (1.0 - vFog * uFogKill);
+    float a = vAlpha * k * k * uFireGain * (1.0 - vFog * uFogKill);
     if (a <= 0.004) discard;
     gl_FragColor = vec4(vColor, a);
   }
@@ -134,7 +135,7 @@ export class QuadPool {
   // kind: 'smoke' (карта + обычный бленд) | 'fire' (аддитив) | 'flat' (заливка)
   constructor(scene, max, { kind, map, renderOrder, ground }) {
     this.max = max;
-    const HZ = CONFIG.atmosphere.haze;
+    const HZ = scene.fog;
 
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(max * 4 * 3);
@@ -170,6 +171,7 @@ export class QuadPool {
       uFogFar: { value: HZ.far },
     };
     if (kind === 'fire') {
+      uniforms.uFireGain = { value: 1 };
       uniforms.uFogKill = { value: CONFIG.atmosphere.flares.fogKill };
     } else {
       uniforms.uFogColor = { value: new THREE.Color(HZ.color) };
@@ -194,6 +196,8 @@ export class QuadPool {
       side: (ground || kind === 'flat') ? THREE.DoubleSide : THREE.FrontSide,
     });
 
+    // Пелена, дым и бумага используют ту же дымку, что и остальной стадион.
+    (scene.userData.airUniforms ??= []).push(uniforms);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false; // центры живут в буфере, рамка отсечения врёт
     this.mesh.renderOrder = renderOrder;
