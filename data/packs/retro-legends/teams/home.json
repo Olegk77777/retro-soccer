@@ -21,6 +21,23 @@
       "build": 1,
       "skin": "#b98a63",
       "face": "p01",
+      "head": {
+        "wide": 0.49,
+        "long": -0.86,
+        "jaw": 0.42,
+        "profile": 0.04,
+        "cheek": 0.33,
+        "wing": 0,
+        "orbit": -0.39,
+        "lips": -0.62,
+        "chin": 0.22,
+        "mouth": -0.13,
+        "asymmetry": -0.28,
+        "lids": [
+          0.215,
+          0.221
+        ]
+      },
       "iris": "#614128",
       "hair": "thin",
       "hairColor": "#2a1c14"
@@ -32,6 +49,23 @@
       "build": 1.12,
       "skin": "#6a4a33",
       "face": "p02",
+      "head": {
+        "wide": 0.22,
+        "long": -0.48,
+        "jaw": -0.11,
+        "profile": 0.17,
+        "cheek": 0.65,
+        "wing": 0.44,
+        "orbit": -0.36,
+        "lips": 0.36,
+        "chin": 0.56,
+        "mouth": 0.36,
+        "asymmetry": 0.31,
+        "lids": [
+          0.149,
+          0.162
+        ]
+      },
       "iris": "#422d20",
       "hair": "short",
       "hairColor": "#160f0c",
@@ -49,6 +83,23 @@
       "build": 1.04,
       "skin": "#5e4130",
       "face": "p03",
+      "head": {
+        "wide": 0.72,
+        "long": -0.99,
+        "jaw": 0.87,
+        "profile": -0.55,
+        "cheek": -0.22,
+        "wing": 0.76,
+        "orbit": -0.41,
+        "lips": 0.56,
+        "chin": -0.34,
+        "mouth": 0.72,
+        "asymmetry": -0.19,
+        "lids": [
+          0.216,
+          0.22
+        ]
+      },
       "iris": "#3d2619",
       "hair": "afro",
       "hairColor": "#160f0c",
@@ -63,6 +114,23 @@
       "build": 1.06,
       "skin": "#57402f",
       "face": "p04",
+      "head": {
+        "wide": -0.23,
+        "long": -0.14,
+        "jaw": 0.53,
+        "profile": 0.41,
+        "cheek": 0.49,
+        "wing": 0.55,
+        "orbit": 0.47,
+        "lips": 0.44,
+        "chin": 0.34,
+        "mouth": -0.13,
+        "asymmetry": 0.62,
+        "lids": [
+          0.152,
+          0.159
+        ]
+      },
       "iris": "#493221",
       "hair": "afro",
       "hairColor": "#160f0c",
@@ -76,6 +144,23 @@
       "build": 1,
       "skin": "#6b4b34",
       "face": "p05",
+      "head": {
+        "wide": 0.12,
+        "long": -0.73,
+        "jaw": -0.06,
+        "profile": -0.31,
+        "cheek": -0.31,
+        "wing": 0.24,
+        "orbit": -0.02,
+        "lips": 0.91,
+        "chin": 0.32,
+        "mouth": 0.13,
+        "asymmetry": -0.65,
+        "lids": [
+          0.128,
+          0.078
+        ]
+      },
       "iris": "#553426",
       "hair": "short",
       "hairColor": "#160f0c",
@@ -91,6 +176,23 @@
       "build": 0.94,
       "skin": "#8a6242",
       "face": "p06",
+      "head": {
+        "wide": -0.41,
+        "long": -0.07,
+        "jaw": -0.65,
+        "profile": 0.56,
+        "cheek": 0.76,
+        "wing": -0.51,
+        "orbit": 0.37,
+        "lips": 0.46,
+        "chin": -0.05,
+        "mouth": -0.37,
+        "asymmetry": 0.19,
+        "lids": [
+          0.11,
+          0.106
+        ]
+      },
       "iris": "#4a3122",
       "hair": "thin",
       "hairColor": "#1d1410",
@@ -108,6 +210,23 @@
       "build": 1,
       "skin": "#c49b7c",
       "face": "p07",
+      "head": {
+        "wide": 0.42,
+        "long": -0.55,
+        "jaw": 0.48,
+        "profile": 0.76,
+        "cheek": -0.54,
+        "wing": -0.18,
+        "orbit": 0.13,
+        "lips": -0.56,
+        "chin": 0.63,
+        "mouth": -0.36,
+        "asymmetry": -0.44,
+        "lids": [
+          0.123,
+          0.125
+        ]
+      },
       "iris": "#576054",
       "hair": "short",
       "hairColor": "#3a2a1c",
@@ -124,6 +243,23 @@
       "build": 1.02,
       "skin": "#a4784f",
       "face": "p08",
+      "head": {
+        "wide": 0.82,
+        "long": -0.99,
+        "jaw": 0.64,
+        "profile": 0.29,
+        "cheek": -0.19,
+        "wing": -0.04,
+        "orbit": 0.53,
+        "lips": 0.42,
+        "chin": 0.61,
+        "mouth": 0.15,
+        "asymmetry": -0.35,
+        "lids": [
+          0.149,
+          0.119
+        ]
+      },
       "iris": "#61512b",
       "hair": "short",
       "hairColor": "#241812",
@@ -139,6 +275,23 @@
       "build": 0.98,
       "skin": "#c09070",
       "face": "p09",
+      "head": {
+        "wide": 0.6,
+        "long": -0.87,
+        "jaw": -0.32,
+        "profile": -0.11,
+        "cheek": 0.36,
+        "wing": -0.77,
+        "orbit": 0.35,
+        "lips": 0.44,
+        "chin": 0.44,
+        "mouth": 0.17,
+        "asymmetry": -0.66,
+        "lids": [
+          0.025,
+          0
+        ]
+      },
       "iris": "#593923",
       "hair": "short",
       "hairColor": "#2e2118",
@@ -155,6 +308,23 @@
       "build": 1.08,
       "skin": "#7d5837",
       "face": "p10",
+      "head": {
+        "wide": 0.02,
+        "long": -0.53,
+        "jaw": 0.13,
+        "profile": 0.04,
+        "cheek": 0.07,
+        "wing": 0.32,
+        "orbit": 0.37,
+        "lips": 0.48,
+        "chin": -0.11,
+        "mouth": 0.06,
+        "asymmetry": -0.31,
+        "lids": [
+          0.096,
+          0.088
+        ]
+      },
       "iris": "#452b1e",
       "hair": "none",
       "beard": "none",
@@ -173,6 +343,23 @@
       "build": 0.95,
       "skin": "#9a6f4a",
       "face": "p11",
+      "head": {
+        "wide": 0.14,
+        "long": -0.19,
+        "jaw": -0.18,
+        "profile": 0.87,
+        "cheek": 0.54,
+        "wing": 0.13,
+        "orbit": -0.16,
+        "lips": -0.32,
+        "chin": 0.65,
+        "mouth": -0.37,
+        "asymmetry": 0.53,
+        "lids": [
+          0.037,
+          0
+        ]
+      },
       "iris": "#694728",
       "hair": "short",
       "hairColor": "#1d1410",

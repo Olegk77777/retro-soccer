@@ -76,7 +76,6 @@ async function rebuild() {
   }
   const p=players.get(id);
   await p.modelReady;
-  await p.portraitReady;
   if (!p.model || !p.kitMesh || !p.faceMesh) throw Error('Модель футболиста не загружена');
   if (request!==token) return;
   if (player) player.group.visible=false;
@@ -102,9 +101,16 @@ async function rebuild() {
   $('name').textContent=look.name;
   $('height').textContent=look.height+' см';
   $('side').textContent=roster.name;
-  const mapped=!!p.restFace.userData.surface.print.value;
-  $('surface').disabled=!mapped;
-  $('surface-note').textContent=mapped ? '' : 'Базовая кожа';
+  // Показ модели не зависит от сети после загрузки GLB. Не меняем
+  // подпись нового игрока при запоздалом ответе от прежнего.
+  const skin=p.restFace.userData.surface;
+  $('surface').disabled=!skin.print.value;
+  $('surface-note').textContent=skin.print.value ? '' : 'Загружаем кожу…';
+  skin.pigment.then(mapped=>{
+    if(request!==token) return;
+    $('surface').disabled=!mapped;
+    $('surface-note').textContent=mapped ? '' : 'Базовая кожа';
+  });
   $('busy').textContent='';
   dress();
   resetPose();

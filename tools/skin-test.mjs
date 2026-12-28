@@ -62,13 +62,43 @@ test('Шаг до удара, контакт и проводка отражаю�
   const shout=read(.91,.84,.9);
   assert.ok(shout[11]>.58 && shout[10]<.1 && neutral[11]<.05);
 });
-test('Карта радужек общая и все игроки получили цвет глаз',()=>{
-  const iris=readFileSync(new URL('../textures/faces/irises.jpg',import.meta.url));
-  assert.equal(iris.readUInt16BE(0),0xffd8);
-  for(const side of ['home','away']) {
-    for(const p of json('data/packs/retro-legends/teams/'+side+'.json').squad)
-      assert.match(p.iris,/^#[0-9a-f]{6}$/);
+test('В альбоме, матче и на стенде одна версия модели, паков и модулей лица',()=>{
+  const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  const version=read('src/player.js').match(/models\/player\.glb\?v=([\w-]+)/)[1];
+  assert.ok(read('src/pack.js').includes("'?v="+version+"'"));
+  for (const page of ['index.html','tools/model-preview.html']) {
+    const {imports}=JSON.parse(read(page).match(/<script type="importmap">([^<]+)<\/script>/)[1]);
+    const modules=['gaze','headshape','expression','face','hair','pack','player','sleeves','replay'];
+    if(page==='index.html') modules.push('stickers');
+    for(const key of modules) {
+      const name='./src/'+key+'.js';
+      assert.equal(imports[name],name+'?v='+version,page+' '+key);
+    }
   }
+  for(const name of ['irises','pores','strands']){
+    const file=readFileSync(new URL('../textures/faces/'+name+'.jpg',import.meta.url));
+    assert.equal(file.readUInt16BE(0),0xffd8);
+    assert.equal(file.readUInt16BE(file.length-2),0xffd9);
+  }
+});
+
+test('Индивидуальная посадка глаз и очертания лица сохраняются при смене пака',()=>{
+  const poses=new Set();
+  for(const side of ['home','away']) {
+    const original=json('data/packs/wc98-real/teams/'+side+'.json').squad;
+    for(const p of json('data/packs/retro-legends/teams/'+side+'.json').squad){
+      assert.match(p.iris,/^#[0-9a-f]{6}$/);
+      const {head}=p;
+      assert.ok(head && head.lids.length===2,p.face);
+      assert.deepEqual(head,original.find(o=>o.face===p.face).head);
+      for(const key of ['jaw','orbit','cheek','profile','wing','lips','chin','mouth'])
+        assert.ok(Math.abs(head[key])<=1,p.face+' '+key);
+      for(const lid of head.lids) assert.ok(lid>=0 && lid<=.26);
+      assert.ok(Math.abs(head.lids[1]-head.lids[0])<.09);
+      poses.add([head.orbit,...head.lids].join('/'));
+    }
+  }
+  assert.equal(poses.size,22);
 });
 
 test('Взгляд привязан к позе и записанному времени. Монтаж и другая частота кадров не меняют лицо',()=>{

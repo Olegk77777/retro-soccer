@@ -15,9 +15,8 @@
 // Уши используют ту же цилиндрическую проекцию, центры по u = 0.25 / 0.75.
 //
 // Внешность в data/packs/*/teams/*.json → squad: skin, hair, hairColor, beard, face, iris.
-// Мелкие отличия (расстановка глаз, толщина бровей, ширина рта) выводятся из
-// ХЕША ФАМИЛИИ: 22 лица в кадре не должны быть одним лицом, но и заводить на
-// каждую бровь поле в JSON незачем.
+// Форма подогнана под портрет. head.lids хранит долю прикрытия каждого
+// века в покое. Для старых составов остаются отличия по хешу фамилии.
 import * as THREE from 'three';
 import { hairline, haircut } from './hair.js';
 
@@ -172,7 +171,8 @@ function faceSurface(look,base) {
     console.warn('Нет карты лица '+id+', используем базовую кожу');
     return false;
   }) : false;
-  skin.ready=Promise.all([ready,irisTexture(),microRelief()]).then(([ok])=>ok);
+  skin.pigment=Promise.resolve(ready);
+  skin.ready=Promise.all([skin.pigment,irisTexture(),microRelief()]).then(([ok])=>ok);
   skinMaps.set(key,skin);
   return skin;
 }
@@ -183,7 +183,7 @@ function faceSurface(look,base) {
  */
 export function faceTexture(look = {}, shout = false) {
   const key = [look.name || '', look.skin || '', look.hair || '', look.hairColor || '',
-    look.beard || '', look.number || 0, look.face||'', look.iris||'', shout].join('|');
+    look.beard || '', look.number || 0, look.face||'', look.iris||'', look.head?.lids, shout].join('|');
   if (cache.has(key)) return cache.get(key);
 
   const CW = look.face ? 512 : FACE.w;
@@ -597,8 +597,10 @@ export function faceTexture(look = {}, shout = false) {
   tex.userData.phase=roll(seed,274);
   // Величины задаются один раз, форма глаза сохраняется и при смене
   // текстуры рта. Ширина радужки, нависание верхнего века, асимметрия.
-  tex.userData.eyes=new THREE.Vector4(.421+.039*roll(seed,226),
-    .006+.117*roll(seed,224),.039*(roll(seed,487)*2-1),roll(seed,384));
+  const lids=look.head?.lids;
+  const rest=lids ? (lids[0]+lids[1])*.5 : .006+.117*roll(seed,224);
+  const tilt=lids ? (lids[1]-lids[0])*.5 : .039*(roll(seed,487)*2-1);
+  tex.userData.eyes=new THREE.Vector4(.421+.039*roll(seed,226),rest,tilt,roll(seed,384));
   tex.userData.complexion=new THREE.Color().setRGB(skin[0]/255,skin[1]/255,skin[2]/255,THREE.SRGBColorSpace);
   // flipY = false, как и у атласа формы. Экспортёр glTF переворачивает V
   // (в glTF ось V смотрит вниз), поэтому макушка, лежащая в Blender на v = 1,

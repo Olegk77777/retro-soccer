@@ -43,9 +43,6 @@ function pose(model, player, side) {
 function studioEyes(shader) { eyeShader(shader, this); }
 
 async function portrait(renderer, player, side) {
-  await player.modelReady;
-  if (!player.model) return null;
-  await Promise.all([player.kitMesh?.material.map.userData.printed,player.portraitReady]);
   const model = clone(player.model);
   const camera = pose(model, player, side);
   const studio = new THREE.Scene();
@@ -112,18 +109,44 @@ async function portrait(renderer, player, side) {
   return new ImageData(new Uint8ClampedArray(pixels.buffer), WIDTH, HEIGHT);
 }
 
-// Одна карточка встречается на обложке, в сетке и в крупном плане.
-// Храним единственный отпечаток, рисуем его на всех трёх холстах.
-export async function printPortrait(canvas, renderer, player, side) {
-  if (!prints.has(player)) prints.set(player, portrait(renderer, player, side).catch(e => {
-    console.warn('Карточка осталась с номером', e);
+// У сборных один срок ожидания сразу на весь альбом. Если файл
+// запоздал, печатаем с базовой кожей и обновляем после доставки.
+// При нормальной загрузке всегда ровно один снимок на человека.
+let grace;
+async function session(renderer,player,side) {
+  await player.modelReady;
+  if(!player.model) return null;
+  await player.kitMesh?.material.map.userData.printed;
+  grace ??= new Promise(resolve=>setTimeout(()=>resolve(null),650));
+  const ready=await Promise.race([player.portraitReady,grace]);
+  const take=()=>portrait(renderer,player,side).catch(e=>{
+    console.warn('Карточка осталась с номером',e);
     return null;
-  }));
-  const print = await prints.get(player);
-  if (print && canvas.isConnected) {
-    canvas.width = WIDTH;
-    canvas.height = HEIGHT;
-    canvas.getContext('2d').putImageData(print, 0, 0);
+  });
+  const shots={first:take()};
+  if(ready===null) {
+    shots.final=Promise.all([shots.first,player.portraitReady]).then(take).then(print=>{
+      shots.first=shots.final;
+      return print;
+    });
+  }
+  return shots;
+}
+
+// На обложке, в сетке и в крупном плане один отпечаток. При смене
+// команды в момент загрузки старые холсты уже сняты со страницы.
+export async function printPortrait(canvas, renderer, player, side) {
+  if(!prints.has(player)) prints.set(player,session(renderer,player,side));
+  const shots=await prints.get(player);
+  if(!shots) return;
+  const {first,final}=shots;
+  function paint(print) {
+    if(!print || !canvas.isConnected) return;
+    canvas.width=WIDTH;
+    canvas.height=HEIGHT;
+    canvas.getContext('2d').putImageData(print,0,0);
     canvas.classList.add('printed');
   }
+  paint(await first);
+  if(final && first!==final) final.then(paint);
 }
