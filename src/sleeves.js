@@ -76,15 +76,40 @@ export function sleeveShader(shader,mat) {
   shader.uniforms.uSleeve=mat.userData.sleeve;
   shader.uniforms.uKnitLight={value:CONFIG.player.emissive.kit};
   shader.uniforms.uFit={value:mat.userData.fit};
+  shader.uniforms.uGrip={value:mat.userData.grip};
   const common='uniform float uSleeve; varying vec3 vArm;\n';
-  shader.vertexShader=common+tailoring+shader.vertexShader.replace('#include <begin_vertex>',/* glsl */`
+  shader.vertexShader=common+tailoring+'uniform vec2 uGrip;\n'+shader.vertexShader
+    .replace('#include <beginnormal_vertex>',/* glsl */`
+    #include <beginnormal_vertex>
+    vec3 palm=position;
+    vec3 surface=normal;
+    if (uv.x>1.8) {
+      // В плоскости ладони гнём дугу, а не укорачиваем фаланги.
+      // Радиус меняется обратно пропорционально углу. Толщина пальца
+      // остаётся прежней. Поворачиваем и нормаль, и припуск перчатки.
+      float side=sign(position.x);
+      float grip=side>0. ? uGrip.x : uGrip.y;
+      float phi=uv.x-2.;
+      float angle=phi*grip;
+      float c=cos(angle), s=side*sin(angle);
+      mat2 turn=mat2(c,-s,s,c);
+      vec2 arc=vec2(side*sin(phi),cos(phi));
+      vec2 joint=vec2(side*.836,1.4325);
+      float radius=uv.y/(1.+grip);
+      vec2 axis=vec2(0.,1.);
+      palm.xy=joint+turn*(position.xy-joint-uv.y*(arc-axis)+radius*arc)-radius*axis;
+      surface.xy=turn*normal.xy;
+      objectNormal=surface;
+    }`)
+    .replace('#include <begin_vertex>',/* glsl */`
     #include <begin_vertex>
+    transformed=palm;
     transformed.x+=fitBody(position);
     float xArm=abs(position.x);
     vArm=vec3(0.);
     if (uSleeve>1.5 && xArm>.704 && position.y>1.2) {
       vArm=vec3(xArm,position.y-1.433,position.z);
-      transformed+=normal*.0026*smoothstep(.766,.79,xArm);
+      transformed+=surface*.0026*smoothstep(.766,.79,xArm);
     }`);
   shader.fragmentShader=common+'#define LONG_SLEEVES\nuniform float uKnitLight;\n'+
     shader.fragmentShader.replace('#include <color_fragment>',/* glsl */`

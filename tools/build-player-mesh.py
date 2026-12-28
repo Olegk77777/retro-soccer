@@ -264,18 +264,18 @@ ARM_N = 24
 # (x, полуширина поперёк ладони, полутолщина, сдвиг центра по Y)
 PALM = [
     (0.793, 0.037, 0.021, -0.004),
-    (0.815, 0.043, 0.019, -0.006),
-    (0.838, 0.044, 0.017, -0.007),   # КОСТЯШКИ: 8.8 × 3.4 см
+    (0.812, 0.041, 0.018, -0.006),
+    (0.825, 0.042, 0.015, -0.007),
 ]
 # Смещение, радиус у основания, длина и полный угол поворота.
 FINGERS = [(-.031, .0103, .069, 1.00), (-.010, .0106, .074, 1.22),
            (.011, .0101, .070, 1.40), (.030, .0088, .058, 1.53)]
 HAND_N = ARM_N
 HAND_Z = 1.4325
-THUMB = [(.784, -.023, 1.432, .017), (.799, -.043, 1.428, .016),
-         (.817, -.054, 1.420, .013), (.836, -.056, 1.409, .011),
-         (.848, -.052, 1.403, .009), (.852, -.050, 1.402, .005)]
-THUMB_N = 10
+THUMB = [(.798,-.053,1.424,.0128,1.27),(.812,-.061,1.418,.0118,.58),
+         (.825,-.063,1.411,.0107,.18),(.836,-.062,1.405,.0102,-.16),
+         (.846,-.058,1.400,.0091,-.40),(.852,-.054,1.397,.006,-.57),
+         (.855,-.052,1.396,.003,-.57)]
 
 # (z, полуширина X, полуглубина Y, сдвиг центра по Y — «+» это НАЗАД)
 # Шея не труба: снизу она РАСХОДИТСЯ в трапецию, и именно этот развал держит
@@ -1012,39 +1012,92 @@ def build_arm(b, sign):
 
 
 def build_hand(b, sign, wrist):
-    """Пальцы начинаются внутри ладони и изгибаются вокруг собственной оси."""
+    """От запястья к общей линии костяшек, с проймой под большой палец."""
     uv = (.5, .5)
-
-    def join(rings):
-        for left, right in zip(rings, rings[1:]):
-            a, bb = (left, right) if sign > 0 else (right, left)
-            b.bridge(a, bb, 'skin', lambda r, k: uv, lambda r, k: (0., 0.))
-        b.cap(rings[-1], 'skin', uv, (0., 0.))
+    def bridge(a, bb, left=uv, right=uv):
+        b.bridge(a, bb, 'skin', lambda r, k: right if r else left, lambda r, k: (0., 0.))
 
     rings = [wrist]
     for x, ry, rz, dy in PALM:
-        rings.append(b.ring(ring_yz(sign * x, ry, rz, HAND_N, y0=dy, z0=HAND_Z)))
-    join(rings)
-    for offset, rad, length, turn in FINGERS:
-        finger = []
-        for t, size in ((-.11,1.), (.06,1.04), (.40,.94), (.48,.97),
-                        (.73,.84), (.90,.79), (1.,.37)):
-            phi = turn * t
-            r = rad * size
-            cx = .836 + length / turn * math.sin(phi)
-            cy = -.007 + offset * (1. + .13 * t)
-            cz = HAND_Z - length / turn * (1. - math.cos(phi))
+        # Ладонь уплощается, сухожилия слегка выступают на тыльной стороне.
+        pts = []
+        for k in range(HAND_N):
+            a = TAU*k/HAND_N
+            t = _ease(.775, .828, x)
+            c, s = math.cos(a), math.sin(a)
+            y = dy-ry*c*(1.+.38*t*s*s)
+            z = HAND_Z+rz*s*(1.+.66*t*c*c)
+            z += .0016*t*max(0.,s)*math.cos((y+.017)*302.)
+            z -= .0025*t*_bell((y+.030)/.014)
+            pts.append((sign*x,y,z))
+        if len(rings)==1:
+            # Убираем три внутренние точки отверстия для большого пальца.
+            row = [None,*b.ring(pts[1:22]),None,None]
+        else:
+            row = b.ring(pts)
+        for k in range(HAND_N):
+            if len(rings) in (1,2) and (k>=21 or k==0):
+                continue
+            j = (k+1)%HAND_N
+            b.face([rings[-1][k],rings[-1][j],row[j],row[k]],'skin',[uv]*4,[(0.,0.)]*4)
+        rings.append(row)
+    # Отвод большого пальца. В основании сечение смотрит в сторону,
+    # к кончику разворачивается вдоль остальных пальцев.
+    tip = [wrist[23],wrist[0],wrist[1],rings[1][1],rings[2][1],rings[2][0],
+           rings[2][23],rings[2][22],rings[2][21],rings[1][21],wrist[21],wrist[22]]
+    for x,y,z,r,angle in THUMB:
+        pts=[]
+        for k in range(len(tip)):
+            a = TAU*k/len(tip)
+            radial = r*math.cos(a)
+            pts.append((sign*(x-radial*math.sin(angle)),y-radial*math.cos(angle),z+r*math.sin(a)))
+        next_tip = b.ring(pts)
+        bridge(tip,next_tip)
+        tip = next_tip
+    b.cap(tip,'skin',uv,(0.,0.))
+
+    # В четырёх основаниях общие перемычки. Верхние и нижние кромки
+    # замыкают последнее кольцо ладони, без внутренних крышек и наложений.
+    front = [-.0486,-.044,-.0372,-.0276,-.021,-.0136,-.0065,
+             .0004,.0072,.0146,.0234,.0298,.0325]
+    knuckles=[]
+    for k in range(HAND_N):
+        i = min(k,HAND_N-k)
+        y = front[i]
+        arch = .0019*math.cos((i-1.48)*TAU/3.)
+        edge = (0.,.81,.97,1.)[min(i,12-i,3)]
+        height = (1. if k<=12 else -1.)*edge*(.0117+arch)
+        x = .834+.0025*_bell((i-4.)/4.)-.006*_ease(8.,12.,i)
+        knuckles.append((sign*x,y,HAND_Z+height-.001))
+    end = b.ring(knuckles)
+    bridge(rings[-1],end)
+    g,h,j = b.ring([(sign*x,y,HAND_Z-.0015) for x,y in (
+                       (.841,-.0276),(.840,-.0065),(.836,.0146))])
+    bases = [[end[0],*end[1:4],g,*end[21:24]],
+             [g,*end[3:7],h,*end[18:22]],
+             [h,*end[6:10],j,*end[15:19]],
+             [j,*end[9:13],*end[13:16]]]
+    for root, (offset, rad, length, turn) in zip(bases,FINGERS):
+        # UV кожи свободен. Кодируем угол и радиус дуги. При экспорте
+        # в glTF ось V перевернётся. Перемычки остаются неподвижными.
+        old = uv
+        for t, size in ((.14,1.),(.31,.88),(.42,.94),(.50,.92),(.63,.80),
+                        (.73,.82),(.85,.75),(.93,.68),(.98,.50),(1.,.27)):
+            phi = turn*t
+            r = rad*size
+            cx = .836+length/turn*math.sin(phi)
+            cy = -.007+offset*(1.+.112*t)
+            cz = HAND_Z-length/turn*(1.-math.cos(phi))
             pts = []
-            for k in range(8):
-                a = TAU * k / 8
-                dz = r * math.sin(a)
-                pts.append((sign * (cx + dz * math.sin(phi)),
-                            cy - r * math.cos(a), cz + dz * math.cos(phi)))
-            finger.append(b.ring(pts))
-        join(finger)
-    join([b.ring(ring_yz(sign*x, r, r, THUMB_N, y0=y, z0=z))
-          for x, y, z, r in THUMB])
-    return rings
+            for k in range(len(root)):
+                a = TAU*k/len(root)
+                dz = r*math.sin(a)
+                pts.append((sign*(cx+dz*math.sin(phi)),cy-r*math.cos(a),cz+dz*math.cos(phi)))
+            tip = b.ring(pts)
+            bend = (2.+phi,1.-length/turn)
+            bridge(root,tip,old,bend)
+            old, root = bend, tip
+        b.cap(root,'skin',old,(0.,0.))
 
 
 def build_neck(b):
@@ -1893,6 +1946,20 @@ def main():
             for a,z in zip(ring,ring[1:]+ring[:1]):
                 edges[tuple(sorted((a,z)))] += 1
         assert all(n==2 for n in edges.values()) and len(used)-len(edges)+nf==2, cut+' не замкнут'
+    # На кисти не допускаем отдельных трубок, открытых оснований
+    # между пальцами и внутренних крышек при переходе в ладонь.
+    for side in (1,-1):
+        edges = Counter()
+        faces = 0
+        for ids, *_ in b.faces:
+            if sections[ids[0]]!=('arm',side):
+                continue
+            faces += 1
+            for u,v in zip(ids, ids[1:]+ids[:1]):
+                edges[tuple(sorted((u,v)))] += 1
+        used = {v for edge in edges for v in edge}
+        assert len(used)==sections.count(('arm',side)), 'Свободная точка кисти'
+        assert all(n==2 for n in edges.values()) and len(used)-len(edges)+faces==2, 'Открытый шов кисти'
     # Обе штанины должны составлять с поясом одну замкнутую поверхность.
     edges = Counter()
     for idx, _, _, _ in b.faces:
@@ -1954,7 +2021,8 @@ def main():
             # превращало блик в замкнутую светлую полосу.
             p = edge.verts[0].co
             face = edge.link_faces[0].material_index == 2
-            edge.smooth = (edge.calc_face_angle() < (2.48 if face else SMOOTH_ANGLE) and
+            hand = edge.link_faces[0].material_index==1 and abs(p.x)>.775
+            edge.smooth = (edge.calc_face_angle() < (2.48 if face or hand else SMOOTH_ANGLE) and
                            edge.link_faces[0].material_index == edge.link_faces[1].material_index)
     bm.normal_update()
     me = bpy.data.meshes.new('PlayerBase')

@@ -364,6 +364,7 @@ export class Player {
       mat.name = src.name; // имена kit/skin/head нужны для перекраски из JSON
       if(src.name==='skin') {
         mat.userData.sleeve=this.sleeve;
+        mat.userData.grip=new THREE.Vector2();
         this.skinMesh=o;
         o.geometry=skinGeometry(o.geometry,this.sleeve.value);
       }

@@ -7,6 +7,14 @@ const origin=new THREE.Vector3(), aim=new THREE.Vector3();
 const rotation=new THREE.Quaternion();
 const {smoothstep,clamp}=THREE.MathUtils;
 
+// Степень сжатия кисти восстанавливается из той же позы локтя
+// и нагрузки, что уже хранятся в повторе. Вратарь в жёстких крагах.
+function fingerCurl(limb,effort,cheer) {
+  const bend=1-Math.abs(limb.fore.quaternion.dot(limb.restFore));
+  const tension=.45*effort+.38*smoothstep(bend,.038,.36);
+  return tension*(1-cheer)-.24*cheer;
+}
+
 export function updateEyes(match,camera) {
   const replay=match.replay;
   const time=replay.playing ? replay.playTime : replay.elapsed;
@@ -22,6 +30,14 @@ export function updateEyes(match,camera) {
       if (range<13) hair.cap.geometry=hair.cuts.near;
       if (range>15) hair.cap.geometry=hair.cuts.far;
     }
+    const grip=player.skinMesh?.material.userData.grip;
+    const effort=replay.playing ? player.replayEffort||0 : player.steps?.effort||0;
+    const cheer=player.cheer||0;
+    if(grip && !player.isKeeper && player.steps) {
+      const hands=player.steps.limbs;
+      const amount=1-smoothstep(range,8,15);
+      grip.set(amount*fingerCurl(hands[0],effort,cheer),amount*fingerCurl(hands[1],effort,cheer));
+    }
     if(range>15) {
       gaze.set(0,0,0);
       expression.set(0,0,player.cheer||0);
@@ -30,7 +46,6 @@ export function updateEyes(match,camera) {
     head.getWorldPosition(origin);
     head.getWorldQuaternion(rotation);
     aim.subVectors(player.scanTarget||match.ball.mesh.position,origin).normalize().applyQuaternion(rotation.invert());
-    const cheer=player.cheer||0;
     const track=smoothstep(aim.z,.04,.57)*(1-cheer);
     const seed=mat.map.userData.phase;
     const period=3.15+seed*1.93;
@@ -43,7 +58,6 @@ export function updateEyes(match,camera) {
     const drift=Math.sin(time*2.8+seed*17.)*.011;
     const refocus=.54+.46*Math.sin(time*1.36+seed*22.);
     const dart=(seed>.45 ? 1 : -1)*check*(.17-.11*track)*refocus+drift;
-    const effort=replay.playing ? player.replayEffort||0 : player.steps?.effort||0;
     const breath=.5+.5*Math.sin(3.25*time+seed*6.28);
     gaze.set(clamp(track*aim.x*.97+dart,-.365,.365),
       clamp(-track*aim.y*.78+check*.04-.045*cheer+drift*.45,-.235,.27),blink);
@@ -143,9 +157,11 @@ export function eyeShader(shader,mat) {
         float jaw=1.-smoothstep(.35,.94,x);
         float idx=x*(3.23+x*x*1.22);
         float edge=pow(max(0.,cos(idx*6.28318)),9.);
-        float row=y-.13*x-.27*x*x-.064*edge;
-        float teeth=smoothstep(.40-show*.24,.49-show*.24,row)*show;
-        float seam=1.-.37*close*edge;
+        // Верхние резцы идут парами, к уголкам рта зубы
+        // уходят в полутень. Смещение учитывает наклон самой губы.
+        float row=y-.18+.25*smoothstep(.07,.54,x)-.20*x*x-.052*edge;
+        float teeth=smoothstep(.40-show*.22,.51-show*.22,row)*show;
+        float seam=1.-.29*close*edge;
         float dark=(1.-.71*smoothstep(.51,.97,y))*(.46+.54*jaw);
         vec3 dentine=mix(vec3(.49,.37,.245),vec3(.64,.573,.492),1.-smoothstep(.17,.63,row));
         vec3 cavity=mix(vec3(.012,.0016,.002),vec3(.18,.033,.032),

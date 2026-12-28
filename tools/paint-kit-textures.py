@@ -362,6 +362,16 @@ class Kit:
         base = np.asarray(self.im).astype(np.float32)
         k = (np.asarray(sh).astype(np.float32) / 128.0)[:, :, None]
         out = base * k * self.fine[:, :, None]
+        # У рукава крайние строки сходятся спереди. Убираем перепад
+        # от размытой тени соседних деталей, в том числе на белом реглане.
+        rs, cs = self.slice(*Z_SLEEVE)
+        sleeve = out[rs, cs]
+        n = int(S*SS*1.76)
+        a, b = sleeve[:n], sleeve[-n:][::-1]
+        w = np.clip((np.linspace(0, 1, n, dtype=np.float32)-.36)/.64, 0, 1)
+        diff = (b-a)*(.5*(1.-w*w*(3.-2.*w)))[:, None, None]
+        a += diff
+        b -= diff
         out = np.clip(out, 0, 255).astype(np.uint8)
         return Image.fromarray(out).resize((ATLAS, ATLAS), Image.LANCZOS)
 

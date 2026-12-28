@@ -352,12 +352,24 @@ export function faceTexture(look = {}, shout = false) {
     for (let k=0; k<CW; k++) {
       const angle=(k/CW-.5)*Math.PI*2;
       const edge=Y((hairline(style,variant,angle)-1.574)/.241);
-      g.fillStyle=css(hairCol,.94);
-      g.fillRect(k,0,1,edge);
-      g.fillStyle=css(hairCol,.38);
-      g.fillRect(k,edge,1,2+roll(seed,3200+k)*3);
-      g.fillStyle=css(hairCol,.16);
-      g.fillRect(k,edge+3,1,3+roll(seed,4000+k)*4);
+      // Волоски у контура растут по касательной. На виске их
+      // плотность к щеке редеет, нижнего сплошного канта нет.
+      const temple=smooth(.74,1.18,Math.abs(angle));
+      const fringe=roll(seed,3200+k);
+      const fade=1+temple*.72;
+      g.fillStyle=css(hairCol,.90);
+      g.fillRect(k,0,1,edge-1.2);
+      g.fillStyle=css(hairCol,.34);
+      g.fillRect(k,edge-1.35,1,fade*(2+fringe*2.5));
+      g.fillStyle=css(hairCol,.105);
+      g.fillRect(k,edge+1.1,1,fade*(3+roll(seed,4000+k)*4));
+      g.strokeStyle=css(hairCol,.22+.39*roll(seed,5200+k));
+      g.lineWidth=.47+.48*roll(seed,6100+k);
+      g.beginPath();
+      g.moveTo(k-.45,edge-3);
+      const sweep=2.6*temple*Math.sign(angle)+1.72*(fringe-.38);
+      g.quadraticCurveTo(k+sweep,edge+.62,k+sweep*.56,edge+(1+fringe*3.67)*fade);
+      g.stroke();
     }
   }
 

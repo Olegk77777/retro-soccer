@@ -70,6 +70,32 @@ export function checkPortrait({match, camera} = window.DBG) {
       return last;
     };
     ok(end(short)<.44 && end(winter)>.74, 'Кант короткого рукава выше локтя, длинного у запястья');
+    // Карта кривизны в UV каждой кисти. При сгибе сохраняется
+    // длина дуги пальца. Проверяем маркировку и движущую позу раздельно.
+    const digits=[new Set(),new Set()], uv=bare.attributes.uv;
+    for(let i=0;i<uv.count;i++) if(uv.getX(i)>1.8) {
+      const point=bare.attributes.position;
+      const axis=uv.getY(i), x=Math.abs(point.getX(i))-.836, y=point.getY(i)-1.4325+axis;
+      if(Math.abs(Math.atan2(x,y)-(uv.getX(i)-2))>1e-4) throw Error('Центр сгиба пальца');
+      digits[point.getX(i)>0 ? 0:1].add(axis);
+    }
+    ok(digits.every(d=>d.size===4),'У каждой кисти четыре радиуса сгиба');
+    const exertion=p.steps.effort;
+    try {
+      const grip=p.skinMesh.material.userData.grip;
+      p.steps.effort=0;
+      updateEyes(match,cam);
+      const rest=grip.clone();
+      p.steps.effort=1;
+      updateEyes(match,cam);
+      ok(grip.x>rest.x+.37 && grip.y>rest.y+.37,'На ускорении пальцы подбираются');
+      p.setCheer(1);
+      updateEyes(match,cam);
+      ok(grip.x<rest.x && grip.y<rest.y,'В праздновании ладонь раскрывается');
+    } finally {
+      p.steps.effort=exertion;
+      p.setCheer(0);
+    }
     const ids=new Set(players.map(o=>o.faceMesh.morphTargetInfluences.slice(0,5).join(',')));
     ok(ids.size===22, '22 независимых профиля');
     cam.position.y+=60;

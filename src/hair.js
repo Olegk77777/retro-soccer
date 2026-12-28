@@ -176,10 +176,15 @@ export function hairline(style,variant,angle) {
   const corner=(tight ? .015 : cut ? .006+.003*Math.sin(variant) : .005)
     * Math.exp(-((a-.68)**2)/.054);
   const part=cut && [1,3,5].includes(variant);
-  const temple=1.709+height*.31-(.026+.009*Math.sin(variant+2))*Math.exp(-((a-1.227)**2)/.016);
+  // Небольшое скругление перед виском. У основания волос
+  // ограничиваем ширину, чтобы под ухом не появлялся острый клин.
+  const side=Math.abs(a-1.217-.012*Math.sin(variant));
+  const fade=1-ease(.047,.205,side);
+  const temple=1.709+height*.31-(.019+.006*Math.sin(variant+2))*fade
+    +.0019*Math.sin(14*angle+variant)*fade;
   const fringe=(part ? .005 : .0023)*Math.cos((part ? 3 : 6)*angle+variant);
   const brow=st.lowFront+height+corner-fringe;
-  const front=THREE.MathUtils.lerp(brow,temple,ease(.66,1.21,a));
+  const front=THREE.MathUtils.lerp(brow,temple,ease(.66,1.16,a));
   const neck=st.lowBack+height-.003*Math.cos(7*angle+variant);
   return THREE.MathUtils.lerp(front,neck,ease(1.70,2.08,a))
     +.00106*Math.sin(17*angle+variant)+.00079*Math.cos(37*angle-variant);
@@ -240,7 +245,7 @@ function capGeometry(style,variant) {
     const z=low+(1.818-low)*Math.sin(layer*Math.PI/2);
     const p=profileAt(z), top=ease(1.735,1.818,z)*ease(0,.32,t);
     const crown=1-ease(1.800,1.818,z);
-    const root=t<0 ? -.006 : .00042+.0018*ease(0,.16,t);
+    const root=t<0 ? -.006 : -.00015+.00245*ease(0,.158,t);
     const band=top*.69+.31*layer;
     const contour=1+.34*swept*sin+.17*Math.cos(2*a+variant)*crown;
     const wave=.44*Math.sin(11*a+layer*7+variant)+.38*Math.cos(19*a-12*layer)
@@ -283,12 +288,12 @@ function capGeometry(style,variant) {
   const count=tight ? 196 : curly ? 632 : 387;
   for (let j=0;j<count;j++) {
     const a=j*2.3999632;
-    const t=j%4===0 ? .009+rand()*.04 : .018+rand()*.781;
+    const t=j%4===0 ? .002+rand()*.037 : .018+rand()*.781;
     const bend=(rand()-.5)*(curly ? .19 : .096);
     const dir=swept*.125+(.5-rand())*.036;
     const span=(tight ? .082 : curly ? .092 : .184)*(.64+rand()*.87);
     const w=(curly ? .053 : tight ? .018 : .027)*(.54+rand()*.82);
-    const lift=(tight ? .0011 : curly ? .0042 : .0028)*(.48+rand()*.63);
+    const lift=(tight ? .0011 : curly ? .0034 : .0027)*(.48+rand()*.63);
     const tint=.86+rand()*.62;
     const start=verts.length/3;
     for(let k=0;k<4;k++) {
