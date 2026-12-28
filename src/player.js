@@ -31,7 +31,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=portrait87')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=portrait88')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -1108,9 +1108,9 @@ export class Player {
   // которого производная на концах нулевая: слой не имеет права добавлять
   // рывка ни на старте, ни в самой ценной точке движения.
   _updateStrikeLean(dt) {
-    // У наземного удара разворот уже следует за постановкой стопы.
+    // У наземного удара и паса разворот уже следует за постановкой стопы.
     // Второй наклон по времени клипа дал бы рывок после контакта.
-    if (this.steps?.kick?.shot) {
+    if (this.steps?.kick?.shot || this.steps?.kick?.pass) {
       this._leanT = this._leanP = this._leanR = this._leanW = this._leanA = 0;
       this._leanWant = null;
       return;
@@ -6120,19 +6120,12 @@ export class Player {
     // фигура: без этого проброс выглядел бы отскоком мяча от неподвижной
     // спины, а не решением игрока
     if (k > 0.25 && !knock) this.faceStrike(Math.atan2(ax, az));
-    // Приём НОГОЙ играет свой клип. Он лежал в модели с самой пересборки и не
-    // проигрывался НИ РАЗУ (grep 'receive' по src/ давал одну строку — список
-    // ONE_SHOT). Нам нужна не вся сцена из Mixamo, а её ОКНО: замер по риггу
-    // 28.07.2026 — с 0.90 стопа поднимается на 0.35 м и выносится на 0.65 м
-    // вперёд, к 1.55 опускается обратно. Груди и голове клипа нет — там всю
-    // работу делает подсед корпуса, и это осознанно: приём должен оставаться
-    // «привязанным к месту» (просьба Олега 23.07), без прыжков и подскоков
-    // …и только на ОСТАНАВЛИВАЮЩЕМ приёме: клип `receive` тормозит фигуру, а
-    // проброс — это продолжение бега, ему нужна беговая лестница
-    const CL = T.clip;
-    if (!knock && c.part === 'foot' && c.y <= CL.maxY &&
-        this.actions && this.actions.receive && !this.oneShot) {
-      this.playOneShot('receive', CL.rate, CL.from, CL.end);
+    // Низкий отскок может попасть в эту ветку даже после паса по газону.
+    // В клипе receive остался разбег, таз уезжал от мяча на 1,5 м.
+    // На приёме стопой используем ту же опору, что и для катящегося мяча.
+    if (!knock && c.part === 'foot' && !this.oneShot && this.steps?.first) {
+      this.trapCushion = 0;
+      this.steps.touch(this, ball, this.kickFoot(ball) === 'L' ? 1 : -1, true, rel);
     }
   }
 

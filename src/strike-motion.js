@@ -3,6 +3,7 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three';
 import { CONFIG } from './config.js';
 import { runUpDistance } from './free-kick.js';
+import { insideFoot } from './inside-foot.js';
 
 const { clamp, lerp } = MathUtils;
 const smooth = x => ((x = clamp(x, 0, 1)), x * x * (3 - 2 * x));
@@ -34,7 +35,7 @@ export class StrikeMotion {
   reset() {
     this.weight = this.time = this.side = 0;
     this.ready = false;
-    this.direct = false;
+    this.direct = this.passing = false;
     for (const f of [...this.feet, ...this.previous]) f.valid = false;
   }
 
@@ -46,16 +47,23 @@ export class StrikeMotion {
     const C = CONFIG.player.stride.strike;
     const direct = r?.direct && r.phase === 'approach' && r.taker === p && !r.kick?.pass;
     const left = direct ? CONFIG.restart.free.runTime - r.t : 0;
-    const active = direct ? left < C.runUp :
-      m.controlled === p && m.state === 'play' && !p.feint && !p.oneShot && !p.aerialStrike &&
-      p.kickCooldown <= 0 && (p.isToucher || (p.strikeContactLock && !m.toucher)) &&
+    const owns = m.state === 'play' && !p.feint && !p.oneShot && !p.aerialStrike &&
+      p.kickCooldown <= 0 && (p.isToucher || (p.strikeContactLock && !m.toucher));
+    const human = m.controlled === p;
+    const shot = direct ? left < C.runUp : human && owns &&
       (m.input.shot.held || (this.weight > 0 && m.input.shot.consumePeek() !== null));
-    if (!active) {
+    // Перед решением ИИ лишь подбирает ногу под мяч. Не запрашиваем
+    // адресата повторно, не меняем решение о ведении или об ударе.
+    const pass = !shot && owns && (human
+      ? m.input.pass.held || m.input.through.held || (this.passing &&
+        (m.input.pass.consumePeek() !== null || m.input.through.consumePeek() !== null))
+      : p.ai?.decideCd > 0 && p.ai.decideCd < CONFIG.player.stride.ready);
+    if (!shot && !pass) {
       if (!this.weight) return;
       this.weight = Math.max(0, this.weight - dt / C.plant);
       if (!this.weight) {
         this.time = this.side = 0;
-        this.direct = false;
+        this.direct = this.passing = false;
       }
       return;
     }
@@ -66,6 +74,14 @@ export class StrikeMotion {
     const x = direct ? 0 : (dx * c - dz * s) / scale.x;
     const z = direct ? runUpDistance(r.t) / scale.z : (dx * s + dz * c) / scale.z;
     const run = direct ? 0 : smooth((speed - 1) / 5);
+    if (this.passing !== pass) {
+      this.passing = pass;
+      this.time = this.side = 0;
+    }
+    if (pass) {
+      this.preparePass(p, steps, dt, x, z, run, s, c, human);
+      return;
+    }
     if (!this.side) {
       // На развороте к воротам учитываем, с какой стороны мяч окажется
       // после поворота. На рывке короткий удар можно сделать маховой ногой.
@@ -118,6 +134,47 @@ export class StrikeMotion {
     this.turn = side * (.12 + .21 * (1 - pull)) + .35 * clamp(x, -.36, .36);
   }
 
+  // На S и W подъём короткий. Сколько бы ни держали кнопку, носок остаётся
+  // у мяча. На скорости подводим его из текущего шага, не останавливая бег.
+  preparePass(p, steps, dt, x, z, run, s, c, human) {
+    const C = CONFIG.player.stride.inside, m = p.team.match;
+    if (!human) {
+      const lead = Math.min(p.ai.decideCd, .054);
+      const dx = m.ball.vel.x - p.vel.x, dz = m.ball.vel.z - p.vel.z;
+      x += (dx * c - dz * s) * lead / p.model.scale.x;
+      z += (dx * s + dz * c) * lead / p.model.scale.z;
+    }
+    if (!this.side) {
+      if (human && Math.abs(x) > .048) this.side = Math.sign(x);
+      else if (human && steps.first.w > .5) this.side = steps.first.side;
+      else this.side = p.kickFoot(m.ball) === 'L' ? 1 : -1;
+    }
+    const side = this.side;
+    this.time += dt;
+    // У компьютера есть время на полный шаг. У человека быстрый перевод
+    // пальца с рывка на пас может занять всего несколько кадров.
+    const stepTime = human ? C.plant - .023 * run : C.plant;
+    this.weight = smooth(this.time / stepTime);
+    const wish = m.input.move;
+    const aim = human && wish.x * wish.x + wish.z * wish.z > .06 ?
+      clamp(Math.atan2(wish.x * c - wish.z * s, wish.x * s + wish.z * c), -.58, .58) : 0;
+    const pull = (1 - .49 * run) * (human ? .58 + .42 * smooth(this.time / .19) : .44);
+    this.run = run;
+    this.coil = .54 * pull;
+    this.arm = .39 * pull;
+    this.lunge = this.around = this.trail = 0;
+    this.direct = false;
+    this.plant.set(-side * clamp(.20 - side * x * .4, .115, .223),
+      .085 + .034 * Math.sin(this.weight * Math.PI), clamp(z - .27, -.21, .226));
+    this.pitch = -.043;
+    this.turn = insideFoot(this.boot, steps.limbs[side === 1 ? 0 : 1], p.model.scale,
+      x, z, m.ball.mesh.position.y, aim, this.pitch, C.open - .18);
+    this.lead = this.boot.z;
+    this.boot.x += side * .029 * pull;
+    this.boot.z -= .082 * pull;
+    this.boot.y += .011 * pull;
+  }
+
   // Последний уже показанный шаг. При отпускании кнопки Footwork.apply
   // может быть вызван дважды за такт, поэтому храним две позиции. Берём
   // результат решения ноги с учётом длины костей без второго обхода скелета.
@@ -139,6 +196,7 @@ export class StrikeMotion {
   // шагов. В этом случае учитываем, какая бутса уже подошла к мячу.
   select(p, side, atX, done) {
     if (Math.abs(atX) > CONFIG.player.stride.choice) return Math.sign(atX);
+    if (this.passing && this.weight > .1) return this.side;
     if (this.weight < .04) {
       if (p.vel.lengthSq() < 12) return 0;
     } else if (this.run < .37) return this.side;
@@ -207,6 +265,34 @@ export class StrikeMotion {
     this.high = clamp(p.team.match.ball.vel.y / 12, 0, 1);
     this.angle = clamp(Math.atan2(Math.sin(kick.aim - yaw), Math.cos(kick.aim - yaw)), -.98, .98);
     const dist = Math.hypot(atX, atZ);
+    if (kick.pass) {
+      const stride = CONFIG.player.stride;
+      this.force = .23 + .31 * pace;
+      kick.life = stride.passFollow + .044 * pace;
+      this.pitchAt = -.074;
+      this.turnAt = insideFoot(this.impact, leg, p.model.scale, atX, atZ, kick.y,
+        this.angle, this.pitchAt, stride.inside.open);
+      // Быстрый пас на пределе досягаемости иногда приходится на полёт
+      // обеих ног. Ставим вторую ближе к тазу и дотягиваемся до мяча.
+      const lunge = smooth((dist - .58) / .28);
+      if (lunge) {
+        this.impact.y += .022 * lunge;
+        this.origin.x += lunge * .058 * atX / dist;
+        this.origin.y -= lunge * .058;
+        this.origin.z += lunge * .058 * atZ / dist;
+      }
+      if (this.inAir) {
+        this.fromY = Math.min(.115, this.fromY);
+        this.fromPitch *= 1 - this.inAir;
+        const dx = lerp(x, -side * .145, this.inAir);
+        const dz = lerp(z, this.origin.z + this.landing, this.inAir);
+        kick.px = pos.x + dx * p.model.scale.x * c + dz * p.model.scale.z * s;
+        kick.pz = pos.z - dx * p.model.scale.x * s + dz * p.model.scale.z * c;
+      }
+      this.weight = this.time = this.side = 0;
+      this.passing = false;
+      return;
+    }
     const reach = smooth((dist - .38) / .32);
     const toward = Math.atan2(atX, atZ);
     this.pitchAt = quick ? .085 : inside ? .10 : .165;
@@ -229,9 +315,10 @@ export class StrikeMotion {
   // раньше, чем бедро успеет выпрямиться до упора и утащить ногу за собой.
   follow(p, steps, kick, t, power, root, body) {
     const C = CONFIG.player.stride.strike;
-    const side = kick.side, F = this.force;
+    const side = kick.side, F = this.force, pass = kick.pass;
+    const inside = CONFIG.player.stride.inside;
     const phase = t / kick.life;
-    const up = clamp(t / (this.jab ? .083 : C.extension - .021 * this.run), 0, 1);
+    const up = clamp(t / (pass ? inside.swing : this.jab ? .083 : C.extension - .021 * this.run), 0, 1);
     const through = 1 - (1 - up) ** 2;
     const cross = smooth((phase - .14) / .39);
     const down = smooth((phase - .32 + .045 * this.run) / (.55 - .096 * this.run));
@@ -252,8 +339,8 @@ export class StrikeMotion {
       .085 + V.y * (1 - Math.cos(this.plantPitch)) + V.z * Math.sin(this.plantPitch),
       z + back * Math.cos(this.plantTurn));
 
-    const twist = smooth(t / (this.jab ? .103 : C.shoulders));
-    const transfer = smooth(t / (this.jab ? .094 : .154 + .115 * this.run));
+    const twist = smooth(t / (pass ? inside.shoulders : this.jab ? .103 : C.shoulders));
+    const transfer = smooth(t / (pass ? .13 : this.jab ? .094 : .154 + .115 * this.run));
     const lean = .122 + .139 * F - .146 * this.high + .075 * this.run;
     const shift = side * F;
     V.set(-side * .062 * (1 - cross), .927 + .029 * through - .056 * down,
@@ -267,7 +354,8 @@ export class StrikeMotion {
       if (this.ready) Q.slerp(from, 1 - u);
       q.slerp(Q, power);
     };
-    blend(body, this.pelvis, .065, -.43 * shift, -.088 * shift, smooth(t / (this.jab ? .08 : .125)));
+    blend(body, this.pelvis, .065, -.43 * shift + (pass ? .35 * this.angle : 0),
+      -.088 * shift, smooth(t / (this.jab ? .08 : .125)));
     body.premultiply(Q.setFromEuler(E.set(0, correction, 0)));
     blend(steps.spine.quaternion, this.spine, lean, .13 * shift, .076 * shift, twist);
     blend(steps.chest.quaternion, this.chest, .054 * F, -.18 * shift, -.105 * shift, twist);
@@ -279,11 +367,33 @@ export class StrikeMotion {
     const early = this.inAir * land;
     this.plant.z = lerp(this.plant.z, Math.max(this.plant.z, root.z + this.landing - t * 2.4), early);
     const behind = root.z - this.plant.z;
-    const off = smooth((behind - .26) / .32) * land;
-    this.plant.z += Math.max(0, behind - .415) * land;
+    let off = smooth((behind - .26) / .32) * land;
+    if (pass) {
+      // При пасе поперёк бега расстояние растёт и вбок. Перекат должен
+      // начаться до того, как колено выпрямится от натяжения за пятку.
+      const span = Math.hypot(this.plant.x - root.x + side * .145, behind);
+      off = smooth((t - .008) / .128) * Math.max(this.run, smooth((span - .23) / .41));
+      this.plant.z = lerp(this.plant.z, root.z - .27 * this.run, off);
+    } else this.plant.z += Math.max(0, behind - .415) * land;
     this.plant.y = lerp(this.fromY, this.plant.y, land) + off * (.073 + .036 * this.run);
     this.plant.x = lerp(this.plant.x, root.x - side * .145, off);
     this.plantPitch = lerp(this.fromPitch, this.plantPitch + .32 * off, land);
+
+    // Пас щёчкой ведём низко через мяч. Голень остаётся раскрытой до конца
+    // проводки. На ходу корпус догоняет бутсу раньше и уже делает новый шаг.
+    if (pass) {
+      const path = (.151 + .148 * kick.pace) * through * (1 - .47 * this.run);
+      const back = smooth((phase - .29) / .53);
+      this.boot.copy(this.impact);
+      this.boot.x += path * Math.sin(this.angle) - .038 * side * cross;
+      this.boot.y += (.07 + .09 * kick.pace) * smooth(up);
+      this.boot.z += path * Math.cos(this.angle);
+      this.boot.applyQuaternion(Q.setFromEuler(E.set(0, correction, 0)));
+      this.boot.lerp(V.set(.142 * side, .085, .219 - .22 * this.run), back);
+      this.pitch = lerp(this.pitchAt, -.135, through) * (1 - back);
+      this.turn = lerp(this.turnAt + correction - .095 * side * through, side * .11, back);
+      return;
+    }
 
     // Длину выноса определяет бедро. Если просто поднимать стопу перед
     // корпусом, колено складывается к животу, как при беге на месте.

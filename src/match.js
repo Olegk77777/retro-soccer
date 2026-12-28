@@ -936,7 +936,9 @@ export class Match {
     // Кольцевая запись для повтора: пишем позы уже ПОСЛЕ движения всех тел,
     // вместе с тем, чья была атака — по ней потом отматываем комбинацию.
     // Паузу после гола тоже пишем: мяч в сетке и первая реакция — часть эпизода.
-    this.replay.record(dt, this.teams.indexOf(this.possession), !!this.shotBy && this.ball.strikeAge === 0);
+    const kick = (this.shotBy || this.kickedBy) && this.ball.strikeAge === 0;
+    const firstTouch = this.lastTouch?.steps?.receivedAt === this.replay.elapsed;
+    this.replay.record(dt, this.teams.indexOf(this.possession), kick || firstTouch);
 
     this.updateHUD();
   }

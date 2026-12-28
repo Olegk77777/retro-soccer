@@ -38,9 +38,9 @@ export function pressMove(pos, ball, stick) {
   return {x: x / scale, z: z / scale};
 }
 
-export function reachFor(p, ball) {
+export function reachFor(p, ball, roll = 1) {
   const C = CONFIG.player.ground;
-  const rel = Math.hypot(ball.vel.x - p.vel.x, ball.vel.z - p.vel.z);
+  const rel = Math.hypot(ball.vel.x * roll - p.vel.x, ball.vel.z * roll - p.vel.z);
   return CONFIG.player.controlRadius - C.fastLoss * Math.min(1, Math.max(0, (rel - C.fast) / C.span));
 }
 
@@ -120,7 +120,9 @@ export function playTouch(p, ball, dx, dz, close) {
     const spill = Math.min(0.38, Math.max(0, rel - C.cleanSpeed) * (close ? 0.006 : 0.014));
     vx += ball.vel.x * spill;
     vz += ball.vel.z * spill;
-    p.trapCushion = Math.max(p.trapCushion || 0, C.trapTime);
+    // Полевой игрок гасит низовой пас ногой и подседом. Отклонение
+    // всей фигуры вокруг пяток здесь сдвигало и бутсы, и голову за такт.
+    if (!p.steps?.balance) p.trapCushion = Math.max(p.trapCushion || 0, C.trapTime);
   }
   ball.onTouch?.(Math.hypot(vx-ball.vel.x,vz-ball.vel.z),cushioning);
   ball.vel.x = vx;

@@ -182,14 +182,14 @@ export class Replay {
 
   // Снимок игровой сцены. Зовётся каждый кадр, пишет с частотой rate.
   // Пишем и после гола: празднование — тоже часть эпизода.
-  record(dt, possessionIdx, shot = false) {
+  record(dt, possessionIdx, contactNow = false) {
     if (this.playing) return;
     this.acc += dt;
     const step = 1 / this.rate;
     if (this.acc < step) {
       // Игра идёт в 60 Гц, запись в 30. Без точки излома между двумя
       // снимками мяч в повторе уже улетает до встречи бутсы с мячом.
-      if (shot && this.count) {
+      if (contactNow && this.count) {
         const contact = this.contacts[this.head] = {
           fraction: this.acc / step,
           data: new Float32Array(this.stride),
