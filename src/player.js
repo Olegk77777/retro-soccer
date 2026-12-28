@@ -17,6 +17,7 @@ import { HairRig } from './hair.js';
 import { attachGloves } from './gloves.js';
 import { kitTextureWithNumber, copyShortsPanel, paintBoot } from './kitnum.js';
 import { bakeClothMask, makeClothMaterial, updateCloth } from './cloth.js';
+import { kitGeometry } from './sleeves.js';
 import { addRim } from './rimlight.js';
 import { predictLanding, pursuitBall, loftPower, passPower, meetGround } from './ai/steering.js';
 import { crowdJeer, ballKick } from './sfx.js';
@@ -302,7 +303,7 @@ export class Player {
     // у низкого голова (см. bodyContactPoint)
     this.tall = tall;
     this.model.scale.set(
-      P.modelScale * tall * wide,
+      P.modelScale * tall * (this.isKeeper ? wide : .952 + .53*(wide-1)),
       P.modelScale * tall,      // ноги в origin — растём вверх, не в землю
       P.modelScale * tall * wide,
     );
@@ -333,6 +334,7 @@ export class Player {
         // челюсти, и разные ветки дают тёмное кольцо под подбородком.
         mat = new THREE.MeshLambertMaterial({ map: faceTex, emissiveMap: faceTex });
         mat.userData.gaze=new THREE.Vector3();
+        mat.userData.expression=new THREE.Vector3();
         mat.emissive.setScalar(EM.skin);
       } else if (src.name === 'kit' && kitTex) {
         mat = new THREE.MeshLambertMaterial({ map: kitTex, emissiveMap: kitTex });
@@ -349,8 +351,8 @@ export class Player {
         // кадре — это половина узнаваемости фигурок на PS1. Текстура лица
         // рисуется от этого же числа, поэтому лицо и руки совпадают по тону.
         if (L && L.skin && src.name === 'skin') {
-          mat.color.set(L.skin);
-          mat.emissive.set(L.skin).multiplyScalar(EM.skin);
+          mat.color.copy(faceTex.userData.complexion);
+          mat.emissive.copy(mat.color).multiplyScalar(EM.skin);
         }
       }
       // В GLB записаны только локальные тени в складках и на стыках.
@@ -358,18 +360,19 @@ export class Player {
       mat.name = src.name; // имена kit/skin/head нужны для перекраски из JSON
       if(src.name==='skin') {
         mat.userData.sleeve=this.sleeve;
-        mat.userData.kit=kitTex;
       }
       if (src.name === 'kit') {
-        // Ветер в футболке. Маска свободной ткани лежит во ВТОРОМ слое UV,
+        // Футболка и шорты. Маска свободной ткани лежит во ВТОРОМ слое UV,
         // запечённом в Blender (tools/build-player-mesh.py). Геометрия у всех
         // 22 клонов ОДНА — SkeletonUtils.clone делит её по ссылке, — поэтому
         // маску достаточно прочитать один раз, а не на каждого игрока.
         bakeClothMask(o.geometry);
         // Контровик форме достаётся ВНУТРИ патча ткани: onBeforeCompile у
         // материала ровно один, и второе присваивание молча выключило бы ветер.
+        mat.userData.sleeve=this.sleeve;
         this.cloth = makeClothMaterial(mat);
         this.kitMesh = o;
+        o.geometry=kitGeometry(o.geometry,this.sleeve.value);
       } else {
         // Кожа, голова, бутсы, гетры — свободный слот, вешаем ссылкой.
         addRim(mat, src.name === 'skin' || src.name === 'head' ? R.skinScale : 1);
@@ -1325,6 +1328,7 @@ export class Player {
     // кадр, и прыжок фигуры через полполя она бы приняла за рывок головой.
     if (this.hair) this.hair.reset();
     this.steps?.reset();
+    this.cloth?.reset();
     this._faceLockT = 0;
     this.gkOrder = false;
     this.gk = null;
@@ -2575,7 +2579,7 @@ export class Player {
       // корпус» переписывают поворот головы, и причёска поехала бы за ним
       // с опозданием на кадр.
       if (this.hair) this.hair.update(dt);
-      if (this.cloth) updateCloth(this.cloth, this.kitMesh, this.vel, this.locoPhase);
+      if (this.cloth) updateCloth(this, dt);
     } else {
       // Капсула-фолбэк: лёгкое покачивание вместо анимаций
       this.bobT += dt * speed * 1.8;

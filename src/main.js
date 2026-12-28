@@ -13,7 +13,6 @@ import { Match } from './match.js';
 import { Input } from './input.js';
 import { CRTPipeline } from './crt.js';
 import { Knob, screenRect, invalidateScreenRect } from './tvset.js';
-import { clothTime } from './cloth.js';
 import { updateRim } from './rimlight.js';
 import { updateEyes } from './gaze.js';
 import { dressPlayers } from './sleeves.js';
@@ -867,7 +866,6 @@ function frame() {
   startWasDown=startDown;
   const stopped=gateOpen || paused || settingsPanel.classList.contains('show');
   if(stopped!==input.suspended) { input.clear(); input.suspended=stopped; }
-  clothTime.value+=dt;
   stadiumTime+=dt;
   const t=stadiumTime;
   // Матч всегда получает равные шаги, в точности как автосимуляция.

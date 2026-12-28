@@ -32,25 +32,31 @@ import { addRim } from './rimlight.js';
 // Сверку делает САМ СБОРЩИК (check_hair_profile): расхождение читается
 // «повязкой на голове», а этот дефект в проекте уже дважды чинили глазами.
 const HEAD_PROFILE = [
-  [1.574, 0.038, 0.046, -0.008],
-  [1.59, 0.054, 0.061, -0.012],
-  [1.61, 0.062, 0.07, -0.011],
-  [1.62, 0.065, 0.074, -0.011],
-  [1.626, 0.067, 0.076, -0.01],
-  [1.631, 0.069, 0.078, -0.009],
-  [1.64, 0.072, 0.081, -0.009],
-  [1.648, 0.075, 0.084, -0.008],
-  [1.656, 0.077, 0.086, -0.007],
-  [1.664, 0.079, 0.088, -0.006],
-  [1.672, 0.081, 0.09, -0.005],
-  [1.681, 0.082, 0.091, -0.004],
-  [1.695, 0.083, 0.092, -0.002],
-  [1.709, 0.083, 0.092, 0],
-  [1.727, 0.082, 0.091, 0.002],
-  [1.749, 0.079, 0.088, 0.004],
-  [1.775, 0.072, 0.08, 0.005],
-  [1.798, 0.055, 0.061, 0.007],
-  [1.815, 0.026, 0.03, 0.007],
+  [1.574, 0.021, 0.023, -0.047],
+  [1.578, 0.031, 0.03, -0.048],
+  [1.585, 0.042, 0.04, -0.043],
+  [1.594, 0.051, 0.052, -0.032],
+  [1.604, 0.056, 0.059, -0.023],
+  [1.611, 0.059, 0.064, -0.0175],
+  [1.621, 0.062, 0.071, -0.012],
+  [1.628, 0.0645, 0.076, -0.0085],
+  [1.639, 0.0675, 0.0815, -0.005],
+  [1.649, 0.07, 0.085, -0.003],
+  [1.662, 0.073, 0.089, -0.001],
+  [1.675, 0.076, 0.0915, 0.0],
+  [1.687, 0.076, 0.093, 0.001],
+  [1.701, 0.0755, 0.0945, 0.0026],
+  [1.715, 0.0765, 0.094, 0.0035],
+  [1.728, 0.077, 0.093, 0.004],
+  [1.742, 0.077, 0.0915, 0.003],
+  [1.755, 0.0745, 0.088, 0.004],
+  [1.768, 0.0705, 0.0825, 0.005],
+  [1.78, 0.065, 0.0755, 0.006],
+  [1.79, 0.058, 0.067, 0.0065],
+  [1.799, 0.0495, 0.056, 0.007],
+  [1.806, 0.0405, 0.045, 0.0075],
+  [1.811, 0.032, 0.035, 0.008],
+  [1.815, 0.0215, 0.023, 0.008],
 ];
 const HEAD_BONE_Z = 1.6209;   // высота кости mixamorig:Head в рест-позе
 
@@ -65,17 +71,8 @@ export const HAIR = {
   step: 0.008,       // с: шаг интегрирования, дальше дробим кадр на подшаги
   dtMax: 0.10,       // с: провал кадра длиннее просто пропускаем
   teleport: 1.5,     // м за кадр: больше — это смена ракурса повтора, не бег
-  // Граней по кругу шапки. ОБЯЗАНО идти следом за HEAD_N в сборщике сетки
-  // (tools/build-player-mesh.py): шапка сидит на том же профиле черепа, и если
-  // она грубее головы, на крупном плане получаются волосы гранёнее лба.
-  // Голова 30.07.2026 поднята с 12 сегментов до 24 — шапка шла с 10 до 20.
-  // 24.08.2026 голова поднята до 32 (нужно, чтобы поперёк носа легли четыре
-  // вершины, а не две) — шапка идёт до 26.
-  // Протыкания это не добавляет: обе фигуры ВПИСАНЫ в свои эллипсы, то есть
-  // максимальный радиус головы от плотности не меняется вовсе, а минимальный
-  // радиус шапки от неё только РАСТЁТ — то есть зазор увеличивается.
-  // 05.09.2026: 64 сегмента, как у нового лица; профиль посадки сохранён.
-  segments: 64,
+  // Через каждые 4,5° край виска остаётся плавным на крупном плане.
+  segments: 80,
 };
 
 // Стили. lowFront/lowBack — мировая высота нижнего края волос спереди и сзади
@@ -167,17 +164,25 @@ function ease(lo, hi, v) {
   return t*t*(3-2*t);
 }
 
-export function hairline(style, variant, angle) {
-  const st = STYLES[style] || STYLES.short;
-  const a = Math.acos(Math.cos(angle));
-  const recede = style === 'thin' ? .019 : .007;
-  const corner = recede * Math.exp(-((a-.68)**2)/.055);
-  const temple = 1.711 - .039 * Math.exp(-((a-1.235)**2)/.011);
-  const brow = st.lowFront + corner - .003 * Math.cos(6*angle+variant);
-  const front = THREE.MathUtils.lerp(brow,temple,ease(.67,1.20,a));
-  const neck = st.lowBack - .004*Math.cos(7*angle+variant);
-  return THREE.MathUtils.lerp(front,neck,ease(1.70,2.07,a))
-    + .00145*Math.sin(17*angle+variant) + .0008*Math.cos(23*angle-variant);
+// Цвет кожи и геометрия используют одну линию роста.
+export function haircut(look) {
+  return (look?.number || 0)%8;
+}
+
+export function hairline(style,variant,angle) {
+  const st=STYLES[style] || STYLES.short;
+  const a=Math.acos(Math.cos(angle)), tight=style==='thin', cut=style==='short';
+  const height=cut ? [.010,-.006,.008,-.005,.002,-.002,.013,-.007][variant] : 0;
+  const corner=(tight ? .015 : cut ? .006+.003*Math.sin(variant) : .005)
+    * Math.exp(-((a-.68)**2)/.054);
+  const part=cut && [1,3,5].includes(variant);
+  const temple=1.709+height*.31-(.026+.009*Math.sin(variant+2))*Math.exp(-((a-1.227)**2)/.016);
+  const fringe=(part ? .005 : .0023)*Math.cos((part ? 3 : 6)*angle+variant);
+  const brow=st.lowFront+height+corner-fringe;
+  const front=THREE.MathUtils.lerp(brow,temple,ease(.66,1.21,a));
+  const neck=st.lowBack+height-.003*Math.cos(7*angle+variant);
+  return THREE.MathUtils.lerp(front,neck,ease(1.70,2.08,a))
+    +.00106*Math.sin(17*angle+variant)+.00079*Math.cos(37*angle-variant);
 }
 
 // Одна карта направления прядей на все цвета и стрижки. Макушка в центре
@@ -217,67 +222,100 @@ function strandTexture() {
 }
 
 function capGeometry(style,variant) {
-  const n=HAIR.segments;
-  const st=STYLES[style];
-  const tight=style === 'thin';
-  const curly=style === 'afro';
-  const swept=style === 'long' || (style === 'short' && variant===2);
-  const grain = curly ? .0055 : tight ? .00055 : .0018;
-  const volume=style==='short' ? [.82, .58, 1.42, 1.08][variant] : 1;
-  const base=tight ? 1.786 : 1.766;
+  const st=STYLES[style], n=HAIR.segments;
+  const tight=style==='thin', curly=style==='afro', long=style==='long';
+  const volume=style==='short' ? [.48,1.13,.70,1.07,.64,1.21,.36,1.08][variant]
+    : curly ? (variant%2 ? .71 : .95) : 1;
+  const swept=long ? .55 : tight || curly ? 0 : [.0,-1,.29,.89,.18,-.94,0,.16][variant];
+  const grain=curly ? .0035 : tight ? .00054 : .00144;
   const verts=[],tones=[],idx=[],uv=[];
-  // Сначала обтягиваем висок по сечениям головы, затем поднимаем макушку.
-  // У каждой пряди меняются нормаль, высота и направление блика.
-  const rows=[0,.12,.32,.58,.83,1,1.778,1.791,1.804,1.815];
-  if(tight) rows.splice(6,1);
-  for(let row=0;row<rows.length;row++) {
-    for(let j=0;j<n;j++) {
-      const a=2*Math.PI*j/n;
-      const sn=Math.sin(a),cs=Math.cos(a);
-      const low=hairline(style,variant,a);
-      const z=rows[row]<=1?THREE.MathUtils.lerp(low,base,rows[row]):rows[row];
-      const layer=ease(low,low+.022,z);
-      const high=ease(1.704,1.797,z);
-      const top=ease(1.755,1.815,z);
-      const len = swept ? .85 : curly ? .35 : .52;
-      const wave=Math.sin(11*a+len*row+variant)*.45 +
-        Math.cos(19*a-len*row*1.5)*.38 + .17*Math.cos(27*a+variant*2+row);
-      const coils=curly ? .6*Math.cos(row*3.2+13*a) + .48*Math.cos(25*a-1.4*row) : 0;
-      const falloff=.2+.8*layer;
-      const part=swept ? Math.sin(a)*.55+.30*Math.cos(2*a+variant) : .2*Math.cos(3*a+variant);
-      const crown=st.lift*volume*(1+part*.45);
-      const g=.0021+Math.max(0,st.grow*volume*(.16*layer+.84*high)*(1+.45*part)
-        +grain*falloff*(wave+coils));
-      const p=profileAt(z);
-      const x=(p[1]+g)*sn + (swept ? .013 : .004)*top;
-      const y=z-HEAD_BONE_Z+top*(crown+grain*(coils+wave))*.98;
-      const depth=(p[2]+g)*cs - p[3] - (swept ? .018 : .004)*top;
-      verts.push(x,y,depth);
-      const tilt=a+variant*1.32+(swept ? .44 : .13)*top + .03*wave;
-      const r=.49*(1-row/rows.length);
-      uv.push(.5+r*Math.sin(tilt), .5+r*Math.cos(tilt));
-      const tint=.74 + .41*high + .38*wave + .14*coils;
-      tones.push(tint*1.08,tint,tint*.92);
-    }
+  const tau=Math.PI*2;
+  const rows=[-.04,0,.027,.075,.14,.225,.315,.415,.52,.61,.69,.765,.836,.903,.956];
+  // Основание погружено в кожу. Толщина отсчитывается от местной
+  // кромки, даже если линия лба высоко на виске.
+  function strand(a,t,raise=0,tint=1) {
+    const low=hairline(style,variant,a);
+    const layer=Math.max(0,t);
+    const sin=Math.sin(a), cos=Math.cos(a);
+    const z=low+(1.818-low)*Math.sin(layer*Math.PI/2);
+    const p=profileAt(z), top=ease(1.735,1.818,z)*ease(0,.32,t);
+    const crown=1-ease(1.800,1.818,z);
+    const root=t<0 ? -.006 : .00042+.0018*ease(0,.16,t);
+    const band=top*.69+.31*layer;
+    const contour=1+.34*swept*sin+.17*Math.cos(2*a+variant)*crown;
+    const wave=.44*Math.sin(11*a+layer*7+variant)+.38*Math.cos(19*a-12*layer)
+             + .19*Math.cos(37*a+variant+13*layer);
+    const curl=curly ? .75*Math.cos(39*layer+21*a)+.62*Math.cos(36*a-32*layer) : 0;
+    const part=ease(.045,0,Math.abs(Math.sin(a-.58*swept+.22*layer)));
+    const growth=st.grow*volume*contour*ease(0,.26,t)*(.19+.81*ease(1.695,1.782,z));
+    const loft=t<0 ? 0 : growth+Math.min(1,layer*15)*grain*(wave+curl)+raise;
+    const thick=root+(loft-growth*.43*part*Math.abs(swept))*crown;
+    const taper=1-ease(1.815,1.818,z);
+    const x=(p[1]+thick)*sin*taper+.013*swept*top;
+    const y=z-HEAD_BONE_Z+top*(st.lift*volume*(.78+.22*contour)+(loft-growth)*.78);
+    const depth=((p[2]+thick)*cos-p[3])*taper-.008*(1-taper)-.009*Math.abs(swept)*top;
+    verts.push(x,y,depth);
+    const tilt=a+variant*1.32+(.34*swept+.045)*top+.026*wave;
+    const r=.49*(1-layer);
+    uv.push(.5+r*Math.sin(tilt),.5+r*Math.cos(tilt));
+    const value=Math.max(.32,(.63+.57*band+.26*wave+.24*curl)*tint);
+    tones.push(value*1.04,value,value*.94);
+  }
+  for (let row=0;row<rows.length;row++) {
+    for(let j=0;j<n;j++) strand(tau*j/n,rows[row]);
     if (!row) continue;
-    const start=(row-1)*n;
+    const first=(row-1)*n;
     for(let j=0;j<n;j++) {
-      const u=start+j, v=start+((j+1)%n);
-      idx.push(u,u+n,v+n,u,v+n,v);
+      const u=first+j,v=first+((j+1)%n);
+      idx.push(u,v,v+n,u,v+n,u+n);
     }
   }
   const top=verts.length/3;
-  verts.push(swept ? .013 : .004,1.821+st.lift*volume-HEAD_BONE_Z,swept ? -.025 : -.011);
-  tones.push(1.02,1,1);
-  uv.push(.5,.5);
-  for(let j=0;j<n;j++) idx.push(top-n+j,top,top-n+(j+1)%n);
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
-  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  geo.setIndex(orientOutward(verts,idx));
-  geo.computeVertexNormals();
-  return geo;
+  strand(0,1);
+  for(let j=0;j<n;j++) idx.push(top-n+j,top-n+(j+1)%n,top);
+  orientOutward(verts,idx);
+  const fieldCount=idx.length;
+
+  // На ближнем плане над общей поверхностью видны пряди, собранные
+  // в сужающиеся пучки. Они входят в тот же меш и не требуют прозрачности.
+  let seed=0x145267+variant;
+  const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+  const count=tight ? 196 : curly ? 632 : 387;
+  for (let j=0;j<count;j++) {
+    const a=j*2.3999632;
+    const t=j%4===0 ? .009+rand()*.04 : .018+rand()*.781;
+    const bend=(rand()-.5)*(curly ? .19 : .096);
+    const dir=swept*.125+(.5-rand())*.036;
+    const span=(tight ? .082 : curly ? .092 : .184)*(.64+rand()*.87);
+    const w=(curly ? .053 : tight ? .018 : .027)*(.54+rand()*.82);
+    const lift=(tight ? .0011 : curly ? .0042 : .0028)*(.48+rand()*.63);
+    const tint=.86+rand()*.62;
+    const start=verts.length/3;
+    for(let k=0;k<4;k++) {
+      const f=k/3;
+      const tilt=a+dir*f+bend*Math.sin(f*Math.PI);
+      const h=Math.min(.97,t+span*f);
+      const point=lift*(Math.sin(f*Math.PI)*1.34-.36);
+      const width=w*(k===0 ? .13 : k===3 ? .37 : 1);
+      strand(tilt-width,h,point,tint*.73);
+      strand(tilt,h,point+(k>0 && k<3 ? lift*.64 : 0),tint);
+      strand(tilt+width,h,point,tint*.84);
+      if (!k) continue;
+      for (let v=start+3*(k-1);v<start+3*(k-1)+2;v++) idx.push(v,v+1,v+4,v,v+4,v+3);
+    }
+  }
+  const near=new THREE.BufferGeometry();
+  near.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  near.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
+  near.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  near.setIndex(idx);
+  near.computeVertexNormals();
+  // Одинаковые буферы вершин и индексов, разная длина отрисовки.
+  const far=new THREE.BufferGeometry();
+  for (const [name,a] of Object.entries(near.attributes)) far.setAttribute(name,a);
+  far.setIndex(near.index);
+  far.setDrawRange(0,fieldCount);
+  return {near,far};
 }
 
 /** Хвост: сплюснутый клин, висит от подвеса вниз-назад. Ось Y — ВДОЛЬ хвоста,
@@ -389,10 +427,11 @@ export class HairRig {
     const color = (look && look.hairColor) || '#241812';
     const mat = material(color);
 
-    const variant = (look?.number || 0) % 4;
+    const variant = haircut(look);
     const key = style + '|' + variant;
     if (!geoCache.has(key)) geoCache.set(key, capGeometry(style,variant));
-    const cap = new THREE.Mesh(geoCache.get(key), mat);
+    this.cuts=geoCache.get(key);
+    const cap = new THREE.Mesh(this.cuts.near, mat);
     cap.scale.set(hs.x / sx, hs.y / sy, hs.z / sz);
     cap.frustumCulled = false;
     this.bone.add(cap);

@@ -98,10 +98,10 @@ export function paintBoot(g, number) {
   g.fillRect(0,0,1,1);
   g.fillStyle=wine?'#34131d':'#131116';
   g.fillRect(0,0,1,.135);
-  g.fillStyle=wine?'#b5716d':'#c6b49c';
+  g.fillStyle=wine?'#8e484c':'#a79886';
   g.fillRect(.01,.132,.98,.021);
-  g.strokeStyle=wine?'#aa5a58':'#736967';
-  g.lineWidth=.009;
+  g.strokeStyle=wine?'#873947':'#524c4e';
+  g.lineWidth=.0067;
   for(const x of [.02,.12,.22,.325,.35]) {
     g.beginPath();
     g.moveTo(x+.013,.165);
@@ -116,7 +116,22 @@ export function paintBoot(g, number) {
   g.lineTo(.822,.77);
   g.lineTo(1,.76);
   g.stroke();
-  g.fillStyle=wine?'#e0ac99':'#e4dacc';
+  // В цвет кожи бутсы идут шнурки. Шов усиления и ряды проколов
+  // остаются видны с близкой камеры без знака производителя.
+  g.beginPath();
+  g.moveTo(.42,.43);
+  g.bezierCurveTo(.48,.345,.70,.59,.81,.495);
+  g.bezierCurveTo(.68,.485,.57,.56,.42,.43);
+  g.fillStyle=wine?'#903548':'#46414a';
+  g.fill();
+  g.strokeStyle=wine?'#a75355':'#8e8080';
+  g.setLineDash([.010,.012]);
+  g.lineWidth=.006;
+  g.beginPath();
+  g.moveTo(.34,.578);
+  g.bezierCurveTo(.48,.383,.57,.28,.788,.443);
+  g.stroke();
+  g.fillStyle=wine?'#a54b57':'#a8a0a2';
   g.fillRect(.02,.77,.14,.16);
   g.restore();
 }
@@ -131,6 +146,9 @@ function draw(canvas, img, look) {
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, S, S);
   g.drawImage(img, 0, 0, S, S);
+  // Кант продолжается под рукой. Боковое полотнище занимает в атласе
+  // половину высоты переднего. Цвет и строчка берутся с самой футболки.
+  g.drawImage(img,8*s,30*s,16*s,2*s,16*s,46.875*s,16*s,1.125*s);
 
   paintBoot(g, look?.number);
   copyShortsPanel(g);

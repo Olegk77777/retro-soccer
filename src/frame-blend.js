@@ -22,6 +22,8 @@ class Body {
     const root = this.p.group;
     this.origin.copy(root.position);
     this.start.copy(root.quaternion);
+    this.fabric=this.p.cloth;
+    this.fabric?.capture();
     const rig = this.p.poseBlend?.bones;
     if (rig && rig !== this.rig) {
       this.rig = rig;
@@ -44,6 +46,7 @@ class Body {
     // После расстановки на стандарт новые позиции не связаны с прежним бегом.
     this.visible = root.visible && root.position.distanceToSquared(this.origin) < 1;
     if (!this.visible) return;
+    this.fabric?.show(k);
     this.end.copy(root.position);
     this.angles.copy(root.rotation);
     this.shadow.copy(this.p.shadow.position);
@@ -65,6 +68,7 @@ class Body {
   restore() {
     if (!this.visible) return;
     const p = this.p;
+    this.fabric?.restore();
     p.group.position.copy(this.end);
     // Возвращаем исходное представление углов, включая разворот за 90°.
     p.group.rotation.copy(this.angles);

@@ -43,7 +43,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { mastPositions } from './atmosphere.js';
 
-// ОДИН объект юниформов на все материалы сцены — как clothTime в cloth.js.
+// ОДИН объект юниформов на все материалы сцены.
 // Личных чисел в контровике нет вообще: сила, резкость и цвет общие, а разница
 // между формой, кожей и железом задаётся одним множителем uRimScale, который
 // живёт в userData материала. Благодаря этому текст патча у всех совпадает,
@@ -115,7 +115,8 @@ const RIM_BODY = /* glsl */`
     #endif
     float gloss=1.;
     #ifdef FACE_DETAIL
-      gloss=clamp(.22+1.74*faceTexel.a,.26,1.)+max(0.,faceTexel.a-.45)*3.2;
+      gloss=clamp(.11+1.38*faceTexel.a,.13,1.26);
+      response.y*=.76;
     #endif
     // Френель: чем сильнее грань отвернулась от камеры, тем ближе она к силуэту.
     // Здесь он только ВЕС, самостоятельного свечения не даёт.

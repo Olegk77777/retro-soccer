@@ -16,10 +16,11 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { FieldTrack } from './field-track.js';
+import { SAMPLE_SIZE } from './fabric.js';
 
 // Сколько чисел на одного игрока в кадре: x, y, z, поворот, наклон,
-// индекс клипа, время внутри клипа, выражение лица.
-const PER_PLAYER = 8;
+// индекс клипа, время внутри клипа, выражение лица и дыхание.
+const PER_PLAYER = 9;
 // Поворот храним целиком. Интерполяция углов 179° и −179° иначе
 // прокручивала рисунок мяча на полный оборот в двух кадрах повтора.
 const BALL_SLOTS = 7;
@@ -149,6 +150,8 @@ export class Replay {
     this.nets = (ball.goals?.panels || []).map(panel => ({ panel, frames: new Array(this.cap) }));
     this.jointStride = players.length * POSE;
     this.joints = new Int16Array(this.cap * this.jointStride);
+    this.fabricStride = players.length * SAMPLE_SIZE;
+    this.fabric = new Int8Array(this.cap * this.fabricStride);
     this.head = 0;        // куда пишем следующий кадр
     this.count = 0;       // сколько кадров реально записано (≤ cap)
     this.acc = 0;         // накопитель времени до следующего снимка
@@ -202,9 +205,12 @@ export class Replay {
     d[o++] = br.x; d[o++] = br.y; d[o++] = br.z; d[o++] = br.w;
 
     let joint = this.head*this.jointStride;
+    let cloth = this.head*this.fabricStride;
     for (const p of this.players) {
       recordJoints(this.joints, joint, p.poseBlend?.bones);
       joint += POSE;
+      p.cloth?.write(this.fabric,cloth);
+      cloth += SAMPLE_SIZE;
       const g = p.group.position;
       d[o++] = g.x; d[o++] = g.y; d[o++] = g.z;
       d[o++] = p.group.rotation.y;
@@ -213,6 +219,7 @@ export class Replay {
       d[o++] = idx;
       d[o++] = p.currentAction ? p.currentAction.time : 0;
       d[o++] = p.cheer || 0;
+      d[o++] = p.steps?.effort || 0;
     }
     d[o] = possessionIdx;
 
@@ -419,6 +426,9 @@ export class Replay {
       p.group.rotation.y = lerpAng(o, 3);
       p.group.rotation.x = lerp(o, 4);
       const cheer = lerp(o, 7);
+      p.replayEffort = lerp(o, 8);
+      p.cloth?.read(this.fabric,(a/this.stride)*this.fabricStride+n*SAMPLE_SIZE,
+        (b/this.stride)*this.fabricStride+n*SAMPLE_SIZE,k);
       if (p.cheer || cheer) p.setCheer(cheer);
       p.shadow.position.x = p.group.position.x;
       p.shadow.position.z = p.group.position.z;
@@ -558,6 +568,7 @@ export class Replay {
   }
 
   stop() {
+    for (const p of this.players) p.cloth?.resume();
     for (const {panel, frames} of this.nets) {
       if (this.playing) panel.showNet(panel.asleep ? null : panel.offset);
       frames.fill(null);

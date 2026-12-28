@@ -1,0 +1,253 @@
+// В отдельной вкладке после загрузки всех игроков, до свистка.
+// (await import('./tools/portrait-test.js')).checkPortrait(DBG)
+import { updateEyes } from '../src/gaze.js';
+import { dressPlayers } from '../src/sleeves.js';
+
+export function checkPortrait({match, camera} = window.DBG) {
+  const checks = [];
+  function ok(condition, label) {
+    if (!condition) throw Error(label);
+    checks.push(label);
+  }
+  const players = match.allPlayers;
+  const p = players[9];
+  const cam = camera.clone();
+  const r = match.replay, start = r.elapsed;
+  const head = p.faceMesh;
+  const eyes = head.material.userData.gaze;
+  const where = p.steps.head.getWorldPosition(cam.position.clone());
+  cam.position.copy(where).z += 1.8;
+  cam.lookAt(where);
+  const ticks = [];
+  try {
+    updateEyes(match, cam);
+    const close = head.geometry, meta = close.getAttribute('anatomy');
+    ok(meta && meta.count === close.getAttribute('position').count,
+      'На сетке есть отдельные поверхности глаз, губ и век');
+    let sclera = 0, lips = 0, up = 0, down = 0;
+    for (let i=0; i<meta.count; i++) {
+      if (meta.getX(i) > .95) sclera++;
+      if (meta.getX(i) < -.95) lips++;
+      if (meta.getY(i) < -.003) down++;
+      if (meta.getY(i) > .0006) up++;
+    }
+    ok(sclera>75 && lips>30 && up>16 && down>16, 'У верхнего и нижнего века разный ход');
+    const seed = head.material.map.userData.phase;
+    const zero = 3.15+seed*1.93-.34-seed*3.7;
+    for (const dt of [0,.025,.07,.122,.2]) {
+      r.elapsed=zero+dt;
+      updateEyes(match,cam);
+      ticks.push(eyes.z);
+    }
+    ok(ticks[0]<.01 && ticks[1]>.05 && ticks[2]>.97 && ticks[3]>.1 && ticks[4]<.02,
+      'Моргание проходит через полное смыкание');
+    const neutral=head.material.map;
+    p.setCheer(1);
+    updateEyes(match,cam);
+    ok(head.material.map!==neutral && head.morphTargetInfluences[head.morphTargetDictionary.shout]===1,
+      'При голе открывается челюсть');
+    p.setCheer(0);
+    ok(head.material.map===neutral, 'После крика лицо вернулось к исходному');
+    const original=p.sleeve.value;
+    const style=original===2?'winter':original?'long':'short';
+    dressPlayers([p],'short');
+    const short=p.kitMesh.geometry;
+    dressPlayers([p],'long');
+    const winter=p.kitMesh.geometry;
+    dressPlayers([p],style);
+    ok(winter.index.count>short.index.count && winter.attributes.position===short.attributes.position,
+      'Длинный рукав имеет свои грани, буферы общие');
+    const end=geo=>{
+      let last=0;
+      const pos=geo.attributes.position;
+      for (const i of geo.index.array) if (pos.getY(i)>1.2) last=Math.max(last,pos.getX(i));
+      return last;
+    };
+    ok(end(short)<.44 && end(winter)>.74, 'Кант короткого рукава выше локтя, длинного у запястья');
+    const ids=new Set(players.map(o=>o.faceMesh.morphTargetInfluences.slice(0,5).join(',')));
+    ok(ids.size===22, '22 независимых профиля');
+    cam.position.y+=60;
+    updateEyes(match,cam);
+    const far = head.geometry;
+    ok(far.index.count < close.index.count*.39 && far.index.count>600,
+      'На общем плане работает упрощённая сетка');
+    ok(players.every(o=>o.faceMesh.geometry===far), 'Общая дальняя геометрия у всего состава');
+    for (const other of players) {
+      other.steps.head.getWorldPosition(cam.position).z+=2;
+      updateEyes(match,cam);
+      ok(other.faceMesh.geometry===close, 'Крупная сетка переиспользована для '+other.look.name);
+    }
+    return {checks:checks.length, detail:close.index.count/3, distant:far.index.count/3,
+      sclera,lips,up,down,ticks};
+  } finally {
+    r.elapsed=start;
+    p.setCheer(0);
+    updateEyes(match,camera);
+  }
+}
+
+// Отдельная вкладка. Здесь намеренно меняется состояние матча.
+// Углы восстанавливаем по фактическим точкам суставов, без номеров клипов.
+export function checkMotion({match:m}) {
+  if (m.state!=='intro') throw Error('Нужна свежая игра до свистка');
+  const p=m.teams[0].players[9], f=p.cloth;
+  const leg=p.steps.limbs[0], dt=1/60;
+  const world=bone=>bone.getWorldPosition(p.group.position.clone()).sub(p.group.position);
+  const angle=(a,b)=>{const d=world(b).sub(world(a));return Math.atan2(d.z,-d.y)*180/Math.PI;};
+  const fail=[];
+  const ok=(v,t)=>{if(!v) fail.push(t);};
+  const report={};
+  m.state='play';
+  m.toucher=m.controlled=null;
+  p.guarding=false;
+  for (const speed of [0,1.5,4.2,7.8]) {
+    p.reset(0,-10,0);
+    p.vel.set(0,0,speed);
+    let heels=-1, pump=-180, low=90, high=-90, wrist=0, toe=2, height=0;
+    let heelT, armT, front=-1, rear=1, minElbow=180, maxElbow=0;
+    for(let j=0;j<200;j++) {
+      p.group.position.addScaledVector(p.vel,dt);
+      m.ball.mesh.position.copy(p.group.position).z+=12;
+      p._updateAnim(dt,speed);
+      if(j<60) continue;
+      const y=world(leg.foot).y / p.model.scale.y;
+      const a=angle(leg.arm,leg.fore);
+      if (y>heels) { heels=y; heelT=p.steps.phase; }
+      if (a>pump) { pump=a; armT=p.steps.phase; }
+      const bend=angle(leg.upper,leg.lower)-angle(leg.lower,leg.foot);
+      const elbow=world(leg.hand).sub(world(leg.fore)).angleTo(
+        world(leg.fore).sub(world(leg.arm)))*180/Math.PI;
+      minElbow=Math.min(minElbow,elbow);
+      maxElbow=Math.max(maxElbow,elbow);
+      const z=world(leg.hand).z/p.model.scale.z;
+      front=Math.max(front,z); rear=Math.min(rear,z);
+      low=Math.min(low,bend);
+      high=Math.max(high,bend);
+      height=Math.max(height,world(leg.upper).y/p.model.scale.y);
+      toe=Math.min(toe,world(leg.toe).y);
+      wrist=Math.max(wrist,leg.hand.quaternion.angleTo(leg.restHand));
+      if (!f.pose.every(Number.isFinite)) throw Error('Нет координат ткани');
+    }
+    const round=n=>Math.round(n*1000)/1000;
+    report[speed]={heel:round(heels),heelT:round(heelT),armT:round(armT),bend:[round(low),round(high)],
+      height:round(height),wrist:round(wrist),toe:round(toe),swing:[round(rear),round(front)],
+      elbow:[round(minElbow),round(maxElbow)]};
+    ok(toe>-.009 && toe<.03, 'Опора на газон '+speed);
+    if (!speed) ok(high<35 && low>4 && height>.94,'Свободная стойка');
+    if (speed===1.5) {
+      ok(front-rear>.4 && front-rear<.59,'Естественный размах при ходьбе');
+      ok(minElbow>11 && maxElbow<42,'Локоть не выпрямляется до упора');
+    }
+    if (speed>7) ok(rear<-.075 && rear>-.24,'Кисть уходит за таз на быстром беге');
+    if (speed>=4) {
+      ok(heelT>.30 && heelT<.425,'Возврат пятки '+speed);
+      ok(wrist>.04,'Инерция кисти '+speed);
+      ok(armT>.12 && armT<.235,'Противоход плеча '+speed);
+      ok(high<145 && low>6,'Предел колена '+speed);
+    }
+  }
+  if (fail.length) throw Error(fail.join(', ')+' '+JSON.stringify(report));
+  return report;
+}
+
+// Сгиб передних шипов нужно мерить по оболочке бутсы. Сустав на подъёме
+// может быть выше газона даже тогда, когда подошва далеко под ним.
+export function checkSoles({match:m}) {
+  if (m.state!=='intro') throw Error('Нужна новая вкладка');
+  const p=m.teams[0].players[9], kit=p.kitMesh, pos=kit.geometry.getAttribute('position');
+  const v=p.group.position.clone(), studs=[], report=[];
+  for (let i=0;i<pos.count;i++) if (pos.getY(i)<.028) studs.push(i);
+  if (!studs.length) throw Error('Нет подошвы');
+  m.state='play';
+  m.controlled=m.toucher=null;
+  const dt=1/60;
+  for (const [x,z] of [[0,0],[0,1.5],[0,4.2],[0,7.8],[-2.8,0],[0,-3.2]]) {
+    let low=Infinity,contacts=0;
+    p.reset(0,-6,0);
+    p.vel.set(x,0,z);
+    for(let j=0;j<150;j++) {
+      p.group.position.addScaledVector(p.vel,dt);
+      m.ball.mesh.position.copy(p.group.position).z+=12;
+      p._updateAnim(dt,p.vel.length());
+      if (j<60) continue;
+      p.group.updateMatrixWorld(true);
+      let sole=Infinity;
+      for(const i of studs) {
+        kit.getVertexPosition(i,v).applyMatrix4(kit.matrixWorld);
+        sole=Math.min(v.y,sole);
+      }
+      if (sole<.017) contacts++;
+      low=Math.min(low,sole);
+    }
+    report.push({x,z,lowestMm:Math.round(low*1000),contacts});
+    if (!(low>-.007 && contacts>=20)) throw Error('Подошва не на газоне '+JSON.stringify(report.at(-1)));
+  }
+  return report;
+}
+
+export async function checkFabric({match:m}) {
+  const {FrameBlend}=await import('../src/frame-blend.js');
+  if (m.state!=='intro') throw Error('Нужна новая вкладка');
+  const p=m.teams[1].players[2], f=p.cloth, r=m.replay, frame=new FrameBlend(m);
+  if (new Set(m.allPlayers.map(o=>o.cloth.pose)).size!==22) throw Error('Чужая форма');
+  const geom=p.kitMesh.geometry, mask=geom.getAttribute('aCloth'), pos=geom.getAttribute('position');
+  const pins=new Map(), active=[0,0,0,0];
+  for(let i=0;i<pos.count;i++) {
+    const key=[pos.getX(i),pos.getY(i),pos.getZ(i)].join(',');
+    const w=mask.getX(i), row=mask.getZ(i);
+    const state=[w,mask.getY(i),row,mask.getW(i)].join(',');
+    if(pins.has(key) && pins.get(key)!==state) throw Error('Разошлись копии вершины на шве');
+    pins.set(key,state);
+    if (!w) continue;
+    if (pos.getY(i)<.59 || pos.getY(i)>1.558) throw Error('Сместились бутсы или воротник');
+    active[row<0?3:row<2?0:row<4?1:2]++;
+  }
+  if (active.some(n=>n<100)) throw Error('Нет маски свободного участка '+active);
+  const dt=1/60;
+  const trace=[];
+  const error=(a,b)=>a.reduce((max,x,i)=>Math.max(max,Math.abs(x-b[i])),0);
+  p.reset(0,-8,0);
+  m.state='play';
+  m.controlled=m.toucher=null;
+  r.stop();
+  m.ball.mesh.position.copy(p.group.position).z+=.7;
+  let mixError=0, asymmetry=0;
+  for (let j=0;j<366;j++) {
+    const speed=j<180?7.8:j<260?Math.max(0,7.8-(j-180)*.28):3.2;
+    p.vel.set(0,0,speed);
+    frame.capture();
+    const from=f.pose.slice();
+    p.group.position.addScaledVector(p.vel,dt);
+    m.ball.mesh.position.copy(p.group.position).z+=.7;
+    p._updateAnim(dt,speed);
+    const end=f.pose.slice();
+    frame.show(.37);
+    mixError=Math.max(mixError,error(f.pose,end.map((x,i)=>from[i]+.37*(x-from[i]))));
+    frame.restore();
+    if (error(end,f.pose)) throw Error('Межкадровая поза осталась в физике');
+    asymmetry=Math.max(asymmetry,Math.abs(end[65]-end[97]));
+    const count=r.count;
+    r.elapsed+=dt;
+    r.record(dt,1);
+    if (count!==r.count) trace.push({pose:end,effort:p.steps.effort});
+    if(j===260) r.markGoal(r.players.indexOf(p));
+  }
+  if (mixError>1e-7 || asymmetry<.012 || !r.start(1)) throw Error('Не записались штанины или повтор '+JSON.stringify({mixError,asymmetry,count:r.count}));
+  let maxError=0, frames=0;
+  const velocity=f.velocity.slice(), saved=trace.at(-1).pose;
+  do {
+    for (let step=0;step<20;step++) {
+      r.pos=r.seg.from+(r.seg.to-r.seg.from)*step/20;
+      r._showFrame(0);
+      const i=Math.floor(r.pos), amount=r.pos-i;
+      const a=trace[i],b=trace[i+1]||a;
+      maxError=Math.max(maxError,error(f.pose,a.pose.map((x,k)=>x+amount*(b.pose[k]-x))));
+      if (Math.abs(p.replayEffort-(a.effort+amount*(b.effort-a.effort)))>1e-6) throw Error('Дыхание в повторе');
+      if (error(velocity,f.velocity)) throw Error('Повтор изменил скорость узлов');
+      frames++;
+    }
+  } while (r.skipSegment());
+  if (error(saved,f.pose)) throw Error('После повтора осталась форма из прошлого');
+  if (maxError>.000126) throw Error('Отклонение ткани '+maxError);
+  return {active,frames,mm:1000*maxError,asymmetry,mixError,bytes:r.fabric.byteLength};
+}

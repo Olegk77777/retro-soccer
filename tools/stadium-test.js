@@ -220,7 +220,7 @@ export function checkStadium(game=window.DBG) {
     match.state='intro';
     ball.reset();
     light.setShade(shade);
-    players.forEach((p,i)=>{p.sleeve.value=outfit[i];});
+    players.forEach((p,i)=>dressPlayers([p], ['short','long','winter'][outfit[i]]));
     d.setPitchPattern(pattern);
     d.setPitchWear(wear);
     light.select(savedMode);

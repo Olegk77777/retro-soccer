@@ -1,4 +1,5 @@
 import { legalDepth } from './line.js';
+import { updateCloth } from './cloth.js';
 // Бригада арбитров: главный судья на поле и двое боковых.
 //
 // Зачем: в кадре на поле ровно 22 фигуры и больше никого — это первое, что
@@ -74,7 +75,8 @@ class Official {
     const speed = Math.hypot(this.vel.x, this.vel.z);
     b.updateLoco(dt, speed);
     b.mixer.update(dt);
-    b.updatePose(dt, speed);   // и головой судья следит за мячом, как положено
+    b.updatePose(dt, speed);
+    if (b.cloth) updateCloth(b,dt);
   }
 }
 
