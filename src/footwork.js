@@ -135,6 +135,16 @@ function armPose(leg, model, swing, run, guard, keeper, height, spread, brace, e
   // уже проходит мимо корпуса, когда кисть ещё меняет направление.
   if (foreSwing) dir.applyAxisAngle(xAxis,-foreSwing);
   calf.setFromUnitVectors(target, dir).multiply(thigh).multiply(leg.restFore);
+  if (leg.support && !throwing) {
+    // При выносе кисти к груди большой палец приподнят, ладонь
+    // поворачивается внутрь. Угол ищем вокруг оси предплечья,
+    // оставляя часть естественного скручивания на взмахе.
+    axis.copy(leg.palm).applyQuaternion(calf);
+    const turn = Math.atan2(side*(axis.y*dir.z-axis.z*dir.y), -side*axis.x);
+    const release = (1-smooth((Math.abs(dir.x)-.46)/.42))*(1-.68*guard);
+    const twist = clamp(turn,-.92,.92)*(.27+.43*run)*release;
+    calf.premultiply(q.setFromAxisAngle(dir,twist));
+  }
   fore.quaternion.copy(thigh).invert().multiply(calf);
   hand.quaternion.copy(leg.restHand);
 }
@@ -182,6 +192,7 @@ export class Footwork {
         toeAxis: xAxis.clone().applyQuaternion(localRotation(foot, p.model).invert()),
         restArm: localRotation(arm, p.model),
         restFore: fore.quaternion.clone(),
+        palm: new THREE.Vector3(0,-1,0).applyQuaternion(localRotation(fore,p.model).invert()),
         beforeArm: new THREE.Quaternion(),
         beforeFore: new THREE.Quaternion(),
         restHand: hand.quaternion.clone(),

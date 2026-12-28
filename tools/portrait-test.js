@@ -143,6 +143,8 @@ export function checkMotion({match:m}) {
   const leg=p.steps.limbs[0], dt=1/60;
   const world=bone=>bone.getWorldPosition(p.group.position.clone()).sub(p.group.position);
   const angle=(a,b)=>{const d=world(b).sub(world(a));return Math.atan2(d.z,-d.y)*180/Math.PI;};
+  const handBind=leg.restArm.clone().multiply(leg.restFore).multiply(leg.restHand).invert();
+  const palm=p.group.position.clone(), rotation=leg.hand.quaternion.clone();
   const fail=[];
   const ok=(v,t)=>{if(!v) fail.push(t);};
   const report={};
@@ -154,7 +156,7 @@ export function checkMotion({match:m}) {
     p.vel.set(0,0,speed);
     let heels=-1, pump=-180, low=90, high=-90, wrist=0, toe=2, height=0;
     let heelT, armT, front=-1, rear=1, minElbow=180, maxElbow=0;
-    let flexInFlight=0, tiltAtHeel=0;
+    let flexInFlight=0, tiltAtHeel=0, palmAngle=0;
     for(let j=0;j<200;j++) {
       p.group.position.addScaledVector(p.vel,dt);
       m.ball.mesh.position.copy(p.group.position).z+=12;
@@ -175,6 +177,9 @@ export function checkMotion({match:m}) {
         world(leg.fore).sub(world(leg.arm)))*180/Math.PI;
       minElbow=Math.min(minElbow,elbow);
       maxElbow=Math.max(maxElbow,elbow);
+      leg.hand.getWorldQuaternion(rotation).multiply(handBind);
+      palm.set(0,-1,0).applyQuaternion(rotation);
+      palmAngle=Math.max(palmAngle,Math.asin(Math.abs(palm.y))*180/Math.PI);
       const z=world(leg.hand).z/p.model.scale.z;
       front=Math.max(front,z); rear=Math.min(rear,z);
       low=Math.min(low,bend);
@@ -187,7 +192,7 @@ export function checkMotion({match:m}) {
     const round=n=>Math.round(n*1000)/1000;
     report[speed]={heel:round(heels),heelT:round(heelT),armT:round(armT),bend:[round(low),round(high)],
       height:round(height),wrist:round(wrist),toe:round(toe),swing:[round(rear),round(front)],
-      elbow:[round(minElbow),round(maxElbow)],tiltAtHeel:round(tiltAtHeel),flexInFlight:round(flexInFlight)};
+      elbow:[round(minElbow),round(maxElbow)],tiltAtHeel:round(tiltAtHeel),flexInFlight:round(flexInFlight),palm:round(palmAngle)};
     ok(toe>-.009 && toe<.03, 'Опора на газон '+speed);
     if (!speed) ok(high<35 && low>4 && height>.94,'Свободная стойка');
     if (speed===1.5) {
@@ -196,6 +201,7 @@ export function checkMotion({match:m}) {
     }
     if (speed>7) {
       ok(rear<-.075 && rear>-.24,'Кисть уходит за таз на быстром беге');
+      ok(palmAngle<32,'Ладонь повёрнута к груди, без резкого проворота вниз');
       ok(tiltAtHeel>72 && tiltAtHeel<110 && flexInFlight<27,
         'Вверху пятки носок направлен вниз вместе с голенью');
     }
