@@ -56,7 +56,7 @@ export const HEADSHAPE = {
   spread: 0.85,
 };
 
-const ORDER = ['wide', 'long', 'jaw', 'profile', 'cheek', 'wing', 'orbit', 'lips'];
+const ORDER = ['wide', 'long', 'jaw', 'profile', 'cheek', 'wing', 'orbit', 'lips', 'chin', 'mouth', 'asymmetry'];
 
 function hash(str) {
   let h = 2166136261;
@@ -107,7 +107,7 @@ export function headShapeOf(look) {
   if (given?.long == null) out.long = clamp1(out.long*.52-.75);
   if (given?.profile == null) out.profile*=.77;
   if (given?.orbit == null) out.orbit*=.81;
-  if (given?.lips == null) out.lips=clamp1(.35+out.lips*.75);
+  if (given?.lips == null) out.lips=clamp1(.27+out.lips*.8-out.cheek*.37);
   return out;
 }
 
@@ -239,6 +239,9 @@ export function buildHeadMorphs(gltf) {
   const wing = new Float32Array(n*3);
   const orbit = new Float32Array(n*3);
   const lips = new Float32Array(n*3);
+  const mandible = new Float32Array(n*3);
+  const muzzle = new Float32Array(n*3);
+  const uneven = new Float32Array(n*3);
   const anatomy = new Float32Array(n*3);
   const mimics = new Float32Array(n*3);
   const uv1 = geo.attributes.uv1;
@@ -259,13 +262,17 @@ export function buildHeadMorphs(gltf) {
     jaw[j]=x*A.jaw*low*(1-.27*chin)*.83;
     jaw[j+2]=(z-zc)*.046*low;
     if (z<.014 || y>=1.734) continue;
-    const front=smooth((z-.014)/.042);
+    const front=smooth((z-.014)/.042)*smooth((1.734-y)/.014);
     const tip=front*bell(ax/.018)*bell((y-1.66)/.023);
     profile[j+2]=A.profile*tip;
-    profile[j+1]=-tip*.0024;
+    profile[j+1]=-tip*.0048;
+    profile[j+2]+=.0023*front*bell(ax/.012)*bell((y-1.677)/.009);
     const bone=front*bell((ax-.049)/.024)*bell((y-1.661)/.022);
     cheek[j]=Math.sign(x)*bone*A.cheek;
     cheek[j+2]=bone*A.cheek*.78;
+    const hollow=front*bell((ax-.045)/.021)*bell((y-1.631)/.019);
+    cheek[j+2]-=.0028*hollow;
+    cheek[j]-=Math.sign(x)*.0027*hollow;
     // Ширина крыльев, высота наружного уголка глаза и объём губ
     // меняются независимо от длины носа, подбородка и ширины головы.
     const nostril=front*bell((ax-.0155)/.0125)*bell((y-1.655)/.014);
@@ -275,15 +282,34 @@ export function buildHeadMorphs(gltf) {
     wing[j]=Math.sign(x)*.0036*nostril;
     wing[j+2]=.0013*nostril;
     const eye=front*bell((ax-.037)/.023)*bell((y-1.689)/.017);
-    orbit[j+1]=.00175*eye*(ax-.031)/.024;
+    orbit[j+1]=.0032*eye*(ax-.031)/.022;
     orbit[j+2]=-.0025*eye;
-    orbit[j]=Math.sign(x)*.0027*eye;
+    orbit[j]=Math.sign(x)*.0038*eye;
     const byUv=1.815-.241*uv.getY(i);
     const line=byUv-1.6265;
     const mouth=front*bell(ax/.027)*bell(line/.011);
-    lips[j+1]=.34*line*mouth;
-    lips[j+2]=.0022*mouth;
-    lips[j]=.17*x*mouth;
+    lips[j+1]=.39*line*mouth;
+    lips[j+2]=.0027*mouth;
+    lips[j]=.101*x*mouth;
+    // Нижняя треть лица. При более длинной челюсти вперёд выходит
+    // середина подбородка. Разрез рта и его ширина задаются отдельно.
+    const centre=front*bell(ax/.031)*bell((y-1.593)/.020);
+    mandible[j]=.13*x*centre;
+    mandible[j+1]=-.0052*front*smooth((1.627-y)/.046);
+    mandible[j+2]=.0069*centre-.0018*front*bell(ax/.006)*bell((y-1.593)/.008);
+    const broad=front*bell(ax/.041)*bell(line/.016);
+    const cornerline=front*bell((ax-.026)/.011)*bell(line/.012);
+    muzzle[j]=.155*x*broad;
+    muzzle[j+1]=.0032*broad+.0014*cornerline;
+    muzzle[j+2]=-.0013*cornerline;
+    // Эту асимметрию хорошо видно анфас. Одна бровь выше другой,
+    // кончик носа и середина губ чуть смещены относительно друг друга.
+    // На поверхности век и губ смещаем оба края вместе. Щелей нет.
+    const sign=Math.sign(x);
+    const brow=front*bell((ax-.036)/.025)*bell((y-1.707)/.012);
+    uneven[j]=.00195*tip-.00165*mouth;
+    uneven[j+1]=sign*(.00263*brow+.00061*eye+.00148*cornerline-.0011*bone);
+    uneven[j+2]=sign*(.00153*bone-.0011*cornerline);
     // Смыкание идёт по поверхности рта. У нижних рядов высота
     // выбирается по развёртке, чтобы не перекашивать уголки.
     const part=1-smooth((line+.00128)/.00256);
@@ -315,7 +341,8 @@ export function buildHeadMorphs(gltf) {
   geo.morphAttributes.position = [
     mk(wide, 'wide'), mk(long, 'long'), mk(jaw, 'jaw'),
     mk(profile, 'profile'), mk(cheek, 'cheek'), mk(wing, 'wing'),
-    mk(orbit, 'orbit'), mk(lips, 'lips'), mk(shout, 'shout'),
+    mk(orbit, 'orbit'), mk(lips, 'lips'), mk(mandible, 'chin'),
+    mk(muzzle, 'mouth'), mk(uneven, 'asymmetry'), mk(shout, 'shout'),
   ];
   geo.morphAttributes.normal=shapeNormals(geo,geo.morphAttributes.position);
   if (uv1 && geo.index) fieldHead(geo);

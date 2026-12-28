@@ -171,8 +171,12 @@ export function haircut(look) {
 
 export function hairline(style,variant,angle) {
   const st=STYLES[style] || STYLES.short;
-  const a=Math.acos(Math.cos(angle)), tight=style==='thin', cut=style==='short';
-  const height=cut ? [.010,-.006,.008,-.005,.002,-.002,.013,-.007][variant] : 0;
+  // Развёртка идёт от −π до π, а секции купола от 0 до 2π.
+  // Приводим угол к одной стороне пробора, включая отдельные пряди.
+  angle=Math.atan2(Math.sin(angle),Math.cos(angle));
+  const a=Math.abs(angle), tight=style==='thin', cut=style==='short';
+  const height=cut ? [.010,-.006,.008,-.002,.002,-.004,.013,-.007][variant] :
+    style==='afro' ? (variant%2 ? .002:-.003) : style==='long' ? .008 : .002;
   const corner=(tight ? .015 : cut ? .006+.003*Math.sin(variant) : .005)
     * Math.exp(-((a-.68)**2)/.054);
   const part=cut && [1,3,5].includes(variant);
@@ -180,11 +184,17 @@ export function hairline(style,variant,angle) {
   // ограничиваем ширину, чтобы под ухом не появлялся острый клин.
   const side=Math.abs(a-1.217-.012*Math.sin(variant));
   const fade=1-ease(.047,.205,side);
-  const temple=1.709+height*.31-(.019+.006*Math.sin(variant+2))*fade
+  const temple=1.708+height*.31-(.017+.007*Math.sin(variant+2))*fade
     +.0019*Math.sin(14*angle+variant)*fade;
-  const fringe=(part ? .005 : .0023)*Math.cos((part ? 3 : 6)*angle+variant);
+  const sidePart=part ? Math.sin(variant)*.59 : 0;
+  // Отклоняем чёлку относительно пробора. У очень коротких стрижек
+  // линия выше и ровнее, у длинных оставляем небольшие залысины.
+  const fore=angle-sidePart;
+  const fringe=(part ? .0051 : .0027)*Math.cos((part ? 3.6 : 6)*fore+variant)
+    +(cut ? .0025:.0012)*Math.cos(9*fore-variant)*ease(.92,.04,a)
+    +(cut && variant===5 ? .0055*ease(.42,0,Math.abs(fore-.18)) : 0);
   const brow=st.lowFront+height+corner-fringe;
-  const front=THREE.MathUtils.lerp(brow,temple,ease(.66,1.16,a));
+  const front=THREE.MathUtils.lerp(brow,temple,ease(.57,1.135,a));
   const neck=st.lowBack+height-.003*Math.cos(7*angle+variant);
   return THREE.MathUtils.lerp(front,neck,ease(1.70,2.08,a))
     +.00106*Math.sin(17*angle+variant)+.00079*Math.cos(37*angle-variant);
@@ -229,8 +239,8 @@ function strandTexture() {
 function capGeometry(style,variant) {
   const st=STYLES[style], n=HAIR.segments;
   const tight=style==='thin', curly=style==='afro', long=style==='long';
-  const volume=style==='short' ? [.48,1.13,.70,1.07,.64,1.21,.36,1.08][variant]
-    : curly ? (variant%2 ? .71 : .95) : 1;
+  const volume=style==='short' ? [.34,1.20,.59,.69,.65,1.23,.29,.87][variant]
+    : curly ? (variant%2 ? .56 : .96) : long ? .72:1;
   const swept=long ? .55 : tight || curly ? 0 : [.0,-1,.29,.89,.18,-.94,0,.16][variant];
   const grain=curly ? .0035 : tight ? .00054 : .00144;
   const verts=[],tones=[],idx=[],uv=[];
@@ -245,7 +255,11 @@ function capGeometry(style,variant) {
     const z=low+(1.818-low)*Math.sin(layer*Math.PI/2);
     const p=profileAt(z), top=ease(1.735,1.818,z)*ease(0,.32,t);
     const crown=1-ease(1.800,1.818,z);
-    const root=t<0 ? -.006 : -.00015+.00245*ease(0,.158,t);
+    // У висков и на затылке объём постепенно сходит на нет.
+    // Одновременно на коже прорисованы отдельные короткие волосы.
+    const side=ease(.71,1.15,Math.acos(cos));
+    const startSide=(long ? .0011 : tight ? .0025 : .0021)*side;
+    const root=t<0 ? -.006 : -.00046-startSide+(.0026+startSide)*ease(0,.158,t);
     const band=top*.69+.31*layer;
     const contour=1+.34*swept*sin+.17*Math.cos(2*a+variant)*crown;
     const wave=.44*Math.sin(11*a+layer*7+variant)+.38*Math.cos(19*a-12*layer)
@@ -254,9 +268,9 @@ function capGeometry(style,variant) {
     const part=ease(.045,0,Math.abs(Math.sin(a-.58*swept+.22*layer)));
     const growth=st.grow*volume*contour*ease(0,.26,t)*(.19+.81*ease(1.695,1.782,z));
     const loft=t<0 ? 0 : growth+Math.min(1,layer*15)*grain*(wave+curl)+raise;
-    const thick=root+(loft-growth*.43*part*Math.abs(swept))*crown;
+    const thick=root+(loft-growth*.59*part*Math.abs(swept))*crown;
     const taper=1-ease(1.815,1.818,z);
-    const x=(p[1]+thick)*sin*taper+.013*swept*top;
+    const x=(p[1]+thick)*sin*taper+.011*swept*top;
     const y=z-HEAD_BONE_Z+top*(st.lift*volume*(.78+.22*contour)+(loft-growth)*.78);
     const depth=((p[2]+thick)*cos-p[3])*taper-.008*(1-taper)-.009*Math.abs(swept)*top;
     verts.push(x,y,depth);

@@ -1,5 +1,6 @@
 // В отдельной вкладке после загрузки всех игроков, до свистка.
 // (await import('./tools/portrait-test.js')).checkPortrait(DBG)
+import { hairline } from '../src/hair.js';
 import { updateEyes } from '../src/gaze.js';
 import { dressPlayers } from '../src/sleeves.js';
 
@@ -111,6 +112,30 @@ export function checkPortrait({match, camera} = window.DBG) {
     } finally {
       p.steps.effort=exertion;
       p.setCheer(0);
+    }
+    let edgeDelta=0;
+    for(const style of ['thin','short','afro','long']) for(let i=0;i<8;i++){
+      for(let k=-100;k<=100;k++) {
+        const a=Math.PI*k/100;
+        const d=Math.abs(hairline(style,i,a)-hairline(style,i,a+2*Math.PI));
+        edgeDelta=Math.max(edgeDelta,d);
+      }
+    }
+    ok(edgeDelta<.00001,'У волос и кожи одна линия стыка с обеих сторон пробора');
+    // Лица различаются даже при одинаковом масштабе черепа. Сравниваем
+    // вынос подбородка, положение уголка рта и разность высот бровей.
+    const shapes=head.morphTargetDictionary;
+    for(const name of ['chin','mouth','asymmetry']) {
+      const shape=close.morphAttributes.position[shapes[name]];
+      const weights=players.map(o=>o.faceMesh.morphTargetInfluences[shapes[name]]);
+      let power=0, crown=0;
+      if (shape) for(let i=0;i<shape.count;i++){
+        const d=Math.hypot(shape.getX(i),shape.getY(i),shape.getZ(i));
+        if(close.attributes.position.getY(i)>1.737) crown=Math.max(d,crown);
+        power=Math.max(power,d);
+      }
+      ok(power*(Math.max(...weights)-Math.min(...weights))>.0026 && crown===0,
+        'Личная форма '+name+' изменяет контуры лица ниже края волос');
     }
     const ids=new Set(players.map(o=>o.faceMesh.morphTargetInfluences.slice(0,5).join(',')));
     ok(ids.size===22, '22 независимых профиля');
