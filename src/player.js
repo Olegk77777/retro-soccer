@@ -31,7 +31,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=skin102')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=hair103')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -106,9 +106,8 @@ function getKitTexture(gltf, texturePath, colorHex, look) {
   return tex;
 }
 
-// Причёски переехали в src/hair.js: там и геометрия стрижек, и пружина для
-// длинных волос. Здесь остался только вызов — модель одна на всех, а стиль
-// и цвет приходят из squad.
+// Геометрия и движение волос подключаются через src/hair.js.
+// У команды общая модель, стрижку, укладку и цвет задаёт состав.
 
 // Временные вектора для handsWorldPoint — без аллокаций в кадре
 const _handA = new THREE.Vector3();
@@ -1358,8 +1357,8 @@ export class Player {
     this.goalReaction=0;
     this.setCheer(0);
     this.group.position.set(x, 0, z);
-    // Причёску тоже «телепортируем»: пружина считает разницу положений за
-    // кадр, и прыжок фигуры через полполя она бы приняла за рывок головой.
+    // Очищаем скорость узлов. Переход на новую точку поля за один кадр
+    // дал бы волосам такой же импульс, как резкий рывок головой.
     if (this.hair) this.hair.reset();
     this.steps?.reset();
     this.cloth?.reset();
@@ -1435,7 +1434,7 @@ export class Player {
     this._slideCd = 0;
     // Поза удара при телепорте не переносится: розыгрыш с центра или
     // расстановка под стандарт не должны застать игрока с наклоном и скруткой
-    // от прошлого касания (то же правило, что у пружины причёски)
+    // от прошлого касания (то же правило, что у узлов причёски)
     this._leanWant = null;
     this._leanT = 0;
     this._leanPost = 0;

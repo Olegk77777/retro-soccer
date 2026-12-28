@@ -426,8 +426,12 @@ export async function checkFabric({match:m}) {
   if (active.some(n=>n<100)) throw Error('Нет маски свободного участка '+active);
   const dt=1/60;
   const trace=[];
-  const hair=m.allPlayers.find(o=>o.hair?.tail)?.hair;
-  const tail=hair?.tail;
+  const long=m.allPlayers.filter(o=>o.hair?.motion?.guides.count);
+  if(!['tied','loose'].every(kind=>long.some(o=>o.hair.motion.kind===kind)))
+    throw Error('В составе не хватает одной из двух длинных причёсок');
+  const heads=[...long,p].filter(o=>o.hair?.motion);
+  const hairs=()=>heads.map(o=>o.hair.motion.pose.slice());
+  for(let i=0;i<long.length;i++)long[i].reset(i*2-4,-8,0);
   const error=(a,b)=>a.reduce((max,x,i)=>Math.max(max,Math.abs(x-b[i])),0);
   p.reset(0,-8,0);
   m.state='play';
@@ -440,26 +444,39 @@ export async function checkFabric({match:m}) {
     p.group.rotation.y=p.rot=j<262 ? 0 : Math.min(1.76,(j-262)*.092);
     p.vel.set(Math.sin(p.rot)*speed,0,Math.cos(p.rot)*speed);
     frame.capture();
-    const from=f.pose.slice();
+    const from=f.pose.slice(),startHair=hairs();
     p.group.position.addScaledVector(p.vel,dt);
     m.ball.mesh.position.copy(p.group.position).z+=.7;
     p._updateAnim(dt,speed);
-    // Отклоняем подвес в разных плоскостях. Тот же кадр при смене
-    // камеры должен вернуть тот же угол, даже если время не шло.
-    if(tail) tail.rotation.set(.42*Math.sin(j*.064),0,.21*Math.cos(j*.105));
-    const end=f.pose.slice();
+    // У двух игроков разные траектории, поворот головы и инерция.
+    // Ошибочная адресация общей записи даст чужую причёску в повторе.
+    for(let i=0;i<long.length;i++){
+      const other=long[i],turn=(i%2?-1:1)*p.rot;
+      other.group.rotation.y=other.rot=turn;
+      other.vel.set(Math.sin(turn)*speed,0,Math.cos(turn)*speed);
+      other.group.position.addScaledVector(other.vel,dt);
+      other._updateAnim(dt,speed);
+    }
+    const end=f.pose.slice(),endHair=hairs();
     frame.show(.37);
     mixError=Math.max(mixError,error(f.pose,end.map((x,i)=>from[i]+.37*(x-from[i]))));
+    for(let h=0;h<heads.length;h++){
+      const mid=startHair[h].map((v,k)=>v+.37*(endHair[h][k]-v));
+      mixError=Math.max(mixError,error(mid,heads[h].hair.motion.pose));
+    }
     frame.restore();
+    if(heads.some((o,h)=>error(o.hair.motion.pose,endHair[h])))throw Error('Волосы не восстановились после вывода кадра');
     if (error(end,f.pose)) throw Error('Межкадровая поза осталась в физике');
     asymmetry=Math.max(asymmetry,Math.abs(end[65]-end[97]));
     torque=Math.max(torque,Math.abs(f.shear[1]));
     const count=r.count;
     r.elapsed+=dt;
     r.record(dt,1);
-    if (count!==r.count) trace.push({pose:end,effort:p.steps.effort,tail:tail?.quaternion.clone()});
+    if (count!==r.count) trace.push({pose:end,effort:p.steps.effort,hair:endHair});
     if(j===260) r.markGoal(r.players.indexOf(p));
   }
+  if(long.some((o,i)=>!trace.some(x=>x.hair[i].some(v=>Math.abs(v)>.027))))throw Error('Волосы в беге неподвижны');
+  const savedHair=hairs(),speeds=heads.map(o=>o.hair.motion.velocity.slice());
   if (!(torque>.005 && torque<=.0151)) throw Error('Поворот не сдвинул подол');
   if (mixError>1e-7 || asymmetry<.012 || !r.start(1)) throw Error('Не записались штанины или повтор '+JSON.stringify({mixError,asymmetry,count:r.count}));
   let maxError=0, tailError=0, frames=0;
@@ -472,16 +489,18 @@ export async function checkFabric({match:m}) {
       const a=trace[i],b=trace[i+1]||a;
       maxError=Math.max(maxError,error(f.pose,a.pose.map((x,k)=>x+amount*(b.pose[k]-x))));
       if (Math.abs(p.replayEffort-(a.effort+amount*(b.effort-a.effort)))>1e-6) throw Error('Дыхание в повторе');
-      if(tail) {
-        const sample=a.tail.clone().slerp(b.tail,amount);
-        tailError=Math.max(tailError,sample.angleTo(tail.quaternion));
+      for(let h=0;h<heads.length;h++){
+        const sample=a.hair[h].map((x,k)=>x+amount*(b.hair[h][k]-x));
+        const hair=heads[h].hair.motion;
+        tailError=Math.max(tailError,error(sample,hair.pose));
+        if(error(hair.velocity,speeds[h]))throw Error('Повтор изменил скорость волос');
       }
       if (error(velocity,f.velocity)) throw Error('Повтор изменил скорость узлов');
       frames++;
     }
   } while (r.skipSegment());
-  if(tail && (tailError>.0001 || trace.at(-1).tail.angleTo(tail.quaternion)>.00001))
-    throw Error('Хвост в повторе сместился на '+tailError);
+  if(!(tailError<.0000103) || heads.some((o,h)=>error(o.hair.motion.pose,savedHair[h])))
+    throw Error('Отклонение волос в повторе '+tailError);
   if (error(saved,f.pose)) throw Error('После повтора осталась форма из прошлого');
   if (maxError>.000126) throw Error('Отклонение ткани '+maxError);
   return {active,frames,mm:1000*maxError,asymmetry,torque,mixError,tailError,bytes:r.fabric.byteLength};

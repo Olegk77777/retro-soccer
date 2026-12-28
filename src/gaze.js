@@ -36,11 +36,7 @@ export function updateEyes(match,camera,preview=null) {
     const range=camera.position.distanceTo(player.group.position)*lens;
     chooseHead(face,range);
     poseLight(player,camera,range);
-    const hair=player.hair;
-    if (hair?.cap) {
-      if (range<13) hair.cap.geometry=hair.cuts.near;
-      if (range>15) hair.cap.geometry=hair.cuts.far;
-    }
+    player.hair?.render(range);
     const grip=player.skinMesh?.material.userData.grip;
     const effort=preview?.effort ?? (replay.playing ? player.replayEffort||0 : player.steps?.effort||0);
     const cheer=player.cheer||0;

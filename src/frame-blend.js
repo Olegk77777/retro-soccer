@@ -25,11 +25,12 @@ class Body {
     this.start.copy(root.quaternion);
     this.fabric=this.p.cloth;
     this.fabric?.capture();
+    this.hair=this.p.hair?.motion;
+    this.hair?.capture();
     const rig = this.p.poseBlend?.bones;
     if (rig && rig !== this.rig) {
       this.rig = rig;
       const view=rig.filter(j=>j.matrixAutoUpdate);
-      if (this.p.hair?.tail) view.push(this.p.hair.tail);
       this.joints = view.map((joint) => ({
         joint,
         v: new THREE.Vector3(),
@@ -48,6 +49,7 @@ class Body {
     this.visible = root.visible && root.position.distanceToSquared(this.origin) < 1;
     if (!this.visible) return;
     this.fabric?.show(k);
+    this.hair?.show(k);
     this.savePosition();
     root.position.lerpVectors(this.origin, this.end, k);
     root.quaternion.copy(rot.slerpQuaternions(this.start, root.quaternion, k));
@@ -93,6 +95,7 @@ class Body {
   restore() {
     if (!this.visible) return;
     this.fabric?.restore();
+    this.hair?.restore();
     this.restorePosition();
     for (const { joint } of this.joints) joint.matrixAutoUpdate = true;
   }

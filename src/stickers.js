@@ -58,6 +58,7 @@ async function portrait(renderer, player, side) {
   model.traverse(o => {
     if (!o.isMesh) return;
     const m = o.material;
+    if(m.name==='filaments'||m.name==='fringe')o.visible=false;
     if (player.hair?.cuts && o.geometry === player.hair.cuts.far)
       o.geometry = player.hair.cuts.near;
     const face = m.name === 'head';

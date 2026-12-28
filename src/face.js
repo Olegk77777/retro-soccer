@@ -112,7 +112,7 @@ function pigment(path,name) {
   });
 }
 function irisTexture() {
-  return irisReady ??=pigment('./textures/faces/irises.jpg?v=skin102','iris').then(tex=>{
+  return irisReady ??=pigment('./textures/faces/irises.jpg?v=hair103','iris').then(tex=>{
     irisMap.value=tex;
     hasIris.value=1;
   }).catch(()=>console.warn('Нет карты радужек, оставляем процедурный рисунок'));
@@ -121,7 +121,7 @@ function irisTexture() {
 // Одна нейтральная высотная карта для всех оттенков кожи от лба до
 // ключиц. Мип-уровни гасят поры на дальнем плане и на косых гранях.
 function microRelief() {
-  return grainReady ??=pixels.loadAsync('./textures/faces/pores.jpg?v=skin102').then(tex=>{
+  return grainReady ??=pixels.loadAsync('./textures/faces/pores.jpg?v=hair103').then(tex=>{
     tex.name='skin/pores';
     tex.flipY=false;
     tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;
@@ -162,7 +162,7 @@ function faceSurface(look,base) {
   const tone={value:new THREE.Vector4(r/.37626,g/.19462,b/.13014,0)};
   const print={value:null};
   const skin={tone,print,irisMap,hasIris};
-  const path='./textures/faces/'+id+'.jpg?v=skin102';
+  const path='./textures/faces/'+id+'.jpg?v=hair103';
   const ready=id ? pigment(path,'skin/'+id).then(tex=>{
     print.value=tex;
     tone.value.w=1;
@@ -270,7 +270,7 @@ export function faceTexture(look = {}, shout = false) {
   // выпуклой части сетки. На карте остаётся кожа под закрытым веком.
   const gap=FACE.eyeGap, half=.188/(Math.PI*2), eyeW=WU(half);
   const eyeH=HV(.019);
-  const browCol=mix(hairCol,[36,23,21],.4);
+  const browCol=mix(hairCol,[36,23,21],hairCol[0]>180?.67:.4);
   const blush=mix(skin,[169,68,62],.35);
   const warm=mix(skin,[123,62,54],.42);
   const cool=mix(skin,[67,58,70],.43);
@@ -433,7 +433,7 @@ export function faceTexture(look = {}, shout = false) {
   const style = look.hair || 'short';
   if (style !== 'none') {
     const variant = haircut(look);
-    const rootCol=mix(hairCol,[16,13,16],.40);
+    const rootCol=mix(hairCol,[16,13,16],hairCol[0]>180?.57:.40);
     for (let k=0; k<CW; k++) {
       const angle=(k/CW-.5)*Math.PI*2;
       const edge=Y((hairline(style,variant,angle)-1.574)/.241);
@@ -441,7 +441,7 @@ export function faceTexture(look = {}, shout = false) {
       // плотность к щеке редеет, нижнего сплошного канта нет.
       const temple=smooth(.74,1.18,Math.abs(angle));
       const fringe=roll(seed,3200+k);
-      const fade=1+temple*1.16;
+      const fade=.79+temple*.65;
       const depth=(2.8+3.4*fringe)*fade;
       const stop=edge+depth*(.34+.52*roll(seed,6900+k));
       const grad=g.createLinearGradient(0,edge-11*fade,0,stop+2*fade);
@@ -451,12 +451,12 @@ export function faceTexture(look = {}, shout = false) {
       grad.addColorStop(1,css(hairCol,0));
       g.fillStyle=grad;
       g.fillRect(k,0,1,stop+fade*2);
-      g.strokeStyle=css(rootCol,.27+.42*roll(seed,5200+k));
-      g.lineWidth=.47+.48*roll(seed,6100+k);
+      g.strokeStyle=css(rootCol,.20+.33*roll(seed,5200+k));
+      g.lineWidth=.31+.39*roll(seed,6100+k);
       g.beginPath();
       g.moveTo(k-.45,edge-3);
       const sweep=2.6*temple*Math.sign(angle)+1.72*(fringe-.38);
-      g.quadraticCurveTo(k+sweep,edge+.62,k+sweep*.60,edge+(1+fringe*4.85)*fade);
+      g.quadraticCurveTo(k+sweep,edge+.62,k+sweep*.60,edge+(.61+fringe*3.97)*fade);
       g.stroke();
     }
   }
