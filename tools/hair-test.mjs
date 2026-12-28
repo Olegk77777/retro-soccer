@@ -64,6 +64,29 @@ for(const kind of ['tied','loose']){
     assert.ok(maxError(poses[328],poses[378])<.0007,'Волосы раскачиваются в покое');
     assert.ok(m.guides.count>=7);
   });
+  test(kind+' · отдельные кончики отклоняются поперёк пряди и затихают после остановки',()=>{
+    const m=new HairMotion(kind);
+    const n=m.guides.count;
+    assert.equal(m.tips.length,n*3);
+    let peak=0,trail=0,diversity=0;
+    for(let f=0;f<375;f++){
+      const a=f<95?Math.min(1.61,Math.max(0,(f-57)*.073)):1.61;
+      m.advance(dt,head(0,Math.min(98,Math.max(0,f-4))*.108,a),calm);
+      const p=m.strands,t=m.tips;
+      for(let i=0;i<n;i++){
+        const k=(i+1)*stride-3,l=3*i;
+        const size=Math.hypot(t[l],t[l+1],t[l+2]);
+        const dot=(p[k]-p[k-3])*t[l]+(p[k+1]-p[k-2])*t[l+1]+(p[k+2]-p[k-1])*t[l+2];
+        assert.ok(Math.abs(dot)<1e-8,'Кончики удлинили локон');
+        assert.ok(size<.013,'Слишком сильный хлыст '+size);
+        if(f<90)peak=Math.max(peak,size);
+        if(f>103&&f<126)trail=Math.max(trail,size);
+        if(i>0&&i<m.guides.main)diversity=Math.max(diversity,Math.abs(t[l]-t[l-3]));
+      }
+    }
+    assert.ok(peak>.002&&trail>.0008&&diversity>.001,'Пряди движутся одинаково');
+    assert.ok(m.tips.every(x=>Math.abs(x)<.00006));
+  });
   test(kind+' · ветер меняет направление движения в системе координат стадиона',()=>{
     function lean(a,direction) {
       const m=new HairMotion(kind);

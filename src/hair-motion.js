@@ -76,9 +76,11 @@ export function guidesFor(kind){
   CACHE.set(kind,guides);
   return guides;
 }
+// Смещения макушки, узлов и поперечный изгиб свободных кончиков.
+const values=g=>g.kind==='none'?0:6+g.rest.length+g.count*3;
 export function hairSize(look){
   const kind=groomKind(look);
-  return kind==='none'?0:6+guidesFor(kind).rest.length;
+  return values(guidesFor(kind));
 }
 
 // Обратные оси трёхмерного базиса. Между шагами оси могут не быть
@@ -228,17 +230,19 @@ export class HairMotion{
     this.kind=kind;
     const g=this.guides=guidesFor(kind);
     this.lead=g.lead;
-    const n=kind==='none'?0:g.rest.length+6;
+    const n=values(g), base=n-g.count*3;
     this.pose=new Float32Array(n);
-    this.offsets=this.pose.subarray(6);
+    this.offsets=this.pose.subarray(6,base);
+    this.tips=this.pose.subarray(base);
     this.start=new Float32Array(n);
     this.end=new Float32Array(n);
     this.live=new Float32Array(n);
     this.velocity=new Float64Array(n);
-    this.world=new Float64Array(n);
-    this.point=new Float64Array(n);
+    this.recoil=this.velocity.subarray(base);
+    this.world=new Float64Array(base);
+    this.point=new Float64Array(base);
     this.strands=this.point.subarray(6);
-    this.rest=new Float64Array(n);
+    this.rest=new Float64Array(base);
     if(n) {
       this.rest.set([0,.173,.056,0,.129,-.092]);
       this.rest.set(g.rest,6);
@@ -306,10 +310,49 @@ export class HairMotion{
         }
         p[i]=r[i]+dx;p[i+1]=r[i+1]+dy;p[i+2]=r[i+2]+dz;
       }
-      if(g.count)constrain(this.strands,g,body,q);
+      if(g.count){
+        constrain(this.strands,g,body,q);
+        this.bendEnds(h,q,wind);
+      }
       this.commit(q,1/h);
     }
     old.set(head);
+  }
+
+  // Тонкие кончики быстрее подхватывает воздух. Для каждой пряди
+  // считаем дополнительный упругий изгиб от разницы сопротивлений
+  // и ускорения последнего узла. Вдоль волоса вытяжки не добавляем.
+  bendEnds(h,m,wind){
+    const p=this.point,M=this.inv,g=this.guides,v=this.velocity,w=this.world;
+    const t=this.tips,r=this.recoil;
+    for(let lane=0;lane<g.count;lane++){
+      const i=6+(lane+1)*ROW-3,j=3*lane;
+      const x=p[i],y=p[i+1],z=p[i+2];
+      const vx=clamp((m[12]+m[0]*x+m[4]*y+m[8]*z-w[i])/h,-20,20);
+      const vy=clamp((m[13]+m[1]*x+m[5]*y+m[9]*z-w[i+1])/h,-20,20);
+      const vz=clamp((m[14]+m[2]*x+m[6]*y+m[10]*z-w[i+2])/h,-20,20);
+      const dx=wind.x-vx,dy=-vy,dz=wind.z-vz;
+      const k=i/3-2;
+      const drag=h*g.drag[k]*.47*Math.min(13,Math.sqrt(dx*dx+dy*dy+dz*dz));
+      const ax=clamp(drag*dx+.129*(v[i]-vx),-.31,.31);
+      const ay=clamp(drag*dy+.129*(v[i+1]-vy),-.31,.31);
+      const az=clamp(drag*dz+.129*(v[i+2]-vz),-.31,.31);
+      // Неявный шаг пружины выдерживает резкое торможение и столкновения.
+      const spring=h*(312+6*g.spring[k]);
+      const decay=1/(1+h*(18+spring));
+      const a=t[j]+h*decay*(r[j]+M[0]*ax+M[1]*ay+M[2]*az-spring*t[j]);
+      const b=t[j+1]+h*decay*(r[j+1]+M[3]*ax+M[4]*ay+M[5]*az-spring*t[j+1]);
+      const c=t[j+2]+h*decay*(r[j+2]+M[6]*ax+M[7]*ay+M[8]*az-spring*t[j+2]);
+      const u=x-p[i-3],f=y-p[i-2],l=z-p[i-1];
+      const dot=(a*u+b*f+c*l)/(u*u+f*f+l*l+1e-12);
+      const sx=a-u*dot,sy=b-f*dot,sz=c-l*dot;
+      const max=lane>=g.main?.0023:g.kind==='tied'?.011:.009;
+      const norm=Math.min(1,max/Math.sqrt(sx*sx+sy*sy+sz*sz+1e-16));
+      r[j]=(sx*norm-t[j])/h;
+      r[j+1]=(sy*norm-t[j+1])/h;
+      r[j+2]=(sz*norm-t[j+2])/h;
+      t[j]=sx*norm;t[j+1]=sy*norm;t[j+2]=sz*norm;
+    }
   }
 
   commit(m,invTime){

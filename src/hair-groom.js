@@ -41,7 +41,7 @@ export function combGeometry(g,kind,variant,surface){
     if(joint<0)bind.push(-1,0,flex,shine);
     else {
       const first=Math.floor(joint);
-      bind.push(first,joint-first,0,shine);
+      bind.push(first,joint-first,flex,shine);
     }
   }
   // Сглаживаем только внутренние точки дуги. Начало остаётся в коже,
@@ -97,8 +97,9 @@ export function combGeometry(g,kind,variant,surface){
       const w=o.w*fat*(1+.063*Math.sin((t*13+tile)))*cover;
       const value=o.tone*(1-(o.dark??.33)*fade(.277,0,t))*(1-(o.endDark||0)*fade(.61,.981,t))*
         (.91+.086*Math.cos(10*t+tile*.74)+.10*fade(.51,.92,t));
-      const z=(o.sway??.49)*Math.pow(Math.sin((pre?i/pre:t*.68)*Math.PI),2);
       const guide=o.guide===undefined||i<pre?-1:o.guide*(LINKS+1)+Math.min(LINKS-.0001,(i-pre)/(res-pre)*total*LINKS);
+      const z=guide<0 ? (o.sway??.49)*Math.sin((pre?i/pre:t*.68)*pi)**2:
+        (o.far?.07:o.fine?.56+.411*dye:.247+.235*dye)*total*fade(.38,1,(i-pre)/(res-pre));
       frame.push({n:outside.clone(),out:right.clone(),radius:w});
       for(let col=0;col<count;col++){
         const x=col*2/(count-1)-1;

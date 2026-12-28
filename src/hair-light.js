@@ -1,5 +1,5 @@
 // Свет и изгиб используют один касательный вектор вдоль пряди.
-// Две строки текстуры содержат поворот и перенос каждого узла.
+// В трёх строках текстуры поворот, перенос и гибкие кончики.
 // Все футболисты используют одну программу, независимо от числа прядей.
 import * as T from 'three';
 import { injectRim } from './rimlight.js';
@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 import { LINKS } from './hair-motion.js';
 
 function table(n){
-  const t=new T.DataTexture(new Float32Array(n*8),n,2,T.RGBAFormat,T.FloatType);
+  const t=new T.DataTexture(new Float32Array(n*12),n,3,T.RGBAFormat,T.FloatType);
   for(let i=0;i<n;i++)t.image.data[i*4+3]=1;
   t.needsUpdate=true;
   return t;
@@ -39,10 +39,14 @@ export class Comb{
       pivot.fromArray(r,i).applyQuaternion(q);
       const texel=i/3*4;
       q.toArray(data,texel);
-      const t=texel+data.length/2;
+      const t=texel+data.length/3;
       data[t]=r[i]+p[i]-pivot.x;
       data[t+1]=r[i+1]+p[i+1]-pivot.y;
       data[t+2]=r[i+2]+p[i+2]-pivot.z;
+    }
+    const end=data.length*2/3;
+    for(let j=0;j<m.guides.count;j++){
+      for(let a=0;a<3;a++)data[end+4*j+a]=m.tips[3*j+a];
     }
     if(r.length)this.buffer.needsUpdate=true;
   }
@@ -83,6 +87,12 @@ const move=/* glsl */`
     hairShift=deformed-position;
     objectNormal=normalize(mix(turnLock(r,normal),turnLock(s,normal),knot.y));
     strandAxis=mix(turnLock(r,fibre),turnLock(s,fibre),knot.y);
+    if(abs(knot.z)>.0001){
+      vec3 flex=knot.z*texelFetch(uComb,ivec2(j/${LINKS+1},2),0).xyz;
+      hairShift+=flex;
+      // Вместе с кончиком наклоняется и узкий продольный блик.
+      strandAxis+=flex*12.;
+    }
   }
   vFibre=normalize(mat3(modelViewMatrix)*strandAxis);
   vSilk=vec2(knot.w,knot.x>=0.?1.:0.);

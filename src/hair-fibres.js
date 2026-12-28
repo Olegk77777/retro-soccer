@@ -58,7 +58,9 @@ export function filamentLayer(kind,variant){
           const amp=smooth(6*t)*(ends?1:smooth(4*(1-t)));
           const last=ends?smooth((u-.45)/.55):0;
           const oscill=Math.sin(t*move+pitch);
-          const sway=(o.sway??.36)*motion*Math.sin((pre?k/pre:t*.68)*Math.PI)**2;
+          const sway=free&&k>=pre?
+            (.57+.78*base)*(looseTip?1.12:.87)*(o.to??1)*smooth((u-.36)/.64):
+            (o.sway??.36)*motion*Math.sin((pre?k/pre:t*.68)*Math.PI)**2;
           const w=(base*info.radius)+amp*sweep*oscill+last*spread;
           const h=lift*amp*(.74+.28*Math.cos(.83*move*t+pitch)+.083*Math.sin(19*t+pitch))+
             info.radius*.11*(1.-base*base);
