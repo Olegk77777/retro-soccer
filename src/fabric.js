@@ -150,9 +150,9 @@ export class Fabric {
     if (this.rewound) this.pose.set(this.live);
     this.rewound=false;
   }
-  read(data, a, b, k) {
+  read(data, a, b, k, end=data) {
     if (!this.rewound) this.live.set(this.pose);
     this.rewound=true;
-    for (let i=0;i<SAMPLE_SIZE;i++) this.pose[i]=(data[a+i]+(data[b+i]-data[a+i])*k)/4000;
+    for (let i=0;i<SAMPLE_SIZE;i++) this.pose[i]=(data[a+i]+(end[b+i]-data[a+i])*k)/4000;
   }
 }

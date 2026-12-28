@@ -91,3 +91,15 @@ test('удар, разворот и падение не продавливают
     }
   }
 });
+
+test('В интервале с ударом форма интерполируется к отдельному снимку и обратно',()=>{
+  const f=new Fabric(), hit=new Int8Array(SAMPLE_SIZE);
+  const data=new Int8Array(2*SAMPLE_SIZE);
+  data.fill(24,0,SAMPLE_SIZE);
+  data.fill(-12,SAMPLE_SIZE);
+  hit.fill(74);
+  f.read(data,0,0,.6,hit);
+  assert.ok(f.pose.every(x=>Math.abs(x-.0135)<1e-7));
+  f.read(hit,0,SAMPLE_SIZE,.5,data);
+  assert.ok(f.pose.every(x=>Math.abs(x-.00775)<1e-7));
+});

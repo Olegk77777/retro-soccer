@@ -1,5 +1,5 @@
 // Кольцевой буфер коротких звуков поля. Вместо аудиоданных храним
-// время контакта, вид синтеза и силу. Для каждого ракурса свой старт.
+// время контакта, силу и параметры тембра. Для каждого ракурса свой старт.
 export class FieldTrack {
   constructor(capacity) {
     this.events=new Array(capacity);
@@ -7,8 +7,8 @@ export class FieldTrack {
     this.next=0;
   }
 
-  write(time,play,level,slide=false) {
-    this.events[this.end++ % this.events.length]={time,play,level,slide};
+  write(time,play,level,detail=false) {
+    this.events[this.end++ % this.events.length]={time,play,level,detail};
   }
 
   seek(time) {
@@ -23,7 +23,7 @@ export class FieldTrack {
       const event=this.events[this.next%this.events.length];
       if(event.time>time+1e-6) break;
       this.next++;
-      event.play(event.level,event.slide);
+      event.play(event.level,event.detail);
     }
   }
 }

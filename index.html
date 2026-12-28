@@ -503,7 +503,17 @@
       font: 500 13px/1 var(--tv-font); letter-spacing: .04em;
     }
     #settings .stadium-options select:disabled { opacity: .54; }
-    #stadium-done { display: none; }
+    #stadium-done, #sound-done { display: none; }
+    .sound-mix { display: grid; font: 500 15px/1.2 var(--tv-font); color: white; }
+    .sound-mix label { display: grid; align-items: center; grid-template-columns: 74px minmax(0,1fr) 46px;
+      min-height: 43px; gap: 8px; }
+    .sound-mix input { width: 100%; min-width: 0; margin: 0; height: 38px; touch-action: none;
+      cursor: pointer; accent-color: var(--tv-gold); }
+    .sound-mix output { text-align: right; color: var(--tv-gold); font-variant-numeric: tabular-nums; }
+    #sound-defaults { color: var(--tv-gold); background: transparent; border: none; font: 500 13px var(--tv-font);
+      padding: 9px 0; letter-spacing: .09em; cursor: pointer; touch-action: manipulation; }
+    #settings.quick.audio-only #sound-section, #settings.quick.audio-only #sound-section + .sect { display: block; }
+    #settings.quick.audio-only #stadium-section, #settings.quick.audio-only #stadium-section + .sect { display: none; }
     /* Те же элементы управления на паузе занимают только край экрана. */
     #settings.quick {
       box-sizing: border-box; width: min(316px,94%); left: auto; right: 3%; top: 50%;
@@ -514,18 +524,18 @@
     #settings.quick > * { display: none; }
     #settings.quick #stadium-section, #settings.quick #settings-close,
     #settings.quick #stadium-section + .sect { display:block; }
-    #settings.quick #stadium-section {
+    #settings.quick :is(#stadium-section,#sound-section) {
       font: 700 18px/1.5 var(--tv-font); letter-spacing:.14em; margin:0 0 10px;
       color:white; pointer-events:none;
     }
-    #settings.quick #stadium-section::before, #settings.quick .row { display:none; }
+    #settings.quick :is(#stadium-section,#sound-section)::before, #settings.quick .row { display:none; }
     #settings.quick #settings-close { top: 6px; right: 7px; min-width: 39px; min-height: 39px; }
     #settings.quick .stadium-options { grid-template-columns:1fr; }
     #settings.quick .stadium-options label {
       grid-template-columns: 37% minmax(0,1fr); align-items:center; font-size:14px;
     }
     #settings.quick .stadium-options select { height:39px; }
-    #settings.quick #stadium-done {
+    #settings.quick :is(#stadium-done,#sound-done) {
       display:block; width:100%; margin: 12px 0 0; padding: 9px 7px; border: 0;
       font: 700 15px/1.4 var(--tv-font); color:var(--tv-navy-deep);
       letter-spacing:.1em; background: var(--tv-gold); cursor:pointer;
@@ -533,9 +543,9 @@
     @media (max-height:410px) {
       #settings.quick { padding: 8px 12px; }
       #settings.quick .stadium-options { gap:4px; }
-      #settings.quick #stadium-section { margin-bottom:5px; }
+      #settings.quick :is(#stadium-section,#sound-section) { margin-bottom:5px; }
       #settings.quick .stadium-options select { height:31px; }
-      #settings.quick #stadium-done { margin: 7px 0 0; padding:6px; }
+      #settings.quick :is(#stadium-done,#sound-done) { margin: 7px 0 0; padding:6px; }
     }
     #hint {
       position: fixed; bottom: 16px; left: 16px;
@@ -801,11 +811,12 @@
     /* На паузе подсказка повторяет расположение кнопок. Перетаскивание
        доступно только после явного входа в настройку. */
     #pause-card { box-sizing: border-box; text-align: center; }
-    #pause-resume, #touch-edit, #pause-stadium, #pad-tools button {
+    #pause-resume, #touch-edit, #pause-stadium, #pause-sound, #pad-tools button {
       background: transparent; border: 0; color: var(--tv-gold);
       padding: 7px 15px; cursor: pointer; min-height: 42px; touch-action: manipulation;
       font: 600 clamp(13px, 2.4cqh, 17px)/1.3 var(--tv-font); letter-spacing: .09em;
     }
+    #pause-card.touch-guide button { padding-inline: clamp(4px,1.35cqw,8px); letter-spacing: .04em; }
     .touch-guide #pause-buttons { display: none; }
     .touch-guide #touch-edit { display: inline-block; }
     .touch-guide #pause-resume, #pad-tools #pad-done {
@@ -853,7 +864,7 @@
       .touch :is(#power, #radar) { left: 50%; transform: translateX(-50%); }
       .touch #radar { width: clamp(65px, 21cqw, 94px); }
       #touch-guide { font-size: 13px; }
-      #touch-edit, #pause-stadium, .touch-guide #pause-resume { padding-inline: 5px; font-size: 11px; }
+      #touch-edit, #pause-stadium, #pause-sound, .touch-guide #pause-resume { padding-inline: 5px; font-size: 11px; }
     }
     @container (max-height: 505px) {
       .touch #touch-pad { --bottom: max(30px, 8cqh); }
@@ -890,6 +901,7 @@
     </span>
     <span id="pause-options"></span>
     <button type="button" id="pause-stadium">СТАДИОН</button>
+    <button type="button" id="pause-sound">ЗВУК</button>
     <button type="button" id="touch-edit">НАСТРОИТЬ</button>
     <button type="button" id="pause-resume">ПРОДОЛЖИТЬ</button>
   </section>
@@ -999,13 +1011,6 @@
     <div class="row">Перед матчем выбери свет касанием или стрелками ← →. Вечером тень крыши ложится на центр поля. Изменить свет, газон, ракурс и форму можно и в паузе кнопкой «Стадион».</div>
     <div class="row" style="color:rgba(255,255,255,0.5)"><span class="key">КЛАССИКА</span> — прежние частые прямые полосы и вариант по умолчанию. <span class="key">ШИРОКИЕ</span> — десять широких прямых проходов. <span class="key">80-Е</span> — вложенные полукруги вокруг центра поля, как на референсе. Износ можно менять и клавишей <span class="key">ГАЗОН</span> на корпусе. В режиме <span class="key">ЭФИР 98</span> камера плавно отдаляется при длинных передачах.</div>
     <div class="row">
-      Звук трибун:
-      <input id="set-crowd" type="range" min="0" max="100" step="5" style="vertical-align:middle;width:180px">
-      <span id="set-crowd-val"></span>
-    </div>
-    <div class="row" style="color:rgba(255,255,255,0.5)">Зал звучит записями, а не шумом: ровный гул весь матч, взвинченный ропот при атаке у ворот, рёв после гола, «ах» на сейве, аплодисменты и свист. Фанатский сектор заводит дудки и барабан <span class="key">волнами</span> — в спокойные минуты, как настоящий вираж. Всё идёт через тракт телевизора: моно, узкая полоса, компрессия. Свисток арбитра этой ручке не подчиняется — он слышен всегда.</div>
-    <div class="row" style="color:rgba(255,255,255,0.5)">На стартовом экране выбери <span class="key">ИГРАТЬ СО ЗВУКОМ</span> — иначе браузер (особенно Safari на iPad) звук не отдаёт: ему нужно нажатие. Пока вопрос на экране, матч заморожен, стадион уже шумит с первого кадра заставки. С клавиатуры: <span class="key">Enter</span> — со звуком, <span class="key">Esc</span> — без. Ответил «БЕЗ ЗВУКА» и передумал — просто подними эту ручку, звук вернётся.</div>
-    <div class="row">
       Пиротехника на трибунах:
       <input id="set-pyro" type="range" min="0" max="150" step="50" style="vertical-align:middle;width:180px">
       <span id="set-pyro-val"></span>
@@ -1013,6 +1018,16 @@
     <div class="row" style="color:rgba(255,255,255,0.5)">Фанатский сектор зажигает файеры на выходе команд и после гола своей команды: белое ядро, ореол цвета формы и столб дыма, который ветер сносит через лучи прожекторов. Часть дыма остывает, сползает с трибуны и стелется пеленой по газону. Дым — самая дорогая часть кадра, поэтому на слабом планшете ставь МЕНЬШЕ или ВЫКЛ.</div>
     <div class="row" style="color:rgba(255,255,255,0.5)">Той же ручкой управляется <span class="key">серпантин</span>: на выходе команд и после гола фанатский сектор бросает ленты и бумажный дождь цветов своей формы.</div>
     <div class="row" style="color:rgba(255,255,255,0.5)"><span class="key">Мошкара</span> у ламп мачт и <span class="key">волна на трибунах</span> идут всегда и настройки не требуют: мошкара живёт целиком в видеокарте, волна — прямо в материале секторов. Волна проходит по чаше сама, в спокойные минуты матча.</div>
+
+    <h3 id="sound-section" data-open="1">ЗВУК МАТЧА</h3>
+    <div class="sound-mix">
+      <label>Трибуны <input id="set-crowd" type="range" min="0" max="100" step="5"><output id="set-crowd-val" for="set-crowd"></output></label>
+      <label>Поле <input id="set-field" type="range" min="0" max="100" step="5"><output id="set-field-val" for="set-field"></output></label>
+      <label>Свисток <input id="set-ref" type="range" min="0" max="100" step="5"><output id="set-ref-val" for="set-ref"></output></label>
+    </div>
+    <button type="button" id="sound-defaults">ВЕРНУТЬ ЗВУК ЭФИРА</button>
+    <button type="button" id="sound-done">ГОТОВО</button>
+    <div class="row">«Поле» меняет громкость мяча, бутс, перчаток и ворот. Арбитр и трибуны звучат отдельно. Чтобы включить звук после тихого старта, подними нужный ползунок или верни звук эфира.</div>
 
     <h3 data-open="1">КАМЕРА</h3>
     <div class="row">
@@ -1023,7 +1038,7 @@
     <div class="row" style="color:rgba(255,255,255,0.5)">Камера приближается, когда мяч уходит на дальнюю сторону — дальний игрок не мельчает.</div>
 
     <h3 data-open="0">УПРАВЛЕНИЕ — КЛАВИАТУРА</h3>
-    <div class="row"><span class="key">P или нажатие на табло</span> — пауза и краткая памятка по кнопкам. В настройках матч тоже останавливается.</div>
+    <div class="row"><span class="key">P или нажатие на табло</span> — пауза и краткая памятка по кнопкам. Нажми ЗВУК, чтобы настроить трибуны, поле и свисток. В настройках матч тоже останавливается.</div>
     <div class="row"><span class="key">В обороне</span> — держи S, чтобы закрыть путь к воротам, и подправляй позицию стрелками. Отпусти рядом с соперником для борьбы плечом. D — отбор ногой, когда мяч открыт. A — подкат.</div>
     <div class="row"><span class="key">Штрафной</span> — S сыграть коротко, W дать на ход. Для удара выбери угол ↑ или ↓ и зажми D. Отпусти для разбега. Полная шкала повышает риск пробить выше.</div>
     <div class="row"><span class="key">Пенальти</span> — ↑ или ↓ задаёт угол, без стрелок удар по центру. Сила на D. Если бьёт соперник, держи ↑ или ↓ в момент удара для броска вратаря.</div>
@@ -1066,7 +1081,7 @@
     <div class="row"><span class="key">Стеночка (авто)</span> — короткий пас под прессингом: пасующий сам рвёт вперёд за спину опекуну — верни ему на ход (<span class="key">W</span>). Крайний защитник на фланге сам подключается по бровке — пас на ход накормит рывок</div>
 
     <h3 data-open="0">УПРАВЛЕНИЕ — ГЕЙМПАД</h3>
-    <div class="row"><span class="key">Start</span> — пауза. В обороне держи A для сопровождения, отпусти для борьбы корпусом. B — отбор ногой.</div>
+    <div class="row"><span class="key">Start</span> — пауза. Кнопка ЗВУК на экране открывает громкость трибун, поля и свистка. В обороне держи A для сопровождения, отпусти для борьбы корпусом. B — отбор ногой.</div>
     <div class="row"><span class="key">Штрафной или пенальти</span> — выбери угол стиком вверх или вниз. Удерживай B для силы, отпусти для удара. A разыгрывает штрафной. При чужом пенальти держи стик в сторону броска вратаря.</div>
     <div class="row"><span class="key">Левый стик</span> — движение · <span class="key">RT/R2</span> (дальний правый курок) — спринт · <span class="key">LB/L1</span> — смена игрока (когда мяч не у тебя)</div>
     <div class="row"><span class="key">LT/L2</span> (дальний ЛЕВЫЙ курок) — ФИНТ, полный аналог <span class="key">Shift</span>: нажал и отпустил — движение, какое именно решает наклон стика ОТНОСИТЕЛЬНО ХОДА (без наклона — обманное движение ногой, по ходу — проброс мимо защитника, вбок — крокета, назад — разворот Марадоны). Удержание — ближний контроль и техничный приём. Два дальних курка держат два противоположных намерения: правый разгоняет мяч вперёд, левый прячет его под ногой</div>
@@ -1087,7 +1102,7 @@
     <div class="row"><span class="key">ОТБОР</span> — короткое нажатие для выпада ногой. Удерживай для сопровождения, отпусти для борьбы корпусом. Смахни вверх и держи для выхода вратаря. Слева ПОДКАТ — рискованный отбор в скольжении.</div>
     <div class="row"><span class="key">Стандарты</span> — ПАС разыгрывает аут, угловой и штрафной. На угловом смахни ПАС вверх для подачи. На штрафном и пенальти стиком выбери угол, держи УДАР для силы. На чужом пенальти держи стик в сторону броска. Вратарь с мячом бросает рукой по ПАСУ, выбивает ногой по УДАРУ.</div>
     <div class="row"><span class="key">Ручная траектория</span> — проведи длинную линию от УДАРА или по свободному полю справа для подачи. Направление, длина и изгиб задают полёт мяча. Касание пустого места в обороне безопасно.</div>
-    <div class="row"><span class="key">Пауза</span> — коснись табло или кнопки паузы. Выбери НАСТРОИТЬ, чтобы двигать стик и кнопки, поменять размер или закрепить стик. СБРОС возвращает стандартное расположение. Коснись поля во время празднования или повтора, чтобы пропустить.</div>
+    <div class="row"><span class="key">Пауза</span> — коснись табло или кнопки паузы. В разделе ЗВУК можно отдельно настроить трибуны, поле и свисток. Выбери НАСТРОИТЬ, чтобы двигать стик и кнопки, поменять размер или закрепить стик. СБРОС возвращает стандартное расположение. Коснись поля во время празднования или повтора, чтобы пропустить.</div>
     <h3 data-open="0">МЕХАНИКИ УДАРА (авто)</h3>
     <div class="row">Тип выбирается сам: <span class="key">с места</span> — щёчка (точно) · <span class="key">на скорости/с хода</span> — подъём (мощно, ныряет) · <span class="key">тап</span> — носок (добивание)</div>
     <div class="row">Бьющая нога — от положения корпуса к мячу: мяч слева → левая, справа → правая; крутка «наружу» = внешняя сторона стопы (шведка)</div>
@@ -1186,48 +1201,56 @@
        вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
   <script type="importmap">
     { "imports": {
-      "./src/pack.js": "./src/pack.js?v=stride81",
-      "./src/config.js": "./src/config.js?v=stride81",
-      "./src/face.js": "./src/face.js?v=stride81",
-      "./src/gaze.js": "./src/gaze.js?v=stride81",
-      "./src/hair.js": "./src/hair.js?v=stride81",
-      "./src/cloth.js": "./src/cloth.js?v=stride81",
-      "./src/fabric.js": "./src/fabric.js?v=stride81",
-      "./src/sleeves.js": "./src/sleeves.js?v=stride81",
-      "./src/player.js": "./src/player.js?v=stride81",
-      "./src/balance.js": "./src/balance.js?v=stride81",
-      "./src/footwork.js": "./src/footwork.js?v=stride81",
-      "./src/ground.js": "./src/ground.js?v=stride81",
-      "./src/match.js": "./src/match.js?v=stride81",
-      "./src/input.js": "./src/input.js?v=stride81",
-      "./src/divots.js": "./src/divots.js?v=stride81",
-      "./src/replay.js": "./src/replay.js?v=stride81",
-      "./src/field-track.js": "./src/field-track.js?v=stride81",
-      "./src/sfx.js": "./src/sfx.js?v=stride81",
-      "./src/audioctx.js": "./src/audioctx.js?v=stride81",
-      "./src/crowd.js": "./src/crowd.js?v=stride81",
-      "./src/turf-blades.js": "./src/turf-blades.js?v=stride81",
-      "./src/turf.js": "./src/turf.js?v=stride81",
-      "./src/daylight.js": "./src/daylight.js?v=stride81",
-      "./src/terraces.js": "./src/terraces.js?v=stride81",
-      "./src/scene.js": "./src/scene.js?v=stride81",
-      "./src/canopy.js": "./src/canopy.js?v=stride81",
-      "./src/sun-shadows.js": "./src/sun-shadows.js?v=stride81",
-      "./src/stadium-light.js": "./src/stadium-light.js?v=stride81",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=stride81",
-      "./src/quadpool.js": "./src/quadpool.js?v=stride81",
-      "./src/rimlight.js": "./src/rimlight.js?v=stride81",
-      "./src/crt.js": "./src/crt.js?v=stride81",
-      "./src/broadcast.js": "./src/broadcast.js?v=stride81",
-      "./src/radar.js": "./src/radar.js?v=stride81",
-      "./src/ball.js": "./src/ball.js?v=stride81",
-      "./src/goal.js": "./src/goal.js?v=stride81",
-      "./src/corners.js": "./src/corners.js?v=stride81",
-      "./src/kitnum.js": "./src/kitnum.js?v=stride81",
+      "./src/pack.js": "./src/pack.js?v=portrait83",
+      "./src/config.js": "./src/config.js?v=portrait83",
+      "./src/frame-blend.js": "./src/frame-blend.js?v=portrait83",
+      "./src/fabric.js": "./src/fabric.js?v=portrait83",
+      "./src/headshape.js": "./src/headshape.js?v=portrait83",
+      "./src/officials.js": "./src/officials.js?v=portrait83",
+      "./src/face.js": "./src/face.js?v=portrait83",
+      "./src/gaze.js": "./src/gaze.js?v=portrait83",
+      "./src/hair.js": "./src/hair.js?v=portrait83",
+      "./src/cloth.js": "./src/cloth.js?v=portrait83",
+      "./src/sleeves.js": "./src/sleeves.js?v=portrait83",
+      "./src/player.js": "./src/player.js?v=portrait83",
+      "./src/balance.js": "./src/balance.js?v=portrait83",
+      "./src/strike-motion.js": "./src/strike-motion.js?v=portrait83",
+      "./src/footwork.js": "./src/footwork.js?v=portrait83",
+      "./src/ground.js": "./src/ground.js?v=portrait83",
+      "./src/match.js": "./src/match.js?v=portrait83",
+      "./src/free-kick.js": "./src/free-kick.js?v=portrait83",
+      "./src/input.js": "./src/input.js?v=portrait83",
+      "./src/divots.js": "./src/divots.js?v=portrait83",
+      "./src/replay.js": "./src/replay.js?v=portrait83",
+      "./src/field-track.js": "./src/field-track.js?v=portrait83",
+      "./src/field-sound.js": "./src/field-sound.js?v=portrait83",
+      "./src/match-sound.js": "./src/match-sound.js?v=portrait83",
+      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=portrait83",
+      "./src/sfx.js": "./src/sfx.js?v=portrait83",
+      "./src/audioctx.js": "./src/audioctx.js?v=portrait83",
+      "./src/crowd.js": "./src/crowd.js?v=portrait83",
+      "./src/turf-blades.js": "./src/turf-blades.js?v=portrait83",
+      "./src/turf.js": "./src/turf.js?v=portrait83",
+      "./src/daylight.js": "./src/daylight.js?v=portrait83",
+      "./src/terraces.js": "./src/terraces.js?v=portrait83",
+      "./src/scene.js": "./src/scene.js?v=portrait83",
+      "./src/canopy.js": "./src/canopy.js?v=portrait83",
+      "./src/sun-shadows.js": "./src/sun-shadows.js?v=portrait83",
+      "./src/stadium-light.js": "./src/stadium-light.js?v=portrait83",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=portrait83",
+      "./src/quadpool.js": "./src/quadpool.js?v=portrait83",
+      "./src/rimlight.js": "./src/rimlight.js?v=portrait83",
+      "./src/crt.js": "./src/crt.js?v=portrait83",
+      "./src/broadcast.js": "./src/broadcast.js?v=portrait83",
+      "./src/radar.js": "./src/radar.js?v=portrait83",
+      "./src/ball.js": "./src/ball.js?v=portrait83",
+      "./src/goal.js": "./src/goal.js?v=portrait83",
+      "./src/corners.js": "./src/corners.js?v=portrait83",
+      "./src/kitnum.js": "./src/kitnum.js?v=portrait83",
       "three": "./vendor/three.module.js",
       "three/addons/": "./vendor/jsm/"
     } }
   </script>
-  <script type="module" src="./src/main.js?v=stride81"></script>
+  <script type="module" src="./src/main.js?v=portrait83"></script>
 </body>
 </html>

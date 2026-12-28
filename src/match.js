@@ -5,10 +5,11 @@
 
 import { matchRandom } from './match-random.js';
 import * as THREE from 'three';
-import { sanction, positionsForKick, aimKick, kickAxis } from './free-kick.js';
+import { sanction, positionsForKick, aimKick, kickAxis, runUpDistance } from './free-kick.js';
 import { takeSnapshot, flagged } from './line.js';
 import { chaseCost, feetPass } from './ai/shape.js';
 import { separateBodies, reachFor, shotBlock, rebound } from './ground.js';
+import { attackHeat, missStrength, restartHeat } from './match-sound.js';
 import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
 import { Player, setLookTarget } from './player.js';
@@ -20,7 +21,7 @@ import { solveSpacePass } from './ai/passing.js';
 import { pickCornerRoutine, spotToWorld } from './setpieces.js';
 import {
   playWhistle, setCrowdIntensity, crowdCheer, flareHiss,
-  crowdGasp, crowdApplause,
+  crowdGasp, crowdApplause, ballBlock,
 } from './sfx.js';
 import { Replay } from './replay.js';
 import { Officials } from './officials.js';
@@ -123,6 +124,7 @@ export class Match {
       shotBlock(this._all, this.shotBy, ball, dt);
     ball.onBlock = hit => {
       if (this.checkOffside(hit.p)) return;
+      ballBlock(ball.vel.length());
       rebound(ball, hit);
       this.lastTouch = hit.p;
       this.shotBy = this.kickedBy = null;
@@ -191,11 +193,7 @@ export class Match {
       // зону вместо того, чтобы сбросить мяч
       carry: [0, 0], carryFree: [0, 0],
     };
-    // Сколько сейвов зал уже отреагировал «ахом». Считаем ПО СТАТИСТИКЕ, а не
-    // хуками в goalkeeper.js: счётчики и так растут ровно в момент касания
-    // вратаря, а слой AI знать про звук не должен
-    this._savesHeard = 0;
-    this._gaspCd = 0;         // сек до следующего разрешённого «аха»
+    this._savesHeard = [0,0]; // по факту спасённого удара, без дубля за отбой
     this.state = 'kickoff';   // kickoff | play | goalpause | fulltime
     this.stateTimer = 0;
     this.kickoffTeam = 0;
@@ -330,6 +328,7 @@ export class Match {
     this.state = 'kickoff';
     this.stateTimer = 0;
     this.kickoffTeam = kickingIdx;
+    setCrowdIntensity(.12);
     this.opening = 0;
     this.restart = null;
     this.lastTouch = null;
@@ -737,7 +736,7 @@ export class Match {
         if (!this.startReplay()) {
           this.goals.reset();
           this.kickoff(this.kickoffTeam);
-          playWhistle(CONFIG.audio.field.whistleKickoff); // возобновление с центра
+          playWhistle('kickoff'); // возобновление с центра
         }
       }
       this.updateHUD();
@@ -914,36 +913,27 @@ export class Match {
     // пока мяч в сетке), но в повторе стоят: там кадром правит запись
     this.officials.update(dt, aiBall, this.teams);
 
-    // Гул трибун ведёт САМА игра: чем ближе мяч к воротам и чем быстрее
-    // эпизод, тем громче и «ближе» зал. Ровный фон — это радио, а не стадион.
     if (this.state === 'play') {
-      const F = CONFIG.field;
-      const bx = Math.abs(this.ball.mesh.position.x) / (F.length / 2);
-      const near = Math.max(0, (bx - CONFIG.match.crowdFrom) / (1 - CONFIG.match.crowdFrom));
-      const tempo = Math.min(1, this.ball.vel.length() / 26);
-      const heat = Math.min(1, near * 0.85 + tempo * 0.3);
-      setCrowdIntensity(heat);
-
-      // Сейв — это момент, на котором зал ахает. Ловим по счётчикам:
-      // они растут в goalkeeper.js ровно в кадре контакта с мячом.
-      // Пойманный намертво мяч (hold) в счёт не идёт — там выдох, а не ах
-      const s = this.stats;
-      const saves = s.save[0] + s.save[1] + s.parry[0] + s.parry[1];
-      this._gaspCd -= dt;
-      if (saves > this._savesHeard) {
-        this._savesHeard = saves;
-        const A = CONFIG.audio.events;
-        if (heat >= A.gaspFrom && this._gaspCd <= 0) {
-          this._gaspCd = A.gaspCd;
-          crowdGasp(Math.min(1, 0.6 + heat * 0.5));   // острее момент — громче ах
+      setCrowdIntensity(attackHeat(this));
+      // Только удар в створ. Снятый навес и отбой кулаком тоже дают
+      // parry, но не являются сейвами. При добивании трибуна ахает один раз.
+      for (let i=0; i<2; i++) {
+        const saves=this.stats.save[i];
+        if (saves>this._savesHeard[i]) {
+          const last=this.teams[i].keeper.gk?.last;
+          const held=last?.outcome==='catch';
+          const reach=Math.min(1,last?.rel ?? 0);
+          if (held && reach<CONFIG.audio.events.saveReach) crowdApplause(.28,'catch');
+          else crowdGasp(.63+.37*reach,'save');
         }
+        this._savesHeard[i]=saves;
       }
     }
 
     // Кольцевая запись для повтора: пишем позы уже ПОСЛЕ движения всех тел,
     // вместе с тем, чья была атака — по ней потом отматываем комбинацию.
     // Паузу после гола тоже пишем: мяч в сетке и первая реакция — часть эпизода.
-    this.replay.record(dt, this.teams.indexOf(this.possession));
+    this.replay.record(dt, this.teams.indexOf(this.possession), !!this.shotBy && this.ball.strikeAge === 0);
 
     this.updateHUD();
   }
@@ -1308,6 +1298,11 @@ export class Match {
   }
 
   beginRestart(type, team, x, z) {
+    if (type==='goalkick') {
+      const miss=missStrength(this);
+      if (miss>0) crowdGasp(.46+.54*miss,'miss');
+    }
+    setCrowdIntensity(restartHeat(type,x,team.side));
     this.offside=null;
     this.kickedBy=null;
     this.shotBy=null;
@@ -1316,8 +1311,8 @@ export class Match {
     this.state = 'restart';
     this.stateTimer = 0;
     this.stoppage += CONFIG.match.stoppage.restart; // пауза стандарта — в добавку
-    playWhistle(CONFIG.audio.field.whistleRestart); // мяч мёртв — короткий свисток
     const direct = type === 'free' || type === 'penalty';
+    playWhistle(direct ? 'foul' : type==='offside' ? 'offside' : 'out');
     const taker = type === 'goalkick' ? team.keeper
       : type === 'penalty' ? team.players[9] : this.nearestToPoint(team.fieldPlayers,x,z);
     this.restart = { type, team, x, z, taker, phase: 'dead', t: 0, direct };
@@ -1483,9 +1478,7 @@ export class Match {
     const a=p.group.position;
     const axis=r.axis;
     if (r.phase==='approach' && p===r.taker) {
-      const K=CONFIG.restart.free;
-      const u=Math.min(1,r.t/K.runTime);
-      const left=K.stand-(K.stand-K.contact)*Math.pow(u,1.56);
+      const left=runUpDistance(r.t);
       p.aiUpdate(dt,{x:axis.x,z:axis.z},{face:Math.atan2(axis.x,axis.z)});
       a.x=r.x-axis.x*left;
       a.z=r.z-axis.z*left;
@@ -1540,7 +1533,7 @@ export class Match {
         this.executeRestartPass(r,k.pass,k.charge,k.dir);
         return;
       }
-      p.sendBall(this.ball,k.dir,k.power,k.lift);
+      p.sendBall(this.ball,k.dir,k.power,k.lift,0,'kick');
       p.kickCooldown=CONFIG.player.kickCooldown;
       p.playStrike('setpiece');
       p.recordShot();
@@ -1725,7 +1718,7 @@ export class Match {
       const tp = taker.group.position;
       this.ball.mesh.position.set(tp.x + nd.x * 0.35, R.releaseY, tp.z + nd.z * 0.35);
     }
-    r.taker.sendBall(this.ball,nd,r.pending.power,R.lift);
+    r.taker.sendBall(this.ball,nd,r.pending.power,R.lift,0,'throw');
     if (r.pending.pass) r.team.commitPass(r.pending.pass,taker);
     this.ball.spin = 0;
     this.ball.afterTouch = 0; // руками мяч в полёте не докручивают
@@ -1780,7 +1773,7 @@ export class Match {
     const assist = this.resolvePass(r.taker, type, power, aimVec, {charge});
     const dir = assist ? assist.dir : aimVec;
     if (assist) power = assist.power;
-    r.taker.sendBall(this.ball,dir, power, cfg.lift);
+    r.taker.sendBall(this.ball,dir, power, cfg.lift,0,'pass');
     if (assist) r.team.commitPass(assist.pass,r.taker);
     r.taker.rot = Math.atan2(dir.x, dir.z);
     r.taker.kickCooldown = P.kickCooldown;
@@ -2095,7 +2088,7 @@ export class Match {
     if(!p.steps?.keeper?.place(p,this.ball)) {
       this.ball.mesh.position.set(pos.x + act.dir.x * 0.45, h, pos.z + act.dir.z * 0.45);
     }
-    p.sendBall(this.ball,act.dir, act.power, lift);
+    p.sendBall(this.ball,act.dir,act.power,lift,0,act.type==='throw' ? 'throw' : 'kick');
     if (act.pass) p.team.commitPass(act.pass,p);
     this.ball.spin = 0;
     this.ball.afterTouch = 0;
@@ -2202,7 +2195,7 @@ export class Match {
     this.controlledMarker.visible = false;
     this.stateTimer = 0;
     this.stoppage += CONFIG.match.stoppage.goal; // празднование — в добавку
-    playWhistle(CONFIG.audio.field.whistleGoal); // судья фиксирует гол
+    playWhistle('goal'); // судья фиксирует гол
     // Мяч в сетке — владение снимается, никто не «ведёт» его сквозь ворота
     this.toucher = null;
     for (const p of this._all) p.isToucher = false;
@@ -2271,7 +2264,7 @@ export class Match {
     this.controlledMarker.visible = true;
     this.goals.reset();
     this.kickoff(this.kickoffTeam);
-    playWhistle(CONFIG.audio.field.whistleKickoff); // возобновление с центра
+    playWhistle('kickoff'); // возобновление с центра
   }
 
   fullTime() {
@@ -2279,8 +2272,9 @@ export class Match {
     this.stateTimer = 0;
     this.restart = null; // свисток мог застать стандарт — бросаем его
     this._releaseKeeperHolds();
-    playWhistle(1.6);        // финальный свисток длинный — так и свистят конец
-    crowdApplause(1);
+    playWhistle('end');
+    setCrowdIntensity(.35);
+    crowdApplause(1,'end');
     this.hud.flash.textContent = `МАТЧ ОКОНЧЕН ${this.score[0]}:${this.score[1]}`;
     this.hud.flash.classList.add('show');
     this.flashTimer = CONFIG.match.fulltimePause;

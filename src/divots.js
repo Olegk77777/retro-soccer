@@ -123,7 +123,7 @@ export class Divots {
         if(!p.tackleDir || p.tackleT<=0 || p.tackleT>CONFIG.player.tackle.time*.76) continue;
         const {x,z}=p.group.position;
         const last=this.slides.get(p);
-        if(!last || now-last.t>=CONFIG.player.tackle.time) turfBrush(.45+p.tackleT*.75,true);
+        if(!last || now-last.t>=CONFIG.player.tackle.time) turfBrush(.45+p.tackleT*.75,true,p.group.position);
         if(last && now-last.t<CONFIG.player.tackle.time && Math.hypot(x-last.x,z-last.z)<T.spacing) continue;
         const {x:dx,z:dz}=p.tackleDir;
         this.mark(now,x+.24*dx,z+.24*dz,dx,dz,.45+p.tackleT*.75,.32,.114);

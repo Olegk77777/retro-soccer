@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
 import { predictLanding } from './ai/steering.js';
 import { createBlobAlphaMap } from './atmosphere.js';
-import { ballKick, ballBounce, ballBoard } from './sfx.js';
+import { ballKick, ballTouch, ballBounce, ballBoard } from './sfx.js';
 
 // Размечаем классический мяч по усечённому икосаэдру. Нормали исходных
 // 20 граней задают белые шестиугольники, 12 вершин — чёрные пятиугольники.
@@ -133,6 +133,7 @@ export class Ball {
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.y = .006;
     this.vel = new THREE.Vector3();
+    this.onTouch = ballTouch;
     this.spin = 0; // подкрутка (эффект Магнуса): уводит летящий мяч вбок
     this.afterTouch = 0; // остаток окна докрутки после удара
     this.spinAxis = new THREE.Vector3(1, 0, 0);
@@ -233,7 +234,7 @@ export class Ball {
   }
 
   // Плюс в curl закручивает вправо, минус влево по ходу мяча.
-  strike(dir, power, lift, curl = 0) {
+  strike(dir, power, lift, curl = 0, sound) {
     this.vel.x = dir.x * power;
     this.vel.z = dir.z * power;
     this.vel.y = lift;
@@ -247,7 +248,7 @@ export class Ball {
     this.strikeAge = 0; // сек с момента удара — «внезапность» для вратаря
     // Звук касания: strike — единственная точка почти всех ударов и пасов,
     // громкость от силы (kickRef), микро-тычки ведения отсеивает kickMin
-    ballKick(Math.hypot(this.vel.x, this.vel.z, lift) / CONFIG.audio.field.kickRef);
+    ballKick(Math.hypot(this.vel.x, this.vel.z, lift) / CONFIG.audio.field.kickRef,sound);
   }
 
   update(dt) {

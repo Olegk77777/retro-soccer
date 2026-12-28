@@ -907,7 +907,7 @@ export class GoalSystem {
         // Порог по нормальной скорости отсеивает мяч, прикатившийся в стойку.
         if (-vn > 5) {
           ballPost(Math.min(1, -vn / 25));
-          crowdGasp(0.9);
+          if (!ball.goalScored) crowdGasp(.95,'post');
         }
       }
 

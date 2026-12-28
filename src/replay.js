@@ -52,11 +52,11 @@ function recordJoints(dst, offset, bones) {
   }
 }
 
-function poseAt(src, a, b, k, bones) {
-  if (bones?.length !== JOINTS || src[a] === -32768 || src[b] === -32768) return false;
+function poseAt(src, a, dst, b, k, bones) {
+  if (bones?.length !== JOINTS || src[a] === -32768 || dst[b] === -32768) return false;
   for (const bone of bones) {
-    endRotation.fromArray(src,b).normalize();
-    endPosition.fromArray(src,b+4);
+    endRotation.fromArray(dst,b).normalize();
+    endPosition.fromArray(dst,b+4);
     bone.quaternion.fromArray(src,a).normalize().slerp(endRotation,k);
     bone.position.fromArray(src,a+4).lerp(endPosition,k).multiplyScalar(.01);
     a+=7; b+=7;
@@ -152,6 +152,8 @@ export class Replay {
     this.joints = new Int16Array(this.cap * this.jointStride);
     this.fabricStride = players.length * SAMPLE_SIZE;
     this.fabric = new Int8Array(this.cap * this.fabricStride);
+    // Редкий дополнительный снимок перед очередным кадром записи.
+    this.contacts = new Array(this.cap);
     this.head = 0;        // куда пишем следующий кадр
     this.count = 0;       // сколько кадров реально записано (≤ cap)
     this.acc = 0;         // накопитель времени до следующего снимка
@@ -180,15 +182,26 @@ export class Replay {
 
   // Снимок игровой сцены. Зовётся каждый кадр, пишет с частотой rate.
   // Пишем и после гола: празднование — тоже часть эпизода.
-  record(dt, possessionIdx) {
+  record(dt, possessionIdx, shot = false) {
     if (this.playing) return;
     this.acc += dt;
     const step = 1 / this.rate;
-    if (this.acc < step) return;
+    if (this.acc < step) {
+      // Игра идёт в 60 Гц, запись в 30. Без точки излома между двумя
+      // снимками мяч в повторе уже улетает до встречи бутсы с мячом.
+      if (shot && this.count) {
+        const contact = this.contacts[this.head] = {
+          fraction: this.acc / step,
+          data: new Float32Array(this.stride),
+          joints: new Int16Array(this.jointStride),
+          fabric: new Int8Array(this.fabricStride),
+        };
+        this._capture(contact, 0, possessionIdx);
+      }
+      return;
+    }
     this.acc = Math.min(this.acc - step, step); // не копим долг после лага
 
-    const names = this._names();
-    const d = this.data;
     this.sampleTime[this.head] = this.elapsed;
     for (const {panel, frames} of this.nets) {
       if (panel.asleep) frames[this.head] = null;
@@ -197,19 +210,28 @@ export class Replay {
         sample.set(panel.offset);
       }
     }
-    let o = this.head * this.stride;
+    this._capture(this, this.head, possessionIdx);
+    this.head = (this.head + 1) % this.cap;
+    this.contacts[this.head] = null;
+    if (this.count < this.cap) this.count++;
+    else if (this.goalFrame >= 0) this.goalFrame--; // буфер уехал — метка вместе с ним
+  }
+
+  _capture(frame, index, possessionIdx) {
+    const names = this._names(), d = frame.data;
+    let o = index * this.stride;
 
     const bp = this.ball.mesh.position;
     const br = this.ball.mesh.quaternion;
     d[o++] = bp.x; d[o++] = bp.y; d[o++] = bp.z;
     d[o++] = br.x; d[o++] = br.y; d[o++] = br.z; d[o++] = br.w;
 
-    let joint = this.head*this.jointStride;
-    let cloth = this.head*this.fabricStride;
+    let joint = index*this.jointStride;
+    let cloth = index*this.fabricStride;
     for (const p of this.players) {
-      recordJoints(this.joints, joint, p.poseBlend?.bones);
+      recordJoints(frame.joints, joint, p.poseBlend?.bones);
       joint += POSE;
-      p.cloth?.write(this.fabric,cloth);
+      p.cloth?.write(frame.fabric,cloth);
       cloth += SAMPLE_SIZE;
       const g = p.group.position;
       d[o++] = g.x; d[o++] = g.y; d[o++] = g.z;
@@ -222,10 +244,6 @@ export class Replay {
       d[o++] = p.steps?.effort || 0;
     }
     d[o] = possessionIdx;
-
-    this.head = (this.head + 1) % this.cap;
-    if (this.count < this.cap) this.count++;
-    else if (this.goalFrame >= 0) this.goalFrame--; // буфер уехал — метка вместе с ним
   }
 
   // Момент гола: с него режутся все сегменты серии
@@ -390,33 +408,48 @@ export class Replay {
     const seg = this.seg;
     const i0 = Math.floor(this.pos);
     const i1 = Math.min(seg.to, i0 + 1);
-    const k = this.pos - i0;
-    const a = this._at(i0);
-    const b = this._at(i1);
+    let k = this.pos - i0;
+    let a = this._at(i0);
+    let b = this._at(i1);
     const startTime=this.sampleTime[a/this.stride], endTime=this.sampleTime[b/this.stride];
     this.playTime = (1-k)*startTime+k*endTime;
     // Не проигрываем всё, что звучало в вырезанной паузе на стандарте.
     // На крупном плане празднования оставляем только живые трибуны.
     if (!dt || endTime-startTime>2/this.rate) this.sounds.seek(this.playTime);
     else if(seg.target==='ball') this.sounds.through(this.playTime);
-    const d = this.data;
-    const lerp = (o, j) => d[a + o + j] + (d[b + o + j] - d[a + o + j]) * k;
+    for (const {panel, frames} of this.nets) {
+      panel.showNet(frames[a / this.stride], frames[b / this.stride], k);
+    }
+    // Время, звук и сетка сохраняют свой темп. Для поз и мяча делим
+    // интервал на подвод к удару и выход из него без сдвига шкалы.
+    let from = this, to = this;
+    const hit = this.contacts[b / this.stride];
+    if (hit && a !== b && endTime - startTime <= 2 / this.rate) {
+      if (k < hit.fraction) {
+        to = hit;
+        b = 0;
+        k /= hit.fraction;
+      } else {
+        from = hit;
+        a = 0;
+        k = (k - hit.fraction) / (1 - hit.fraction);
+      }
+    }
+    const d = from.data, end = to.data;
+    const lerp = (o, j) => d[a + o + j] + (end[b + o + j] - d[a + o + j]) * k;
     // Поворот интерполируем по кратчайшей дуге — иначе на переходе через π
     // игрок делает полный оборот вокруг себя
     const lerpAng = (o, j) => {
       const s = d[a + o + j];
-      let diff = d[b + o + j] - s;
+      let diff = end[b + o + j] - s;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       return s + diff * k;
     };
 
     this.ball.mesh.position.set(lerp(0, 0), lerp(0, 1), lerp(0, 2));
-    this.ball.mesh.quaternion.fromArray(d,a+3).normalize().slerp(ballRotation.fromArray(d,b+3).normalize(),k);
+    this.ball.mesh.quaternion.fromArray(d,a+3).normalize().slerp(ballRotation.fromArray(end,b+3).normalize(),k);
     this.ball.updateShadow();
-    for (const {panel, frames} of this.nets) {
-      panel.showNet(frames[a / this.stride], frames[b / this.stride], k);
-    }
 
     const names = this._names();
     for (let n = 0; n < this.players.length; n++) {
@@ -427,14 +460,14 @@ export class Replay {
       p.group.rotation.x = lerp(o, 4);
       const cheer = lerp(o, 7);
       p.replayEffort = lerp(o, 8);
-      p.cloth?.read(this.fabric,(a/this.stride)*this.fabricStride+n*SAMPLE_SIZE,
-        (b/this.stride)*this.fabricStride+n*SAMPLE_SIZE,k);
+      p.cloth?.read(from.fabric,(a/this.stride)*this.fabricStride+n*SAMPLE_SIZE,
+        (b/this.stride)*this.fabricStride+n*SAMPLE_SIZE,k,to.fabric);
       if (p.cheer || cheer) p.setCheer(cheer);
       p.shadow.position.x = p.group.position.x;
       p.shadow.position.z = p.group.position.z;
       const ja = (a/this.stride)*this.jointStride + n*POSE;
       const jb = (b/this.stride)*this.jointStride + n*POSE;
-      if (!poseAt(this.joints,ja,jb,k,p.poseBlend?.bones)) {
+      if (!poseAt(from.joints,ja,to.joints,jb,k,p.poseBlend?.bones)) {
         // Модель могла ещё не загрузиться к первому снимку.
         const clip = d[a + o + 5];
         if (names && clip >= 0) p.setReplayPose(names[clip | 0], d[a + o + 6]);
@@ -582,6 +615,7 @@ export class Replay {
     this.count = 0;
     this.head = 0;
     this.acc = 0;
+    this.contacts.fill(null);
     this.goalFrame = -1;
     this.scorerIndex = -1;
     for (const p of this.players) p.endReplayPose();

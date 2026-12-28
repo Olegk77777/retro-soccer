@@ -16,7 +16,7 @@ import { Knob, screenRect, invalidateScreenRect } from './tvset.js';
 import { updateRim } from './rimlight.js';
 import { updateEyes } from './gaze.js';
 import { dressPlayers } from './sleeves.js';
-import { updateCrowd, trackFieldSounds } from './sfx.js';
+import { updateCrowd, trackFieldSounds, setFieldVolume, previewField } from './sfx.js';
 import { setCrowdVolume } from './crowd.js';
 import { Radar } from './radar.js';
 import { forceAudio, denyAudio } from './audioctx.js';
@@ -407,15 +407,17 @@ const settingsPanel = document.getElementById('settings');
 document.getElementById('key-menu').addEventListener('click', (e) => {
   e.stopPropagation();
   if (settingsPanel.classList.contains('quick')) {
-    settingsPanel.classList.remove('quick','show');
+    settingsPanel.classList.remove('quick','show','audio-only');
   } else settingsPanel.classList.toggle('show');
 });
 document.getElementById('settings-close').addEventListener('click', (e) => {
   e.stopPropagation();
-  settingsPanel.classList.remove('show','quick');
+  settingsPanel.classList.remove('show','quick','audio-only');
 });
 const closeSettings=document.getElementById('settings-close');
-document.getElementById('stadium-done').addEventListener('click',()=>closeSettings.click());
+for (const id of ['stadium-done','sound-done']) {
+  document.getElementById(id).addEventListener('click',()=>closeSettings.click());
+}
 window.addEventListener('keydown',e=>{
   if (e.key==='Escape' && settingsPanel.classList.contains('show')) {
     e.preventDefault();
@@ -492,45 +494,46 @@ tempoSlider.addEventListener('input', () => {
   remember('f98.gameSpeed2', tempoSlider.value);
 });
 
-// Громкость стадиона: гул трибун, дудки виража, рёв после гола.
-// Свисток арбитра ей НЕ подчиняется намеренно — это судья на поле, а не
-// трибуна, и в эфире он слышен всегда, как бы ни был выведен зал.
-const crowdSlider = document.getElementById('set-crowd');
-const crowdVal = document.getElementById('set-crowd-val');
-const CROWD_LABEL = { 0: 'выкл', 30: 'тише', 55: 'фоном', 80: 'как в эфире', 100: 'громко' };
-// Штатная громкость из CONFIG — снимаем ДО того, как её перекроет сохранённое
-// значение: к ней возвращается ответ «ДА, СО ЗВУКОМ» в стартовом вопросе, если
-// в прошлый раз зал был выведен в ноль.
-const CROWD_DEFAULT = Math.round(CONFIG.audio.master * 100);
-// ВНИМАНИЕ: у этой настройки нижняя граница — НОЛЬ, поэтому обычная проверка
-// `Number(getItem(...)) >= min` не годится: у отсутствующего ключа getItem
-// возвращает null, а `Number(null)` — это 0, и первый же запуск на чистом
-// браузере включал бы «выкл». У темпа и помощи такой ловушки нет: там нижняя
-// граница выше нуля, и ноль честно не проходит проверку
-const savedCrowd = localStorage.getItem('f98.crowdVol');
-if (savedCrowd !== null && Number(savedCrowd) >= 0 && Number(savedCrowd) <= 100) {
-  CONFIG.audio.master = Number(savedCrowd) / 100;
+// Отдельные фейдеры пульта. «Без звука» действует на один запуск и не
+// стирает личный баланс. Настоящий ноль сохраняется как любой другой уровень.
+const soundMixer=document.querySelector('.sound-mix');
+const levels = [
+  ['crowd', CONFIG.audio.master, setCrowdVolume],
+  ['field', CONFIG.audio.field.volume, v=>setFieldVolume('volume',v)],
+  ['ref', CONFIG.audio.field.referee, v=>setFieldVolume('referee',v)],
+].map(([name,initial,set])=>{
+  const slider=document.getElementById('set-'+name);
+  const value=document.getElementById('set-'+name+'-val');
+  const key='f98.'+name+'Vol';
+  function apply(pct,save=false) {
+    slider.value=pct;
+    const n=Number(slider.value);
+    value.textContent=n ? n+'%' : 'выкл';
+    set(n/100);
+    if (save) remember(key,n);
+  }
+  const saved=localStorage.getItem(key);
+  apply(saved!==null && +saved>=0 && +saved<=100 ? +saved : initial*100);
+  let ready;
+  slider.addEventListener('keydown',e=>{
+    if (e.code.startsWith('Arrow')) e.stopPropagation();
+  });
+  slider.addEventListener('input',()=>{
+    apply(slider.value,true);
+    if (+slider.value>0) ready=forceAudio();
+  });
+  // Один пример при отпускании, без вмешательства в матч и запись повтора.
+  slider.addEventListener('change',()=>{
+    if (name!=='crowd' && +slider.value>0) ready?.then(ok=>{ if (ok) previewField(name); });
+  });
+  return {slider,initial,apply};
+});
+function defaultMix() {
+  for (const {apply,initial} of levels) apply(initial*100,true);
 }
-
-// Одна точка на все пути: ползунок, ответ на стартовый вопрос, восстановление
-// сохранённого значения. Иначе ползунок в меню показывал бы одно, а зал играл
-// другое — ровно так расходятся настройки, у которых два входа.
-function applyCrowdVolume(pct, save = false) {
-  const v = Math.max(0, Math.min(100, Math.round(pct)));
-  crowdSlider.value = v;
-  setCrowdVolume(v / 100);   // микшер мог собраться раньше — не полагаемся на порядок
-  crowdVal.textContent = CROWD_LABEL[v] || `${v}%`;
-  if (save) remember('f98.crowdVol', v);
-}
-
-applyCrowdVolume(CONFIG.audio.master * 100);
-crowdSlider.addEventListener('input', () => {
-  applyCrowdVolume(Number(crowdSlider.value), true);
-  // Двинул громкость вверх — значит звук всё-таки нужен, даже если на старте
-  // выбрал «БЕЗ ЗВУКА». Иначе получается ловушка: ползунок стоит на «громко»,
-  // а стадион молчит, потому что контекст заглушен отказом. Мы внутри жеста
-  // (input у слайдера), поэтому браузер разблокировку разрешит.
-  if (Number(crowdSlider.value) > 0) forceAudio();
+document.getElementById('sound-defaults').addEventListener('click',()=>{
+  defaultMix();
+  forceAudio();
 });
 
 // --- Стартовый вопрос про звук ---
@@ -559,9 +562,7 @@ if (soundGate) {
   }
   document.getElementById('sg-yes').addEventListener('click', (e) => {
     e.stopPropagation();
-    // Зал мог остаться выведенным в ноль с прошлого запуска, а «ДА» означает
-    // «хочу звук» — возвращаем штатную громкость, иначе ответ ничего не даст
-    if (CONFIG.audio.master <= 0.001) applyCrowdVolume(CROWD_DEFAULT, true);
+    if (levels.every(({slider})=>+slider.value===0)) defaultMix();
     // Зовём СИНХРОННО, прямо в обработчике нажатия: любой setTimeout между
     // жестом и resume — и браузер считает жест просроченным
     forceAudio().then((ok) => {
@@ -582,7 +583,7 @@ if (soundGate) {
   document.getElementById('sg-no').addEventListener('click', (e) => {
     e.stopPropagation();
     denyAudio();                      // глушим контекст целиком: и зал, и свисток
-    applyCrowdVolume(0, true);        // и в меню видно, что зал выведен — ползунок вернёт
+    for (const {apply} of levels) apply(0);
     closeGate();
   });
   // С клавиатуры: Enter/Пробел — со звуком, Esc — без. keydown тоже считается
@@ -636,7 +637,7 @@ const assistOwner = localStorage.getItem('f98.assistOwner');
 const levelNow = currentLevel();
 const mineAssist = levelNow && assistOwner === levelNow.id;
 
-// Одна функция на все входы (образец — applyCrowdVolume): у настройки с двумя
+// Одна функция на все входы: у настройки с двумя
 // входами они иначе расходятся, и ползунок показывает одно, а игра играет другое
 function applyShotAssist(pct, save = false) {
   const v = Math.max(10, Math.min(30, Math.round(pct)));
@@ -805,11 +806,14 @@ function togglePause(device) {
   pauseCard.hidden=!paused;
   input.clear();
 }
-document.getElementById('pause-stadium').addEventListener('click',e=>{
-  e.stopPropagation();
-  settingsPanel.classList.add('quick','show');
-  settingsPanel.scrollTop=0;
-});
+for (const key of ['stadium','sound']) {
+  document.getElementById('pause-'+key).addEventListener('click',e=>{
+    e.stopPropagation();
+    settingsPanel.classList.toggle('audio-only',key==='sound');
+    settingsPanel.classList.add('quick','show');
+    settingsPanel.scrollTop=0;
+  });
+}
 document.getElementById('touch-pause').addEventListener('click', () => togglePause('touch'));
 document.getElementById('touch-edit').addEventListener('click', e => {
   e.stopPropagation();
@@ -899,7 +903,11 @@ function frame() {
   if (scene.userData.confetti) scene.userData.confetti.update(dt);
   // Вираж поёт по РЕАЛЬНОМУ времени: темп игры к дудкам и барабану
   // отношения не имеет — это та же трибуна, что и волна с дымом
-  updateCrowd(dt);
+  // Пока настраиваем баланс, нужен тот же уровень трибун, что в игре.
+  // Часы фанатского сектора при этом остаются на паузе.
+  const monitoring=stopped && settingsPanel.classList.contains('show') &&
+    (settingsPanel.classList.contains('audio-only') || soundMixer.contains(document.activeElement));
+  updateCrowd(stopped ? 0 : dt,stopped && !monitoring);
   // Адрес передачи выбираем по текущему состоянию игры до подмены поз.
   const receiver = match?.passTarget();
   if (stopped && motion) motion.state = null;

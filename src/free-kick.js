@@ -19,6 +19,12 @@ export function sanction(side, x, z) {
   };
 }
 
+// В позе нужен тот же последний шаг, что и в физике разбега.
+export function runUpDistance(time) {
+  const K = CONFIG.restart.free;
+  return K.stand - (K.stand - K.contact) * Math.pow(Math.min(1, time / K.runTime), 1.56);
+}
+
 export function kickAxis(r) {
   const dx = (r.team.side * CONFIG.field.length) / 2 - r.x;
   const dist = Math.hypot(dx, r.z);

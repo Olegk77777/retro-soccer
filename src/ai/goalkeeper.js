@@ -20,7 +20,7 @@ import { matchRandom } from '../match-random.js';
 import { CONFIG } from '../config.js';
 import { gloveNormal, reachAtHeight, diveSpan } from './save.js';
 import { arrive, seek, interposePoint, predictGoalPlane, flightPath } from './steering.js';
-import { ballKick, gloveCatch } from '../sfx.js';
+import { ballBlock, gloveCatch } from '../sfx.js';
 
 // Нормальное распределение (Бокс–Мюллер): ошибка чтения удара должна быть
 // колоколом, а не равномерным шумом — иначе кипер «одинаково часто» ошибается
@@ -173,7 +173,7 @@ function resolveContact(p, ball, match, gk, ctx) {
     const dl = Math.hypot(dx, dz) || 1;
     const pw = K.punchPower * (0.75 + 0.35 * handling);
     ball.vel.set((dx / dl) * pw, K.punchLift, (dz / dl) * pw);
-    ballKick(0.55); // кулак — глухой удар, мимо ball.strike он не проходит
+    gloveCatch(pw / CONFIG.audio.field.kickRef,true);
     ball.spin = 0;
     ball.afterTouch = 0;
     p.kickCooldown = Math.max(p.kickCooldown, K.catchCooldown);
@@ -187,6 +187,8 @@ function resolveContact(p, ball, match, gk, ctx) {
   // Кончиками пальцев: контакт на самом пределе вытянутой руки. Мяч почти не
   // меняет курса — чаще всего уходит за линию (угловой) или в штангу.
   if (ctx.rel > K.parryTouchFrom || !handsOk) {
+    if (handsOk) gloveCatch(speed / CONFIG.audio.field.kickRef * .58,true);
+    else ballBlock(speed);
     deflect(p, ball, K.parryTouchAngle * (0.5 + matchRandom.next()), 0.82, 0.6, ctx);
     return 'touch';
   }
@@ -218,6 +220,7 @@ function resolveContact(p, ball, match, gk, ctx) {
     // не чаще чем раз в 8–10 матчей, иначе читается как аркада)
     if (matchRandom.next() < K.fumble * (1 - handling)) {
       const f = p.facing;
+      gloveCatch(speed / CONFIG.audio.field.kickRef);
       ball.vel.set(f.x * K.fumbleDrop + into * 1.2, 1.4, f.z * K.fumbleDrop);
       ball.spin = 0;
       ball.afterTouch = 0;
@@ -296,7 +299,7 @@ function resolveContact(p, ball, match, gk, ctx) {
   // Удачно отбил — встаёт быстрее: лежать 0.8 с после чистого отбоя значит
   // подарить добивание (константа recoverHold существовала, но не читалась)
   if (good && p.downT > 0) p.downT = Math.min(p.downT, K.recoverHold);
-  gloveCatch(); // отбой ладонями — тот же шлепок перчаток, что у ловли
+  gloveCatch(speed / CONFIG.audio.field.kickRef,true);
   team.bump(good ? 'parry' : 'loose');
   return good ? 'parry' : 'loose';
 }
@@ -331,7 +334,7 @@ function catchBall(p, ball, match) {
   // кисти и поднимает мяч к груди. В броске остаётся поза из gk_dive.
   if (p.steps?.keeper) p.steps.keeper.catch(p,ball);
   else if (p.diveT <= 0 && p.downT <= 0) p.playOneShot('gk_catch', 1.35, 0.15);
-  gloveCatch(); // шлепок мяча в перчатки — единая точка всех ловлей
+  gloveCatch(ball.vel.length() / CONFIG.audio.field.kickRef);
   p.ai.holding = true;
   p.ai.holdAge = 0;
   p.ai.act = null;
