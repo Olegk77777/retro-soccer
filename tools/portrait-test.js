@@ -51,12 +51,18 @@ export function checkPortrait({match, camera} = window.DBG) {
     const original=p.sleeve.value;
     const style=original===2?'winter':original?'long':'short';
     dressPlayers([p],'short');
-    const short=p.kitMesh.geometry;
+    const short=p.kitMesh.geometry, bare=p.skinMesh.geometry;
     dressPlayers([p],'long');
-    const winter=p.kitMesh.geometry;
+    const winter=p.kitMesh.geometry, covered=p.skinMesh.geometry;
     dressPlayers([p],style);
     ok(winter.index.count>short.index.count && winter.attributes.position===short.attributes.position,
       'Длинный рукав имеет свои грани, буферы общие');
+    const visibleForearm=geo=>geo.index.array.some(i=>{
+      const x=Math.abs(geo.attributes.position.getX(i));
+      return x>.43 && x<.705;
+    });
+    ok(covered.attributes.position===bare.attributes.position && visibleForearm(bare) &&
+      !visibleForearm(covered),'Кожа остаётся под манжетой и не проходит сквозь ткань');
     const end=geo=>{
       let last=0;
       const pos=geo.attributes.position;

@@ -240,6 +240,7 @@ export function buildHeadMorphs(gltf) {
   const orbit = new Float32Array(n*3);
   const lips = new Float32Array(n*3);
   const anatomy = new Float32Array(n*3);
+  const mimics = new Float32Array(n*3);
   const uv1 = geo.attributes.uv1;
   const uv = geo.attributes.uv;
   const bell = x=>Math.exp(-x*x);
@@ -268,6 +269,9 @@ export function buildHeadMorphs(gltf) {
     // Ширина крыльев, высота наружного уголка глаза и объём губ
     // меняются независимо от длины носа, подбородка и ширины головы.
     const nostril=front*bell((ax-.0155)/.0125)*bell((y-1.655)/.014);
+    mimics[j]=front*bell((ax-.021)/.016)*bell((y-1.706)/.010);
+    mimics[j+1]=front*bell((ax-.046)/.016)*bell((y-1.707)/.012);
+    mimics[j+2]=nostril;
     wing[j]=Math.sign(x)*.0036*nostril;
     wing[j+2]=.0013*nostril;
     const eye=front*bell((ax-.037)/.023)*bell((y-1.689)/.017);
@@ -300,6 +304,7 @@ export function buildHeadMorphs(gltf) {
   }
 
   geo.setAttribute('anatomy',new THREE.BufferAttribute(anatomy,3));
+  geo.setAttribute('mimics',new THREE.BufferAttribute(mimics,3));
   // Относительные морфы: в атрибутах лежат СМЕЩЕНИЯ, а не готовые позиции.
   geo.morphTargetsRelative = true;
   const mk = (arr, name) => {
@@ -328,9 +333,10 @@ export function buildHeadMorphs(gltf) {
  * (у неё +X влево, +Y вверх вдоль кости, +Z вперёд в лицо — замерено 27.07).
  * Эти же числа обязана взять шапка волос, иначе череп её проткнёт.
  */
-export function applyHeadShape(model, look) {
+export function applyHeadShape(model, look, fit=1) {
   const s = headShapeOf(look);
   const A = HEADSHAPE.amp;
+  s.wide=clamp1(((1+A.wide*s.wide)*fit-1)/A.wide);
   const scale = { x: 1 + A.wide * s.wide, y: 1 + A.long * s.long, z: 1 };
   if (!model) return scale;
 

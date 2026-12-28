@@ -17,7 +17,7 @@ import { HairRig } from './hair.js';
 import { attachGloves } from './gloves.js';
 import { kitTextureWithNumber, copyShortsPanel, paintBoot } from './kitnum.js';
 import { bakeClothMask, makeClothMaterial, updateCloth } from './cloth.js';
-import { kitGeometry } from './sleeves.js';
+import { kitGeometry, skinGeometry } from './sleeves.js';
 import { addRim } from './rimlight.js';
 import { predictLanding, pursuitBall, loftPower, passPower, meetGround } from './ai/steering.js';
 import { crowdJeer, ballKick, ballTouch } from './sfx.js';
@@ -302,8 +302,11 @@ export class Player {
     // грудь / голова», иначе у высокого игрока грудь оказывалась бы там, где
     // у низкого голова (см. bodyContactPoint)
     this.tall = tall;
+    // Габариты скелета определяют дальность удара коленом и точку
+    // выпуска мяча при ауте. Подгоняем только объём тела на костях.
+    const fit=this.isKeeper ? 1 : (.952 + .53*(wide-1))/wide;
     this.model.scale.set(
-      P.modelScale * tall * (this.isKeeper ? wide : .952 + .53*(wide-1)),
+      P.modelScale * tall * wide,
       P.modelScale * tall,      // ноги в origin — растём вверх, не в землю
       P.modelScale * tall * wide,
     );
@@ -357,9 +360,12 @@ export class Player {
       }
       // В GLB записаны только локальные тени в складках и на стыках.
       mat.vertexColors = o.geometry.hasAttribute('color');
+      mat.userData.fit=fit;
       mat.name = src.name; // имена kit/skin/head нужны для перекраски из JSON
       if(src.name==='skin') {
         mat.userData.sleeve=this.sleeve;
+        this.skinMesh=o;
+        o.geometry=skinGeometry(o.geometry,this.sleeve.value);
       }
       if (src.name === 'kit') {
         // Футболка и шорты. Маска свободной ткани лежит во ВТОРОМ слое UV,
@@ -384,7 +390,7 @@ export class Player {
     // раздался по осям кости головы, — их ОБЯЗАНА взять шапка волос, иначе
     // расширенный череп проткнёт её насквозь (зазор у линии роста волос у
     // стрижки `thin` всего 1.2 мм).
-    const headScale = applyHeadShape(this.model, L);
+    const headScale = applyHeadShape(this.model, L, fit);
 
     this.group.add(this.model);
     // Причёску и перчатки сажаем ПОСЛЕ подключения модели: если тут что-то

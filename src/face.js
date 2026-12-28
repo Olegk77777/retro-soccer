@@ -219,6 +219,14 @@ export function faceTexture(look = {}, shout = false) {
     spot(.038,.469,.014,.043,crease,.31,.3);
     spot(.078,.443,.034,.033,warm,.54);
     spot(.067,.436,.037,.025,cool,.54,.10);
+    // Тон верхней глазницы и медиального уголка. Внешний край
+    // мягко сходит к виску, у переносицы остаётся полутон.
+    spot(.047,.506,.027,.041,crease,.34,-.15);
+    spot(.072,.526,.041,.022,warm,.35,.1);
+    spot(.043,.443,.021,.026,cool,.36,.64);
+    spot(.039,.403,.011,.030,blush,.29,.61);
+    spot(.101,.411,.034,.043,glow,.17,-.36);
+    spot(.103,.465,.013,.012,ash,.22,-.24);
     spot(.05,.410,.019,.024,deep,.20,.42);
     spot(.080,.440,.031,.013,lite,.36,-.11);
     spot(.067,.476,.042,.024,crease,.59,.04);
@@ -434,7 +442,7 @@ export function faceTexture(look = {}, shout = false) {
     // и поднимается над висками, кончики волос ловят точечный свет.
     const pores=Math.max(0,-grain-2.9);
     const temples=Math.max(0,1-Math.abs(u-.164)*25-Math.abs(v-.62)*6);
-    const stain=1-shave*(.27+.062*pores)-temples*.039;
+    const stain=1-shave*(.34+.061*pores)-temples*.057;
     const cheekTone=Math.max(0,1-Math.abs(u-.091)*17-Math.abs(v-.355)*8);
     pix.data[k]=pix.data[k]*stain+cheekTone*(4-pores*2.4);
     pix.data[k+1]*=.14+.86*stain;

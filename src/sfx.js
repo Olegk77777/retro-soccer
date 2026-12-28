@@ -12,10 +12,9 @@ import { audioLive, tvOutput } from './audioctx.js';
 import { impact, stands, signals, whistle } from './field-sound.js';
 import { micLevel } from './match-sound.js';
 import { CONFIG } from './config.js';
-import { loadCrowd, crowdGoal, crowdGasp, makeNoiseBuffer } from './crowd.js';
+import { crowdGoal, crowdGasp, makeNoiseBuffer } from './crowd.js';
 export { setCrowdIntensity, crowdApplause, crowdJeer, updateCrowd, crowdGasp } from './crowd.js';
 
-loadCrowd();
 
 export function crowdCheer(strength=1) {
   return strength>=.8 ? crowdGoal() : crowdGasp(strength/.8);

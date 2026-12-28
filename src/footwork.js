@@ -90,7 +90,7 @@ function localRotation(bone, model) {
   return out.normalize();
 }
 
-function armPose(leg, model, swing, run, guard, keeper, height, spread, brace, extend, foreSwing) {
+function armPose(leg, model, swing, run, guard, keeper, height, spread, brace, extend, foreSwing, throwing) {
   // Ориентируем плечо и предплечье от позы привязки. При торможении руки
   // расходятся, у бегущего локоть вынесен за спину, у защитника — вбок.
   const { arm, fore, hand, side } = leg;
@@ -112,8 +112,8 @@ function armPose(leg, model, swing, run, guard, keeper, height, spread, brace, e
     // Локоть проходит за корпусом. На замахе назад кисть остаётся снаружи
     // шорт, на выносе идёт к середине груди, при опеке раскрывается вбок.
     dir.set(side * (.08 - .31 * run - .19 * swing + .21 * guard + .56 * spread + .63 * extend),
-      -1 + .79 * run + 1.01 * swing + .32 * brace + .28 * extend,
-      .21 + .59 * run + .21 * swing + .31 * guard);
+      -1 + (throwing ? .89:.79)*run + (throwing ? .84:1.01)*swing + .32*brace + .28*extend,
+      (throwing ? .28+.62*run+.25*swing : .21+.59*run+.21*swing) + .31*guard);
   }
   else
     dir.set(
@@ -204,7 +204,7 @@ export class Footwork {
     this.defence = 0;
     this.brake = 0;
     this.kick = null;
-    this.atCenter=false;
+    this.atCenter=0;
     this.wind = 0;
     this.windSide = -1;
     this.prepared = 0;
@@ -465,8 +465,10 @@ export class Footwork {
     }
     // До свистка обе бутсы стоят на газоне. Удержание замаха здесь
     // оставляло носок одной ноги в воздухе на все время ожидания.
-    this.atCenter=match?.state==='intro' && !p.isKeeper && speed<.12 &&
+    const waiting=match?.state==='intro' && !p.isKeeper && speed<.12 &&
       match.teams[match.kickoffTeam]?.players[9]===p;
+    // Встать к мячу и выйти из свободной стойки без скачка таза и пяток.
+    this.atCenter+=((waiting?1:0)-this.atCenter)*(1-Math.exp(-dt*14));
     if (
       match?.state === 'kickoff' && speed < 0.12 &&
       match.ball.mesh.position.distanceToSquared(p.group.position) < 1.21 &&
@@ -575,15 +577,20 @@ export class Footwork {
     // разгружаем внутреннюю ногу и вытягиваем руки для равновесия.
     const spin = p.feint?.kind === 'roul' ? Math.sin((Math.PI * p.feint.t) / p.feint.dur) ** 2 : 0;
     const moving = this.move;
-    const standing = this.atCenter && !kick ? 1-moving : 0;
+    const standing = kick ? 0 : this.atCenter*(1-moving);
     // В свободной стойке вес опирается преимущественно на одну ногу.
     // При опеке, обработке мяча или замахе колени снова пружинят.
-    const free = balance ? (1-guard)*(1-mark)*(1-.78*this.carry)*(1-this.wind)
+    // Перед аутом игрок идёт за мячом и собирает руки к броску.
+    // Кисти ведут мяч в момент перехода к клипу. Изолируем здесь
+    // свободный взмах плеч и боковое покачивание на выдохе.
+    const restart=p.team?.match?.restart;
+    const throwing=restart?.type==='throwin' && restart.taker===p;
+    const free = balance && !throwing ? (1-guard)*(1-mark)*(1-.78*this.carry)*(1-this.wind)
       * (1-this.meet)*(1-this.brake) : 0;
     const rest = free*(1-moving);
     const settle = rest*(.58*this.relaxedSide+.42*Math.sin(this.t*1.49+this.offset));
     const walk = moving*(1-run)*free;
-    const straight = balance ? (1-cross)*(1-back)*(1-.72*mark) : 0;
+    const straight = balance && !throwing ? (1-cross)*(1-back)*(1-.72*mark) : 0;
     const t = this.phase;
     const breath = this.breath = Math.sin(this.t * 3.25 + this.offset);
     const stance = Math.cos(TAU * t),
@@ -768,8 +775,10 @@ export class Footwork {
       + .033*standing + .029*mark + .024*pressure - .053*mark*cross;
     // У ведущего мяч короче возврат пятки и компактнее работа локтей.
     const forward = balance ? rush * (1-cross) * (1-back) : 0;
+    const leadArm=throwing ? -.23*run : (.12+this.strokeLead*run)*straight;
+    const reachArm=throwing ? 1+.065*Math.cos(this.offset) : this.armRange;
     const swingArm = balance
-      ? Math.sin(TAU*t + (.12+this.strokeLead*run)*straight) * (1-.55*mark) * this.armRange * (1-.13*this.carry)
+      ? Math.sin(TAU*t+leadArm) * (1-.55*mark) * reachArm * (1-.13*this.carry)
       : swing;
     if (followArms) balance.arm += (working*grip - balance.arm) * (1-Math.exp(-this.dt*16));
     const counterweight = cut - .75*shield + .37*(balance?.arm || 0);
@@ -927,11 +936,11 @@ export class Footwork {
           run*(.147+.094*rush)*smooth(-cadence));
         // Лопатка ведёт плечо за грудной клеткой и немного поднимается
         // в верхней точке взмаха. Поза вратаря остаётся за его ригом.
-        if (leg.support) {
+        if (leg.support && !throwing) {
           const glide=flow*cadence;
           leg.shoulder.quaternion.premultiply(q.setFromEuler(euler.set(
             0, -side*glide*(.073+.066*run),
-            side*(.049*glide+.028*run*flow+.015*breath)
+            side*(.049*glide+.028*run*flow+.015*breath-.056*rest)
           )));
         }
         let stroke =
@@ -961,7 +970,7 @@ export class Footwork {
           this.height,
           .46*brace + .13*mark + .16*pressure + .12*this.brake + rest*(.018+.023*side*settle),
           brace,
-          extend, foreSwing
+          extend, foreSwing, throwing
         );
         if (leg.support) {
           // На смене направления сначала возвращается локоть, за ним

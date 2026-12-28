@@ -17,12 +17,15 @@ import { updateRim } from './rimlight.js';
 import { updateEyes } from './gaze.js';
 import { dressPlayers } from './sleeves.js';
 import { updateCrowd, trackFieldSounds, setFieldVolume, previewField } from './sfx.js';
-import { setCrowdVolume } from './crowd.js';
+import { loadCrowd, setCrowdVolume } from './crowd.js';
 import { Radar } from './radar.js';
 import { forceAudio, denyAudio } from './audioctx.js';
 import {
   LEVELS, DEFAULT_LEVEL, applyDifficulty, askedLevel, currentLevel,
 } from './difficulty.js';
+
+// Стенд модели тоже импортирует Player. Банк трибун нужен только матчу.
+loadCrowd();
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil:true }); // ступеньки = стиль PS1

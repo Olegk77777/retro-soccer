@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { injectRim } from './rimlight.js';
 import { Fabric } from './fabric.js';
+import { tailoring } from './sleeves.js';
 
 const vertex = /* glsl */`
   attribute vec4 aCloth; // свобода, сектор, ряд, сторона
@@ -59,13 +60,88 @@ const deform = /* glsl */`
   }
 `;
 
+// Гребень и более узкая теневая впадина рядом. Расстояние вдоль
+// поперечника складки задано в долях её ширины, высота — в метрах.
+const knit = /* glsl */`
+  float ridge(float d) {
+    return exp2(-1.65*d*d)-.56*exp2(-3.9*(d-1.18)*(d-1.18));
+  }
+  float pleats(vec3 p, vec2 fold) {
+    float x=abs(p.x), y=p.y, z=p.z;
+    if (y<.61) return 0.;
+    float side=smoothstep(.01,.17,x);
+    float bias=sin(z*33.+p.x*22.+y*14.);
+    if (y<.988) {
+      // Скос от шва к бедру. Колено тянет переднюю кромку вверх:
+      // долевые защипы расправляются, поперечные собираются у паха.
+      float lift=smoothstep(.001,.028,fold.y);
+      float inseam=y-.763-(.57+.23*lift)*x+.082*z+.46*fold.y+.009*bias;
+      float pleat=x+.015*bias+.018*sin(16.*y+z*7.)+.56*fold.x;
+      float thigh=smoothstep(.644,.767,y)*(1.-smoothstep(.916,1.,y));
+      float tuck= .0021*ridge((pleat-.123-.22*(y-.86))/.014)
+                + .0015*ridge((pleat-.061+.13*(y-.84))/.009)
+                - .0018*ridge((x-.16+.12*(y-.9)+.008*bias)/.012);
+      float press=.0035*ridge(inseam/.019)+.0022*ridge((inseam+.063-.16*x)/.012);
+      return thigh*((1.-.72*lift)*tuck+(.43+lift)*press)
+        +.0009*ridge((y-.659-.018*z+.004*bias)/.007);
+    }
+    if (x>.206) {
+      // Перед внутренним сгибом локтя растёт пакет коротких морщин.
+      // Гребни сходят на нет на натянутой стороне и у манжеты.
+      float bend=smoothstep(.0003,.012,fold.y);
+      float elbow=1.-smoothstep(.011,.113,abs(x-.51));
+      float inside=smoothstep(-.038,.044,z);
+      float crease=x-.504+.42*(y-1.435)+.22*z+fold.y+.009*bias;
+      float tuck=.0027*ridge(crease/.013)+.0018*ridge((crease+.033+.28*z)/.009)
+                +.0023*ridge((crease-.044+.45*(y-1.438))/.014);
+      float cuff=uSleeve>.5 ? .721 : .397;
+      float seam=x-cuff+.31*z-.14*(y-1.43)+.008*bias+.88*fold.x;
+      float gather=.0022*ridge((seam+.042)/.013)-.0014*ridge((seam+.071-.24*z)/.015);
+      return ((.3+bend)*(.53+inside)*elbow*tuck+gather
+             +.0012*ridge((y-1.432-.11*z+.007*bias+.16*(x-.33))/.013))
+             *smoothstep(.207,.256,x)*(1.-smoothstep(cuff-.03,cuff,x));
+    }
+    // Диагональные заломы от боковых швов. У цифры свободно и гладко,
+    // у подола ткань сжимается и собирается с каждого бока по-своему.
+    float waist=y-1.065+.69*fold.y+.4*fold.x+.013*bias;
+    float hem= .0027*ridge((waist+.29*p.x-.057)/.015)
+             + .0016*ridge((waist-.51*x+.04)/.012)
+             - .0014*ridge((waist-.37*p.x+.037)/.01);
+    float pull=x-.134-.21*(y-1.26)+.012*bias+fold.x;
+    float seam=.0027*ridge(pull/.015)-.0024*ridge((pull+.032+.14*z)/.012);
+    float shoulder=.0026*ridge((x-.118+.42*(y-1.4)+.24*z+.008*bias)/.012);
+    return (hem*(1.-smoothstep(1.16,1.27,y)) + side*(
+      seam*(1.-smoothstep(1.23,1.42,y)) + shoulder*smoothstep(1.27,1.39,y)))
+      *smoothstep(1.017,1.065,y)*(1.-smoothstep(1.44,1.509,y));
+  }
+`;
+
+// Изменение наклона полотна в координатах камеры. Берём производные
+// после скиннинга, без касательных и без разрезов на границах UV.
+// При скользящем угле и у дальних фигур убираем мелкий рельеф.
+const relief = /* glsl */`
+  float microHeight = 0.;
+  if (cut<.017) microHeight=pleats(vCut,vFold);
+  vec2 dh=vec2(dFdx(microHeight),dFdy(microHeight));
+  vec3 sx=-dFdx(vViewPosition), sy=-dFdy(vViewPosition);
+  if (cut<.017) {
+    vec3 tx=cross(sy,normal), ty=cross(normal,sx);
+    float det=dot(sx,tx);
+    vec3 tilt=(tx*dh.x+ty*dh.y)*sign(det)/max(abs(det),1.e-9);
+    tilt*=1.-smoothstep(.004,.017,cut);
+    normal=normalize(normal-tilt*inversesqrt(1.+4.*dot(tilt,tilt)));
+  }
+`;
+
 function patchCloth(shader) {
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\n'+vertex)
+    .replace('#include <common>', '#include <common>\n'+tailoring+vertex)
     .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n'+deform)
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed+=delta;');
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed+=delta; transformed.x+=fitBody(position);');
   shader.fragmentShader='uniform float uSleeve; varying vec3 vCut; varying vec2 vFold;\n'+
-    shader.fragmentShader.replace('#include <color_fragment>', `
+    knit+shader.fragmentShader
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n'+relief)
+    .replace('#include <color_fragment>', `
       #include <color_fragment>
       vec3 pCut = vCut;
       vec3 dx = fwidth(pCut);
@@ -89,11 +165,11 @@ function patchCloth(shader) {
             float folds = y - 1.13 + pCut.x*.45 + z*.28 + vFold.y*.67 + vFold.x*.44;
             float waist = 1.-smoothstep(.04,.21,abs(y-1.08));
             float shoulder = smoothstep(.075,.185,x)*smoothstep(1.23,1.39,y);
-            f += (.083*sin(folds*126.) + .045*sin(folds*215.+x*63.)) * waist;
+            f += (.048*sin(folds*126.) + .032*sin(folds*215.+x*63.)) * waist;
             f += .13 * sin(x*164. + y*48. + z*27.) * shoulder;
           } else if (y<1.) {
             float pleat = (x-.076)*(1.-.42*(1.-y)) + .006*sin(41.*y+x*18.+z*8.+vFold.y*82.);
-            f += (.112*cos(pleat*149.)+.038*sin(pleat*211.)) * smoothstep(.65,.91,y);
+            f += (.076*cos(pleat*149.)+.031*sin(pleat*211.)) * smoothstep(.65,.91,y);
             f += 4.*vFold.y*sin(125.*(y+vFold.y)+x*42.);
             f -= .13*exp(-abs(y-.652)*215.);
           } else {
@@ -107,6 +183,7 @@ function patchCloth(shader) {
       }
     `);
   const c = this.userData.cloth;
+  shader.uniforms.uFit = {value:this.userData.fit ?? 1};
   shader.uniforms.uSleeve = this.userData.sleeve || {value:0};
   shader.uniforms.uFabric = {value:c.shell};
   shader.uniforms.uCuffs = {value:c.arms};

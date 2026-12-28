@@ -39,17 +39,20 @@ export function updateEyes(match,camera) {
     // Саккада — быстрый взгляд в сторону и возврат с фиксацией.
     // Амплитуда невелика, пока взгляд привязан к мячу.
     const check=smoothstep(phase,.82,.89)*(1-smoothstep(phase,1.22,1.30));
-    const dart=(seed>.45 ? 1 : -1)*check*(.17-.11*track);
+    // Небольшая повторная фиксация не совпадает по ритму с морганием.
+    const drift=Math.sin(time*2.8+seed*17.)*.011;
+    const refocus=.54+.46*Math.sin(time*1.36+seed*22.);
+    const dart=(seed>.45 ? 1 : -1)*check*(.17-.11*track)*refocus+drift;
     const effort=replay.playing ? player.replayEffort||0 : player.steps?.effort||0;
     const breath=.5+.5*Math.sin(3.25*time+seed*6.28);
     gaze.set(clamp(track*aim.x*.97+dart,-.365,.365),
-      clamp(-track*aim.y*.78+check*.04-.045*cheer,-.235,.27),blink);
+      clamp(-track*aim.y*.78+check*.04-.045*cheer+drift*.45,-.235,.27),blink);
     expression.set(.00072+(.00087+effort*.0037)*breath+effort*.00165,
       .075*effort+.28*cheer,cheer);
   }
 }
 
-// Во втором UV головы записаны ткань глазной щели и рта и смещение
+// Во втором UV головы записаны области глазной щели и рта и смещение
 // до закрытого века. Они строятся вместе с сеткой в build-player-mesh.py.
 // Вершины века катятся вниз по роговице. Радужка движется за неподвижным
 // контуром глаза, не затрагивая веко или ресницы.
@@ -62,10 +65,19 @@ export function eyeShader(shader,mat) {
   shader.uniforms.uIris={value:mat.map.userData.iris};
   shader.uniforms.uGaze={value:mat.userData.gaze};
   shader.uniforms.uExpression={value:mat.userData.expression};
-  shader.vertexShader=common+'attribute vec3 anatomy;\n'+shader.vertexShader
+  shader.vertexShader=common+'attribute vec3 anatomy, mimics;\n'+shader.vertexShader
     .replace('#include <begin_vertex>',/* glsl */`
       #include <begin_vertex>
       float blink=max(uGaze.z,uExpression.y);
+      // Брови слегка следуют за взглядом. Лоб и щёки реагируют
+      // на напряжение и моргание, крылья носа — на вдох.
+      float effort=max(0.,uExpression.y-.28*uExpression.z)*13.3333;
+      float inner=mimics.x;
+      float lift=-uGaze.y*.0038-.00085*uGaze.z;
+      float focus=.0019*effort+.0024*uExpression.z;
+      transformed.y+=inner*(lift-focus)+mimics.y*(lift+.0011*uExpression.z);
+      transformed.x+=sign(position.x)*(-inner*focus*.51+mimics.z*.18*uExpression.x);
+      transformed.z+=.00093*inner*effort+.00065*mimics.z*uExpression.z;
       float travel=anatomy.y*blink;
       transformed.y+=travel-uExpression.x*anatomy.z;
       // При смыкании два края немного выезжают вперёд, белок уходит вглубь.
@@ -99,23 +111,23 @@ export function eyeShader(shader,mat) {
         vec2 p=q-look;
         float d=length(p);
         float band=clamp(pixel,.012,.09);
-        float ring=1.-smoothstep(.441-band,.441+band,d);
-        float pupil=1.-smoothstep(.232-band,.232+band,d);
+        float ring=1.-smoothstep(.424-band,.424+band,d);
+        float pupil=1.-smoothstep(.219-band,.219+band,d);
         float theta=atan(p.y,p.x);
         float fibre=sin(34.*theta+5.*sin(theta*9.)-d*24.)*.5
           + .34*cos(57.*theta+d*17.) + .16*sin(89.*theta+4.*theta*d);
         vec3 iris=mix(uIris*(1.+close*.16*fibre),vec3(.012,.008,.006),smoothstep(.322,.45,d));
         iris+=uIris*.31*bell((d-.254)*21.);
         iris=mix(iris,vec3(.005,.003,.0028),pupil);
-        vec3 white=mix(vec3(.292,.278,.25),vec3(.165,.102,.086),smoothstep(.53,.99,abs(arc)));
+        vec3 white=mix(vec3(.229,.216,.193),vec3(.121,.071,.062),smoothstep(.51,.99,abs(arc)));
         vec3 globe=mix(white,iris,ring);
         float upper=smoothstep(.00015,.00487,edge);
-        globe*=1.-.72*upper-.23*smoothstep(.42,.94,abs(arc));
+        globe*=1.-.76*upper-.21*smoothstep(.42,.94,abs(arc));
         // Отражение мягкого неба и точка со стороны ключевого света.
         vec2 glint=p+look*.34+vec2(.115,-.119);
-        float spot=bell(length(glint)/(.065+band*.28));
-        wet=eye*close*(vec3(.88,.94,1.)*(spot*.76+.043*bell(length(glint)/.155))
-          + vec3(.048,.047,.059)*bell((edge+.00282)/.0006));
+        float spot=bell(length(glint)/(.056+band*.26));
+        wet=eye*close*(vec3(.88,.94,1.)*(spot*.68+.039*bell(length(glint)/.139))
+          + vec3(.025,.024,.028)*bell((edge+.00289)/.00052));
         vec3 shut=textureLod(map,vec2(uv.x,.50),1.).rgb;
         float lid=smoothstep(.72,.96,vFace.z);
         skin=mix(skin,mix(globe,shut*.46,lid),eye);

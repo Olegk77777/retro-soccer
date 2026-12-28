@@ -67,6 +67,7 @@ writeJSON(resolve(PACKS, TARGET, 'pack.json'), {
   venue: aliases.venue,
   teams: { home: 'teams/home.json', away: 'teams/away.json' },
   textures: {
+    studio: aliases.textures.studio,
     boards: aliases.textures.boards,
     panels: aliases.textures.panels,
     ball: aliases.textures.ball,

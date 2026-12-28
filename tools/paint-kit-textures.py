@@ -953,6 +953,39 @@ def legends(main, trim, shorts, sock, sock_turn):
     return build
 
 
+def studio():
+    """Тренировочный комплект стенда. В публичном паке нет спонсоров."""
+    k = Kit(C['empty'])
+    red, white = hex2rgb('ce142c'), hex2rgb('f5f6fb')
+    dark, binding = hex2rgb('97152c'), hex2rgb('a51a2e')
+    for z, back in ((Z_FRONT, False), (Z_BACK, True)):
+        shirt_zone(k, z, red, dark, back=back)
+        neckline(k, z, white)
+        # Короткий кант идёт от внешнего шва вперёд по косой.
+        x = z[0]
+        # Кокетка до горловины. Шов плавно сходит под мышку,
+        # продолжение через границу развёртки лежит на боковой детали.
+        for start, d in ((x,1),(x+32,-1)):
+            seam=[(start,53.5),(start+d*.9,55.5),(start+d*1.6,58.2),
+                  (start+d*3.3,60.8),(start+d*6.5,64)]
+            k.poly([*seam,(start,64)],white)
+            k.line(seam, shade(white,.84),.15)
+            k.stitch([(u-.26*d,h) for u,h in seam], width=.15, gain=.85, gap=.47)
+        for start, end in ((x,x+6.1), (x+32,x+25.9)):
+            k.line([(start,35.5),(end,34.35)], white, .44)
+    collar_zone(k, white)
+    sleeve_zone(k, white, cuff=red)
+    side_zone(k, red, dark)
+    k.rect(16,26.75,32,32,white)
+    crest_shield(k, 23, 54.2, 1.82, hex2rgb('f6d696'), dark, white)
+    shorts_zone(k, white, waist=shade(white,.92), hem=shade(white,.975))
+    sock_zone(k, white, band=(binding,.708,.741))
+    k.rect(6.33,.13,7.6,11.48,binding)
+    boots(k)
+    spare_zone(k, white)
+    return k.finish()
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     jobs = {
@@ -960,6 +993,7 @@ def main():
         'brazil-1998-gk.png': brazil_keeper,
         'france-1998-home.png': france_home,
         'france-1998-gk.png': france_keeper,
+        'legends-studio.png': studio,
         'legends-gold-home.png': legends(R['goldMain'], R['goldTrim'],
                                          R['blueMain'], R['white'], R['goldTrim']),
         'legends-gold-gk.png': legends(R['gkGreen'], R['goldMain'],
@@ -970,6 +1004,8 @@ def main():
         'legends-blue-gk.png': legends(R['gkBlack'], R['white'],
                                        R['gkBlack'], R['gkBlack'], R['white']),
     }
+    if '--studio' in sys.argv:
+        jobs = {'legends-studio.png': studio}
     for name, fn in jobs.items():
         im = fn()
         im.save(os.path.join(OUT, name), optimize=True)

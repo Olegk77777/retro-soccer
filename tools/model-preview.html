@@ -44,9 +44,13 @@
     #busy{position:absolute;z-index:2;inset:40% 0 auto;padding:24px;text-align:center;pointer-events:none;font:500 18px var(--tv)}
     #busy:empty{display:none}
     aside{padding:clamp(20px,2.4vw,38px);display:flex;flex-direction:column;justify-content:center;gap:22px;background:var(--ink);border-top:4px solid var(--gold)}
-    .group{display:grid;gap:10px}
+    .group{display:grid;gap:9px}
     .row{display:flex;gap:6px;align-items:center}
     .row>button,.row>select{flex:1 1 0;width:0}
+    .row[hidden]{display:none}
+    #strip button{font:500 14px var(--tv)}
+    #strip button:before{content:'';display:inline-block;width:11px;height:11px;border:1px solid #0002;vertical-align:-1px;margin-right:7px;background:var(--team)}
+    #strip button:last-child:before{background:linear-gradient(90deg,#fafafa 20%,#c71531 21% 79%,#fafafa 80%)}
     .k{font:500 14px var(--tv);text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
     #who{font:500 21px var(--tv);width:100%}
     .teams button{font:500 15px var(--tv);letter-spacing:.02em}
@@ -78,22 +82,35 @@
     #tex{display:flex;flex-wrap:wrap;gap:18px;margin-top:10px;font-size:13px}
     #tex canvas{display:block;max-width:100%}
     #err{color:#ffac91;white-space:pre-wrap;font-size:14px}
+    @media(max-height:850px){
+      aside{padding:18px 22px;gap:14px}.action{padding-top:14px}.group{gap:8px}
+    }
     @media(max-width:1040px){
-      #shell{padding:0 14px}.top{padding-inline:16px} #tip{display:none}aside{padding:18px;gap:19px}
+      #shell{padding:0 14px}.top{padding-inline:16px} #tip{display:none}aside{padding:17px;gap:14px}
       #legend h2{font-size:24px}#legend{left:7%;top:5%}#legend,#legend p,#tip{font-size:12px}
     }
     @media(max-width:780px) and (orientation:portrait),(max-width:690px) {
       .top{height:52px;gap:12px}.logo{font-size:19px}h1,.top a{font-size:12px}h1{padding-left:12px}
-      #shell{grid-template-columns:1fr;padding:0}
+      #shell{grid-template-columns:minmax(0,1fr);padding:0}
+      aside{min-width:0}
+      #studio,#shell input,#shell button,#shell select{scroll-margin-top:56svh}
+      #studio canvas{touch-action:none}
+      .top{padding-inline:12px}
       #studio{height:clamp(385px,60svh,690px)}
       aside{padding:16px;gap:14px}#legend{left:8%;top:6%}#legend h2{font-size:20px}
       #num{font-size:27vw;right:7%}#tip{display:none}
       .k{font-size:12px}#who{font-size:17px}
       #views{grid-template-columns:repeat(3,1fr)}
       .lab{padding:12px 16px}#tex>div{max-width:100%}
-      .group{gap:7px}#studio{position:sticky;top:0;z-index:3;max-height:55svh}.row button{padding:10px 3px}
+      .group{gap:7px}#studio{position:sticky;top:0;z-index:3;max-height:53svh}.row button{padding:10px 3px}
     }
-    @media(min-width:691px) and (max-height:630px) and (orientation:landscape) {
+    @media(max-width:365px){
+      h1{display:none}
+      #legend h2{font-size:17px}
+      #legend{font-size:10px}
+      .checks label{font-size:13px}
+    }
+    @media(min-width:691px) and (max-height:707px) and (orientation:landscape) {
       .top{height:46px}#studio,aside{height:calc(100svh - 46px)}#studio{position:sticky;top:0}
       aside{justify-content:flex-start;overflow:auto}
     }
@@ -117,13 +134,16 @@
       <div class="group">
         <span class="k">Камера</span>
         <div class="row" id="shots">
-          <button data-id="full">Рост</button><button data-id="face">Лицо</button>
+          <button data-id="full">В рост</button><button data-id="face">Лицо</button>
           <button data-id="kit">Форма</button><button data-id="boots">Бутсы</button>
         </div>
         <div class="checks"><label><input id="spin" type="checkbox">Облёт</label><label><input id="night" type="checkbox">Прожекторы</label></div>
       </div>
       <div class="group">
         <span class="k">Экипировка</span>
+        <div class="row" id="strip" hidden>
+          <button data-id="team">Сборная</button><button data-id="studio">Красно-белая</button>
+        </div>
         <div class="row" id="kit">
           <button data-id="short">Летняя</button><button data-id="long">Длинный&nbsp;рукав</button><button data-id="winter">Зимняя</button>
         </div>

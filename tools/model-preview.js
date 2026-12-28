@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { PACK } from '../src/pack.js';
 import { Player } from '../src/player.js';
+import { kitTextureWithNumber } from '../src/kitnum.js';
 import { updateEyes } from '../src/gaze.js';
 import { dressPlayers } from '../src/sleeves.js';
 import { updateCloth } from '../src/cloth.js';
@@ -31,6 +32,8 @@ const game = {
 const cards = [];
 let renderer, player, team = qs.get('team')==='away' ? 1 : 0;
 let style = qs.get('kit') || 'winter';
+let strip = qs.get('strip')==='studio' ? 'studio' : 'team';
+let autoYaw=null;
 let shot = qs.get('view') || 'full';
 let yaw = rad(Number(qs.get('yaw') || 31)), elevation = 0, zoom=1;
 let playing = !qs.has('pose') && !qs.has('t');
@@ -109,12 +112,21 @@ function changeTeam(id,slot) {
 }
 function dress(){
   if (!player) return;
+  // На стенде меняем только карту формы. Состав и комплекты матча
+  // остаются из пака, номер и фамилия печатаются его же шрифтом.
+  $('strip').hidden=!PACK.textures.studio;
+  const sample=strip==='studio' && !player.isKeeper && PACK.textures.studio;
+  select('strip',sample ? 'studio':'team');
+  $('strip').style.setProperty('--team',PACK.teams[team].colors.primary);
+  for(const b of $('strip').children) b.disabled=player.isKeeper;
+  const mat=player.kitMesh.material;
+  mat.map=mat.emissiveMap=kitTextureWithNumber(sample || player.kitTexture,player.look);
   select('kit',player.isKeeper ? 'long':style);
   for (const b of $('kit').children) b.disabled=player.isKeeper;
   dressPlayers([player],style);
 }
 
-function resetPose() {
+function resetPose(phase=null) {
   if (!player) return;
   player.endReplayPose();
   player.reset(0,0,0);
@@ -133,6 +145,16 @@ function resetPose() {
     step(0);
   } else {
     for(let i=0;i<40;i++) step(dt);
+    if(phase!==null){
+      // При ручном выборе кадра восстанавливаем предыдущую долю шага,
+      // чтобы не увидеть на новом колене складки от прежнего положения.
+      player.locoPhase=(phase+8-40*dt*player.steps.hz*player.steps.move)%1;
+      for(const leg of player.steps.limbs) leg.support?.reset();
+      player.cloth.reset();
+      for(let i=0;i<40;i++) step(dt);
+      player.locoPhase=phase;
+      step(0);
+    }
   }
 }
 function step(h){
@@ -328,7 +350,10 @@ function speed(value,field=true) {
   $('spdv').textContent=Number($('spd').value).toFixed(1).replace('.',',')+' м/с';
   if(!field)return;
   if(raw()) { $('clip').value='field';resetPose(); }
-  if (player && +value && shot!=='face' && Math.abs(Math.sin(yaw))<.8) yaw=rad(62);
+  if (player && +value && shot!=='face' && Math.abs(Math.sin(yaw))<.8 && !$('spin').checked) {
+    const pivot=Math.round(yaw/Math.PI)*Math.PI;
+    autoYaw=pivot+Math.sign(yaw-pivot || 1)*rad(62);
+  }
   play(true);
 }
 function view(id) {
@@ -347,6 +372,7 @@ function interact() {
     cv.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId,e);
     $('spin').checked=false;
+    autoYaw=null;
   };
   cv.onpointermove=e=>{
     const old=fingers.get(e.pointerId);
@@ -360,11 +386,14 @@ function interact() {
   };
   cv.onpointercancel=cv.onpointerup=cv.onlostpointercapture=e=>fingers.delete(e.pointerId);
   cv.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.65,2.5);};
-  cv.ondblclick=()=>{yaw=rad(31);view(shot);};
+  cv.ondblclick=()=>{autoYaw=null;yaw=rad(31);view(shot);};
   cv.tabIndex=0;
   cv.setAttribute('aria-label','Футболист. Стрелки поворачивают камеру, пробел останавливает движение');
   cv.onkeydown=e=>{
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight') yaw+=(e.key==='ArrowLeft'?-1:1)*.15;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight') {
+      autoYaw=null;
+      yaw+=(e.key==='ArrowLeft'?-1:1)*.15;
+    }
     else if(e.key===' ')play(!playing);
     else return;
     e.preventDefault();
@@ -393,7 +422,11 @@ function tick(now){
     buffer+=elapsed;
     while(buffer>=dt){step(dt);buffer-=dt;}
   }
-  if($('spin').checked) yaw+=elapsed*.64;
+  if($('spin').checked) { autoYaw=null; yaw+=elapsed*.64; }
+  else if (autoYaw!==null) {
+    yaw+=(autoYaw-yaw)*(1-Math.exp(-elapsed*5));
+    if(Math.abs(autoYaw-yaw)<.0004) autoYaw=null;
+  }
   draw();
   requestAnimationFrame(tick);
 }
@@ -427,6 +460,7 @@ async function main(){
   reference=new Float32Array(player.cloth.pose.length);
   pick('teams',n=>changeTeam(n,+$('who').value).catch(fault));
   $('who').onchange=()=>rebuild().catch(fault);
+  pick('strip',id=>{strip=id;dress();});
   pick('kit',k=>{style=k;dress();});
   pick('moves',v=>speed(v));
   pick('shots',view);
@@ -435,12 +469,7 @@ async function main(){
   $('t').oninput=()=>{
     play(false);
     frame=+$('t').value;
-    if(raw()) resetPose();
-    else {
-      player.locoPhase=frame;
-      for(const leg of player.steps.limbs) leg.support?.reset();
-      player._updateAnim(0,rate);
-    }
+    resetPose(raw()?null:frame);
   };
   $('play').onclick=()=>play(!playing);
   $('shot').onclick=()=>save();

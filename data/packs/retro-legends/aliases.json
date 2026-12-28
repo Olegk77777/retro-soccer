@@ -6,6 +6,7 @@
   "title": "РЕТРО-ЛЕГЕНДЫ 98",
   "venue": "НАЦИОНАЛЬНЫЙ СТАДИОН · 12 ИЮЛЯ 1998",
   "textures": {
+    "studio": "./textures/kits/legends-studio.png",
     "boards": "./textures/stadium/legends-boards-98.svg",
     "panels": [
       ["#132939", "#fffdf2", "CASIRO"],
