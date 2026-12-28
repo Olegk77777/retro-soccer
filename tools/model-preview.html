@@ -54,7 +54,22 @@
     .row{display:flex;gap:6px;align-items:center}
     .row>button,.row>select{flex:1 1 0;width:0}
     .row[hidden],#studio:not([data-shot="face"])~aside #features,
-    #studio[data-shot="face"]~aside #outfit{display:none}
+    #studio:not([data-shot="hair"])~aside #groom,
+    #studio:is([data-shot="face"],[data-shot="hair"])~aside #outfit{display:none}
+    #shots button,#groom button{font:500 14px var(--tv);white-space:nowrap}
+    #groom .checks{justify-content:space-between;gap:8px}
+    #groom .checks label{font-size:13px}
+    #hair-style{color:var(--gold);font:500 15px var(--tv)}
+    #cuts button:before{content:'';display:inline-block;width:11px;height:11px;margin-right:7px;
+      border:1px solid #9d9b8f;vertical-align:-1px;background:var(--colour)}
+    #cuts button[data-id="loose"]{flex-grow:1.46}
+    #course{flex-grow:1.86}
+    #course[aria-pressed="true"]{background:var(--gold);border-color:var(--gold)}
+    #course:before{content:'↻';margin-right:6px;font:17px/1 system-ui}
+    #hair-step{font-variant-numeric:tabular-nums}
+    #studio[data-shot="hair"]~aside{gap:16px}
+    #studio[data-shot="hair"]~aside #spdv{letter-spacing:.01em}
+    #studio[data-shot="hair"]~aside #spdv b{font-weight:400;color:var(--muted);margin-right:8px}
     #features{gap:12px}
     #features .checks{gap:16px}
     #features .label{font-size:14px}
@@ -100,7 +115,7 @@
     #tex canvas{display:block;max-width:100%}
     #err{color:#ffac91;white-space:pre-wrap;font-size:14px}
     @media(max-height:850px){
-      aside{padding:18px 22px;gap:14px}.action{padding-top:14px}.group{gap:8px}
+      aside{padding:18px 22px;gap:14px}#studio[data-shot="hair"]~aside{gap:12px}.action{padding-top:14px}.group{gap:8px}
     }
     @media(max-width:1040px){
       #shell{padding:0 14px}.top{padding-inline:16px} #tip{display:none}aside{padding:17px;gap:14px}
@@ -126,6 +141,7 @@
       #legend h2{font-size:17px}
       #legend{font-size:10px}
       .checks label{font-size:13px}
+      #shots button{font-size:13px;padding-inline:0}
     }
     @media(min-width:691px) and (max-height:707px) and (orientation:landscape) {
       .top{height:46px}#studio,aside{height:calc(100svh - 46px)}#studio{position:sticky;top:0}
@@ -152,7 +168,7 @@
         <span class="k">Камера</span>
         <div class="row" id="shots">
           <button data-id="full">В рост</button><button data-id="face">Лицо</button>
-          <button data-id="kit">Форма</button><button data-id="boots">Бутсы</button>
+          <button data-id="hair">Волосы</button><button data-id="kit">Форма</button><button data-id="boots">Бутсы</button>
         </div>
         <div class="checks"><label><input id="spin" type="checkbox">Облёт</label><label><input id="night" type="checkbox">Прожекторы</label></div>
       </div>
@@ -168,6 +184,18 @@
           <label><input id="surface" type="checkbox" checked>Текстура лица</label>
         </div>
       </div>
+      <div class="group" id="groom">
+        <div class="label"><span class="k">Причёска</span><span id="hair-style"></span></div>
+        <div class="row" id="cuts" role="group" aria-label="Игроки с длинными волосами"></div>
+        <div class="row">
+          <button id="course" aria-pressed="false">Бег с поворотами</button>
+          <button id="hair-step" title="Приостановить и показать следующий шаг">Кадр +1</button>
+        </div>
+        <div class="checks">
+          <label><input id="hair-physics" type="checkbox" checked>Физика волос</label>
+          <label><input id="hair-slow" type="checkbox">Замедлить ×3</label>
+        </div>
+      </div>
       <div class="group" id="outfit">
         <span class="k">Экипировка</span>
         <div class="row" id="strip" hidden>
@@ -179,7 +207,7 @@
         <div class="checks"><label><input id="cloth" type="checkbox" checked>Физика ткани</label><label><input id="cheer" type="checkbox">Эмоция гола</label></div>
       </div>
       <div class="group">
-        <div class="label"><label class="k" for="spd">Движение</label><span id="spdv"></span></div>
+        <div class="label"><label class="k" for="spd">Движение</label><span id="spdv"><b id="leg-state"></b> <span id="pace"></span></span></div>
         <div class="row" id="moves">
           <button data-id="0">Стойка</button><button data-id="1.5">Шаг</button>
           <button data-id="4.3">Бег</button><button data-id="8.2">Рывок</button>

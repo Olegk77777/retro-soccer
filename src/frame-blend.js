@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 const pos = new THREE.Vector3();
 const rot = new THREE.Quaternion();
 
-class Body {
+export class BodyBlend {
   constructor(player) {
     this.p = player;
     this.origin = new THREE.Vector3();
@@ -109,7 +109,7 @@ export class FrameBlend {
       ...match.allPlayers,
       officials.referee.body,
       ...officials.lines.map((l) => l.body),
-    ].map((p) => new Body(p));
+    ].map((p) => new BodyBlend(p));
     this.ball = new THREE.Vector3();
     this.spin = new THREE.Quaternion();
     this.ballEnd = new THREE.Vector3();

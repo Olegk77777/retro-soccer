@@ -9,6 +9,7 @@ import { updateEyes } from '../src/gaze.js';
 import { faceTexture } from '../src/face.js';
 import { dressPlayers } from '../src/sleeves.js';
 import { updateCloth } from '../src/cloth.js';
+import { BodyBlend } from '../src/frame-blend.js';
 import { initRim, updateRim, rimRig } from '../src/rimlight.js';
 import { lightRig } from '../src/stadium-light.js';
 
@@ -36,12 +37,17 @@ let style = qs.get('kit') || 'winter';
 let strip = qs.get('strip')==='studio' ? 'studio' : 'team';
 let autoYaw=null;
 let shot = qs.get('view') || 'full';
+let course=false,courseClock=0;
+let between=null, fromTurn=0, fromRate=0;
+const styles={tied:'Хвост',loose:'Распущенные',short:'Короткие',thin:'Короткие',afro:'Кудри',none:'Без волос'};
+const examples=new Map();
 const moods=['match','effort','press','goal','smile','regret'];
 let mood=moods.includes(qs.get('expression')) ? qs.get('expression'):'match';
 let cycleTime=0;
 const faceCue={effort:0,focus:0,cheer:0,reaction:0};
 let attention=null;
-let yaw = rad(Number(qs.get('yaw') || 31)), elevation = 0, zoom=1;
+let yaw = rad(Number(qs.get('yaw') || (shot==='hair'?116:31))), elevation = 0, zoom=1;
+let normalYaw=shot==='hair'?rad(31):yaw;
 let playing = !qs.has('pose') && !qs.has('t');
 let frame = Number(qs.get('t') || .35), rate = 0, request=0;
 let userTime=0, buffer=0, shadow;
@@ -83,7 +89,7 @@ async function rebuild() {
   const kit=kitTextureWithNumber(sample || p.kitTexture,p.look);
   const surface=faceTexture(p.look).userData.surface;
   await p.modelReady;
-  await Promise.race([Promise.all([surface.ready,kit.userData.printed]),new Promise(done=>setTimeout(done,460))]);
+  await Promise.race([Promise.all([surface.ready,kit.userData.printed,p.hair?.textureReady]),new Promise(done=>setTimeout(done,460))]);
   if (!p.model || !p.kitMesh || !p.faceMesh) throw Error('Модель футболиста не загружена');
   if (request!==token) return;
   if (player) player.group.visible=false;
@@ -105,6 +111,10 @@ async function rebuild() {
     if(first && p.actions[first]) $('clip').value=first;
   }
   const look=p.look;
+  const styleKey=p.hair?.motion?.kind||'none';
+  $('hair-style').textContent=styles[styleKey];
+  $('hair-physics').disabled=!p.hair?.comb;
+  select('cuts',styleKey);
   $('num').textContent=look.number;
   $('name').textContent=look.name;
   $('height').textContent=look.height+' см';
@@ -185,7 +195,8 @@ function scan(p,h) {
   const t=game.replay.elapsed;
   const pos=p.group.position, target=p.scanTarget;
   if(shot!=='face') {
-    target.copy(pos).add(aux.set(2.2*Math.sin(t*1.06),1.69-rate*.129,10));
+    const side=2.2*Math.sin(t*1.06),s=Math.sin(p.rot),c=Math.cos(p.rot);
+    target.copy(pos).add(aux.set(10*s+side*c,1.69-rate*.129,10*c-side*s));
     return;
   }
   const phase=p.restFace.userData.phase;
@@ -215,6 +226,62 @@ function directGaze(x,y){
   attention={from,to,t:playing ? 0:.1};
   scan(player,0);
 }
+// Имена, команды и позиции берём из загруженных составов.
+function hairExamples(){
+  for(const [side,roster] of PACK.teams.entries()){
+    for(const [index,look] of roster.squad.entries()){
+      if(look.hair!=='long'||examples.has(look.groom))continue;
+      const kind=look.groom;
+      if(kind!=='tied'&&kind!=='loose')continue;
+      examples.set(kind,{side,index});
+      const button=document.createElement('button');
+      button.dataset.id=kind;
+      button.textContent=styles[kind];
+      button.style.setProperty('--colour',look.hairColor);
+      button.title=look.number+' · '+look.name;
+      $('cuts').append(button);
+    }
+  }
+  $('cuts').hidden=!examples.size;
+  pick('cuts',kind=>{
+    const {side,index}=examples.get(kind);
+    if(team!==side||+$('who').value!==index)changeTeam(side,index).catch(fault);
+  });
+}
+function setCourse(active){
+  // Если выключить маршрут посреди поворота, сохраняем текущий ракурс.
+  if(course&&!active&&player)yaw-=.52*viewTurn();
+  course=active;
+  courseClock=0;
+  $('course').setAttribute('aria-pressed',String(active));
+  $('leg-state').textContent='';
+  if(active){
+    $('clip').value='field';
+    $('cheer').checked=false;
+    select('moves','course');
+    autoYaw=null;
+  }else speed($('spd').value,false);
+}
+// Короткая пробежка для съёмки. Задаём только желаемую скорость
+// и направление. Корпус, взгляд и волосы реагируют в обычном шаге игрока.
+function runCourse(h,p){
+  const t=courseClock=(courseClock+h)%7.8;
+  const speed=t<.55?0:t<2.18?8.2:t<2.81?5.3:t<4.08?8.2:t<4.65?4.3:t<5.81?7.9:0;
+  const turn=t<2.18?0:t<4.08?1.26:t<6.47?-.93:0;
+  p.group.rotation.y=p.rot=T.MathUtils.lerp(p.rot,turn,1-Math.exp(-9.6*h));
+  return speed;
+}
+function courseReadout(){
+  const t=courseClock;
+  const label=t<.55?'Стойка':t<1.42?'Разгон':t<2.18?'Рывок':t<2.81?'Поворот':
+    t<4.08?'Рывок':t<4.65?'Разворот':t<5.81?'Разгон':t<6.39?'Остановка':t<7.1?'Поворот':'Стойка';
+  const value=rate.toFixed(1);
+  if($('leg-state').textContent!==label)$('leg-state').textContent=label;
+  if(+$('spd').value!==+value)$('spd').value=value;
+  const text=value.replace('.',',')+' м/с';
+  if($('pace').textContent!==text)$('pace').textContent=text;
+}
+
 function resetPose(phase=null) {
   if (!player) return;
   attention=null;
@@ -224,8 +291,10 @@ function resetPose(phase=null) {
   player.rot=player.group.rotation.y=0;
   player.guarding=false;
   player.cloth.reset();
-  rate=+$('spd').value;
+  rate=course?0:+$('spd').value;
+  if(course)courseClock=-40*dt;
   buffer=0;
+  between=null;
   if(raw()) {
     // Прогреваем ткань до выбранного кадра без промотки самого просмотра.
     const pos=frame;
@@ -250,17 +319,23 @@ function resetPose(phase=null) {
 function step(h){
   const p=player, pos=p.group.position;
   game.replay.elapsed+=h;
-  const speed=+$('spd').value;
+  const speed=course?runCourse(h,p):+$('spd').value;
+  if(!course&&p.rot){
+    p.rot*=Math.exp(-h*9.6);
+    if(Math.abs(p.rot)<.0001)p.rot=0;
+    p.group.rotation.y=p.rot;
+  }
   const before=rate;
   rate += clamp(speed-rate,-h*16,h*11);
   if(before>0 && rate===0) {
     for(const leg of p.steps.limbs) leg.support?.reset();
   }
-  p.vel.set(0,0,rate);
-  pos.z+=rate*h;
+  const s=Math.sin(p.rot),c=Math.cos(p.rot);
+  p.vel.set(rate*s,0,rate*c);
+  pos.addScaledVector(p.vel,h);
   // Игрок движется в мировых координатах. Так опорная нога, плечи
   // и воздух на разгоне ведут себя точно так же, как на стадионе.
-  ball.mesh.position.copy(pos).add(aux.set(0,.11,12));
+  ball.mesh.position.copy(pos).add(aux.set(12*s,.11,12*c));
   expression(h);
   scan(p,h);
   if(p.cheer!==faceCue.cheer) p.setCheer(faceCue.cheer);
@@ -381,11 +456,33 @@ function panel() {
   });
 }
 let nextPanel=0;
-function draw(forcePanel=false) {
+// Между шагами физики показываем ту же долю поворота, движения волос
+// и формы, что в матче. На паузе и при сохранении снимка доля неизменна.
+function viewTurn(){
+  return between?T.MathUtils.lerp(fromTurn,player.rot,buffer/dt):player.rot;
+}
+function advance(){
+  if(shot==='hair'){
+    between??=new BodyBlend(player);
+    between.capture();
+    fromTurn=player.rot;
+    fromRate=rate;
+  }
+  step(dt);
+}
+function draw(forcePanel=false){
   if(!player)return;
+  try{
+    between?.show(buffer/dt);
+    drawPose(forcePanel,viewTurn(),between?T.MathUtils.lerp(fromRate,rate,buffer/dt):rate);
+  }finally{between?.restore()}
+}
+function drawPose(forcePanel,turn,pace) {
   const p=player,h=p.model.scale.y;
   origin.copy(p.group.position);
   shadow(p,h);
+  if(p.hair?.comb)p.hair.comb.enabled=shot!=='hair'||$('hair-physics').checked;
+  if(course)courseReadout();
   expression(0,!playing);
   p.setCheer(faceCue.cheer);
   const skin=p.restFace.userData.surface;
@@ -411,14 +508,23 @@ function draw(forcePanel=false) {
     const rw=Math.round(w*ratio),rh=Math.round(y*ratio);
     if(renderer.domElement.width!==rw || renderer.domElement.height!==rh) renderer.setSize(rw,rh,false);
     camera.aspect=w/y;
-    camera.fov=shot==='face' ? 16:18;
+    camera.fov=shot==='face'||shot==='hair' ? 16:18;
     camera.updateProjectionMatrix();
-    const reach=clamp(rate/7,0,1);
+    const reach=clamp(pace/7,0,1);
     let height;
     aim.copy(origin);
     if(shot==='face'){
       p.steps.head.getWorldPosition(aim).y+=h*.054;
       height=.356;
+    } else if(shot==='hair'){
+      // При сравнении на паузе точка съёмки не зависит от положения кончиков.
+      const length=!!p.hair?.body;
+      const offset=length?h*(.066+.027*reach):0;
+      p.steps.head.getWorldPosition(aim);
+      aim.x-=Math.sin(turn)*offset;
+      aim.z-=Math.cos(turn)*offset;
+      aim.y+=h*(length?.034:.087);
+      height=length?.491:.351;
     } else if(shot==='kit'){
       p.steps.hips.getWorldPosition(aim);
       aim.y+=h*.087;
@@ -432,9 +538,9 @@ function draw(forcePanel=false) {
       aim.y+=h*.921;
       height=2.14;
     }
-    const minAspect=shot==='face'?.84:shot==='boots'?1.04:shot==='kit'?.78:.62;
+    const minAspect=shot==='hair'?1.04:shot==='face'?.84:shot==='boots'?1.04:shot==='kit'?.78:.62;
     const d=height*h/(2*Math.tan(rad(camera.fov*.5))) * Math.max(1,minAspect/camera.aspect)/zoom;
-    point(camera,yaw,elevation+(shot==='boots'?.21:.022),d);
+    point(camera,yaw+turn*(course?.48:1),elevation+(shot==='boots'?.21:shot==='hair'?.065:.022),d);
     $('t').value=frame;
     $('tval').value=Number(frame).toFixed(2);
   } finally {
@@ -449,18 +555,32 @@ function play(ok) {
   $('play').textContent=playing?'Пауза':'Движение';
 }
 function speed(value,field=true) {
+  if(field&&course)setCourse(false);
   $('spd').value=value;
   select('moves',$('spd').value);
-  $('spdv').textContent=Number($('spd').value).toFixed(1).replace('.',',')+' м/с';
+  $('pace').textContent=Number($('spd').value).toFixed(1).replace('.',',')+' м/с';
   if(!field)return;
   if(raw()) { $('clip').value='field';resetPose(); }
-  if (player && +value && shot!=='face' && Math.abs(Math.sin(yaw))<.8 && !$('spin').checked) {
+  if (player && +value && shot!=='face' && shot!=='hair' && Math.abs(Math.sin(yaw))<.8 && !$('spin').checked) {
     const pivot=Math.round(yaw/Math.PI)*Math.PI;
     autoYaw=pivot+Math.sign(yaw-pivot || 1)*rad(62);
   }
   play(true);
 }
 function view(id) {
+  if(id==='hair'&&shot!=='hair'){
+    normalYaw=yaw;
+    yaw=rad(116);autoYaw=null;
+  }
+  if(id!=='hair'&&shot==='hair'){
+    if(course){
+      setCourse(false);
+      speed(0,false);
+    }
+    yaw=normalYaw;
+    between=null;
+    if(player?.rot)resetPose();
+  }
   if(id==='face' && shot!=='face' && !$('cycle').checked) {
     if($('cheer').checked)mood='goal';
     else if(mood==='goal')mood='match';
@@ -513,7 +633,7 @@ function interact() {
     fingers.delete(e.pointerId);
   };
   cv.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.65,2.5);};
-  cv.ondblclick=()=>{autoYaw=null;yaw=rad(31);view(shot);};
+  cv.ondblclick=()=>{autoYaw=null;yaw=rad(shot==='hair'?116:31);view(shot);};
   cv.tabIndex=0;
   cv.setAttribute('aria-label','Футболист. Стрелки поворачивают камеру, пробел останавливает движение. В режиме «Лицо» удерживай Shift со стрелкой, чтобы направить взгляд');
   cv.onkeydown=e=>{
@@ -550,8 +670,9 @@ function tick(now){
   const elapsed=Math.min(.1,Math.max(0,(now-userTime)/1000));
   userTime=now;
   if (playing) {
-    buffer+=elapsed;
-    while(buffer>=dt){step(dt);buffer-=dt;}
+    const slow=shot==='hair'&&$('hair-slow').checked;
+    buffer+=elapsed/(slow?3:1);
+    while(buffer>=dt){advance();buffer-=dt;}
   }
   if($('spin').checked) { autoYaw=null; yaw+=elapsed*.64; }
   else if (autoYaw!==null) {
@@ -598,10 +719,16 @@ async function main(){
   $('night').onchange=()=>$('studio').classList.toggle('night',$('night').checked);
   $('night').onchange();
   $('lab').open=qs.has('pose') || qs.has('fit') || qs.has('lab');
+  hairExamples();
+  $('hair-slow').checked=qs.get('slow')==='1';
+  $('hair-physics').checked=qs.get('physics')!=='0';
   play(playing);
   speed(qs.get('speed')||0,false);
   view(shot);
-  await changeTeam(team,Number(qs.get('i')||9));
+  const entry=shot==='hair' && !qs.has('i') && !qs.has('team') && examples.get('tied');
+  if(shot==='hair' && !qs.has('pose') && !qs.has('t') && !qs.has('speed') && qs.get('demo')!=='0')
+    setCourse(true);
+  await changeTeam(entry?entry.side:team,entry?entry.index:Number(qs.get('i')||9));
   reference=new Float32Array(player.cloth.pose.length);
   pick('teams',n=>changeTeam(n,+$('who').value).catch(fault));
   $('who').onchange=()=>rebuild().catch(fault);
@@ -609,6 +736,17 @@ async function main(){
   pick('kit',k=>{style=k;dress();});
   pick('moves',v=>speed(v));
   pick('shots',view);
+  $('course').onclick=()=>{
+    setCourse(!course);
+    if(course){resetPose();play(true)}
+  };
+  $('hair-step').onclick=()=>{
+    play(false);
+    // После ручного выбора позы предыдущего шага ещё нет.
+    if(between)advance();
+    else step(dt);
+    draw();
+  };
   pick('moods',id=>{
     $('cycle').checked=false;
     mood=id;
@@ -625,8 +763,9 @@ async function main(){
     expression(0);
   };
   $('spd').oninput=()=>speed($('spd').value);
-  $('clip').onchange=()=>{frame=0;resetPose();play(true);};
+  $('clip').onchange=()=>{if(course)setCourse(false);frame=0;resetPose();play(true);};
   $('t').oninput=()=>{
+    if(course)setCourse(false);
     play(false);
     frame=+$('t').value;
     resetPose(raw()?null:frame);
