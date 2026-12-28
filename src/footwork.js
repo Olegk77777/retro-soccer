@@ -38,7 +38,7 @@ function align(out, direction) {
   return out.setFromRotationMatrix(basis.makeBasis(axis, direction, pole));
 }
 
-function legIK(leg, ankle, footPitch, turn, weight, flex, crouch, roll = 0, open = 0) {
+function legIK(leg, ankle, footPitch, turn, weight, flex, crouch, roll = 0, open = 0, relax = 0) {
   const { upper, lower, foot, toe, a, b, side } = leg;
   hip.copy(upper.position).multiplyScalar(0.01).applyQuaternion(body).add(root);
   dir.subVectors(ankle, hip);
@@ -69,6 +69,15 @@ function legIK(leg, ankle, footPitch, turn, weight, flex, crouch, roll = 0, open
   upper.quaternion.slerp(q.copy(body).invert().multiply(thigh), weight);
   lower.quaternion.slerp(q.copy(thigh).invert().multiply(calf), weight);
 
+  // Пока пятка идёт под бедро, голеностоп расслаблен. Направление
+  // носка следует за уже решённой голенью. Шипы должны выйти из травы
+  // до начала поворота, перед постановкой управление возвращаем шагу.
+  if (relax>0) {
+    const height=hip.y+dir.y*length;
+    const follow=clamp(Math.atan2(-target.z,-target.y)+.047,0,1.79);
+    footPitch+=Math.max(0,follow-footPitch)*relax*smooth((height-.169)/.147);
+  }
+  leg.swingPitch=footPitch;
   dest.setFromEuler(euler.set(footPitch, turn, roll, roll ? 'ZXY' : 'YXZ')).multiply(leg.flat);
   foot.quaternion.slerp(q.copy(calf).invert().multiply(dest), weight);
   toe.quaternion.slerp(leg.toeFlat, weight);
@@ -933,10 +942,14 @@ export class Footwork {
         turn * C.kneeTurn * (power && side === kick.side ? power : side === working ? grip : 0);
       const flex = balance ? .58 + .65 * run - free*(.33+.18*run) : .34 + .66 * run;
       const fix = loading && side !== this.windSide ? wind : shot && side !== kick.side ? power : 0;
-      const length = legIK(leg, ankle, pitch, turn, 1, C.flex * (flex + (.44 - flex) * fix), keeper?.low || 0, bank, open);
-      if (!kick) this.motion?.record(p, leg, hip, dir, length, pitch, turn, s, c);
+      const held = Math.max(power,wind,this.goalLift,working===side ? grip : 0);
+      const relax = air>0 && leg.support
+        ? straight*moving*(.26+.64*run)*(1-held)*(1-spin)*smooth(u/.235)*(1-smooth((u-.504)/.22))
+        : 0;
+      const length = legIK(leg, ankle, pitch, turn, 1, C.flex * (flex + (.44 - flex) * fix),
+        keeper?.low || 0, bank, open, relax);
+      if (!kick) this.motion?.record(p, leg, hip, dir, length, leg.swingPitch, turn, s, c);
       if (toeBend > 0) {
-        const held = Math.max(power,wind,this.goalLift,working===side ? grip : 0);
         leg.toe.quaternion.premultiply(q.setFromAxisAngle(leg.toeAxis,-toeBend*(1-held)));
       }
       if (!p.isKeeper || this.ready > 0) {

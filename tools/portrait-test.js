@@ -137,6 +137,7 @@ export function checkMotion({match:m}) {
     p.vel.set(0,0,speed);
     let heels=-1, pump=-180, low=90, high=-90, wrist=0, toe=2, height=0;
     let heelT, armT, front=-1, rear=1, minElbow=180, maxElbow=0;
+    let flexInFlight=0, tiltAtHeel=0;
     for(let j=0;j<200;j++) {
       p.group.position.addScaledVector(p.vel,dt);
       m.ball.mesh.position.copy(p.group.position).z+=12;
@@ -144,7 +145,13 @@ export function checkMotion({match:m}) {
       if(j<60) continue;
       const y=world(leg.foot).y / p.model.scale.y;
       const a=angle(leg.arm,leg.fore);
-      if (y>heels) { heels=y; heelT=p.steps.phase; }
+      // Угол между голенью и подъёмом в фазе возврата пятки.
+      // Ноль на шкале стопы — положение с шипами на газоне.
+      const toeLine=world(leg.toe).sub(world(leg.foot));
+      const tilt=Math.atan2(-toeLine.y,toeLine.z)*180/Math.PI-31;
+      if(y>.34 && p.steps.phase<.49)
+        flexInFlight=Math.max(flexInFlight,Math.abs(tilt+angle(leg.lower,leg.foot)));
+      if (y>heels) { heels=y; heelT=p.steps.phase; tiltAtHeel=tilt; }
       if (a>pump) { pump=a; armT=p.steps.phase; }
       const bend=angle(leg.upper,leg.lower)-angle(leg.lower,leg.foot);
       const elbow=world(leg.hand).sub(world(leg.fore)).angleTo(
@@ -163,14 +170,18 @@ export function checkMotion({match:m}) {
     const round=n=>Math.round(n*1000)/1000;
     report[speed]={heel:round(heels),heelT:round(heelT),armT:round(armT),bend:[round(low),round(high)],
       height:round(height),wrist:round(wrist),toe:round(toe),swing:[round(rear),round(front)],
-      elbow:[round(minElbow),round(maxElbow)]};
+      elbow:[round(minElbow),round(maxElbow)],tiltAtHeel:round(tiltAtHeel),flexInFlight:round(flexInFlight)};
     ok(toe>-.009 && toe<.03, 'Опора на газон '+speed);
     if (!speed) ok(high<35 && low>4 && height>.94,'Свободная стойка');
     if (speed===1.5) {
       ok(front-rear>.4 && front-rear<.59,'Естественный размах при ходьбе');
       ok(minElbow>11 && maxElbow<42,'Локоть не выпрямляется до упора');
     }
-    if (speed>7) ok(rear<-.075 && rear>-.24,'Кисть уходит за таз на быстром беге');
+    if (speed>7) {
+      ok(rear<-.075 && rear>-.24,'Кисть уходит за таз на быстром беге');
+      ok(tiltAtHeel>72 && tiltAtHeel<110 && flexInFlight<27,
+        'Вверху пятки носок направлен вниз вместе с голенью');
+    }
     if (speed>=4) {
       ok(heelT>.30 && heelT<.425,'Возврат пятки '+speed);
       ok(wrist>.04,'Инерция кисти '+speed);
