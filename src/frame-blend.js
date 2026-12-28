@@ -2,6 +2,7 @@
 // показываем промежуточную позу. При темпе 95 % это убирает пропуски
 // даже на мониторе 60 Гц. Мяч и игроки используют одну долю шага.
 import * as THREE from 'three';
+import { CONFIG } from './config.js';
 
 const pos = new THREE.Vector3();
 const rot = new THREE.Quaternion();
@@ -44,9 +45,7 @@ class Body {
     // После расстановки на стандарт новые позиции не связаны с прежним бегом.
     this.visible = root.visible && root.position.distanceToSquared(this.origin) < 1;
     if (!this.visible) return;
-    this.end.copy(root.position);
-    this.angles.copy(root.rotation);
-    this.shadow.copy(this.p.shadow.position);
+    this.savePosition();
     root.position.lerpVectors(this.origin, this.end, k);
     root.quaternion.copy(rot.slerpQuaternions(this.start, root.quaternion, k));
     this.p.shadow.position.x = root.position.x;
@@ -62,13 +61,35 @@ class Body {
     }
   }
 
-  restore() {
+  savePosition() {
+    this.end.copy(this.p.group.position);
+    this.angles.copy(this.p.group.rotation);
+    this.shadow.copy(this.p.shadow.position);
+  }
+
+  // Снимаем построение с теми же моделями и живой позой. Состояние
+  // футболиста на поле не сбрасываем, ноги и цель передачи не меняем.
+  stand(x, z, yaw) {
+    const p = this.p;
+    this.visible = true;
+    this.savePosition();
+    p.group.position.set(x, this.end.y, z);
+    p.group.rotation.y = yaw;
+    p.shadow.position.set(x, this.shadow.y, z);
+  }
+
+  restorePosition() {
     if (!this.visible) return;
     const p = this.p;
     p.group.position.copy(this.end);
     // Возвращаем исходное представление углов, включая разворот за 90°.
     p.group.rotation.copy(this.angles);
     p.shadow.position.copy(this.shadow);
+  }
+
+  restore() {
+    if (!this.visible) return;
+    this.restorePosition();
     for (const { joint } of this.joints) joint.matrixAutoUpdate = true;
   }
 }
@@ -153,7 +174,33 @@ export class FrameBlend {
     return this.cam;
   }
 
+  // Перед общей фотографией у каждой команды шесть сзади, пятеро
+  // в просветах ближнего ряда. Арбитры ждут у боковой линии вне кадра.
+  lineUp() {
+    this.presenting = true;
+    const layout = CONFIG.intro.lineups;
+    const n = this.m.teams[0].players.length;
+    const back = Math.ceil(n / 2);
+    for (let i = 0; i < this.m.allPlayers.length; i++) {
+      const slot = i % n;
+      const far = slot < back;
+      const col = far ? slot : slot - back + .5;
+      // Ближний ряд немного уже, чтобы головы попали в просветы при перспективе.
+      const row = far ? layout.back : layout.front;
+      const x = (i < n ? -1 : 1) * (row.x + col * row.step);
+      const z = row.z + .06 * Math.sin(i * 4);
+      this.players[i].stand(x, z, -.019 * x + .10 * Math.cos(i * 3));
+    }
+    for (let i = this.m.allPlayers.length; i < this.players.length; i++)
+      this.players[i].stand(i - this.m.allPlayers.length, CONFIG.field.width / 2, Math.PI);
+  }
+
   restore() {
+    if (this.presenting) {
+      for (const body of this.players) body.restorePosition();
+      this.presenting = false;
+      return;
+    }
     if (!this.active) return;
     const m = this.m,
       b = m.ball.mesh;

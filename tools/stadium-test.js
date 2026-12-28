@@ -4,6 +4,7 @@ import { updateRim } from '../src/rimlight.js';
 import { updateEyes } from '../src/gaze.js';
 import { sunRig } from '../src/canopy.js';
 import { dressPlayers } from '../src/sleeves.js';
+import { FrameBlend } from '../src/frame-blend.js';
 
 export function checkStadium(game=window.DBG) {
   const {scene,camera,match,crt,renderer,ball,CONFIG:C}=game;
@@ -244,11 +245,30 @@ export function checkBroadcast(game=window.DBG) {
     checks.push(label);
   };
   const p=m.teams[m.kickoffTeam].players[9], dt=1/60;
-  if(m.introPhase!=='ball' || !p.steps) throw Error('Нужна новая вкладка с загруженной моделью');
+  if(m.introPhase!=='lineups' || !p.steps) throw Error('Нужна новая вкладка с загруженной моделью');
   const phases=[], cam=camera.clone(), toe=cam.position.clone(), head=toe.clone();
+  // Построение меняет только изображение. Даже при пропуске на первом
+  // кадре все футболисты, судьи и их тени должны быть на местах.
+  const motion = new FrameBlend(m);
+  const actors = [...m.allPlayers, m.officials.referee.body, ...m.officials.lines.map(l => l.body)];
+  const positions = () => actors.flatMap(({group, shadow}) => [
+    ...group.position.toArray(), ...group.rotation.toArray(), ...shadow.position.toArray()
+  ]);
+  const before = positions();
+  try {
+    motion.lineUp();
+    check(m.teams.every((team,i) => team.players.every(({group,shadow}) => {
+      const {x,z} = group.position;
+      return (i ? x>0 : x<0) && z<0 && shadow.position.x===x && shadow.position.z===z;
+    })), 'Под каждой колонкой своя команда вместе с тенями');
+  } finally {
+    motion.restore();
+  }
+  check(positions().every((x,i) => x===before[i]),'После построения все 25 фигур на местах');
   const view=p.faceMesh.material.userData.gaze;
   let low=1, high=-1, floor=0, blink=0;
-  for(let i=0;i<480;i++) {
+  const {lineupTime,ballTime,portraitTime,pullTime}=C.intro;
+  for(let i=0;i<Math.ceil((lineupTime+ballTime+portraitTime+pullTime)/dt)+2;i++) {
     m.update(dt);
     const phase=m.introPhase, shot=m.introCam;
     if(phases.at(-1)!==phase) phases.push(phase);
@@ -273,7 +293,8 @@ export function checkBroadcast(game=window.DBG) {
     if(!shot || !Number.isFinite(shot.pos.distanceTo(shot.look)) ||
        shot.pos.distanceTo(shot.look)<.5) throw Error('Пустой кадр на склейке');
   }
-  check(phases.join('/')==='ball/portrait/pull/wait','Перед розыгрышем три плана и ожидание паса');
+  check(phases.join('/')==='lineups/ball/portrait/pull/wait','Составы, мяч, нападающий и выход на розыгрыш');
+  check(m.clock===0 && !m.hud.lineups.classList.contains('show'),'Составы ушли до запуска часов матча');
   check(high-low>.055,'На крупном плане взгляд движется вместе с целью');
   check(floor<.035,'У центральной точки обе стопы стоят на газоне');
   check(p.scanTarget==null && !p.steps.wind,'Перед свистком сняты цель поворота и замах');

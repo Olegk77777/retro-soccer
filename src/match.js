@@ -240,20 +240,9 @@ export class Match {
       plateMark: document.getElementById('np-mark'),
       plateNum: document.getElementById('np-num'),
       plateName: document.getElementById('np-name'),
-      // Бегущая строка с составами — как в начале трансляции 90-х
       lineups: document.getElementById('lineups'),
-      lineupsText: document.getElementById('lineups-text'),
     };
     this._plateKey = '';
-
-    // Текст строки собираем ОДИН раз: состав за матч не меняется, а сборка
-    // на каждом розыгрыше дёргала бы вёрстку. Имена и номера — из пака,
-    // значит публичная сборка покажет псевдонимы, и ничего править не надо.
-    this._lineupHTML = teamsData.map((t) => {
-      const men = (t.squad || []).map((p) =>
-        `<span class="lu-num">${p.number}</span> ${p.name}`).join('<span class="lu-sep">·</span>');
-      return `<span class="lu-team">${t.name}</span><span class="lu-sep">—</span>${men}`;
-    }).join('<span class="lu-sep">◆</span>');
     this.hud.home.textContent = teamsData[0].short;
     this.hud.away.textContent = teamsData[1].short;
 
@@ -310,7 +299,7 @@ export class Match {
     this.celebration = new Celebration();
 
     this.kickoff(0);
-    this.startIntro(); // премьера матча — ТВ-заставка с крупного плана мяча
+    this.startIntro(); // первый матч начинается с представления команд
   }
 
   get allPlayers() {
@@ -405,49 +394,41 @@ export class Match {
     this.setControlled(this.nearestFieldPlayer(this.humanTeam), 0);
   }
 
-  // ===== ТВ-заставка перед матчем (22.07.2026) =====
-  // Мяч на центральной точке → взгляд нападающего → свисток → план
-  // розыгрыша. ПАС (любая кнопка действия) на любом плане
-  // разыгрывает с центра, камера доезжает в игровое положение уже по живой
-  // игре. Кадры и тайминги — CONFIG.intro; расстановка уже сделана kickoff().
-  // Бегущая строка с составами: один быстрый проход в начале матча.
-  // Скорость задана в пикселях за секунду (CONFIG.intro.lineupSpeed), а
-  // длительность считается от РЕАЛЬНОЙ ширины текста — иначе длинный состав
-  // ехал бы медленнее короткого. По окончании прохода строка гаснет сама.
-  startLineups() {
-    const el = this.hud.lineups;
-    const txt = this.hud.lineupsText;
-    if (!el || !txt || !this._lineupHTML) return;
-    txt.innerHTML = this._lineupHTML;
-    el.classList.add('show');
-    // Ширину меряем ПОСЛЕ показа: у скрытого блока она нулевая
-    const from = el.clientWidth;
-    const width = txt.scrollWidth;
-    const speed = Math.max(40, CONFIG.intro.lineupSpeed);
-    // Концы пути в CSS привязаны к стеклу и всей строке. При повороте
-    // планшета даже после старта в кадр попадёт последняя фамилия.
-    txt.style.setProperty('--roll', `${(from + width) / speed}s`);
-    // Перезапуск анимации: без сброса второй матч не поехал бы вовсе
-    txt.style.animation = 'none';
-    void txt.offsetWidth;
-    txt.style.animation = '';
-    txt.onanimationend = () => el.classList.remove('show');
+  // Представление команд → мяч → портрет → свисток и розыгрыш.
+  // Одна шкала времени для камеры и титров. Пауза останавливает обе.
+  get showingLineups() {
+    return this.state === 'intro' && this.introPhase === 'lineups';
+  }
+
+  frameLineups(aspect = this._introAspect || 16/9) {
+    this._introAspect = aspect;
+    if (!this.showingLineups) return;
+    // Составы занимают верхние 65% стекла. Держим центральную точку
+    // под игроками. На высоком экране поднимаем кран над ближней бровкой,
+    // чтобы крайние защитники оставались в кадре, а камера не ушла под крышу.
+    const {lineups: shot, lineupTime} = CONFIG.intro;
+    const k = smooth01(this.introT / lineupTime);
+    const lens = Math.tan(THREE.MathUtils.degToRad(CONFIG.camera.fov) / 2);
+    const distance = Math.max(shot.minDistance, shot.halfWidth / (lens * aspect)) * (shot.start - shot.dolly*k);
+    const z = Math.min(CONFIG.field.width / 2 - shot.nearStand, distance * shot.depth);
+    const h = Math.sqrt(distance * distance - z * z);
+    const ballY = THREE.MathUtils.lerp(shot.portraitY, shot.ballY, THREE.MathUtils.smoothstep(aspect, shot.narrow, shot.wide));
+    const pitch = Math.atan2(h, z) - Math.atan((2*ballY - 1) * lens);
+    this.introCam.pos.set(shot.travel * (k - .5), h, z);
+    this.introCam.look.set(0, h - Math.tan(pitch)*z, 0);
   }
 
   startIntro() {
-    this.startLineups();
     this.state = 'intro';
     this.stateTimer = 0;
-    this.introPhase = 'ball';
+    this.introPhase = 'lineups';
     this.introT = 0;
     this._introWhistled = false;
-    const A = CONFIG.intro.closeA;
-    this.introCam = {
-      pos: new THREE.Vector3(A.x * this.teams[this.kickoffTeam].side, A.y, A.z),
-      look: new THREE.Vector3(0, CONFIG.intro.closeLookY, 0),
-      mix: 1,
-      fading: false,
-    };
+    this.skipLineups = false;
+    this.introCam = {pos:new THREE.Vector3(), look:new THREE.Vector3(), mix:1};
+    this.frameLineups();
+    this.hud.lineups.classList.add('show');
+    this.hud.matchcard.classList.remove('show');
     // Выход команд: оба фанатских сектора встречают своих пиротехникой.
     // Это самый узнаваемый кадр вечернего эфира 90-х — трибуна в дыму,
     // который сносит через лучи прожекторов.
@@ -457,8 +438,6 @@ export class Match {
     // не доехать. Поэтому дальше их ДОБИРАЕТ updateIntro — как свисток.
     this._introClap = crowdApplause();
     this._clapCd = 0;
-    // Титр «кто с кем и где» выезжает поверх заставки, как в начале эфира
-    if (this.hud.matchcard) this.hud.matchcard.classList.add('show');
     this.controlledMarker.visible = false; // звезда не мельтешит в кино-кадре
     this._setTempHint('');
     // Заставку открывают между шагами физики. Табло уже должно быть скрыто.
@@ -505,14 +484,21 @@ export class Match {
       this.input.shot.consume() !== null ||
       !!this.input.consumeCross() ||
       !!this.input.consumeSwipe();
-    if (start) {
+    if (start || this.skipLineups) {
+      this.skipLineups = false;
       this.beginIntroKickoff();
       return;
     }
 
     // Новая камера отделяет монтажную склейку от плавной доводки.
     // На первом шаге нового плана ставим и объектив, и точку фокуса.
-    if(this.introPhase==='ball' && this.introT>=I.ballTime) {
+    if (this.introPhase === 'lineups' && this.introT >= I.lineupTime) {
+      this.introPhase = 'ball';
+      this.introT -= I.lineupTime;
+      this.introCam = {pos:new THREE.Vector3(), look:new THREE.Vector3(), mix:1};
+      this.hud.lineups.classList.remove('show');
+      this.hud.matchcard.classList.add('show');
+    } else if(this.introPhase==='ball' && this.introT>=I.ballTime) {
       this.introPhase='portrait';
       this.introT-=I.ballTime;
       this.introCam={pos:new THREE.Vector3(),look:new THREE.Vector3(),mix:1,
@@ -525,7 +511,9 @@ export class Match {
       forward.scanTarget=null;
     }
     const cam=this.introCam;
-    if (this.introPhase==='ball') {
+    if (this.introPhase === 'lineups') {
+      this.frameLineups();
+    } else if (this.introPhase==='ball') {
       const k=smooth01(this.introT/I.ballTime);
       const A=I.closeA, B=I.closeB;
       cam.pos.set((A.x+(B.x-A.x)*k)*s, A.y+(B.y-A.y)*k, A.z+(B.z-A.z)*k);
@@ -574,11 +562,13 @@ export class Match {
   // в игровую позицию плавным вытеснением (introCam.mix тает в update)
   beginIntroKickoff() {
     this._restoreHint();
-    if (this.hud.matchcard) this.hud.matchcard.classList.remove('show');
+    this.hud.matchcard.classList.remove('show');
+    this.hud.lineups.classList.remove('show');
     this.controlledMarker.visible = true;
     this.teams[this.kickoffTeam].players[9].scanTarget=null;
-    if(this.introPhase==='portrait' || this.introPhase==='ball') this.introCam=null;
+    if (this.introPhase !== 'pull' && this.introPhase !== 'wait') this.introCam = null;
     else if (this.introCam) this.introCam.fading = true;
+    this.introPhase = null;
     // Свисток мог молчать до первого жеста (автоплей) — добираем его сейчас
     if (!this._introWhistled) this._introWhistled = playWhistle(0.55);
     const kt = this.teams[this.kickoffTeam];
@@ -2217,7 +2207,6 @@ export class Match {
     // И фанатский сектор забившей зажигает файеры. Сектор СВОЙ, то есть за
     // своими воротами: t.side — это сторона ЧУЖИХ ворот (куда команда атакует).
     this.litFlares('goal', scorerIdx);
-    this.hud.lineups?.classList.remove('show');
     this.hud.flash.textContent = 'ГОЛ!';
     this.hud.flash.classList.add('show');
     this.flashTimer = Math.min(2, CONFIG.goal.resetDelay);

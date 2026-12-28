@@ -357,9 +357,9 @@
     }
 
   </style>
-  <link rel="stylesheet" href="./styles/telecast.css?v=net88">
-  <link rel="stylesheet" href="./styles/album.css?v=net88">
-  <link rel="stylesheet" href="./styles/menu.css?v=net88">
+  <link rel="stylesheet" href="./styles/telecast.css?v=lineups90">
+  <link rel="stylesheet" href="./styles/album.css?v=lineups90">
+  <link rel="stylesheet" href="./styles/menu.css?v=lineups90">
 </head>
 <body>
 <script>
@@ -650,7 +650,10 @@
     <button id="pad-done">ГОТОВО</button>
   </section>
   <div id="power"><div id="power-fill"></div></div>
-  <div id="lineups"><div id="lineups-text"></div></div>
+  <div id="lineups" aria-label="Стартовые составы" role="region">
+    <div class="team-sheet"></div>
+    <button type="button" id="lineups-skip" aria-label="Пропустить заставку и разыграть мяч"></button>
+  </div>
   <button id="fs-exit" title="Свернуть (Esc)" aria-label="Свернуть">⤡</button>
 
   <!-- Выбор звука остаётся первым жестом входа в матч для Safari. -->
@@ -680,7 +683,7 @@
   </section>
 
   <section id="match-book" role="dialog" aria-label="Составы и альбом" aria-modal="true" hidden>
-    <div id="roster" hidden></div>
+    <div id="roster" class="team-sheet" hidden></div>
     <div id="album" hidden>
       <div class="album-page">
         <header>
@@ -755,59 +758,59 @@
        вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
   <script type="importmap">
     { "imports": {
-      "./src/telecast.js": "./src/telecast.js?v=net88",
-      "./src/album.js": "./src/album.js?v=net88",
-      "./src/stickers.js": "./src/stickers.js?v=net88",
-      "./src/pack.js": "./src/pack.js?v=net88",
-      "./src/config.js": "./src/config.js?v=net88",
-      "./src/face.js": "./src/face.js?v=net88",
-      "./src/gaze.js": "./src/gaze.js?v=net88",
-      "./src/hair.js": "./src/hair.js?v=net88",
-      "./src/cloth.js": "./src/cloth.js?v=net88",
-      "./src/sleeves.js": "./src/sleeves.js?v=net88",
-      "./src/player.js": "./src/player.js?v=net88",
-      "./src/balance.js": "./src/balance.js?v=net88",
-      "./src/inside-foot.js": "./src/inside-foot.js?v=net88",
-      "./src/strike-motion.js": "./src/strike-motion.js?v=net88",
-      "./src/footwork.js": "./src/footwork.js?v=net88",
-      "./src/ground.js": "./src/ground.js?v=net88",
-      "./src/match.js": "./src/match.js?v=net88",
-      "./src/free-kick.js": "./src/free-kick.js?v=net88",
-      "./src/input.js": "./src/input.js?v=net88",
-      "./src/divots.js": "./src/divots.js?v=net88",
-      "./src/replay.js": "./src/replay.js?v=net88",
-      "./src/field-track.js": "./src/field-track.js?v=net88",
-      "./src/field-sound.js": "./src/field-sound.js?v=net88",
-      "./src/match-sound.js": "./src/match-sound.js?v=net88",
-      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=net88",
-      "./src/sfx.js": "./src/sfx.js?v=net88",
-      "./src/audioctx.js": "./src/audioctx.js?v=net88",
-      "./src/crowd.js": "./src/crowd.js?v=net88",
-      "./src/turf-blades.js": "./src/turf-blades.js?v=net88",
-      "./src/turf.js": "./src/turf.js?v=net88",
-      "./src/daylight.js": "./src/daylight.js?v=net88",
-      "./src/terraces.js": "./src/terraces.js?v=net88",
-      "./src/scene.js": "./src/scene.js?v=net88",
-      "./src/canopy.js": "./src/canopy.js?v=net88",
-      "./src/sun-shadows.js": "./src/sun-shadows.js?v=net88",
-      "./src/stadium-light.js": "./src/stadium-light.js?v=net88",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=net88",
-      "./src/quadpool.js": "./src/quadpool.js?v=net88",
-      "./src/rimlight.js": "./src/rimlight.js?v=net88",
-      "./src/crt.js": "./src/crt.js?v=net88",
-      "./src/broadcast.js": "./src/broadcast.js?v=net88",
-      "./src/radar.js": "./src/radar.js?v=net88",
-      "./src/ball.js": "./src/ball.js?v=net88",
-      "./src/goal-net.js": "./src/goal-net.js?v=net88",
-      "./src/goal-frame.js": "./src/goal-frame.js?v=net88",
-      "./src/frame-blend.js": "./src/frame-blend.js?v=net88",
-      "./src/goal.js": "./src/goal.js?v=net88",
-      "./src/corners.js": "./src/corners.js?v=net88",
-      "./src/kitnum.js": "./src/kitnum.js?v=net88",
+      "./src/telecast.js": "./src/telecast.js?v=lineups90",
+      "./src/album.js": "./src/album.js?v=lineups90",
+      "./src/stickers.js": "./src/stickers.js?v=lineups90",
+      "./src/pack.js": "./src/pack.js?v=lineups90",
+      "./src/config.js": "./src/config.js?v=lineups90",
+      "./src/face.js": "./src/face.js?v=lineups90",
+      "./src/gaze.js": "./src/gaze.js?v=lineups90",
+      "./src/hair.js": "./src/hair.js?v=lineups90",
+      "./src/cloth.js": "./src/cloth.js?v=lineups90",
+      "./src/sleeves.js": "./src/sleeves.js?v=lineups90",
+      "./src/player.js": "./src/player.js?v=lineups90",
+      "./src/balance.js": "./src/balance.js?v=lineups90",
+      "./src/inside-foot.js": "./src/inside-foot.js?v=lineups90",
+      "./src/strike-motion.js": "./src/strike-motion.js?v=lineups90",
+      "./src/footwork.js": "./src/footwork.js?v=lineups90",
+      "./src/ground.js": "./src/ground.js?v=lineups90",
+      "./src/match.js": "./src/match.js?v=lineups90",
+      "./src/free-kick.js": "./src/free-kick.js?v=lineups90",
+      "./src/input.js": "./src/input.js?v=lineups90",
+      "./src/divots.js": "./src/divots.js?v=lineups90",
+      "./src/replay.js": "./src/replay.js?v=lineups90",
+      "./src/field-track.js": "./src/field-track.js?v=lineups90",
+      "./src/field-sound.js": "./src/field-sound.js?v=lineups90",
+      "./src/match-sound.js": "./src/match-sound.js?v=lineups90",
+      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=lineups90",
+      "./src/sfx.js": "./src/sfx.js?v=lineups90",
+      "./src/audioctx.js": "./src/audioctx.js?v=lineups90",
+      "./src/crowd.js": "./src/crowd.js?v=lineups90",
+      "./src/turf-blades.js": "./src/turf-blades.js?v=lineups90",
+      "./src/turf.js": "./src/turf.js?v=lineups90",
+      "./src/daylight.js": "./src/daylight.js?v=lineups90",
+      "./src/terraces.js": "./src/terraces.js?v=lineups90",
+      "./src/scene.js": "./src/scene.js?v=lineups90",
+      "./src/canopy.js": "./src/canopy.js?v=lineups90",
+      "./src/sun-shadows.js": "./src/sun-shadows.js?v=lineups90",
+      "./src/stadium-light.js": "./src/stadium-light.js?v=lineups90",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=lineups90",
+      "./src/quadpool.js": "./src/quadpool.js?v=lineups90",
+      "./src/rimlight.js": "./src/rimlight.js?v=lineups90",
+      "./src/crt.js": "./src/crt.js?v=lineups90",
+      "./src/broadcast.js": "./src/broadcast.js?v=lineups90",
+      "./src/radar.js": "./src/radar.js?v=lineups90",
+      "./src/ball.js": "./src/ball.js?v=lineups90",
+      "./src/goal-net.js": "./src/goal-net.js?v=lineups90",
+      "./src/goal-frame.js": "./src/goal-frame.js?v=lineups90",
+      "./src/frame-blend.js": "./src/frame-blend.js?v=lineups90",
+      "./src/goal.js": "./src/goal.js?v=lineups90",
+      "./src/corners.js": "./src/corners.js?v=lineups90",
+      "./src/kitnum.js": "./src/kitnum.js?v=lineups90",
       "three": "./vendor/three.module.js",
       "three/addons/": "./vendor/jsm/"
     } }
   </script>
-  <script type="module" src="./src/main.js?v=net88"></script>
+  <script type="module" src="./src/main.js?v=lineups90"></script>
 </body>
 </html>

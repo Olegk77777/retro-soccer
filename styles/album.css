@@ -249,28 +249,30 @@
 /* Два листа телевизионного титра. Сам фон прямой, как на видеомикшере.
    Буквы наклонены отдельно, чтобы первый и последний номера шли по отвесу. */
 #match-book { z-index:38; background:#06183b2b; }
-#roster {
+.team-sheet {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6%;
-  position:absolute; top:46%; left:50%; transform:translate(-50%, -50%);
-  width:min(82%,117cqh); font-size:min(3.58cqh,3.46cqw);
-  color:var(--tv-white); font-weight:700;
+  position:absolute; left:50%; color:var(--tv-white);
+  font:700 min(3.58cqh,3.46cqw)/normal var(--tv-font);
 }
-#roster section {
+#roster {
+  top:46%; transform:translate(-50%, -50%); width:min(82%,117cqh);
+}
+.team-sheet section {
   background:var(--tv-slab); padding:.16em .64em .45em; box-shadow:.08em .12em .08em #07143d66;
 }
-#roster h2 {
+.team-sheet h2 {
   display:flex; gap:.52em; align-items:center; margin:0 0 .13em;
   border-bottom:.094em dotted #fffee9e6; padding:.15em .34em .32em;
   font:700 1.48em/1.12 var(--tv-font); letter-spacing:-.012em; text-shadow:var(--tv-shade);
 }
-#match-book #roster button {
+#match-book #roster button, .team-sheet .roster-row {
   display:grid; grid-template-columns:21% auto; align-items:center;
   width:100%; line-height:1.67; text-align:left;
   text-shadow:var(--tv-shade); letter-spacing:.008em;
 }
-#roster button .tv-caption { justify-self:start; font-size:1.16em; line-height:1.08; }
-#roster button:nth-child(odd) { background-color:#0a1d6d35; }
-#roster .roster-num {
+.team-sheet .roster-row .tv-caption { justify-self:start; font-size:1.16em; line-height:1.08; }
+.team-sheet .roster-row:nth-child(odd) { background-color:#0a1d6d35; }
+.team-sheet .roster-num {
   font-weight:700; font-size:1em; color:var(--tv-gold);
   font-variant-numeric:tabular-nums; text-align:right; padding-right:.81em;
 }
