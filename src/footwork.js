@@ -198,7 +198,7 @@ export class Footwork {
     this.advancedAt = null;
     this.dt = 0;
     this.t = 0;
-    this.effort = this.breath = 0;
+    this.effort = this.breath = this.underBall = 0;
     this.goalLift = 0;
     this.carry = 0;
     this.defence = 0;
@@ -439,6 +439,16 @@ export class Footwork {
     }
     const match = p.team?.match;
     this.advancedAt = match?.replay?.elapsed;
+    if (this.balance && match) {
+      // У высокой подачи сначала укорачивается вынос пятки и сгибаются
+      // колени. К началу короткого замаха стопа уже под корпусом.
+      const b=match.ball.mesh.position, o=p.group.position;
+      const radius=CONFIG.player.aerial.prepareRadius;
+      const height=smooth((b.y-CONFIG.ball.radius-.025)/.22);
+      const range=height ? smooth((radius+4.8-Math.hypot(b.x-o.x,b.z-o.z))/3.5) : 0;
+      const wait = match.state==='play' ? range*height : 0;
+      this.underBall+=clamp(wait-this.underBall,-dt*5,dt*11);
+    }
     let load = 0,
       prepare = 0;
     if (match && p.isKeeper) {
@@ -585,12 +595,13 @@ export class Footwork {
     // свободный взмах плеч и боковое покачивание на выдохе.
     const restart=p.team?.match?.restart;
     const throwing=restart?.type==='throwin' && restart.taker===p;
-    const free = balance && !throwing ? (1-guard)*(1-mark)*(1-.78*this.carry)*(1-this.wind)
+    const loose=1-this.underBall;
+    const free = balance && !throwing ? loose*(1-guard)*(1-mark)*(1-.78*this.carry)*(1-this.wind)
       * (1-this.meet)*(1-this.brake) : 0;
     const rest = free*(1-moving);
     const settle = rest*(.58*this.relaxedSide+.42*Math.sin(this.t*1.49+this.offset));
     const walk = moving*(1-run)*free;
-    const straight = balance && !throwing ? (1-cross)*(1-back)*(1-.72*mark) : 0;
+    const straight = balance && !throwing ? loose*(1-cross)*(1-back)*(1-.72*mark) : 0;
     const t = this.phase;
     const breath = this.breath = Math.sin(this.t * 3.25 + this.offset);
     const stance = Math.cos(TAU * t),
@@ -816,7 +827,7 @@ export class Footwork {
 
         // Отталкивание через носок. До отрыва поворачиваем ботинок вокруг
         // передних шипов, затем пятка идёт вверх за спиной и под бедро.
-        const roll = C.support.roll * (forward*1.31 + straight*(.84*walk+.49*run)) * (grounded
+        const roll = C.support.roll * (forward*(1+.31*loose) + straight*(.84*walk+.49*run)) * (grounded
           ? smooth(.38 + ph*1.24/support)
           : 1-smooth(u/.32));
         if (roll > 0) {
@@ -828,7 +839,7 @@ export class Footwork {
           pitch += roll;
           // Сгиб бутсы в плюсне. Пока пятка уходит вверх, передние шипы
           // остаются на траве. При отрыве носок разгибается за пяткой.
-          toeBend = roll*.96*(grounded ? 1 : 1-smooth(u/.18));
+          toeBend = loose*roll*.96*(grounded ? 1 : 1-smooth(u/.18));
         }
         // Пятка подбирается сразу после толчка, затем стопа идёт
         // под бедром. Ускоряем только возврат, длительность опоры та же.

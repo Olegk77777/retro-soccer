@@ -107,7 +107,7 @@ export function headShapeOf(look) {
   if (given?.long == null) out.long = clamp1(out.long*.52-.75);
   if (given?.profile == null) out.profile*=.77;
   if (given?.orbit == null) out.orbit*=.81;
-  if (given?.lips == null) out.lips=clamp1(.20+out.lips*.92);
+  if (given?.lips == null) out.lips=clamp1(.35+out.lips*.75);
   return out;
 }
 
@@ -260,7 +260,7 @@ export function buildHeadMorphs(gltf) {
     jaw[j+2]=(z-zc)*.046*low;
     if (z<.014 || y>=1.734) continue;
     const front=smooth((z-.014)/.042);
-    const tip=front*bell(ax/.016)*bell((y-1.66)/.023);
+    const tip=front*bell(ax/.018)*bell((y-1.66)/.023);
     profile[j+2]=A.profile*tip;
     profile[j+1]=-tip*.0024;
     const bone=front*bell((ax-.049)/.024)*bell((y-1.661)/.022);
@@ -281,7 +281,7 @@ export function buildHeadMorphs(gltf) {
     const byUv=1.815-.241*uv.getY(i);
     const line=byUv-1.6265;
     const mouth=front*bell(ax/.027)*bell(line/.011);
-    lips[j+1]=.26*line*mouth;
+    lips[j+1]=.34*line*mouth;
     lips[j+2]=.0022*mouth;
     lips[j]=.17*x*mouth;
     // Смыкание идёт по поверхности рта. У нижних рядов высота

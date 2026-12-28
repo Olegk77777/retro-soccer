@@ -520,13 +520,13 @@ def sleeve_zone(k, main, cuff=None, stripes=None, badge=None):
     k.stitch([P(0.04, 0.0), P(0.04, 1.0)], width=0.12, gain=1.08, gap=0.5)
 
     # --- СВЕТОТЕНЬ ---------------------------------------------------------
-    # Дельта ловит свет сверху (fy 0.25), подмышка в тени (fy 0.75).
-    k.shadow_rect(x0, y0 + h * 0.12, x1, y0 + h * 0.38, 1.07)
-    k.shadow_rect(x0, y0 + h * 0.62, x1, y0 + h * 0.90, 0.80)
-    k.shadow_rect(x0, y0 + h * 0.70, x0 + w * 0.30, y0 + h * 0.84, 0.66)   # сама подмышка
-    # Пройма — ткань уходит под торс.
-    k.shadow_rect(x0, y0, x0 + w * 0.08, y1, 0.78)
-    k.shadow_rect(x0 + w * 0.08, y0, x0 + w * 0.18, y1, 0.90)
+    # Свет на округлом плече вычисляет движок. На атласе оставляем
+    # только мягкую окклюзию в подмышке, периодическую на шве fy=0/1.
+    rs, cs = k.slice(*z)
+    x = np.linspace(0, 1, cs.stop-cs.start, dtype=np.float32)[None, :]
+    y = np.linspace(1, 0, rs.stop-rs.start, dtype=np.float32)[:, None]
+    pit = (.5-.5*np.sin(2*np.pi*y))**2
+    k.fine[rs, cs] *= 1.0 - (.043+.225*np.exp(-((x-.14)/.215)**2))*pit
     # Валик манжеты и сборка ткани перед ней — три короткие складки.
     k.shadow_rect(x0 + w * 0.78, y0, x0 + w * 0.82, y1, 0.84)
     for fx in (0.64, 0.70, 0.75):
@@ -1006,6 +1006,8 @@ def main():
     }
     if '--studio' in sys.argv:
         jobs = {'legends-studio.png': studio}
+    elif '--public' in sys.argv:
+        jobs = {name: fn for name, fn in jobs.items() if name.startswith('legends-')}
     for name, fn in jobs.items():
         im = fn()
         im.save(os.path.join(OUT, name), optimize=True)

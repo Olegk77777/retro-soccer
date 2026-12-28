@@ -152,6 +152,24 @@ export function checkMotion({match:m}) {
       ok(high<145 && low>6,'Предел колена '+speed);
     }
   }
+  // При приближении навеса пружиним до замаха. Тот же мяч на газоне
+  // не должен заставить всех ближайших игроков одновременно присесть.
+  const posture = lob=>{
+    p.reset(0,-10,0);
+    const b=m.ball.mesh.position, height=[];
+    for(let j=0;j<80;j++) {
+      b.set(0,lob?1.19:.11,-10+Math.max(2,17-j*.29));
+      p._updateAnim(dt,0);
+      height.push(world(p.steps.hips).y/p.model.scale.y);
+    }
+    return height;
+  };
+  const flat=posture(false), high=posture(true);
+  const drop=flat.map((v,i)=>v-high[i]);
+  ok(Math.max(...drop.slice(0,26))<.002 && drop.at(-1)>.024 && drop.at(-1)<.066,
+    'Опора перед верховым мячом');
+  ok(drop.every((v,i)=>!i||Math.abs(v-drop[i-1])<.012),'Плавная подготовка к навесу');
+  report.lobMm=Math.round(1000*drop.at(-1));
   if (fail.length) throw Error(fail.join(', ')+' '+JSON.stringify(report));
   return report;
 }
@@ -217,10 +235,11 @@ export async function checkFabric({match:m}) {
   m.controlled=m.toucher=null;
   r.stop();
   m.ball.mesh.position.copy(p.group.position).z+=.7;
-  let mixError=0, asymmetry=0;
+  let mixError=0, asymmetry=0, torque=0;
   for (let j=0;j<366;j++) {
     const speed=j<180?7.8:j<260?Math.max(0,7.8-(j-180)*.28):3.2;
-    p.vel.set(0,0,speed);
+    p.group.rotation.y=p.rot=j<262 ? 0 : Math.min(1.76,(j-262)*.092);
+    p.vel.set(Math.sin(p.rot)*speed,0,Math.cos(p.rot)*speed);
     frame.capture();
     const from=f.pose.slice();
     p.group.position.addScaledVector(p.vel,dt);
@@ -232,12 +251,14 @@ export async function checkFabric({match:m}) {
     frame.restore();
     if (error(end,f.pose)) throw Error('Межкадровая поза осталась в физике');
     asymmetry=Math.max(asymmetry,Math.abs(end[65]-end[97]));
+    torque=Math.max(torque,Math.abs(f.shear[1]));
     const count=r.count;
     r.elapsed+=dt;
     r.record(dt,1);
     if (count!==r.count) trace.push({pose:end,effort:p.steps.effort});
     if(j===260) r.markGoal(r.players.indexOf(p));
   }
+  if (!(torque>.005 && torque<=.0151)) throw Error('Поворот не сдвинул подол');
   if (mixError>1e-7 || asymmetry<.012 || !r.start(1)) throw Error('Не записались штанины или повтор '+JSON.stringify({mixError,asymmetry,count:r.count}));
   let maxError=0, frames=0;
   const velocity=f.velocity.slice(), saved=trace.at(-1).pose;
@@ -255,5 +276,5 @@ export async function checkFabric({match:m}) {
   } while (r.skipSegment());
   if (error(saved,f.pose)) throw Error('После повтора осталась форма из прошлого');
   if (maxError>.000126) throw Error('Отклонение ткани '+maxError);
-  return {active,frames,mm:1000*maxError,asymmetry,mixError,bytes:r.fabric.byteLength};
+  return {active,frames,mm:1000*maxError,asymmetry,torque,mixError,bytes:r.fabric.byteLength};
 }

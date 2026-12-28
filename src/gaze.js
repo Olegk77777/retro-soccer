@@ -47,7 +47,7 @@ export function updateEyes(match,camera) {
     const breath=.5+.5*Math.sin(3.25*time+seed*6.28);
     gaze.set(clamp(track*aim.x*.97+dart,-.365,.365),
       clamp(-track*aim.y*.78+check*.04-.045*cheer+drift*.45,-.235,.27),blink);
-    expression.set(.00072+(.00087+effort*.0037)*breath+effort*.00165,
+    expression.set(.00097+(.00128+effort*.0037)*breath+effort*.00165,
       .075*effort+.28*cheer,cheer);
   }
 }
@@ -111,7 +111,7 @@ export function eyeShader(shader,mat) {
         vec2 p=q-look;
         float d=length(p);
         float band=clamp(pixel,.012,.09);
-        float ring=1.-smoothstep(.424-band,.424+band,d);
+        float ring=1.-smoothstep(.447-band,.447+band,d);
         float pupil=1.-smoothstep(.219-band,.219+band,d);
         float theta=atan(p.y,p.x);
         float fibre=sin(34.*theta+5.*sin(theta*9.)-d*24.)*.5
@@ -119,14 +119,14 @@ export function eyeShader(shader,mat) {
         vec3 iris=mix(uIris*(1.+close*.16*fibre),vec3(.012,.008,.006),smoothstep(.322,.45,d));
         iris+=uIris*.31*bell((d-.254)*21.);
         iris=mix(iris,vec3(.005,.003,.0028),pupil);
-        vec3 white=mix(vec3(.229,.216,.193),vec3(.121,.071,.062),smoothstep(.51,.99,abs(arc)));
+        vec3 white=mix(vec3(.204,.191,.183),vec3(.099,.068,.056),smoothstep(.51,.99,abs(arc)));
         vec3 globe=mix(white,iris,ring);
-        float upper=smoothstep(.00015,.00487,edge);
+        float upper=smoothstep(-.00041,.00446,edge);
         globe*=1.-.76*upper-.21*smoothstep(.42,.94,abs(arc));
         // Отражение мягкого неба и точка со стороны ключевого света.
         vec2 glint=p+look*.34+vec2(.115,-.119);
         float spot=bell(length(glint)/(.056+band*.26));
-        wet=eye*close*(vec3(.88,.94,1.)*(spot*.68+.039*bell(length(glint)/.139))
+        wet=eye*close*(vec3(.88,.94,1.)*(spot*.79+.039*bell(length(glint)/.139))
           + vec3(.025,.024,.028)*bell((edge+.00289)/.00052));
         vec3 shut=textureLod(map,vec2(uv.x,.50),1.).rgb;
         float lid=smoothstep(.72,.96,vFace.z);

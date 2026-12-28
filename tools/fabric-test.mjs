@@ -103,3 +103,47 @@ test('В интервале с ударом форма интерполируе�
   f.read(hit,0,SAMPLE_SIZE,.5,data);
   assert.ok(f.pose.every(x=>Math.abs(x-.00775)<1e-7));
 });
+
+test('при повороте на месте подол запаздывает, гасит ход и спокойно пересекает ±π',()=>{
+  const spin=offset=>{
+    const f=new Fabric(), trace=[];
+    for(let i=0;i<116;i++) {
+      const yaw=offset+Math.min(13,i)*.104;
+      f.yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));
+      tick(f);
+      trace.push([...f.shear]);
+    }
+    return trace;
+  };
+  const a=spin(0), b=spin(Math.PI-.4);
+  assert.ok(a.every((s,i)=>s.every((x,j)=>Math.abs(x-b[i][j])<1e-6)));
+  assert.ok(a[7][1]<-.004 && a[7][1]<a[7][0]);
+  assert.ok(a[7][2]<-.001 && a[7][3]<-.001);
+  assert.ok(a.slice(14,40).some(v=>v[1]>.0015));
+  assert.ok(a.at(-1).every(x=>Math.abs(x)<.00006));
+});
+
+test('рукав тянет боковой шов, при наклоне вес полотна уходит на нижнюю сторону',()=>{
+  const f=new Fabric();
+  f.limbs[0].raise=.93;
+  f.downZ=.88;
+  tick(f,40);
+  assert.ok(hem(f,1,2,1)>hem(f,1,6,1)+.005);
+  assert.ok(hem(f,2,0)>hem(f,2,4)+.007);
+  assert.ok(hem(f,3,2,1)===hem(f,5,6,1));
+  f.downZ=f.limbs[0].raise=0;
+  tick(f,100);
+  assert.ok(f.pose.every(x=>Math.abs(x)<.00006));
+});
+
+test('перестановка игрока и долгий пропуск кадра не раскручивают форму',()=>{
+  const f=new Fabric();
+  f.vz=8;
+  tick(f,3);
+  f.reset();
+  f.yaw=2.9;
+  tick(f,12);
+  f.yaw=0;
+  f.advance(.7);
+  assert.ok(f.pose.every(x=>x===0));
+});

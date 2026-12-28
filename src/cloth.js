@@ -10,7 +10,7 @@ import { tailoring } from './sleeves.js';
 const vertex = /* glsl */`
   attribute vec4 aCloth; // свобода, сектор, ряд, сторона
   uniform vec2 uFabric[56];
-  uniform vec4 uCuffs;
+  uniform vec4 uCuffs, uShear;
   uniform float uSleeve;
   varying vec2 vFold;
   varying vec3 vCut;
@@ -53,6 +53,12 @@ const deform = /* glsl */`
       float ripple=max(fullness,0.)*.17*crease;
       delta=vec3(outward.x*(vFold.x+ripple)*seam,vFold.y,outward.y*(vFold.x+ripple));
       vec3 tangent=vec3(outward.y,0.,-outward.x);
+      float slip=shirt ? mix(uShear.x,uShear.y,smoothstep(1.,2.,aCloth.z))
+                       : (side>0. ? uShear.z : uShear.w);
+      slip*=seam*aCloth.x;
+      delta+=tangent*slip;
+      vFold.y+=slip*outward.x*.47;
+      objectNormal+=tangent*slip*(shirt ? 6.6:10.5);
       float grade=(bottom.x-top.x)*(shirt ? 10. : 6.);
       objectNormal=normalize(objectNormal+aCloth.x*(
         vec3(0.,grade+max(fullness,0.)*crease*7.,0.)-tangent*(r.x-l.x)*(shirt ? 8. : 12.)));
@@ -187,6 +193,7 @@ function patchCloth(shader) {
   shader.uniforms.uSleeve = this.userData.sleeve || {value:0};
   shader.uniforms.uFabric = {value:c.shell};
   shader.uniforms.uCuffs = {value:c.arms};
+  shader.uniforms.uShear = {value:c.shear};
   // Единственный слот на материале, общий текст программы всех игроков.
   injectRim(shader, this.userData.rimScale ?? 1);
 }
@@ -237,11 +244,16 @@ export function updateCloth(p,dt) {
     f.height=p.group.position.y+axis.copy(rig.hips.position).applyQuaternion(rig.rootQ).y*.01;
     f.twist=axis.set(0,0,1).applyQuaternion(chest).x;
     f.inhale=rig.breath||0;
+    // Проекция силы тяжести на наклонённую грудь. До поворота
+    // в локальные оси вертикаль одинакова при любом азимуте игрока.
+    axis.set(0,-1,0).applyQuaternion(arm.copy(chest).invert());
+    f.downX=axis.x; f.downZ=axis.z;
     for (let i=0;i<2;i++) {
       const part=f.limbs[i], l=rig.limbs[i];
       part.thigh=axis.set(0,1,0).applyQuaternion(l.upper.quaternion).applyQuaternion(hips).z;
       arm.copy(chest).multiply(l.shoulder.quaternion).multiply(l.arm.quaternion);
       part.arm=axis.set(0,1,0).applyQuaternion(arm).z;
+      part.raise=THREE.MathUtils.smoothstep(axis.y,-.56,.73);
       fore.set(0,1,0).applyQuaternion(l.fore.quaternion).applyQuaternion(arm);
       part.bend=THREE.MathUtils.clamp(1-axis.dot(fore),0,1.3);
     }

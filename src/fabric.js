@@ -2,10 +2,12 @@
 // под тяжестью уже есть в выкройке. Храним отклонение от неё в метрах.
 // 3 кольца футболки + 2 на каждую штанину. На кольце 8 узлов от груди
 // в сторону левого плеча (+X). Свободы вдоль ткани и поперёк неё.
-// Плюс у каждого рукава смещение ткани и сборка у локтя.
+// Плюс смещение ткани и сборка у локтя каждого рукава, а также
+// отставание по касательной у талии, подола и двух штанин.
 const slack=[.30,.82,1];
 const N = 8, ROWS = 7, SLEEVE = N*ROWS*2;
-export const SAMPLE_SIZE = SLEEVE+4;
+const SHEAR = SLEEVE+4;
+export const SAMPLE_SIZE = SHEAR+4;
 const nx = new Float32Array(N), nz = new Float32Array(N);
 for (let i=0; i<N; i++) {
   nx[i] = Math.sin(i*Math.PI/4);
@@ -13,13 +15,14 @@ for (let i=0; i<N; i++) {
 }
 const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x));
 const limb = () => ({
-  thigh:0, arm:0, bend:0, lastThigh:0, lastArm:0, swing:0, reach:0,
+  thigh:0, arm:0, bend:0, raise:0, lastThigh:0, lastArm:0, swing:0, reach:0,
 });
 
 export class Fabric {
   constructor() {
     this.pose = new Float32Array(SAMPLE_SIZE);
-    this.arms = this.pose.subarray(SLEEVE);
+    this.arms = this.pose.subarray(SLEEVE,SHEAR);
+    this.shear = this.pose.subarray(SHEAR);
     this.shell = this.pose.subarray(0,SLEEVE);
     this.velocity = new Float32Array(SAMPLE_SIZE);
     this.force = new Float32Array(SLEEVE);
@@ -34,6 +37,7 @@ export class Fabric {
     this.ready = this.rewound = false;
     this.vx = this.vz = this.yaw = this.height = this.twist = this.inhale = 0;
     this.ax = this.az = this.ay = this.vy = this.spin = 0;
+    this.downX=this.downZ=this.omega=this.alpha=0;
     this.pose.fill(0);
     this.velocity.fill(0);
     for (const leg of this.limbs) Object.assign(leg,limb());
@@ -45,6 +49,8 @@ export class Fabric {
     // В матче dt = 1/60. Скачок после остановки стенда не создаёт импульса.
     if (!this.ready || dt>.1) {
       this.x0=this.vx; this.z0=this.vz; this.y0=this.height; this.turn0=this.twist;
+      this.yaw0=this.yaw;
+      this.vy=this.omega=this.alpha=0;
       for (const leg of this.limbs) {
         leg.lastThigh=leg.thigh;
         leg.lastArm=leg.arm;
@@ -59,6 +65,13 @@ export class Fabric {
     // сгенерировать продольное ускорение. При ударе ограничиваем импульс.
     const filter=1-Math.exp(-dt*28);
     const dx=(this.x0-this.vx)/dt, dz=(this.z0-this.vz)/dt;
+    // Момент инерции от поворота всего корпуса. Короткая дуга на
+    // переходе через ±π, отдельное торможение относительно каждого шва.
+    const turn=this.yaw-this.yaw0;
+    const rate=clamp(Math.atan2(Math.sin(turn),Math.cos(turn))/dt,-9,9);
+    this.alpha+=filter*(clamp((rate-this.omega)/dt,-135,135)-this.alpha);
+    this.omega=rate;
+    this.yaw0=this.yaw;
     this.ax+=filter*(clamp(c*dx-s*dz,-48,48)-this.ax);
     this.az+=filter*(clamp(s*dx+c*dz,-48,48)-this.az);
     const vy=clamp((this.height-this.y0)/dt,-4,4);
@@ -89,12 +102,17 @@ export class Fabric {
           this.force[j+1]=freedom*(this.ay*.19+lift*(8.6+8.2*nz[i])+.52*move*nz[i]);
         } else {
           // Перекос при противоходе таза и плеч. Перед поднимается от колена.
-          const knee = this.limbs[nx[i]>=0 ? 0:1].thigh;
-          pressure += move*.98*nx[i]*nz[i] + this.inhale*(2-row)*1.3;
-          this.force[j+1] = freedom*(this.ay*.18 + .74*move*nx[i]
+          const l=this.limbs[0], r=this.limbs[1];
+          const knee=.5*((1+nx[i])*l.thigh+(1-nx[i])*r.thigh);
+          const tug=l.raise*Math.max(0,nx[i])+r.raise*Math.max(0,-nx[i]);
+          pressure += move*.98*nx[i]*nz[i]+this.inhale*(2-row)*1.3+
+            3.96*(this.downX*nx[i]+this.downZ*nz[i]);
+          this.force[j+1] = freedom*tug*(9.7-1.7*row);
+          this.force[j+1] += freedom*(this.ay*.18 + .74*move*nx[i]
             + 5.6*Math.max(0,knee)*Math.max(0,nz[i]));
         }
-        this.force[j]=freedom*pressure;
+        const radius=shirt ? .142:.085;
+        this.force[j]=freedom*(pressure+radius*.39*rate*rate);
       }
     }
 
@@ -120,6 +138,16 @@ export class Fabric {
         v[j]=(v[j]+h*(.043*fz*speed-.52*reach+.14*this.az-790*p[j]))*damp;
         v[j+1]=(v[j+1]+h*(8*bend-730*p[j+1]))*damp;
       }
+      // Сдвиг по касательной. У талии есть опора на грудную клетку,
+      // у подола только связь с поясом. При торможении он обгоняет таз.
+      const drag=.68*this.alpha+9.8*rate;
+      const pull=127*(p[SHEAR+1]-p[SHEAR]);
+      v[SHEAR]=(v[SHEAR]+h*(-.039*drag-.44*this.spin+pull-498*p[SHEAR]))*damp;
+      v[SHEAR+1]=(v[SHEAR+1]+h*(-.095*drag-pull-355*p[SHEAR+1]))*damp;
+      for(let k=0;k<2;k++) {
+        const i=SHEAR+2+k;
+        v[i]=(v[i]+h*(-.045*drag-572*p[i]))*damp;
+      }
       for (let i=0; i<SAMPLE_SIZE; i++) {
         // Односторонний контакт с телом. У штанин и футболки разный
         // запас до кожи. На пределе гасится только нормальная скорость.
@@ -141,7 +169,7 @@ export class Fabric {
   }
   restore() { this.pose.set(this.end); }
 
-  // Один байт на отклонение, шаг четверть миллиметра, 2.2 МиБ на весь
+  // Один байт на отклонение, шаг четверть миллиметра, 2.3 МиБ на весь
   // 30-секундный буфер. Повтор показывает запись без запуска симуляции.
   write(data, at) {
     for (let i=0;i<SAMPLE_SIZE;i++) data[at+i]=Math.round(this.pose[i]*4000);

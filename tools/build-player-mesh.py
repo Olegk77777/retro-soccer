@@ -195,7 +195,8 @@ SLEEVE = [
     (.417, 1.443, .074, .070, .00),
     (.397, 1.443, .066, .063, .00),
 ]
-SLEEVE_N = 24
+SLEEVE_N = 32
+ARM_SEAM = 11   # развилка выкроек на середине плеча
 
 # Рука: от края рукава до запястья. Кость Arm 0.217→0.512, ForeArm →0.836.
 # Толщина — не косметика: тонкая труба той же длины читается ЗАМЕТНО длиннее.
@@ -776,9 +777,42 @@ def jersey_ring(z, rx, ry, n, y0=0.0):
 def build_torso(b):
     """Футболка. Перед/спина/бока ложатся в СВОИ зоны атласа."""
     n = TORSO_N
-    rings = [b.ring(jersey_ring(z, rx, ry, n, y0))
-             for z, rx, ry, y0 in TORSO]
     zs = [t[0] for t in TORSO]
+    lo, hi = zs.index(1.334), zs.index(1.507)
+    rings = []
+    for i,(z,rx,ry,y0) in enumerate(TORSO):
+        pts = jersey_ring(z,rx,ry,n,y0)
+        # У проймы остаётся только контур, внутри нет лишних вершин.
+        if lo<i<hi:
+            valid = [k for k in range(n) if abs(k%(n//2)-n//4)>=5]
+            row = [None]*n
+            for k,vi in zip(valid,b.ring([pts[j] for j in valid])):
+                row[k] = vi
+        else:
+            row = b.ring(pts)
+        rings.append(row)
+
+    # Настоящие проймы. Верх и низ занимают по десять рёбер, перед
+    # и спинка по шесть. Идём от середины переда вверх и к спине,
+    # ровно в порядке вершин поперечного сечения рукава ring_yz.
+    opening = {}
+    holes = set()
+    for side in (-1,1):
+        def edge(i,k):
+            return rings[lo+i][(side*k)%n]
+        ids = ([edge(i,7) for i in range(3,6)] +
+               [edge(6,k) for k in range(7,17)] +
+               [edge(i,17) for i in range(6,0,-1)] +
+               [edge(0,k) for k in range(17,7,-1)] +
+               [edge(i,7) for i in range(3)])
+        assert len(ids) == SLEEVE_N
+        for j,vi in enumerate(ids):
+            a = TAU*j/SLEEVE_N
+            s,c = math.sin(a),math.cos(a)
+            rim = Vector((side*(.154-.036*s), .003-.089*c, 1.421+.084*s))
+            b.verts[vi] = b.verts[vi].lerp(rim,.58)
+        opening[side] = ids
+        holes.update((side*k-(side<0))%n for k in range(7,17))
 
     # Разбиение кольца по зонам атласа. Границы зон — УГЛЫ, а не номера граней:
     #   −60°…+60°   перед        60°…120°   левый бок
@@ -804,6 +838,8 @@ def build_torso(b):
         za, zb = zs[i], zs[i + 1]
         for k in range(n):
             k1 = (k + 1) % n
+            if lo<=i<hi and k in holes:
+                continue
             zn = zone_of(k)
             corners = [(a[k], za, k), (a[k1], za, k + 1),
                        (bb[k1], zb, k + 1), (bb[k], zb, k)]
@@ -834,7 +870,7 @@ def build_torso(b):
     # Низ подола закрываем плоским n-угольником: снизу в кадр он не попадает,
     # но без него из-под футболки видно изнанку при низкой камере повтора.
     b.cap(rings[0], 'kit', uv_in(Z_SIDE, 0.5, 0.02), (0.0, 0.0))
-    return rings[-1]
+    return rings[-1], opening
 
 
 def build_collar(b, top_ring):
@@ -860,7 +896,7 @@ def build_collar(b, top_ring):
     return rings[-1]
 
 
-def build_sleeve(b, sign, long=False):
+def build_sleeve(b, sign, opening, long=False):
     # Две выкройки используют общую пройму. Дальше у длинного рукава
     # продолжаем ткань до запястья, с реальным напуском на манжету.
     pattern = SLEEVE
@@ -881,7 +917,16 @@ def build_sleeve(b, sign, long=False):
 
     n = SLEEVE_N
     rings = []
-    for x, cz, ry, rz, tilt in pattern:
+    # Трикотаж переходит от проймы к выпуклости дельтовидной мышцы.
+    # Перед и спинка прилегают к груди. К подмышке плавно выбираем
+    # слабину. До развилки кроя обе формы используют одну поверхность.
+    joint = ARM_SEAM
+    for i,(x, cz, ry, rz, tilt) in enumerate(pattern):
+        if long and i<joint:
+            continue
+        if not i:
+            rings.append(opening)
+            continue
         top = _bell((x-.219)/.067)
         pts = ring_yz(sign*x, ry*(.952-.029*top), rz*(.954-.076*top), n, z0=cz-.017*top, tilt=sign*tilt)
         for k, (px, y, z) in enumerate(pts):
@@ -898,6 +943,20 @@ def build_sleeve(b, sign, long=False):
                     +.0038*_bell((wave-.59)/.023)-.0024*_bell((wave-.616)/.013))
                 w *= 1.-_ease(.42,.74,x)
             pts[k] = (px + sign*.006*w*math.sin(a+.5), y - f*math.cos(a), z + f*math.sin(a))
+        if i<joint:
+            # Плавная дуга с натяжением у ключицы. Сечение не складывается
+            # само в себя даже на короткой внутренней стороне плеча.
+            t = i/joint
+            for k,p in enumerate(pts):
+                a = TAU*k/n
+                s,c = math.sin(a),math.cos(a)
+                start = b.verts[opening[k]]
+                bulge = math.sin(math.pi*t)
+                tip = Vector((sign*.311,-.077*c,1.439+.066*s))
+                pos = start.lerp(tip,t).lerp(Vector(p),t*t)
+                pos.y -= .0068*bulge*c
+                pos.z += bulge*(.002-.011*max(0.,s) - .005*max(0.,-s))
+                pts[k] = pos
         rings.append(b.ring(pts))
 
     # РАЗВЁРТКА ПО НОМЕРУ КОЛЬЦА, А НЕ ПО X. Прежняя формула считала fx от
@@ -909,15 +968,21 @@ def build_sleeve(b, sign, long=False):
     def uvf(i0, i1):
         def f(r, k):
             i = i0 if r == 0 else i1
-            t = i / float(last)
-            if long:
+            # В обеих версиях совпадает даже промежуточная координата
+            # текстуры на стыке. Манжета всегда занимает последние 20%.
+            if i<=joint:
+                t = .46*i/joint
+            elif long:
                 x = pattern[i][0]
-                t = .69*min(1.,t/.82)+.245*_ease(.717,.727,x)
+                t = .46+.23*_ease(.311,.72,x)+.245*_ease(.717,.727,x)
+            else:
+                t = .46+.54*(i-joint)/(last-joint)
             return uv_in(Z_SLEEVE,t,wrap_frac(k,n))
         return f
 
-    for i in range(len(rings) - 1):
-        a, bb = (rings[i], rings[i + 1]) if sign > 0 else (rings[i + 1], rings[i])
+    for j in range(len(rings) - 1):
+        i = j+joint if long else j
+        a, bb = (rings[j], rings[j + 1]) if sign > 0 else (rings[j + 1], rings[j])
         fl0 = free(pattern[i][0])
         fl1 = free(pattern[i+1][0])
         if sign < 0:
@@ -925,7 +990,6 @@ def build_sleeve(b, sign, long=False):
         b.bridge(a, bb, 'kit', uvf(i, i + 1) if sign > 0 else uvf(i + 1, i),
                  lambda r, k, f0=fl0, f1=fl1: ((f0 if r == 0 else f1),
                                                (k / float(n) * 0.5 + 0.25) % 1.0))
-    b.cap(rings[0], 'kit', uv_in(Z_SLEEVE, 0.02, 0.5), (0.0, 0.0))
     b.cap(rings[-1], 'kit', uv_in(Z_SLEEVE, 0.98, 0.5),
           (free(pattern[-1][0]), 0.25))
     return rings
@@ -1126,10 +1190,16 @@ def head_point(z, a):
     # Нижняя кромка под подбородком заворачивается к гортани.
     # У челюсти оставляем плавный изгиб, перед мочкой — углубление.
     up += .0038*_ease(1.594,1.574,z)*_ease(.55,2.15,angle)
-    up -= .0027*_ease(1.592,1.574,z)*_window(a,83.)
+    up += .0047*_ease(1.590,1.574,z)*_window(a,88.)
     x *= 1.-.021*_bell((z-1.635)/.021)*_bell((angle-1.24)/.64)
     y += .0020*_bell((z-1.618)/.022)*_bell((angle-1.42)/.54)
-    y += .0018*_bell((z-1.594)/.014)*_window(a,63.)
+    y += .0015*_bell((z-1.601)/.012)*_window(a,63.)
+    # Ветвь челюсти поворачивает к уху. Смягчаем излом на подбородке,
+    # височную впадину и соединение большой скуловой мышцы с широкой фасцией.
+    x *= 1.+.031*_bell((z-1.609)/.019)*_bell((angle-1.17)/.52)
+    up -= .0043*_bell((z-1.604)/.022)*_bell((angle-1.95)/.60)
+    y += .0036*_bell((z-1.611)/.026)*_bell((angle-1.77)/.51)
+    x *= 1.-.023*_bell((z-1.672)/.015)*_bell((angle-1.28)/.42)
     if c <= 0. or z >= 1.778:
         return (x,y,up), (10.,0.)
 
@@ -1137,11 +1207,11 @@ def head_point(z, a):
         return _bell((ax-cx)/wx)*_bell((z-cz)/wz)
     # Глабелла, угол переносицы, спинка, округлый кончик, боковые
     # плоскости носа и слегка приподнятая ноздря под каждым крылом.
-    nose = _prof_at(NOSE,z)*.87
+    nose = _prof_at(NOSE,z)*.81
     nasal = .0103 + .0027*_bell((z-1.661)/.010) + .0034*_ease(1.676,1.695,z)
     bridge = math.exp(-(ax/nasal)**2.30)
     depth = nose*bridge + .0023*spot(0,1.683,.018,.022)
-    depth += .0047*spot(.0008,1.658,.0084,.0067)
+    depth += .0043*spot(.0008,1.658,.0089,.0081)
     depth += .0097*spot(.0153,1.654,.0078,.0061)
     depth += .0018*spot(.0180,1.656,.0046,.0049)
     depth -= .0060*spot(.0122,1.6506,.0046,.00260)
@@ -1150,14 +1220,15 @@ def head_point(z, a):
     depth += .0034*spot(.020,1.646,.012,.010)
     depth += .47*_prof_at(BROW,z)*_window(a,56.)
     depth += _prof_at(CHIN,z)*_window(a,53.)
-    depth += .0006*spot(.016,1.596,.017,.012)
+    depth += .0018*spot(.016,1.596,.018,.012)
     depth -= .0011*spot(0.,1.611,.023,.0066)
     # Скуловая дуга, переход к виску, жевательная мышца.
-    depth += .0047*spot(.047,1.665,.020,.021)
+    depth += .0041*spot(.047,1.661,.022,.024)
     depth += .0029*spot(.026,1.661,.014,.013)
     depth -= .0025*spot(.047,1.634,.015,.015)
-    depth += .0019*spot(.052,1.668,.017,.009)
-    depth -= .0013*spot(.036,1.673,.010,.0048)
+    depth += .0016*spot(.052,1.668,.019,.013)
+    depth += .0025*spot(.048,1.645,.022,.019)
+    depth -= .0009*spot(.036,1.673,.012,.0056)
     depth += .0018*spot(.038,1.644,.009,.012)
     # Лёгкая асимметрия надбровий и смещение кончика носа.
     up += .0012*math.copysign(1.,s)*spot(.042,1.706,.018,.013)
@@ -1212,10 +1283,10 @@ def head_point(z, a):
         up += seam*_ease(.018,.003,abs(lip))*_ease(1.38,.76,t)
         up -= min(.005,max(-.005,lip))*.58*(1.-roundness)*_ease(1.32,.8,t)*_ease(.016,.006,abs(lip))
         upper = .0036 + .0012*_bell((t-.26)/.20)
-        depth += roundness*(.0067*_bell((lip-upper)/.0062)
-                             +.0076*_bell((lip+.0056)/.0066)
-                             +.0034*_bell(lip/.018)
-                             -.0026*_bell(lip/.00165))
+        depth += roundness*(.0064*_bell((lip-upper)/.0063)
+                             +.0074*_bell((lip+.0051)/.0066)
+                             +.0030*_bell(lip/.018)
+                             -.00215*_bell(lip/.00170))
         depth += .00084*_bell((t-.64)/.4)*_bell(lip/.009)
         depth += .0008*spot(.009,1.630,.005,.0037)
         depth -= .0021*spot(.027,1.625,.0054,.0041)
@@ -1265,7 +1336,19 @@ def build_head(b):
         u0,u1=.5+turns[k],.5+turns[k+1]
         b.face([rings[-1][k],rings[-1][(k+1)%n],crown], 'head',
                [(u0,1.),(u1,1.),((u0+u1)*.5,1.)], [(0.,0.)]*3)
-    b.cap(rings[0], 'head', (.5,0.), (0.,0.))
+    # Подбородок закругляется внутрь. Край профиля не лежит
+    # в одной плоскости, обычная крышка дала бы треугольные тени.
+    outside = rings[0]
+    for r in (.89,.68,.39):
+        inside = []
+        for vi in rings[0]:
+            v = b.verts[vi]
+            inside.append((v.x*r,-.044+(v.y+.044)*r,
+                           1.577+(v.z-1.577)*r-.0038*math.sin(math.pi*r)))
+        inner = b.ring(inside)
+        b.bridge(inner,outside,'head',lambda r,k:(.5+turns[k],0.),lambda r,k:(0.,0.))
+        outside=inner
+    b.cap(outside, 'head', (.5,0.), (0.,0.))
     build_ears(b)
     return rings
 
@@ -1768,13 +1851,16 @@ def main():
     def mark(part, side=0):
         sections.extend([(part, side)]*(len(b.verts)-len(sections)))
 
-    top = build_torso(b)
+    top, opening = build_torso(b)
     build_collar(b, top)
     mark('shirt')
     for s in (1, -1):
-        build_sleeve(b, s)
+        cut = build_sleeve(b,s,opening[s])
         mark('sleeve', s)
-        build_sleeve(b,s,True)
+        for ring in cut[1:ARM_SEAM+1]:
+            for i in ring:
+                sections[i] = ('shoulder', s)
+        build_sleeve(b,s,opening[s],True)
         mark('long',s)
         build_arm(b, s)
         mark('arm', s)
@@ -1790,8 +1876,24 @@ def main():
         for i in indices:
             sections[i] = ('shorts', side)
 
-    # Обе штанины должны составлять с поясом одну замкнутую поверхность.
     from collections import Counter
+    # После выбора любого из двух рукавов все стороны замкнуты.
+    # На развилке одна физическая точка представлена двумя индексами.
+    for cut in ('sleeve','long'):
+        included = {'shirt','shoulder',cut}
+        edges = Counter()
+        used = set()
+        nf = 0
+        for ids,mat,*_ in b.faces:
+            if mat!='kit' or not all(sections[i][0] in included for i in ids):
+                continue
+            ring = [_vkey(b.verts[i]) for i in ids]
+            nf += 1
+            used.update(ring)
+            for a,z in zip(ring,ring[1:]+ring[:1]):
+                edges[tuple(sorted((a,z)))] += 1
+        assert all(n==2 for n in edges.values()) and len(used)-len(edges)+nf==2, cut+' не замкнут'
+    # Обе штанины должны составлять с поясом одну замкнутую поверхность.
     edges = Counter()
     for idx, _, _, _ in b.faces:
         if sections[idx[0]][0] not in ('seat','shorts'):
@@ -1824,14 +1926,17 @@ def main():
             continue
         f.material_index = mats.index(mat)
         f.smooth = True
+        section = {sections[i][0] for i in idx}
         for li, loop in enumerate(f.loops):
             loop[uv_lay].uv = uvs[li]
             # В GLB вертикальная координата переворачивается. На форме
             # значения -1 и -2 принадлежат короткому и длинному крою.
             part = sections[idx[li]][0]
             mask = flut[li]
-            if part in ('long','sleeve'):
-                mask = (mask[0],3. if part=='long' else 2.)
+            if 'long' in section or 'sleeve' in section:
+                mask = (mask[0],3. if 'long' in section else 2.)
+            elif part == 'shoulder':
+                mask = (mask[0],4.)
             loop[fl_lay].uv = mask
         made += 1
     print(f'ГРАНЕЙ: создано {made}, пропущено дублей {skipped}')
@@ -1856,6 +1961,18 @@ def main():
     bm.to_mesh(me)
     bm.free()
     bake_ambient(me, sections)
+    # Одинаковые нормали на развилке двух рукавов. Blender сглаживает
+    # общий верх с короткой выкройкой. У длинной начало разъединено,
+    # иначе на каждом ребре сразу три грани, возможен переворот нормали.
+    seam = {_vkey(v.co): v.normal.copy() for v,(part,_) in zip(me.vertices,sections)
+            if part=='shoulder'}
+    normals = [(0.,0.,0.)]*len(me.loops)
+    for l in me.loops:
+        if sections[l.vertex_index][0]=='long':
+            normal = seam.get(_vkey(me.vertices[l.vertex_index].co))
+            if normal is not None:
+                normals[l.index] = normal
+    me.normals_split_custom_set(normals)
     # Материалы берём ИЗ ДОНОРА, а не по имени из bpy.data: после импорта glb
     # имена могут получить суффикс (kit.001), и поиск по строке молча свалится.
     by_name = {m.name.split('.')[0]: m for m in old.data.materials}
@@ -1909,7 +2026,7 @@ def bake_ambient(me, sections):
     coords = [v.co for v in me.vertices]
     def surface(exclude):
         return BVHTree.FromPolygons(coords, [list(f.vertices) for f in me.polygons
-                                             if sections[f.vertices[0]][0]!=exclude])
+                                             if all(sections[v][0]!=exclude for v in f.vertices)])
     summer = surface('long')
     winter = surface('sleeve')
     count = 48
@@ -1930,7 +2047,7 @@ def bake_ambient(me, sections):
             if hit is not None:
                 loss += 1. - hit / radius
         amount = max(.52, 1. - .82 * loss/count)
-        if part=='long':
+        if part=='long' and abs(p.x)>.327:
             amount = max(.86,amount)
         if part == 'neck':
             amount *= 1. - (.35+.27*_ease(0.,-.05,p.y))*math.exp(-((p.z-1.58)/.030)**2)
@@ -1961,11 +2078,11 @@ def fit_skeleton(obj, sections):
                 pair = ('Spine', 'Spine1', ramp(z,1.155,1.265))
             else:
                 pair = ('Spine1', 'Spine2', ramp(z,1.265,1.386))
-        elif part=='sleeve' or (part=='long' and x<.36):
+        elif part in ('sleeve','shoulder') or (part=='long' and x<.36):
             # Верх проймы опирается на ключицу. Под рукой рукав
             # раньше уходит за плечевой костью, чтобы не врезаться в грудь.
             top = ramp(z,1.395,1.479)
-            pair = ('Spine2', side+'Arm', ramp(x,.115+.027*top,.294+.019*top))
+            pair = ('Spine2', side+'Arm', ramp(x,.148+.003*top,.300+.010*top))
         elif part in ('arm','long'):
             if x < .68:
                 pair = (side+'Arm', side+'ForeArm', ramp(x,.452,.561))

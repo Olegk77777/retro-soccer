@@ -194,8 +194,8 @@ export function faceTexture(look = {}, shout = false) {
   const cool=mix(skin,[67,58,70],.43);
   const ash=mix(skin,[40,38,44],.56);
   const crease=mix(skin,[45,21,20],.65);
-  const browDepth=.30+roll(seed,9)*.25;
-  const width=1.14+roll(seed,4)*.16;
+  const browDepth=.38+roll(seed,9)*.26;
+  const width=1.12+roll(seed,4)*.16;
   blob(X(uc),Y(.624),WU(.117),HV(.158),lite,.195);
   blob(X(uc),Y(.391),WU(.011),HV(.100),glow,.22);
   blob(X(uc),Y(.535),WU(.026),HV(.058),warm,.20);
@@ -206,18 +206,22 @@ export function faceTexture(look = {}, shout = false) {
     const spot=(x,y,w,h,col,alpha,tilt=0,core=.21)=>
       blob(X(uc+side*x),Y(y),WU(w),HV(h),col,alpha,tilt*side,core);
     // Различаются нижняя плоскость скулы и верхняя плоскость челюсти.
-    spot(.112,.297,.027,.118,cool,.40,.24);
+    spot(.116,.286,.044,.095,cool,.29,.43);
+    spot(.140,.368,.037,.094,blush,.26,-.81);
+    spot(.132,.232,.036,.059,lite,.14,-.42);
+    spot(.168,.280,.044,.073,ash,.21,.26);
+    spot(.072,.146,.023,.044,warm,.17,-.80);
     spot(.092,.351,.053,.079,blush,.19,.25);
-    spot(.108,.398,.037,.047,lite,.32,-.35);
+    spot(.105,.398,.046,.058,lite,.29,-.27);
     spot(.149,.480,.035,.095,ash,.24);
     spot(.124,.212,.049,.099,warm,.21);
-    spot(.055,.25,.012,.054,deep,.23,-.61);
-    spot(.060,.270,.011,.038,lite,.26,-.53);
+    spot(.055,.25,.012,.065,deep,.27,.35);
+    spot(.060,.271,.011,.051,lite,.34,.39);
     spot(.079,.159,.023,.034,cool,.19,.21);
     spot(.059,.508,.052,.035,ash,.42);
-    spot(.073,.498,.038,.034,deep,.32);
+    spot(.073,.492,.039,.039,deep,.43);
     spot(.038,.469,.014,.043,crease,.31,.3);
-    spot(.078,.443,.034,.033,warm,.54);
+    spot(.078,.442,.035,.035,warm,.64);
     spot(.067,.436,.037,.025,cool,.54,.10);
     // Тон верхней глазницы и медиального уголка. Внешний край
     // мягко сходит к виску, у переносицы остаётся полутон.
@@ -225,7 +229,7 @@ export function faceTexture(look = {}, shout = false) {
     spot(.072,.526,.041,.022,warm,.35,.1);
     spot(.043,.443,.021,.026,cool,.36,.64);
     spot(.039,.403,.011,.030,blush,.29,.61);
-    spot(.101,.411,.034,.043,glow,.17,-.36);
+    spot(.101,.411,.034,.043,glow,.16,-.52);
     spot(.103,.465,.013,.012,ash,.22,-.24);
     spot(.05,.410,.019,.024,deep,.20,.42);
     spot(.080,.440,.031,.013,lite,.36,-.11);
@@ -271,8 +275,8 @@ export function faceTexture(look = {}, shout = false) {
     for(let j=0;j<255;j++) {
       const t=roll(seed,200+j*3), v=roll(seed,201+j*3), k=roll(seed,202+j*3);
       const dense=(.60+.31*Math.sin(t*Math.PI))*(1.-t*t*.81);
-      const y=edge(t)+.026*(v-.55)*dense;
-      g.lineWidth=(.42+.9*k)*dense;
+      const y=edge(t)+.032*(v-.57)*dense;
+      g.lineWidth=(.48+.98*k)*dense;
       g.strokeStyle=css(browCol,browDepth*(1-.4*t*t)*(.24+.76*smooth(0,.07,t)));
       g.beginPath();g.moveTo(X(bx(t)),Y(y));
       g.quadraticCurveTo(X(bx(t+.035)),Y(y+.006*(1.-t)),
@@ -296,14 +300,14 @@ export function faceTexture(look = {}, shout = false) {
   // Тон губ зависит от кожи. У верхней губы тёмный край, у нижней
   // отражение неба, ниже — мягкая тень, переходящая в подбородок.
   const mw=WU(.395/(2*Math.PI)), mx=X(.5), my=Y(FACE.vMouth);
-  const lip=mix(skin,[156,75,79],.41);
-  const bottom=mix(lip,[234,154,141],.28);
+  const lip=mix(skin,[156,74,84],.55);
+  const bottom=mix(lip,[237,158,154],.38);
   const top=mix(lip,[65,32,39],.41);
   blob(mx,my+HV(.061),mw*.81,HV(.025),deep,.35);
   blob(mx,my+HV(.095),mw*.71,HV(.024),lite,.30);
   blob(mx,my,mw*1.13,HV(.052),lip,.64);
   g.save();
-  g.translate(mx,my);g.scale(mw,HV(.042));
+  g.translate(mx,my);g.scale(mw,HV(.045));
   const ramp=g.createLinearGradient(0,-1,0,1.08);
   for (const [t,tone,op] of [[0,top,.61],[.37,top,.71],[.48,crease,.84],
     [.56,lip,.96],[.76,bottom,.83],[1,lip,.56]]) ramp.addColorStop(t,css(tone,op));
@@ -323,7 +327,8 @@ export function faceTexture(look = {}, shout = false) {
   }
   g.restore();
   blob(mx,my,mw,HV(.0052),[49,22,21],.59,.018,.71);
-  blob(mx-mw*.096,my+HV(.021),mw*.55,HV(.006),glow,.26);
+  blob(mx-mw*.096,my+HV(.021),mw*.55,HV(.006),glow,.35);
+  blob(mx,my+HV(.076),mw*.79,HV(.034),ash,.29);
   if(shout) blob(mx,my,mw,HV(.009),[42,16,16],.67,.0,.76);
   // 9. Ухо. Развёртка у него та же цилиндрическая, что у черепа (см.
   //    build_ears), значит правое ухо садится на u = 0.25, левое на 0.75.
@@ -364,7 +369,7 @@ export function faceTexture(look = {}, shout = false) {
   // На подбородке и вдоль челюсти даже у выбритого лица виден холодный
   // полутон. Ширина и плотность подчиняются тому же описанию внешности.
   const shadow=mix(skin,[36,41,52],.69);
-  const density=beard==='none' ? .23 : beard==='goatee' ? .27 : .45;
+  const density=beard==='none' ? .305 : beard==='goatee' ? .34 : .45;
   for(const s of [-1,1]) {
     blob(X(uc+s*.113),Y(.137),WU(.084),HV(.103),shadow,density,-s*.63);
     blob(X(uc+s*.157),Y(.212),WU(.048),HV(.139),shadow,density*.76,-s*.21);
@@ -421,13 +426,17 @@ export function faceTexture(look = {}, shout = false) {
   const line=new Float32Array(CW);
   if (shaved) for(let i=0;i<CW;i++) {
     const x=Math.abs(i/CW-.5);
-    const hairEdge=hairline('thin',haircut(look),x*2*Math.PI);
-    line[i]=(hairEdge-1.574)/.241+roll(seed,2800+i)*.018;
+    const temple=smooth(.095,.191,x);
+    const sideburn=Math.exp(-((x-.202)**2)/.00048);
+    const crown=.768+.053*Math.exp(-((x-.103)**2)/.0025);
+    const behind=smooth(.25,.392,x);
+    line[i]=crown*(1-temple)+temple*(.59-sideburn*.088-behind*.235)
+      +.0021*Math.sin(i*.19)+.011*roll(seed,2800+i);
   }
   let r = seed || 35;
   for(let k=0;k<pix.data.length;k+=4) {
     r = (Math.imul(r,1664525)+1013904223)>>>0;
-    const grain = (r/4294967296-.5)*13;
+    const grain = (r/4294967296-.5)*10.5;
     pix.data[k] += grain; pix.data[k+1] += grain; pix.data[k+2] += grain*.88;
     // Материал непрозрачный. Свободный канал A несёт карту блеска
     // на лбу, переносице и скулах без второй текстуры на каждого игрока.
@@ -437,17 +446,30 @@ export function faceTexture(look = {}, shout = false) {
     const cheek=Math.max(0,1-Math.abs(u-.104)*20-Math.abs(v-.374)*13);
     const ear=Math.max(0,1-Math.abs(u-.26)*14-Math.abs(v-vEar)*3.8);
     const lips=Math.max(0,1-u*20-Math.abs(v-.194)*57);
-    const shave=shaved ? smooth(line[t%CW]-.033,line[t%CW]+.071,v) : 0;
+    const shave=shaved ? smooth(line[t%CW]-.024,line[t%CW]+.064,v) : 0;
     // Под очень короткой стрижкой остаётся видна кожа. Граница мягкая
     // и поднимается над висками, кончики волос ловят точечный свет.
     const pores=Math.max(0,-grain-2.9);
     const temples=Math.max(0,1-Math.abs(u-.164)*25-Math.abs(v-.62)*6);
-    const stain=1-shave*(.34+.061*pores)-temples*.057;
+    const shade=smooth(.738,.943,v);
+    const stain=1-shave*(.304+.152*shade+.085*pores)-temples*.043;
     const cheekTone=Math.max(0,1-Math.abs(u-.091)*17-Math.abs(v-.355)*8);
     pix.data[k]=pix.data[k]*stain+cheekTone*(4-pores*2.4);
     pix.data[k+1]*=.14+.86*stain;
     pix.data[k+2]*=.42+.58*stain;
-    pix.data[k+3]=Math.max(35,82+grain*3.2-42*ear+Math.max(brow*.71,bridge,cheek*.58,lips)*(96+grain*6));
+    // Тёплые и холодные пятна размером в несколько миллиметров.
+    // Выбритая челюсть сохраняет мелкие точечные устья щетины.
+    const beardMask=smooth(.3,.132,v)*smooth(.205,.093,u)*smooth(.018,.081,v);
+    const follicle=(pores>1.31 ? pores : 0)*beardMask;
+    const patch=(Math.sin((t%CW)*.579+v*54)+Math.sin(v*118-u*130)+Math.sin(u*149+v*91))*
+      (1-shave)*smooth(.27,.17,u);
+    pix.data[k]+=1.2*patch-follicle*8.3;
+    pix.data[k+1]-=.35*patch+follicle*5.2;
+    pix.data[k+2]+=.42*patch-follicle*3.8;
+    const forehead=Math.max(0,1-Math.abs(v-.653)*8.6-Math.max(0,u-.05)*11);
+    const scalp=shave*.285;
+    const gloss=Math.max(brow*.67,forehead,bridge,cheek*.88,lips,scalp);
+    pix.data[k+3]=Math.max(29,62+grain*2.8-21*ear+gloss*(136+grain*7.7)+patch*2-11*follicle);
   }
   g.putImageData(pix,0,0);
   const tex = new THREE.CanvasTexture(c);

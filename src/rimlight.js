@@ -116,13 +116,17 @@ const RIM_BODY = /* glsl */`
     float gloss=1.;
     #ifdef FACE_DETAIL
       gloss=clamp(.11+1.38*faceTexel.a,.13,1.26);
-      response.y*=.76;
+      response.y*=.82;
     #endif
     // Френель: чем сильнее грань отвернулась от камеры, тем ближе она к силуэту.
     // Здесь он только ВЕС, самостоятельного свечения не даёт.
     float rimEdge = pow( 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ), uRim.y );
     float rimSum = 0.0;
     float spec = 0.0;
+    #ifdef FACE_DETAIL
+      float skinSheen=0.;
+      float scatter=0.;
+    #endif
     float bounce = 0.0;
     for ( int i = 0; i < 4; i ++ ) {
       // Позиция фрагмента в пространстве вида = -vViewPosition, поэтому
@@ -133,12 +137,29 @@ const RIM_BODY = /* glsl */`
       float rimB = clamp( -dot( rimL, geometryViewDir ), 0.0, 1.0 ); // лампа ЗА объектом
       // Широкий блик от той же лампы на мокрой форме и коже.
       vec3 h = normalize(rimL + geometryViewDir);
-      spec += uRimW[i] * rimN * pow(max(0.,dot(geometryNormal,h)),22.+12.*response.x);
+      float reflection=pow(max(0.,dot(geometryNormal,h)),22.+12.*response.x);
+      spec += uRimW[i]*rimN*reflection;
+      #ifdef FACE_DETAIL
+        // Матовый блик и более узкий отблеск влажной кожи идут
+        // от одного источника. В тени трибуны гаснут одновременно.
+        skinSheen+=uRimW[i]*rimN*reflection*reflection*reflection;
+        scatter+=uRimW[i]*max(0.,.56-abs(dot(geometryNormal,rimL)+.06));
+      #endif
       bounce += uRimW[i]*max(0.,.49+dot(geometryNormal,rimL))*.33;
       rimSum += uRimW[ i ] * rimN * pow( rimB, uRim.z );
     }
     reflectedLight.directDiffuse += (vec3(uReflection)+response.x*vec3(1.,.73,.57)) *
       bounce*diffuseColor.rgb + uReflection*response.y*spec*gloss*mix(vec3(.32),diffuseColor.rgb,.42);
+    #ifdef FACE_DETAIL
+      float sheen=gloss*close*(1.-max(eye,inner));
+      float damp=smoothstep(.0009,.005,uExpression.x);
+      reflectedLight.directDiffuse+=vec3(.94,.97,1.)*sheen*(.036*spec+
+        (.25+.11*damp)*skinSheen);
+      // Красноватый полутон в тонкой коже уха и на крыльях носа.
+      float temple=bell((abs(uv.x-.5)-.257)/.032)*bell((height-1.679)/.034);
+      float wing=bell(arc+.84)*bell((height-1.655)/.009);
+      reflectedLight.directDiffuse+=vec3(.115,.024,.014)*scatter*close*(temple+.47*wing);
+    #endif
     // На коже остаётся широкое отражение неба, даже если солнце за спиной.
     // Оно сильнее видно на смуглой коже и исчезает на полностью чёрном цвете.
     if (response.x > .0 && uDay > .5) {
