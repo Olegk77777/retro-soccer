@@ -42,7 +42,10 @@ function loadImage(path) {
     const im = new Image();
     im.onload = () => resolve(im);
     im.onerror = () => reject(new Error(`Форма не загрузилась: ${path}`));
-    im.src = path;
+    // Та же версия атласа, что у обработчика ткани. Старая выкройка
+    // в кэше показывала на новом рукаве прямоугольную тень.
+    const version=new URL(import.meta.url).search;
+    im.src = version && path.startsWith('./textures/') && !path.includes('?') ? path+version : path;
   });
   imgCache.set(path, p);
   return p;

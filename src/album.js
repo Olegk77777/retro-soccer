@@ -2,6 +2,7 @@
 // Альбом открывается только из меню или с паузы. Время матча там уже стоит.
 import { caption, featuredPlayer, paintFlag } from './telecast.js';
 import { printPortrait } from './stickers.js';
+import { PACK } from './pack.js';
 
 const el = id => document.getElementById(id);
 function button(name, action, label = name) {
@@ -27,7 +28,7 @@ function flag(team) {
 // Порядок Tab ограничиваем текущей страницей. Вне неё у корпуса есть
 // свои кнопки, а на паузе за таблицей ещё и команда «Продолжить».
 export function stepFocus(root, back) {
-  const list = [...root.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),summary,[tabindex="0"]')]
+  const list = [...root.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),summary,a[href],[tabindex="0"]')]
     .filter(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
   const index = list.indexOf(document.activeElement);
   const next = index < 0 ? (back ? list.length - 1 : 0)
@@ -67,6 +68,25 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     for (const [i, tile] of [...grid.children].entries())
       tile.setAttribute('aria-pressed', i === index);
     const card = sticker(side, index);
+    // Сохраняем состояние игры и выбранного разворота. В отдельной
+    // вкладке сначала показываем того же игрока и тот же комплект.
+    const link=document.createElement('a');
+    const url=new URL('./tools/model-preview.html',location.href);
+    const shirt=match.teams[side].players[index].sleeve.value;
+    url.search=new URL(import.meta.url).search;
+    url.searchParams.set('pack',PACK.id);
+    url.searchParams.set('team',side ? 'away':'home');
+    url.searchParams.set('i',index);
+    url.searchParams.set('kit',['short','long','winter'][shirt]);
+    url.searchParams.set('from','album');
+    link.className='studio-link';
+    link.target='_blank';
+    link.rel='noopener';
+    link.href=url.href;
+    link.title=player.name+' в полный рост · открыть в новой вкладке';
+    link.setAttribute('aria-label',link.title);
+    link.append(span('3D ↗','studio-label'));
+    card.append(link);
     const role = index === 0 ? 'Вратарь' : index < 5 ? 'Защитник'
       : player.role === 'playmaker10' ? 'Плеймейкер' : index < 9 ? 'Полузащитник' : 'Нападающий';
     const row = span('', 'album-data');

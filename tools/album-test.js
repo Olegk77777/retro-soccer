@@ -45,6 +45,11 @@ export async function checkAlbum({ match, renderer } = window.DBG) {
       rows[n].click();
       ok(pick('#album-detail b').textContent === roster[n].name &&
         pick('#album-team').textContent === team.data.name, 'Фамилия открывает верную карточку ' + side);
+      const link=pick('#album-detail .studio-link');
+      const url=new URL(link.href);
+      ok(link.target==='_blank' && url.searchParams.get('team')===(side ? 'away':'home') &&
+        url.searchParams.get('i')===String(n) && url.searchParams.get('kit')===
+        ['short','long','winter'][team.players[n].sleeve.value], 'В просмотре тот же игрок и форма '+side);
       for (const canvas of await photos('#album-grid', 11)) {
         // Отличаем разные портреты от 11 одинаковых или полностью прозрачных холстов.
         const ctx = canvas.getContext('2d');

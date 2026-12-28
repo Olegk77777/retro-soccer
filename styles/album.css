@@ -347,6 +347,20 @@
 }
 #album-detail { align-self:center; min-width:0; }
 #album-detail .sticker { transform:rotate(3deg); }
+#album-detail .studio-link {
+  position:absolute; inset:0; z-index:1; color:var(--tv-ink);
+  text-decoration:none; touch-action:manipulation;
+}
+#album-detail .studio-label {
+  position:absolute; top:4.5%; left:6%; transform:skewX(-9deg);
+  background:var(--tv-gold); border:.6cqw solid var(--tv-ink);
+  box-shadow:.7cqw .8cqw 0 var(--tv-paper); padding:0 1.6cqw;
+  font:700 8.3cqw/1.52 var(--tv-font);
+}
+#album-detail .studio-link:focus-visible { outline:1.6cqw solid var(--tv-red); outline-offset:-2.2cqw; }
+#album-detail .studio-link:is(:hover,:focus-visible) .studio-label {
+  color:var(--tv-white); background:var(--tv-head);
+}
 .album-data {
   display:flex; transform:skewX(var(--tv-skew)); justify-content:space-between;
   padding:.46em .85em; margin-top:2.8cqh; color:var(--tv-white);

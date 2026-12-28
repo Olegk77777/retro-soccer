@@ -281,13 +281,15 @@ function panel() {
       box.getCenter(aim);
       d=.54*box.getSize(aux).length()/Math.sin(Math.atan(Math.tan(rad(cam.fov*.5))*cam.aspect));
     }
-    renderer.setSize(cv.width,cv.height,false);
+    if (renderer.domElement.width!==cv.width || renderer.domElement.height!==cv.height)
+      renderer.setSize(cv.width,cv.height,false);
     point(cam,a+yaw-.54,i===5?.16:.06,d);
     ctx.clearRect(0,0,cv.width,cv.height);
     ctx.drawImage(renderer.domElement,0,0);
   });
 }
-function draw() {
+let nextPanel=0;
+function draw(forcePanel=false) {
   if(!player)return;
   const p=player,h=p.model.scale.y;
   origin.copy(p.group.position);
@@ -298,7 +300,12 @@ function draw() {
   const f=p.cloth, compare=!$('cloth').checked;
   if(compare) { reference.set(f.pose); f.pose.fill(0); }
   try {
-    if($('lab').open) panel();
+    // Дополнительные семь ракурсов нужны лишь для сверки. Частые
+    // изменения размеров WebGL-буфера особенно дороги на планшете.
+    if($('lab').open && (forcePanel || performance.now()>=nextPanel)) {
+      panel();
+      nextPanel=performance.now()+160;
+    }
     const host=$('studio');
     const w=host.clientWidth, y=host.clientHeight;
     if (!w || !y) return;
@@ -401,7 +408,7 @@ function interact() {
 }
 
 function save(sheet=false) {
-  draw();
+  draw(sheet);
   const c=document.createElement('canvas'),g=c.getContext('2d');
   const images=sheet ? cards.map(card=>card.cv):[renderer.domElement];
   c.width=images.reduce((n,x)=>n+x.width,0);
@@ -433,6 +440,17 @@ function tick(now){
 let reference;
 async function main(){
   if (!PACK.teams) throw Error('Не удалось прочесть составы');
+  if (qs.get('from')==='album' && history.length===1) {
+    const back=$('match');
+    back.textContent='К альбому ↩';
+    back.onclick=e=>{
+      e.preventDefault();
+      // Альбом остаётся на том же игроке в исходной вкладке.
+      window.close();
+      back.onclick=null;
+      back.textContent='К матчу ↗';
+    };
+  }
   renderer=new T.WebGLRenderer({alpha:true,antialias:true});
   $('studio').append(renderer.domElement);
   initRim();
