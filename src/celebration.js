@@ -106,9 +106,8 @@ export class Celebration {
       const lift = THREE.MathUtils.smoothstep(this.t, 0, C.cheerIn);
       const relax = THREE.MathUtils.smoothstep(this.t, C.highTime, C.highTime + C.cheerOut);
       scorer.setCheer(lift * (1 - relax) * (0.76 + 0.24 * jump) * shoutPause(this.t));
-      scorer.aiUpdate(dt, move, { sprint: d > 6 });
+      scorer.aiUpdate(dt, move, { sprint: d > 6, celebrateAt: this.t });
       p.y = jump * C.jumpHeight;
-      raiseArms(scorer, this.t);
     }
 
     // Ближайшие догоняют по дуге со спины. Перед автором остаётся место для камеры.
@@ -127,9 +126,10 @@ export class Celebration {
       mate.aiUpdate(dt, move, {
         sprint: d > 8,
         face: d > 0.6 ? null : Math.atan2(scorer.group.position.x - p.x, scorer.group.position.z - p.z),
+        celebrateAt: this.t - 0.45 - 0.32 * i,
+        waveSide: lane > 0 ? -1 : 1,
       });
       p.y = 0;
-      raiseArms(mate, this.t - 0.45 - 0.32 * i, lane > 0 ? -1 : 1);
     });
 
     // Все остальные — трусцой к центру: пропустившие понуро, забившие спокойно
@@ -197,17 +197,19 @@ export class Celebration {
   }
 }
 
-// Направление плеча и предплечья задаём в системе модели, как в footwork.js.
-// Поворот позвоночника уже есть в позе бега, поэтому сначала исключаем его.
-// Автор раскрывает обе руки, партнёры машут ему одной с разным опозданием.
+// В исходной Т-позе руки вытянуты вдоль X, ладони вниз, большие пальцы вперёд.
+// Сначала разворачиваем плечо, затем сгибаем локоть в его собственной плоскости.
+// Оставшийся разворот ладони идёт вдоль предплечья, без излома в запястье.
 const parent = new THREE.Quaternion();
 const upper = new THREE.Quaternion();
 const lower = new THREE.Quaternion();
+const turn = new THREE.Quaternion();
+const across = new THREE.Vector3(1, 0, 0);
+const vertical = new THREE.Vector3(0, 1, 0);
 const axis = new THREE.Vector3();
 const upDir = new THREE.Vector3();
-const foreDir = new THREE.Vector3();
 
-function raiseArms(p, t, single = 0) {
+export function raiseArms(p, t, single = 0) {
   if (!p.steps || t <= 0) return;
   const C = CONFIG.celebration;
   const hold = C.highTime + (single ? 0.25 * ((p.look?.number || 0) % 3) : 0);
@@ -222,30 +224,29 @@ function raiseArms(p, t, single = 0) {
     const { arm, fore, side } = leg;
     if (single && side !== single) continue;
     const wave = Math.sin(t * C.armWave + side * 1.31) * C.armWaveAmp;
-    const up = end && side === lead ? end : 0;
+    const up = side === lead ? end : 0;
     const weight = k * (side === lead ? 1 : 1 - end);
     const salute = (t - C.saluteAt) * C.armWave;
     parent.identity();
     for (let o = arm.parent; o && o !== p.model; o = o.parent) parent.premultiply(o.quaternion);
     axis.set(side, 0, 0);
-    upDir.set(side * (0.86 - 0.4 * high), 0.17 + 0.69 * high, 0.15 + wave).normalize();
+    upDir.set(side * (.95 - .41 * high), .09 + .76 * high, .13 + .68 * wave);
     if (up) {
-      upDir.x += (side * (0.49 + Math.sin(salute) * 0.09) - upDir.x) * up;
-      upDir.y += (0.77 - upDir.y) * up;
-      upDir.z += (0.34 - upDir.z) * up;
-      upDir.normalize();
+      upDir.x += (side * (.48 + Math.sin(salute) * .09) - upDir.x) * up;
+      upDir.y += (.85 - upDir.y) * up;
+      upDir.z += (.19 - upDir.z) * up;
     }
-    upper.setFromUnitVectors(axis, upDir).multiply(leg.restArm);
+    const open = .36 + .59 * high + .64 * up;
+    const bend = .20 + .12 * high + .32 * wave + up * (.37 - .25 * Math.sin(salute - .58));
+    const roll = .58 + .26 * high + .25 * up;
+    upper.setFromUnitVectors(axis, upDir.normalize())
+      .multiply(turn.setFromAxisAngle(across, -open)).multiply(leg.restArm);
     arm.quaternion.slerp(parent.invert().multiply(upper), weight);
-    foreDir.set(side * (0.82 - 0.66 * high), 0.15 + 0.84 * high, 0.27 + wave).normalize();
-    if (up) {
-      foreDir.x += (side * (0.4 * Math.sin(salute - 0.58) - 0.22) - foreDir.x) * up;
-      foreDir.y += (0.95 - foreDir.y) * up;
-      foreDir.z += (0.26 - foreDir.z) * up;
-      foreDir.normalize();
-    }
-    lower.setFromUnitVectors(upDir, foreDir).multiply(upper).multiply(leg.restFore);
-    fore.quaternion.slerp(upper.invert().multiply(lower), weight);
+    lower.copy(leg.restArm).invert()
+      .multiply(turn.setFromAxisAngle(vertical, -side * bend))
+      .multiply(turn.setFromAxisAngle(across, -roll))
+      .multiply(leg.restArm).multiply(leg.restFore);
+    fore.quaternion.slerp(lower, weight);
     leg.hand.quaternion.slerp(leg.restHand, weight);
   }
 }

@@ -477,7 +477,9 @@ export class Footwork {
     // Вторая нога уже несёт вес. Сохраняем точку опоры, пока до мяча
     // хватает длины шага. На выпаде переносим её ближе к линии удара.
     for (const leg of this.limbs) {
-      leg.beforeArm.copy(leg.arm.quaternion);
+      // Сохраняем направление относительно груди. В первом кадре
+      // удара ключица заново выходит из исходной позы.
+      leg.beforeArm.copy(leg.shoulder.quaternion).multiply(leg.arm.quaternion);
       leg.beforeFore.copy(leg.fore.quaternion);
     }
     this.kick = {
@@ -526,6 +528,7 @@ export class Footwork {
     // к мячу в этом же кадре, затем уводим его в сопровождение удара.
     this.apply(p);
     if ((shot || pass) && done) p.updatePose(0, this.speed);
+    if (done) this.liftShoulders();
   }
 
   advance(p, dt, speed) {
@@ -663,6 +666,23 @@ export class Footwork {
 
   startVolley(strike,side) {
     this.volley=new VolleyMotion(strike,side);
+  }
+
+  // Поднятая рука увлекает ключицу. Измеряем угол относительно груди,
+  // чтобы наклон корпуса не поднимал плечо сам по себе. При переносе
+  // сустава сохраняем направление руки, включая локоть и ладонь.
+  liftShoulders() {
+    for (const {shoulder, arm, side, restShoulder} of this.limbs) {
+      parent.copy(shoulder.quaternion).multiply(arm.quaternion);
+      const height = dir.set(0,1,0).applyQuaternion(parent).y;
+      if (height <= -.56) continue;
+      const weight = smooth((height + .56) / 1.44);
+      // Предел отсчитываем от исходной ключицы. После смены клипа в
+      // текущей позе уже может быть подъём с прошлого кадра.
+      q.setFromEuler(euler.set(0, -side*.06, side*.61)).multiply(restShoulder);
+      shoulder.quaternion.slerp(q,weight);
+      arm.quaternion.copy(shoulder.quaternion).invert().multiply(parent);
+    }
   }
 
   applyVolley(p) {
@@ -1212,7 +1232,7 @@ export class Footwork {
         }
         if (kick && elapsed < C.balance) {
           const carry = 1 - smooth(elapsed / C.balance);
-          leg.arm.quaternion.slerp(leg.beforeArm, carry);
+          leg.arm.quaternion.slerp(q.copy(leg.shoulder.quaternion).invert().multiply(leg.beforeArm), carry);
           leg.fore.quaternion.slerp(leg.beforeFore, carry);
         }
         if (keeper?.gather) keeper.arm(p, leg);

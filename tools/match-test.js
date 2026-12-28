@@ -677,6 +677,26 @@ export function runMatchTests(game = window.DBG) {
       'Лица используют общую сетку с отдельной формой носа, скул и мимикой'
     );
     let salute = 0;
+    // В одной только высоте кистей не заметны опущенная ключица
+    // и обе вывернутые наружу ладони. Смотрим в осях игрока.
+    const raisedArms = {live:0, replay:0, mates:0};
+    function checkLift(player, phase) {
+      const inverse = player.model.getWorldQuaternion(player.model.quaternion.clone()).invert();
+      for (const [i, l] of player.steps.limbs.entries()) {
+        const upper = l.fore.position.clone().normalize().applyQuaternion(l.arm.quaternion)
+          .applyQuaternion(l.shoulder.quaternion);
+        if (upper.y < .64) continue;
+        const height = l.arm.position.clone().applyQuaternion(l.shoulder.quaternion).y;
+        const palm = l.palm.clone().applyQuaternion(l.fore.getWorldQuaternion(inverse.clone()))
+          .applyQuaternion(inverse);
+        const bend = l.fore.position.angleTo(l.hand.position.clone().applyQuaternion(l.fore.quaternion));
+        if (height < 1 || palm.x*l.side > .15 || palm.z < .48 || bend < .16 || bend > 1.15)
+          throw Error('Поза поднятой руки '+JSON.stringify({phase,side:l.side,height,palm,bend}));
+        if (phase !== 'replay' && player.cloth.limbs[i].raise < .8)
+          throw Error('Рукав отстал от поднятой руки');
+        raisedArms[phase]++;
+      }
+    }
     let highHands = 0,
       jumps = 0,
       hidden = true,
@@ -705,6 +725,10 @@ export function runMatchTests(game = window.DBG) {
         if (!c || !(c.pos.distanceTo(c.look) > 2)) missingCam.push(['live', n]);
         const y = scorer.group.position.y;
         const up = y > 0.09;
+        const t = m.celebration.t;
+        if (t > .62 && t < 1.96) checkLift(scorer,'live');
+        if (t > 1.94 && t < 2.12)
+          for (const mate of m.celebration.joiners) checkLift(mate,'mates');
         if (m.celebration.t > 3.8) {
           const [a, b] = scorer.steps.limbs.map(
             (l) => l.hand.getWorldPosition(ball.mesh.position.clone()).y
@@ -724,6 +748,7 @@ export function runMatchTests(game = window.DBG) {
       }
       if (m.state === 'replay' && r.seg) {
         angles.add(r.seg.angle);
+        if (scorer.cheer > .5 && r.pos > r.goalFrame) checkLift(scorer,'replay');
         if (!r.cam || !(r.cam.pos.distanceTo(r.cam.look) > 2)) missingCam.push([r.seg.angle,n]);
         if (r.pos <= r.seg.from) {
           const off = r._at(r.seg.from);
@@ -773,6 +798,8 @@ export function runMatchTests(game = window.DBG) {
       highHands,
       jumps,
     ]);
+    ok(raisedArms.live > 80 && raisedArms.mates > 10 && raisedArms.replay > 8,
+      'Плечи и ладони автора гола, партнёров и крупный план в повторе', raisedArms);
     ok(
       angles.size >= 2 && norm < 0.001 && samples > 30 && posError < 0.001,
       'Две камеры повтора, сохранённая поза и нормальные повороты костей',

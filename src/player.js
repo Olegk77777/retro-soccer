@@ -10,6 +10,7 @@ import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs } from './headshape.js';
 import { Footwork } from './footwork.js';
+import { raiseArms } from './celebration.js';
 import { applyHeadShape } from './headshape.js';
 import { PoseBlend, blendTime } from './pose.js';
 import { faceTexture } from './face.js';
@@ -31,7 +32,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=hair103')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=arms104')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -2492,7 +2493,7 @@ export class Player {
   // Клип выбирается по соотношению скорости и взгляда: бег вперёд, приставные
   // шаги вбок (strafe), бег спиной (run_back). Вратарь стоит своей стойкой
   // (gk_idle, руки наготове) — фидбек Олега 18.07.2026 «отбивает ногами».
-  _updateAnim(dt, speed) {
+  _updateAnim(dt, speed, opts) {
     const P = CONFIG.player;
     // Высота фигуры над газоном СКЛАДЫВАЕТСЯ из двух источников — выпрыга под
     // замыкание и подъёма таза в ласточке, — поэтому собирается в локальную
@@ -2639,6 +2640,11 @@ export class Player {
       // Корпус в ударе — ПОСЛЕ «живого корпуса»: тот на время одноразовых клипов
       // молчит, и эти два слоя никогда не спорят за одни и те же кости
       this._updateStrikeLean(dt);
+      // Жест должен попасть в тот же шаг, что и натяжение рукавов.
+      const cheering = opts?.celebrateAt > 0;
+      if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide);
+      if (cheering || (this.steps?.balance && (!this.oneShot || this.steps.kick || this.steps.volley)))
+        this.steps?.liftShoulders();
       // Волосы и ткань — ПОСЛЕДНИМИ. Раньше нельзя: и микшер, и слой «живой
       // корпус» переписывают поворот головы, и причёска поехала бы за ним
       // с опозданием на кадр.
@@ -2770,7 +2776,7 @@ export class Player {
     }
     this.group.rotation.y = this.rot;
     this.guarding = !!(this.ai?.jockey && !this.team?.attacking);
-    this._updateAnim(dt, speed);
+    this._updateAnim(dt, speed, opts);
     this.shadow.position.x = pos.x;
     this.shadow.position.z = pos.z;
   }

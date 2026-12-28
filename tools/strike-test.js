@@ -59,6 +59,7 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
       }
       const frame = () => ({
         feet: s.limbs.map(l => at(l.toe)), heels: s.limbs.map(l => at(l.foot)),
+        hands: s.limbs.map(l => at(l.hand).sub(p.group.position)),
         center: at(s.hips).sub(p.group.position), head: at(s.head).sub(p.group.position),
         wind: s.windSide, body: s.chest.quaternion.clone(),
         fabric: p.cloth.pose.slice(), effort: s.effort,
@@ -99,6 +100,7 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
       const a = frames.at(-20), b = frames.at(-19), swing = k.side === 1 ? 0 : 1, plant = 1 - swing;
       const d = b.feet[plant].distanceTo(a.feet[plant]);
       const hip = b.center.distanceTo(a.center), head = b.head.distanceTo(a.head);
+      const wrist = Math.max(...b.hands.map((v,i) => v.distanceTo(a.hands[i])));
       const gap = b.feet[swing].distanceTo(new Vector3(k.x, k.y, k.z));
       const peak = Math.max(...frames.slice(-18).map(f => f.feet[swing].y));
       const heel = Math.max(...frames.slice(-30, -19).map(f => f.heels[swing].y));
@@ -112,6 +114,7 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
       check(gap < .205, 'промах мимо мяча ' + gap);
       check(d < (run ? .15 : .065), 'скачок опоры ' + d);
       check(hip < (run ? .11 : .065) && head < (run ? .14 : .09), 'рывок корпуса ' + hip + ' / ' + head);
+      if (!run && !penalty && hold>=18) check(wrist < .10, 'рывок руки при отпускании удара ' + wrist);
       check(b.feet[plant].y < .07 && b.feet[plant].y > -.022, 'высота опоры ' + b.feet[plant].y);
       if (hold >= 18 && !run) {
         check(heel > (penalty ? .36 : .18), 'нет замаха ' + heel);
@@ -133,12 +136,13 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
         }
         check(Math.abs(p.replayEffort-b.effort)<1e-6,'дыхание');
         replayError = Math.max(replayError, ball.mesh.position.distanceTo(contact),
-          ...f.feet.map((v,i) => v.distanceTo(b.feet[i])), f.head.distanceTo(b.head));
+          ...f.feet.map((v,i) => v.distanceTo(b.feet[i])), f.head.distanceTo(b.head),
+          ...f.hands.map((v,i) => v.distanceTo(b.hands[i])));
       }
       check(fabricError < .000126, 'расхождение ткани при ударе '+fabricError);
       check(replayError < .001, 'расхождение повтора в точке удара ' + replayError);
       r.stop();
-      results.push({ name, hit, side: k.side, gap, d, hip, head, heel, peak, turn, sample, replayError, fabricError });
+      results.push({ name, hit, side: k.side, gap, d, hip, head, wrist, heel, peak, turn, sample, replayError, fabricError });
     }
   } finally {
     input.clear();

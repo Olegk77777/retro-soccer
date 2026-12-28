@@ -87,6 +87,22 @@ export function checkPortrait({match, camera} = window.DBG) {
       return last;
     };
     ok(end(short)<.44 && end(winter)>.74, 'Кант короткого рукава выше локтя, длинного у запястья');
+    // Пройма общая для обоих комплектов. Верх должен идти за ключицей,
+    // середина груди с номером при этом остаётся на позвоночнике.
+    const {position,skinWeight,skinIndex}=short.attributes;
+    for (const {side,shoulder} of p.steps.limbs) {
+      const joint=p.kitMesh.skeleton.bones.indexOf(shoulder);
+      let top=0, middle=0;
+      for(let i=0;i<position.count;i++) {
+        const x=side*position.getX(i), y=position.getY(i);
+        for(let j=0;j<4;j++) if(skinIndex.getComponent(i,j)===joint) {
+          const w=skinWeight.getComponent(i,j);
+          if(x>.115 && x<.21 && y>1.47 && w>.5) top++;
+          if((x<.07 || y<1.22) && w>0) middle++;
+        }
+      }
+      ok(top>10 && !middle,'Ткань над плечом движется за своей ключицей '+side);
+    }
     // Карта кривизны в UV каждой кисти. При сгибе сохраняется
     // длина дуги пальца. Проверяем маркировку и движущую позу раздельно.
     const digits=[new Set(),new Set()], uv=bare.attributes.uv;

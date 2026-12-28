@@ -233,11 +233,11 @@ ARM = [
     (.410, .051, .050, 1.450),
     (.432, .052, .049, 1.449),
     (.448, .050, .048, 1.448),
-    (.466, .047, .045, 1.447),
-    (.490, .041, .043, 1.445),
-    (.502, .040, .042, 1.445),
-    (.515, .041, .042, 1.444),
-    (.527, .044, .044, 1.444),
+    (.466, .048, .046, 1.447),
+    (.490, .045, .045, 1.445),
+    (.502, .044, .045, 1.445),
+    (.515, .044, .045, 1.444),
+    (.527, .045, .046, 1.444),
     (.543, .047, .046, 1.444),
     (.560, .048, .045, 1.443),
     (.577, .048, .043, 1.442),
@@ -795,7 +795,8 @@ def build_torso(b):
         for j,vi in enumerate(ids):
             a = TAU*j/SLEEVE_N
             s,c = math.sin(a),math.cos(a)
-            rim = Vector((side*(.154-.036*s), .003-.089*c, 1.421+.084*s))
+            # От воротника плавно спускаемся к вершине плеча.
+            rim = Vector((side*(.154-.036*s), .003-.089*c, 1.421+.084*s+.023*max(0.,s)**3))
             b.verts[vi] = b.verts[vi].lerp(rim,.58)
         opening[side] = ids
         holes.update((side*k-(side<0))%n for k in range(7,17))
@@ -941,7 +942,9 @@ def build_sleeve(b, sign, opening, long=False):
                 tip = Vector((sign*.311,-.077*c,1.439+.066*s))
                 pos = start.lerp(tip,t).lerp(Vector(p),t*t)
                 pos.y -= .0068*bulge*c
-                pos.z += bulge*(.002-.011*max(0.,s) - .005*max(0.,-s))
+                # Плавная выпуклость дельты над осью плечевой кости.
+                # Оба конца дуги совпадают с кромкой проймы и кроя.
+                pos.z += bulge*(.006+(.040*t-.012)*max(0.,s))
                 pts[k] = pos
         rings.append(b.ring(pts))
 
@@ -2232,7 +2235,7 @@ def fit_skeleton(obj, sections):
     """Привязка частей к костям по их крою, в координатах T-позы.
     В зоне контакта двух ног ближайшая поверхность часто принадлежит другой
     ноге. Поэтому принадлежность присваивается при сборке, до наложения слоёв.
-    Все коэффициенты суммируются в единицу, максимум две кости на вершину."""
+    Все коэффициенты суммируются в единицу, максимум четыре кости на вершину."""
     def ramp(x, lo, hi):
         t = max(0., min(1., (x-lo)/(hi-lo)))
         return t*t*(3.-2.*t)
@@ -2243,18 +2246,28 @@ def fit_skeleton(obj, sections):
         p = vert.co
         z, x = p.z, abs(p.x)
         side = 'Left' if sign > 0 else 'Right'
-        if part == 'shirt':
+        if (part == 'shirt' and z>1.24 and x>.078) or part in ('sleeve','shoulder') or (part=='long' and x<.36):
+            # Грудь и обе выкройки сходятся на общей пройме. У горловины
+            # ткань держит грудная клетка, вершину плеча несёт ключица.
+            # К подмышке ослабляем тягу, чтобы за рукой не ехал весь бок.
+            side = 'Left' if p.x>0 else 'Right'
+            top = ramp(z,1.315,1.478)
+            arm = ramp(x,.170-.04*top,.302-.01*top)*ramp(z,1.263,1.367)
+            collar = (1-arm)*ramp(x,.078,.221)*ramp(z,1.24,1.443)
+            chest = 1-arm-collar
+            upper = ramp(z,1.265,1.386)
+            for name, weight in [('Spine1',chest*(1-upper)), ('Spine2',chest*upper),
+                                 (side+'Shoulder',collar), (side+'Arm',arm)]:
+                if weight>1e-7:
+                    groups[name].add([vert.index], weight, 'REPLACE')
+            continue
+        elif part == 'shirt':
             if z < 1.155:
                 pair = ('Hips', 'Spine', ramp(z,1.025,1.155))
             elif z < 1.265:
                 pair = ('Spine', 'Spine1', ramp(z,1.155,1.265))
             else:
                 pair = ('Spine1', 'Spine2', ramp(z,1.265,1.386))
-        elif part in ('sleeve','shoulder') or (part=='long' and x<.36):
-            # Верх проймы опирается на ключицу. Под рукой рукав
-            # раньше уходит за плечевой костью, чтобы не врезаться в грудь.
-            top = ramp(z,1.395,1.479)
-            pair = ('Spine2', side+'Arm', ramp(x,.148+.003*top,.300+.010*top))
         elif part in ('arm','long'):
             if x < .68:
                 pair = (side+'Arm', side+'ForeArm', ramp(x,.452,.561))
