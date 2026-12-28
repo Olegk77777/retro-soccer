@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { legalDepth, takeSnapshot, flagged } from '../src/line.js';
-import { drive, playTouch, reachFor, rebound, shotBlock } from '../src/ground.js';
+import { drive, playTouch, reachFor, rebound, shotBlock, cutAround, sprintCut, sprintTouchIn, touchIn } from '../src/ground.js';
 import { chaseCost, feetPass, supportAngles } from '../src/ai/shape.js';
 
 const player = (x, z, vx = 0, vz = 0) => ({
@@ -389,4 +389,76 @@ test('Порядок решений на поле сохраняется при 
     differs ||= c() !== value;
   }
   assert.ok(differs);
+});
+test('На просторе можно догнать мяч за два шага, у соперника ведём короче', () => {
+  const carry = (close, distance) => {
+    const p = player(0, 0, 5.6);
+    p.keptTouch = true;
+    p.team = { opponents: [player(distance, 0)] };
+    const b = ball(.6, -.11, 5);
+    assert.ok(playTouch(p, b, 1, 0, close));
+    assert.equal(b.mesh.position.x, .6);
+    return { p, b };
+  };
+  const open = carry(false, 8), pressed = carry(false, 1.7), tight = carry(true, 8);
+  assert.ok(open.p.touchCd > pressed.p.touchCd && pressed.p.touchCd > tight.p.touchCd);
+  assert.ok(open.b.vel.x > pressed.b.vel.x && open.b.vel.x > open.p.vel.x);
+  // Перескочить минимальную паузу нельзя и после длинного толчка.
+  const {p,b} = open;
+  p.touchCd -= .08;
+  assert.ok(!playTouch(p,b,0,1,false));
+  p.touchCd -= .05;
+  assert.ok(playTouch(p,b,0,1,false));
+  assert.ok(b.vel.z > 0);
+});
+
+test('Небольшой ход стика не сокращает паузу на прямой', () => {
+  const p = player(0, 0, 2.5), b = ball(.6, 0, 2.5);
+  p.keptTouch = true;
+  p.touchPeriod = CONFIG.player.ground.step;
+  p.touchCd = p.touchPeriod - .14;
+  assert.equal(touchIn(p, b, .44, 0), touchIn(p, b, 1, 0));
+  assert.ok(touchIn(p, b, 0, 1) < touchIn(p, b, .44, 0));
+});
+
+test('На рывке режем курс у ноги, сохраняя время возврата бутсы', () => {
+  const p = player(0, 0, 8.3), P = CONFIG.player;
+  p.keptTouch = true;
+  p.dribbleDir = {x:1, z:0};
+  p.touchPeriod = P.sprintTouchInterval;
+  p.touchCd = p.dribbleTouchCd = p.touchPeriod - .065;
+  assert.equal(sprintCut(p, {x:.5, z:0}), false);
+  assert.equal(sprintCut(p, {x:0, z:0}), false);
+  const cut = sprintCut(p, {x:0, z:-1});
+  assert.equal(cut, true);
+  assert.ok(sprintTouchIn(p, cut) > 0);
+  p.touchCd = p.dribbleTouchCd = p.touchPeriod - .13;
+  assert.equal(sprintTouchIn(p, cut), 0);
+  assert.ok(sprintTouchIn(p, false) > 0);
+});
+
+test('Мяч огибает опору с обеих сторон без второго импульса', () => {
+  for (const sign of [-1, 1]) {
+    const p = player(0, 0, 8.3), v = {x:0, z:sign*3.5};
+    const speed = Math.hypot(v.x - p.vel.x, v.z);
+    cutAround(p, v, .94, 0, 0, sign);
+    assert.ok(Math.abs(Math.hypot(v.x - p.vel.x, v.z) - speed) < 1e-8);
+    assert.ok(v.z * sign > 0);
+    for (let i = 0; i < 11; i++) {
+      const t = i / 60;
+      const x = .94 + (v.x - p.vel.x)*t;
+      const z = v.z*t - sign*CONFIG.player.ground.brake*t*t/2;
+      assert.ok(Math.hypot(x,z) > .24);
+    }
+  }
+});
+
+test('При переводе мяча поперёк корпуса первое касание идёт на выбранную сторону', () => {
+  for (const sign of [-1, 1]) {
+    const p = player(0, 0, 4.24, 1.41 * sign);
+    p.keptTouch = true;
+    const b = ball(.83, -.22 * sign, 6.36);
+    assert.ok(playTouch(p, b, 0, sign, false));
+    assert.ok(b.vel.z * sign > .5);
+  }
 });

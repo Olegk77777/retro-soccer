@@ -5,7 +5,7 @@ import { matchRandom, sequence } from './match-random.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
-import { drive, playTouch, pressMove, setForTurn } from './ground.js';
+import { drive, cutAround, playTouch, pressMove, setForTurn, sprintCut, sprintTouchIn } from './ground.js';
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs } from './headshape.js';
@@ -31,7 +31,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=mic98')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=carry99')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -1363,7 +1363,7 @@ export class Player {
     this.chargeRun = false;
     this.dribbleTouchCd = 0;
     this.touchFoot = 0;
-    this.touchCd = this.touchPeriod = 0;
+    this.touchCd = this.touchPeriod = this.touchSpeed = 0;
     this.keptTouch = false;
     this.dribbleDir = null;
     this.ballApproach = null;
@@ -2419,6 +2419,11 @@ export class Player {
     const P = CONFIG.player;
     const A = P.approach;
     const bp = ball.mesh.position;
+    // После длинного толчка ноги могут дотянуться до мяча на шаг
+    // раньше, чем матч вернёт владение. Сохраняем курс и уже пройденную
+    // дистанцию до подбора, иначе блок добегания заведёт новый таймер.
+    if (a.kind === 'dribble' && this.isToucher === false &&
+        this.team?.match?.lastTouch === this && !this.team.match.toucher) return false;
     if (a.contactArmed && dist <= A.contactRadius) return true;
 
     const pos = this.group.position;
@@ -3325,8 +3330,9 @@ export class Player {
         const latX = relX - ahead * dd.x;
         const latZ = relZ - ahead * dd.z;
         // Мяч подкатился к ноге и пауза выдержана — новый толчок
-        if (ahead < P.sprintTouchTrigger && dist <= APP.contactRadius &&
-            this.dribbleTouchCd <= 0 && (!this.keptTouch || this.touchPeriod-this.touchCd>=P.ground.recoverTouch)) {
+        const cut = sprintCut(this, input.move);
+        const near = cut ? dist <= P.stickyRadius : ahead < P.sprintTouchTrigger && dist <= APP.contactRadius;
+        if (near && sprintTouchIn(this, cut) <= 0) {
           // Толчок — в сторону ввода (руль применяется у мяча), без ввода — по корпусу
           let pdx = this.facing.x;
           let pdz = this.facing.z;
@@ -3347,18 +3353,27 @@ export class Player {
           if (runL > 0.5) turnDot = (this.vel.x / runL) * pdx + (this.vel.z / runL) * pdz;
           const pushK = P.sprintTurnPushMin +
             (1 - P.sprintTurnPushMin) * Math.max(0, turnDot);
-          const push = speed * P.sprintTouchPush * pushK;
+          // На первых метрах игрок ещё набирает скорость. К следующему
+          // шагу он должен догнать мяч, не успев забежать за него.
+          const R = P.ground.carry;
+          const gain = Math.min(R.catchUp, Math.max(0, P.speed - speed));
+          const aheadSpeed = speed + gain + Math.max(0, R.near - ahead) / P.sprintTouchInterval;
+          const push = Math.max(speed * P.sprintTouchPush, aheadSpeed) * pushK;
           if (this.team?.match.contact(this)===false) return;
-          this.steps?.touch(this,ball,this.touchFoot||1,false);
-          this.keptTouch=true;
+          const oldX = ball.vel.x, oldZ = ball.vel.z;
           ball.vel.x = pdx * push - latX * P.sprintTouchLateral;
           ball.vel.z = pdz * push - latZ * P.sprintTouchLateral;
+          if (turnDot < .76) cutAround(this, ball.vel, relX, relZ, pdx, pdz);
+          ball.onTouch?.(Math.hypot(ball.vel.x - oldX, ball.vel.z - oldZ), false);
+          this.steps?.touch(this, ball, this.touchFoot || 1, false);
+          this.touchSpeed = speed;
+          this.keptTouch=true;
           this.dribbleDir = { x: pdx, z: pdz };
           this.touchCd = this.touchPeriod = this.dribbleTouchCd = P.sprintTouchInterval;
           this.beginBallApproach('dribble', ball);
         }
       } else if (!brake) {
-        // Медленное ведение: мяч липнет у ноги — близкий контроль.
+        // Ближние касания при замедлении и манёврах.
         // Обычный шаг и короткие касания при зажатом финте.
         const dir = Math.hypot(input.move.x,input.move.z)>.25 ? input.move : this.facing;
         playTouch(this,ball,dir.x,dir.z,input.feintHeld);

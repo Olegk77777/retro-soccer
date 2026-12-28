@@ -293,6 +293,9 @@ export class StrikeMotion {
       this.passing = false;
       return;
     }
+    // При переходе со спринта на удар пятка уже опускается к газону.
+    // Исходную горизонтальную точку сохраняем до отрыва опорной ноги.
+    if (this.run && this.inAir) this.fromY = Math.min(this.fromY, .128 + .04 * this.fromPitch);
     const reach = smooth((dist - .38) / .32);
     const toward = Math.atan2(atX, atZ);
     this.pitchAt = quick ? .085 : inside ? .10 : .165;

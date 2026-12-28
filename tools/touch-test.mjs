@@ -1,8 +1,18 @@
 // Механика планшета без браузера. Запуск из корня — node --test tools/touch-test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stickMotion, buttonHit, flickFor, clampPad } from '../src/touch.js';
+import { stickMotion, buttonHit, flickFor, clampPad, isIPad } from '../src/touch.js';
 import { pressMove } from '../src/ground.js';
+
+test('Планшет Apple узнаётся в мобильном и настольном режимах Safari', () => {
+  assert.ok(isIPad({ platform: 'iPad', userAgent: 'Mozilla/5.0 (iPad; CPU OS 16)' }));
+  assert.ok(isIPad({ platform: '', userAgent: 'Mozilla/5.0 (iPad; CPU OS 18)' }));
+  assert.ok(isIPad({ platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh)', maxTouchPoints: 5 }));
+  assert.ok(!isIPad({ platform: 'MacIntel', maxTouchPoints: 0 }));
+  assert.ok(!isIPad({ platform: 'iPhone', userAgent: 'iPhone', maxTouchPoints: 5 }));
+  assert.ok(!isIPad({ platform: 'Linux armv8l', userAgent: 'Android', maxTouchPoints: 10 }));
+  assert.ok(!isIPad({ platform: 'Win32', maxTouchPoints: 10 }));
+});
 
 test('Стик отсекает дрожание и сохраняет промежуточную скорость', () => {
   const s = { ox: 100, oy: 120, radius: 50 };

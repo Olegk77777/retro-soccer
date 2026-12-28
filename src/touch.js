@@ -2,6 +2,14 @@
 import { CONFIG } from './config.js';
 const C = CONFIG.touch;
 
+// В настольном режиме Safari на iPad сообщает MacIntel. У обычного
+// Mac трекпад не считается сенсорным экраном.
+export function isIPad({ platform, userAgent = '', maxTouchPoints }) {
+  if (/iPhone|iPod|Android/i.test(userAgent)) return false;
+  return platform === 'iPad' || /\biPad\b/i.test(userAgent) ||
+    (platform === 'MacIntel' && maxTouchPoints > 1);
+}
+
 // Мёртвая зона круглая. При длинном ходе нулевая точка едет за пальцем,
 // поэтому после спринта для разворота хватает одного диаметра.
 export function stickMotion(s, x, y, floating) {
@@ -57,6 +65,10 @@ export class TouchLayout {
     this.screen = screen;
     this.pad = el('touch-pad');
     this.sides = [el('left-pad'), el('right-pad')];
+    if (isIPad(navigator)) {
+      document.body.classList.add('ipad');
+      for (const hint of document.querySelectorAll('[data-ipad]')) hint.textContent = hint.dataset.ipad;
+    }
     this.pref = {};
     try {
       this.pref = JSON.parse(localStorage.getItem(key)) || {};

@@ -302,9 +302,9 @@
       margin: 0 .35em .03em 0;
     }
     #btn-pass { left: 50%; top: calc(100% - var(--key) / 2); border-color: #f5d758; }
-    #btn-shoot { left: 50%; top: calc(var(--key) / 2); }
-    #btn-through { left: calc(var(--key) / 2); top: 50%; }
-    #btn-sprint { left: calc(100% - var(--key) / 2); top: 50%; }
+    #btn-shoot, .ipad[data-phase="attack"] #btn-through { left: 50%; top: calc(var(--key) / 2); }
+    #btn-through, .ipad[data-phase="attack"] #btn-sprint { left: calc(var(--key) / 2); top: 50%; }
+    #btn-sprint, .ipad[data-phase="attack"] #btn-shoot { left: calc(100% - var(--key) / 2); top: 50%; }
     .tbtn.on {
       background: rgba(247,203,64,.92); color: var(--tv-navy-deep); text-shadow: none;
       border-color: white !important; box-shadow: 0 0 0 3px #fff5;
@@ -357,9 +357,9 @@
     }
 
   </style>
-  <link rel="stylesheet" href="./styles/telecast.css?v=mic98">
-  <link rel="stylesheet" href="./styles/album.css?v=mic98">
-  <link rel="stylesheet" href="./styles/menu.css?v=mic98">
+  <link rel="stylesheet" href="./styles/telecast.css?v=carry99">
+  <link rel="stylesheet" href="./styles/album.css?v=carry99">
+  <link rel="stylesheet" href="./styles/menu.css?v=carry99">
 </head>
 <body>
 <script>
@@ -393,9 +393,9 @@
     <span id="touch-guide">
       <span class="side">С МЯЧОМ</span><b></b><span class="side">В ОБОРОНЕ</span>
       <span>Пас</span><b>СНИЗУ</b><span>Смена игрока</span>
-      <span>Удар</span><b>СВЕРХУ</b><span>Отбор</span>
-      <span>Пас на ход</span><b>СЛЕВА</b><span>Подкат</span>
-      <span>Рывок</span><b>СПРАВА</b><span>Прессинг</span>
+      <span data-ipad="Пас на ход">Удар</span><b>СВЕРХУ</b><span>Отбор</span>
+      <span data-ipad="Рывок">Пас на ход</span><b>СЛЕВА</b><span>Подкат</span>
+      <span data-ipad="Удар">Рывок</span><b>СПРАВА</b><span>Прессинг</span>
     </span>
     <span id="pause-options"></span>
     <div class="pause-nav">
@@ -610,7 +610,7 @@
     <div class="row"><span class="key">Альбом</span> — коснись портрета в меню или фамилии в СОСТАВАХ, чтобы открыть наклейку. Команду можно сменить вверху страницы. Составы доступны и на паузе.</div>
     <div class="row"><span class="key">3D ↗</span> — на большой наклейке открывает игрока в новой вкладке. Поворачивай его одним пальцем, меняй масштаб двумя. На паузе можно включать и выключать физику ткани.</div>
     <div class="row"><span class="key">ПАС</span> — начать матч. Слева веди стик большим пальцем. Отклоняй чуть-чуть для шага или до края для бега. Чем дольше держишь кнопку передачи или удара, тем сильнее бьёшь.</div>
-    <div class="row"><span class="key">С мячом</span> — снизу ПАС в ноги, слева НА ХОД, сверху УДАР, справа РЫВОК. Можно вести палец с РЫВКА на другую кнопку и отпускать там. Стиком выбирай направление, во время полёта мяча можно докрутить удар.</div>
+    <div class="row"><span class="key">С мячом</span> — снизу ПАС в ноги, <span data-ipad="слева РЫВОК, сверху НА ХОД, справа УДАР">слева НА ХОД, сверху УДАР, справа РЫВОК</span>. Можно вести палец с РЫВКА на другую кнопку и отпускать там. Стиком выбирай направление, во время полёта мяча можно докрутить удар.</div>
     <div class="row"><span class="key">Смахни вверх</span> от ПАСА для навеса, от НА ХОД для заброса за спины защитников. С фланга навес наводится в штрафную. УДАР во время полёта — замкнуть с лёта или головой. ПАС до приёма — сыграть в касание.</div>
     <div class="row"><span class="key">РЫВОК вверх</span> — финт. Стик по ходу даёт проброс, в сторону — перекат, назад — разворот. Без направления игрок обводит мяч ногой. После движения вверх удерживай палец для близкого контроля. Для ложного удара потяни УДАР вниз.</div>
     <div class="row"><span class="key">Без мяча</span> — снизу СМЕНА на ближайшего партнёра. Справа держи ПРЕСС, чтобы сблизиться с мячом и попытаться забрать его. Стиком можно сместиться в сторону или отступить.</div>
@@ -761,66 +761,67 @@
        вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
   <script type="importmap">
     { "imports": {
-      "./src/telecast.js": "./src/telecast.js?v=mic98",
-      "./src/album.js": "./src/album.js?v=mic98",
-      "./src/stickers.js": "./src/stickers.js?v=mic98",
-      "./src/pack.js": "./src/pack.js?v=mic98",
-      "./src/config.js": "./src/config.js?v=mic98",
-      "./src/face.js": "./src/face.js?v=mic98",
-      "./src/gaze.js": "./src/gaze.js?v=mic98",
-      "./src/hair.js": "./src/hair.js?v=mic98",
-      "./src/cloth.js": "./src/cloth.js?v=mic98",
-      "./src/sleeves.js": "./src/sleeves.js?v=mic98",
-      "./src/player.js": "./src/player.js?v=mic98",
-      "./src/balance.js": "./src/balance.js?v=mic98",
-      "./src/inside-foot.js": "./src/inside-foot.js?v=mic98",
-      "./src/strike-motion.js": "./src/strike-motion.js?v=mic98",
-      "./src/footwork.js": "./src/footwork.js?v=mic98",
-      "./src/ground.js": "./src/ground.js?v=mic98",
-      "./src/match.js": "./src/match.js?v=mic98",
-      "./src/free-kick.js": "./src/free-kick.js?v=mic98",
-      "./src/input.js": "./src/input.js?v=mic98",
-      "./src/divots.js": "./src/divots.js?v=mic98",
-      "./src/replay.js": "./src/replay.js?v=mic98",
-      "./src/field-track.js": "./src/field-track.js?v=mic98",
-      "./src/field-sound.js": "./src/field-sound.js?v=mic98",
-      "./src/match-sound.js": "./src/match-sound.js?v=mic98",
-      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=mic98",
-      "./src/sfx.js": "./src/sfx.js?v=mic98",
-      "./src/audioctx.js": "./src/audioctx.js?v=mic98",
-      "./src/voice.js": "./src/voice.js?v=mic98",
-      "./src/commentary.js": "./src/commentary.js?v=mic98",
-      "./src/commentary-play.js": "./src/commentary-play.js?v=mic98",
-      "./src/crowd.js": "./src/crowd.js?v=mic98",
-      "./src/turf-blades.js": "./src/turf-blades.js?v=mic98",
-      "./src/turf.js": "./src/turf.js?v=mic98",
-      "./src/daylight.js": "./src/daylight.js?v=mic98",
-      "./src/terraces.js": "./src/terraces.js?v=mic98",
-      "./src/scene.js": "./src/scene.js?v=mic98",
-      "./src/canopy.js": "./src/canopy.js?v=mic98",
-      "./src/sun-shadows.js": "./src/sun-shadows.js?v=mic98",
-      "./src/stadium-light.js": "./src/stadium-light.js?v=mic98",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=mic98",
-      "./src/quadpool.js": "./src/quadpool.js?v=mic98",
-      "./src/rimlight.js": "./src/rimlight.js?v=mic98",
-      "./src/crt.js": "./src/crt.js?v=mic98",
-      "./src/broadcast.js": "./src/broadcast.js?v=mic98",
-      "./src/radar.js": "./src/radar.js?v=mic98",
-      "./src/ball.js": "./src/ball.js?v=mic98",
-      "./src/goal-net.js": "./src/goal-net.js?v=mic98",
-      "./src/goal-frame.js": "./src/goal-frame.js?v=mic98",
-      "./src/frame-blend.js": "./src/frame-blend.js?v=mic98",
-      "./src/goal.js": "./src/goal.js?v=mic98",
-      "./src/corners.js": "./src/corners.js?v=mic98",
-      "./src/kitnum.js": "./src/kitnum.js?v=mic98",
-      "./src/body-light.js": "./src/body-light.js?v=mic98",
-      "./src/fabric.js": "./src/fabric.js?v=mic98",
-      "./src/headshape.js": "./src/headshape.js?v=mic98",
-      "./src/officials.js": "./src/officials.js?v=mic98",
+      "./src/telecast.js": "./src/telecast.js?v=carry99",
+      "./src/album.js": "./src/album.js?v=carry99",
+      "./src/stickers.js": "./src/stickers.js?v=carry99",
+      "./src/pack.js": "./src/pack.js?v=carry99",
+      "./src/config.js": "./src/config.js?v=carry99",
+      "./src/face.js": "./src/face.js?v=carry99",
+      "./src/gaze.js": "./src/gaze.js?v=carry99",
+      "./src/hair.js": "./src/hair.js?v=carry99",
+      "./src/cloth.js": "./src/cloth.js?v=carry99",
+      "./src/sleeves.js": "./src/sleeves.js?v=carry99",
+      "./src/player.js": "./src/player.js?v=carry99",
+      "./src/balance.js": "./src/balance.js?v=carry99",
+      "./src/dribble.js": "./src/dribble.js?v=carry99",
+      "./src/inside-foot.js": "./src/inside-foot.js?v=carry99",
+      "./src/strike-motion.js": "./src/strike-motion.js?v=carry99",
+      "./src/footwork.js": "./src/footwork.js?v=carry99",
+      "./src/ground.js": "./src/ground.js?v=carry99",
+      "./src/match.js": "./src/match.js?v=carry99",
+      "./src/free-kick.js": "./src/free-kick.js?v=carry99",
+      "./src/input.js": "./src/input.js?v=carry99",
+      "./src/divots.js": "./src/divots.js?v=carry99",
+      "./src/replay.js": "./src/replay.js?v=carry99",
+      "./src/field-track.js": "./src/field-track.js?v=carry99",
+      "./src/field-sound.js": "./src/field-sound.js?v=carry99",
+      "./src/match-sound.js": "./src/match-sound.js?v=carry99",
+      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=carry99",
+      "./src/sfx.js": "./src/sfx.js?v=carry99",
+      "./src/audioctx.js": "./src/audioctx.js?v=carry99",
+      "./src/voice.js": "./src/voice.js?v=carry99",
+      "./src/commentary.js": "./src/commentary.js?v=carry99",
+      "./src/commentary-play.js": "./src/commentary-play.js?v=carry99",
+      "./src/crowd.js": "./src/crowd.js?v=carry99",
+      "./src/turf-blades.js": "./src/turf-blades.js?v=carry99",
+      "./src/turf.js": "./src/turf.js?v=carry99",
+      "./src/daylight.js": "./src/daylight.js?v=carry99",
+      "./src/terraces.js": "./src/terraces.js?v=carry99",
+      "./src/scene.js": "./src/scene.js?v=carry99",
+      "./src/canopy.js": "./src/canopy.js?v=carry99",
+      "./src/sun-shadows.js": "./src/sun-shadows.js?v=carry99",
+      "./src/stadium-light.js": "./src/stadium-light.js?v=carry99",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=carry99",
+      "./src/quadpool.js": "./src/quadpool.js?v=carry99",
+      "./src/rimlight.js": "./src/rimlight.js?v=carry99",
+      "./src/crt.js": "./src/crt.js?v=carry99",
+      "./src/broadcast.js": "./src/broadcast.js?v=carry99",
+      "./src/radar.js": "./src/radar.js?v=carry99",
+      "./src/ball.js": "./src/ball.js?v=carry99",
+      "./src/goal-net.js": "./src/goal-net.js?v=carry99",
+      "./src/goal-frame.js": "./src/goal-frame.js?v=carry99",
+      "./src/frame-blend.js": "./src/frame-blend.js?v=carry99",
+      "./src/goal.js": "./src/goal.js?v=carry99",
+      "./src/corners.js": "./src/corners.js?v=carry99",
+      "./src/kitnum.js": "./src/kitnum.js?v=carry99",
+      "./src/body-light.js": "./src/body-light.js?v=carry99",
+      "./src/fabric.js": "./src/fabric.js?v=carry99",
+      "./src/headshape.js": "./src/headshape.js?v=carry99",
+      "./src/officials.js": "./src/officials.js?v=carry99",
       "three": "./vendor/three.module.js",
       "three/addons/": "./vendor/jsm/"
     } }
   </script>
-  <script type="module" src="./src/main.js?v=mic98"></script>
+  <script type="module" src="./src/main.js?v=carry99"></script>
 </body>
 </html>
