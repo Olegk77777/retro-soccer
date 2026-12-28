@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { injectRim } from './rimlight.js';
 import { Fabric } from './fabric.js';
+import { contactShader } from './body-light.js';
 import { tailoring } from './sleeves.js';
 
 const vertex = /* glsl */`
@@ -196,6 +197,7 @@ function patchCloth(shader) {
   shader.uniforms.uShear = {value:c.shear};
   // Единственный слот на материале, общий текст программы всех игроков.
   injectRim(shader, this.userData.rimScale ?? 1);
+  contactShader(shader,this,'vCut');
 }
 
 export function makeClothMaterial(mat) {

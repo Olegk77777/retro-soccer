@@ -1,6 +1,7 @@
 // Мелкая моторика лица. Все движения привязаны ко времени матча и его
 // записи. Повтор, пауза и съёмка с другой частотой дают тот же взгляд.
 import * as THREE from 'three';
+import { poseLight } from './body-light.js';
 import { chooseHead } from './headshape.js';
 
 const origin=new THREE.Vector3(), aim=new THREE.Vector3();
@@ -25,6 +26,7 @@ export function updateEyes(match,camera) {
     const {gaze,expression}=mat.userData;
     const range=camera.position.distanceTo(player.group.position)*lens;
     chooseHead(face,range);
+    poseLight(player,camera,range);
     const hair=player.hair;
     if (hair?.cap) {
       if (range<13) hair.cap.geometry=hair.cuts.near;

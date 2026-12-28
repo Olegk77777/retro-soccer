@@ -1,6 +1,7 @@
 // В GLB два кроя до локтя и до запястья. Второй канал UV1 у рукавов
 // помечен -1 и -2. Выбираем индексы при надевании формы, без удвоения
 // вершин в памяти и без второго вызова рисования.
+import { contactShader } from './body-light.js';
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
@@ -106,20 +107,19 @@ export function sleeveShader(shader,mat) {
     transformed=palm;
     transformed.x+=fitBody(position);
     float xArm=abs(position.x);
-    vArm=vec3(0.);
+    vArm=position;
     if (uSleeve>1.5 && xArm>.704 && position.y>1.2) {
-      vArm=vec3(xArm,position.y-1.433,position.z);
       transformed+=surface*.0026*smoothstep(.766,.79,xArm);
     }`);
   shader.fragmentShader=common+'#define LONG_SLEEVES\nuniform float uKnitLight;\n'+
     shader.fragmentShader.replace('#include <color_fragment>',/* glsl */`
       #include <color_fragment>
-      bool covered=vArm.x>.743;
+      bool covered=uSleeve>1.5 && abs(vArm.x)>.743;
       if(covered) {
-        float x=vArm.x;
+        float x=abs(vArm.x);
         vec3 fabric=vec3(.011,.035,.186)*(1.+.23*cos(330.*x)*(1.-smoothstep(.79,.81,x)));
         fabric+=vec3(.036,.040,.048)*exp(-450.*abs(x-.79));
-        float rib=atan(vArm.y,vArm.z);
+        float rib=atan(vArm.y-1.433,vArm.z);
         float weave=cos(x*380.+rib*.6)*cos(rib*32.);
         #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
           fabric*=vColor.rgb;
@@ -127,4 +127,5 @@ export function sleeveShader(shader,mat) {
         diffuseColor.rgb=fabric*(1.+.046*weave);
         totalEmissiveRadiance=diffuseColor.rgb*uKnitLight;
       }`);
+  contactShader(shader,mat,'vArm');
 }

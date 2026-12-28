@@ -32,6 +32,22 @@ export function checkPortrait({match, camera} = window.DBG) {
       if (meta.getY(i) > .0006) up++;
     }
     ok(sclera>75 && lips>30 && up>16 && down>16, 'У верхнего и нижнего века разный ход');
+    const contact=p.kitMesh.material.userData.contact;
+    ok(contact && contact===p.skinMesh.material.userData.contact &&
+      contact.uBody.value.x>.98, 'У кожи и формы одна поза для теней');
+    const points=contact.uJoints.value;
+    const wrist=points[6].clone();
+    const forearm=p.steps.limbs[0].fore;
+    const saved=forearm.quaternion.clone();
+    try {
+      forearm.rotateX(.39);
+      updateEyes(match,cam);
+      ok(points[6].distanceTo(wrist)>.05,'Тень переместилась за кистью');
+    } finally {
+      forearm.quaternion.copy(saved);
+      updateEyes(match,cam);
+    }
+    ok(points[6].distanceTo(wrist)<.00001,'Возврат позы восстановил тень');
     const seed = head.material.map.userData.phase;
     const zero = 3.15+seed*1.93-.34-seed*3.7;
     for (const dt of [0,.025,.07,.122,.2]) {
@@ -101,6 +117,7 @@ export function checkPortrait({match, camera} = window.DBG) {
     cam.position.y+=60;
     updateEyes(match,cam);
     const far = head.geometry;
+    ok(contact.uBody.value.x===0,'На общем плане контактные тени отключены');
     ok(far.index.count < close.index.count*.39 && far.index.count>600,
       'На общем плане работает упрощённая сетка');
     ok(players.every(o=>o.faceMesh.geometry===far), 'Общая дальняя геометрия у всего состава');

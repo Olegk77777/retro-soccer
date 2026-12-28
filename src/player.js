@@ -19,6 +19,7 @@ import { kitTextureWithNumber, copyShortsPanel, paintBoot } from './kitnum.js';
 import { bakeClothMask, makeClothMaterial, updateCloth } from './cloth.js';
 import { kitGeometry, skinGeometry } from './sleeves.js';
 import { addRim } from './rimlight.js';
+import { bodyLight } from './body-light.js';
 import { predictLanding, pursuitBall, loftPower, passPower, meetGround } from './ai/steering.js';
 import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 
@@ -323,6 +324,7 @@ export class Player {
     const R = CONFIG.atmosphere.rim;
     const kitTex = getKitTexture(gltf, this.kitTexture, this.kitColor, L);
     const faceTex = faceTexture(L || {});
+    const contact = bodyLight();
     this.model.traverse((o) => {
       if (!o.isMesh) return;
       // Скелет двигает вершины мимо исходной рамки объекта — отсечение по ней врёт
@@ -363,6 +365,7 @@ export class Player {
       mat.userData.fit=fit;
       mat.name = src.name; // имена kit/skin/head нужны для перекраски из JSON
       if(src.name==='skin') {
+        mat.userData.contact=contact;
         mat.userData.sleeve=this.sleeve;
         mat.userData.grip=new THREE.Vector2();
         this.skinMesh=o;
@@ -376,6 +379,7 @@ export class Player {
         bakeClothMask(o.geometry);
         // Контровик форме достаётся ВНУТРИ патча ткани: onBeforeCompile у
         // материала ровно один, и второе присваивание молча выключило бы ветер.
+        mat.userData.contact=contact;
         mat.userData.sleeve=this.sleeve;
         this.cloth = makeClothMaterial(mat);
         this.kitMesh = o;
