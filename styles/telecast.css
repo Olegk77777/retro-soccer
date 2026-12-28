@@ -1,4 +1,18 @@
-/* Стекло — система координат и для планшета, и для корпуса с ручками. */
+/* Два набора букв, как на экране и в отпечатанном альбоме.
+   У часов и номеров одинаковая ширина цифр. Наклон титра общий с плашкой. */
+@font-face {
+  font-family: "Match 98 Air"; font-weight: 600 900; font-display: swap;
+  src: url(../textures/type/match98-air-bold.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Match 98 Air"; font-weight: 400 500; font-display: swap;
+  src: url(../textures/type/match98-air-regular.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Match 98 Print"; font-weight: 700; font-display: swap;
+  src: url(../textures/type/match98-print-bold.woff2) format("woff2");
+}
+/* Номера и фамилии на форме запекает в текстуру src/kitnum.js. */
 @font-face {
   font-family: Oswald; font-weight: 400 700; font-display: swap;
   src: url(../textures/type/oswald-latin.woff2) format("woff2");
@@ -18,7 +32,7 @@
   --tv-white: #fffdf4;
   --tv-red: #d63722;
   --tv-print: url(../textures/tv/press.svg);
-  --tv-shade: .065em .08em .018em #061136;
+  --tv-shade: .069em .078em .025em #050f32;
 }
 #tv-screen { container-type: size; min-height: 0; }
 #tv-screen [hidden] { display: none !important; }
@@ -60,7 +74,7 @@ body.paused :is(#lineups-text,#matchcard,#goal-card,#goal-flash,#replay-wipe) {
 #scoreboard, #nameplate, #goal-card, #mc-teams, #replay-tag, #goal-flash {
   display:flex; align-items:center;
   white-space:nowrap; color:var(--tv-white); background:var(--tv-slab);
-  font:700 var(--air-size)/1.12 var(--tv-font); letter-spacing:.04em;
+  font:700 var(--air-size)/1.12 var(--tv-font); letter-spacing:.012em;
   text-shadow:var(--tv-shade); box-shadow:0 .09em .035em #06143973;
 }
 #scoreboard,#nameplate,#goal-card,#replay-tag,#goal-flash,#matchcard,#lineups,#stats-card {
@@ -84,12 +98,12 @@ body.paused :is(#lineups-text,#matchcard,#goal-card,#goal-flash,#replay-wipe) {
 }
 #sb-score,#gc-min {
   background:var(--tv-ink); color:var(--tv-gold);
-  padding:0 .48em; letter-spacing:.08em; font-size:1.06em;
+  padding:0 .45em; letter-spacing:.025em; font-size:1.08em;
 }
 #sb-time {
-  color:var(--tv-white); min-width:3.7em; align-self:stretch;
-  background:var(--tv-head); margin-left:.56em; font-weight:500;
-  border-left:.13em solid var(--tv-gold); letter-spacing:.035em;
+  color:var(--tv-white); min-width:3.54em; align-self:stretch;
+  background:var(--tv-head); margin-left:.56em; font-weight:700;
+  border-left:.13em solid var(--tv-gold); letter-spacing:.02em;
 }
 #nameplate {
   display:none; left:max(3.4%,env(safe-area-inset-left)); bottom:max(6.4%,calc(var(--crawl) + 9px));
@@ -158,7 +172,7 @@ body.replaying #tv-screen::after {
   .replaying #tv-screen:has(#settings.show) #replay-wipe { visibility:hidden; }
   #replay-wipe::after {
     content:''; width:114%; aspect-ratio:3/1; transform:skewX(17deg);
-    background:url(../textures/tv/football98.svg) center/contain no-repeat;
+    background:url(../textures/tv/football98.svg?v=air86) center/contain no-repeat;
     filter:drop-shadow(0 2px 0 var(--tv-ink));
   }
 }
@@ -182,7 +196,7 @@ body.replaying #tv-screen::after {
 .mc-dash { color:var(--tv-gold); }
 #mc-venue {
   background:var(--tv-head); color:var(--tv-white); padding:.3em .9em;
-  font:500 min(2.3cqh,2.7cqw)/1.25 var(--tv-font); letter-spacing:.11em;
+  font:700 min(2.3cqh,2.7cqw)/1.25 var(--tv-font); letter-spacing:.045em;
   text-shadow:var(--tv-shade); border-top:2px dotted #fff9;
 }
 #hint { pointer-events:none; }
@@ -192,7 +206,7 @@ body.replaying #tv-screen::after {
   transform:translateX(-50%); max-width:69%; width:max-content; box-sizing:border-box;
   color:var(--tv-white); background:var(--tv-head); text-align:center;
   padding:.32em .78em .42em; z-index:11; letter-spacing:.052em;
-  font:500 clamp(12px,min(2.18cqh,2.4cqw),21px)/1.28 var(--tv-font);
+  font:700 clamp(12px,min(2.18cqh,2.4cqw),21px)/1.28 var(--tv-font);
   text-shadow:var(--tv-shade); transition:opacity .35s;
 }
 body[data-match=intro] #hint:not(:empty) { top:var(--safe); }
@@ -207,8 +221,8 @@ body[data-match=intro] #hint:not(:empty) { top:var(--safe); }
 #lineups.show { display:block; }
 #lineups-text {
   position:absolute; top:0; left:0; height:100%; width:max-content; display:flex; align-items:center;
-  white-space:nowrap; font:italic 500 calc(var(--crawl) * .6)/1.1 var(--tv-font);
-  letter-spacing:.05em; color:var(--tv-white); text-shadow:var(--tv-shade);
+  white-space:nowrap; font:italic 700 calc(var(--crawl) * .61)/1.1 var(--tv-font);
+  letter-spacing:.018em; color:var(--tv-white); text-shadow:var(--tv-shade);
   animation:lineups-roll var(--roll,14s) linear 1 forwards;
 }
 .lu-num { margin-right:.19em; color:var(--tv-gold); font-weight:700; }
@@ -220,7 +234,7 @@ body[data-match=intro] #hint:not(:empty) { top:var(--safe); }
 #stats-card {
   display:none; left:50%; top:50%; transform:translate(-50%,-50%);
   width:min(70cqw,68cqh); text-align:center; color:var(--tv-white);
-  font:500 min(3.1cqh,3.4cqw)/1.26 var(--tv-font);
+  font:700 min(3.1cqh,3.4cqw)/1.26 var(--tv-font);
   text-shadow:var(--tv-shade); background:var(--tv-slab);
   box-shadow:.07em .15em .1em #05123970;
 }
@@ -231,7 +245,7 @@ body[data-match=intro] #hint:not(:empty) { top:var(--safe); }
 }
 #stats-title {
   display:flex; justify-content:space-evenly; gap:.45em; padding:.38em .65em;
-  align-items:center; font:italic 700 1.16em/1.2 var(--tv-font);
+  align-items:center; font:italic 700 1.12em/1.2 var(--tv-font);
   border-bottom:.1em dotted var(--tv-white);
 }
 #st-score { color:var(--tv-gold); font-size:1.33em; }
@@ -240,7 +254,7 @@ body[data-match=intro] #hint:not(:empty) { top:var(--safe); }
 .st-row { display:grid; grid-template-columns:1fr 2.7fr 1fr; align-items:center; padding:.29em 0; }
 .st-row:nth-child(odd) { background:#081d703f; }
 .st-a,.st-b { color:var(--tv-gold); font-weight:700; font-variant-numeric:tabular-nums; }
-.st-label { font-size:.88em; letter-spacing:.055em; transform:skewX(var(--tv-skew)); }
+.st-label { font-size:.9em; letter-spacing:.015em; transform:skewX(var(--tv-skew)); }
 
 /* Геометрия радара остаётся прямой. Шкала из делений загорается по мере замаха. */
 #tv-screen:has(#lineups.show) { --bottom:calc(var(--crawl) + 6px); }
@@ -324,7 +338,7 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
     letter-spacing:.02em;
   }
   .touch #np-num { min-width:1.22em; padding:0 .33em; }
-  .touch #np-name { padding-right:.48em; }
+  .touch #np-name { padding-right:.46em; }
   .touch #np-mark { margin-right:0; }
 }
 @container (max-height: 505px) {
