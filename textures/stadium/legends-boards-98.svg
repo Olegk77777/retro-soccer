@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="4800" height="80" viewBox="0 0 4800 80" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="74" fill="#fffef3" text-anchor="middle">
+  <title>Ретро-легенды. Двенадцать вымышленных марок на печатных щитах</title>
+  <defs>
+    <path id="fin" d="M-28 0H-13L-3-24H-18Z"/>
+    <!-- Рукописная вывеска газировки. Штрихи повторяющихся букв общие. -->
+    <path id="L" d="M8 24C-2 25 12 5 28 3C44 1 32 15 25 20C12 29 19 45 4 51C18 43 26 55 39 46"/>
+    <path id="o" d="M16 23C3 19-7 50 5 49C18 48 22 25 15 23C9 21 13 35 25 27"/>
+    <path id="a" d="M19 27C14 14-6 32 1 46C6 56 16 40 22 22C17 43 13 57 29 42"/>
+    <g id="soda" fill="none" stroke="#fff9ea" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+      <use xlink:href="#L"/>
+      <use xlink:href="#o" x="41"/>
+      <path d="M62 48C71 12 80-2 84 5Q87 12 67 29M66 39Q89 12 87 26Q86 32 72 35C83 34 71 58 90 44"/>
+      <use xlink:href="#a" x="92"/>
+      <path d="M123 34L135 32" stroke-width="5"/>
+      <use xlink:href="#L" x="138"/>
+      <use xlink:href="#o" x="179"/>
+      <path d="M201 32C224 10 219-7 209 10Q188 67 212 43"/>
+      <use xlink:href="#a" x="215"/>
+    </g>
+  </defs>
+
+  <g>
+    <path fill="#101921" d="M0 0H400V80H0Z"/>
+    <text x="200" y="68" textLength="354" lengthAdjust="spacingAndGlyphs" stroke="#fffef3" stroke-width="3">CASIRO</text>
+    <path fill="#d83b29" d="M24 7H82V11H24Z"/>
+  </g>
+  <g transform="translate(400)">
+    <path fill="#a92019" d="M0 0H400V80H0Z"/>
+    <path fill="#ffd039" d="M18 55 9 16 25 34 31 7 42 32 58 8 62 34 79 17 70 55Z M19 60H69V68H19Z"/>
+    <text x="235" y="61" textLength="297" lengthAdjust="spacingAndGlyphs" font-size="58" stroke="#fffef3" stroke-width="1.5">MacRonny’s</text>
+  </g>
+  <g transform="translate(800)">
+    <path fill="#181c24" d="M0 0H400V80H0Z"/>
+    <path d="M35 13H70Q99 13 99 29Q99 38 91 40Q100 42 100 52Q100 68 72 68H35ZM114 68V13H147Q172 13 172 30Q172 42 159 43L176 68H153L138 47H133V68ZM181 68V34C181-3 245-3 245 34V68H225V48H201V68ZM254 13H276L288 53 301 13H322L301 68H275ZM329 68V13H344L367 40V13H384V68H368L346 40V68Z"/>
+    <path fill="#181c24" d="M54 25H72Q82 25 81 30Q81 35 72 35H54ZM54 46H72Q83 46 82 51Q82 56 72 56H54ZM133 25H146Q155 25 154 31Q154 36 146 36H133ZM201 36V32C201 16 225 16 225 32V36Z"/>
+  </g>
+  <g transform="translate(1200)">
+    <path fill="#f6f2e5" d="M0 0H400V80H0Z"/>
+    <text fill="#9e1a1b" x="202" y="67" font-size="88" font-family="Georgia, Times New Roman, serif" letter-spacing="-5" textLength="333" lengthAdjust="spacingAndGlyphs">Camon</text>
+  </g>
+  <g transform="translate(1600)">
+    <path fill="#175794" d="M0 0H400V80H0Z"/>
+    <g transform="translate(57 40)">
+      <path fill="none" stroke="#fffef3" stroke-width="4" d="M-30-27H30V-2Q30 20 0 29Q-30 20-30-2Z"/>
+      <path d="M0-23 4-11 16-8 4-4 0 5-4-4-16-8-4-11Z M-22 5Q-11 1 0 6T22 6V11Q11 15 0 11T-22 10Z"/>
+    </g>
+    <text x="237" y="65" textLength="273" lengthAdjust="spacingAndGlyphs" stroke="#fffef3" stroke-width="2">PHILUX</text>
+  </g>
+  <g transform="translate(2000)">
+    <path fill="#0e2f59" d="M0 0H400V80H0Z"/>
+    <g transform="translate(55 40) skewX(-15)">
+      <rect x="-37" y="-27" width="50" height="44" rx="6" fill="#ef4330"/>
+      <rect x="-9" y="-17" width="48" height="44" rx="6" fill="#ffb629"/>
+      <path stroke="#fb6426" stroke-width="18" stroke-dasharray="3 3" d="M1-17V16"/>
+    </g>
+    <text transform="translate(247 60) skewX(-10)" font-size="57" textLength="276" lengthAdjust="spacingAndGlyphs">MatchCard</text>
+  </g>
+  <g transform="translate(2400)">
+    <path fill="#f5f2e5" d="M0 0H400V80H0Z"/>
+    <path fill="#ffd139" d="M0 16H28V64H0ZM372 16H400V64H372Z"/>
+    <text fill="#191c23" x="157" y="65" font-size="70" textLength="233" lengthAdjust="spacingAndGlyphs">OREL</text>
+    <path stroke="#191c23" fill="none" stroke-width="6" d="M288 40 304 14H339L355 40 339 66H304Z"/>
+    <path fill="#191c23" d="M279 34H365L326 49 322 56 315 43Z"/>
+  </g>
+  <g transform="translate(2800)">
+    <path fill="#ba211c" d="M0 0H400V80H0Z"/>
+    <use xlink:href="#soda" transform="translate(42 10) skewX(-9) scale(1.38 1.04)"/>
+    <path d="M26 72Q112 56 196 65T368 62Q282 80 193 71T26 72"/>
+  </g>
+  <g transform="translate(3200)">
+    <path fill="#087747" d="M0 0H400V80H0Z"/>
+    <path fill="#fffef3" d="M0 0H66L103 80H0Z"/>
+    <g transform="translate(43 40)" fill="#b52321">
+      <circle r="27"/>
+      <path fill="#fffef3" d="M-28 9-8-15H6L29 9V17L1-6-4 0-8-4-28 18Z M-28 17H28V21H-28Z"/>
+    </g>
+    <text x="243" y="61" textLength="277" lengthAdjust="spacingAndGlyphs" font-size="60" stroke="#fffef3" stroke-width="1.7">FUYOFILM</text>
+  </g>
+  <g transform="translate(3600)">
+    <path fill="#174b90" d="M0 0H400V80H0Z"/>
+    <text transform="translate(187 67) skewX(-13)" font-size="79" textLength="292" lengthAdjust="spacingAndGlyphs" stroke="#fffef3" stroke-width="2.8">Giletto</text>
+    <path d="M112 25 352 0H380L112 29Z" fill="#174b90"/>
+  </g>
+  <g transform="translate(4000)">
+    <path fill="#af2419" d="M0 0H400V80H0Z"/>
+    <g font-size="72" stroke="#fffef3" stroke-width="2">
+      <text x="73" y="65" textLength="123" lengthAdjust="spacingAndGlyphs">JVR</text>
+      <text x="327" y="65" textLength="123" lengthAdjust="spacingAndGlyphs">JVR</text>
+    </g>
+    <text x="200" y="38" font-size="28">HI-FI</text><text x="200" y="62" font-size="24" letter-spacing="2">VIDEO</text>
+  </g>
+  <g transform="translate(4400)">
+    <path fill="#171927" d="M0 0H400V80H0Z"/>
+    <g transform="translate(83 70)">
+      <use xlink:href="#fin" x="-14"/><use xlink:href="#fin" x="9" transform="scale(1 1.65)"/><use xlink:href="#fin" x="33" transform="scale(1 2.4)"/>
+      <path d="M-46-38 40-68 12-53-46-34Z"/>
+    </g>
+    <text x="247" y="66" font-size="77" textLength="235" lengthAdjust="spacingAndGlyphs" stroke="#fffef3" stroke-width="1.4">ardas</text>
+  </g>
+</svg>

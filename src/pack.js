@@ -9,7 +9,8 @@
 // Модуль грузит пак на верхнем уровне (top-level await): все, кто его
 // импортирует, получают уже готовые данные и не городят промисы у себя.
 
-const REGISTRY = './data/packs.json';
+const REVISION = '?v=stride81';
+const REGISTRY = './data/packs.json' + REVISION;
 
 // Если паки не прочитались, игра обязана открыться: стадион, мяч и управление
 // не зависят от атрибутики. Матча не будет — ровно как раньше при битом JSON.
@@ -35,12 +36,12 @@ async function loadPack() {
   const id = asked && registry.packs?.includes(asked) ? asked : registry.active;
 
   const base = `./data/packs/${id}/`;
-  const pack = await fetchJSON(`${base}pack.json?v=air80f`);
+  const pack = await fetchJSON(base + 'pack.json' + REVISION);
   // Пути к составам — относительно папки пака (это его данные),
   // пути к текстурам — от корня сайта (они общие для всех паков).
   const teams = await Promise.all([
-    fetchJSON(base + pack.teams.home),
-    fetchJSON(base + pack.teams.away),
+    fetchJSON(base + pack.teams.home + REVISION),
+    fetchJSON(base + pack.teams.away + REVISION),
   ]);
 
   return {

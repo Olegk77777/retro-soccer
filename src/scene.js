@@ -474,50 +474,45 @@ function buildFloodlights(scene) {
 // Надписи и графика щитов принадлежат активному паку.
 function createBoardTexture() {
   const c = document.createElement('canvas');
-  c.width = 3072;
+  const ads = PACK.textures.panels || [];
+  c.width = ads.length > 6 ? 4096 : 3072;
   c.height = 88;
   const ctx = c.getContext('2d');
-  const ads = PACK.textures.panels || [];
   const secW = c.width / (ads.length || 1);
   ctx.fillStyle = '#747570';
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const fonts = ['italic 900 74px Arial', 'bold 85px "Times New Roman"',
-    'bold 80px Georgia', 'italic 900 76px Arial', 'bold 76px Arial', 'bold 82px "Times New Roman"'];
+  // До загрузки печатной ленты (или при ошибке картинки) на каждом
+  // месте остаётся надпись того же цвета, размера и из того же пака.
   ads.forEach(([bg, fg, text], i) => {
     ctx.save();
-    ctx.translate(secW*(i+.5),c.height*.5);
+    ctx.translate(secW*(i+.5), c.height*.5);
     ctx.fillStyle = bg;
-    ctx.fillRect(-secW/2+3,-44,secW-6,88);
+    ctx.fillRect(-secW/2-1, -44, secW+2, 88);
     ctx.fillStyle = fg;
-    ctx.font = fonts[i%fonts.length];
-    const icon = i===2 || i===4;
-    if (icon) {
-      ctx.save();
-      ctx.translate(secW*.38,0);
-      if(i===4) ctx.rotate(-.58);
-      for(let j=-1;j<=1;j++) {
-        ctx.beginPath();
-        ctx.moveTo(-36,j*16);
-        ctx.bezierCurveTo(-12,j*16-21,9,j*16+19,36,j*16-1);
-        ctx.strokeStyle = fg;
-        ctx.lineWidth=8; ctx.stroke();
-      }
-      ctx.restore();
-    }
-    ctx.translate(icon?-secW*.092:0,5);
-    ctx.scale(secW*(icon ? .70 : .89)/Math.max(1,ctx.measureText(text).width),1);
-    ctx.fillText(text,0,0);
+    ctx.font = 'bold 73px Arial';
+    ctx.scale(secW*.86/Math.max(1,ctx.measureText(text).width),1);
+    ctx.fillText(text, 0, 4);
     ctx.restore();
   });
-  const ink=ctx.createLinearGradient(0,0,0,c.height);
-  ink.addColorStop(0,'rgba(235,236,236,.44)');
-  ink.addColorStop(.055,'rgba(0,0,0,.0)');
-  ink.addColorStop(.85,'rgba(0,0,0,.025)');
-  ink.addColorStop(1,'rgba(0,0,0,.32)');
-  ctx.fillStyle=ink;
-  ctx.fillRect(0,0,c.width,c.height);
+  function finishPrint() {
+    // Стык листов, узкий блик на верхней кромке и тень у газона.
+    for (let i=0; i<ads.length; i++) {
+      ctx.fillStyle='rgba(11,14,17,.52)';
+      ctx.fillRect(i*secW,0,2,c.height);
+      ctx.fillStyle='rgba(255,249,226,.35)';
+      ctx.fillRect(i*secW+2,0,1,c.height);
+    }
+    const ink=ctx.createLinearGradient(0,0,0,c.height);
+    ink.addColorStop(0,'rgba(235,236,236,.44)');
+    ink.addColorStop(.055,'rgba(0,0,0,.0)');
+    ink.addColorStop(.85,'rgba(0,0,0,.025)');
+    ink.addColorStop(1,'rgba(0,0,0,.32)');
+    ctx.fillStyle=ink;
+    ctx.fillRect(0,0,c.width,c.height);
+  }
+  finishPrint();
   const tex = configureColorTexture(new THREE.CanvasTexture(c), { anisotropy: 8 });
   // Для тонкой полосы щитов trilinear смешивал два mip-уровня и снова мыл
   // буквы. Берём один ближайший mip, но внутри него оставляем linear — резче,
@@ -529,6 +524,7 @@ function createBoardTexture() {
     loadTextureImage(STADIUM_TEXTURES.boards)
       .then((img) => {
         ctx.drawImage(img, 0, 0, c.width, c.height);
+        if (ads.length) finishPrint();
         markTextureDirty(tex);
       })
       .catch((e) => console.warn(e.message));
@@ -543,14 +539,17 @@ function buildBoards(scene) {
   const bx = F.length / 2 + BD.marginX; // позиция торцевых щитов по X
   const bz = F.width / 2 + BD.marginZ;  // боковых по Z
   const visualH = BD.visualHeight || BD.height;
-  const repeatPerMeter = 1 / 48;        // шесть бортов по ~8 м: логотипы читаются крупно, как в 1998-м
+  const count = PACK.textures.panels?.length;
 
   // Один щит: физическая высота остаётся в BD.height, визуальная слегка
   // преувеличена для читаемости с ТВ-камеры (тот же принцип, что у мяча/сетки).
   const board = (len, horizontal) => {
     const tex = base.clone();
     tex.needsUpdate = true;
-    tex.repeat.set(len * repeatPerMeter, 1);
+    // На каждой стороне целое число щитов, чтобы угол не резал слова.
+    // За воротами начинаем с другого места ленты.
+    tex.repeat.set(count ? Math.round(len / 8) / count : len / 48, 1);
+    if (count && !horizontal) tex.offset.x = Math.floor(count/2)/count;
     textureClones.get(base).push(tex);
     // Печатные щиты стоят прямо под прожекторами; Basic сохраняет их крупные цвета
     // после CRT и стоит дешевле освещаемого материала.
@@ -560,6 +559,7 @@ function buildBoards(scene) {
     const geo = new THREE.BoxGeometry(len, visualH, 0.25);
     // текстура — на широкие грани (±Z бокса), торцы тёмные
     const m = new THREE.Mesh(geo, [dark, dark, dark, dark, mat, mat]);
+    m.name = 'pitch-boards';
     if (!horizontal) m.rotation.y = Math.PI / 2;
     return m;
   };

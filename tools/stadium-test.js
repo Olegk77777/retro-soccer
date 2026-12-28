@@ -63,6 +63,18 @@ export function checkStadium(game=window.DBG) {
     return n;
   };
   try {
+    if (game.PACK.id === 'retro-legends') {
+      const striker = match.teams[0].players.find(p=>p.look.number===9);
+      ok(striker?.look.hair==='none' && striker.look.beard==='none' &&
+        striker.hair?.bone && !striker.hair.bone.children.some(o=>o.isMesh),
+        'Девятый номер без щетины и без меша волос');
+      const boards = scene.children.filter(o=>o.name==='pitch-boards');
+      const count = game.PACK.textures.panels.length;
+      ok(count===12 && boards.length===4 && boards.every(o=>{
+        const map = o.material[4].map;
+        return [map.repeat.x, map.offset.x].every(x=>Math.abs(x*count-Math.round(x*count))<1e-5);
+      }), 'На четырёх сторонах поля целые рекламные щиты');
+    }
     light.setShade(1);
     ok(crt.targets.every(t=>t.stencilBuffer),'Маска пересечений теней на обеих поверхностях');
     const warm=()=>{

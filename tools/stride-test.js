@@ -256,3 +256,129 @@ export async function checkConstantTurn() {
   if (!(delta < 1e-6)) throw Error('Двойной перенос при смене клипа ' + delta);
   return delta;
 }
+
+// Соперник увёл пас за такт до приёма. Проверяем возврат по обеим ногам
+// в сцене, где обычный тест приёма заканчивался бы в момент касания.
+export async function checkIntercepted(match) {
+  if (match.state !== 'intro') throw Error('Нужна новая вкладка до свистка');
+  const { reachFor } = await import('../src/ground.js');
+  const p=match.teams[0].players[8], ball=match.ball;
+  const at=new THREE.Vector3(), results=[];
+  match.state='play';
+  match.controlled=null;
+  for (const angle of [-80,-30,0,30,80]) {
+    p.reset(0,0,0);
+    p.rot=p.group.rotation.y=0;
+    p.locoPhase=.16;
+    p.isToucher=false;
+    p.team.receiver=p;
+    match.toucher=null;
+    const a=angle*Math.PI/180, s=Math.sin(a), c=Math.cos(a);
+    const legs=p.steps.limbs;
+    const prev=legs.map(l=>l.foot.quaternion.clone());
+    const toes=legs.map(l=>l.toe.getWorldPosition(new THREE.Vector3()));
+    let ready=0, turn=0, travel=0;
+    ball.vel.set(-13.2*s,0,-13.2*c);
+    const gap=reachFor(p,ball)-.045;
+    for (let i=-22;i<=14;i++) {
+      if (i===0) {
+        match.toucher=match.teams[1].players[4];
+        p.team.receiver=null;
+        ball.vel.set(9*s,0,9*c);
+      }
+      const d=gap+i*(i<0 ? -.22 : .15);
+      ball.mesh.position.set(s*d,CONFIG.ball.radius,c*d);
+      p._updateAnim(1/60,0);
+      if (i===-1) ready=p.steps.meet;
+      legs.forEach((l,j)=>{
+        l.toe.getWorldPosition(at);
+        if (i>=0) {
+          turn=Math.max(turn,prev[j].angleTo(l.foot.quaternion)*180/Math.PI);
+          travel=Math.max(travel,100*at.distanceTo(toes[j]));
+        }
+        toes[j].copy(at);
+        prev[j].copy(l.foot.quaternion);
+      });
+    }
+    results.push({ angle, turn:Math.round(turn), cm:Math.round(travel) });
+    if (!(ready>.7 && p.steps.meet===0 && turn<15 && travel<14))
+      throw Error('Рывок после перехвата ' + JSON.stringify(results.at(-1)));
+  }
+  return results;
+}
+
+// Дуга под нагрузкой, остановка, новый старт и смена стороны опеки.
+// По прямой обе стопы могут стоять идеально, а в вираже ехать с корпусом.
+// Смотрим на настоящий шип и на высоту таза, независимо от расчёта шага.
+export function checkCuts(match) {
+  const p = match.teams[1].players[5], dt = 1/60;
+  if (!p.steps || match.state !== 'intro') throw Error('Нужна новая вкладка до свистка');
+  const hips = new THREE.Vector3(), head = hips.clone(), v = hips.clone();
+  const prev = p.steps.limbs.map(() => v.clone());
+  match.state = 'play';
+  match.toucher = null;
+  match.controlled = null;
+  const report = {};
+  const limits = { curve:[.9,2.5], brake:[1.1,5.5], mark:[1,4.5] };
+  for (const drill of ['curve', 'brake', 'mark']) {
+    const slips = [];
+    let minToe = 1, clear = 0, load = 0, lean = 0, narrow = Infinity, wide = 0;
+    for (let trial=0; trial<8; trial++) {
+      p.reset(0,0,0);
+      p.locoPhase = trial/8;
+      p.guarding = drill === 'mark';
+      for (let i=0; i<180; i++) {
+        const a = drill === 'curve' ? 1.16*Math.sin(i*.057) : 0;
+        const speed = drill === 'brake' ? Math.max(0,Math.min(6.2,Math.max((75-i)*.36,(i-95)*.24), (180-i)*.32)) : 5.4;
+        if (drill === 'mark') p.vel.set(2.35*Math.sin(.095*i),0,0);
+        else p.vel.set(speed*Math.sin(a),0,speed*Math.cos(a));
+        p.rot = p.group.rotation.y = a;
+        p.group.position.addScaledVector(p.vel,dt);
+        match.ball.mesh.position.copy(p.group.position);
+        match.ball.mesh.position.y = CONFIG.ball.radius;
+        match.ball.mesh.position.z += drill === 'mark' ? 1.9 : 6;
+        p._updateAnim(dt,p.vel.length());
+        p.steps.hips.getWorldPosition(hips);
+        p.steps.head.getWorldPosition(head);
+        if (i>=36) {
+          load += hips.y / p.model.scale.y;
+          lean += (head.z-hips.z) / p.model.scale.z;
+        }
+        let planted = false;
+        for(let j=0; j<2; j++) {
+          p.steps.limbs[j].toe.getWorldPosition(v);
+          if (i>=36) {
+            if (v.y < .035 && prev[j].y < .035)
+              slips.push(Math.hypot(v.x-prev[j].x,v.z-prev[j].z));
+            minToe = Math.min(minToe,v.y);
+            planted ||= v.y < .048;
+          }
+          prev[j].copy(v);
+        }
+        if (i>=36) {
+          if (!planted) clear++;
+          if (drill === 'mark') {
+            // Защитник смотрит вдоль +Z. Знак разности важен, расстояние
+            // по модулю скроет перекрещивание ног на смене стороны.
+            narrow = Math.min(narrow,prev[0].x-prev[1].x);
+            wide = Math.max(wide,prev[0].x-prev[1].x);
+          }
+        }
+      }
+    }
+    slips.sort((a,b)=>a-b);
+    const cm = x => Math.round(x*1000)/10;
+    report[drill] = { contacts:slips.length, mean:cm(slips.reduce((a,b)=>a+b,0)/slips.length),
+      p95:cm(slips[Math.floor(slips.length*.95)]), minToe:cm(minToe),
+      air:Math.round(100*clear/(8*144)), hips:cm(load/(8*144)), reach:cm(lean/(8*144)) };
+    if (drill === 'mark') report.mark.width = [cm(narrow),cm(wide)];
+    const [mean,rare] = limits[drill], row = report[drill];
+    if (!(row.contacts > 350 && row.mean <= mean && row.p95 <= rare && row.minToe >= -1))
+      throw Error('Скольжение или провал опорной ноги ' + drill + ' ' + JSON.stringify(row));
+  }
+  if (!(report.mark.hips < 87 && report.mark.reach > 14 && report.mark.air <= 5))
+    throw Error('Защитник не перенёс вес на переднюю часть стопы ' + JSON.stringify(report.mark));
+  if (!(report.mark.width[0] >= 12 && report.mark.width[1] <= 140))
+    throw Error('Защитник перекрестил или слишком широко расставил ноги ' + report.mark.width);
+  return report;
+}

@@ -10,37 +10,67 @@
     "away": "teams/away.json"
   },
   "textures": {
-    "boards": null,
+    "boards": "./textures/stadium/legends-boards-98.svg",
     "panels": [
       [
-        "#b71e15",
-        "#fffaf0",
-        "СПОРТ·ТВ"
+        "#132939",
+        "#fffdf2",
+        "CASIRO"
       ],
       [
-        "#e4e6dd",
-        "#83171e",
-        "Кинескоп"
+        "#a92019",
+        "#fff6da",
+        "MacRonny’s"
       ],
       [
-        "#102b72",
-        "#f9f8f1",
-        "ВОЛНА"
+        "#181c24",
+        "#fffdef",
+        "BRAVN"
       ],
       [
-        "#f2e575",
-        "#161749",
-        "ЭФИР 98"
+        "#f6f2e5",
+        "#9e1a1b",
+        "Camon"
       ],
       [
-        "#f6eee1",
-        "#1b4578",
-        "МЕТЕОР"
+        "#175794",
+        "#fffdf1",
+        "PHILUX"
       ],
       [
-        "#17387e",
-        "#f3eee1",
-        "ОРБИТА·888"
+        "#0e2f59",
+        "#fffdf3",
+        "MatchCard"
+      ],
+      [
+        "#f5f2e5",
+        "#191c23",
+        "OREL"
+      ],
+      [
+        "#ba211c",
+        "#fff9ea",
+        "Loka-Lola"
+      ],
+      [
+        "#087747",
+        "#fffef3",
+        "FUYOFILM"
+      ],
+      [
+        "#174b90",
+        "#fffef4",
+        "Giletto"
+      ],
+      [
+        "#af2419",
+        "#fdf6df",
+        "JVR HI-FI VIDEO JVR"
+      ],
+      [
+        "#171927",
+        "#fffdf5",
+        "ardas"
       ]
     ],
     "ball": null,

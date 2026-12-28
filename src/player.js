@@ -29,7 +29,7 @@ import { crowdJeer, ballKick } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=air80f')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=stride81')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -732,7 +732,11 @@ export class Player {
       } else {
         this._modeCand = null;
         this._modeCandT = 0;
-        if (this.poseBlend && !this.steps?.keeper?.dive) this.poseBlend.begin(blendTime('turn'));
+        // У полевого игрока одна непрерывная траектория стоп для всех
+        // направлений. Повторный переход здесь возвращал уже довёрнутую
+        // голову прошлой позы перед новым наведением на мяч.
+        if (this.poseBlend && !this.steps?.balance && !this.steps?.keeper?.dive)
+          this.poseBlend.begin(blendTime('turn'));
         this._locoJump = true;           // веса встают на место в этом же кадре
       }
     } else {
