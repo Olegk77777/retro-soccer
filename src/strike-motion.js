@@ -215,13 +215,19 @@ export class StrikeMotion {
   load(steps, root, body) {
     const w = this.weight, side = this.side, arc = this.coil;
     const over = this.lunge;
-    root.x = lerp(root.x, .32 * this.plant.x - .018 * side, w);
+    const lift = w * smooth((this.arm - .55) / .36);
+    // Под замах переносим вес на опору. Если мяч под корпусом,
+    // заранее открываем бедро бьющей ноги, сохраняя взгляд на мяче.
+    const open = this.passing ? 0 : w * (.06 + .185 * arc + .15 * this.around);
+    root.x = lerp(root.x, .32 * this.plant.x - .018 * side, w) - .03 * side * lift;
     root.y = lerp(root.y, .936 - .026 * over - .02 * smooth(-this.boot.z / .54), w);
     root.z = lerp(root.z, .12 * this.plant.z + .075 * this.boot.z + .027 * over - this.trail, w);
-    rotate(body, 0, w * side * (.03 + .185 * arc), -.038 * w * side);
-    rotate(steps.spine.quaternion, w * (.118 - .04 * arc - .09 * over), .09 * side * w, .12 * w * side);
+    rotate(body, 0, side * (w * (.03 + .185 * arc) + open), -.038 * w * side);
+    rotate(steps.spine.quaternion, w * (.118 - .04 * arc - .09 * over), side * (.09 * w - .36 * open), .12 * w * side);
     rotate(steps.chest.quaternion, .04 * w, w * side * (.125 * arc - .045), .081 * side * w);
-    rotate(steps.neck.quaternion, .062 * w, -.24 * side * w * arc, -.065 * side * w);
+    rotate(steps.spine.quaternion, -.042*lift, 0, side*.135*lift);
+    rotate(steps.chest.quaternion, 0, 0, side*.084*lift);
+    rotate(steps.neck.quaternion, .062*w, -side*(.24*w*arc+.54*open), -side*(.065*w+.15*lift));
   }
 
   // Сохраняем позу до слоя взгляда. Его Player добавит один раз и при ударе.
@@ -366,6 +372,12 @@ export class StrikeMotion {
 
     // Отрыв от земли начинается с пятки. На бегу опорная нога после
     // переката уходит назад и только потом возвращается в цикл шага.
+    if (!pass) {
+      const lift = power*twist*smooth((kick.pace-.72)/.28);
+      rotate(steps.spine.quaternion, .069*lift, 0, side*.21*lift);
+      rotate(steps.chest.quaternion, .053*lift, 0, side*.125*lift);
+      rotate(steps.neck.quaternion, -.079*lift, 0, -side*.226*lift);
+    }
     const land = smooth((t + 1 / 60) / (.043 + .056 * this.inAir));
     const early = this.inAir * land;
     this.plant.z = lerp(this.plant.z, Math.max(this.plant.z, root.z + this.landing - t * 2.4), early);

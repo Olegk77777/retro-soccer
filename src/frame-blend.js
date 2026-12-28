@@ -127,6 +127,7 @@ export class FrameBlend {
     this.state = m.state;
     this.segment = m.replay.seg;
     this.ball.copy(b.position);
+    this.sequence = m.ball.seq;
     this.spin.copy(b.quaternion);
     // Пишем видимые вершины. Во время повтора пружины уже спят.
     for (const n of this.nets) {
@@ -145,13 +146,21 @@ export class FrameBlend {
   show(k) {
     const m = this.m,
       b = m.ball.mesh;
+    // После встречи с бутсой физика успевает увести мяч на полметра.
+    // Внутри шага удара показываем два отрезка через ту же точку, что
+    // записал повтор. По прямой между краями шага мяч мог миновать ногу.
+    const volley = m.state === 'play' && this.sequence !== m.ball.seq && m.shotBy?.steps?.volley;
+    const hit = volley?.struck && volley.age === 0 && volley.ballAtHit;
     this.active = this.state === m.state && this.segment === m.replay.seg &&
-      b.position.distanceToSquared(this.ball) < 1;
+      (hit ? hit.distanceToSquared(this.ball) < 1 && b.position.distanceToSquared(hit) < 1
+           : b.position.distanceToSquared(this.ball) < 1);
     if (!this.active) return;
     this.alpha = k;
     this.ballEnd.copy(b.position);
     this.spinEnd.copy(b.quaternion);
-    b.position.lerpVectors(this.ball, this.ballEnd, k);
+    if (!hit) b.position.lerpVectors(this.ball, this.ballEnd, k);
+    else if (k < .5) b.position.lerpVectors(this.ball, hit, k * 2);
+    else b.position.lerpVectors(hit, this.ballEnd, k * 2 - 1);
     b.quaternion.slerpQuaternions(this.spin, this.spinEnd, k);
     for (const {panel,start,end,moving} of this.nets) {
       if (!moving && !panel.deformed) continue;

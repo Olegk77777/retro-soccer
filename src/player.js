@@ -31,7 +31,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=carry99')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=move101')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -1110,7 +1110,7 @@ export class Player {
   _updateStrikeLean(dt) {
     // У наземного удара и паса разворот уже следует за постановкой стопы.
     // Второй наклон по времени клипа дал бы рывок после контакта.
-    if (this.steps?.kick?.shot || this.steps?.kick?.pass) {
+    if (this.steps?.kick?.shot || this.steps?.kick?.pass || this.steps?.volley) {
       this._leanT = this._leanP = this._leanR = this._leanW = this._leanA = 0;
       this._leanWant = null;
       return;
@@ -1318,7 +1318,18 @@ export class Player {
   endReplayPose() {
     this.setCheer(0);
     if (!this.mixer) return;
-    for (const name in this.actions) this.actions[name].paused = false;
+    // Сброс кольца возможен прямо на ударе, ещё до показа повтора.
+    // Если забыть активный клип с весом 1, его последний кадр будет
+    // подмешиваться и к следующему замыканию, меняя высоту встречи.
+    for (const name in this.actions) {
+      const action = this.actions[name];
+      action.paused = false;
+      if (action.loop===THREE.LoopOnce && action.isScheduled()) {
+        action.setEffectiveWeight(0);
+        action.stop();
+      }
+    }
+    if (this.steps) this.steps.volley=null;
     this.oneShot = null;
     this.oneShotUntil = null;
     this.oneShotW = 0;
@@ -1487,7 +1498,17 @@ export class Player {
     // Расстояние от БЬЮЩЕГО колена до мяча в тех «промахах» было 0.42…0.83 м:
     // колено стояло на мяче.
     const clip = this.currentName;
-    const bone = (clip && this._pointBone(clip)) ||
+    const volley = styleName==='volley' && this.steps?.volley;
+    // Замыкание проверяется до движения игрока. Расчёт дальности и
+    // конкуренция за верховой мяч используют исходную точку клипа.
+    if (volley?.ready && volley.strike===this.aerialStrike && clip===volley.strike.clipName) {
+      out.copy(volley.point);
+      out.y=Math.max(out.y,CONFIG.ball.radius);
+      return out;
+    }
+    const bone = (volley && volley.strike.clipName===clip && !this.aerialStrike &&
+      this.steps.limbs[volley.side===1 ? 0 : 1].toe) ||
+      (clip && this._pointBone(clip)) ||
       (styleName === 'header' ? this._headBone
         : (styleName === 'tackle' || styleName === 'bicycle') ? this._slideBone
           : this._bootBone);
@@ -1620,11 +1641,8 @@ export class Player {
   //
   // Три вещи, на которых стоит вся система.
   //
-  // 1. ЧИТАЕМОСТЬ ДАЁТ ПЕРЕМЕЩЕНИЕ ФИГУРЫ, а не клип. С ТВ-камеры метр газона
-  //    — около 20 пикселей, и замеренные 0.42 м бокового хода носка в клипе
-  //    `penalty` (см. CONFIG.player.feint) — это 8 пикселей. Поэтому у каждого
-  //    финта свой БОКОВОЙ ШАГ: игрок реально переставляет вес. Клип остаётся
-  //    для крупного плана повтора.
+  // 1. Направление обмана и последующий рывок заданы в координатах поля.
+  //    Плечи, таз и стопы показывают их даже пока игрок меняет курс.
   //
   // 2. ЛОЖНЫЙ ВЕКТОР — ЭТО ТО, ЧЕГО ЖДЁТ ЗАЩИТНИК, а не «куда махнула нога».
   //    У степовера он вбок, у разворота — ПРОДОЛЖЕНИЕ КУРСА (защитник ждёт,
@@ -1727,7 +1745,7 @@ export class Player {
 
     if (kind === 'croq') {
       // Уходим В сторону стика, продаём ПРОТИВОПОЛОЖНУЮ
-      go = { x: sx || rx * side, z: sz || rz * side };
+      go = sl > F.stickDead ? { x: sx, z: sz } : { x: rx * side, z: rz * side };
       fx = -rx * side;
       fz = -rz * side;
       // МЯЧ ЕДЕТ ВМЕСТЕ С ИГРОКОМ, плюс боковой сдвиг РОВНО СО СКОРОСТЬЮ ЕГО
@@ -1737,9 +1755,11 @@ export class Player {
       // доля бега дали разрыв 10.35 м, точка по баллистике паса — 3.34 м и
       // 40 % потерь, «сдвиг за время движения» (5.6 м/с) — 5.22 м, потому что
       // сам игрок вбок быстрее `side` не едет и просто не поспевал за мячом.
+      const lane = ((bp.x-pos.x)*rx+(bp.z-pos.z)*rz)*side;
+      const speed = cfg.side - THREE.MathUtils.clamp(lane/cfg.push,-1.35,1.35);
       ballVel = {
-        x: this.vel.x * cfg.carry + go.x * cfg.side,
-        z: this.vel.z * cfg.carry + go.z * cfg.side,
+        x: this.vel.x * cfg.carry + go.x * speed,
+        z: this.vel.z * cfg.carry + go.z * speed,
       };
     } else if (kind === 'roul') {
       // Разворот: выходим ПО СТИКУ, а защитник ждёт продолжения курса
@@ -1825,7 +1845,9 @@ export class Player {
     }
 
     this.feint = {
-      kind, cfg, side, go, via, spin, spinLeft: spin, failed,
+      kind, cfg, side, go, via, spin, spinLeft: spin, failed, course:c,
+      cooldown:this.kickCooldown, owner:this.team?.match?.lastTouch,
+      foot:this.kickFoot(ball)==='L' ? 1 : -1,
       t: cfg.dur, dur: cfg.dur, fake: { x: fx, z: fz },
     };
     this.lastFeint = kind;
@@ -1839,36 +1861,19 @@ export class Player {
     this.dribbleDir = null;
     this.cancelBallApproach();
     this.pendingStrike = null;
-    this._playFeintClip(kind, cfg, side, ball);
+    // Переступание продолжает текущий шаг. Ничего не перематываем в кадр пенальти.
+    if (this.steps?.balance) {
+      this.endOneShot();
+      this.poseBlend?.begin(kind==='fake' ? .116 : .066);
+      this.steps.kick = null;
+      this.steps.first.reset();
+      this.steps.dribble.reset();
+    }
     if (!failed) this.sellFeint(fx, fz, cfg.sell);
     if (this.team && this.team.bump) this.team.bump(failed ? 'feintFail' : 'feint');
     return true;
   }
 
-  // Клип финта. Степовер и крокета играют ОКНО клипа `penalty`: замер по риггу
-  // (Blender, 31.07.2026) — в 0.10…0.42 правый носок обходит мяч снаружи,
-  // проходя вбок 0.42 м на высоте 7–12 см. Зеркало `penalty_l` даёт то же
-  // левой. Ложный удар играет силовой клип НАСКВОЗЬ через кадр контакта:
-  // нога проходит там, где был бы мяч, но мяча она не касается.
-  _playFeintClip(kind, cfg, side, ball) {
-    if (!this.actions || !cfg.clip) {
-      // Проброс мимо — обычный тычок носком: это НАСТОЯЩЕЕ касание мяча
-      if (kind === 'past') {
-        this.lastKick = { foot: this.kickFoot(ball), contact: 'toe' };
-        this.playStrike('toe');
-      }
-      return;
-    }
-    // Нога, которой машем: у степовера и крокеты — в сторону ФИНТА (обход
-    // мяча снаружи идёт правой в правую сторону), у ложного удара — бьющая
-    const foot = kind === 'fake' ? this.kickFoot(ball) : (side > 0 ? 'R' : 'L');
-    const name = foot === 'L' ? cfg.clipL : cfg.clip;
-    if (!this.actions[name]) return;
-    this.lastKick = { foot, contact: 'feint' };
-    this.playOneShot(name, cfg.rate, cfg.from, cfg.to);
-  }
-
-  // Ближайший соперник: {p, d} или null
   _nearestOpponent() {
     if (!this.team || !this.team.opponents) return null;
     const pos = this.group.position;
@@ -1968,48 +1973,66 @@ export class Player {
   // Кадр финта. Возвращает {x, z, cap} — курс ног и потолок скорости, либо
   // null, если финта нет. Вызывают ОБЕ ветки движения (человек и AI): финт
   // одинаково принадлежит всем 22 фигурам.
-  updateFeint(dt, ball) {
+  updateFeint(dt, ball, input = null) {
     const f = this.feint;
     if (!f) return null;
     const P = CONFIG.player;
     const cfg = f.cfg;
     const pos = this.group.position;
+    const m = this.team?.match;
+    const bp = ball.mesh.position;
+    const dist = Math.hypot(bp.x-pos.x, bp.z-pos.z);
+    const lost = (f.kind!=='past' && m?.toucher && m.toucher!==this) ||
+      (m?.lastTouch && m.lastTouch!==this && m.lastTouch!==f.owner) ||
+      this.downT>0 || this.tackleT>0 || this.diveT>0;
+    // Отпускание может прийти между двумя шагами. Событие заберёт обычный
+    // обработчик удара ниже. Чужую паузу и запрет повторного финта сохраняем.
+    const next = input && (input.strikeCommitted || input.hasSwipe);
+    if (lost || next) {
+      if (this.kickCooldown <= f.t+1e-6)
+        this.kickCooldown = Math.max(0, f.cooldown - (f.dur-f.t));
+      this.feint = null;
+      if (lost) this.ownEpisodeT = 0;
+      this.poseBlend?.begin(next ? .06 : blendTime('turn'));
+      return null;
+    }
     f.t -= dt;
     if (f.t <= 0) {
       this.feint = null;
-      // Финт кончился — ноги обязаны догнать свой мяч. То же обязательство,
-      // что после спринтерского толчка, и ставится оно ВСЕГДА: даже там, где
-      // мяч держали у ноги, он за время движения успевает отойти
       this.beginBallApproach('dribble', ball);
       return null;
     }
     const age = f.dur - f.t;
     const runCap = this._runSpeedCap();
-
-    // МЯЧ У НОГИ. Три движения из пяти мяча вообще НЕ ОТПУСКАЮТ: разворот
-    // накрывает его подошвой, степовер и ложный удар обходят его ногой. Липкое
-    // ведение на время финта выключено (kickCooldown), поэтому держать мяч
-    // обязан сам финт — иначе он просто продолжает катиться.
-    //
-    // Замер первой редакции, где этого не было (feint-rig → feintGrid,
-    // 31.07.2026): у степовера мяч уходил от игрока на 7.84 м и доставался
-    // защитнику, у которого его и обыгрывали. То есть обманное движение
-    // ОТДАВАЛО мяч — ровно противоположное тому, зачем его делают.
-    if (cfg.ballHold != null && !f.failed) {
-      const bp = ball.mesh.position;
-      // ТОЧКА УДЕРЖАНИЯ У РАЗВОРОТА НЕ КРУТИТСЯ ВМЕСТЕ СО ВЗГЛЯДОМ. Первая
-      // редакция брала её как `pos + facing·ballHold`, а взгляд в развороте
-      // идёт 655 °/с — точка обегала игрока по окружности радиусом 0.5 м, то
-      // есть мяч раскручивало с тангенциальной скоростью 5.7 м/с и уносило.
-      // Замер поймал ровно это: разрыв «мяч ↔ игрок» 2.92 м в конце движения
-      // при радиусе владения 2.4 — мяч переставал быть чьим-либо вообще.
-      // Подошва тащит мяч ТУДА, КУДА ИГРОК УХОДИТ, а не куда смотрит корпус.
-      const hd = f.spin ? f.go : this.facing;
-      const tx = pos.x + hd.x * cfg.ballHold;
-      const tz = pos.z + hd.z * cfg.ballHold;
-      ball.vel.x = this.vel.x + (tx - bp.x) * cfg.ballK;
-      ball.vel.z = this.vel.z + (tz - bp.z) * cfg.ballK;
-      if (f.kind === 'roul') return { x: f.go.x, z: f.go.z, cap: runCap * cfg.speedK };
+    const stick = input ? Math.hypot(input.move.x,input.move.z) : 0;
+    const steer = stick>P.feint.stickDead;
+    if (steer && (f.kind==='step' || f.kind==='fake' || f.kind==='croq')) {
+      f.go.x = input.move.x/stick;
+      f.go.z = input.move.z/stick;
+    }
+    // Два отдельных касания. Первым убираем мяч поперёк бега сразу по команде.
+    // Встречная нога отправляет его на выход только если до мяча ещё достать.
+    const close = !f.failed && bp.y<P.kickMaxBallY && dist<P.controlKeepRadius;
+    if (f.kind==='croq' && !f.sent && age >= cfg.push) {
+      f.sent = true;
+      if (close && dist<P.kickRadius) {
+        const along = (bp.x-pos.x)*f.go.x + (bp.z-pos.z)*f.go.z;
+        const push = Math.max(cfg.side, runCap + 1.4 - 4*along);
+        const across = (bp.z-pos.z)*f.go.x - (bp.x-pos.x)*f.go.z;
+        ball.vel.x = f.go.x*push + f.go.z*across*3;
+        ball.vel.z = f.go.z*push - f.go.x*across*3;
+      }
+    }
+    // На переступании придерживаем мяч по исходному курсу. Плечи и таз
+    // уходят в сторону независимо от мяча. На развороте подошва катит его по дуге.
+    if (cfg.ballHold != null && close) {
+      const turn = _smooth01((age-.055)/.31);
+      const arc = f.spin ? Math.sin(Math.PI*turn)*f.side : 0;
+      const k = f.spin ? turn : _smooth01(age/(cfg.hold || .19));
+      const dx = f.course.x*(1-k) + f.go.x*k - f.course.z*arc;
+      const dz = f.course.z*(1-k) + f.go.z*k + f.course.x*arc;
+      ball.vel.x = this.vel.x + (pos.x + dx*cfg.ballHold - bp.x)*cfg.ballK;
+      ball.vel.z = this.vel.z + (pos.z + dz*cfg.ballHold - bp.z)*cfg.ballK;
     }
 
     // ПРОБРОС МИМО. Пока путевая точка не пройдена, ноги идут В ОБХОД
@@ -2031,31 +2054,42 @@ export class Player {
         f.via = null;
       }
       const chase = pursuitBall(pos.x, pos.z, ball, runCap * cfg.speedK);
-      return { x: chase.x, z: chase.z, cap: runCap * cfg.speedK };
+      // При пробросе без преграды подбираем шаг, чтобы не пробежать сквозь мяч.
+      const cap = close ? Math.hypot(ball.vel.x,ball.vel.z)+5*(dist-.58) : Infinity;
+      return { x: chase.x, z: chase.z, cap: Math.max(0,Math.min(cap,runCap*cfg.speedK)) };
     }
 
-    // БОКОВОЙ ШАГ. Первые cfg.hold секунд фигура реально переставляет вес —
-    // это и есть то, что видно с ТВ-камеры. Потолок скорости на это время
-    // задан ОТДЕЛЬНЫМ числом (cfg.side, м/с), а не долей бега: иначе шаг
-    // выходил бы метровым на спринте и полуметровым на шаге
-    if (cfg.hold != null && age < cfg.hold) {
-      const dir = f.kind === 'croq' ? f.go : f.fake;
-      const c = this._feintCourse();
-      // Смесь «в сторону» и «по курсу»: чистый боковой шаг остановил бы бег
-      const mx = dir.x + c.x * 0.5;
-      const mz = dir.z + c.z * 0.5;
-      const ml = Math.hypot(mx, mz) || 1;
-      return { x: mx / ml, z: mz / ml, cap: cfg.side };
+    if (cfg.hold && age < cfg.hold) {
+      if (f.kind==='step' && !steer) {
+        const w = 1-_smooth01((age-.12)/.06);
+        const dx = f.course.x*.64 + f.fake.x*w, dz = f.course.z*.64 + f.fake.z*w;
+        const len = Math.hypot(dx,dz);
+        return {x:dx/len,z:dz/len,cap:cfg.side};
+      }
+      if (f.kind==='croq') {
+        const w = 1.1*(1-_smooth01(age/cfg.push));
+        const dx = f.go.x+f.course.x*w, dz=f.go.z+f.course.z*w;
+        const len = Math.hypot(dx,dz);
+        return {x:dx/len,z:dz/len,cap:cfg.side-.98*w};
+      }
     }
     return { x: f.go.x, z: f.go.z, cap: runCap * cfg.speedK };
   }
 
-  // Спин разворота: корпус крутится ровно 360° за длительность движения.
+  // Направление фигуры при переносе веса и полном обороте.
   // Стоит ПЕРВЫМ в цепочке выбора взгляда — обычная логика «смотрю по ходу»
   // на это время отключается, иначе разворот сам себя гасил бы.
   _driveFeintSpin(dt) {
     const f = this.feint;
-    if (!f || !f.spinLeft) return false;
+    // Первую перестановку делаем лицом к защитнику. Стик и мяч уже
+    // ушли вбок, таз довернётся за ними на следующем шаге.
+    if (f && (f.kind==='croq' || f.kind==='step') && f.dur-f.t<=(f.cfg.push || .108)) {
+      const angle=Math.atan2(f.course.x,f.course.z)-this.rot;
+      const limit=dt*CONFIG.player.turnRate;
+      this.rot+=THREE.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-limit,limit);
+      return true;
+    }
+    if (!f?.spinLeft) return false;
     const rate = f.spin / f.dur;            // рад/с — ровно оборот за движение
     const step = Math.min(f.spinLeft, rate * dt);
     f.spinLeft -= step;
@@ -2582,6 +2616,7 @@ export class Player {
       // переход сшить нечем (см. замер в шапке src/pose.js).
       if (this.poseBlend) this.poseBlend.track();
       this._updateHitStop(dt);
+      if (this.steps?.volley && !this.steps.volley.advance(this,dt)) this.steps.volley=null;
       if (this.oneShot && this.oneShotUntil != null &&
           this.oneShot.time >= this.oneShotUntil) {
         this.trapCushion = 0;
@@ -2595,6 +2630,7 @@ export class Player {
       this.steps?.apply(this);
       if (this.poseBlend) this.poseBlend.apply();
       this.lockRootXZ();
+      if (this.steps?.volley) this.steps.applyVolley(this);
       this.updatePose(dt, speed);
       // Корпус в ударе — ПОСЛЕ «живого корпуса»: тот на время одноразовых клипов
       // молчит, и эти два слоя никогда не спорят за одни и те же кости
@@ -2814,14 +2850,14 @@ export class Player {
     // толчок мяча обязан случиться раньше, чем ведение вернёт его под ногу.
     // Не исполнился (нет мяча, кулдаун) — заказ снимаем, иначе он дождался
     // бы владения и выстрелил сам по себе через секунду.
-    const fake = input.touch?.fake;
-    if (fake) input.touch.fake = false;
-    if (input.consumeFeint?.() || fake) {
-      const fl = Math.hypot(input.move.x, input.move.z);
-      const stick = fl > 0.01 ? { x: input.move.x / fl, z: input.move.z / fl } : null;
+    const feint = input.consumeFeint?.();
+    if (feint) {
+      const {aim,fake} = feint;
+      const fl = Math.hypot(aim.x, aim.z);
+      const stick = fl > 0.01 ? { x: aim.x / fl, z: aim.z / fl } : null;
       this.tryFeint(ball, stick, {fake});
     }
-    const feintMove = this.updateFeint(dt, ball);
+    const feintMove = this.updateFeint(dt, ball, input);
 
     // Замах удара, два режима (решение Олега, 17.07.2026):
     // - начал замах НА БЕГУ (быстрее runKeepSpeed) — бег продолжается, будет
@@ -4777,6 +4813,11 @@ export class Player {
     const as = this.aerialStrike;
     const LN = CONFIG.player.anim.strikeLean;
     if (!as || !LN || !LN.enabled) return;
+    if (as.styleName==='volley' && this.steps?.balance && !as.passKind && !as.pass &&
+        (!as.aiVel || as.shot)) {
+      this.steps.startVolley(as,CLIP_FOOT[as.clipName]==='L' ? 1 : -1);
+      return;
+    }
     this.setStrikeLean({
       clip: as.clipName,
       header: as.styleName === 'header',
@@ -4889,7 +4930,11 @@ export class Player {
     // Отложенный замах: мячу было лететь дольше клипа — стартуем сейчас
     if (!as.clipStarted) {
       as.clipDelay -= dt;
-      if (as.clipDelay <= 0 || left <= as.clipHit / as.clipRate) {
+      // Контакт и начало заданы в секундах исходной записи. У низкого
+      // волея до движения ноги в ней ещё 1,88 с вратарского разбега.
+      // Считаем только выбранный отрезок, иначе замах кончится в пустоте.
+      const windup = (as.clipHit-as.clipStart)/as.clipRate;
+      if (as.clipDelay <= 0 || left <= windup) {
         this.playOneShot(as.clipName, as.clipRate, as.clipStart, as.clipEnd);
         as.clipStarted = true;
         this._leanForAerial();
@@ -5083,6 +5128,7 @@ export class Player {
       this.recordShot();
       ball.spin = r.spin;
     }
+    if (this.steps?.volley?.strike===as) this.steps.volley.finish(ball);
     const sound=as.styleName==='header' ? 'head' : as.passKind || as.pass ? 'pass' : 'kick';
     ballKick(ball.vel.length() / CONFIG.audio.field.kickRef,sound);
     ball.afterTouch = CONFIG.ball.afterTouchTime;
