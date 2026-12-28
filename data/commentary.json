@@ -1,0 +1,1193 @@
+{
+  "language": "en-GB",
+  "banks": [
+    {
+      "file": "./audio/commentary/en-opening-98.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "brace",
+          "at": 0.17,
+          "duration": 1.766,
+          "text": "His second of the match!"
+        },
+        {
+          "cue": "hat",
+          "at": 2.007,
+          "duration": 1.67,
+          "text": "And that's his hat-trick!"
+        },
+        {
+          "cue": "lateLead",
+          "at": 3.748,
+          "duration": 2.7917,
+          "text": "My word, what a time to take the lead!"
+        },
+        {
+          "cue": "lateLevel",
+          "at": 6.6107,
+          "duration": 2.0935,
+          "text": "And they've drawn level right at the death!"
+        },
+        {
+          "cue": "penIn",
+          "at": 8.7752,
+          "duration": 1.4755,
+          "text": "No mistake from the spot!"
+        },
+        {
+          "cue": "frameIn",
+          "at": 10.3217,
+          "duration": 1.374,
+          "text": "In off the woodwork!"
+        },
+        {
+          "cue": "farIn",
+          "at": 11.7666,
+          "duration": 2.0667,
+          "text": "Oh, what a strike from there!"
+        },
+        {
+          "cue": "crowd",
+          "at": 13.9044,
+          "duration": 1.9227,
+          "text": "Well, you can hear what they think of that."
+        },
+        {
+          "cue": "crowd",
+          "at": 15.898,
+          "duration": 1.6831,
+          "text": "Just listen to the noise!"
+        },
+        {
+          "cue": "first",
+          "at": 17.6521,
+          "duration": 1.7592,
+          "text": "The first goal of the game!"
+        },
+        {
+          "cue": "goal",
+          "at": 19.4823,
+          "duration": 1.1185,
+          "text": "It's IN!"
+        },
+        {
+          "cue": "first",
+          "at": 20.6718,
+          "duration": 1.6031,
+          "text": "And they've taken the lead!"
+        },
+        {
+          "cue": "level",
+          "at": 22.3459,
+          "duration": 1.3629,
+          "text": "Oh, and they're level!"
+        },
+        {
+          "cue": "goal",
+          "at": 23.7798,
+          "duration": 1.2061,
+          "text": "It's a goal!"
+        },
+        {
+          "cue": "extend",
+          "at": 25.0569,
+          "duration": 1.4504,
+          "text": "And there's another one!"
+        },
+        {
+          "cue": "rebound",
+          "at": 26.5783,
+          "duration": 1.3991,
+          "text": "In on the rebound!"
+        },
+        {
+          "cue": "lead",
+          "at": 28.0484,
+          "duration": 1.144,
+          "text": "They've gone in front!"
+        },
+        {
+          "cue": "reply",
+          "at": 29.2635,
+          "duration": 1.2849,
+          "text": "They've pulled one back!"
+        },
+        {
+          "cue": "goal",
+          "at": 30.6193,
+          "duration": 1.5655,
+          "text": "Oh, he's scored!"
+        },
+        {
+          "cue": "level",
+          "at": 32.2559,
+          "duration": 1.3398,
+          "text": "It's the equaliser!"
+        },
+        {
+          "cue": "lead",
+          "at": 33.6667,
+          "duration": 1.4635,
+          "text": "And now they're in front!"
+        },
+        {
+          "cue": "goal",
+          "at": 35.2012,
+          "duration": 1.1162,
+          "text": "He's done it!"
+        },
+        {
+          "cue": "welcome",
+          "at": 36.3885,
+          "duration": 5.0418,
+          "text": "Hello, and a very warm welcome. Just listen to that crowd!"
+        },
+        {
+          "cue": "welcome",
+          "at": 41.5012,
+          "duration": 3.6536,
+          "text": "A cracking atmosphere here. Lovely to have you with us."
+        },
+        {
+          "cue": "welcome",
+          "at": 45.2258,
+          "duration": 2.9236,
+          "text": "Well, wherever you're watching, welcome to the match."
+        },
+        {
+          "cue": "wait",
+          "at": 48.2204,
+          "duration": 1.9924,
+          "text": "The referee's had a look at his watch."
+        },
+        {
+          "cue": "start",
+          "at": 50.2838,
+          "duration": 1.1621,
+          "text": "And we're off!"
+        },
+        {
+          "cue": "start",
+          "at": 51.5169,
+          "duration": 1.3647,
+          "text": "And away we go."
+        },
+        {
+          "cue": "start",
+          "at": 52.9525,
+          "duration": 2.042,
+          "text": "So, the game is under way."
+        },
+        {
+          "cue": "again",
+          "at": 55.0656,
+          "duration": 0.9802,
+          "text": "Back we go then."
+        },
+        {
+          "cue": "again",
+          "at": 56.1168,
+          "duration": 1.4978,
+          "text": "And off we go again."
+        },
+        {
+          "cue": "wait",
+          "at": 57.6856,
+          "duration": 1.6802,
+          "text": "Everything set for the kick-off."
+        }
+      ]
+    },
+    {
+      "file": "./audio/commentary/en-play-98.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "probe",
+          "at": 0.17,
+          "duration": 1.991,
+          "text": "Well now, what's on here?"
+        },
+        {
+          "cue": "turn",
+          "at": 2.232,
+          "duration": 1.0994,
+          "text": "He's lost it."
+        },
+        {
+          "cue": "break",
+          "at": 3.4025,
+          "duration": 1.3754,
+          "text": "Now, can they break?"
+        },
+        {
+          "cue": "long",
+          "at": 4.8488,
+          "duration": 1.4615,
+          "text": "A long ball forward."
+        },
+        {
+          "cue": "wideR",
+          "at": 6.3813,
+          "duration": 0.9275,
+          "text": "Down the right."
+        },
+        {
+          "cue": "wideL",
+          "at": 7.3798,
+          "duration": 1.4198,
+          "text": "Down the left-hand side."
+        },
+        {
+          "cue": "space",
+          "at": 8.8706,
+          "duration": 1.5004,
+          "text": "He's got room to run at them."
+        },
+        {
+          "cue": "back",
+          "at": 10.442,
+          "duration": 1.0162,
+          "text": "Back it goes."
+        },
+        {
+          "cue": "probe",
+          "at": 11.5291,
+          "duration": 1.4196,
+          "text": "What can he do with this?"
+        },
+        {
+          "cue": "sequence",
+          "at": 13.0198,
+          "duration": 1.9721,
+          "text": "That's a tidy spell of possession."
+        },
+        {
+          "cue": "move",
+          "at": 15.0629,
+          "duration": 1.2007,
+          "text": "Beautifully done."
+        },
+        {
+          "cue": "press",
+          "at": 16.3345,
+          "duration": 1.2065,
+          "text": "Not much room there."
+        },
+        {
+          "cue": "change",
+          "at": 17.612,
+          "duration": 1.4647,
+          "text": "Across to the other side."
+        },
+        {
+          "cue": "turn",
+          "at": 19.1477,
+          "duration": 1.2668,
+          "text": "Stolen away."
+        },
+        {
+          "cue": "long",
+          "at": 20.4855,
+          "duration": 1.0864,
+          "text": "Played long."
+        },
+        {
+          "cue": "throw",
+          "at": 21.6429,
+          "duration": 0.866,
+          "text": "A throw-in."
+        },
+        {
+          "cue": "offside",
+          "at": 22.5799,
+          "duration": 2.1153,
+          "text": "The flag's up. Offside."
+        },
+        {
+          "cue": "corner",
+          "at": 24.7662,
+          "duration": 1.0732,
+          "text": "It'll be a corner."
+        },
+        {
+          "cue": "free",
+          "at": 25.9103,
+          "duration": 2.1066,
+          "text": "A foul. Free kick given."
+        },
+        {
+          "cue": "danger",
+          "at": 28.088,
+          "duration": 1.7996,
+          "text": "Within shooting distance, this."
+        },
+        {
+          "cue": "penalty",
+          "at": 29.9585,
+          "duration": 1.3477,
+          "text": "He's given a penalty!"
+        },
+        {
+          "cue": "waitPen",
+          "at": 31.3772,
+          "duration": 1.7048,
+          "text": "Just the goalkeeper to beat."
+        },
+        {
+          "cue": "offside",
+          "at": 33.153,
+          "duration": 1.8865,
+          "text": "Offside, says the linesman."
+        },
+        {
+          "cue": "throw",
+          "at": 35.1105,
+          "duration": 1.2594,
+          "text": "That's out for a throw."
+        },
+        {
+          "cue": "corner",
+          "at": 36.4409,
+          "duration": 0.8124,
+          "text": "Corner kick."
+        },
+        {
+          "cue": "free",
+          "at": 37.3243,
+          "duration": 0.8708,
+          "text": "Free kick."
+        },
+        {
+          "cue": "corner",
+          "at": 38.2662,
+          "duration": 1.0764,
+          "text": "Out for a corner."
+        },
+        {
+          "cue": "penalty",
+          "at": 39.4136,
+          "duration": 1.3748,
+          "text": "He points to the spot!"
+        },
+        {
+          "cue": "shot",
+          "at": 40.8594,
+          "duration": 1.1115,
+          "text": "He'll have a go!"
+        },
+        {
+          "cue": "parry",
+          "at": 42.042,
+          "duration": 0.9983,
+          "text": "Beaten away!"
+        },
+        {
+          "cue": "loose",
+          "at": 43.1113,
+          "duration": 1.1189,
+          "text": "It's still there!"
+        },
+        {
+          "cue": "volley",
+          "at": 44.3012,
+          "duration": 0.978,
+          "text": "On the volley!"
+        },
+        {
+          "cue": "save",
+          "at": 45.3502,
+          "duration": 1.8732,
+          "text": "Oh, brilliant goalkeeping!"
+        },
+        {
+          "cue": "attack",
+          "at": 47.2944,
+          "duration": 1.1221,
+          "text": "This looks promising."
+        },
+        {
+          "cue": "far",
+          "at": 48.4875,
+          "duration": 1.0176,
+          "text": "From distance!"
+        },
+        {
+          "cue": "post",
+          "at": 49.5761,
+          "duration": 1.5208,
+          "text": "Oh, off the post!"
+        },
+        {
+          "cue": "bar",
+          "at": 51.1679,
+          "duration": 1.0656,
+          "text": "Off the bar!"
+        },
+        {
+          "cue": "block",
+          "at": 52.3045,
+          "duration": 1.1755,
+          "text": "Somebody in the way!"
+        },
+        {
+          "cue": "cross",
+          "at": 53.551,
+          "duration": 0.9733,
+          "text": "There's the cross!"
+        },
+        {
+          "cue": "header",
+          "at": 54.5954,
+          "duration": 1.0144,
+          "text": "Up he goes!"
+        },
+        {
+          "cue": "save",
+          "at": 55.6808,
+          "duration": 1.1892,
+          "text": "What a stop!"
+        },
+        {
+          "cue": "loose",
+          "at": 56.941,
+          "duration": 1.0054,
+          "text": "Not clear yet!"
+        },
+        {
+          "cue": "parry",
+          "at": 58.0174,
+          "duration": 0.8157,
+          "text": "Pushed out!"
+        },
+        {
+          "cue": "post",
+          "at": 58.9041,
+          "duration": 1.2223,
+          "text": "Back off the upright!"
+        },
+        {
+          "cue": "hold",
+          "at": 60.1974,
+          "duration": 1.1595,
+          "text": "And he's held it."
+        },
+        {
+          "cue": "routine",
+          "at": 61.4279,
+          "duration": 2.3497,
+          "text": "No trouble at all for the goalkeeper."
+        },
+        {
+          "cue": "claim",
+          "at": 63.8485,
+          "duration": 1.1919,
+          "text": "The keeper's come for it."
+        },
+        {
+          "cue": "hands",
+          "at": 65.1115,
+          "duration": 1.3564,
+          "text": "In safe hands."
+        },
+        {
+          "cue": "goalKick",
+          "at": 66.5389,
+          "duration": 1.2576,
+          "text": "It'll be a goal kick."
+        },
+        {
+          "cue": "throw",
+          "at": 67.8675,
+          "duration": 1.8726,
+          "text": "Out of play. A throw."
+        },
+        {
+          "cue": "hold",
+          "at": 69.8111,
+          "duration": 1.1931,
+          "text": "Cleanly taken."
+        },
+        {
+          "cue": "routine",
+          "at": 71.0752,
+          "duration": 1.3926,
+          "text": "Caught quite comfortably."
+        },
+        {
+          "cue": "hands",
+          "at": 72.5388,
+          "duration": 1.6273,
+          "text": "And the goalkeeper has it."
+        },
+        {
+          "cue": "save",
+          "at": 74.237,
+          "duration": 1.1646,
+          "text": "He's kept it out!"
+        },
+        {
+          "cue": "parry",
+          "at": 75.4727,
+          "duration": 1.4812,
+          "text": "The keeper gets a hand to it!"
+        },
+        {
+          "cue": "block",
+          "at": 77.0249,
+          "duration": 0.9075,
+          "text": "Good block!"
+        },
+        {
+          "cue": "claim",
+          "at": 78.0035,
+          "duration": 1.3304,
+          "text": "Claimed by the keeper."
+        },
+        {
+          "cue": "clear",
+          "at": 79.4048,
+          "duration": 1.2414,
+          "text": "Away it goes."
+        },
+        {
+          "cue": "narrow",
+          "at": 80.7173,
+          "duration": 2.0583,
+          "text": "Oh, inches wide!"
+        },
+        {
+          "cue": "over",
+          "at": 82.8466,
+          "duration": 1.6801,
+          "text": "And that's gone over."
+        },
+        {
+          "cue": "miss",
+          "at": 84.5977,
+          "duration": 1.8978,
+          "text": "Never really troubled the goalkeeper."
+        },
+        {
+          "cue": "narrow",
+          "at": 86.5665,
+          "duration": 2.0027,
+          "text": "Just the wrong side of the post."
+        },
+        {
+          "cue": "wide",
+          "at": 88.6402,
+          "duration": 1.416,
+          "text": "Well wide in the end."
+        },
+        {
+          "cue": "high",
+          "at": 90.1272,
+          "duration": 1.2046,
+          "text": "Too high, I'm afraid."
+        },
+        {
+          "cue": "overNear",
+          "at": 91.4028,
+          "duration": 1.9213,
+          "text": "Oh, just over the bar!"
+        },
+        {
+          "cue": "narrow",
+          "at": 93.3952,
+          "duration": 1.7655,
+          "text": "Oh, how close was that!"
+        },
+        {
+          "cue": "wide",
+          "at": 95.2317,
+          "duration": 1.4543,
+          "text": "He's dragged it wide."
+        },
+        {
+          "cue": "goalKick",
+          "at": 96.757,
+          "duration": 0.7301,
+          "text": "Goal kick."
+        },
+        {
+          "cue": "over",
+          "at": 97.5581,
+          "duration": 0.8752,
+          "text": "Over the top."
+        },
+        {
+          "cue": "bar",
+          "at": 98.5043,
+          "duration": 1.6848,
+          "text": "It's come back off the crossbar!"
+        },
+        {
+          "cue": "time",
+          "at": 100.2602,
+          "duration": 1.6898,
+          "text": "He's got time to look up…"
+        },
+        {
+          "cue": "move",
+          "at": 102.0209,
+          "duration": 1.4569,
+          "text": "That's a lovely ball."
+        },
+        {
+          "cue": "wideR",
+          "at": 103.5488,
+          "duration": 1.0309,
+          "text": "Out to the right."
+        },
+        {
+          "cue": "cross",
+          "at": 104.6507,
+          "duration": 1.2179,
+          "text": "In comes the cross!"
+        },
+        {
+          "cue": "save",
+          "at": 105.9396,
+          "duration": 1.5064,
+          "text": "Oh, what a save!"
+        },
+        {
+          "cue": "loose",
+          "at": 107.517,
+          "duration": 0.9635,
+          "text": "Still loose…"
+        },
+        {
+          "cue": "rebound",
+          "at": 108.5515,
+          "duration": 1.7806,
+          "text": "Oh, he's put it away!"
+        },
+        {
+          "cue": "first",
+          "at": 110.4031,
+          "duration": 1.8611,
+          "text": "And there's the breakthrough!"
+        },
+        {
+          "cue": "replayLoose",
+          "at": 112.3353,
+          "duration": 3.7295,
+          "text": "Now look at this again. The keeper does well to stop the first one."
+        },
+        {
+          "cue": "move",
+          "at": 116.1357,
+          "duration": 1.4203,
+          "text": "Nicely played."
+        },
+        {
+          "cue": "sequence",
+          "at": 117.627,
+          "duration": 2.3531,
+          "text": "They're knocking it about quite nicely now."
+        },
+        {
+          "cue": "space",
+          "at": 120.0512,
+          "duration": 1.3202,
+          "text": "A little bit of room here."
+        },
+        {
+          "cue": "return",
+          "at": 121.4423,
+          "duration": 1.5902,
+          "text": "And back it comes."
+        },
+        {
+          "cue": "turn",
+          "at": 123.1036,
+          "duration": 1.1232,
+          "text": "He's read that well."
+        },
+        {
+          "cue": "wideL",
+          "at": 124.2978,
+          "duration": 0.9314,
+          "text": "Out to the left."
+        },
+        {
+          "cue": "change",
+          "at": 125.3002,
+          "duration": 1.1478,
+          "text": "They're switching the play."
+        },
+        {
+          "cue": "back",
+          "at": 126.519,
+          "duration": 0.9794,
+          "text": "All the way back."
+        },
+        {
+          "cue": "time",
+          "at": 127.5695,
+          "duration": 1.4323,
+          "text": "He can take his time here."
+        },
+        {
+          "cue": "sequence",
+          "at": 129.0727,
+          "duration": 1.7997,
+          "text": "Making the ball do the work."
+        },
+        {
+          "cue": "turn",
+          "at": 130.9434,
+          "duration": 0.9959,
+          "text": "Well cut out."
+        },
+        {
+          "cue": "probe",
+          "at": 132.0103,
+          "duration": 0.6538,
+          "text": "Now then…"
+        },
+        {
+          "cue": "press",
+          "at": 132.7351,
+          "duration": 0.9649,
+          "text": "Two men on him."
+        },
+        {
+          "cue": "return",
+          "at": 133.771,
+          "duration": 1.5188,
+          "text": "That's a neat one-two."
+        },
+        {
+          "cue": "break",
+          "at": 135.3608,
+          "duration": 1.4833,
+          "text": "And away they come!"
+        },
+        {
+          "cue": "channel",
+          "at": 136.9151,
+          "duration": 1.0955,
+          "text": "Slipped through."
+        },
+        {
+          "cue": "wing",
+          "at": 138.0815,
+          "duration": 1.2814,
+          "text": "Can he get the cross in?"
+        },
+        {
+          "cue": "cross",
+          "at": 139.434,
+          "duration": 1.0895,
+          "text": "Played into the middle!"
+        },
+        {
+          "cue": "chance",
+          "at": 140.5944,
+          "duration": 0.9998,
+          "text": "Here's a chance!"
+        },
+        {
+          "cue": "shot",
+          "at": 141.6652,
+          "duration": 0.7986,
+          "text": "He's hit it!"
+        },
+        {
+          "cue": "block",
+          "at": 142.5348,
+          "duration": 1.0352,
+          "text": "Charged down!"
+        },
+        {
+          "cue": "attack",
+          "at": 143.641,
+          "duration": 1.3184,
+          "text": "They're coming forward again."
+        },
+        {
+          "cue": "channel",
+          "at": 145.0304,
+          "duration": 0.7595,
+          "text": "Through the middle."
+        },
+        {
+          "cue": "byline",
+          "at": 145.8609,
+          "duration": 1.2089,
+          "text": "He's got to the byline."
+        },
+        {
+          "cue": "cut",
+          "at": 147.1407,
+          "duration": 0.7645,
+          "text": "Pulled back!"
+        },
+        {
+          "cue": "header",
+          "at": 147.9762,
+          "duration": 0.7148,
+          "text": "The header!"
+        },
+        {
+          "cue": "hold",
+          "at": 148.762,
+          "duration": 1.3228,
+          "text": "Straight at the keeper."
+        },
+        {
+          "cue": "chance",
+          "at": 150.1559,
+          "duration": 0.8808,
+          "text": "He's in here!"
+        },
+        {
+          "cue": "chance",
+          "at": 151.1077,
+          "duration": 1.7414,
+          "text": "Oh, he's got a chance here!"
+        },
+        {
+          "cue": "goal",
+          "at": 152.92,
+          "duration": 1.3934,
+          "text": "What a finish!"
+        },
+        {
+          "cue": "crowd",
+          "at": 154.3845,
+          "duration": 1.6385,
+          "text": "Listen to that roar!"
+        },
+        {
+          "cue": "routine",
+          "at": 156.094,
+          "duration": 1.5405,
+          "text": "He made that look easy."
+        }
+      ]
+    },
+    {
+      "file": "./audio/commentary/en-analysis-98.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "replay",
+          "at": 0.17,
+          "duration": 1.7865,
+          "text": "Let's have another look at the goal."
+        },
+        {
+          "cue": "replayLow",
+          "at": 2.0275,
+          "duration": 3.9299,
+          "text": "See how he keeps it down. Very difficult for a goalkeeper."
+        },
+        {
+          "cue": "replayTop",
+          "at": 6.0285,
+          "duration": 2.7924,
+          "text": "Look at that. Right up in the top corner!"
+        },
+        {
+          "cue": "replayLoose",
+          "at": 8.8919,
+          "duration": 2.7849,
+          "text": "Who's first to the loose ball? There's your answer."
+        },
+        {
+          "cue": "replayCorner",
+          "at": 11.7477,
+          "duration": 2.4935,
+          "text": "Well, the trouble started with that corner."
+        },
+        {
+          "cue": "replayFree",
+          "at": 14.3123,
+          "duration": 2.9986,
+          "text": "Straight from the free kick. Beautifully struck."
+        },
+        {
+          "cue": "replayCross",
+          "at": 17.3819,
+          "duration": 2.2683,
+          "text": "And just look at the ball in from the wing."
+        },
+        {
+          "cue": "minute30",
+          "at": 19.7213,
+          "duration": 1.3111,
+          "text": "Half an hour gone."
+        },
+        {
+          "cue": "minute60",
+          "at": 21.1034,
+          "duration": 1.5246,
+          "text": "An hour played now."
+        },
+        {
+          "cue": "minute75",
+          "at": 22.699,
+          "duration": 1.6811,
+          "text": "A quarter of an hour to go."
+        },
+        {
+          "cue": "minute85",
+          "at": 24.4511,
+          "duration": 3.572,
+          "text": "Five minutes left, plus any time the referee adds on."
+        },
+        {
+          "cue": "extra",
+          "at": 28.0942,
+          "duration": 1.6673,
+          "text": "Into injury time now."
+        },
+        {
+          "cue": "nil",
+          "at": 29.8325,
+          "duration": 1.6356,
+          "text": "Still no goals here."
+        },
+        {
+          "cue": "tight",
+          "at": 31.5391,
+          "duration": 1.6063,
+          "text": "Just the one goal in it."
+        },
+        {
+          "cue": "even",
+          "at": 33.2164,
+          "duration": 1.7047,
+          "text": "Nothing between the sides."
+        },
+        {
+          "cue": "late",
+          "at": 34.9921,
+          "duration": 1.9221,
+          "text": "Is there time for one more chance?"
+        },
+        {
+          "cue": "firstLate",
+          "at": 36.9853,
+          "duration": 2.0193,
+          "text": "Still waiting for the first goal."
+        },
+        {
+          "cue": "minute15",
+          "at": 39.0756,
+          "duration": 1.6517,
+          "text": "A quarter of an hour gone."
+        },
+        {
+          "cue": "full",
+          "at": 40.7983,
+          "duration": 1.5468,
+          "text": "There's the final whistle."
+        },
+        {
+          "cue": "full",
+          "at": 42.416,
+          "duration": 2.3912,
+          "text": "And that's it. It's all over."
+        },
+        {
+          "cue": "draw",
+          "at": 44.8783,
+          "duration": 1.3493,
+          "text": "A draw it is, then."
+        },
+        {
+          "cue": "goalless",
+          "at": 46.2985,
+          "duration": 2.6989,
+          "text": "Well, neither side could find a way through."
+        },
+        {
+          "cue": "one",
+          "at": 49.0684,
+          "duration": 1.9303,
+          "text": "A single goal has settled it."
+        },
+        {
+          "cue": "close",
+          "at": 51.0696,
+          "duration": 1.7288,
+          "text": "They win it by the odd goal."
+        },
+        {
+          "cue": "win",
+          "at": 52.8694,
+          "duration": 1.6839,
+          "text": "A clear margin in the end."
+        },
+        {
+          "cue": "bye",
+          "at": 54.6243,
+          "duration": 2.1915,
+          "text": "So from all of us here, goodbye."
+        },
+        {
+          "cue": "bye",
+          "at": 56.8867,
+          "duration": 2.7911,
+          "text": "It's been a pleasure having your company. Goodbye."
+        },
+        {
+          "cue": "extra",
+          "at": 59.7489,
+          "duration": 1.5726,
+          "text": "We're into time added on."
+        },
+        {
+          "cue": "replayNear",
+          "at": 61.3925,
+          "duration": 4.248,
+          "text": "There it is again. From there, he simply had to score."
+        },
+        {
+          "cue": "replayFar",
+          "at": 65.7115,
+          "duration": 1.7877,
+          "text": "Well, look where he hits it from!"
+        },
+        {
+          "cue": "replay",
+          "at": 67.5702,
+          "duration": 2.2323,
+          "text": "Well, that really is worth another look."
+        },
+        {
+          "cue": "replayHead",
+          "at": 69.8735,
+          "duration": 2.2595,
+          "text": "Got his head to it, and that was enough."
+        },
+        {
+          "cue": "replayPen",
+          "at": 72.204,
+          "duration": 2.266,
+          "text": "Here it is again, from the penalty spot."
+        },
+        {
+          "cue": "replayFrame",
+          "at": 74.541,
+          "duration": 1.8014,
+          "text": "A little help from the woodwork there."
+        },
+        {
+          "cue": "replayMove",
+          "at": 76.4135,
+          "duration": 2.6627,
+          "text": "Some lovely passing in the build-up to that goal."
+        },
+        {
+          "cue": "s10",
+          "at": 79.1472,
+          "duration": 0.8338,
+          "text": "One nil."
+        },
+        {
+          "cue": "s20",
+          "at": 80.052,
+          "duration": 0.7352,
+          "text": "Two nil."
+        },
+        {
+          "cue": "s11",
+          "at": 80.8582,
+          "duration": 0.9414,
+          "text": "One apiece."
+        },
+        {
+          "cue": "s21",
+          "at": 81.8706,
+          "duration": 0.7748,
+          "text": "Two one."
+        },
+        {
+          "cue": "s31",
+          "at": 82.7165,
+          "duration": 0.8761,
+          "text": "Three one."
+        },
+        {
+          "cue": "s22",
+          "at": 83.6636,
+          "duration": 0.7845,
+          "text": "Two all."
+        },
+        {
+          "cue": "s30",
+          "at": 84.5191,
+          "duration": 1.02,
+          "text": "Three nil."
+        },
+        {
+          "cue": "s32",
+          "at": 85.6101,
+          "duration": 0.9171,
+          "text": "Three two."
+        },
+        {
+          "cue": "s33",
+          "at": 86.5982,
+          "duration": 1.0482,
+          "text": "Three apiece."
+        },
+        {
+          "cue": "s40",
+          "at": 87.7174,
+          "duration": 0.9412,
+          "text": "Four nil."
+        },
+        {
+          "cue": "s41",
+          "at": 88.7296,
+          "duration": 0.8975,
+          "text": "Four one."
+        },
+        {
+          "cue": "s42",
+          "at": 89.6981,
+          "duration": 0.9015,
+          "text": "Four two."
+        },
+        {
+          "cue": "s43",
+          "at": 90.6706,
+          "duration": 0.9903,
+          "text": "Four three."
+        },
+        {
+          "cue": "s00",
+          "at": 91.7319,
+          "duration": 0.8612,
+          "text": "Nil nil."
+        },
+        {
+          "cue": "break",
+          "at": 92.6641,
+          "duration": 2.051,
+          "text": "Here's a chance to catch them on the break."
+        },
+        {
+          "cue": "replayGlove",
+          "at": 94.7861,
+          "duration": 3.0885,
+          "text": "Look, he gets a hand to it, but he can't keep it out."
+        },
+        {
+          "cue": "replaySecond",
+          "at": 97.9455,
+          "duration": 2.1119,
+          "text": "First to react. That's the key."
+        }
+      ]
+    }
+  ],
+  "packs": {
+    "retro-legends": "./data/packs/retro-legends/commentary-en.json?v=mic98"
+  }
+}

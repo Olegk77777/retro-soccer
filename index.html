@@ -357,9 +357,9 @@
     }
 
   </style>
-  <link rel="stylesheet" href="./styles/telecast.css?v=portrait91">
-  <link rel="stylesheet" href="./styles/album.css?v=portrait91">
-  <link rel="stylesheet" href="./styles/menu.css?v=portrait91">
+  <link rel="stylesheet" href="./styles/telecast.css?v=mic98">
+  <link rel="stylesheet" href="./styles/album.css?v=mic98">
+  <link rel="stylesheet" href="./styles/menu.css?v=mic98">
 </head>
 <body>
 <script>
@@ -518,13 +518,14 @@
 
     <h3 id="sound-section" data-open="1">ЗВУК МАТЧА</h3>
     <div class="sound-mix">
+      <label>Комментатор <input id="set-voice" type="range" aria-label="Английский комментатор" min="0" max="100" step="5"><output id="set-voice-val" for="set-voice"></output></label>
       <label>Трибуны <input id="set-crowd" type="range" min="0" max="100" step="5"><output id="set-crowd-val" for="set-crowd"></output></label>
       <label>Поле <input id="set-field" type="range" min="0" max="100" step="5"><output id="set-field-val" for="set-field"></output></label>
       <label>Свисток <input id="set-ref" type="range" min="0" max="100" step="5"><output id="set-ref-val" for="set-ref"></output></label>
     </div>
     <button type="button" id="sound-defaults">ВЕРНУТЬ ЗВУК ЭФИРА</button>
     <button type="button" id="sound-done">ГОТОВО</button>
-    <div class="row">«Поле» меняет громкость мяча, бутс, перчаток и ворот. Арбитр и трибуны звучат отдельно. Чтобы включить звук после тихого старта, подними нужный ползунок или верни звук эфира.</div>
+    <div class="row">Комментатор ведёт матч на английском. Убавь его до нуля, чтобы оставить звуки стадиона. «Поле» меняет громкость мяча, бутс, перчаток и ворот. Арбитр и трибуны звучат отдельно. Чтобы включить звук после тихого старта, подними нужный ползунок или верни звук эфира.</div>
 
     <h3 data-open="1">КАМЕРА</h3>
     <label class="adjust">Подлёт к дальней бровке
@@ -662,7 +663,7 @@
   <section id="sound-gate" aria-label="Главное меню" aria-busy="true">
     <div id="air-loading" role="status">ПОДГОТОВКА ЭФИРА</div>
     <div class="cover">
-      <img class="cover-title" src="./textures/tv/football98.svg?v=portrait91" alt="Футбол 98">
+      <img class="cover-title" src="./textures/tv/football98.svg?v=air86" alt="Футбол 98">
       <div class="match-bill">
         <div id="sg-teams"></div>
         <div id="sg-venue"></div>
@@ -760,63 +761,66 @@
        вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
   <script type="importmap">
     { "imports": {
-      "./src/telecast.js": "./src/telecast.js?v=portrait91",
-      "./src/album.js": "./src/album.js?v=portrait91",
-      "./src/stickers.js": "./src/stickers.js?v=portrait91",
-      "./src/pack.js": "./src/pack.js?v=portrait91",
-      "./src/config.js": "./src/config.js?v=portrait91",
-      "./src/face.js": "./src/face.js?v=portrait91",
-      "./src/gaze.js": "./src/gaze.js?v=portrait91",
-      "./src/hair.js": "./src/hair.js?v=portrait91",
-      "./src/cloth.js": "./src/cloth.js?v=portrait91",
-      "./src/sleeves.js": "./src/sleeves.js?v=portrait91",
-      "./src/player.js": "./src/player.js?v=portrait91",
-      "./src/balance.js": "./src/balance.js?v=portrait91",
-      "./src/inside-foot.js": "./src/inside-foot.js?v=portrait91",
-      "./src/strike-motion.js": "./src/strike-motion.js?v=portrait91",
-      "./src/footwork.js": "./src/footwork.js?v=portrait91",
-      "./src/ground.js": "./src/ground.js?v=portrait91",
-      "./src/match.js": "./src/match.js?v=portrait91",
-      "./src/free-kick.js": "./src/free-kick.js?v=portrait91",
-      "./src/input.js": "./src/input.js?v=portrait91",
-      "./src/divots.js": "./src/divots.js?v=portrait91",
-      "./src/replay.js": "./src/replay.js?v=portrait91",
-      "./src/field-track.js": "./src/field-track.js?v=portrait91",
-      "./src/field-sound.js": "./src/field-sound.js?v=portrait91",
-      "./src/match-sound.js": "./src/match-sound.js?v=portrait91",
-      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=portrait91",
-      "./src/sfx.js": "./src/sfx.js?v=portrait91",
-      "./src/audioctx.js": "./src/audioctx.js?v=portrait91",
-      "./src/crowd.js": "./src/crowd.js?v=portrait91",
-      "./src/turf-blades.js": "./src/turf-blades.js?v=portrait91",
-      "./src/turf.js": "./src/turf.js?v=portrait91",
-      "./src/daylight.js": "./src/daylight.js?v=portrait91",
-      "./src/terraces.js": "./src/terraces.js?v=portrait91",
-      "./src/scene.js": "./src/scene.js?v=portrait91",
-      "./src/canopy.js": "./src/canopy.js?v=portrait91",
-      "./src/sun-shadows.js": "./src/sun-shadows.js?v=portrait91",
-      "./src/stadium-light.js": "./src/stadium-light.js?v=portrait91",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=portrait91",
-      "./src/quadpool.js": "./src/quadpool.js?v=portrait91",
-      "./src/rimlight.js": "./src/rimlight.js?v=portrait91",
-      "./src/crt.js": "./src/crt.js?v=portrait91",
-      "./src/broadcast.js": "./src/broadcast.js?v=portrait91",
-      "./src/radar.js": "./src/radar.js?v=portrait91",
-      "./src/ball.js": "./src/ball.js?v=portrait91",
-      "./src/goal-net.js": "./src/goal-net.js?v=portrait91",
-      "./src/goal-frame.js": "./src/goal-frame.js?v=portrait91",
-      "./src/frame-blend.js": "./src/frame-blend.js?v=portrait91",
-      "./src/goal.js": "./src/goal.js?v=portrait91",
-      "./src/corners.js": "./src/corners.js?v=portrait91",
-      "./src/kitnum.js": "./src/kitnum.js?v=portrait91",
-      "./src/body-light.js": "./src/body-light.js?v=portrait91",
-      "./src/fabric.js": "./src/fabric.js?v=portrait91",
-      "./src/headshape.js": "./src/headshape.js?v=portrait91",
-      "./src/officials.js": "./src/officials.js?v=portrait91",
+      "./src/telecast.js": "./src/telecast.js?v=mic98",
+      "./src/album.js": "./src/album.js?v=mic98",
+      "./src/stickers.js": "./src/stickers.js?v=mic98",
+      "./src/pack.js": "./src/pack.js?v=mic98",
+      "./src/config.js": "./src/config.js?v=mic98",
+      "./src/face.js": "./src/face.js?v=mic98",
+      "./src/gaze.js": "./src/gaze.js?v=mic98",
+      "./src/hair.js": "./src/hair.js?v=mic98",
+      "./src/cloth.js": "./src/cloth.js?v=mic98",
+      "./src/sleeves.js": "./src/sleeves.js?v=mic98",
+      "./src/player.js": "./src/player.js?v=mic98",
+      "./src/balance.js": "./src/balance.js?v=mic98",
+      "./src/inside-foot.js": "./src/inside-foot.js?v=mic98",
+      "./src/strike-motion.js": "./src/strike-motion.js?v=mic98",
+      "./src/footwork.js": "./src/footwork.js?v=mic98",
+      "./src/ground.js": "./src/ground.js?v=mic98",
+      "./src/match.js": "./src/match.js?v=mic98",
+      "./src/free-kick.js": "./src/free-kick.js?v=mic98",
+      "./src/input.js": "./src/input.js?v=mic98",
+      "./src/divots.js": "./src/divots.js?v=mic98",
+      "./src/replay.js": "./src/replay.js?v=mic98",
+      "./src/field-track.js": "./src/field-track.js?v=mic98",
+      "./src/field-sound.js": "./src/field-sound.js?v=mic98",
+      "./src/match-sound.js": "./src/match-sound.js?v=mic98",
+      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=mic98",
+      "./src/sfx.js": "./src/sfx.js?v=mic98",
+      "./src/audioctx.js": "./src/audioctx.js?v=mic98",
+      "./src/voice.js": "./src/voice.js?v=mic98",
+      "./src/commentary.js": "./src/commentary.js?v=mic98",
+      "./src/commentary-play.js": "./src/commentary-play.js?v=mic98",
+      "./src/crowd.js": "./src/crowd.js?v=mic98",
+      "./src/turf-blades.js": "./src/turf-blades.js?v=mic98",
+      "./src/turf.js": "./src/turf.js?v=mic98",
+      "./src/daylight.js": "./src/daylight.js?v=mic98",
+      "./src/terraces.js": "./src/terraces.js?v=mic98",
+      "./src/scene.js": "./src/scene.js?v=mic98",
+      "./src/canopy.js": "./src/canopy.js?v=mic98",
+      "./src/sun-shadows.js": "./src/sun-shadows.js?v=mic98",
+      "./src/stadium-light.js": "./src/stadium-light.js?v=mic98",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=mic98",
+      "./src/quadpool.js": "./src/quadpool.js?v=mic98",
+      "./src/rimlight.js": "./src/rimlight.js?v=mic98",
+      "./src/crt.js": "./src/crt.js?v=mic98",
+      "./src/broadcast.js": "./src/broadcast.js?v=mic98",
+      "./src/radar.js": "./src/radar.js?v=mic98",
+      "./src/ball.js": "./src/ball.js?v=mic98",
+      "./src/goal-net.js": "./src/goal-net.js?v=mic98",
+      "./src/goal-frame.js": "./src/goal-frame.js?v=mic98",
+      "./src/frame-blend.js": "./src/frame-blend.js?v=mic98",
+      "./src/goal.js": "./src/goal.js?v=mic98",
+      "./src/corners.js": "./src/corners.js?v=mic98",
+      "./src/kitnum.js": "./src/kitnum.js?v=mic98",
+      "./src/body-light.js": "./src/body-light.js?v=mic98",
+      "./src/fabric.js": "./src/fabric.js?v=mic98",
+      "./src/headshape.js": "./src/headshape.js?v=mic98",
+      "./src/officials.js": "./src/officials.js?v=mic98",
       "three": "./vendor/three.module.js",
       "three/addons/": "./vendor/jsm/"
     } }
   </script>
-  <script type="module" src="./src/main.js?v=portrait91"></script>
+  <script type="module" src="./src/main.js?v=mic98"></script>
 </body>
 </html>

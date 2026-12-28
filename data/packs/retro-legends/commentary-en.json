@@ -1,0 +1,471 @@
+{
+  "pack": "retro-legends",
+  "venue": "НАЦИОНАЛЬНЫЙ СТАДИОН · 12 ИЮЛЯ 1998",
+  "teams": [
+    "БРАЗИЛИА",
+    "ГАЛЛИЯ"
+  ],
+  "players": [
+    {
+      "name": "ТАФАРЕЛО",
+      "file": "./audio/commentary/retro-legends/en-home-01.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/ТАФАРЕЛО",
+          "at": 0.17,
+          "duration": 0.8762,
+          "text": "Taffarello."
+        },
+        {
+          "cue": "shout/ТАФАРЕЛО",
+          "at": 1.1172,
+          "duration": 0.9649,
+          "text": "Taffarello!"
+        }
+      ]
+    },
+    {
+      "name": "Р. КАРЛЕС",
+      "file": "./audio/commentary/retro-legends/en-home-06.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/Р. КАРЛЕС",
+          "at": 0.17,
+          "duration": 0.8341,
+          "text": "Carles."
+        },
+        {
+          "cue": "shout/Р. КАРЛЕС",
+          "at": 1.0751,
+          "duration": 0.7634,
+          "text": "Carles!"
+        }
+      ]
+    },
+    {
+      "name": "АЛДАИРО",
+      "file": "./audio/commentary/retro-legends/en-home-03.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/АЛДАИРО",
+          "at": 0.17,
+          "duration": 0.8572,
+          "text": "Aldairo."
+        },
+        {
+          "cue": "shout/АЛДАИРО",
+          "at": 1.0982,
+          "duration": 0.972,
+          "text": "Aldairo!"
+        }
+      ]
+    },
+    {
+      "name": "Ж. БАЛЬЯНО",
+      "file": "./audio/commentary/retro-legends/en-home-04.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/Ж. БАЛЬЯНО",
+          "at": 0.17,
+          "duration": 0.8775,
+          "text": "Balyano."
+        },
+        {
+          "cue": "shout/Ж. БАЛЬЯНО",
+          "at": 1.1185,
+          "duration": 0.8996,
+          "text": "Balyano!"
+        }
+      ]
+    },
+    {
+      "name": "КАФО",
+      "file": "./audio/commentary/retro-legends/en-home-02.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/КАФО",
+          "at": 0.17,
+          "duration": 0.6801,
+          "text": "Caffo."
+        },
+        {
+          "cue": "shout/КАФО",
+          "at": 0.9211,
+          "duration": 0.7326,
+          "text": "Caffo!"
+        }
+      ]
+    },
+    {
+      "name": "РИВАЛЬДИ",
+      "file": "./audio/commentary/retro-legends/en-home-10.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/РИВАЛЬДИ",
+          "at": 0.17,
+          "duration": 0.8813,
+          "text": "Rivaldi."
+        },
+        {
+          "cue": "shout/РИВАЛЬДИ",
+          "at": 1.1223,
+          "duration": 0.8658,
+          "text": "Rivaldi!"
+        }
+      ]
+    },
+    {
+      "name": "ДУНГО",
+      "file": "./audio/commentary/retro-legends/en-home-08.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/ДУНГО",
+          "at": 0.17,
+          "duration": 0.7829,
+          "text": "Dungo."
+        },
+        {
+          "cue": "shout/ДУНГО",
+          "at": 1.0239,
+          "duration": 0.7203,
+          "text": "Dungo!"
+        }
+      ]
+    },
+    {
+      "name": "САМПАЙРО",
+      "file": "./audio/commentary/retro-legends/en-home-05.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/САМПАЙРО",
+          "at": 0.17,
+          "duration": 0.9331,
+          "text": "Sampairo."
+        },
+        {
+          "cue": "shout/САМПАЙРО",
+          "at": 1.1741,
+          "duration": 0.999,
+          "text": "Sampairo!"
+        }
+      ]
+    },
+    {
+      "name": "ЛЕОНАРДИ",
+      "file": "./audio/commentary/retro-legends/en-home-11.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/ЛЕОНАРДИ",
+          "at": 0.17,
+          "duration": 0.904,
+          "text": "Leonardi."
+        },
+        {
+          "cue": "shout/ЛЕОНАРДИ",
+          "at": 1.145,
+          "duration": 0.9327,
+          "text": "Leonardi!"
+        }
+      ]
+    },
+    {
+      "name": "РОЛАНДО",
+      "file": "./audio/commentary/retro-legends/en-home-09.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/РОЛАНДО",
+          "at": 0.17,
+          "duration": 0.8886,
+          "text": "Rolando."
+        },
+        {
+          "cue": "shout/РОЛАНДО",
+          "at": 1.1296,
+          "duration": 0.846,
+          "text": "Rolando!"
+        }
+      ]
+    },
+    {
+      "name": "БЕБЕТИ",
+      "file": "./audio/commentary/retro-legends/en-home-07.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/БЕБЕТИ",
+          "at": 0.17,
+          "duration": 0.8275,
+          "text": "Bebetti."
+        },
+        {
+          "cue": "shout/БЕБЕТИ",
+          "at": 1.0685,
+          "duration": 0.7819,
+          "text": "Bebetti!"
+        }
+      ]
+    },
+    {
+      "name": "БАРТЕЛЬ",
+      "file": "./audio/commentary/retro-legends/en-away-16.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/БАРТЕЛЬ",
+          "at": 0.17,
+          "duration": 0.8244,
+          "text": "Bartel."
+        },
+        {
+          "cue": "shout/БАРТЕЛЬ",
+          "at": 1.0654,
+          "duration": 0.8589,
+          "text": "Bartel!"
+        }
+      ]
+    },
+    {
+      "name": "ЛИЗАРАНЮ",
+      "file": "./audio/commentary/retro-legends/en-away-03.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/ЛИЗАРАНЮ",
+          "at": 0.17,
+          "duration": 0.9377,
+          "text": "Lizarañu."
+        },
+        {
+          "cue": "shout/ЛИЗАРАНЮ",
+          "at": 1.1787,
+          "duration": 0.9367,
+          "text": "Lizarañu!"
+        }
+      ]
+    },
+    {
+      "name": "ДЕССАЙ",
+      "file": "./audio/commentary/retro-legends/en-away-08.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/ДЕССАЙ",
+          "at": 0.17,
+          "duration": 0.7846,
+          "text": "Dessay."
+        },
+        {
+          "cue": "shout/ДЕССАЙ",
+          "at": 1.0256,
+          "duration": 0.8554,
+          "text": "Dessay!"
+        }
+      ]
+    },
+    {
+      "name": "БЛОН",
+      "file": "./audio/commentary/retro-legends/en-away-05.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/БЛОН",
+          "at": 0.17,
+          "duration": 0.5796,
+          "text": "Blon."
+        },
+        {
+          "cue": "shout/БЛОН",
+          "at": 0.8206,
+          "duration": 0.6923,
+          "text": "Blon!"
+        }
+      ]
+    },
+    {
+      "name": "ТЮРЕН",
+      "file": "./audio/commentary/retro-legends/en-away-15.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/ТЮРЕН",
+          "at": 0.17,
+          "duration": 0.7453,
+          "text": "Turenne."
+        },
+        {
+          "cue": "shout/ТЮРЕН",
+          "at": 0.9863,
+          "duration": 0.7717,
+          "text": "Turenne!"
+        }
+      ]
+    },
+    {
+      "name": "ПЕТИЛЬ",
+      "file": "./audio/commentary/retro-legends/en-away-17.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/ПЕТИЛЬ",
+          "at": 0.17,
+          "duration": 0.7643,
+          "text": "Petille."
+        },
+        {
+          "cue": "shout/ПЕТИЛЬ",
+          "at": 1.0053,
+          "duration": 0.7539,
+          "text": "Petille!"
+        }
+      ]
+    },
+    {
+      "name": "ДЮШАМ",
+      "file": "./audio/commentary/retro-legends/en-away-07.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/ДЮШАМ",
+          "at": 0.17,
+          "duration": 0.8478,
+          "text": "Dusham."
+        },
+        {
+          "cue": "shout/ДЮШАМ",
+          "at": 1.0888,
+          "duration": 0.8067,
+          "text": "Dusham!"
+        }
+      ]
+    },
+    {
+      "name": "КАРАМБО",
+      "file": "./audio/commentary/retro-legends/en-away-04.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/КАРАМБО",
+          "at": 0.17,
+          "duration": 0.7858,
+          "text": "Carambo."
+        },
+        {
+          "cue": "shout/КАРАМБО",
+          "at": 1.0268,
+          "duration": 0.8204,
+          "text": "Carambo!"
+        }
+      ]
+    },
+    {
+      "name": "ДЖОРКАЕВ",
+      "file": "./audio/commentary/retro-legends/en-away-06.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/ДЖОРКАЕВ",
+          "at": 0.17,
+          "duration": 1.0144,
+          "text": "Djorkaev."
+        },
+        {
+          "cue": "shout/ДЖОРКАЕВ",
+          "at": 1.2554,
+          "duration": 1.0794,
+          "text": "Djorkaev!"
+        },
+        {
+          "cue": "shout/ДЖОРКАЕВ",
+          "at": 2.4058,
+          "duration": 0.8466,
+          "text": "Djorkaev!"
+        }
+      ]
+    },
+    {
+      "name": "ЗИДАЛЬ",
+      "file": "./audio/commentary/retro-legends/en-away-10.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/ЗИДАЛЬ",
+          "at": 0.17,
+          "duration": 0.8402,
+          "text": "Zidahl."
+        },
+        {
+          "cue": "shout/ЗИДАЛЬ",
+          "at": 1.0812,
+          "duration": 0.8216,
+          "text": "Zidahl!"
+        }
+      ]
+    },
+    {
+      "name": "ГИВАРД",
+      "file": "./audio/commentary/retro-legends/en-away-09.mp3?v=mic98",
+      "cues": [
+        {
+          "cue": "name/ГИВАРД",
+          "at": 0.17,
+          "duration": 0.8336,
+          "text": "Gueevard."
+        },
+        {
+          "cue": "shout/ГИВАРД",
+          "at": 1.0746,
+          "duration": 0.782,
+          "text": "Gueevard!"
+        }
+      ]
+    }
+  ],
+  "fixture": {
+    "file": "./audio/commentary/en-fixture-98.mp3?v=mic98",
+    "cues": [
+      {
+        "cue": "teams",
+        "at": 0.17,
+        "duration": 2.2866,
+        "text": "It's Brasilia against Gallia."
+      },
+      {
+        "cue": "win0",
+        "at": 2.5276,
+        "duration": 2.4583,
+        "text": "So, a win for Brasilia."
+      },
+      {
+        "cue": "win1",
+        "at": 5.0569,
+        "duration": 1.8307,
+        "text": "Victory goes to Gallia."
+      },
+      {
+        "cue": "drawTeam",
+        "at": 6.9586,
+        "duration": 2.6755,
+        "text": "Brasilia and Gallia finish all square."
+      },
+      {
+        "cue": "lead0",
+        "at": 9.7051,
+        "duration": 1.4679,
+        "text": "Brasilia are in front!"
+      },
+      {
+        "cue": "lead1",
+        "at": 11.244,
+        "duration": 1.3284,
+        "text": "Gallia take the lead!"
+      },
+      {
+        "cue": "level0",
+        "at": 12.6434,
+        "duration": 2.2232,
+        "text": "And Brasilia are back on terms!"
+      },
+      {
+        "cue": "level1",
+        "at": 14.9376,
+        "duration": 1.3906,
+        "text": "Gallia are level!"
+      },
+      {
+        "cue": "welcome2",
+        "at": 16.3992,
+        "duration": 2.3011,
+        "text": "Welcome to the National Stadium."
+      }
+    ]
+  }
+}

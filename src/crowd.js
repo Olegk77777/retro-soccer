@@ -204,14 +204,26 @@ function ensureMix() {
   comp.connect(hp);
   hp.connect(lp);
   lp.connect(master);
-  master.connect(tvOutput(ctx));
+  const duck = ctx.createGain();
+  master.connect(duck);
+  duck.connect(tvOutput(ctx));
 
   const layer = (v) => { const g = ctx.createGain(); g.gain.value = v; g.connect(bus); return g; };
   mix = {
-    ctx, master, bus, lp,
+    ctx, master, bus, lp, duck,
     base: layer(0), hot: layer(0), ultras: layer(0), event: layer(1),
   };
   return mix;
+}
+
+// Диктор чуть отодвигает трибуны. Свисток и поле остаются в исходном
+// балансе, регулятор зрителя независим. Возврат планируем по часам звука.
+export function underVoice(volume, end) {
+  if (!mix) return;
+  const t=mix.ctx.currentTime, g=mix.duck.gain;
+  g.cancelScheduledValues(t);
+  g.setTargetAtTime(1-CONFIG.audio.commentary.duck*volume,t,volume ? .043 : .18);
+  if (volume) g.setTargetAtTime(1,Math.max(t,end-.045),.24);
 }
 
 function playLoop(name, dest, offset = 0) {

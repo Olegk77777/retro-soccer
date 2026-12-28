@@ -18,6 +18,8 @@ import { updateRim } from './rimlight.js';
 import { updateEyes } from './gaze.js';
 import { dressPlayers } from './sleeves.js';
 import { updateCrowd, trackFieldSounds, setFieldVolume, previewField } from './sfx.js';
+import { Commentary } from './commentary.js';
+import { Voice } from './voice.js';
 import { loadCrowd, setCrowdVolume } from './crowd.js';
 import { Radar } from './radar.js';
 import { forceAudio, denyAudio } from './audioctx.js';
@@ -68,6 +70,8 @@ const broadcast = new Broadcast(scene);
 const divots = scene.userData.divots = new Divots(scene);
 const input = new Input();
 const crt = new CRTPipeline(renderer);
+const voice = new Voice(PACK);
+const commentary = new Commentary(voice);
 
 // Матч 11×11: команды приходят из пака атрибутики (см. src/pack.js).
 // Пак уже загружен к этому моменту — модуль ждёт его на верхнем уровне.
@@ -414,6 +418,7 @@ let settingsReturn;
 function openSettings(e) {
   e.stopPropagation();
   if (album?.open || document.body.classList.contains('pad-edit')) return;
+  commentary.quiet();
   settingsReturn = e.currentTarget;
   settingsPanel.classList.add('show');
   settingsPanel.scrollTop = 0;
@@ -428,6 +433,7 @@ settingsKey.addEventListener('click', (e) => {
 });
 settingsClose.addEventListener('click', (e) => {
   e.stopPropagation();
+  voice.stop();
   settingsPanel.classList.remove('show','quick','audio-only');
   settingsPanel.querySelector('h2').textContent = 'Настройки';
   settingsReturn?.focus({preventScroll:true});
@@ -526,6 +532,7 @@ tempoSlider.addEventListener('input', () => {
 // стирает личный баланс. Настоящий ноль сохраняется как любой другой уровень.
 const soundMixer=document.querySelector('.sound-mix');
 const levels = [
+  ['voice', CONFIG.audio.commentary.volume, v=>voice.setVolume(v)],
   ['crowd', CONFIG.audio.master, setCrowdVolume],
   ['field', CONFIG.audio.field.volume, v=>setFieldVolume('volume',v)],
   ['ref', CONFIG.audio.field.referee, v=>setFieldVolume('referee',v)],
@@ -548,11 +555,16 @@ const levels = [
   });
   slider.addEventListener('input',()=>{
     apply(slider.value,true);
-    if (+slider.value>0) ready=forceAudio();
+    if (name==='voice' && +slider.value===0) commentary.quiet();
+    if (!gateOpen && +slider.value>0) ready=forceAudio();
   });
   // Один пример при отпускании, без вмешательства в матч и запись повтора.
   slider.addEventListener('change',()=>{
-    if (name!=='crowd' && +slider.value>0) ready?.then(ok=>{ if (ok) previewField(name); });
+    if (name!=='crowd' && +slider.value>0) ready?.then(ok=>{
+      if (!ok || gateOpen || !settingsPanel.classList.contains('show')) return;
+      if (name==='voice') voice.preview();
+      else previewField(name);
+    });
   });
   return {slider,initial,apply};
 });
@@ -561,7 +573,7 @@ function defaultMix() {
 }
 document.getElementById('sound-defaults').addEventListener('click',()=>{
   defaultMix();
-  forceAudio();
+  if (!gateOpen) forceAudio();
 });
 
 // --- Стартовый вопрос про звук ---
@@ -835,6 +847,7 @@ function togglePause(device) {
     document.getElementById('pause-clock').textContent = match.hud.time.textContent;
     document.getElementById('ps-score').textContent = match.score.join(':');
   }
+  commentary.quiet();
   paused=!paused;
   document.body.classList.toggle('paused',paused);
   pauseCard.hidden=!paused;
@@ -892,6 +905,7 @@ window.addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{
   lastFrame=performance.now();
+  if(document.hidden) commentary.quiet();
   if(document.hidden && !paused && match?.state==='play') togglePause();
 });
 
@@ -948,6 +962,7 @@ function frame() {
       goals.update(playStep,match?.allPlayers);
       if (event==='goal' && match) match.onGoal();
     }
+    if (match) commentary.step(match,playStep);
   }
   // Атмосфера: веер теней ставится ПОСЛЕ движения игроков, вспышки живут сами
   if (scene.userData.flashes) scene.userData.flashes.update(dt);
@@ -1113,6 +1128,6 @@ function drawFrame(dt, t, receiver) {
 
 // Отладка: ?nocrt в адресе — рендер без CRT-прохода
 const NO_CRT = location.search.includes('nocrt');
-window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK, radar, broadcast };
+window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK, radar, broadcast, commentary };
 
 frame();

@@ -109,6 +109,7 @@
   display:grid; align-items:center; gap:.65em; min-height:2.4em;
 }
 #settings :is(.adjust,.sound-mix label) { grid-template-columns: 36% 1fr 22%; }
+#settings .sound-mix label { grid-template-columns: minmax(6.85em,36%) 1fr 2.7em; }
 #settings .adjust.choice { grid-template-columns:36% 1fr; }
 #settings label { min-width:0; }
 #settings .adjust + .adjust, #settings .sound-mix label + label { border-top:1px dotted #fff6; }
@@ -161,7 +162,7 @@
 #settings.quick .stadium-options label {
   grid-template-columns:5.4em 1fr; gap:.26em; min-height:2.63em; padding:.14em 0;
 }
-#settings.quick .sound-mix label { grid-template-columns:4.35em 1fr 2.6em; min-height:3.12em; }
+#settings.quick .sound-mix label { grid-template-columns:6.85em 1fr 2.6em; min-height:2.75em; }
 #settings.quick :is(#stadium-done,#sound-done) { display:block; width:100%; }
 #settings.quick #sound-defaults { width:100%; }
 @media (hover:hover) {
@@ -200,4 +201,5 @@
   #settings.quick .stadium-options label { min-height:33px; padding:.06em 0; }
   #settings.quick select { min-height:31px; padding-block:0; }
   #settings.quick .settings-head { padding-block:.12em; }
+  #settings.quick .sound-mix label { min-height:2.43em; }
 }
