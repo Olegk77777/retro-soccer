@@ -11,7 +11,7 @@ export async function checkSun(game=window.DBG) {
   const roofs=await (await fetch(new URL('../data/stadiums.json',import.meta.url))).json();
   const d=scene.userData,L=d.light,gl=renderer.getContext();
   const saved={mode:L.mode,sky:L.skyMode,shade:sunRig.uRoof.value.w,
-    roof:document.getElementById('set-roof').value,wet:C.weather.wet,ping:crt.ping};
+    roof:document.getElementById('set-roof').value,weather:C.weather.mode,ping:crt.ping};
   const cam=camera.clone(), checks=[];
   function ok(v,name) { if(!v)throw Error(name); checks.push(name); }
   const draw=(id,seconds,sky='clear',rewind=false)=>{
@@ -213,7 +213,7 @@ export async function checkSun(game=window.DBG) {
     ok(!waterRig.uMirrorGain.value,'На сухом поле нет отражений даже вблизи');
     return {checks,resources:warm};
   } finally {
-    C.weather.wet=saved.wet;
+    C.weather.mode=saved.weather;
     d.setRoof(roofs[saved.roof]);
     L.select(saved.mode);
     L.skyMode=saved.sky;

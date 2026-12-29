@@ -10,6 +10,9 @@ const swatch=new THREE.Color();
 export const airRig={
   ...sunRig,
   uSky:{value:gradient},
+  uWinter:{value:new THREE.Vector3()}, // слой снега, туман, ход ветра
+  uFogBall:{value:new THREE.Vector4()},
+  uBeacons:{value:Array.from({length:4},()=>new THREE.Vector3())},
   uAir:{value:new THREE.Vector4()}, // приземная дымка, тепло, дождь, закат
 };
 
@@ -98,6 +101,7 @@ export function airState(profile,state,wet) {
       .lerp(swatch.set(CONFIG.weather.sky[i]),wet?1:.7*cover)
       .lerp(swatch.set(wet?CONFIG.weather.night[i]:blue[i]),flood)
       .lerp(swatch.set(lighting.dusk[i]),twilight*(wet ? .36 : .95));
+    if(airRig.uWinter.value.x>0)gradient[i].lerp(swatch.set(0xcbd3d7),.32*(1-flood));
   }
 }
 
@@ -108,13 +112,65 @@ export const mistGLSL=roofGLSL+/* glsl */`
   uniform mat4 uToWorld;
   uniform vec3 uEye;
   uniform vec4 uAir;
+  uniform vec3 uWinter,uBeacons[4];
+  uniform vec4 uFogBall;
+
+  // Туман долины. У высокой камеры часть пути до газона проходит
+  // над самым плотным слоем. Два неоднородных пласта несёт ветром.
+  vec3 matchFog(vec3 col,vec3 ray,float lengthToSurface) {
+    float high=smoothstep(3.,24.,uEye.y);
+    float height=max(.0,uEye.y-18.)*.84+high*11.;
+    float span=min(142.,max(.0,lengthToSurface-height));
+    vec3 a=uEye+ray*min(height,lengthToSurface);
+    vec2 wind=uWinter.z*vec2(.51,-.207);
+    vec2 p=a.xz+ray.xz*span*.39;
+    float coarse=textureLod(uCloudMap,(p-wind*.32)*.004,1.).r;
+    float ribbon=textureLod(uCloudMap,(p+ray.xz*span*.47-wind*.64)*vec2(.008,.014),1.).r;
+    float low=1.-smoothstep(1.,18.,a.y+ray.y*span*.72);
+    float bank=textureLod(uCloudMap,(a.xz+ray.xz*span*.82-wind)*vec2(.017,.006),1.).r;
+    float density=.39+.61*coarse+.42*ribbon+.30*bank;
+    float k=uWinter.y>.0 ? mix(.023,.0127,high)*(.86+.34*low+.11*uFlood) : .0036;
+    float tau=k*density*span*(.65+.81*smoothstep(8.,89.,span));
+    float fade=1.-exp(-tau);
+    vec3 scatter=mix(vec3(.368,.405,.437),vec3(.214,.247,.282),uFlood);
+    vec3 sun=normalize(vec3(uRoof.x,1.,uRoof.y));
+    float forward=max(.0,dot(ray,sun));
+    scatter+=uAir.y*vec3(.115,.054,.012)*(.26+.74*pow(forward,5.));
+    // Вдоль направления на мачту путь света в воздухе длиннее. На
+    // переднем плане свечение перекрывается игроком или перекладиной.
+    vec3 bloom=vec3(0.);
+    if(uFlood>.001)for(int i=0;i<4;i++) {
+      vec3 mast=uBeacons[i]-uEye;
+      float range=length(mast);
+      float axis=clamp(dot(ray,mast/max(.01,range)),0.,1.);
+      float through=smoothstep(.38,1.2,lengthToSurface/max(.01,range));
+      vec3 hue=mix(vec3(.78,.89,1.),vec3(1.,.84,.62),i==0||i==2 ? .8 : .1);
+      bloom+=hue*through*(.16*pow(axis,7.)+.41*pow(axis,81.)+.77*pow(axis,711.));
+    }
+    scatter+=bloom*uFlood*(.72+.28*ribbon);
+    if(uWinter.y>.0) {
+      // На противоположной бровке сохраняется слабый силуэт. Верхние
+      // ряды исчезают дальше, в светлом воздухе под крышей.
+      float sky=smoothstep(83.,136.,lengthToSurface-height);
+      fade=mix(fade,.976,sky);
+      // Белые панели дальше видны в рассеянном свете. Маска по реальной
+      // глубине не пролезает сквозь вратаря, сетку или перекладину.
+      vec3 delta=uEye+ray*lengthToSurface-uFogBall.xyz;
+      if(uFogBall.w>.0 && dot(delta,delta)<1.26*uFogBall.w*uFogBall.w)
+        fade*=1.-.52*smoothstep(18.,57.,lengthToSurface);
+      scatter*=.92+.084*coarse+.069*bank;
+      return mix(col,scatter,fade);
+    }
+    return mix(col,scatter,fade*.69);
+  }
   vec3 mist(vec3 col,vec2 uv) {
-    if(uAir.x<.01)return col;
+    if(uAir.x<.01 && uWinter.x+uWinter.y<.01)return col;
     float d=texture2D(tDepth,uv).r;
     vec4 endPoint=uToWorld*vec4(uv*2.-1.,2.*d-1.,1.);
     vec3 view=endPoint.xyz/max(.00001,endPoint.w)-uEye;
     float len=length(view);
     vec3 ray=view/max(.001,len);
+    if(uWinter.x+uWinter.y>.01)return matchFog(col,ray,len);
     // Длина пути в первых восьми метрах. Если смотрим с высокой трибуны,
     // начинаем у верхней границы слоя, а не у самого объектива.
     float start=0., finish=min(108.,len);

@@ -204,8 +204,8 @@
   #settings.quick .sound-mix label { min-height:2.43em; }
 }
 
-/* В альбомной ориентации на телефоне девять настроек и «Готово»
-   занимают пять строк. Поле слева остаётся видно при смене крыши. */
+/* Десять настроек стадиона. Оставляем видимым поле при выборе света.
+   На низком экране кнопка занимает конец последней строки. */
 @container (max-height: 455px) and (min-width: 500px) {
   #settings.quick:not(.audio-only) { width:min(28em,93%); }
   #settings.quick:not(.audio-only) #stadium-section + .sect {
@@ -216,11 +216,15 @@
   #settings.quick .stadium-options label {
     grid-template-columns:minmax(0,1fr); gap:.05em; padding:0; line-height:1.17;
   }
-  #settings.quick #stadium-done { margin:0; align-self:end; }
+  #settings.quick #stadium-done { grid-column:1/-1; margin:0; align-self:end; }
 }
-@container (max-height: 350px) and (min-width: 500px) {
+@container (max-height: 367px) and (min-width: 500px) {
+  #settings.quick:not(.audio-only) { width:min(33em,94%); }
   #settings.quick:not(.audio-only) #stadium-section + .sect {
-    font-size:.91em; row-gap:2px; padding-block:.2em .32em;
+    grid-template-columns:1.14fr .91fr .95fr; font-size:.90em;
+    gap:.36em .69em; padding:.36em .62em .6em;
   }
-  #settings.quick .stadium-options label { line-height:1.03; }
+  #settings.quick .stadium-options label { line-height:1.12; }
+  #settings.quick .stadium-options select { font-size:.92em; min-height:34px; padding-inline:.25em; }
+  #settings.quick #stadium-done { grid-column:2/-1; }
 }

@@ -6,6 +6,12 @@
 
 *An original 11-a-side football game with a late-1990s TV look. The public build uses fictional teams and player names. The interface is in Russian.*
 
+## Свет и погода
+
+Кнопка [Случайно](https://olegk77777.github.io/retro-soccer/?v=sky121&pack=retro-legends&conditions=random) выбирает время суток и погоду на матч. На обложке подсвечены оба значения. Повторное нажатие закрепляет выпавшую пару. В паузе эти настройки находятся в разделе **Стадион**.
+
+В [снегопад](https://olegk77777.github.io/retro-soccer/?v=sky121&pack=retro-legends&weather=snow&light=evening&sky=variable) мяч медленнее катится, под бутсами остаются следы. Форма «По погоде» добавляет полевым игрокам перчатки. В [ночном тумане](https://olegk77777.github.io/retro-soccer/?v=sky121&pack=retro-legends&weather=fog&light=night) свет прожекторов рассеивается над полем.
+
 ## Составы, навыки и тактика
 
 На обложке открой **Составы**. Выбери игрока и нажми его оценку в альбоме или кнопку **Навыки**. Футболисты различаются по 28 характеристикам от 1 до 100. Итоговый балл зависит от амплуа. В матче каждый навык отвечает за конкретное действие, от рывка и первого касания до опеки и выхода вратаря.

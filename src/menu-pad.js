@@ -8,8 +8,9 @@ const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 
 function cover(key) {
   const start=el('sg-yes');
-  const rows=['#side-modes','.sky-controls','#level-modes','.sg-row','#cover-links']
+  const rows=['#side-modes','#light-modes','#weather-modes','#level-modes','.sg-row','#cover-links']
     .map(id=>[...document.querySelectorAll('#sound-gate '+id+' button:not(:disabled)')]);
+  rows[2].push(el('random-conditions'));
   const active=rows.some(r=>r.includes(document.activeElement))?document.activeElement:start;
   const row=rows.find(r=>r.includes(active));
   if(key==='Enter') { active.click();return; }

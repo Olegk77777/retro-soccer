@@ -179,7 +179,7 @@ export const chalkGLSL=/* glsl */`
     vec2 d=p-size;
     return length(max(d,0.))+min(0.,max(d.x,d.y));
   }
-  float chalk(vec2 pos, float grain) {
+  float chalkBand(vec2 pos, float width, float grain) {
     vec2 a=abs(pos), q=vec2(uPitch.x-a.x,a.y);
     float f=max(.001,length(fwidth(pos))*.53);
     float r=uLine*.5;
@@ -191,8 +191,11 @@ export const chalkGLSL=/* glsl */`
     d=min(d,max(abs(arc-9.15),uPitch.z-q.x));
     d=min(d,abs(length(uPitch.xy-a)-1.));
     d=min(d,min(arc,length(pos))-.092);
-    float mark=1.-smoothstep(r-f,r+f,d+.048*grain);
-    return mark*min(1.,1.38*r/f);
+    float mark=1.-smoothstep(width-f,width+f,d+.048*grain);
+    return mark*min(1.,1.38*width/f);
+  }
+  float chalk(vec2 pos, float grain) {
+    return chalkBand(pos,uLine*.5,grain);
   }
 `;
 

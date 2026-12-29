@@ -8,6 +8,8 @@ import { mountDisplay } from './display.js';
 import { mountMenuPad } from './menu-pad.js';
 import { mountAlbum, stepFocus } from './album.js';
 import { Rain } from './rain.js';
+import { Winter } from './winter.js';
+import { chooseConditions, randomConditions } from './conditions.js';
 import { InstantReplay } from './instant-replay.js';
 import { Divots } from './divots.js';
 import { lightingChoice } from './daylight.js';
@@ -42,7 +44,7 @@ renderer.setPixelRatio(1); // рендерим в маленькую текст�
 const viewOptions = new URLSearchParams(location.search);
 const requestedLight = viewOptions.get('light');
 const skySelect=document.getElementById('set-sky'), roofSelect=document.getElementById('set-roof');
-const roofs=await fetch('./data/stadiums.json?v=safari120')
+const roofs=await fetch('./data/stadiums.json?v=sky121')
   .then(r=>r.json()).catch(()=>({arc:{...CONFIG.atmosphere.roof,label:'АРКА'}}));
 for(const [id,profile] of Object.entries(roofs))roofSelect.add(new Option(profile.label,id));
 loadOption(roofSelect,'roof');
@@ -80,6 +82,7 @@ const ball = new Ball(scene, goals);
 const broadcast = new Broadcast(scene);
 const divots = scene.userData.divots = new Divots(scene);
 const rain = scene.userData.rain = new Rain(scene);
+const winter = scene.userData.winter = new Winter(scene,renderer);
 const input = new Input();
 const crt = new CRTPipeline(renderer);
 const voice = new Voice(PACK);
@@ -91,6 +94,7 @@ let match = null;
 if (PACK.teams) {
   match = new Match(scene, ball, goals, input, PACK.teams);
   match.replay.rain=rain;
+  match.replay.winter=winter;
   trackFieldSounds(match.replay);
 } else {
   console.error('Пак без составов: матч не запущен.');
@@ -158,27 +162,56 @@ skySelect.addEventListener('change',()=>{
 const selector=document.getElementById('set-light');
 const shade=document.getElementById('set-shade');
 const buttons=document.getElementById('light-modes');
-const weather=document.getElementById('set-weather'), rainButton=document.getElementById('rain-toggle');
-function selectWeather(id,save=false) {
-  CONFIG.weather.wet=id==='rain';
-  weather.value=CONFIG.weather.wet ? 'rain' : 'dry';
-  rainButton.setAttribute('aria-pressed',String(CONFIG.weather.wet));
-  rain.set(CONFIG.weather.wet);
-  stadium.select(stadium.mode);
-  if(save) saveOption('weather',weather.value);
+const weather=document.getElementById('set-weather'), weatherButtons=document.getElementById('weather-modes');
+const randomButton=document.getElementById('random-conditions'), conditions=document.getElementById('set-conditions');
+const currentPair=()=>({light:stadium.mode,weather:CONFIG.weather.mode});
+
+// Для поля и просмотра из альбома действует один комплект. Выбор
+// конкретного рукава сохраняет силу при жеребьёвке и смене погоды.
+const kitSelect=document.getElementById('set-kit');
+loadOption(kitSelect,'kit');
+function fieldKit() {
+  const kit=kitSelect.value==='auto' ? (CONFIG.weather.mode==='snow'?'winter':'short') : kitSelect.value;
+  dressPlayers(match?.roster || [],kit);
+}
+kitSelect.addEventListener('change',()=>{
+  fieldKit();
+  saveOption('kit',kitSelect.value);
+  crt.cut();
+});
+
+function presentConditions(pair,random) {
+  const W=CONFIG.weather;
+  W.mode=pair.weather;
+  rain.set(W.wet);
+  winter.set(pair.weather==='snow');
+  fieldKit();
+  stadium.select(pair.light);
+  selector.value=stadium.mode;
+  weather.value=W.mode;
+  for(const b of buttons.children)b.setAttribute('aria-pressed',String(b.value===stadium.mode));
+  for(const b of weatherButtons.children)b.setAttribute('aria-pressed',String(b.value===W.mode));
+  shade.disabled=skySelect.disabled=!stadium.profile.sun;
+  conditions.value=random?'random':'manual';
+  randomButton.setAttribute('aria-pressed',String(random));
+  const label=selector.selectedOptions[0].text+' · '+weather.selectedOptions[0].text;
+  randomButton.title=random ? label+' · Нажми, чтобы закрепить' : 'Случайное время суток и погода на каждый матч';
+  if(random)remember('f98.lastConditions',pair.light+' '+pair.weather);
   crt.cut();
 }
-loadOption(weather,'weather');
-selectWeather(weather.value);
-rainButton.addEventListener('click',()=>selectWeather(CONFIG.weather.wet?'dry':'rain',true));
-weather.addEventListener('change',()=>selectWeather(weather.value,true));
-function selectLight(id,save=false) {
-  stadium.select(id);
-  selector.value=stadium.mode;
-  for(const b of buttons.children) b.setAttribute('aria-pressed',b.value===stadium.mode);
-  shade.disabled=skySelect.disabled=!stadium.profile.sun;
-  if(save) saveOption('light',stadium.mode);
-  crt.cut();
+
+// Сохраняем личный выбор только по команде пользователя. Пара из ссылки
+// действует один раз. После отключения жеребьёвки остаётся видимая пара.
+function setConditions(pair,random=false) {
+  const wasRandom=randomButton.getAttribute('aria-pressed')==='true';
+  const previous=currentPair();
+  presentConditions(pair,random);
+  saveOption('conditions',conditions.value);
+  if(random||wasRandom||pair.light!==previous.light)saveOption('light',pair.light);
+  if(random||wasRandom||pair.weather!==previous.weather)saveOption('weather',pair.weather);
+}
+function shuffle(enabled) {
+  setConditions(enabled ? chooseConditions(currentPair()) : currentPair(),enabled);
 }
 for(const [id,mode] of Object.entries(CONFIG.atmosphere.lighting.modes)) {
   selector.add(new Option(mode.label,id));
@@ -186,13 +219,29 @@ for(const [id,mode] of Object.entries(CONFIG.atmosphere.lighting.modes)) {
   b.type='button';
   b.value=id;
   b.textContent=mode.label;
-  b.addEventListener('click',()=>selectLight(id,true));
+  b.addEventListener('click',()=>setConditions({...currentPair(),light:id}));
   buttons.appendChild(b);
 }
+for(const b of weatherButtons.children)b.addEventListener('click',()=>{
+  const id=b.value==='rain' && CONFIG.weather.wet && conditions.value==='manual' ? 'dry' : b.value;
+  setConditions({...currentPair(),weather:id});
+});
+randomButton.addEventListener('click',()=>shuffle(conditions.value!=='random'));
+conditions.addEventListener('change',()=>shuffle(conditions.value==='random'));
+weather.addEventListener('change',()=>setConditions({...currentPair(),weather:weather.value}));
+selector.addEventListener('change',()=>setConditions({...currentPair(),light:selector.value}));
 document.getElementById('sg-teams').textContent=PACK.teams?.map(t=>t.name).join(' — ') || PACK.title;
 document.getElementById('sg-venue').textContent=PACK.venue;
-selector.addEventListener('change',()=>selectLight(selector.value,true));
-selectLight(stadium.mode);
+loadOption(weather,'weather');
+if(randomConditions(viewOptions,localStorage.getItem('f98.conditions'))) {
+  const [light,sky]=(localStorage.getItem('f98.lastConditions')||'').split(' ');
+  presentConditions(chooseConditions({light,weather:sky}),true);
+} else presentConditions({light:stadium.mode,weather:weather.value},false);
+if(match)match.onRematch=()=>{
+  rain.reset();
+  winter.reset();
+  if(conditions.value==='random')presentConditions(chooseConditions(currentPair()),true);
+};
 loadOption(shade,'shade');
 stadium.setShade(Number(shade.value));
 shade.addEventListener('change',()=>{
@@ -239,14 +288,6 @@ let wearIdx = 2;
 const wearSelect = document.getElementById('set-wear');
 for(const n of WEARS) wearSelect.add(new Option(n+'%',String(n)));
 wearSelect.addEventListener('change',()=>applyPitchWear(Number(wearSelect.value),true));
-const kitSelect = document.getElementById('set-kit');
-loadOption(kitSelect,'kit');
-dressPlayers(match?.allPlayers || [],kitSelect.value);
-kitSelect.addEventListener('change',()=>{
-  dressPlayers(match?.allPlayers || [],kitSelect.value);
-  saveOption('kit',kitSelect.value);
-  crt.cut();
-});
 const angleSelect = document.getElementById('set-angle');
 loadOption(angleSelect,'angle');
 broadcast.setAngle(angleSelect.value);
@@ -1012,7 +1053,10 @@ function frame() {
       goals.update(playStep,match?.allPlayers);
       if (event==='goal' && match) match.onGoal();
     }
-    if (match) commentary.step(match,playStep);
+    if (match) {
+      winter.step(match);
+      commentary.step(match,playStep);
+    }
   }
   // Атмосфера: веер теней ставится ПОСЛЕ движения игроков, вспышки живут сами
   if (scene.userData.flashes) scene.userData.flashes.update(dt);
@@ -1174,7 +1218,9 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
     match.discipline.draw(review.active);
     scene.userData.cameraCrew.update(ball.mesh.position,divots.time.value);
     scene.userData.supporters.update(camera,match,divots.time.value,crt.height);
-    rain.update(camera,crt.height,divots.time.value,gateOpen ? t : null,review?.active ? review.r.showers : undefined);
+    const tape=review?.active ? review.r : r;
+    rain.update(camera,crt.height,divots.time.value,gateOpen ? t : null,tape.showers);
+    winter.update(camera,crt.height,divots.time.value,gateOpen ? t : null,tape.tracks);
   }
   scene.userData.grass.update(camera,crt.height,match);
   updateRim(camera,stadium.sun);

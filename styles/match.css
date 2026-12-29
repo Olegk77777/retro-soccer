@@ -205,3 +205,18 @@ body.watching #pause-plan { display:none; }
   #plan-info { margin-block:.14em; }
   #tactics #plan-done { margin-bottom:.35em; }
 }
+
+/* Матч с выбором погоды. Высоту блока считаем от стекла телевизора. */
+#sound-gate .cover-controls { margin-top:2%; }
+#sound-gate .sky-controls button { min-height:clamp(28px,5.55cqh,60px); }
+#sound-gate .sg-row { margin-top:.49em; }
+@container (min-aspect-ratio:1/1) and (max-height: 520px) {
+  #sound-gate .sky-controls button { min-height:7.45cqh; }
+  #sound-gate .sg-row { margin-top:.34em; }
+}
+@container (aspect-ratio < 1/1) {
+  #sound-gate .cover-controls { margin:0; top:56.8%; }
+  #sound-gate .sky-controls button { min-height:5.1cqh; }
+  #cover-pair { top:41.2%; width:min(66cqw,36cqh); }
+  #cover-links { top:90%; }
+}

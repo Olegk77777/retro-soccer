@@ -10,7 +10,7 @@ import { Player } from './player.js';
 
 class Official {
   constructor(scene, color) {
-    this.body = new Player(scene, {kitColor:color,kitTexture:'./textures/kits/officials.png?v=safari120'});
+    this.body = new Player(scene, {kitColor:color,kitTexture:'./textures/kits/officials.png?v=sky121'});
     this.vel = new THREE.Vector3();
     this.target = new THREE.Vector3();
     this.face = 0;

@@ -57,7 +57,7 @@ export const ballGLSL=/* glsl */`
       // Шов и утопленный стежок не ловят блик лакированной панели.
       ridge=smoothstep(.28,.85,texture2D(bumpMap,vBumpMapUv).r);
     #endif
-    float pale=smoothstep(.02,.53,diffuseColor.g);
+    float pale=smoothstep(.02,.53,diffuseColor.r);
     vec2 coord=vMapUv*vec2(83.,42.);
     float pixel=length(fwidth(coord));
     vec3 drop=(beads(coord,pixel)+.68*beads(mat2(.73,-1.36,1.36,.73)*coord+2.,pixel*1.46))*uWet*ridge;
@@ -93,6 +93,17 @@ export const ballGLSL=/* glsl */`
     outgoingLight*=1.-cover*(.11+.13*drop.z+.082*(1.-ridge));
     float beadLight=max(0.,drop.y-.31*drop.x);
     outgoingLight+=closeUp*((.69+.72*uWet)*gloss+beadLight*(.24+.62*sky));
+  }
+  if(uWinter.x>.0) {
+    // Снежная крошка остаётся на вращающихся панелях и собирается снизу.
+    float low=1.-smoothstep(.021,.106,vStadium.y);
+    float flecks=texture2D(uCloudMap,vMapUv*vec2(17.,9.)).r;
+    float crust=texture2D(uCloudMap,vMapUv*vec2(41.,22.)).r;
+    float grit=smoothstep(.66,.85,low*.265+flecks*.44+crust*.376)*closeUp;
+    vec3 ice=mix(vec3(.21,.26,.31),vec3(.61,.67,.72),crust);
+    outgoingLight=mix(outgoingLight,ice,grit*.87);
+    float farBall=smoothstep(8.,32.,distance(cameraPosition,vStadium));
+    outgoingLight+=vec3(.17,.011,.002)*farBall;
   }
   // У земли сам мяч заслоняет отражённый от травы свет.
   outgoingLight*=mix(vec3(.17,.23,.14),vec3(1.),smoothstep(-.016,.084,vStadium.y));`;
