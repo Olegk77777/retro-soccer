@@ -14,6 +14,7 @@ import { Changes } from './changes.js';
 import { recoverAfterFoul, releaseAtWhistle } from './foul-view.js';
 import { CardScene } from './card-scene.js';
 import { rebuildTeam } from './roles.js';
+import { prepareDuel,advanceDuel,clearDuel } from './air-duel.js';
 import { meetChallenge,closeQuarters } from './challenge.js';
 import { Shootout } from './shootout.js';
 import { penaltyAim } from './penalties.js';
@@ -154,7 +155,7 @@ export class Match {
       yellow:[0,0], red:[0,0],
       pass: [0, 0], passOk: [0, 0], shot: [0, 0], cross: [0, 0],
       lob:[0,0], lobOk:[0,0],
-      airFoot:[0,0], airThigh:[0,0], airChest:[0,0], airHead:[0,0],
+      airWon:[0,0], airFoot:[0,0], airThigh:[0,0], airChest:[0,0], airHead:[0,0],
       save: [0, 0], hold: [0, 0], parry: [0, 0], loose: [0, 0],
       // Финты: сколько исполнено и сколько провалено. Без этих двух чисел
       // разговор «не слишком ли дёшево даётся обыгрыш» снова превратился бы
@@ -363,6 +364,7 @@ export class Match {
   }
 
   kickoff(kickingIdx) {
+    clearDuel(this);
     if (this.clock === 0) {
       this.changes.reset();
       this.discipline.clear();
@@ -932,7 +934,9 @@ export class Match {
     // разрешено только затормозить и доиграть движение, без новых решений.
     if (this.state === 'goalpause' || this.state === 'fulltime' || this.state === 'celebration' ||
         this.state === 'kickoff' || this.state === 'intro') {
-      for (const p of this._all) p.aiUpdate(dt, { x: 0, z: 0 });
+      // При ударе в упор мяч может пересечь линию ещё до приземления.
+      for (const p of this._all) if (!p.duel) p.aiUpdate(dt, { x: 0, z: 0 });
+      if (this.airDuel) advanceDuel(this,dt);
       this.officials.update(dt, this._centerBall, this.teams);
       if (this.state === 'goalpause') this.replay.record(dt, -1);
       this.updateHUD();
@@ -970,9 +974,11 @@ export class Match {
       this.updateKeeperOrder();
       invitePass(this);
     }
+    prepareDuel(this,dt);
 
     for (const team of this.teams) {
       for (const p of team.players) {
+        if(p.duel)continue;
         // Замыкание в одно касание: замах играет, мяч подлетает и
         // перенаправляется в момент контакта (до движения игрока)
         if (p.aerialStrike && this.state === 'play') p.updateAerialStrike(dt, this.ball);
@@ -1030,6 +1036,8 @@ export class Match {
 
     // Звезда следует за управляемым
     if (this.state==='play') {
+      const contact=advanceDuel(this,dt);
+      if(contact)shoulderSound(contact.power,contact.position);
       separateBodies(this._all,closeQuarters);
       const hit=meetChallenge(this);
       if(hit) shoulderSound(hit.power,hit.position);
@@ -1137,7 +1145,7 @@ export class Match {
     for (const p of this._all) {
       if (p.isKeeper && p.ai?.holding) { best = p; break; }
       if (!low || p.kickCooldown>0 || p.downT>0 || p.tackleT>0 || p.diveT>0 ||
-          p.slideRecover || p.ai?.feint || p.aerialStrike || p.jumpT>0) continue;
+          p.slideRecover || p.ai?.feint || p.aerialStrike || p.duel || p.jumpT>0) continue;
       const d = distToBall(p,this.ball);
       const reach = p.keptTouch ? P.controlKeepRadius : reachFor(p,this.ball);
       if (d>=reach) continue;
@@ -1248,7 +1256,15 @@ export class Match {
       this.setControlled(this.toucher,.28);
       return;
     }
-    if (this.switchCd > 0) return;
+    if (this.switchCd > 0 || this.controlled?.duel?.action==='down') return;
+    // До прыжка передаём управление тому, кто успевает вступить
+    // в борьбу. Ручной выбор и подготавливаемую смену не перебиваем.
+    if (this.airDuel && !this.airDuel.done) {
+      const q=this.airDuel.pair.find(q=>q.p.team===team);
+      if(q && q.p!==this.controlled && !this.input.switchPreview)
+        this.setControlled(q.p,SW.handoffCd);
+      return;
+    }
 
     // ---- ПЕРЕДАЧА КУРСОРА АДРЕСАТУ: ЗАРАНЕЕ, А НЕ ПО КАСАНИЮ ----
     // (правило с 29.07.2026, фидбек Олега «игроки не всегда успевают
@@ -1536,6 +1552,7 @@ export class Match {
   }
 
   beginRestart(type, team, x, z) {
+    clearDuel(this);
     this.fixture.current = this.advantage = null;
     if (type==='goalkick') {
       const miss=missStrength(this);
@@ -2222,7 +2239,9 @@ export class Match {
     // В прыжке и на траве удерживаем мяч. Команда броска дождётся подъёма.
     if (p.diveT > 0 || p.downT > 0 || p.jumpT > 0) {
       if (human && this.controlled !== p) this.setControlled(p, 0);
-      p.aiUpdate(dt, { x: 0, z: 0 });
+      // Боковая инерция после ловли не разворачивает спиной к подаче.
+      const high=p.currentName==='gk_catch_hi';
+      p.aiUpdate(dt, { x: 0, z: 0 }, high ? {face:p.rot,faceLock:true} : {});
       p.holdBallInHands(this.ball, K.holdY);
       return;
     }
@@ -2621,7 +2640,7 @@ export class Match {
   // Снимок статистики на начало матча: stats копятся сквозь рестарты (их
   // агрегирует автосимуляция), а плашка обязана показывать ЭТОТ матч
   _markStats() {
-    const keys = ['shot','pass','passOk','save','foul','offside','block','yellow','red'];
+    const keys = ['shot','pass','passOk','save','foul','offside','block','airWon','yellow','red'];
     this._statsMark = {};
     for (const k of keys) this._statsMark[k] = [...this.stats[k]];
   }
@@ -2650,6 +2669,7 @@ export class Match {
       ['ТОЧНОСТЬ ПАСА', `${acc(0)}%`, `${acc(1)}%`],
       ['СЕЙВЫ', d('save', 0), d('save', 1)],
       ['БЛОКИ', d('block',0), d('block',1)],
+      ['ВЫИГРАНО ВЕРХОМ', d('airWon',0), d('airWon',1)],
       ['НАРУШЕНИЯ', d('foul',0), d('foul',1)],
       ['ВНЕ ИГРЫ', d('offside',0), d('offside',1)],
     ];

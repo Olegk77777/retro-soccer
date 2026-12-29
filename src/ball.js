@@ -269,7 +269,7 @@ export class Ball {
 
   // Плюс в curl закручивает вправо, минус влево по ходу мяча.
   strike(dir, power, lift, curl = 0, sound) {
-    this.glove = null;
+    this.flightContact = null;
     this.vel.x = dir.x * power;
     this.vel.z = dir.z * power;
     this.vel.y = lift;
@@ -287,7 +287,7 @@ export class Ball {
   }
 
   resetTurn() {
-    this.glove = null;
+    this.flightContact = null;
     this.dent.set(0,0,0);
     this.turn.reset();
     this.lastTurn=this.seq;
@@ -309,10 +309,10 @@ export class Ball {
   }
 
   // При полёте в упор мяч за шаг проходит до полуметра. Если раньше
-  // перчатки встретится стойка или нога, эпизод решит обычная физика.
-  reachesKeeper(t) {
+  // перчаток или головы встретится стойка или нога, эпизод решит обычная физика.
+  reachesContact(t) {
     const p=this.mesh.position, v=this.vel, r=CONFIG.ball.radius;
-    if(this.goalScored || this.netContact || this.glove && !this.glove.played) return false;
+    if(this.goalScored || this.netContact || this.flightContact && !this.flightContact.played) return false;
     if(Math.abs(p.x+v.x*t)>CONFIG.field.length/2+r) return false;
     if(t<=0) return true;
     return !(this.goals?.findFrameHit(p,v,t,r) || this.goals?.findNetHit(p,v,t,r) ||
@@ -321,21 +321,21 @@ export class Ball {
 
   // До столкновения сохраняется входящая скорость. На отбой отводим
   // только оставшуюся долю этого шага. Поза и запись увидят сам излом.
-  meetKeeper(t,dt) {
+  meetFlight(t,dt) {
     const p=this.mesh.position, point=p.clone().addScaledVector(this.vel,t);
     point.y=Math.max(point.y,CONFIG.ball.radius);
     this.goals?.trackNetEntry(this,p,point);
     p.copy(point);
-    this.glove={point,t,at:THREE.MathUtils.clamp(t/dt,.01,.99),played:false};
+    this.flightContact={point,t,at:THREE.MathUtils.clamp(t/dt,.01,.99),played:false};
     this.noteStrike();
     this.compress(this.vel,this.vel.length()/CONFIG.ball.panels.kickSpeed);
   }
 
   update(dt) {
-    if(this.glove && !this.glove.played) {
-      this.glove.played=true;
-      dt=Math.max(0,dt-this.glove.t);
-    } else this.glove=null;
+    if(this.flightContact && !this.flightContact.played) {
+      this.flightContact.played=true;
+      dt=Math.max(0,dt-this.flightContact.t);
+    } else this.flightContact=null;
     this.noteStrike();
     this.dent.multiplyScalar(Math.exp(-dt*CONFIG.ball.panels.recover));
     if(this.dent.lengthSq()<1e-9) this.dent.set(0,0,0);

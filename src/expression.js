@@ -12,13 +12,17 @@ function pulse(t,in0,in1,out0,out1){
 
 // Губы поджимаются ещё на замахе. К концу проводки лицо расслаблено.
 // Пишем одно число вместе с позой — у показа с другой камеры нет kick.
-export function shotFocus(steps,fall=null) {
+export function shotFocus(steps,fall=null,duel=null) {
   // На контакте игрок щурится и сжимает челюсть. Пока поднимается,
   // напряжение уходит. В повтор попадает тот же скаляр, что при ударе.
   if(fall) {
     const t=fall.age;
     return (.55+.45*fall.power)*pulse(t,.32,.61,.82,1.37)+
       .35*pulse(t,1.04,1.57,fall.roll+fall.pause,fall.duration-.21);
+  }
+  if(duel) {
+    const w=pulse(duel.t,-.34,-.027,.024,duel.result==='lost' ? .29 : .20);
+    return w*(.78+.22*duel.press);
   }
   const kick=steps?.kick;
   const press=kick ? (kick.shot ? .8 : .42)+.2*(kick.pace || 0) : 0;

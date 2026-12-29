@@ -68,7 +68,7 @@ export function checkGloves({match:m,ball:b,goals:g,camera,CONFIG:C}=window.DBG)
         blend.capture();
         if(k.ai.holding)m.updateKeeperHold(k,dt);else updateKeeper(k,dt,b);
         r.elapsed+=dt;r.record(dt,0);
-        const hit=b.glove;
+        const hit=b.flightContact;
         if(!contact && hit && !hit.played) {
           const gap=distance(k),near=Math.min(...gap);
           const at=start.addScaledVector(v,hit.t);
@@ -105,11 +105,11 @@ export function checkGloves({match:m,ball:b,goals:g,camera,CONFIG:C}=window.DBG)
     b.reset();
     p.set(C.field.length/2-.28,1.2,C.goal.width/2+C.goal.postRadius);
     b.vel.set(27,0,0);
-    ok(!b.reachesKeeper(.013),'Стойка раньше рук');
+    ok(!b.reachesContact(.013),'Стойка раньше рук');
     p.z=0;
-    ok(!b.reachesKeeper(dt),'Целый мяч уже за линией');
+    ok(!b.reachesContact(dt),'Целый мяч уже за линией');
     p.x=12;m.shotBy=null;
-    ok(b.reachesKeeper(.012),'Открытая траектория');
+    ok(b.reachesContact(.012),'Открытая траектория');
     return checks;
   } finally {
     matchRandom.next=rng;

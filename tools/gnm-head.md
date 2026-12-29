@@ -1,6 +1,6 @@
 # Мимика игрока и Google GNM Head v4
 
-[Открыть 3D-студию](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=face132&pack=retro-legends&view=face&team=away&i=5&gnm=1&yaw=15)
+[Открыть 3D-студию](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=air133&pack=retro-legends&view=face&team=away&i=5&gnm=1&yaw=15)
 
 ## Попробовать в браузере
 

@@ -287,17 +287,19 @@ export function separateBodies(players,nearby=null) {
         b.tackleT > 0 ||
         b.diveT > 0 ||
         b.isKeeper ||
-        b.aerialStrike
+        b.aerialStrike || (a.duel && b.duel)
       )
         continue;
       const d = Math.hypot(u.x - v.x, u.z - v.z);
-      if (nearby && d>.001 && d<range) nearby(a,b,(v.x-u.x)/d,(v.z-u.z)/d,d);
+      if (nearby && !a.duel && !b.duel && d>.001 && d<range) nearby(a,b,(v.x-u.x)/d,(v.z-u.z)/d,d);
       if (d >= gap) continue;
       const x = d ? (u.x - v.x) / d : 1,
         z = d ? (u.z - v.z) / d : 0;
       const share = a.keptTouch ? 0.42 : b.keptTouch ? 0.58 : 0.5;
       const am=a.ability?.mass ?? 1, bm=b.ability?.mass ?? 1;
-      const k = share*bm / (share*bm + (1-share)*am);
+      // Пара уже обменялась импульсом. Выбегающий к ней третий
+      // огибает прыгунов, не сдвигая лоб с места встречи с мячом.
+      const k = a.duel ? 0 : b.duel ? 1 : share*bm / (share*bm + (1-share)*am);
       const push = Math.min(0.1, (gap - d) * 0.68);
       u.x += x * push * k;
       u.z += z * push * k;
@@ -321,7 +323,7 @@ export function shotBlock(players, striker, ball, dt) {
   if (!striker || b.y > C.height + 1 || Math.hypot(v.x, v.z) < C.speed) return null;
   let first = null;
   for (const p of players) {
-    if (p.isKeeper || p === striker || p.tackleT > 0 || p.downT > 0 || p.aerialStrike) continue;
+    if (p.isKeeper || p === striker || p.tackleT > 0 || p.downT > 0 || p.aerialStrike || p.duel) continue;
     const pos = p.group.position;
     const x = b.x - pos.x,
       z = b.z - pos.z;

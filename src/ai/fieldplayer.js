@@ -1141,7 +1141,6 @@ function aerialPlay(p, ball, diving = false) {
   const pos = p.group.position;
   const bp = ball.mesh.position;
   const goalX = team.attackGoalX;
-  const ownGoalX = team.ownGoalX;
   // В падении бьёшь без опоры: слабее и шумнее (та же цена, что у человека)
   const DF = diving ? CONFIG.player.aerial.dive.powerFactor : 1;
   const DN = diving ? CONFIG.player.aerial.dive.noise : 1;
@@ -1186,13 +1185,21 @@ function aerialPlay(p, ball, diving = false) {
     return;
   }
 
-  const ownDepth = Math.hypot(pos.x - ownGoalX, pos.z);
-  if (ownDepth < AIR.clearThird && !isReceiver) {
+  const choice=aerialChoice(p,contactY,DF,DN);
+  p.aiAerial(ball,choice,choice.power,choice.lift,choice);
+}
+
+// Одинаковый выбор в одиночку и в паре. В паре его делает только
+// победитель после контакта. У проигравшего нет броска на точность удара.
+export function aerialChoice(p,contactY,DF=1,DN=1) {
+  const AIR=CONFIG.ai.aerial, team=p.team, pos=p.group.position;
+  const goalX=team.attackGoalX, distGoal=Math.hypot(goalX-pos.x,pos.z);
+  const ownDepth = Math.hypot(pos.x - team.ownGoalX, pos.z);
+  if (ownDepth < AIR.clearThird && team.receiver!==p) {
     // Вынос: от своих ворот в сторону ближнего фланга (свой адресат паса
     // вратаря/защитника мяч не выносит — он его принимает выше или ждёт)
     const zs = pos.z !== 0 ? Math.sign(pos.z) : (matchRandom.next() < 0.5 ? -1 : 1);
-    p.aiAerial(ball, { x: team.side, z: zs * 0.9 }, AIR.clearPower * DF, AIR.clearLift);
-    return;
+    return {x:team.side,z:zs*.9,power:AIR.clearPower*DF,lift:AIR.clearLift,clear:true};
   }
 
   // ТРЕТЬЯ точка входа в удар — замыкание головой и с лёта. У неё СВОЯ формула
@@ -1218,13 +1225,11 @@ function aerialPlay(p, ball, diving = false) {
     const t = d / (power * 0.85);
     let vy = (AIR.headerTargetY - contactY) / t - 0.5 * CONFIG.ball.gravity * t;
     vy = Math.max(-6, Math.min(5, vy));
-    p.aiAerial(ball, { x: dx / d, z: dz / d }, power, vy, { shot: true });
-    return;
+    return {x:dx/d,z:dz/d,power,lift:vy,shot:true};
   }
 
   // Середина поля: скидка головой вперёд, к центру — партнёры подберут
-  p.aiAerial(ball, { x: team.side, z: pos.z > 0 ? -0.3 : 0.3 },
-    AIR.flickPower * DF, AIR.flickLift);
+  return {x:team.side,z:pos.z>0 ? -.3 : .3,power:AIR.flickPower*DF,lift:AIR.flickLift};
 }
 
 // Сначала выбираем угол, затем добавляем ошибку от дистанции и давления.

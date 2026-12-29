@@ -26,7 +26,6 @@ import { predictLanding } from '../src/ai/steering.js';
 
 const FRAME = 1 / 60;
 const _v = new THREE.Vector3();
-const _vel = new THREE.Vector3();
 
 function pct(arr, p) {
   if (!arr.length) return 0;
@@ -109,9 +108,10 @@ async function harness(fn, opts = {}) {
 // засчитываются, и стенд честно печатает 0:0 на любой сборке (наступил 29.07).
 function step(match, ball, goals) {
   match.update(FRAME);
-  const replaying = match.state === 'replay' || match.state === 'celebration';
+  const replaying = match.state === 'replay' || match.state === 'celebration' ||
+    match.interval || match.inCut;
   const event = replaying ? null : ball.update(FRAME);
-  if (!replaying && goals && goals.update) goals.update(FRAME);
+  if (!replaying && goals && goals.update) goals.update(FRAME,match.allPlayers);
   if (event === 'goal') match.onGoal();
 }
 
@@ -201,6 +201,9 @@ export async function contactStats(opts = {}) {
       const gap = sp ? this._strikeGap(sp, b, dt) : null;
       // Настоящий удар отличается от промаха тем, что мяч ПОМЕНЯЛ скорость
       const connected = !!v0 && b.vel.distanceTo(v0) > 0.5;
+      measure.call(this,style,t0,bp,sp,d,gap,connected,!!had.aiVel);
+    };
+    function measure(style,t0,bp,sp,d,gap,connected,ai,duel=false) {
       // Кто ближе к мячу прямо сейчас
       let nearer = 0;
       let nearestOther = Infinity;
@@ -218,15 +221,15 @@ export async function contactStats(opts = {}) {
       // Мяч ещё сближается с точкой удара — значит замахнулись рано
       let closing = null;
       if (sp) {
-        const rvx = b.vel.x - this.vel.x;
-        const rvz = b.vel.z - this.vel.z;
+        const rvx = ball.vel.x - this.vel.x;
+        const rvz = ball.vel.z - this.vel.z;
         closing = (sp.x - bp.x) * rvx + (sp.z - bp.z) * rvz > 0;
       }
       hits.push({
         style,
         connected,
         closing,
-        ai: !!(had && had.aiVel),
+        ai,duel,
         gap: gap != null ? +gap.toFixed(2) : null,
         swing: +t0.toFixed(2),
         reach: d != null ? +d.toFixed(2) : null,
@@ -253,6 +256,13 @@ export async function contactStats(opts = {}) {
         while (match.state !== 'fulltime' && frames < limit) {
           for (let k = 0; k < chunk && match.state !== 'fulltime' && frames < limit; k++) {
             step(match, ball, goals);
+            const q=match.airDuel?.pair.find(r=>r.result==='won' && r.t===r.contact);
+            const hit=ball.flightContact;
+            if(q && hit) {
+              const head=_p.lerpVectors(q.prev,q.head,hit.t/FRAME);
+              const d=head.distanceTo(hit.point);
+              measure.call(q.p,'header',q.p.jumpAge,hit.point,head,d,d,true,true,true);
+            }
             frames++;
           }
           await new Promise((r) => setTimeout(r, 0));
@@ -274,6 +284,7 @@ export async function contactStats(opts = {}) {
         goalsPerMatch: +(goals_ / matches).toFixed(2),
         swings: hits.length,
         connects: real.length,
+        duels: real.filter(h=>h.duel).length,
         // (3) ДОТЯНУЛСЯ ЛИ: расстояние точка удара → мяч в кадре контакта
         reachMed: +pct(real.map((h) => h.reach), 0.5).toFixed(2),
         reachP90: +pct(real.map((h) => h.reach), 0.9).toFixed(2),
@@ -312,116 +323,113 @@ export async function contactStats(opts = {}) {
 
 // === 3. Очная ставка: двое на один навес ===
 //
-// Ставим на подачу СВОЕГО и ЧУЖОГО на заданных дистанциях от точки прилёта и
-// смотрим, кто сыграл мячом. Правильный ответ ровно один: тот, кто оказался
-// ближе к мячу, — «первый на мяче» из фидбека. Прогоняем сеткой по форе, чтобы
-// проверить обе стороны: и что нападающий не отбирает мяч у успевшего
-// защитника, и что защитник не отбирает у успевшего нападающего.
+// Два игрока на разных расстояниях от подачи. В прыжке сравниваем
+// головы именно в долю такта удара. По точкам на газоне проверяем
+// только прежний одиночный удар с лёта. Каждый розыгрыш независим.
 export async function contestRig(opts = {}) {
   const leads = opts.leads || [-3, -2, -1, 0, 1, 2, 3];
-  const frames = opts.frames != null ? opts.frames : 200;
+  const frames = opts.frames ?? 200;
   return harness(async ({ match, ball, goals, CONFIG }) => {
-    const Player = Object.getPrototypeOf(match.allPlayers[0]);
-    const origUpdate = Player.updateAerialStrike;
-    let touched = null;      // кто реально сыграл мячом
-    let touchGap = null;     // …и насколько его точка удара была от мяча
-    const _p = new THREE.Vector3();
-    Player.updateAerialStrike = function (dt, b) {
-      const had = this.aerialStrike;
-      const style = had ? had.styleName : null;
-      const v0 = had ? b.vel.clone() : null;
-      origUpdate.call(this, dt, b);
-      if (!had || this.aerialStrike || touched) return;
-      if (b.vel.distanceTo(v0) > 0.5) {
-        touched = this;
-        const sp = this.strikePointWorld(style, _p);
-        touchGap = sp ? +sp.distanceTo(b.mesh.position).toFixed(2) : null;
-      }
-    };
-    try {
-      const A = match.teams[0];
-      const B = match.teams[1];
-      const goalX = A.attackGoalX;
-      const dir = Math.sign(goalX) || 1;
-      const rows = [];
-      for (const lead of leads) {
-        match.state = 'play';
-        match.stateTimer = 0;
-        match.possession = A;
-        touched = null;
-        touchGap = null;
-        // Все прочие — в дальний угол, чтобы в эпизод не лезли. Разводим их по
-        // ИНДЕКСУ, а не по `p.role`: роль у нас не число, и `28 + role * 0.4`
-        // молча давало NaN — фигуры уезжали «в никуда», а вместе с ними в NaN
-        // уходил и мяч после первого же касания (сутки на поиск, 29.07.2026)
-        match.allPlayers.forEach((p, i) => {
-          p.reset(p.team === A ? -46 : -40, 24 + (i % 11) * 0.9, 0);
-        });
-        // Навес с фланга. Точку прилёта НЕ ЗАДАЁМ, а СПРАШИВАЕМ у самой игры:
-        // сопротивление воздуха уносит мяч заметно ближе и ниже, чем считает
-        // школьная парабола, и расставленные «по замыслу» игроки оказывались
-        // в стороне от эпизода вовсе (первая редакция стенда не поймала НИ
-        // ОДНОГО касания за семь прогонов).
-        const aim = { x: goalX - dir * 8, z: 3 };
-        const from = { x: goalX - dir * 20, z: -22 };
-        const T = 1.5;
-        ball.mesh.position.set(from.x, 0.4, from.z);
-        ball.vel.set((aim.x - from.x) / T, -CONFIG.ball.gravity * T * 0.5,
-          (aim.z - from.z) / T);
-        ball.spin = 0;
-        const land = predictLanding(ball, 1.7) || aim;
-        const att = A.players.find((p) => !p.isKeeper);
-        const def = B.players.find((p) => !p.isKeeper);
-        // lead > 0 — защитник ближе к точке, значит первым обязан быть он
-        att.reset(land.x - dir * (3 + Math.max(0, lead)), land.z - 2.0, Math.atan2(dir, 0));
-        def.reset(land.x + dir * (3 + Math.max(0, -lead)), land.z + 2.0, Math.atan2(-dir, 0));
-        att.rot = Math.atan2(dir, 0);
-        def.rot = Math.atan2(-dir, 0);
-        A.receiver = att;
-        A.receiveTarget = land;
-        A.receiveTimer = 3;
-        // «Первый на мяче» меряется В МИГ ПЕРВОГО КАСАНИЯ, а не на условной
-        // высоте: кто в этот момент ближе к мячу, тот и должен был им сыграть.
-        // Ждать, пока мяч опустится до заданной высоты, нельзя — его как раз и
-        // играют выше неё, и первая редакция стенда не намерила НИЧЕГО.
-        let dAtt = null;
-        let dDef = null;
-        let hitFrame = null;
-        for (let f = 0; f < frames; f++) {
-          const bp = ball.mesh.position;
-          const ax = Math.hypot(att.group.position.x - bp.x, att.group.position.z - bp.z);
-          const dx = Math.hypot(def.group.position.x - bp.x, def.group.position.z - bp.z);
-          const v0 = _vel.copy(ball.vel);
-          step(match, ball, goals);
-          // Первые кадры пропускаем: подача только что подставлена руками, и
-          // движок в первом же шаге правит скорость на своё
-          if (f > 3 && dAtt == null && ball.vel.distanceTo(v0) > 0.5 && bp.y > 0.35) {
-            dAtt = ax;
-            dDef = dx;
-            hitFrame = f;
-            break;
-          }
+    const A = match.teams[0];
+    const B = match.teams[1];
+    const goalX = A.attackGoalX;
+    const dir = Math.sign(goalX) || 1;
+    const rows = [];
+    for (const lead of leads) {
+      match.kickoff(0);
+      goals.reset();
+      match.state = 'play';
+      match.opening=6;
+      match.clock=30;
+      match.introCam=null;
+      match.stateTimer = 0;
+      match.contact(A.players[4]);
+      match.toucher=null;
+      match.possession = A;
+      match.lastTouch=match.kickedBy=A.players[4];
+      let touched = null, touchGap = null, duel = false;
+      // Все прочие — в дальний угол, чтобы в эпизод не лезли. Разводим их по
+      // ИНДЕКСУ, а не по `p.role`: роль у нас не число, и `28 + role * 0.4`
+      // молча давало NaN — фигуры уезжали «в никуда», а вместе с ними в NaN
+      // уходил и мяч после первого же касания (сутки на поиск, 29.07.2026)
+      match.allPlayers.forEach((p, i) => {
+        p.reset(p.team === A ? -46 : -40, 24 + (i % 11) * 0.9, 0);
+      });
+      // Навес с фланга. Точку прилёта НЕ ЗАДАЁМ, а СПРАШИВАЕМ у самой игры:
+      // сопротивление воздуха уносит мяч заметно ближе и ниже, чем считает
+      // школьная парабола, и расставленные «по замыслу» игроки оказывались
+      // в стороне от эпизода вовсе (первая редакция стенда не поймала НИ
+      // ОДНОГО касания за семь прогонов).
+      const aim = { x: goalX - dir * 8, z: 3 };
+      const from = { x: goalX - dir * 20, z: -22 };
+      const T = 1.5;
+      ball.mesh.position.set(from.x, 0.4, from.z);
+      ball.vel.set((aim.x - from.x) / T, -CONFIG.ball.gravity * T * 0.5,
+        (aim.z - from.z) / T);
+      ball.spin = 0;
+      ball.seq=(ball.seq||0)+1;
+      const land = predictLanding(ball, 1.7) || aim;
+      const att = A.players.find((p) => !p.isKeeper);
+      const def = B.players.find((p) => !p.isKeeper);
+      // lead > 0 — защитнику ближе бежать до точки приземления
+      att.reset(land.x - dir * (3 + Math.max(0, lead)), land.z - 2.0, Math.atan2(dir, 0));
+      def.reset(land.x + dir * (3 + Math.max(0, -lead)), land.z + 2.0, Math.atan2(-dir, 0));
+      att.rot = Math.atan2(dir, 0);
+      def.rot = Math.atan2(-dir, 0);
+      A.receiver = att;
+      A.receiveTarget = land;
+      A.receiveTimer = 3;
+      // «Первый на мяче» меряется В МИГ ПЕРВОГО КАСАНИЯ, а не на условной
+      // высоте: кто в этот момент ближе к мячу, тот и должен был им сыграть.
+      // Ждать, пока мяч опустится до заданной высоты, нельзя — его как раз и
+      // играют выше неё, и первая редакция стенда не намерила НИЧЕГО.
+      let dAtt = null;
+      let dDef = null;
+      let hitFrame = null;
+      let approached=false;
+      for (let f = 0; f < frames; f++) {
+        const bp = ball.mesh.position;
+        const ax = Math.hypot(att.group.position.x - bp.x, att.group.position.z - bp.z);
+        const dx = Math.hypot(def.group.position.x - bp.x, def.group.position.z - bp.z);
+        const seq=ball.seq;
+        step(match, ball, goals);
+        if(match.airDuel)approached=true;
+        if(ball.seq===seq || ![att,def].includes(match.lastTouch))continue;
+        touched=match.lastTouch;
+        const hit=ball.flightContact;
+        duel=!!hit && touched.duel?.result==='won';
+        if(duel) {
+          const dist=p=>_v.lerpVectors(p.duel.prev,p.duel.head,hit.t/FRAME).distanceTo(hit.point);
+          dAtt=dist(att);
+          dDef=dist(def);
+          touchGap=+(touched===att?dAtt:dDef).toFixed(3);
+        } else {
+          dAtt=ax;
+          dDef=dx;
+          const sp=touched.strikePointWorld(touched.lastStrikeStyle,_v);
+          if(sp)touchGap=+sp.distanceTo(bp).toFixed(2);
         }
-        const expect = dAtt == null ? '?' : (dAtt < dDef ? 'att' : 'def');
-        const got = touched === att ? 'att' : touched === def ? 'def' : '—';
-        rows.push({
-          lead,
-          dAtt: dAtt != null ? +dAtt.toFixed(2) : null,
-          dDef: dDef != null ? +dDef.toFixed(2) : null,
-          expect,
-          got,
-          gap: touchGap,
-          frame: hitFrame,
-          ok: got === expect,
-        });
+        hitFrame=f;
+        break;
       }
-      const ok = rows.filter((r) => r.ok).length;
-      console.log('очная ставка: мячом сыграл ПЕРВЫЙ на нём в %d случаях из %d', ok, rows.length);
-      console.table(rows);
-      window.CONTEST = { ok, total: rows.length, rows };
-      return window.CONTEST;
-    } finally {
-      Player.updateAerialStrike = origUpdate;
+      const expect = dAtt == null ? '?' : (dAtt < dDef ? 'att' : 'def');
+      const got = touched === att ? 'att' : touched === def ? 'def' : '—';
+      rows.push({
+        lead,
+        dAtt: dAtt != null ? +dAtt.toFixed(2) : null,
+        dDef: dDef != null ? +dDef.toFixed(2) : null,
+        expect,
+        got,
+        approached, duel, gap: touchGap,
+        frame: hitFrame,
+        ok: got === expect,
+      });
     }
+    const ok = rows.filter((r) => r.ok).length;
+    const missed=rows.filter(r=>r.frame==null).length;
+    console.log('Первые на мяче %d из %d, без удара %d', ok, rows.length-missed,missed);
+    console.table(rows);
+    window.CONTEST = { ok, missed, total: rows.length, rows };
+    return window.CONTEST;
   }, opts);
 }

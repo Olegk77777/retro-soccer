@@ -53,6 +53,29 @@ export function receiveRatings(scores) {
   return {foot,chest,thigh:Math.round(.55*foot+.45*chest),head:Math.round(.6*value('heading')+.4*chest)};
 }
 
+// На подаче важны и выбор места защитником, и рывок форварда из-за спины.
+// Удары без сопротивления по-прежнему зависят от своей техники.
+function aerialSkills(scores) {
+  const v=k=>Number.isFinite(scores[k]) ? clamp(scores[k],1,100) : CONFIG.player.skills.reference;
+  const read=.5*Math.max(v('positioning'),v('movement'))+.3*v('heading')+.2*v('composure');
+  return {read, leap:v('aerial'), hold:v('strength'), nod:v('heading')};
+}
+
+// Сводка для альбома. В игре рост и каждое качество действуют по отдельности.
+export function duelRating(look) {
+  const scores=look.skills || {};
+  const {read,leap,hold,nod}=aerialSkills(scores);
+  const cm=(look.height || CONFIG.player.baseHeightCm)-CONFIG.player.baseHeightCm;
+  // Вратарь идёт на подачу руками. Вместо техники удара у него
+  // выход, выбор места и надёжность ловли.
+  if(look.profile?.position==='GK') {
+    const ref=CONFIG.player.skills.reference;
+    const claim=.24*(scores.rushing??ref)+.18*(scores.positioning??ref)+.25*(scores.handling??ref);
+    return clamp(Math.round(claim+.22*leap+.11*hold+.32*cm),1,100);
+  }
+  return clamp(Math.round(.2*read+.3*leap+.24*hold+.26*nod+.46*cm),1,100);
+}
+
 function compile(scores,traits) {
   const c=CONFIG.player.skills;
   // Изменение плавное на всей шкале 1…100, с ограниченной прибавкой у лидеров.
@@ -62,6 +85,8 @@ function compile(scores,traits) {
     return Math.tanh((clamp(v,1,100)-c.reference)/c.span);
   };
   const gain=(key,k)=>1+delta(key)*k;
+  const duel=aerialSkills(scores);
+  for(const k of Object.keys(duel))duel[k]=Math.tanh((duel[k]-c.reference)/c.span);
   const receive=receiveRatings(scores);
   for(const part of Object.keys(receive))
     receive[part]=Math.tanh((receive[part]-c.reference)/c.span);
@@ -70,7 +95,7 @@ function compile(scores,traits) {
     feint:.5+.5*delta('dribble'), trap:.5+.5*delta('control'), anticipate:.5+.5*delta('interception'),
     speed:gain('speed',c.pace), accel:gain('acceleration',c.acceleration),
     turn:gain('agility',c.agility), endurance:gain('stamina',c.stamina), mass:gain('strength',c.body),
-    receive:Object.freeze(receive), spill:1-receive.foot*c.control, close:gain('dribble',-c.dribble),
+    duel:Object.freeze(duel), receive:Object.freeze(receive), spill:1-receive.foot*c.control, close:gain('dribble',-c.dribble),
     shortPass:gain('shortPass',c.pass), longPass:gain('longPass',c.pass), cross:gain('crossing',c.pass),
     finish:gain('finishing',-c.shot), distance:gain('longShot',-c.shot), power:gain('power',c.power),
     header:gain('heading',-c.shot), jump:gain('aerial',c.aerial), deadBall:gain('setPiece',-c.setPiece),

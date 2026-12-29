@@ -1,7 +1,7 @@
 // Разворот альбома читает те же профили, что и игроки на поле.
 // На нём нет собственного матча или рендера, только уже напечатанная наклейка.
 import { MOVES, repertoire, standard } from './moves.js';
-import { SKILLS, TRAITS, rate, receiveRatings } from './skills.js';
+import { SKILLS, TRAITS, rate, receiveRatings, duelRating } from './skills.js';
 import { boardSlots, formation } from './lineup.js';
 import { paintFlag } from './telecast.js';
 import { attackingPoint, defendingPoint } from './ai/patterns.js';
@@ -99,11 +99,13 @@ function showMoves(p,bench) {
 // В сводке используем те же оценки, что на поле. Для сравнения скамейки
 // достаточно данных заявки, запасным не нужны отдельные портреты.
 function showReception(grid,team,player,expanded) {
-  const parts={foot:'Стопой',thigh:'Бедром',chest:'Грудью',head:'Головой'};
+  const parts={foot:'Стопой',thigh:'Бедром',chest:'Грудью',head:'Головой',duel:'Верх'};
+  const ratings=p=>({...receiveRatings(p.skills),duel:duelRating(p)});
+  const hint='Верх — борьба за мяч в воздухе. Важны рост, прыжок, сила, выбор места и игра головой. У вратаря учитываются выходы и ловля.';
   const line=tag('button',null,'skill-receive'), title=tag('strong');
-  const table=tag('table'), r=receiveRatings(player.skills);
+  const table=tag('table'), r=ratings(player);
   table.id='receive-team';
-  table.setAttribute('aria-label','Приём мяча · '+team.name);
+  table.setAttribute('aria-label','Приём и борьба в воздухе · '+team.name);
   line.id='receive-toggle';
   line.type='button';
   line.setAttribute('aria-controls',table.id);
@@ -112,6 +114,7 @@ function showReception(grid,team,player,expanded) {
     const mark=tag('b',r[part],r[part]>=90?'exceptional':'');
     mark.dataset.part=part;
     const item=tag('span',name);
+    if(part==='duel')item.title=hint;
     item.append(mark);
     line.append(item);
   }
@@ -121,8 +124,9 @@ function showReception(grid,team,player,expanded) {
         if(!players?.length)continue;
         const body=table.createTBody(), header=body.insertRow();
         for(const name of [group,...Object.values(parts)])header.append(tag('th',name));
+        header.lastChild.title=hint;
         for(const mate of players) {
-          const row=body.insertRow(), marks=mate.skills && receiveRatings(mate.skills);
+          const row=body.insertRow(), marks=mate.skills && ratings(mate);
           row.dataset.number=mate.number;
           if(mate===player)row.setAttribute('aria-current','true');
           row.append(tag('th',mate.number+'  '+mate.name));

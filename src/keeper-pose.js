@@ -277,6 +277,7 @@ export class KeeperPose {
       pos = p.group.position;
     const normal = p.diveT <= 0 && p.downT <= 0;
     const held = !!ai?.holding;
+    const high = p.currentName==='gk_catch_hi' ? K.claimHandY*p.tall : 0;
     if (this.dive) {
       if (p.diveT > 0 || p.downT > 0) {
         this.updateDive(p, dt, ball);
@@ -305,7 +306,7 @@ export class KeeperPose {
         const point = this.block.point;
         p.model.worldToLocal(point).multiply(p.model.scale);
         point.x = clamp(point.x, -0.84, 0.84);
-        point.y = clamp(point.y, CONFIG.ball.radius, 2.07);
+        point.y = clamp(point.y, CONFIG.ball.radius, high || 2.07);
         point.z = clamp(point.z, 0.12, 0.72);
       }
       this.center.copy(this.block.point);
@@ -406,7 +407,7 @@ export class KeeperPose {
           const side = Math.max(0, Math.min(0.54, reach));
           this.center.set(
             reacting * clamp(x, -side, side),
-            K.holdY + (Math.min(1.99, y) - K.holdY) * reacting,
+            K.holdY + (Math.min(high || 1.99, y) - K.holdY) * reacting,
             K.gloveDepth - 0.1 * (1 - reacting)
           );
         }

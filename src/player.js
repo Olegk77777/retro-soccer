@@ -45,7 +45,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=face132')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=air133')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -947,6 +947,12 @@ export class Player {
     if (this._upAxis !== 'x') p.x = r.x;
     if (this._upAxis !== 'y') p.y = r.y;
     if (this._upAxis !== 'z') p.z = r.z;
+    // В высокой ловле полёт уже даёт startJump. Сохраняем подсед
+    // и подъём колена из клипа, убираем повторный подъём таза.
+    if (this.currentName==='gk_catch_hi') {
+      const axis=this._upAxis;
+      p[axis]=Math.sign(r[axis])*Math.min(Math.abs(p[axis]),Math.abs(r[axis])*.94);
+    }
     this._hips.updateMatrix();
   }
 
@@ -1427,6 +1433,7 @@ export class Player {
     this.scanTarget=null;
     this.goalReaction=0;
     this.gesture=null;
+    this.duel=null;
     this.brace=this.challenge=null;
     this.callAfter=0;
     this.setCheer(0);
@@ -2614,7 +2621,7 @@ export class Player {
       let y = 0;
       if (a > 0) {
         y = a < this.jumpRise
-          ? Math.sin((a / this.jumpRise) * Math.PI * 0.5) * h        // толчок
+          ? (this.duel ? 1-(1-a/this.jumpRise)**2 : Math.sin((a / this.jumpRise) * Math.PI * 0.5)) * h        // толчок
           : Math.max(0, 1 - ((a - this.jumpRise) / this.jumpFall) ** 2) * h; // падение
       }
       jumpY = y;
@@ -2751,6 +2758,7 @@ export class Player {
       else if (opts?.exchange && this.steps) opts.exchange.greet(this);
       else if (opts?.spot) spotReady(this,opts.spot);
       else if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide);
+      else if(this.duel) this.steps?.applyDuel(this);
       else if(this.brace) shoulderPose(this,dt);
       else if(this.gesture) playerGesture(this);
       if (cheering || (this.steps?.balance && (!this.oneShot || this.steps.kick || this.steps.volley)))
@@ -2852,6 +2860,10 @@ export class Player {
       // Поворот стика или взгляд на мяч уже не могут развернуть тело.
       const f=P.fall, drag=this.fall.age<f.dropGround?f.skid:f.stop;
       this.vel.multiplyScalar(Math.exp(-dt*drag));
+    } else if (this.duel) {
+      // Импульс обоих участников рассчитан до перемещения первого из них.
+      this.vel.x=this.duel.vx;
+      this.vel.z=this.duel.vz;
     } else if (feintMove || this.isKeeper || this.diveT>0 || this.tackleT>0 || this.aerialStrike || this.downT>0) {
       const k = Math.min(1, dt * (feintMove ? P.approach.accel : P.accel));
       this.vel.x += (mvx * maxSpeed - this.vel.x) * k;
@@ -4407,7 +4419,7 @@ export class Player {
       const baseZ = opts.aerial || (opts.pivot && Math.abs(f.x)<.1)
         ? 0
         : bp.z + (f.z / f.x) * (goalX - bp.x);
-      const aimZ = gesture ? 0 : opts.aim?.z || 0;
+      const aimZ = gesture && !opts.aerial ? 0 : opts.aim?.z || 0;
       const maxZ = G.width / 2 + S.aimSlack;
       let targetZ;
       if (gesture || opts.aerial) {
@@ -5090,6 +5102,11 @@ export class Player {
       return;
     }
 
+    this.finishAerial(as,ball);
+  }
+
+  finishAerial(as,ball) {
+    const SY=CONFIG.player.aerial.sync, bp=ball.mesh.position;
     if (this.team?.match.onDelivery?.(this, as.styleName === 'header') === false) {
       this.aerialStrike = null;
       return;
@@ -5101,7 +5118,8 @@ export class Player {
     // игрока и контакт не читался (фидбек Олега «по позициям»). Поправку делим
     // на две части: ВДОЛЬ полёта мяча (глазу не видно — мяч и так идёт по этой
     // линии, бюджет щедрый) и ПОПЕРЁК (скупой, иначе мяч заметно телепортится).
-    const sp = this.strikePointWorld(as.styleName, _handA);
+    // В паре проверен лоб в показанной позе. Мяч остаётся на траектории.
+    const sp = !as.duel && !as.diving && this.strikePointWorld(as.styleName, _handA);
     if (sp) {
       const dx = sp.x - bp.x;
       const dy = sp.y - bp.y;
@@ -5156,11 +5174,16 @@ export class Player {
           aerial: true,
           dive: false,
           compute: true,
+          aim: as.duel?.aim,
           trick: as.styleName === 'bicycle' || as.styleName === 'scissor',
         });
       ball.vel.copy(r.vel);
       this.recordShot();
       ball.spin = r.spin;
+    }
+    if(as.duel) {
+      const {incoming,deflect}=as.duel;
+      ball.vel.lerp(incoming,deflect);
     }
     if (this.steps?.volley?.strike===as) this.steps.volley.finish(ball);
     const sound=as.styleName==='header' ? 'head' : as.passKind || as.pass ? 'pass' : 'kick';
@@ -5181,6 +5204,7 @@ export class Player {
     this.kickCooldown = CONFIG.player.kickCooldown;
     this.ownEpisodeT = 0;
     this.aerialStrike = null;
+    return true;
   }
 
   // НОГИ ПОД ЗАМЫКАНИЕ: ДОБЕГАЕМ ДО ТОЧКИ КОНТАКТА И НЕ ВКАПЫВАЕМСЯ.
@@ -6104,6 +6128,17 @@ export class Player {
     const SY = A.sync;
     const d = Math.hypot(dir.x, dir.z) || 1;
     const ndir = { x: dir.x / d, z: dir.z / d };
+    if(this.diveT>0) {
+      // В «ласточке» тело и удар уже движутся. Новый замах прервал бы
+      // клип и прибавил к подъёму таза ещё полметра обычного прыжка.
+      const styleName=this.currentName==='header' ? 'header' : 'volley';
+      const point=this.strikePointWorld(styleName,_handA);
+      if(point && point.distanceTo(ball.mesh.position)<=CONFIG.ball.closeRadius+A.contest.radius) {
+        const aiVel=new THREE.Vector3(ndir.x*power,lift,ndir.z*power);
+        this.finishAerial({styleName,aiVel,shot:action?.shot,diving:true},ball);
+      }
+      return;
+    }
     const hit = this.predictAerialContact(ball, A.ai.horizon);
     // Момент удара планируется по ПРОГНОЗУ, а потолок ему ставит окно входа
     // (`ai.lead`), а не прежний фиксированный `ai.wait`: замах, начатый за

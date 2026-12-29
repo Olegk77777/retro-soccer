@@ -140,7 +140,7 @@ export class FrameBlend {
     this.segment = m.replay.seg;
     this.ball.copy(b.position);
     this.sequence = m.ball.seq;
-    this.glove = m.ball.glove;
+    this.flightContact = m.ball.flightContact;
     this.spin.copy(b.quaternion);
     this.dent.copy(m.ball.dent);
     // Пишем видимые вершины. Во время повтора пружины уже спят.
@@ -165,9 +165,9 @@ export class FrameBlend {
     // Внутри шага удара показываем два отрезка через ту же точку, что
     // записал повтор. По прямой между краями шага мяч мог миновать ногу.
     const volley = m.state === 'play' && this.sequence !== m.ball.seq && m.shotBy?.steps?.volley;
-    const save = m.ball.glove!==this.glove && m.ball.glove;
-    const hit = save ? save.point : volley?.struck && volley.age === 0 && volley.ballAtHit;
-    const at = save ? save.at : .5;
+    const contact = m.ball.flightContact!==this.flightContact && m.ball.flightContact;
+    const hit = contact ? contact.point : volley?.struck && volley.age === 0 && volley.ballAtHit;
+    const at = contact ? contact.at : .5;
     this.active = this.state === m.state && this.segment === m.replay.seg &&
       this.card===m.inCut && this.cast===(m.changes?.cast || m.roster || m.allPlayers) &&
       (hit ? hit.distanceToSquared(this.ball) < 1 && b.position.distanceToSquared(hit) < 1

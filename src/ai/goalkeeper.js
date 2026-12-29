@@ -104,7 +104,7 @@ function isScreened(p, ball, match, K) {
 // Качество контакта задаёт поперечный промах на линии вратаря. До
 // этой линии кисть выступает вперёд. В точке максимального сближения
 // вектор к мячу уже перпендикулярен полёту даже при попадании в грудь.
-function sweptContact(p, ball, dt, reachAt, maxY) {
+function sweptContact(p, ball, dt, reachAt, maxY, highClaim) {
   const bp = ball.mesh.position;
   const kp = p.group.position;
   const rx = bp.x - kp.x;
@@ -126,10 +126,17 @@ function sweptContact(p, ball, dt, reachAt, maxY) {
   if (d >= reach) return null;
   const rel = d/reach;
   const facing = Math.sqrt(1 - rel*rel);
-  const t = Math.max(0, closest - front*facing/Math.max(.01,speed));
+  let t = Math.max(0, closest - front*facing/Math.max(.01,speed));
+  // На крутой подаче мяч может опуститься на перчатки уже после
+  // входа в их плоскость. Не ждём следующего кадра за головой.
+  if (highClaim && ball.vel.y<0) {
+    const down=(bp.y-lift-maxY)/-ball.vel.y;
+    if(down>Math.max(t,closest) && speed>.01)return null;
+    t=Math.max(t,down);
+  }
   if (t > dt) return null;
   const by = bp.y + ball.vel.y*t;
-  if (by > maxY + lift || by < -.05) return null;
+  if (by > maxY + lift + 1e-6 || by < -.05) return null;
   const along = closest>0 && speed>.01 ? facing/speed : 0;
   return {
     dist:d, rel, y:by, t,
@@ -155,7 +162,7 @@ function resolveContact(p, ball, match, gk, ctx, dt) {
   const fromMate = match.kickedBy?.team === team && match.kickedBy !== p;
   if (!fromMate) {
     p.steps?.keeper?.meet(p, ball, ctx.t);
-    ball.meetKeeper(ctx.t,dt);
+    ball.meetFlight(ctx.t,dt);
   }
   if (fromMate && bp.y < .8) {
     const pass=team.choosePass(p,ball);
@@ -185,7 +192,7 @@ function resolveContact(p, ball, match, gk, ctx, dt) {
     ball.spin = 0;
     ball.afterTouch = 0;
     p.kickCooldown = Math.max(p.kickCooldown, K.catchCooldown);
-    if (p.diveT <= 0 && p.downT <= 0) p.playOneShot('gk_catch', 1.4, 0.2);
+    if (p.diveT <= 0 && p.downT <= 0 && p.jumpT<=0) p.playOneShot('gk_catch', 1.4, 0.2);
     gk.claim = null;
     gk.claimPunch = false;
     team.bump('parry');
@@ -233,7 +240,7 @@ function resolveContact(p, ball, match, gk, ctx, dt) {
       ball.spin = 0;
       ball.afterTouch = 0;
       p.kickCooldown = Math.max(p.kickCooldown, 0.55); // сам не подберёт мгновенно
-      if (p.diveT <= 0 && p.downT <= 0) p.playOneShot('gk_scoop', 1.2, 0.2);
+      if (p.diveT <= 0 && p.downT <= 0 && p.jumpT<=0) p.playOneShot('gk_scoop', 1.2, 0.2);
       return 'fumble';
     }
     catchBall(p, ball, match);
@@ -348,7 +355,8 @@ function catchBall(p, ball, match) {
   // Развернуться лицом в поле — ДОЕХАТЬ, а не щёлкнуть. Замер по матчу: голое
   // присваивание давало до 141° за кадр при потолке игры 10.5°/кадр — та же
   // «телепортация», из-за которой удары перевели на faceStrike.
-  p.faceStrike(Math.atan2(p.team.side, 0));
+  // На выходе сначала приземляемся с мячом, затем поворачиваемся в поле.
+  if (p.currentName!=='gk_catch_hi') p.faceStrike(Math.atan2(p.team.side, 0));
   ball.vel.set(0,0,0);
   ball.spin=ball.afterTouch=0;
   match.contact(p);
@@ -455,14 +463,16 @@ export function updateKeeper(p, dt, ball) {
       : (diving ? diveSpan(p.diveDur-p.diveT+dt)
         : (reacted ? K.handReach : K.bodyReach));
     const reachAt = y=>reachAtHeight(base,y);
+    const highClaim = p.jumpT>0 && p.currentName==='gk_catch_hi';
     const maxY = lying ? K.downMaxY
+      : highClaim ? K.claimHandY * p.tall
       : (diving || p.jumpT > 0 ? K.handleMaxY : K.standMaxY);
-    const ctx = sweptContact(p, ball, dt, reachAt, maxY);
+    const ctx = sweptContact(p, ball, dt, reachAt, maxY, highClaim);
     if (ctx) {
       // Мяч под контролем СВОЕГО полевого — вратарь его не отнимает
       const owner = match.toucher;
       const mateOnBall = owner && owner.team === team && owner !== p;
-      if (!mateOnBall && ball.reachesKeeper(ctx.t)) {
+      if (!mateOnBall && ball.reachesContact(ctx.t)) {
         // Итог сыгранного мяча остаётся на вратаре: по нему живут отладка,
         // замеры баланса и будущий комментатор («намертво!» / «отбил перед собой»)
         // За задевание перчатки с последующим голом сейв не даём.
@@ -973,8 +983,10 @@ function tryClaim(p, dt, ball, match, gk, K, faceBall) {
   // требует запаса на свой приход. Расчёт «успею ли я» — это осторожность
   // движка, а человек её как раз и отменяет нажатием кнопки.
   const ordered = gk.orderT > 0;
-  const goSpeed = ordered ? K.orderSpeed : K.lungeSpeed;
-  const ownLead = ordered ? 0 : K.claimOwnLead;
+  const goSpeed = ordered ? K.orderSpeed : K.lungeSpeed * p.ability.rush;
+  const ownLead = ordered ? 0 : K.claimOwnLead - K.claimRead*p.ability.position;
+  const lift = K.claimLift*p.ability.jump;
+  const ceiling = K.claimHandY * (p.tall || 1) + lift;
 
   const committed = gk.claimSeq === seq && gk.claim;
   if (!committed) {
@@ -994,7 +1006,7 @@ function tryClaim(p, dt, ball, match, gk, K, faceBall) {
       strict: true,
       vel: p.vel,
       reach: K.handReach,
-      accept: (x, y, z) => y <= K.claimMaxY && y >= CONFIG.ball.radius * 2 &&
+      accept: (x, y, z) => y <= ceiling && y >= CONFIG.ball.radius * 2 &&
         Math.abs(x - goalX) <= K.claimZoneX && Math.abs(z) <= K.claimZoneZ,
     });
     if (!best) { gk.claimSeq = seq; gk.claim = null; return false; }
@@ -1017,9 +1029,10 @@ function tryClaim(p, dt, ball, match, gk, K, faceBall) {
     gk.claimStart = best.d;
     // Толпа в точке — играем КУЛАКОМ: ловить мяч в сутолоке нельзя
     let crowd = 0;
+    const radius = K.punchRadius*(1-K.claimCrowd*p.ability.duel.hold);
     for (const o of match.otherTeam(team).players) {
       const op = o.group.position;
-      if (Math.hypot(op.x - best.x, op.z - best.z) < K.punchRadius) crowd++;
+      if (Math.hypot(op.x - best.x, op.z - best.z) < radius) crowd++;
     }
     gk.claimPunch = crowd >= K.punchCrowd;
   }
@@ -1038,7 +1051,7 @@ function tryClaim(p, dt, ball, match, gk, K, faceBall) {
   // всего он оказывался в 1.24 м при вытянутой руке 0.95 — не хватало ровно
   // тридцати сантиметров, и так на каждой подаче.
   const land = interceptPoint(pos, ball, goSpeed, K.readHorizon, {
-    accept: (x, y, z) => y <= K.claimMaxY && y >= CONFIG.ball.radius * 2 &&
+    accept: (x, y, z) => y <= ceiling && y >= CONFIG.ball.radius * 2 &&
       Math.abs(x - goalX) <= K.claimZoneX + 2 && Math.abs(z) <= K.claimZoneZ + 2,
   });
   // Мяча в воздухе больше нет (сбит, принят, укатился) — выход окончен.
@@ -1061,8 +1074,7 @@ function tryClaim(p, dt, ball, match, gk, K, faceBall) {
   // механика, что у замыкания головой (CONFIG.player.aerial). Прыгаем ровно
   // настолько, чтобы руки пришли на мяч, а не «на всякий случай повыше».
   if (land.y > K.claimJumpFrom && p.jumpT <= 0 && dLand < 1.6 && land.t < 0.5) {
-    p.startJump(Math.max(0.08, land.t), Math.min(0.5, land.y - K.claimJumpFrom + 0.12));
-    p.playOneShot('gk_catch', 1.3, 0.15);
+    jumpForCross(p, land, K);
   }
 
   const mv = seek(pos.x, pos.z, land.x, land.z);
@@ -1119,6 +1131,14 @@ function interceptPoint(pos, ball, speed, horizon, opts = {}) {
     x: bp.x, y: bp.y, z: bp.z, t: 0, sp: ball.vel.length(),
     d: Math.hypot(bp.x - pos.x, bp.z - pos.z),
   };
+}
+
+function jumpForCross(p, target, K) {
+  const t=Math.max(.08,target.t);
+  const lift=Math.min(K.claimLift*p.ability.jump,target.y-K.claimJumpFrom+.12);
+  const {peak,rate}=K.claimClip;
+  p.startJump(t,lift);
+  p.playOneShot('gk_catch_hi',rate,peak-rate*t);
 }
 
 // ВРЕМЯ ВЫХОДА НА ТОЧКУ — ТА ЖЕ ФОРМУЛА, ПО КОТОРОЙ ЖИВЁТ ДВИЖОК (правило с
@@ -1188,16 +1208,17 @@ function tryRush(p, dt, ball, match, gk, K, faceBall) {
   // Это тот же принцип, что у кнопки вратаря в FIFA/FC: не «умный помощник»,
   // а прямое управление риском.
   if (gk.orderT > 0 && dGoal < K.orderRange && !(owner && owner.team === team)) {
-    const aim = interceptPoint(pos, ball, K.orderSpeed, K.readHorizon);
+    const ceiling=K.claimHandY*(p.tall || 1)+K.claimLift*p.ability.jump;
+    const aim = interceptPoint(pos, ball, K.orderSpeed, K.readHorizon, {
+      accept:(x,y)=>y<=ceiling,
+    });
     const dAim = Math.hypot(aim.x - pos.x, aim.z - pos.z);
     // Мяч встречается выше вытянутых рук — ВЫПРЫГИВАЕМ под него, как на
     // подаче. Без этого приказ на навес был заведомо мёртвым: кипер приходил
     // под мяч и стоял, а мяч проходил над ним (замер orderTest: подошёл на
     // 1.24 м при вытянутой руке 0.95 — не хватило тридцати сантиметров).
     if (aim.y > K.claimJumpFrom && p.jumpT <= 0 && dAim < 1.8 && aim.t < 0.5) {
-      p.startJump(Math.max(0.08, aim.t),
-        Math.min(0.5, aim.y - K.claimJumpFrom + 0.12));
-      p.playOneShot('gk_catch', 1.3, 0.15);
+      jumpForCross(p, aim, K);
     }
     const mv = seek(pos.x, pos.z, aim.x, aim.z);
     p.aiUpdate(dt, mv, {

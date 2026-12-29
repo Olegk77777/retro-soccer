@@ -219,7 +219,7 @@ export class Replay {
   record(dt, possessionIdx, contactNow = false) {
     if (this.playing) return;
     this.ball.noteStrike();
-    if(this.ball.glove && !this.ball.glove.played) contactNow=true;
+    if(this.ball.flightContact && !this.ball.flightContact.played) contactNow=true;
     this.acc += dt;
     const step = 1 / this.rate;
     if (this.acc < step) {
@@ -288,7 +288,7 @@ export class Replay {
       d[o++] = p.currentAction ? p.currentAction.time : 0;
       d[o++] = p.cheer || 0;
       d[o++] = p.steps?.effort || 0;
-      d[o++] = shotFocus(p.steps,p.fall);
+      d[o++] = shotFocus(p.steps,p.fall,p.duel);
       d[o++] = p.goalReaction || 0;
     }
     for(let i=0;i<this.players.length;i++){

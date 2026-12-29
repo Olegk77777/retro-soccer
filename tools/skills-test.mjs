@@ -168,8 +168,8 @@ test('Каждый из 28 навыков меняет свой расчёт. А
   }
   const changed=new Set();
   const factors=scores=>{
-    const {traits,receive,...scalar}=skillsFor({skills:scores});
-    return {...scalar,...receive};
+    const {traits,receive,duel,...scalar}=skillsFor({skills:scores});
+    return {...scalar,...receive,...Object.fromEntries(Object.entries(duel).map(([k,v])=>['duel-'+k,v]))};
   };
   for(const skill of Object.keys(SKILLS)) {
     const low=factors({[skill]:1}), high=factors({[skill]:100});

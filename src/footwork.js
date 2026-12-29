@@ -11,6 +11,7 @@ import { FirstTouch } from './inside-foot.js';
 import { Dribble } from './dribble.js';
 import { ReceiveMotion } from './receive-motion.js';
 import { FeintMotion, wrongFoot } from './feint-motion.js';
+import { duelPose } from './duel-motion.js';
 import { VolleyMotion } from './volley-motion.js';
 
 const TAU = Math.PI * 2;
@@ -681,6 +682,10 @@ export class Footwork {
       shoulder.quaternion.slerp(q,weight);
       arm.quaternion.copy(shoulder.quaternion).invert().multiply(parent);
     }
+  }
+
+  applyDuel(p) {
+    duelPose(p,this,root,body,ankle,legIK);
   }
 
   applyVolley(p) {
