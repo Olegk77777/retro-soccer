@@ -200,8 +200,8 @@ export async function runSim(opts = {}) {
       perMatch.push(res);
       if (!quiet) console.log(`матч ${m + 1}: ${res.score[0]}:${res.score[1]}`, res.stats);
 
-      // Следующий матч: движок сам сбрасывает счёт после fulltimePause,
-      // но нам ждать нечего — перезапускаем вручную
+      // В серии прогонов пропускаем эфирную паузу и чередуем первый пас.
+      match.hud.statsCard.classList.remove('show');
       match.score = [0, 0];
       match.clock = 0;
       match.stoppage = 0;
@@ -243,7 +243,12 @@ export async function runSim(opts = {}) {
 // рендера, камеры и атмосферы (они на игру не влияют)
 function step(match, ball, goals, probe, F, boxDepth, boxHalfZ, FRAME) {
   match.update(FRAME);
-  const replaying = match.state === 'replay' || match.state === 'celebration';
+  if (match.state === 'halftime') {
+    probe.states.halftime = (probe.states.halftime || 0) + 1;
+    match.nextPeriod();
+    return;
+  }
+  const replaying = match.state === 'replay' || match.state === 'celebration' || match.interval;
   const event = replaying ? null : ball.update(FRAME);
   if (!replaying) goals.update(FRAME,match.allPlayers);
   if (event === 'goal') match.onGoal();

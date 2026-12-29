@@ -155,9 +155,11 @@ export async function checkTitles({ match: m, CONFIG } = window.DBG) {
     const b = el.getBoundingClientRect();
     return b.width && b.left >= box.left && b.right <= box.right && b.bottom <= box.bottom;
   }), 'Оба флага и две полные колонки из семи показателей');
-  // Доводим паузу до следующей игры с тем же шагом, что и в матче.
+  // Для игрока результат остаётся до явного решения, зритель смотрит непрерывно.
   for (let i = 0; i <= 60 * CONFIG.match.fulltimePause + 1 && m.state === 'fulltime'; i++)
     m.update(1/60);
+  ok(m.state === 'fulltime' && visible('stats-card'), 'Итоги не исчезли, пока игрок их изучает');
+  el('report-next').click();
   ok(m.state === 'intro' && visible('lineups') && !visible('matchcard') && !visible('stats-card') &&
     read('sb-score') === '0:0' && read('sb-time') === '00:00', 'В новый матч перешли с нуля');
   el('lineups-skip').click();

@@ -1,0 +1,105 @@
+/* Обложка, два тайма, студия статистики. */
+#side-modes {
+  display:flex; gap:3px; margin:.26em 0 .52em;
+}
+#sound-gate #side-modes button {
+  display:flex; align-items:center; justify-content:center; gap:.5em;
+  flex:1; font-size:.92em; font-weight:700; color:var(--tv-ink);
+  background:var(--tv-paper); border:1px solid #172e6957;
+  min-height:clamp(32px,5.6cqh,62px);
+}
+#sound-gate #side-modes button[value=watch] { flex:.8; }
+#sound-gate #side-modes button[aria-pressed=true] {
+  background:var(--tv-gold); box-shadow:inset 0 -.19em var(--tv-red);
+}
+#side-modes i.flag { width:1.32em; transform:skewX(11deg); }
+#sound-gate .cover-controls { margin-top:4.25%; }
+#sb-period {
+  display:grid; align-self:stretch; place-items:center;
+  font-size:.72em; width:1.6em; color:var(--tv-gold); background:var(--tv-ink);
+}
+body.watching:not(.pad-edit) :is(#power,#touch-pad,#gesture-viz,#radar,#hint,#touch-edit),
+body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz,#power,#touch-pause,#goal-card),
+body.watching #pause-card :is(#pause-buttons,#touch-guide,#pause-options) { display:none !important; }
+body.watching #pause-summary { margin-bottom:.6em; }
+#pause-card .pause-nav { flex-wrap:wrap; }
+#stats-card {
+  width:min(92cqw,119cqh); max-height:94%; overflow:auto; pointer-events:auto;
+  background:rgba(18,48,132,.96); touch-action:pan-y; z-index:23;
+  font-size:min(3.36cqw,3.1cqh); scrollbar-width:thin;
+}
+.match-breakdown {
+  display:grid; grid-template-columns:1.03fr 1fr; align-items:center;
+  padding:.66em .82em; column-gap:.88em;
+}
+#stats-body { padding:0; }
+#stats-body .st-row { grid-template-columns:1fr 2.98fr 1fr; }
+#stats-body .st-label { font-size:.83em; }
+.shot-chart { background:#0c245d; padding:.46em; }
+.shot-labels,.shot-key {
+  display:flex; align-items:center; justify-content:space-between; font-size:.79em;
+}
+.shot-labels { margin-bottom:.4em; font-style:italic; }
+.shot-labels span { letter-spacing:.045em; }
+.shot-labels b { display:flex; align-items:center; gap:.42em; }
+.shot-labels b::before {
+  content:""; border-radius:50%; width:.8em; height:.8em; background:var(--kit);
+  border:.1em solid var(--tv-white);
+}
+.shot-labels b:first-child::after { content:"→"; }
+.shot-labels b:last-child { flex-direction:row-reverse; }
+.shot-labels b:last-child::after { content:"←"; }
+#shot-map { display:block; width:100%; }
+.shot-key { font-size:.76em; margin-top:.56em; padding-inline:.28em; }
+.shot-key span { display:flex; align-items:center; gap:.45em; }
+.shot-key span::before {
+  content:""; width:.61em; height:.61em; background:currentColor; border-radius:50%;
+}
+.shot-key span:nth-child(2)::before { box-shadow:inset 0 0 0 .16em currentColor; background:none; }
+.shot-key span:nth-child(3)::before { border-radius:0; }
+.shot-key span:last-child::before { outline:.08em solid currentColor; outline-offset:.12em; }
+#goal-log {
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap;
+  gap:.3em 1.55em; padding:.48em .9em; background:#0c245d;
+  font-size:.83em; font-style:italic;
+}
+#goal-log span { display:flex; align-items:center; gap:.46em; }
+#goal-log .flag { width:1.3em; }
+.report-actions { display:flex; justify-content:center; padding:.52em .82em .7em; gap:.25em; }
+.report-actions button {
+  border:0; border-radius:0; background:var(--tv-head); color:var(--tv-white);
+  font:italic 700 1em var(--tv-font); padding:.35em .92em;
+  min-height:clamp(32px,5.3cqh,66px); cursor:pointer; flex:1;
+}
+#report-next {
+  background:var(--tv-gold); color:var(--tv-ink); box-shadow:inset 0 -.15em 0 #ee9c24;
+}
+@media (hover:hover) {
+  #side-modes button:hover,.report-actions button:hover,#pause-card button:hover { filter:brightness(1.15); }
+}
+@container (max-height:490px) {
+  #sound-gate #side-modes button { min-height:7.8cqh; }
+  #side-modes { margin-bottom:.26em; }
+  #stats-card { width:min(90cqw,126cqh); font-size:3.36cqh; }
+}
+@container (max-width:730px) {
+  #sound-gate #side-modes button { font-size:max(10px,.88em); gap:.27em; }
+}
+@container (aspect-ratio < 1/1) {
+  #sound-gate .cover-controls { margin:0; top:60.2%; }
+  #sound-gate #side-modes button { font-size:1em; min-height:5.5cqh; }
+  #cover-pair { top:44%; width:min(68cqw,39cqh); }
+  #side-modes { margin:.18em 0 .26em; }
+  #sound-gate .sg-row { margin-top:.65em; }
+  #cover-links { top:89%; }
+  #stats-card { font-size:min(4.2cqw,2.3cqh); width:min(92cqw,62cqh); }
+  .match-breakdown { grid-template-columns:100%; padding:.61em .8em; gap:.5em; }
+  .shot-chart { width:79%; margin:auto; }
+  #stats-body .st-row { padding:.21em 0; }
+}
+@container (aspect-ratio < 1/1) and (height < 740px) {
+  #sound-gate :is(#light-modes,#level-modes) button { min-height:5.4cqh; }
+  #sound-gate .sg-row button { min-height:7.1cqh; }
+  #sound-gate .sg-row { margin-top:.82cqh; }
+  #cover-links { top:88.7%; }
+}

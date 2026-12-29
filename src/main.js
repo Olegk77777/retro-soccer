@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
+import { mountFixtureControls } from './match-report.js';
 import { mountAlbum, stepFocus } from './album.js';
 import { Divots } from './divots.js';
 import { lightingChoice } from './daylight.js';
@@ -590,6 +591,7 @@ function closeGate() {
   if (!gateOpen) return;
   gateOpen = false;
   soundGate.classList.add('hide');
+  document.getElementById('set-duration').disabled = true;
   crt.cut();
 }
 
@@ -826,7 +828,7 @@ const playStep=1/60;
 const motion = match ? new FrameBlend(match) : null;
 const board=document.getElementById('scoreboard');
 const pauseCard=document.getElementById('pause-card');
-let paused=false, startWasDown=false;
+let paused=false, startWasDown=false, lastInterval=false;
 // Под рукой именно те кнопки, с которых поставили матч на паузу.
 function pauseGuide(device) {
   const touch=device==='touch', pad=device==='pad';
@@ -840,7 +842,11 @@ function pauseGuide(device) {
 }
 
 function togglePause(device) {
-  if (gateOpen || album?.open || match?.state==='fulltime' || settingsPanel.classList.contains('show')) return;
+  if (gateOpen || album?.open || match?.interval || settingsPanel.classList.contains('show')) return;
+  if (match?.hud.statsCard.classList.contains('show')) {
+    document.getElementById('report-next').click();
+    return;
+  }
   if (!paused) pauseGuide(typeof device==='string' ? device : input.touch.enabled ? 'touch' : 'keys');
   document.body.classList.remove('pad-edit');
   if (!paused && match) {
@@ -853,6 +859,7 @@ function togglePause(device) {
   pauseCard.hidden=!paused;
   input.clear();
 }
+const fixtureControls = match ? mountFixtureControls(match, pauseCard, stepFocus, viewOptions, loadOption, saveOption) : null;
 for (const key of ['stadium','sound']) {
   document.getElementById('pause-'+key).addEventListener('click',e=>{
     e.stopPropagation();
@@ -939,7 +946,9 @@ function frame() {
   const now=performance.now();
   const dt=Math.max(0,Math.min(.1,(now-lastFrame)/1000));
   lastFrame=now;
-  const startDown=!!Array.from(navigator.getGamepads?.() || []).find(p=>p?.connected)?.buttons?.[9]?.pressed;
+  const pad=Array.from(navigator.getGamepads?.() || []).find(p=>p?.connected);
+  fixtureControls?.pad(pad);
+  const startDown=!!pad?.buttons?.[9]?.pressed;
   if(startDown && !startWasDown) togglePause('pad');
   startWasDown=startDown;
   const stopped=gateOpen || paused || settingsPanel.classList.contains('show');
@@ -957,7 +966,7 @@ function frame() {
       match.update(playStep);
       divots.step(match);
     }
-    if (match?.state!=='replay' && match?.state!=='celebration') {
+    if (match?.state!=='replay' && match?.state!=='celebration' && !match?.interval) {
       const event=ball.update(playStep);
       goals.update(playStep,match?.allPlayers);
       if (event==='goal' && match) match.onGoal();
@@ -1022,7 +1031,8 @@ function drawFrame(dt, t, receiver) {
   const rc = match?.replay?.cam || match?.celebration?.cam;
   // После повтора мяч уже в центре. Сбрасываем также накопленное
   // упреждение, иначе камера пролетает полполя от места гола.
-  const backToGame = lastFilm && !rc;
+  const backToGame = (lastFilm && !rc) || (lastInterval && !match?.interval);
+  lastInterval = !!match?.interval;
   if (!camInit || backToGame) {
     camBallPos.copy(ball.mesh.position);
     camBallVel.copy(ball.vel);

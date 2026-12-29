@@ -470,7 +470,10 @@ export function updateKeeper(p, dt, ball) {
           rel: ctx.rel,
           y: ctx.y,
         };
-        if (danger && !onFrame()) team.bump('save');
+        if (danger && !onFrame()) {
+          team.bump('save');
+          match.fixture?.result(1-match.teams.indexOf(team),'saved');
+        }
         // Лежачему корпус не доворачиваем: цепочку падения ведёт клип, и
         // доворот поверх неё — та же грабля, что «слой живого корпуса» во
         // время одноразовых клипов (CLAUDE.md, правило про updatePose)

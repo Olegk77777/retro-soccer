@@ -2790,6 +2790,7 @@ export class Player {
   recordShot() {
     if (!this.team) return;
     this.team.match.shotBy = this;
+    this.team.match.fixture?.shot(this.team.match,this);
     this.team.bump('shot');
     if (this.team.seqPasses >= 3) this.team.bump('shotAfter3');
   }

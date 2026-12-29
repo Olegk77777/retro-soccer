@@ -360,6 +360,7 @@
   <link rel="stylesheet" href="./styles/telecast.css?v=arms104">
   <link rel="stylesheet" href="./styles/album.css?v=arms104">
   <link rel="stylesheet" href="./styles/menu.css?v=arms104">
+  <link rel="stylesheet" href="./styles/match.css?v=arms104">
 </head>
 <body>
 <script>
@@ -375,7 +376,7 @@
  <div id="tv-screen">
   <canvas id="game"></canvas>
   <img id="channel-logo" alt="">
-  <button type="button" aria-label="Пауза или продолжение игры" title="Пауза (P)" id="scoreboard"><span class="sb-mark" id="sb-home-mark"></span><span class="sb-team" id="sb-home">КРА</span><span id="sb-score">0:0</span><span class="sb-team" id="sb-away">СИН</span><span class="sb-mark" id="sb-away-mark"></span><span id="sb-time">00:00</span></button>
+  <button type="button" aria-label="Пауза или продолжение игры" title="Пауза (P)" id="scoreboard"><span class="sb-mark" id="sb-home-mark"></span><span class="sb-team" id="sb-home">КРА</span><span id="sb-score">0:0</span><span class="sb-team" id="sb-away">СИН</span><span class="sb-mark" id="sb-away-mark"></span><span id="sb-time">00:00</span><span id="sb-period" aria-label="Тайм">I</span></button>
   <section role="dialog" aria-label="Пауза" hidden id="pause-card">
     <header><strong>Пауза</strong><span id="pause-clock"></span></header>
     <div id="pause-summary">
@@ -399,6 +400,7 @@
     </span>
     <span id="pause-options"></span>
     <div class="pause-nav">
+      <button type="button" id="pause-report">СТАТИСТИКА</button>
       <button type="button" id="pause-roster">СОСТАВЫ</button>
       <button type="button" id="pause-stadium">СТАДИОН</button>
       <button type="button" id="pause-sound">ЗВУК</button>
@@ -419,14 +421,26 @@
   </div>
   <div id="nameplate"><span id="np-mark"></span><span id="np-num"></span><span id="np-name"></span></div>
   <canvas id="radar"></canvas>
-  <section id="stats-card">
-    <h2>Матч окончен</h2>
+  <section id="stats-card" role="dialog" aria-labelledby="report-title">
+    <h2 id="report-title">Статистика</h2>
     <div id="stats-title">
       <span id="st-home-mark"></span><span id="st-home"></span>
       <strong id="st-score"></strong>
       <span id="st-away"></span><span id="st-away-mark"></span>
     </div>
-    <div id="stats-body"></div>
+    <div class="match-breakdown">
+      <div id="stats-body"></div>
+      <div class="shot-chart">
+        <div class="shot-labels"><b></b><span>КАРТА УДАРОВ</span><b></b></div>
+        <canvas id="shot-map" width="630" height="408" aria-label="Карта ударов"></canvas>
+        <div class="shot-key"><span>Удар</span><span>Сейв</span><span>Блок</span><span>Гол</span></div>
+      </div>
+    </div>
+    <div id="goal-log"></div>
+    <div class="report-actions">
+      <button type="button" id="report-menu">В МЕНЮ</button>
+      <button type="button" id="report-next">ВТОРОЙ ТАЙМ</button>
+    </div>
   </section>
 
   <div id="settings" role="dialog" aria-labelledby="settings-title">
@@ -440,6 +454,15 @@
     <div class="adjust choice">
       <label for="set-difficulty">Уровень</label>
       <select id="set-difficulty" aria-label="Уровень сложности"></select>
+    </div>
+    <div class="adjust choice">
+      <label for="set-duration">Длина тайма</label>
+      <select id="set-duration">
+        <option value="4">2 МИН</option>
+        <option value="6" selected>3 МИН</option>
+        <option value="10">5 МИН</option>
+        <option value="16">8 МИН</option>
+      </select>
     </div>
     <label class="adjust">Темп игры
       <input id="set-tempo" type="range" min="70" max="110" step="5">
@@ -671,6 +694,7 @@
         <div id="sg-venue"></div>
       </div>
       <div class="cover-controls">
+        <div id="side-modes" role="group" aria-label="За кого играем"></div>
         <div id="light-modes" role="group" aria-label="Время матча"></div>
         <div id="level-modes" role="group" aria-label="Уровень сложности"></div>
         <div class="sg-row">
@@ -763,6 +787,8 @@
        вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
   <script type="importmap">
     { "imports": {
+      "./src/fixture.js": "./src/fixture.js?v=arms104",
+      "./src/match-report.js": "./src/match-report.js?v=arms104",
       "./src/telecast.js": "./src/telecast.js?v=arms104",
       "./src/album.js": "./src/album.js?v=arms104",
       "./src/stickers.js": "./src/stickers.js?v=arms104",

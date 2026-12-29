@@ -110,7 +110,8 @@ export class TouchPad {
       this.skip = true;
       return;
     }
-    if (this.state === 'goalpause' || this.state === 'fulltime') return;
+    if (this.state === 'goalpause' || this.state === 'fulltime' || this.state === 'halftime' ||
+        document.body.classList.contains('watching')) return;
     e.preventDefault();
     const sr = screenRect(), x = e.clientX, y = e.clientY;
     if (!button && x < sr.left + sr.width * .5) {

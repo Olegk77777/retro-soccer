@@ -32,7 +32,7 @@ export class Radar {
     // там своя графика, как у плашки игрока
     const hidden = !this.enabled || !match ||
       match.state === 'intro' || match.state === 'replay' ||
-      match.state === 'celebration' || match.state === 'fulltime';
+      match.state === 'celebration' || match.interval || match.watching;
     if (hidden) {
       c.classList.remove('show');
       return;
