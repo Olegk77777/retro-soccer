@@ -1,15 +1,9 @@
 import { legalDepth } from './line.js';
 import { updateCloth } from './cloth.js';
-// Бригада арбитров: главный судья на поле и двое боковых.
-//
-// Зачем: в кадре на поле ровно 22 фигуры и больше никого — это первое, что
-// выдаёт «не трансляцию». Судья, бегущий по диагонали за эпизодом, и лайнсмен,
-// приставным шагом держащий линию офсайда, стоят копейки, а кадр оживляют.
-//
-// Это ЧИСТО ВИЗУАЛЬНЫЕ фигуры: они не в командах, не участвуют в арбитраже
-// владения, не сталкиваются с мячом и игроками. Свистки и офсайды — отдельная
-// тема (Фаза 5), здесь только тела.
-
+import { pointArm } from './gestures.js';
+import { LineFlags } from './line-flags.js';
+// Судьи следят за игрой. Решение остаётся за Match, жест показывает его
+// с точки зрения арбитра на поле и записывается вместе с остальными костями.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { Player } from './player.js';
@@ -20,6 +14,7 @@ class Official {
     this.vel = new THREE.Vector3();
     this.target = new THREE.Vector3();
     this.face = 0;
+    this.call = null;
   }
 
   // Поставить арбитра на точку. Тело и ЯКОРЬ ТЕНИ двигаются только вместе:
@@ -50,6 +45,15 @@ class Official {
 
     // Корпус развёрнут на мяч, как у настоящего арбитра
     let want2 = Math.atan2(lookAt.x - p.x, lookAt.z - p.z);
+    const call=this.call;
+    if(call) {
+      if(this.side) {
+        // Боковой обращён на поле. На ауте поворачивается в сторону вброса.
+        want2=Math.atan2(call.type==='throwin' ? 1.65*call.dir : 0,-this.side);
+      } else if(call.type!=='penalty' && call.type!=='offside') {
+        want2=Math.atan2(call.dir,Math.cos(want2)*.8);
+      }
+    }
     let diff = want2 - this.face;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
@@ -76,7 +80,49 @@ class Official {
     b.updateLoco(dt, speed);
     b.mixer.update(dt);
     b.updatePose(dt, speed);
+    if (this.call && b.steps) this.signal(dt);
+    if (b.hair) b.hair.update(dt);
     if (b.cloth) updateCloth(b,dt);
+  }
+
+  signal(dt) {
+    const b=this.body, g=this.call, C=CONFIG.signals;
+    const t=g.t+=dt;
+    if(t>=C.refHold+C.refLower) {this.call=null; return;}
+    const w=THREE.MathUtils.smoothstep(t,0,C.refRise)*
+      (1-THREE.MathUtils.smoothstep(t,C.refHold,C.refHold+C.refLower));
+    const cs=Math.cos(this.face), sn=Math.sin(this.face);
+    if(this.side) {
+      const leg=b.steps.limbs[1];
+      let x=-.18,y=1,z=.12;
+      if(g.type==='offside') {
+        // Сначала стоп, затем показать ближнюю, центральную или дальнюю зону.
+        const k=THREE.MathUtils.smoothstep(t,C.flagHigh,C.flagHigh+C.flagPoint);
+        z+=k;
+        y+=(clamp(-this.side*g.z/24,-.8,.8)-1)*k;
+      } else if(g.type==='throwin') {
+        x=cs*g.dir; y=.8; z=sn*g.dir;
+      } else if(g.type==='corner') {
+        y=-.85; z=1;
+      } else if(g.type==='goalkick') {
+        y=.06; z=1;
+      }
+      pointArm(b,leg,x,y,z,.62,.09,.47,w);
+    } else if(g.type==='advantage') {
+      for(const leg of b.steps.limbs) pointArm(b,leg,leg.side*.36,.28,1,.52,.17,.37,w);
+    } else {
+      let x=cs*g.dir, z=Math.max(.24,sn*g.dir);
+      let y=g.type==='throwin' ? .38 : .05;
+      if(g.type==='offside') {x=.16; y=1; z=.14;}
+      if(g.type==='penalty'||g.type==='corner'||g.type==='goalkick') {
+        const dx=g.x-b.group.position.x,dz=g.z-b.group.position.z;
+        const d=Math.max(.001,Math.hypot(dx,dz));
+        x=(dx*cs-dz*sn)/d; z=Math.max(.2,(dx*sn+dz*cs)/d);
+        y=g.type==='goalkick' ? .03 : -.24;
+      }
+      pointArm(b,b.steps.limbs[g.hand],x,y,z,.57,.11,.49,w);
+    }
+    b.steps.liftShoulders();
   }
 }
 
@@ -89,6 +135,7 @@ export class Officials {
     // половину поля — как в настоящей бригаде
     this.lines[0].side = 1;
     this.lines[1].side = -1;
+    this.flags=new LineFlags(scene,this.lines);
     const F = CONFIG.field;
     // Стартовая точка судьи — по ДАЛЬНЮЮ сторону от ТВ-камеры и камеры
     // заставки (они стоят на +Z): иначе на крупном плане мяча арбитр
@@ -100,6 +147,25 @@ export class Officials {
     this.referee.place(7, -13);
     this.lines[0].place(20, F.width / 2 + O.lineOffset);
     this.lines[1].place(-20, -(F.width / 2 + O.lineOffset));
+  }
+
+  clear() {
+    this.referee.call=null;
+    for(const l of this.lines) l.call=null;
+  }
+
+  signal(type,dir,x,z) {
+    this.clear();
+    const r=this.referee;
+    const cos=Math.cos(r.face), sin=Math.sin(r.face), p=r.body.group.position;
+    const side=type==='offside' ? 1 : ['corner','penalty','goalkick'].includes(type)
+      ? (x-p.x)*cos-(z-p.z)*sin : dir*cos;
+    r.call={type,dir,x,z,t:0,hand:side>0 ? 0 : 1};
+    if(['offside','throwin','corner','goalkick'].includes(type)) {
+      const half=type==='throwin' ? Math.sign(z) : type==='offside' ? -dir : Math.sign(x);
+      const l=this.lines[half===1 ? 0 : 1];
+      l.call={type,dir,x,z,t:0};
+    }
   }
 
   // teams нужны только для линии офсайда — второго с конца защитника

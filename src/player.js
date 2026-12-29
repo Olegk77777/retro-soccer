@@ -13,6 +13,7 @@ import { Fitness } from './fitness.js';
 import { chipArc } from './chip.js';
 import { Footwork } from './footwork.js';
 import { raiseArms } from './celebration.js';
+import { playerGesture } from './gestures.js';
 import { applyHeadShape } from './headshape.js';
 import { PoseBlend, blendTime } from './pose.js';
 import { faceTexture } from './face.js';
@@ -1359,6 +1360,8 @@ export class Player {
   reset(x = -3, z = 0, rot = Math.PI / 2) {
     this.scanTarget=null;
     this.goalReaction=0;
+    this.gesture=null;
+    this.callAfter=0;
     this.setCheer(0);
     this.group.position.set(x, 0, z);
     // Очищаем скорость узлов. Переход на новую точку поля за один кадр
@@ -2646,6 +2649,7 @@ export class Player {
       // Жест должен попасть в тот же шаг, что и натяжение рукавов.
       const cheering = opts?.celebrateAt > 0;
       if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide);
+      else if(this.gesture) playerGesture(this);
       if (cheering || (this.steps?.balance && (!this.oneShot || this.steps.kick || this.steps.volley)))
         this.steps?.liftShoulders();
       // Волосы и ткань — ПОСЛЕДНИМИ. Раньше нельзя: и микшер, и слой «живой

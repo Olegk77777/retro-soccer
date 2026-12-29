@@ -1152,6 +1152,7 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
   if (match) {
     const r=match.replay;
     divots.time.value=r.playing ? r.playTime : r.elapsed;
+    match.officials.flags.update(divots.time.value);
     rain.update(camera,crt.height,divots.time.value,gateOpen ? t : null);
   }
   scene.userData.grass.update(camera,crt.height,match);

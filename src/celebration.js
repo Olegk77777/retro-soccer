@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { pointArm } from './gestures.js';
 import { separateBodies } from './ground.js';
 import { afterGoal, shoutPause } from './expression.js';
 
@@ -197,17 +198,7 @@ export class Celebration {
   }
 }
 
-// В исходной Т-позе руки вытянуты вдоль X, ладони вниз, большие пальцы вперёд.
-// Сначала разворачиваем плечо, затем сгибаем локоть в его собственной плоскости.
-// Оставшийся разворот ладони идёт вдоль предплечья, без излома в запястье.
-const parent = new THREE.Quaternion();
-const upper = new THREE.Quaternion();
-const lower = new THREE.Quaternion();
-const turn = new THREE.Quaternion();
-const across = new THREE.Vector3(1, 0, 0);
-const vertical = new THREE.Vector3(0, 1, 0);
-const axis = new THREE.Vector3();
-const upDir = new THREE.Vector3();
+const upDir=new THREE.Vector3();
 
 export function raiseArms(p, t, single = 0) {
   if (!p.steps || t <= 0) return;
@@ -221,15 +212,12 @@ export function raiseArms(p, t, single = 0) {
   const end = single ? 0 : THREE.MathUtils.smoothstep(t, C.saluteAt, C.saluteAt + C.saluteEase);
   const lead = p.look?.number % 2 ? 1 : -1;
   for (const leg of p.steps.limbs) {
-    const { arm, fore, side } = leg;
+    const { side } = leg;
     if (single && side !== single) continue;
     const wave = Math.sin(t * C.armWave + side * 1.31) * C.armWaveAmp;
     const up = side === lead ? end : 0;
     const weight = k * (side === lead ? 1 : 1 - end);
     const salute = (t - C.saluteAt) * C.armWave;
-    parent.identity();
-    for (let o = arm.parent; o && o !== p.model; o = o.parent) parent.premultiply(o.quaternion);
-    axis.set(side, 0, 0);
     upDir.set(side * (.95 - .41 * high), .09 + .76 * high, .13 + .68 * wave);
     if (up) {
       upDir.x += (side * (.48 + Math.sin(salute) * .09) - upDir.x) * up;
@@ -239,15 +227,7 @@ export function raiseArms(p, t, single = 0) {
     const open = .36 + .59 * high + .64 * up;
     const bend = .20 + .12 * high + .32 * wave + up * (.37 - .25 * Math.sin(salute - .58));
     const roll = .58 + .26 * high + .25 * up;
-    upper.setFromUnitVectors(axis, upDir.normalize())
-      .multiply(turn.setFromAxisAngle(across, -open)).multiply(leg.restArm);
-    arm.quaternion.slerp(parent.invert().multiply(upper), weight);
-    lower.copy(leg.restArm).invert()
-      .multiply(turn.setFromAxisAngle(vertical, -side * bend))
-      .multiply(turn.setFromAxisAngle(across, -roll))
-      .multiply(leg.restArm).multiply(leg.restFore);
-    fore.quaternion.slerp(lower, weight);
-    leg.hand.quaternion.slerp(leg.restHand, weight);
+    pointArm(p,leg,upDir.x,upDir.y,upDir.z,open,bend,roll,weight);
   }
 }
 

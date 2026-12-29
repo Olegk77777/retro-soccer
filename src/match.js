@@ -7,6 +7,7 @@ import { matchRandom } from './match-random.js';
 import * as THREE from 'three';
 import { sanction, positionsForKick, aimKick, kickAxis, runUpDistance } from './free-kick.js';
 import { takeSnapshot, flagged } from './line.js';
+import { invitePass } from './pass-call.js';
 import { chaseCost, feetPass } from './ai/shape.js';
 import { separateBodies, reachFor, shotBlock, rebound } from './ground.js';
 import { attackHeat, missStrength, restartHeat } from './match-sound.js';
@@ -344,6 +345,7 @@ export class Match {
     this.controlledMarker.visible = !this.watching;
     if (this.replay.count || this.replay.playing) this.replay.stop();
     this._restoreHint();
+    this.officials.clear();
     this.state = 'kickoff';
     this.stateTimer = 0;
     this.kickoffTeam = kickingIdx;
@@ -362,6 +364,7 @@ export class Match {
 
     for (const team of this.teams) {
       team.seqLive=false;
+      team.checkCall=0;
       team.seqPasses=0;
       team.seqT=0;
       team.recovery=0;
@@ -875,7 +878,10 @@ export class Match {
     this.updateSwitching();
     // Приказ вратарю читаем ДО обхода игроков: goalkeeper.js увидит его в
     // этом же кадре, а не в следующем
-    if (this.state === 'play') this.updateKeeperOrder();
+    if (this.state === 'play') {
+      this.updateKeeperOrder();
+      invitePass(this);
+    }
 
     for (const team of this.teams) {
       for (const p of team.players) {
@@ -1338,7 +1344,12 @@ export class Match {
     if (type==='goalkick') {
       const miss=missStrength(this);
       if (miss>0) crowdGasp(.46+.54*miss,'miss');
+      if (miss>CONFIG.signals.missMin && this.shotBy && !this.shotBy.isKeeper) {
+        this.shotBy.gesture={kind:'regret',start:this.replay.elapsed,
+          side:this.ball.mesh.position.z>0 ? 1 : -1, strength:miss};
+      }
     }
+    this.officials.signal(type,team.side,x,z);
     setCrowdIntensity(restartHeat(type,x,team.side));
     this.offside=null;
     this.kickedBy=null;
