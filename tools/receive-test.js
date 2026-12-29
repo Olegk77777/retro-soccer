@@ -104,7 +104,7 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
       }
       const row=results[name]={part,h,prep,seen,w,drift,gap,head,toes,floor,out,arm,knee,travel,replay,shot,count,replayError};
       const fail=msg=>errors.push(name+' '+msg+' '+JSON.stringify(row));
-      if(name==='outside' || name==='high'){if(atBody)fail('дотянулся издалека');continue;}
+      if(name==='outside' || name==='high'){if(atBody || prep)fail('реакция на недосягаемую подачу');continue;}
       if(name==='shot' || name==='pass'){if(!shot || atBody)fail('потеря команды в касание');continue;}
       if(part!==(['left','right','close','box'].includes(name)?'chest':name))fail('часть тела');
       if(!replay || replayError>.001 || count!==1 || drift>.001 || h<12 || h>18 || prep<4)fail('такт встречи');

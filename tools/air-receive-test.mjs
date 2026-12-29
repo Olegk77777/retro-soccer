@@ -1,0 +1,68 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {airPoint,approaching,airRead,shapeReceive,advanceReceive} from '../src/air-receive.js';
+import {CONFIG} from '../src/config.js';
+const T=CONFIG.player.trap;
+
+function scene() {
+  const p={group:{position:{x:0,z:0}},rot:Math.PI/2,tall:1,vel:{x:0,z:0},team:{side:1,match:{}},dominantFoot:'L'};
+  const ball={mesh:{position:{x:.35,y:1.48,z:.04}},spin:0,
+    vel:{x:-12,y:-.4,z:0,length(){return Math.hypot(this.x,this.y,this.z)}}};
+  return {p,ball,b:ball.mesh.position};
+}
+
+test('Рост и разворот влияют на высоту и досягаемость каждой части тела',()=>{
+  const {p,ball,b}=scene();
+  for(const h of [.91,1,1.09])for(const s of [1,-1]) {
+    p.rot=s*Math.PI/2;p.tall=h;
+    for(const [part,height] of [['foot',.51],['thigh',.99],['chest',1.49],['head',1.92]]) {
+      b.y=height*h;b.x=T.parts[part].ahead*h*s;
+      ball.vel.x=-s*12;
+      const c=airPoint(p,b);
+      assert.equal(c.part,part);
+      assert.ok(approaching(p,ball,c));
+      ball.vel.x=s*12;
+      assert.ok(!approaching(p,ball,c));
+      b.x*=-1;
+      assert.ok(!airPoint(p,b).reachable);
+    }
+    b.y=2.13*h;b.x=.29*s;
+    assert.ok(!airPoint(p,b).reachable);
+    b.y=.2;
+    assert.ok(!airPoint(p,b).reachable);
+  }
+});
+
+test('Игрок подстраивается только под достижимый мяч. Рывок под свой пас сохраняет ход',()=>{
+  const {p,ball,b}=scene();
+  b.x=3.33;b.y=1.98;b.z=1.56;
+  assert.equal(airRead(p,ball,false),null);
+  b.x=2;b.z=.03;
+  const a=airRead(p,ball,false);
+  assert.ok(a && a.t>0 && a.t<T.prepare);
+  p.team.match.lastTouch=p;
+  assert.equal(airRead(p,ball,true),null);
+  p.team.match.lastTouch={};
+  p.team.receiveSpace=true;
+  ball.vel.x=12;b.x=-3;
+  const forward=airRead(p,ball,true);
+  assert.ok(forward.rolling && Math.sin(forward.face)>0);
+  assert.ok(Math.hypot(forward.move.x,forward.move.z)<=1.00001);
+});
+
+test('Верховой приём плавно угасает. Удар и отбор забирают позу сразу',()=>{
+  for(const interrupt of ['', 'aerialStrike','tackleT','downT','feint']) {
+    const {p,b}=scene();
+    const c=airPoint(p,b);
+    shapeReceive(p,c,true,{x:0,z:-1});
+    advanceReceive(p,1/60);
+    assert.ok(p.airPose.hit && p.airPose.weight>.5 && p.airPose.exit>.95);
+    if(interrupt)p[interrupt]=1;
+    advanceReceive(p,1/60);
+    if(!interrupt){
+      assert.ok(p.airPose.weight>.5);
+      for(let i=0;i<29;i++)advanceReceive(p,1/60);
+    }
+    assert.equal(p.airPose,null);
+  }
+});

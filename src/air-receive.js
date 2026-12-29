@@ -73,9 +73,12 @@ export function airRead(p,ball,assigned) {
     const ahead=Math.min(t,.082);
     const ax=tx-pos.x-p.vel.x*ahead, az=tz-pos.z-p.vel.z*ahead;
     const need=Math.hypot(ax,az);
-    const margin=need-speed*Math.max(0,t-ahead*.51);
+    // Неадресованный мяч оцениваем по реальному ходу. Игрок не бросает
+    // свой маршрут и не выставляет ногу под чужую подачу в полутора метрах.
+    const margin=assigned ? need-speed*Math.max(0,t-ahead*.51) :
+      Math.hypot(tx-pos.x-p.vel.x*t,tz-pos.z-p.vel.z*t);
     const price=assigned ? Math.max(0,margin-.064)*3.2+.10*need+Math.abs(y-targetY)*.37 :
-      need+.09*gap;
+      margin+.09*gap;
     if(price<cost) {
       cost=price;
       // При встречной подаче до точки добегаем с запасом для опоры.
