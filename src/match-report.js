@@ -64,7 +64,9 @@ export function presentReport(m) {
   el('report-penalties').hidden=!end || !!m.fixture.series || m.score[0]!==m.score[1];
   showSeries(m);
   el('report-plan').hidden=!half || m.watching;
-  el('report-review').hidden=!(half || end) || m.replay.count<.5*m.replay.rate;
+  const moments=m.replay.highlights.clips.length;
+  el('report-review').hidden=!(half || end) || (!moments && m.replay.count<.5*m.replay.rate);
+  el('report-review').textContent=moments?'МОМЕНТЫ':'ПОВТОР';
   const goals=el('goal-log');
   goals.replaceChildren();
   goals.hidden=!m.fixture.goals.length;

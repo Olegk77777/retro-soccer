@@ -343,6 +343,8 @@ export class Match {
   kickoff(kickingIdx) {
     if (this.clock === 0) {
       this.fixture.reset(this,kickingIdx);
+      this.replay.highlights.clear();
+      this.lastFrameHit=this.ball.frameImpact;
       for (const t of this.teams) t.plan='auto';
       for (const p of this._all) p.fitness.reset();
       this._possFrames = [0,0];
@@ -860,7 +862,15 @@ export class Match {
       }
     }
 
-    if (this.state === 'play') this.checkOutOfPlay();
+    if (this.state === 'play') {
+      const frame=this.ball.frameImpact;
+      if(frame && frame!==this.lastFrameHit) {
+        this.lastFrameHit=frame;
+        const shot=this.fixture.current;
+        if(shot) this.keepMoment(frame.kind==='post'?'post':'bar',3,shot.name);
+      }
+      this.checkOutOfPlay();
+    }
     if (this.state === 'restart' && this.restart) this.updateRestart(dt);
 
     // На паузах AI строится к центру (настоящий мяч лежит в сетке)
@@ -982,6 +992,7 @@ export class Match {
           const last=this.teams[i].keeper.gk?.last;
           const held=last?.outcome==='catch';
           const reach=Math.min(1,last?.rel ?? 0);
+          this.keepMoment('save',1+reach+(held?0:.5),this.teams[i].keeper.name);
           if (held && reach<CONFIG.audio.events.saveReach) crowdApplause(.28,'catch');
           else crowdGasp(.63+.37*reach,'save');
         }
@@ -2303,6 +2314,11 @@ export class Match {
     if (lit) flareHiss(lit, F.life);
   }
 
+  keepMoment(kind,rank,name) {
+    this.replay.highlights.cue({kind,rank,name,at:this.replay.elapsed,
+      minute:goalMinute(this.clock,this.fixture.period)});
+  }
+
   // Гол: определяем сторону по позиции мяча, счёт, пауза, потом розыгрыш
   onGoal() {
     if(this.shootout) return this.shootout.resolve('goal');
@@ -2327,6 +2343,7 @@ export class Match {
     // крупный план в конце серии повторов
     this._scorerPlayer = this.findScorer(scorerIdx);
     this.fixture.goal(this,scorerIdx,this._scorerPlayer);
+    this.keepMoment('goal',4,this.fixture.goals.at(-1).name);
     this.replay.markGoal(this._scorerPlayer ? this._all.indexOf(this._scorerPlayer) : -1);
     // Стадион взрывается: рёв трибун, шквал фотовспышек, сектора светлеют
     crowdCheer(1);
@@ -2398,6 +2415,7 @@ export class Match {
   }
 
   endPeriod(half) {
+    this.replay.highlights.flush(this.replay);
     this.advantage=null;
     this.state = half ? 'halftime' : 'fulltime';
     this.stateTimer = 0;
