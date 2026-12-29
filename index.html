@@ -706,7 +706,8 @@
 
     <h3 data-open="0">УПРАВЛЕНИЕ — ГЕЙМПАД</h3>
     <div class="row"><span class="key">Серия пенальти</span> — выбери сторону стиком и отпусти B. В защите держи стик в сторону броска до касания.</div>
-    <div class="row"><span class="key">Крестовина</span> — выбор на паузе, в тактике и в перерыве. A подтверждает, B возвращает. В перерыве A без выбора начинает второй тайм.</div>
+    <div class="row"><span class="key">Крестовина или левый стик</span> — выбор на обложке, паузе и в перерыве. A подтверждает, B возвращает. В настройках ↑ ↓ выбирают пункт, ← → меняют значение. Если браузер ждёт разрешения на звук, коснись экрана.</div>
+    <div class="row"><span class="key">Составы</span> — LB и RB листают разделы, на доске X меняет фазу игры. Стрелки выбирают игрока и сборную.</div>
     <div class="row"><span class="key">Start</span> — пауза. Кнопка ЗВУК на экране открывает громкость трибун, поля и свистка. В обороне держи A для сопровождения, отпусти для борьбы корпусом. B — отбор ногой.</div>
     <div class="row"><span class="key">Штрафной или пенальти</span> — выбери угол стиком вверх или вниз. Удерживай B для силы, отпусти для удара. A разыгрывает штрафной. При чужом пенальти держи стик в сторону броска вратаря.</div>
     <div class="row"><span class="key">Левый стик</span> — движение · <span class="key">RT/R2</span> (дальний правый курок) — спринт · <span class="key">LB/L1</span> — смена игрока (когда мяч не у тебя)</div>
@@ -750,6 +751,7 @@
        остался под временные подсказки (вратарь с мячом, стандарт) и под
        ловушку ошибок модулей. Полная раскладка — в меню НАСТРОЙКИ. -->
   <div id="hint"></div>
+  <button id="audio-tap" type="button" hidden>ЗВУК · ПРОБЕЛ ИЛИ КАСАНИЕ</button>
   <div id="touch-pad" aria-label="Управление на поле">
     <div id="left-pad">
       <div id="stick-base"><div id="stick-knob"></div></div>
@@ -936,6 +938,7 @@
       "./src/review-view.js": "./src/review-view.js?v=sun112",
       "./src/rain.js": "./src/rain.js?v=sun112",
       "./src/fixture.js": "./src/fixture.js?v=sun112",
+      "./src/menu-pad.js": "./src/menu-pad.js?v=centre113",
       "./src/match-report.js": "./src/match-report.js?v=sun112",
       "./src/telecast.js": "./src/telecast.js?v=sun112",
       "./src/album.js": "./src/album.js?v=sun112",

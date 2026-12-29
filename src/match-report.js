@@ -151,29 +151,20 @@ export function mountFixtureControls(m,pauseCard,stepFocus,query,loadOption,save
       (card.contains(document.activeElement) ? document.activeElement : el('report-next')).click();
     } else if(!e.repeat && (e.code==='KeyS'||(e.key==='Escape'&&!m.interval))) el('report-next').click();
   },true);
-  // Крестовина листает активное окно. Удержание A при переходе не
-  // должно закрывать два экрана или превращаться в передачу с центра.
-  let prev=0;
-  return {plan, pad(pad) {
-    let now=0;
-    if (pad) for (const n of [0,1,12,13,14,15]) if(pad.buttons[n]?.pressed) now|=1<<n;
-    const edge=now & ~prev;
-    prev=now;
-    if(!edge || document.body.classList.contains('pad-edit') ||
-        el('settings').classList.contains('show') || !el('match-book').hidden) return;
-    const box=plan.opened() ? plan.card : opened() ? card : !pauseCard.hidden ? pauseCard : null;
-    if(!box) return;
-    if(edge & 0xf000) stepFocus(box,!!(edge & 0x5000));
-    else if(edge&1) {
-      m.input.menuButton=0;
-      if (box.contains(document.activeElement)) document.activeElement.click();
-      else if(box===card) el('report-next').click();
-      else if(box===pauseCard) el('pause-resume').click();
-    } else if(edge&2) {
-      m.input.menuButton=1;
-      if(box===plan.card) plan.close(false);
-      else if(box===card && !m.interval) el('report-next').click();
-      else if(box===pauseCard) el('pause-resume').click();
-    }
-  }};
+  return {
+    plan,
+    panel:()=>plan.opened() ? plan.card : opened() ? card : !pauseCard.hidden ? pauseCard : null,
+    choose(box,key) {
+      if(key.startsWith('Arrow')) stepFocus(box,key==='ArrowLeft'||key==='ArrowUp');
+      else if(key==='Enter') {
+        if (box.contains(document.activeElement)) document.activeElement.click();
+        else if(box===card) el('report-next').click();
+        else if(box===pauseCard) el('pause-resume').click();
+      } else if(key==='Escape') {
+        if(box===plan.card) plan.close(false);
+        else if(box===card && !m.interval) el('report-next').click();
+        else if(box===pauseCard) el('pause-resume').click();
+      }
+    },
+  };
 }
