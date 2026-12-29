@@ -183,7 +183,7 @@ function faceSurface(look,base) {
  */
 export function faceTexture(look = {}, shout = false) {
   const key = [look.name || '', look.skin || '', look.hair || '', look.hairColor || '',
-    look.beard || '', look.number || 0, look.face||'', look.iris||'', look.head?.lids, shout].join('|');
+    look.groom || '', look.beard || '', look.number || 0, look.face||'', look.iris||'', look.head?.lids, shout].join('|');
   if (cache.has(key)) return cache.get(key);
 
   const CW = look.face ? 512 : FACE.w;
@@ -523,7 +523,9 @@ export function faceTexture(look = {}, shout = false) {
   }
   // Мелкий тон кожи крепится к развёртке и уходит в дальних уровнях текстуры.
   const pix = g.getImageData(0,0,CW,CH);
-  const shaved=style==='none';
+  // Гладкая макушка даёт мягкий блик, без тёмных устьев щетины.
+  const clean=style==='none' && look.groom==='clean';
+  const shaved=style==='none' && !clean;
   const shavedTone=.91+.31*roll(seed,219);
   const hairTone=mix(hairCol,[26,25,36],.37);
   const line=new Float32Array(CW);
@@ -583,7 +585,7 @@ export function faceTexture(look = {}, shout = false) {
       for(let j=0;j<3;j++) pix.data[k+j]+=(hairTone[j]-pix.data[k+j])*f;
     }
     const forehead=Math.max(0,1-Math.abs(v-.653)*8.6-Math.max(0,u-.05)*11);
-    const scalp=shave*.285;
+    const scalp=clean ? smooth(.59,.84,v)*.49 : shave*.285;
     const gloss=Math.max(brow*.67,forehead,bridge,cheek*.88,lips,scalp);
     pix.data[k+3]=Math.max(29,62+grain*2.8-21*ear+gloss*(136+grain*7.7)+patch*2-11*follicle);
   }

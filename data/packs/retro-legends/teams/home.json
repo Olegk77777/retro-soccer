@@ -106,7 +106,8 @@
         ]
       },
       "iris": "#422d20",
-      "hair": "buzz",
+      "hair": "none",
+      "groom": "clean",
       "hairColor": "#211812",
       "role": "wingback",
       "shoot": 1.35,
