@@ -591,13 +591,13 @@ export class Footwork {
     // До свистка обе бутсы стоят на газоне. Удержание замаха здесь
     // оставляло носок одной ноги в воздухе на все время ожидания.
     const waiting=match?.state==='intro' && !p.isKeeper && speed<.12 &&
-      match.teams[match.kickoffTeam]?.players[9]===p;
+      match.teams[match.kickoffTeam]?.kickPair?.[0]===p;
     // Встать к мячу и выйти из свободной стойки без скачка таза и пяток.
     this.atCenter+=((waiting?1:0)-this.atCenter)*(1-Math.exp(-dt*14));
     if (
       match?.state === 'kickoff' && speed < 0.12 &&
       match.ball.mesh.position.distanceToSquared(p.group.position) < 1.21 &&
-      match.teams[match.kickoffTeam]?.players[9] === p
+      match.teams[match.kickoffTeam]?.kickPair?.[0] === p
     ) {
       load = 0.88;
       prepare = 0.84;

@@ -401,7 +401,7 @@ export function updateFieldPlayer(p, dt, ball) {
       move = arrive(pos.x, pos.z, home.x, home.z, AI.homeSlow);
       // При потере не даём форварду пробежать вдоль всей линии, пока
       // свободный защитник трусцой идёт к своим воротам.
-      if (!team.attacking && p.homeIdx<=8 &&
+      if (!team.attacking && !p.outlet &&
           (pos.x-home.x)*team.side>team.defence.cover.returnGap) sprint=true;
       if (AI.waitFaceBall && Math.hypot(move.x, move.z) < 0.2) {
         face = Math.atan2(bp.x - pos.x, bp.z - pos.z); // стоя дома — лицом к мячу

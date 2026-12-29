@@ -25,6 +25,7 @@
 
 import { CONFIG } from './config.js';
 import { attachSkills, NEUTRAL } from './skills.js';
+import { assignLines } from './lineup.js';
 
 const revision=new URL(import.meta.url).search;
 const ROLES_URL = './data/roles.json'+revision;
@@ -184,7 +185,7 @@ export function buildMods(player, slotId, style) {
   // Командный рычаг «как высоко идут крайние защитники» действует только на
   // фулбеков и множит ИМЕННО их ролевую глубину. Шкала ресёрча 0…1 переводится
   // в множитель так, чтобы 0.5 дало ровно 1.0
-  const fbK = FULLBACK.has(slotId) ? 0.4 + 1.2 * style.src.fullbackPush : 1;
+  const fbK = (player.fullBack ?? FULLBACK.has(slotId)) ? 0.4 + 1.2 * style.src.fullbackPush : 1;
 
   const t=a.traits;
   const rated=a!==NEUTRAL;
@@ -247,6 +248,7 @@ export function buildMods(player, slotId, style) {
 // только после перезагрузки страницы
 export function rebuildTeam(team) {
   team.style = buildStyle(team.data && team.data.style);
+  assignLines(team);
   team.leader=null;
   for (const p of team.players) {
     buildMods(p,p.role,team.style);

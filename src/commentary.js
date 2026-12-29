@@ -187,7 +187,8 @@ export class Commentary {
       this.call(this.mic.fixture || 'wait',1,.06,.45);
     }
     if (!this.portrait && m.introPhase==='portrait' && m.introT>.16 && m.introT<.7) {
-      const p=m.teams[m.kickoffTeam].players[9];
+      const side=m.teams[m.kickoffTeam];
+      const p=side.kickPair?.[0] ?? side.players[9];
       const name=this.mic.name(p,false);
       if (name) {
         this.portrait=true;

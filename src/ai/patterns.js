@@ -12,10 +12,10 @@ export function attackingPoint(team,p,b) {
   const near=slot[1]*v>=0, width=team.style.widthK;
   const rest=clamp(.78*u-22,-43,8);
   let x=slot[0]+u*.73, z=slot[1]*width;
-  if(p.homeIdx===2 || p.homeIdx===3) {
+  if(p.centreBack) {
     x=rest+(near?1.3:-1.3)+(a.cover?-1:0);
     z+=.24*v;
-  } else if(p.homeIdx===1 || p.homeIdx===4) {
+  } else if(p.fullBack) {
     // Дальний край может дать ширину. При низком блоке оба страхуют.
     const go=team.plan==='block'?0:near?1:t.farBack;
     const hold=rest+5;
@@ -61,8 +61,17 @@ export function buildUp(team,from,mate,target,kind,dist) {
   const u=(target.x-from.group.position.x)*team.side;
   const wide=clamp((Math.abs(target.z)-12)/11,-1,1);
   const counter=team.phase==='COUNTER';
-  let k=1+t.flank*wide*(u>0 ? (counter?1.35:1) : .3);
-  if(a.switch && from.group.position.z*target.z<0 && dist>19) k*=1.27;
+  // Ширина выводит мяч из-под прессинга. У штрафной свободный адресат
+  // перед воротами приоритетнее продолжения к угловому флажку.
+  const depth=target.x*team.side;
+  const finish=clamp((depth-17)/17,0,1);
+  const inside=clamp((18-Math.abs(target.z))/11,0,1);
+  let k=1+t.flank*wide*(1-finish)*(u>0 ? (counter?1.35:1) : .3);
+  if (finish && inside && !mate.isKeeper && (u>0 || Math.abs(from.group.position.z)>12)) {
+    const threat=mate.ability?.instinct ?? 0;
+    k*=1+finish*inside*(.28+.17*threat+(a.creator || a.cross ? .12:0));
+  }
+  if(a.switch && from.group.position.z*target.z<0 && dist>19) k*=1+.27*(1-finish);
   if(a.creator && kind!=='feet' && u>5) k*=1.26;
   if(a.link && kind==='feet' && dist<17) k*=1.15;
   if(a.target && u<0 && dist<14) k*=1.35;

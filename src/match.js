@@ -416,8 +416,8 @@ export class Match {
 
     // Разыгрывающая пара нападающих — к мячу
     const kt = this.teams[kickingIdx];
-    const st1 = kt.players[9];
-    const st2 = kt.players[10];
+    const st1 = kt.kickPair[0];
+    const st2 = kt.kickPair[1];
     st1.reset(-kt.side * .74, 0.22, Math.atan2(kt.side, 0));
     st2.reset(-kt.side * 5.6, -6.3, Math.atan2(kt.side, 0));
 
@@ -509,7 +509,7 @@ export class Match {
 
     // Игроки стоят по местам и «дышат» (idle, вратарь — своей стойкой),
     // мяч мёртв на центральной точке
-    const forward=this.teams[this.kickoffTeam].players[9];
+    const forward=this.teams[this.kickoffTeam].kickPair[0];
     forward.scanTarget=this.introCam.scan || null;
     for (const p of this._all) p.aiUpdate(dt, { x: 0, z: 0 }, {});
     this.ball.mesh.position.set(0, CONFIG.ball.radius, 0);
@@ -613,7 +613,7 @@ export class Match {
     this.hud.matchcard.classList.remove('show');
     this.hud.lineups.classList.remove('show');
     this.controlledMarker.visible = !this.watching;
-    this.teams[this.kickoffTeam].players[9].scanTarget=null;
+    this.teams[this.kickoffTeam].kickPair[0].scanTarget=null;
     if (this.introPhase !== 'pull' && this.introPhase !== 'wait') this.introCam = null;
     else if (this.introCam) this.introCam.fading = true;
     this.introPhase = null;
@@ -621,8 +621,8 @@ export class Match {
     if (!this._introWhistled) this._introWhistled = playWhistle(0.55);
     const kt = this.teams[this.kickoffTeam];
     if (kt === this.humanTeam) {
-      const st1 = kt.players[9];
-      const st2 = kt.players[10];
+      const st1 = kt.kickPair[0];
+      const st2 = kt.kickPair[1];
       const bp = this.ball.mesh.position;   // мяч на центральной точке
       const p2 = st2.group.position;
       // Пас катится ИЗ мяча в ноги второго нападающего (раньше направление
@@ -836,7 +836,7 @@ export class Match {
           return;
         }
       } else if (this.stateTimer>M.kickoffDelay) {
-        const st=kt.players[9];
+        const st=kt.kickPair[0];
         const pass=kt.choosePass(st,this.ball);
         if(pass) {
           if (st.aiKick(this.ball, pass.dir, pass.power, pass.lift, 0, passStrikeKind(pass))) kt.commitPass(pass,st);

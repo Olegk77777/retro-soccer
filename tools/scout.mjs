@@ -84,6 +84,9 @@ export function auditTeam(team,catalog=styles) {
   check(selected.length===1 && t,'Нет однозначно заданной тактики '+team.style);
   if(t) {
     check([t.title,t.inPossession,t.transition].every(filled),'Нужен разбор фаз игры');
+    const pair=t.kickoff ?? [9,10];
+    check(Array.isArray(pair) && pair.length===2 && pair[0]!==pair[1] &&
+      pair.every(n=>Number.isInteger(n) && n>=1 && n<=10),'Два разных полевых игрока для розыгрыша с центра');
     const lines=t.lines;
     check(Array.isArray(lines) && lines.length>=2 && lines.every(l=>Array.isArray(l) && l.length) &&
       lines.flat().sort((a,b)=>a-b).every((i,k)=>i===k+1) && lines.flat().length===10,

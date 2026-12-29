@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {skillsFor, rate, attachSkills, shotError, passFactor, SKILLS, TRAITS, NEUTRAL} from '../src/skills.js';
+import {assignLines} from '../src/lineup.js';
 import {Fitness} from '../src/fitness.js';
 import {separateBodies} from '../src/ground.js';
 import {leadForRun} from '../src/ai/shape.js';
@@ -80,8 +81,10 @@ const tactics=read('styles.json').styles;
 function fixture(side,sign=1){
   const data=read('packs/wc98-real/teams/'+side+'.json');
   const players=data.squad.map((look,i)=>({...make(look),number:look.number,homeIdx:i,mods:{depth:0,width:0}}));
-  return {players,side:sign,defence:CONFIG.ai.defence,plan:'auto',defLineX:-25*sign,
+  const team={players,side:sign,defence:CONFIG.ai.defence,plan:'auto',defLineX:-25*sign,
     style:{tactics:tactics.find(s=>s.id===data.style).tactics,widthK:1,compactK:1}};
+  assignLines(team);
+  return team;
 }
 test('Подвижные линии команд и выбор стороны не зависят от смены ворот',()=>{
   for(const sign of [-1,1]){
@@ -111,4 +114,6 @@ test('В одинаковой контратаке один тренер пре�
   br.phase=fr.phase='COUNTER';
   assert.ok(k(br,25)>k(br,6));
   assert.ok(k(fr,25)<k(fr,6));
+  const finish=z=>buildUp(br,br.players[4],br.players[9],{x:39,z},'feet',15);
+  assert.ok(finish(3)>finish(25),'У ворот нужно найти адресата под удар');
 });

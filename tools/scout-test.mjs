@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { auditTeam, researchBrief, estimate } from './scout.mjs';
-import { formation, boardSlots } from '../src/lineup.js';
+import { formation, boardSlots, assignLines } from '../src/lineup.js';
 import { rate, SKILLS } from '../src/skills.js';
 
 const data=file=>JSON.parse(readFileSync(new URL('../data/'+file,import.meta.url)));
@@ -70,4 +70,21 @@ test('Новая команда получает список для поиск�
   assert.deepEqual(Object.keys(result.skills),Object.keys(SKILLS));
   assert.ok(Object.values(result.skills).every(n=>Number.isInteger(n)&&n>=1&&n<=100));
   assert.equal(estimate(p,[]),null);
+});
+
+test('Схема с тремя защитниками и переставленной заявкой работает без смены индексов в коде',()=>{
+  const players=get('home').squad.map(look=>({look}));
+  players[5].look.profile.position='CB';
+  const t={lines:[[2,5,3],[1,6,7,4],[8,9,10]],kickoff:[8,10],
+    shape:data('styles.json').styles.find(t=>t.id==='brazil98').tactics.shape};
+  const team={style:{tactics:t},players};
+  assignLines(team);
+  assert.equal(team.backs.length,3);
+  assert.ok(team.backs.every(p=>p.centreBack));
+  assert.equal(team.attackers.length,7);
+  assert.equal(team.kickPair[0],players[8]);
+  assert.equal(team.fullbacks[0],players[1]);
+  assert.equal(team.fullbacks[1],players[4]);
+  assert.ok(players[8].outlet && !players[7].outlet && !players[1].inDefence);
+  assert.equal(formation(t),'3–4–3');
 });

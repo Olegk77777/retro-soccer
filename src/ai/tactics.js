@@ -31,7 +31,7 @@ export function trapOutlet(t) {
     if(centre && Math.abs(a.z)>13) continue;
     const u=1-C.close/d, x=b.x+dx*u, z=b.z+dz*u;
     for (const p of t.players) {
-      if (p.homeIdx<5 || p===t.coverer || p===t.chaser || p===m.controlled ||
+      if (p.isKeeper || (p.inDefence ?? p.homeIdx<5) || p===t.coverer || p===t.chaser || p===m.controlled ||
           p.downT>0 || p.tackleT>0 || p.fitness?.reserve<C.fresh ||
           t.marks.has(p) || t.airGuards.has(p)) continue;
       const pos=p.group.position;

@@ -56,14 +56,14 @@ export function supportAngles(team, carrier, ball, target = null) {
       continue;
     const pos = p.group.position;
     if (distance(pos, b) > C.supportFar * 1.85) continue;
-    const back = p.homeIdx === 2 || p.homeIdx === 3;
+    const back = p.centreBack ?? (p.homeIdx === 2 || p.homeIdx === 3);
     const existing = team.angles?.get(p);
     // Точки в полупространстве, на фланге, за мячом. Не вытаскиваем
     // обоих центральных защитников из страховки ради короткого паса.
     for (const sign of [-1, 1]) {
       for (const angle of [-0.85, -0.48, 0.12, 0.65, 0.9]) {
         if (back && (angle > 0 || b.x * s > 8)) continue;
-        if (p.homeIdx >= 9 && angle < 0 && b.x * s < 14 && !p.ability?.traits.drop) continue;
+        if ((p.outlet ?? p.homeIdx >= 9) && angle < 0 && b.x * s < 14 && !p.ability?.traits.drop) continue;
         if (p.ability?.traits.screen && angle>.12 && b.x*s>0) continue;
         if (p.ability?.traits.drop && p.ability.traits.burst && b.x*s>10 && angle<0) continue;
         const radius = angle > 0 ? C.supportFar : C.supportNear;

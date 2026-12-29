@@ -603,8 +603,8 @@ export class Team {
         // Нападающие идут в штрафную, защитники остаются сзади: без этого
         // на дальнюю штангу приезжал центральный защитник, а форвард шёл
         // сторожить свою половину — розыгрыш выглядел бы случайным
-        d += (p.homeIdx <= 4 ? 22 : 0) - cornerBias(p,spot);
-        if (this.style.tactics && p.homeIdx<=4 && p.ability.traits.late && spot.role==='far') d-=20;
+        d += (p.inDefence ? 22 : 0) - cornerBias(p,spot);
+        if (this.style.tactics && p.inDefence && p.ability.traits.late && spot.role==='far') d-=20;
         if (routine.id==='near-flick' && spot.role==='flick' &&
             p.homeIdx===this.style.tactics?.setPieces?.near) d-=28;
         if (d < bd) { bd = d; bi = i; }
@@ -637,7 +637,7 @@ export class Team {
         const pp = p.group.position;
         let d = Math.hypot(pp.x - w.x, pp.z - w.z);
         // Здесь наоборот: на штанги и в зону идут ЗАЩИТНИКИ
-        d += (p.homeIdx >= 9 ? 22 : 0);
+        d += (p.outlet ? 22 : 0);
         if (d < bd) { bd = d; bi = i; }
       });
       this.airGuards.set(pool[bi], w);
@@ -751,16 +751,15 @@ export class Team {
     // fieldplayer.js стоят ВЫШЕ boxRuns, и назначенная точка просто пропадала.
     // А вот догоняющего (chaser) исключать нельзя: при мяче у партнёра его
     // ветка всё равно не работает, а игрока из штрафной он забирал
-    const pool = this.players.slice(5)
+    const pool = this.attackers
       .filter((p) => p !== this.match.toucher && p !== this.match.controlled &&
         p !== this.receiver && p !== this.shortRunner && p !== this.supporter &&
         p !== this.runner && p !== this.overlapper);
     // Мяч у самой лицевой — подключаем и крайних защитников: в штрафной
     // должны быть тела, иначе подача уходит в никуда
     if (this.side * bp.x > F.length / 2 - 20) {
-      for (const i of [1, 4]) {
-        const fb = this.players[i];
-        if (fb && fb !== this.match.toucher && fb !== this.overlapper) pool.push(fb);
+      for (const fb of this.fullbacks) {
+        if (fb && fb.inDefence && fb !== this.match.toucher && fb !== this.overlapper) pool.push(fb);
       }
     }
     for (const t of targets) {
@@ -896,7 +895,7 @@ export class Team {
     // Третий — свободный атакующий, не занятый другой ролью
     let best = null;
     let bestD = Infinity;
-    for (const p of this.players.slice(5)) {
+    for (const p of this.attackers) {
       if (p === a || p === b || p.runCd > 0) continue;
       if (p === this.receiver || p === this.runner || p === this.overlapper ||
           p === this.shortRunner || p === this.match.controlled) continue;
@@ -947,7 +946,7 @@ export class Team {
 
     let best = null;
     let bestD = Infinity;
-    for (const p of this.players.slice(5)) {
+    for (const p of this.attackers) {
       if (p === main || p.runCd > 0 || p === this.match.toucher) continue;
       if (p === this.receiver || p === this.shortRunner ||
           p === this.match.controlled || this.boxRuns.has(p)) continue;
@@ -999,8 +998,8 @@ export class Team {
     const foe = this.match.otherTeam(this);
     if (foe && foe.onCrossDefend) foe.onCrossDefend(ball, land);
 
-    // Кандидаты: врывающиеся + вся атакующая шестёрка (позиции 5..10)
-    const pool = [...this.boxRuns.keys(), ...this.players.slice(5)]
+    // Кандидаты: врывающиеся + вся группа полузащиты и нападения
+    const pool = [...this.boxRuns.keys(), ...this.attackers]
       .filter((p, i, arr) => arr.indexOf(p) === i &&
         p !== this.match.toucher && !p.isKeeper);
     if (!pool.length) return null;
@@ -1117,7 +1116,7 @@ export class Team {
 
     let runner = null;
     let bd = Infinity;
-    for (const p of this.players.slice(5)) {
+    for (const p of this.attackers) {
       if (p === owner || p === this.receiver || p === this.supporter ||
           p === this.match.controlled) continue;
       if (p.fitness?.reserve < CONFIG.player.fitness.freshRun) continue;
@@ -1300,7 +1299,7 @@ export class Team {
     if (Math.abs(op.z) < C.flankZ) return;      // мяч не на фланге
     if (this.side * op.x < C.minX) return;      // рано подключаться
     const relativeZ = this.style.tactics ? this.side*op.z : op.z;
-    const fb = this.players[relativeZ < 0 ? 1 : 4];
+    const fb = this.fullbacks[relativeZ < 0 ? 0 : 1];
     if (!fb || fb === owner || fb === this.match.controlled ||
         fb === this.runner || fb === this.receiver) return;
     const fp = fb.group.position;
@@ -1416,8 +1415,8 @@ export class Team {
       .sort((a, b) =>
         Math.hypot(a.group.position.x - gx, a.group.position.z) -
         Math.hypot(b.group.position.x - gx, b.group.position.z));
-    // Защитники (индексы 1–4), не занятые прессингом/страховкой/человеком
-    const free = this.players.slice(1, 5).filter((p) =>
+    // Защитники первой линии, не занятые прессингом/страховкой/человеком
+    const free = this.backs.filter((p) =>
       p !== this.chaser && p !== this.coverer && p !== this.match.controlled &&
       p.downT <= 0 && p.tackleT <= 0 && !p.ai?.feint);
     // ГИСТЕРЕЗИС ОПЕКИ (31.07.2026). Карта разбора пересобиралась С НУЛЯ на
@@ -1535,7 +1534,7 @@ export class Team {
         if (!goalSide) cost += D.chaseBehindPen;
         // Сначала прессингует полузащитник. Центральный выходит из
         // линии только когда действительно может накрыть.
-        if ((p.homeIdx===2 || p.homeIdx===3) && cost>5 && Math.abs(gx-bp.x)>19) cost+=4;
+        if (p.centreBack && cost>5 && Math.abs(gx-bp.x)>19) cost+=4;
         if (p === this.chaser) cost -= D.chaseHold;
       }
       if (cost < bestCost) {
@@ -1574,8 +1573,8 @@ export class Team {
     const spot = this.supportSpot(ball);
     let best = null;
     let bestD = Infinity;
-    // Открываются атакующие роли (полузащита и нападение — индексы 5..10)
-    for (const p of this.players.slice(5)) {
+    // Открываются атакующие роли (полузащита и нападение)
+    for (const p of this.attackers) {
       if (p === this.match.controlled || p === this.chaser ||
           p === this.receiver || p === this.runner) continue;
       // Ролевая фора «поддержка сзади и рывок вперёд»: у челнока она есть,
@@ -1919,8 +1918,9 @@ export class Team {
         // при розыгрыше от своих ворот потеря стоит гола, на контратаке —
         // наоборот, риск и есть смысл момента. Уровень сложности при этом
         // остаётся единственным писателем самого PM.safety
+        const target={x:tx,z:tz};
         let score = Math.pow(p, PM.safety * cfg.safetyK * style.patience * mods.riskK * urgK)
-          * q * Math.sqrt(v * f) * route * buildUp(this,from,mate,{x:tx,z:tz},c.kind,dist);
+          * q * Math.sqrt(v * f) * route * buildUp(this,from,mate,target,c.kind,dist);
         // ИНЕРЦИЯ АДРЕСАТА (31.07.2026). Softmax честно отдаёт лучшему варианту
         // около двух третей случаев — но два-три близких по счёту адресата на
         // пяти тактах подряд дают почти гарантированную чехарду: «смотрю на
@@ -1936,7 +1936,7 @@ export class Team {
         options.push({
           score, route, gain:this.side*(tx-fp.x),
           mate,
-          target: { x: tx, z: tz },
+          target,
           dir: { x: nx, z: nz },
           power,
           lift: dist > AI.longPassDist && isSwitch ? AI.longPassLift : 0.18,

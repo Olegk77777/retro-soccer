@@ -41,6 +41,7 @@ function zero2() {
 // Пустая копилка замера: всё, что не считает движок, считаем здесь
 function newProbe() {
   return {
+    style: [0,1].map(()=>({attack:0,high:0,central:0,wideBacks:0,deepBacks:0,shots:{}})),
     shotDist: [[], []],      // дистанция каждого удара до чужих ворот
     shotBox: zero2(),        // ударов из штрафной (< 16.5 м по глубине)
     shotKill: zero2(),       // ударов из убойной зоны (< 14 м до ворот)
@@ -148,6 +149,11 @@ export async function runSim(opts = {}) {
       const i = teamIdx(match, this);
       if (i < 0) return;
       if (key === 'shot') {
+        const shooter=match.shotBy;
+        if (shooter?.team===this) {
+          const shots=probe.style[i].shots;
+          shots[shooter.number]=(shots[shooter.number] || 0)+n;
+        }
         const bp = ball.mesh.position;
         const d = Math.hypot(this.attackGoalX - bp.x, bp.z);
         probe.shotDist[i].push(Math.round(d * 10) / 10);
@@ -266,6 +272,22 @@ function step(match, ball, goals, probe, F, boxDepth, boxHalfZ, FRAME) {
       if (match.toucher && match.toucher.team === t) probe.boxTouch[i]++;
     }
     if (match.possession === t) probe.possFrames[i]++;
+    // Координаты нормализованы по направлению атаки, включая второй тайм.
+    // Считаем только установившиеся игровые фазы и владение на чужой половине.
+    if (match.state==='play' && t.attacking) {
+      const r=probe.style[i];
+      r.attack++;
+      if(depth>0) {
+        r.high++;
+        if(Math.abs(bp.z)<14) r.central++;
+      }
+      for (const p of t.players) {
+        if (p.look?.profile ? p.look.profile.position!=='FB' : ![1,4].includes(p.homeIdx)) continue;
+        const pos=p.group.position;
+        if (t.side*pos.x>F.length/2-F.length/3) r.deepBacks++;
+        if (Math.abs(pos.z)>20) r.wideBacks++;
+      }
+    }
   }
 }
 
@@ -320,6 +342,14 @@ function summarize(perMatch, probe, ms) {
     matches: perMatch.length,
     scores,
     goalsPerMatch: totalGoals / n,
+    // Доля времени атак через центр, среднее число фулбеков высоко / широко
+    // и авторы ударов. При сравнении стилей счёт сам по себе малоинформативен.
+    style:probe.style.map(r=>({
+      centralPct:r.high ? +(100*r.central/r.high).toFixed(1) : null,
+      fullbacksHigh:r.attack ? +(r.deepBacks/r.attack).toFixed(3) : null,
+      fullbacksWide:r.attack ? +(r.wideBacks/r.attack).toFixed(3) : null,
+      shotsByNumber:r.shots,
+    })),
     shots: st('shot'),
     shotsBox: pr('shotBox'),
     shotsKill: pr('shotKill'),
