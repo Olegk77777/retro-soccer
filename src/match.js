@@ -354,6 +354,7 @@ export class Match {
       }
       this.fixture.reset(this,kickingIdx);
       this.replay.highlights.clear();
+      this.scene.userData.divots?.reset();
       this.lastFrameHit=this.ball.frameImpact;
       for (const t of this.teams) t.plan='auto';
       for (const p of this._all) p.fitness.reset();

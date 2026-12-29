@@ -43,7 +43,7 @@ renderer.setPixelRatio(1); // рендерим в маленькую текст�
 const viewOptions = new URLSearchParams(location.search);
 const requestedLight = viewOptions.get('light');
 const skySelect=document.getElementById('set-sky'), roofSelect=document.getElementById('set-roof');
-const roofs=await fetch('./data/stadiums.json?v=mud123')
+const roofs=await fetch('./data/stadiums.json?v=turf125')
   .then(r=>r.json()).catch(()=>({arc:{...CONFIG.atmosphere.roof,label:'АРКА'}}));
 for(const [id,profile] of Object.entries(roofs))roofSelect.add(new Option(profile.label,id));
 loadOption(roofSelect,'roof');
@@ -79,8 +79,8 @@ applyDifficulty(askedLevel() ||
 const goals = scene.userData.goals;
 const ball = new Ball(scene, goals);
 const broadcast = new Broadcast(scene);
-const divots = scene.userData.divots = new Divots(scene);
-const rain = scene.userData.rain = new Rain(scene);
+const divots = scene.userData.divots = new Divots(scene,renderer);
+const rain = scene.userData.rain = new Rain(scene,divots.damage);
 const winter = scene.userData.winter = new Winter(scene,renderer);
 const input = new Input();
 const crt = new CRTPipeline(renderer);
@@ -1212,7 +1212,7 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
   ball.updateShadow(stadium.sun);
   if (match) {
     const r=match.replay;
-    divots.time.value=r.playing ? r.playTime : r.elapsed;
+    divots.show(r.playing ? r.playTime : r.elapsed);
     match.officials.flags.update(divots.time.value);
     match.discipline.draw(review.active);
     match.changes.draw(review.active);

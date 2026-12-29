@@ -47,7 +47,7 @@ export const filmGLSL=/* glsl */`
     float wave=exp2(-front*front)*front*age*(1.-age);
     return d/max(.001,r)*wave;
   }
-  vec3 rainFilm(vec3 base,vec2 p,vec4 soil,float rough,float tuft,float blade,float chalk,float dist) {
+  vec3 rainFilm(vec3 base,vec2 p,vec4 soil,float rough,float tuft,float blade,float chalk,float dist,float torn) {
     float level=soil.r-uLevel;
     float footprint=max(length(dFdx(p)),length(dFdy(p)));
     float edge=.027+min(.085,fwidth(level)*.52);
@@ -122,9 +122,11 @@ export const filmGLSL=/* glsl */`
         *uFlood*pow(cone,210.)*uMastPools[i].z*1.84;
     }
     vec3 bed=mix(base*vec3(.72,.53,.43),vec3(.043,.032,.022)*(.63+.47*soil.b),.68*deep);
+    // Взмученная в вытоптанных местах вода теплее у дна.
+    bed=mix(bed,vec3(.075,.047,.027)*(.84+.38*rough),.58*torn);
     bed=mix(bed,base*.56,.62*chalk);
     float glaze=.048+.041*deep;
     bed+=lip*mix(vec3(.71,.74,.78),vec3(.29,.42,.59),uFlood);
-    return mix(base,bed*(1.-fresnel)+reflected*(fresnel+glaze),pool*(1.-.32*chalk));
+    return mix(base,bed*(1.-fresnel)+reflected*(fresnel+glaze)*(1.-.21*torn),pool*(1.-.32*chalk));
   }
 `;

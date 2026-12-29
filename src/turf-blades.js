@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { pitchLight } from './stadium-light.js';
+import { marksGLSL } from './ground-marks.js';
 
 const shape=/* glsl */`
   uniform vec4 uPatch;
@@ -29,6 +30,10 @@ const blades=/* glsl */`
   vec4 soil=texture2D(uRelief,.5+root/uWorldSize);
   h*=1.-uWet*smoothstep(-.046,.106,soil.r-uLevel+.062*(aBunch.w-.5));
   h*=1.-smoothstep(.46,.98,soil.g)*uWear*.69;
+  vec2 wear=turfLoad(root,soil,uWorldSize);
+  float crush=wear.x*(.77+.36*uWear);
+  h*=1.-.51*smoothstep(.11,.84,crush);
+  h*=1.-smoothstep(.24,.82,max(wear.y,crush*(.51+soil.g))+.19*(aBunch.w-.5));
   float pressed=0.;
   if (h<=0. || any(greaterThan(abs(root),uWorldSize*.5))) {
     transformed=vec3(root.x,-.1,root.y);
@@ -61,7 +66,7 @@ function patchBlades(shader) {
   shader.uniforms.uPatch=this.userData.patch;
   Object.assign(shader.uniforms,this.userData.contact);
   shader.uniforms.uWorldSize={ value:new THREE.Vector2(CONFIG.field.length,CONFIG.field.width) };
-  shader.vertexShader=shape+shader.vertexShader.replace('#include <begin_vertex>','vec3 transformed;\n'+blades);
+  shader.vertexShader=marksGLSL+shape+shader.vertexShader.replace('#include <begin_vertex>','vec3 transformed;\n'+blades);
   shader.fragmentShader='#define GRASS_TIPS\nvarying float vTip;\n'+shader.fragmentShader.replace(
     '#include <opaque_fragment>','outgoingLight*=vTip;\n#include <opaque_fragment>');
 }
