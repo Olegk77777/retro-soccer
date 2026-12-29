@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { sanction, positionsForKick, aimKick, kickAxis, runUpDistance } from './free-kick.js';
 import { takeSnapshot, flagged } from './line.js';
 import { playOn } from './advantage.js';
+import { meetChallenge,closeQuarters } from './challenge.js';
 import { Shootout } from './shootout.js';
 import { penaltyAim } from './penalties.js';
 import { invitePass } from './pass-call.js';
@@ -29,7 +30,7 @@ import { specialist } from './ai/patterns.js';
 import { pickCornerRoutine, spotToWorld } from './setpieces.js';
 import {
   playWhistle, setCrowdIntensity, crowdCheer, flareHiss,
-  crowdGasp, crowdApplause, ballBlock,
+  crowdGasp, crowdApplause, ballBlock, shoulderSound,
 } from './sfx.js';
 import { Replay } from './replay.js';
 import { Officials } from './officials.js';
@@ -718,6 +719,7 @@ export class Match {
     }
     if (this.controlled) {
       this.controlled.cancelBallApproach();
+      this.controlled.challenge=null;
       if (this.controlled.ai) this.controlled.ai.onBall = false;
     }
     this.controlled = p;
@@ -951,7 +953,11 @@ export class Match {
     }
 
     // Звезда следует за управляемым
-    if (this.state==='play') separateBodies(this._all);
+    if (this.state==='play') {
+      separateBodies(this._all,closeQuarters);
+      const hit=meetChallenge(this);
+      if(hit) shoulderSound(hit.power,hit.position);
+    }
     if (this.controlled) {
       const cp = this.controlled.group.position;
       this.controlledMarker.position.x = cp.x;
