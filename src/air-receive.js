@@ -18,7 +18,7 @@ export function airPoint(p,b) {
   const along=dx*fx+dz*fz, across=dx*fz-dz*fx;
   const reach=section.ahead*h, foot=part==='foot'||part==='thigh';
   const width=section.span*h;
-  const gap=along-reach, lateral=Math.max(0,Math.abs(across)-(foot?.20:.06)*h);
+  const gap=along-reach, lateral=Math.max(0,Math.abs(across)-(foot ? .20 : .06)*h);
   const reachable=b.y<=T.bodyTopY*h && b.y>=T.bodyLowY &&
     along>=(foot?-.022:-.13) && Math.abs(across)<=width &&
     Math.hypot(Math.max(0,gap),lateral)<=T.edge &&
@@ -42,7 +42,7 @@ export function airRead(p,ball,assigned) {
   const b=ball.mesh.position, v=ball.vel, pos=p.group.position;
   if(p.kickCooldown>0 || p.feint || p.aerialStrike || p.tackleT>0 || p.downT>0 ||
      p.slideRecover || p.diveT>0 || p.jumpT>0 || p.isKeeper || p.team?.match?.lastTouch===p ||
-     (b.y<T.minAir && v.y<2.6) || (v.y<=0 && b.y<T.minAir)) return null;
+     (b.y<T.minAir && v.y<2.6)) return null;
   const dx=b.x-pos.x,dz=b.z-pos.z;
   const horizontal=Math.hypot(v.x,v.z);
   if(!assigned && (v.y>1 || Math.hypot(dx,dz)>1.3+horizontal*T.prepare))return null;
@@ -78,7 +78,10 @@ export function airRead(p,ball,assigned) {
       need+.09*gap;
     if(price<cost) {
       cost=price;
-      const k=1/Math.max(need,.001,Math.max(.082,t-ahead)*speed);
+      // При встречной подаче до точки добегаем с запасом для опоры.
+      // На забросе под рывок сохраняем скорость до самого касания.
+      const runTime=t-ahead-(rolling ? 0 : T.plant);
+      const k=1/Math.max(need,.001,Math.max(.082,runTime)*speed);
       best={x,y,z,part,t,tx,tz,face:Math.atan2(fx,fz),
         move:{x:ax*k,z:az*k},margin,rolling};
     }
@@ -87,6 +90,18 @@ export function airRead(p,ball,assigned) {
   if(v.y<=0)see(b.x,b.y,b.z,0);
   flightPath(ball,see,assigned?T.horizon:T.prepare,1/60);
   if(!best || (!assigned && best.margin>.41))return null;
+  if(!rolling && assigned && best.t<T.prepare && (best.part==='chest'||best.part==='head')) {
+    // К дальней штанге нападающий иногда успевает только боком.
+    // Поворачиваем плечи к мячу с учётом торможения, сохраняя радиус
+    // контакта и цель бега. Чем ближе подача, тем точнее подстройка.
+    const speed=Math.hypot(p.vel.x,p.vel.z);
+    const coast=Math.min(best.t,speed/(2*P.ground.brake*P.ground.burst));
+    const dx=best.x-pos.x-p.vel.x*coast,dz=best.z-pos.z-p.vel.z*coast;
+    const fx=Math.sin(best.face),fz=Math.cos(best.face);
+    const across=dx*fz-dz*fx,front=dx*fx+dz*fz;
+    const side=clamp(Math.atan2(across,Math.max(front,.29)),-.86,.86);
+    best.face+=side*smooth((T.prepare-best.t)/.16);
+  }
   return best;
 }
 

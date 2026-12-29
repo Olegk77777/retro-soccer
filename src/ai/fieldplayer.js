@@ -550,7 +550,7 @@ function pressBall(p, dt, ball, match) {
   // было бы нечем — вся система свелась бы к «финт = бесплатный подкат»
   const closing = (bp.x-pos.x) * owner.vel.x + (bp.z-pos.z) * owner.vel.z < 0;
   const ready = team.pressTime >= D.readTime / (p.mods.gPress * p.ability.read * (1+guidance(p))) || badTouch;
-  if (ready && myBallDist<CONFIG.player.ground.poke*p.ability.tackle && !owner.isKeeper && !p.ai.feint &&
+  if (ready && myBallDist<CONFIG.player.ground.poke*p.ability.tackle && (!owner.isKeeper || owner.atFeet) && !p.ai.feint &&
       p.challengeCd <= 0 && (badTouch || closing)) {
     p.poke(ball,owner);
     return { move:{x:0,z:0}, sprint:false, face:null, speedCap:null };

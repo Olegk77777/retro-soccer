@@ -41,8 +41,6 @@ export function airRoute(b,dir,arc,opponents) {
   return {safe,cut};
 }
 
-// Отдаём за спину, пока адресат сам по эту сторону линии. Альтернативу
-// низом и возврат мяча выбирает общая модель Team.choosePass.
 export function lobRoute(from,dir,distance,degrees,limit,opponents,clear) {
   // Когда между ногами защитника и адресатом мало пространства,
   // повышаем угол, сохраняя точку и потолок силы с полоски.
@@ -61,6 +59,8 @@ export function lobRoute(from,dir,distance,degrees,limit,opponents,clear) {
   return arc;
 }
 
+// Отдаём за спину, пока адресат сам по эту сторону линии. Альтернативу
+// низом и возврат мяча выбирает общая модель Team.choosePass.
 export function loftForRunner(t,from,mate,b,legal) {
   const s=t.side, p=mate.group.position;
   if(t.match.state!=='play' || mate.isKeeper || s*b.x<C.start || p.x*s>legal ||

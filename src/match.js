@@ -331,6 +331,7 @@ export class Match {
 
   chooseTeam(index) {
     this.input.clear();
+    if(this.controlled?.atFeet)this.controlled.keeperFeet(false);
     this.controlled?.cancelBallApproach();
     this.controlled = null;
     this.humanTeam = this.teams[index] || null;
@@ -733,6 +734,7 @@ export class Match {
       return;
     }
     if (this.controlled) {
+      if(this.controlled.atFeet)this.controlled.keeperFeet(false);
       this.controlled.cancelBallApproach();
       this.controlled.challenge=null;
       if (this.controlled.ai) this.controlled.ai.onBall = false;
@@ -1167,6 +1169,14 @@ export class Match {
       this.input.consumeSwitch();
       return;
     }
+    // После самостоятельного выхода ногами вратарь остаётся управляемым
+    // до передачи или потери. Чужой удар снова встречает вратарская логика.
+    const gk=this.controlled;
+    if(gk?.atFeet && (this.state!=='play' || this.lastTouch!==gk ||
+       (this.toucher && this.toucher!==gk) || this.kickedBy===gk ||
+       distToBall(gk,this.ball)>CONFIG.player.controlKeepRadius+1.1)) {
+      this.setControlled(team.receiver || this.nearestFieldPlayer(team),.24);
+    }
     const manual = this.input.consumeSwitch();
 
     if(manual) {
@@ -1257,7 +1267,7 @@ export class Match {
 
   passPreview() {
     const p = this.controlled;
-    if (this.state !== 'play' || !p || p !== this.toucher || p.isKeeper || p.kickCooldown > 0) return null;
+    if (this.state !== 'play' || !p || p !== this.toucher || (p.isKeeper && !p.atFeet) || p.kickCooldown > 0) return null;
     const input = this.input;
     const type = input.pass.held ? 'pass' : 'through';
     const key = input[type];
@@ -2094,6 +2104,8 @@ export class Match {
     const human = p.team === this.humanTeam;
     const ai = p.ai;
     ai.holdAge = (ai.holdAge || 0) + dt;
+    const release=human && this.input.consumeFeint?.();
+    if(human && (ai.holdAge<.18 || p.diveT>0 || p.downT>0 || ai.act))this.input.markControl?.();
     // В прыжке и на траве удерживаем мяч. Команда броска дождётся подъёма.
     if (p.diveT > 0 || p.downT > 0 || p.jumpT > 0) {
       if (human && this.controlled !== p) this.setControlled(p, 0);
@@ -2121,7 +2133,7 @@ export class Match {
       // Пока мяч в руках — управление на вратаре: человек целится и выбирает
       if (this.controlled !== p) this.setControlled(p, 0);
       if (!this._keeperHintShown) {
-        this._setTempHint('МЯЧ У ВРАТАРЯ · ПАС — РУКОЙ · УДАР — НОГОЙ · 6 СЕК');
+        this._setTempHint('6 СЕК · ПАС РУКОЙ · УДАР НОГОЙ · ФИНТ ПОД НОГИ');
         this._keeperHintShown = true;
       }
       const pass = this.input.pass.consume();
@@ -2139,6 +2151,16 @@ export class Match {
       } else if (swipe) {
         if (swipe.kind === 'cross') this._keeperPunt(p, swipe.dir, swipe.power);
         else this._keeperThrow(p, 'pass', swipe.power, swipe.dir);
+      } else if (release && !release.fake && ai.holdAge>=.18 && !this.input.strikeCommitted) {
+        // Руки разжимаются в текущей точке. Падение и отскок считает мяч.
+        ai.holding=false;
+        ai.holdAge=0;
+        this.ball.vel.set(.4*Math.sin(p.rot),-1.45,.4*Math.cos(p.rot));
+        this.input.turn?.reset();
+        p.endOneShot();
+        p.keeperFeet(true);
+        this._restoreHint();
+        return;
       } else if (ai.holdAge >= K.holdMaxHuman) {
         this._keeperPunt(p, aim, 1); // время вышло — выносим автоматически
       }

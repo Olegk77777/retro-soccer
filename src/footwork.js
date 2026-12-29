@@ -201,8 +201,8 @@ function strikeArm(leg, model, support, strength, across, weight) {
 }
 
 export class Footwork {
-  constructor(p) {
-    this.balance = !p.isKeeper && p.team ? new FieldBalance() : null;
+  constructor(p, keeper=p.isKeeper) {
+    this.balance = !keeper && p.team ? new FieldBalance() : null;
     this.motion = this.balance ? new StrikeMotion() : null;
     this.feint = this.balance ? new FeintMotion() : null;
     this.receive = this.balance ? new ReceiveMotion() : null;
@@ -251,13 +251,13 @@ export class Footwork {
         beforeArm: new THREE.Quaternion(),
         beforeFore: new THREE.Quaternion(),
         restHand: hand.quaternion.clone(),
-        elbowPole: p.isKeeper ? new THREE.Vector3() : null,
-        kneePole: p.isKeeper ? new THREE.Vector3() : null,
-        saveArm: p.isKeeper ? new THREE.Quaternion() : null,
-        saveFore: p.isKeeper ? new THREE.Quaternion() : null,
+        elbowPole: keeper ? new THREE.Vector3() : null,
+        kneePole: keeper ? new THREE.Vector3() : null,
+        saveArm: keeper ? new THREE.Quaternion() : null,
+        saveFore: keeper ? new THREE.Quaternion() : null,
       };
     });
-    this.keeper = p.isKeeper ? new KeeperPose() : null;
+    this.keeper = keeper ? new KeeperPose() : null;
     this.offset = p.animPhase * TAU;
     this.armRange = this.balance ? 1 + .085 * Math.cos(this.offset) : 1;
     // Разный вынос плеча и характер возврата пятки при общей частоте шага.
@@ -317,7 +317,7 @@ export class Footwork {
     if (
       !match ||
       match.state !== 'play' ||
-      p.isKeeper ||
+      this.keeper ||
       this.kick ||
       p.kickCooldown > 0 ||
       p.feint ||
@@ -430,7 +430,7 @@ export class Footwork {
     const b = p.team?.match.ball;
     if (
       !b ||
-      p.isKeeper ||
+      this.keeper ||
       p.feint ||
       p.aerialStrike ||
       p.tackleT > 0 ||
@@ -568,7 +568,7 @@ export class Footwork {
     }
     let load = 0,
       prepare = 0;
-    if (match && p.isKeeper) {
+    if (match && this.keeper) {
       const b = match.ball.mesh.position,
         pos = p.group.position;
       const d = Math.hypot(pos.x - b.x, pos.z - b.z);
@@ -578,7 +578,7 @@ export class Footwork {
       this.ready += (readiness - this.ready) * react;
       this.height += (height - this.height) * react;
     }
-    if (match && p.isToucher && !p.oneShot && !p.isKeeper && !p.aerialStrike && p.kickCooldown <= 0) {
+    if (match && p.isToucher && !p.oneShot && !this.keeper && !p.aerialStrike && p.kickCooldown <= 0) {
       const i = match.input;
       if (match.controlled === p) {
         if (i.shot.held || i.pass.held || i.through.held || i._cross?.prevHeld) {
@@ -614,7 +614,7 @@ export class Footwork {
       }
     }
     const f = 1 - Math.exp(-dt * C.response);
-    const guarding = p.isKeeper ? 1 : p.guarding ? 1-smooth((speed-3.1)/3.4) : 0;
+    const guarding = this.keeper ? 1 : p.guarding ? 1-smooth((speed-3.1)/3.4) : 0;
     const k = smooth((speed - 1.35) / 4.8);
     const brake = clamp((this.speed - speed) / Math.max(0.01, dt * C.decel), 0, 1);
     this.speed = speed;
@@ -1144,7 +1144,7 @@ export class Footwork {
       if (toeBend > 0) {
         leg.toe.quaternion.premultiply(q.setFromAxisAngle(leg.toeAxis,-toeBend*(1-held)));
       }
-      if (!p.isKeeper || this.ready > 0) {
+      if (!this.keeper || this.ready > 0) {
         leg.shoulder.quaternion.copy(leg.restShoulder);
         const cadence = side*Math.sin(TAU*t+.28*run);
         const flow = moving*straight*(1-elbows)*(1-power)*(1-wind)*(1-Math.abs(shield))*(1-spin);

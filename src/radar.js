@@ -26,7 +26,7 @@ export class Radar {
     if (!on) this.canvas.classList.remove('show');
   }
 
-  draw(match, dt = 1 / 60) {
+  draw(match, dt = 1 / 60, preview = null) {
     const c = this.canvas;
     // В заставке, повторе, праздновании и на финальном свистке радара нет —
     // там своя графика, как у плашки игрока
@@ -86,6 +86,22 @@ export class Radar {
       ctx.lineWidth = thickness;
       ctx.stroke();
     };
+    // На узком экране цель верхового паса часто за краем кадра.
+    // Ведём к ней от мяча ту же метку, которая лежит на газоне.
+    if(preview?.lob && preview.target && match.state==='play') {
+      const {x,z}=preview.target, b=match.ball.mesh.position;
+      ctx.save();
+      ctx.lineWidth=dot*.57;
+      ctx.setLineDash([dot*1.13,dot*.91]);
+      ctx.strokeStyle='#ffe57a';
+      ctx.beginPath();
+      ctx.moveTo(fx(b.x),fz(b.z));
+      ctx.lineTo(fx(x),fz(z));
+      ctx.stroke();
+      ctx.restore();
+      marker(x,z,dot*2.25,'#192651','#fcd559',dot*.79);
+      marker(x,z,dot*.64,'#ffe379','#ffe379',dot*.16);
+    }
     for (let ti = 0; ti < match.teams.length; ti++) {
       const color = match._teamColors?.[ti] ?? '#cbcbbb';
       for (const p of match.teams[ti].players) {

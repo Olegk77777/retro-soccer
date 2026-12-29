@@ -90,3 +90,11 @@ test('Плотная опека у обеих команд меняет стой
   assert.deepEqual([a.group,b.group,a.vel,b.vel],[same.a.group,same.b.group,same.a.vel,same.b.vel]);
   assert.ok(a.brace && b.brace && a.brace.x*b.brace.x<0);
 });
+
+test('После выпуска из рук вратаря с мячом можно теснить на общих условиях',()=>{
+  const {a,b,ball}=duel();
+  b.isKeeper=true;
+  assert.equal(askChallenge(a,ball),false);
+  b.atFeet=true;
+  assert.equal(askChallenge(a,ball),true);
+});

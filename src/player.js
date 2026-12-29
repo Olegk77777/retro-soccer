@@ -459,6 +459,12 @@ export class Player {
     this.poseBlend = new PoseBlend(this.model);
     this.setupLoco(gltf);
     this.steps = new Footwork(this);
+    // Обе постановки берут одну исходную позу. Скелет и материалы общие.
+    if(this.isKeeper) {
+      this.gloveSteps=this.steps;
+      this.fieldSteps=new Footwork(this,false);
+      if(this.atFeet)this.steps=this.fieldSteps;
+    }
     // Заставка ждёт жеста при нулевом игровом времени. Выбираем первый
     // кадр сразу, иначе до свистка весь состав стоит в позе привязки.
     this.poseBlend.mix(this.mixer,0);
@@ -724,7 +730,7 @@ export class Player {
     const fz = Math.cos(this.rot);
     const fwd = this.vel.x * fx + this.vel.z * fz;
     const side = fx * this.vel.z - fz * this.vel.x; // >0 — движение вправо от взгляда
-    const bottom = (this.isKeeper && L.gk_idle) ? 'gk_idle' : 'idle';
+    const bottom = (this.isKeeper && !this.atFeet && L.gk_idle) ? 'gk_idle' : 'idle';
     // Направление с гистерезисом: порог входа в режим строже порога выхода,
     // иначе на грани (движение под ~60° к взгляду) режим дребезжит и в позе
     // одновременно висят шаг влево и шаг вправо — ноги превращаются в кашу
@@ -786,7 +792,7 @@ export class Player {
     }
     this.locoMode = next;
     // Вратарь вдоль линии ходит своим приставным шагом в низкой стойке
-    const gk = this.isKeeper && L.gk_side_l;
+    const gk = this.isKeeper && !this.atFeet && L.gk_side_l;
     const LADDER = {
       fwd: A.ladder,
       back: A.ladderBack,
@@ -1292,7 +1298,7 @@ export class Player {
     if (!list.length) { this.playOneShot('kick', 1.2, 0.16); return; }
     const v = list[Math.floor(matchRandom.next() * list.length)];
     const mark = CONFIG.player.anim.contact[v.clip];
-    const grounded = this.steps && !this.isKeeper && !this.feint && !this.aerialStrike &&
+    const grounded = this.steps && (!this.isKeeper || this.atFeet) && !this.feint && !this.aerialStrike &&
       kind !== 'heel' && kind !== 'volley' && mark != null;
     this.playOneShot(v.clip, v.rate, grounded ? mark : v.at, v.end ?? null, grounded ? 0 : null);
     if (grounded) {
@@ -1376,7 +1382,17 @@ export class Player {
     this.currentName = null; // следующий кадр сам выберет бег/idle
   }
 
+  keeperFeet(active) {
+    if(!this.isKeeper || !!this.atFeet===active)return;
+    this.atFeet=active;
+    this.feint=null;
+    this.poseBlend?.begin(.13);
+    this.steps=active ? this.fieldSteps : this.gloveSteps;
+    this.steps?.reset();
+  }
+
   reset(x = -3, z = 0, rot = Math.PI / 2) {
+    if(this.atFeet)this.keeperFeet(false);
     this.scanTarget=null;
     this.goalReaction=0;
     this.gesture=null;
@@ -1914,7 +1930,7 @@ export class Player {
       if(cfg.travel || spin || kind==='croq') {
         this.poseBlend?.begin(0);
         this.steps.feint.start(this,this.steps);
-      } else this.poseBlend?.begin(kind==='fake'?.116:.066);
+      } else this.poseBlend?.begin(kind==='fake' ? .116 : .066);
       this.steps.kick = null;
       this.steps.first.reset();
       this.steps.dribble.reset();
@@ -2042,7 +2058,7 @@ export class Player {
     // Отпускание может прийти между двумя шагами. Событие заберёт обычный
     // обработчик удара ниже. Чужую паузу и запрет повторного финта сохраняем.
     const next = input && (input.strikeCommitted || input.hasSwipe ||
-      (f.auto && (input.move.x*f.course.x+input.move.z*f.course.z)<.65));
+      (f.auto && (input.move.x*f.course.x+input.move.z*f.course.z)<.87));
     if (lost || next) {
       if (this.kickCooldown <= f.t+1e-6)
         this.kickCooldown = Math.max(0, f.cooldown - (f.dur-f.t));
@@ -2146,7 +2162,7 @@ export class Player {
       return true;
     }
     if (!f?.spinLeft) return false;
-    const rate = f.spin / (f.dur*(f.kind==='half'?.81:1));
+    const rate = f.spin / (f.dur*(f.kind==='half' ? .81 : 1));
     const step = Math.min(f.spinLeft, rate * dt);
     f.spinLeft -= step;
     // Вправо от курса — это уменьшение rot (rot = atan2(x, z), +X это ВЛЕВО)
@@ -6005,34 +6021,14 @@ export class Player {
     return askChallenge(this,ball);
   }
 
-  // Ближайшая точка КОРПУСА к мячу: вертикальный отрезок от стопы до лба,
-  // сдвинутый чуть вперёд по взгляду. Возвращает { x, y, z, dist } — это и
-  // есть «мяч коснулся игрока», а не «мяч влетел в радиус полтора метра».
+  // Учитываем рост, разворот и разный вынос каждой части тела.
   bodyContactPoint(bp) {
     return airPoint(this,bp);
   }
 
-  // НАПРАВЛЕННОЕ ПЕРВОЕ КАСАНИЕ (правило с 28.07.2026).
-  // Просьба Олега: «прокачать приём мяча — на грудь, на ногу; если при навесе
-  // резко менять сторону, игрок пробрасывает в эту сторону грудью мяч, когда
-  // принимает». До этой правки приём был ОДИН на любую высоту: от стопы (0.25)
-  // до лба (1.85) отличался ровно один множитель — скорость «вниз», — а
-  // намерение игрока в приём не попадало вовсе (сигнатура была (ball, contact)).
-  //
-  // Считаем ровно ту модель, которую EA описала для FC 26: трудность касания
-  // решают ОТНОСИТЕЛЬНАЯ скорость мяча, высота, ЗАПРОШЕННЫЙ УГОЛ ВЫХОДА,
-  // давление соперника, ЧАСТЬ ТЕЛА и навык игрока. Без ошибки приёма сильный
-  // заброс бесплатен, и матч превращается в спам передачами за спину — это
-  // главная и самая устойчивая претензия к самой FC 26.
-  //
-  // aim — куда игрок хочет увести мяч (стик человека / цель AI). Мягкий доворот
-  // кладёт мяч под ногу, разворот на 90°+ ПРОБРАСЫВАЕТ его в сторону.
-  // opts.technical — приём с зажатым Shift/LT (просьба Олега 31.07.2026:
-  // «приём мяча с зажатой кнопкой Shift делает приём более техничным»).
-  // Это не «приём без ошибок»: игрок платит ТЕМПОМ. Мяч кладётся под ногу и
-  // почти останавливается, разброс касания падает вдвое, касание длится
-  // дольше, а проброс на ход при этом невозможен ПО ПОСТРОЕНИЮ — спринт и
-  // техника противоположные намерения, ровно как R2 и L2 в EA FC.
+  // Направление задаёт первое касание. Высота, скорость сближения,
+  // угол выхода, умение обращаться с мячом и опека влияют на отскок.
+  // С зажатым Shift или LT мяч остаётся ближе, но теряется темп.
   trapBall(ball, contact = null, aim = null, opts = {}) {
     const T = CONFIG.player.trap;
     const TC = CONFIG.player.feint.trap;
@@ -6154,7 +6150,7 @@ export class Player {
     // Убираем лишь компоненту, которая направила бы мяч сквозь туловище.
     if(!knock && al<=A.dead) {
       const nx=Math.sin(this.rot),nz=Math.cos(this.rot);
-      const add=Math.max(0,(tech?.17:.39)-(nx*vx+nz*vz));
+      const add=Math.max(0,(tech ? .17 : .39)-(nx*vx+nz*vz));
       vx+=nx*add;vz+=nz*add;
     }
     const cap = knock ? K.out : part.out * (tech ? TC.outK : 1);

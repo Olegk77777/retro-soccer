@@ -48,35 +48,46 @@ export function repertoire(look) {
 // пауза между стрелками либо пересечение мёртвой зоны аналогового стика.
 // При плавном повороте исходный курс всё время следует за пальцем.
 export class StickTurn {
-  constructor() { this.reset(); }
+  constructor() {
+    this.history=[];
+    this.reset();
+  }
   reset() {
-    this.steady=0;
-    this.age=0;
-    this.x=0;
-    this.z=0;
+    this.history.length=0;
+    this.steady=this.age=this.held=0;
+    this.x=this.z=0;
   }
   sample(dt,x,z,sprint=false) {
     const c=CONFIG.player.feint.stick, length=Math.hypot(x,z);
+    const h=this.history;
+    // Учитываем весь угол за последние 108 мс. При высокой частоте
+    // кадров движение на четверть круга состоит из многих малых шагов.
+    for(const p of h)p.age+=dt;
+    let reuse;
+    while(h.length && h[0].age>c.window)reuse=h.shift();
     if(length<c.outer) {
+      this.steady=0;
       if((this.age+=dt)>c.window) this.reset();
       return null;
     }
     x/=length;z/=length;
-    const dot=x*this.x+z*this.z;
-    if(!this.steady || dot>c.follow) {
-      this.steady+=dt;
-      this.age=0;
-      this.x=x;this.z=z;
-      return null;
-    }
-    this.age+=dt;
-    if(this.steady>=c.run && this.age<=c.window && dot>c.snap) return null;
-    const sharp=this.steady>=c.run && this.age<=c.window && dot<=c.snap;
-    const course=sharp ? {x:this.x,z:this.z} : null;
-    this.x=x;this.z=z;
-    this.steady=dt;
     this.age=0;
-    return sharp ? {slot:dot<=c.reverse?'back':sprint?'sprint':'side',aim:{x,z},course} : null;
+    const prev=h[0], dot=prev ? x*prev.x+z*prev.z : 1;
+    this.x=x;this.z=z;
+    if(prev && dot<=c.snap) {
+      const course={x:prev.x,z:prev.z};
+      h.length=0;
+      this.held=this.steady=dt;
+      return {slot:dot<=c.reverse?'back':sprint?'sprint':'side',aim:{x,z},course};
+    }
+    this.held+=dt;
+    this.steady=dot>c.follow ? this.steady+dt : 0;
+    if(this.held>=c.run) {
+      const item=reuse || {};
+      item.age=0;item.x=x;item.z=z;
+      h.push(item);
+    }
+    return null;
   }
 }
 
@@ -125,7 +136,7 @@ export function gatherBall(p,ball,kind,c,side,auto) {
     case 'shield': front=.07; lateral=.32; break;
     case 'double': front=.47; lateral=.29; break;
     case 'stop': front=.27; lateral=.04; break;
-    case 'body': lateral=auto?.36:.12;break;
+    case 'body': lateral=auto ? .36 : .12; break;
   }
   const tx=pos.x+c.x*(front+lead)-side*c.z*lateral;
   const tz=pos.z+c.z*(front+lead)+side*c.x*lateral;
@@ -138,7 +149,7 @@ export function guideMove(p,ball,f,age,cap,close,dist) {
   const {cfg,course,go,side,kind}=f;
   if(age<cfg.push) {
     const fake=kind==='body' ? -.35 : kind==='elastic' ? -.27 : kind==='double' ? -.28*Math.sin(age/cfg.push*Math.PI*2) :
-      kind==='shield'?.61:kind==='sole'?.4:0;
+      kind==='shield' ? .61 : kind==='sole' ? .4 : 0;
     const length=Math.hypot(1,fake);
     return {x:(course.x-course.z*side*fake)/length,z:(course.z+course.x*side*fake)/length,cap:cap*cfg.carry};
   }
@@ -149,7 +160,7 @@ export function guideMove(p,ball,f,age,cap,close,dist) {
       const time=Math.max(.13,f.t+.04), coast=Math.min(time*.4,.047);
       // За пару шагов инерция ещё несёт корпус по старому курсу.
       const reach=cap*cfg.speedK*(time-coast)+cfg.travel;
-      const drift=f.auto?.49*f.side:0;
+      const drift=f.auto ? .49*f.side : 0;
       const dx=o.x-b.x+p.vel.x*coast+go.x*reach-go.z*drift;
       const dz=o.z-b.z+p.vel.z*coast+go.z*reach+go.x*drift;
       const k=Math.min(1/time+.54,(cap+5.8)/Math.max(.01,Math.hypot(dx,dz)));
@@ -187,12 +198,18 @@ export class MoveInput extends StickTurn {
     const turn=this.sample(dt,a.x,a.z,input.sprint);
     const b=ball.mesh.position,o=p.group.position, gap=Math.hypot(b.x-o.x,b.z-o.z);
     if(turn && input.stickMoves!==false && p.vel.x*turn.course.x+p.vel.z*turn.course.z>=c.minSpeed) {
-      this.pending={...turn,kind:repertoire(p.look)[turn.slot],ttl:c.buffer,source:'stick'};
+      // На полном ходу мяч бывает впереди обеих стоп. Дожидаемся
+      // следующего шага лишь при сохранении рывка, курса и владения.
+      const wait=input.sprint && p.isToucher && gap>CONFIG.player.kickRadius &&
+        gap<=CONFIG.player.controlKeepRadius;
+      this.pending={...turn,kind:repertoire(p.look)[turn.slot],wait,
+        ttl:wait ? c.sprintBuffer : c.buffer,source:'stick'};
     }
-    const ready=p.isToucher && gap<CONFIG.player.stickyRadius+.045;
+    const ready=p.isToucher && gap<CONFIG.player.kickRadius;
     if(this.pending) {
       const cmd=this.pending;
-      if((cmd.ttl-=dt)<0 || cmd.aim.x*a.x+cmd.aim.z*a.z<.57) this.pending=null;
+      if((cmd.ttl-=dt)<0 || cmd.aim.x*a.x+cmd.aim.z*a.z<.57 ||
+         (cmd.wait && (!p.isToucher || !input.sprint || gap>CONFIG.player.controlKeepRadius))) this.pending=null;
       else if(ready) {
         this.pending=null;
         return cmd;

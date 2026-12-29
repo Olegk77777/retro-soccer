@@ -890,9 +890,9 @@ function pauseGuide(device) {
   const keys=pad ? ['', 'A','Y','B','X'] : ['', 'S','W','D','A'];
   pauseCard.querySelectorAll('#pause-buttons b').forEach((el,i)=>{el.textContent=keys[i]});
   document.getElementById('pause-options').textContent = pad
-    ? 'Стик — движение  ·  RT — рывок  ·  LB — смена  ·  LT — финт'
-    : touch ? 'С РЫВКА можно сразу вести палец на ПАС или УДАР. Маленькая стрелка на кнопке — жест вверх.'
-    : 'Стрелки — движение  ·  E — рывок  ·  Q — смена  ·  Shift — финт';
+    ? 'Резкий поворот стика — финт  ·  RT — рывок  ·  LB+Y — заброс'
+    : touch ? 'Резкий поворот стика — финт  ·  НА ХОД ↑ — заброс  ·  ПАС ↑ — навес'
+    : 'Резкая смена стрелки — финт  ·  E — рывок  ·  Q+W — заброс';
 }
 
 function togglePause(device) {
@@ -1077,7 +1077,7 @@ function frame() {
       if (!gateOpen && match?.showingLineups) motion.lineUp();
       else motion?.show(accumulator / playStep);
       stadium.update(dt,match);
-      drawFrame(dt, t, receiver);
+      drawFrame(dt, t, receiver, stopped ? null : preview);
     }
   } finally {
     broadcast.restoreVisibility();
@@ -1087,8 +1087,8 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-function drawFrame(dt, t, receiver) {
-  radar.draw(match, dt); // мини-карта: 23 точки на 2D-canvas, цена — ноль
+function drawFrame(dt, t, receiver, preview) {
+  radar.draw(match, dt, preview); // мини-карта: 23 точки на 2D-canvas, цена — ноль
 
   // Шкала замаха видна, пока держится любая кнопка действия.
   // Больше 100% — красная зона: передержка, исполнение уйдёт сильнее задуманного.
@@ -1097,9 +1097,9 @@ function drawFrame(dt, t, receiver) {
     powerFill.style.width = `${Math.min(input.chargeLevel, 1) * 100}%`;
     powerFill.classList.toggle('over', input.chargeLevel > 1);
     powerEl.classList.toggle('lob',!!(input.through.held && input.through.mod && !input.pass.held &&
-      match?.state==='play' && !match.controlled?.isKeeper && !match.controlled?.aerialStrike));
+      match?.state==='play' && (!match.controlled?.isKeeper || match.controlled.atFeet) && !match.controlled?.aerialStrike));
     powerEl.classList.toggle('chip',!!(input.shot.held && input.shot.mod && match?.state==='play' &&
-      !match.controlled?.isKeeper && !match.controlled?.aerialStrike));
+      (!match.controlled?.isKeeper || match.controlled.atFeet) && !match.controlled?.aerialStrike));
   } else {
     powerEl.style.display = 'none';
   }

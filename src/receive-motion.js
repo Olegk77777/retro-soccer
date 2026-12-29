@@ -30,9 +30,9 @@ export class ReceiveMotion {
     const lift=smooth((t+.195)/.165);
     const turn=a.exit*smooth((t+.093)/.235);
     const bend=chest?clamp((1.335-this.by)*.62,0,.158):0;
-    const fold=leg?.065:chest?bend:.048;
+    const fold=leg ? .065 : chest ? bend : .048;
     const shift=leg ? -side*.057 : clamp(this.bx*.6,-.112,.112);
-    const height=.984-fold-.082*sink+(leg?.024*lift:0);
+    const height=.984-fold-.082*sink+(leg ? .024*lift : 0);
     root.x=lerp(root.x,shift+.051*turn,w);
     root.z=lerp(root.z,(leg?-.02:clamp(this.bz-.252,-.085,.136))-.052*sink,w);
     root.y=lerp(root.y,height,w);
@@ -45,7 +45,7 @@ export class ReceiveMotion {
       pose(steps.neck,w,-.175+.48*sink,-.14*turn);
       pose(steps.head,w,.09+.14*sink);
     } else if(leg) {
-      pose(steps.spine,w,(foot?.174:.081)+.105*sink,-.135*side,roll);
+      pose(steps.spine,w,(foot ? .174 : .081)+.105*sink,-.135*side,roll);
       pose(steps.chest,w,.018,.14*side+.2*turn,-.062*side);
       pose(steps.neck,w,.15+.115*lift,-.13*side);
       pose(steps.head,w,.118+.094*sink);
@@ -72,23 +72,23 @@ export class ReceiveMotion {
       if(a.part==='thigh') {
         // Высота колена задаёт дугу голени. Голеностоп остаётся
         // под коленом, носок опущен, колено смотрит на подачу.
-        const height=clamp(this.by-.127,.55,.937);
+        const height=clamp(this.by-.205,.47,.928);
         const lift=clamp(height-joint.b*.82,.176,.587);
         dest.set(side*outside,lift-.139*this.sink,
-          clamp(this.bz-.128,.13,.336)-.133*this.sink);
+          clamp(this.bz-.182,.12,.33)-.133*this.sink);
         down=clamp((dest.y-.098)*1.94,0,.72);
         yaw=side*.23;
       } else {
-        dest.set(side*outside,clamp(this.by-.132-.128*this.sink,.094,.462),
-          clamp(this.bz-.16,.065,.419)-.128*this.sink);
+        dest.set(side*outside,clamp(this.by-.063-.128*this.sink,.094,.52),
+          clamp(this.bz-.136,.065,.424)-.128*this.sink);
         down=-.12*(1-this.sink);
-        yaw=side*(.28+.25*this.lift-.19*this.sink);
+        yaw=side*(.21+.14*this.lift-.16*this.sink);
       }
       dest.x+=this.turnOut*.092;
       w*=this.lift;
     } else {
       const hold=side!==this.side;
-      dest.set(side*(this.leg?.173:.216),.085,hold?-.07:.117);
+      dest.set(side*(this.leg ? .173 : .216),.085,hold?-.07:.117);
       if(hold && w>.13) {
         if(!this.planted) {
           this.anchor.set(pos.x+dest.x*c*scale.x+dest.z*s*scale.z,0,
@@ -101,7 +101,7 @@ export class ReceiveMotion {
       }
       // На бегу сохраняем перестановку ног под корпусом.
       const running=smooth((Math.hypot(p.vel.x,p.vel.z)-1)/5);
-      w*=1-running*(this.leg?.49:.79);
+      w*=1-running*(this.leg ? .49 : .79);
     }
     ankle.lerp(dest,w);
     this.pitch=lerp(pitch,down,w);

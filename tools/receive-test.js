@@ -108,7 +108,7 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
       if(name==='shot' || name==='pass'){if(!shot || atBody)fail('потеря команды в касание');continue;}
       if(part!==(['left','right','close','box'].includes(name)?'chest':name))fail('часть тела');
       if(!replay || replayError>.001 || count!==1 || drift>.001 || h<12 || h>18 || prep<4)fail('такт встречи');
-      if(gap>(part==='foot'?.31:part==='thigh'?.38:.44) || floor<-.026 || toes>.36 || head>.19)fail('поза');
+      if(gap>(part==='foot' ? .225 : part==='thigh' ? .27 : .39) || floor<-.026 || toes>.36 || head>.19)fail('поза');
       if(name==='thigh' && knee<.74 || part==='chest' && arm<1.13)fail('нет амортизации');
       if((name==='left'||name==='right') && !(out?.[2]*side>1))fail('выход по стику');
       if(name==='close' && (p.feint || Math.hypot(out?.[0],out?.[2])>2.08))fail('мягкая обработка');
