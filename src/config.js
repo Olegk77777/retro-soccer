@@ -2076,6 +2076,15 @@ export const CONFIG = {
       restart: 6,         // за каждый стандарт (аут/угловой/от ворот)
       firstMax: 120, min: 60, max: 240,
     },
+    // Серия с одной и той же стороны поля. До второго круга бьют все.
+    penalties:{
+      attempts:5, order:[9,10,8,7,6,5,4,3,2,1,0],
+      aimFloor:.3, center:.16, guessCenter:.18, aiPause:1.26, humanPause:2.15,
+      flightMax:4, rebound:1.4, slow:.56, after:1.85, deciding:2.8,
+      view:{elevation:2.35,back:9.7,offset:-2.65,pitch:.17,span:.79,runner:.59,
+        reaction:.68, approach:2.85, close:4.05, end:3.6},
+      waitMotion:{rate:4.7,open:.48,relax:.44},
+    },
     // Судья ждёт приём передачи, если у сбитого был открытый адресат.
     advantage: {
       wait:1.65, look:1.28, steps:16, secured:.22, caption:1.55,

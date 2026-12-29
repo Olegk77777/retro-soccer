@@ -127,7 +127,7 @@ export class Broadcast {
     );
     const r = match?.restart;
     const spot =
-      r?.direct && r.axis?.dist <= CONFIG.restart.free.wallRange && r.phase !== 'dead' ? r : null;
+      r?.direct && !r.series && r.axis?.dist <= CONFIG.restart.free.wallRange && r.phase !== 'dead' ? r : null;
     const T = C.tele;
     const live = !cutscene && !spot && !(this.last && match?._penaltyFlight > .5);
     // Смотрим на сглаженную скорость мяча. У ближней бровки и на забросе
@@ -148,8 +148,9 @@ export class Broadcast {
       this.tele=clamp(demand+(diff+displacement)*decay,0,1);
       this.zoomSpeed=(this.zoomSpeed-rate*displacement)*decay;
     }
-    const film=match?.replay?.cam || match?.celebration?.cam || match?.introCam;
+    const film=match?.replay?.cam || match?.celebration?.cam || match?.introCam || match?.shootout?.view.cam;
     let fov = cutscene ? filmFov(film,camera.aspect) : this.fov;
+    if(match?.shootout && film===match.shootout.view.cam) fov=film.fov;
     if (match?.introCam?.fading) {
       const k=THREE.MathUtils.smoothstep(match.introCam.mix,0,1);
       fov=THREE.MathUtils.lerp(this.fov,C.fov,k);

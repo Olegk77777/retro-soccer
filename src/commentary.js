@@ -158,6 +158,11 @@ export class Commentary {
       this.second=false;
     }
     if (m.state==='fulltime') {
+      if(m.fixture?.series) {
+        const i=m.fixture.series.winner;
+        this.call(this.mic.fixture ? 'win'+i : 'win',4,.65,1.5);
+        return;
+      }
       this.call('full',4,1.05,1);
       const gap=Math.abs(m.score[0]-m.score[1]);
       const result=this.mic.fixture && sum(m.score)>0
@@ -218,6 +223,27 @@ export class Commentary {
     const old=this.state;
     this.state=m.state;
     this.age+=dt;
+    if(m.shootout) {
+      const g=m.shootout;
+      if(this.penaltyTurn!==g.series || this.penaltyPlayer!==g.taker) {
+        if(this.penaltyTurn!==g.series) {this.quiet(); this.attackReset();}
+        this.penaltyTurn=g.series;
+        this.penaltyPlayer=g.taker;
+        this.penaltyOutcome=null;
+        this.queue.length=0;
+        if(g.deciding && !this.recent('waitPen',18)) this.call('waitPen',2,.23,1);
+        else this.call(this.mic.name(g.taker,false),2,.18,.9);
+      }
+      if(g.result && g.result!==this.penaltyOutcome) {
+        this.penaltyOutcome=g.result;
+        const key=g.result==='frame' ? (m.ball.frameImpact?.kind==='post'?'post':'bar') :
+          g.result==='goal' ? (this.recent('penIn',22)?'goal':'penIn') :
+          g.result==='saved' ? 'save' : null;
+        if(!this.recent(key,5)) this.call(key,4,.12,.8);
+      }
+      if(this.queue.length) this.talk(m);
+      return;
+    }
     if (this.state!==old) this.enter(m,old);
     if (m.state==='play') this.play(m);
     const s=m.stats;

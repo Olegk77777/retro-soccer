@@ -13,8 +13,8 @@ const names = {
 const charged = action => action === 'pass' || action === 'shot' || action === 'through';
 const byId = id => document.getElementById(id);
 
-function label(el, action) {
-  const alt = flickFor(action, 0, -C.flick*1.1, 1);
+function label(el, action, series=false) {
+  const alt = !series && flickFor(action, 0, -C.flick*1.1, 1);
   el.textContent = names[action];
   if (alt) {
     const sub = document.createElement('i');
@@ -51,13 +51,14 @@ export class TouchPad {
     window.addEventListener('resize', () => this.clear());
   }
 
-  sync(state, phase) {
+  sync(state, phase, series=false) {
     // Команда не меняет смысл до отпускания. После перехвата не даём
     // защитнику пасовать автоматически, а нападающему — уйти в подкат.
-    if (state === this.state && phase === this.phase) return;
+    if (state === this.state && phase === this.phase && this.series===series) return;
     this.cancelHand();
-    if (phase !== this.phase) {
-      for (const b of this.buttons) label(b, b.dataset[phase]);
+    if (phase !== this.phase || series!==this.series) {
+      this.series=series;
+      for (const b of this.buttons) label(b, b.dataset[phase],series);
     }
     if (state !== 'play') this.endStick();
     this.state = state;
@@ -138,6 +139,7 @@ export class TouchPad {
         return {el, x:b.left+b.width/2, y:b.top+b.height/2, r:b.width/2};
       });
       const hit = buttonHit(buttons, x, y);
+      if (this.series && (!hit || this.phase!=='attack' || hit.el.dataset.attack!=='shot')) return;
       if (!hit && this.phase !== 'attack') return;
       this.hand = {id:e.pointerId, buttons, size:buttons[0].r * 2};
       this.startAction(hit, e);
@@ -179,6 +181,7 @@ export class TouchPad {
     if (!h || e.pointerId !== h.id) return;
     h.lastX = e.clientX;
     h.lastY = e.clientY;
+    if(this.series) return;
     const dx = e.clientX - h.x, dy = e.clientY - h.y;
     if (this.action === 'sprint') {
       const hit = buttonHit(h.buttons, e.clientX, e.clientY, C.roll);

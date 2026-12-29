@@ -505,6 +505,13 @@ export function updateKeeper(p, dt, ball) {
     return;
   }
 
+  // В серии сторона выбрана до касания. Оставшийся по центру вратарь
+  // играет руками, но не получает вторую попытку угадать направление.
+  if (match.shootout) {
+    p.aiUpdate(dt,{x:0,z:0},{face:Math.atan2(team.side,0),faceLock:true});
+    return;
+  }
+
   // ---- Чтение удара ----
   const shot = readShot(p, ball, gk, dt, match, K, G);
   gk.shotLive = !!shot;
