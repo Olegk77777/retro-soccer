@@ -27,10 +27,10 @@ const HEAD_PROFILE = [
   [1.675, 0.076, 0.0915, 0.0],
   [1.687, 0.076, 0.093, 0.001],
   [1.701, 0.0755, 0.0945, 0.0026],
-  [1.715, 0.0765, 0.094, 0.0035],
-  [1.728, 0.077, 0.093, 0.004],
-  [1.742, 0.077, 0.0915, 0.003],
-  [1.755, 0.0745, 0.088, 0.004],
+  [1.715, 0.0762, 0.0942, 0.003],
+  [1.728, 0.0768, 0.094, 0.0031],
+  [1.742, 0.0762, 0.0911, 0.0034],
+  [1.755, 0.074, 0.0873, 0.0041],
   [1.768, 0.0705, 0.0825, 0.005],
   [1.78, 0.065, 0.0755, 0.006],
   [1.79, 0.058, 0.067, 0.0065],
@@ -38,6 +38,7 @@ const HEAD_PROFILE = [
   [1.806, 0.0405, 0.045, 0.0075],
   [1.811, 0.032, 0.035, 0.008],
   [1.815, 0.0215, 0.023, 0.008],
+  [1.817, 0.012, 0.013, 0.008],
 ];
 const HEAD_BONE_Z = 1.6209;   // высота кости mixamorig:Head в рест-позе
 
@@ -218,7 +219,7 @@ function strandTexture() {
   strands.anisotropy=4;
   // Сразу доступна процедурная основа. В неё же загружается карта
   // волокон, одна на все стрижки. Не меняем материал после компиляции.
-  const radial=new THREE.ImageLoader().loadAsync('./textures/faces/strands.jpg?v=loft131').then(img=>{
+  const radial=new THREE.ImageLoader().loadAsync('./textures/faces/strands.jpg?v=face132').then(img=>{
     g.resetTransform();
     g.globalAlpha=.86;
     g.drawImage(img,0,0,768,768);
@@ -242,7 +243,7 @@ function strandTexture() {
     crown();
     strands.needsUpdate=true;
   }).catch(()=>console.warn('Нет карты макушки, оставляем базовые пряди'));
-  const locks=new THREE.ImageLoader().loadAsync('./textures/faces/locks.png?v=loft131').then(img=>{
+  const locks=new THREE.ImageLoader().loadAsync('./textures/faces/locks.png?v=face132').then(img=>{
     tex.clearRect(1024,0,1024,1024);
     tex.drawImage(img,1024,0,1024,1024);
     strands.needsUpdate=true;
@@ -264,11 +265,14 @@ function capGeometry(style,variant,kind) {
   // У короткого затылка реальный просвет между редкими корнями
   // появляется раньше плотного слоя. Под ним на лице видна щетина.
   function thinning(a,t){
-    if(long)return 0;
     const side=ease(.73,1.61,Math.acos(Math.cos(a)));
+    // Корни просвечивают и на лбу. На длинных волосах оставляем
+    // плотное основание под хвостом, разрежая только линию роста.
+    const front=ease(1.56,.65,Math.acos(Math.cos(a)));
+    if(long)return .84*front*(1-ease(.0,.138+.018*Math.sin(33*a),t));
     const fall=style==='buzz'?.35:tight?.239:.178-.032*volume;
     const end=.111+side*(fall-.111+.019*Math.cos(21*a+variant));
-    return (.47+.53*side)*(1-ease(-.008,end,t));
+    return (.79+.21*side)*(1-ease(-.006,end+.027*front,t));
   }
   // Основание погружено в кожу. Толщина отсчитывается от местной
   // кромки, даже если линия лба высоко на виске.
@@ -299,7 +303,7 @@ function capGeometry(style,variant,kind) {
     const trim=long?0:ease(1.761,1.676,z)*ease(.65,1.64,Math.acos(cos));
     const thick=root+(loft-growth*.59*part*Math.abs(swept))*(1.-.74*trim)*crown-
       (long?.00191*top:.00235*trim*ease(0,.13,t));
-    const taper=1-ease(1.815,1.818,z);
+    const taper=1-ease(1.817,1.818,z);
     const x=(p[1]+thick)*sin*taper+.011*swept*top;
     const y=z-HEAD_BONE_Z+top*(st.lift*volume*(.78+.22*contour)+(loft-growth)*.78);
     // Начало координат кости на 4–5 мм впереди профиля GLB.

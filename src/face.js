@@ -112,7 +112,7 @@ function pigment(path,name) {
   });
 }
 function irisTexture() {
-  return irisReady ??=pigment('./textures/faces/irises.jpg?v=loft131','iris').then(tex=>{
+  return irisReady ??=pigment('./textures/faces/irises.jpg?v=face132','iris').then(tex=>{
     irisMap.value=tex;
     hasIris.value=1;
   }).catch(()=>console.warn('Нет карты радужек, оставляем процедурный рисунок'));
@@ -121,7 +121,7 @@ function irisTexture() {
 // Одна нейтральная высотная карта для всех оттенков кожи от лба до
 // ключиц. Мип-уровни гасят поры на дальнем плане и на косых гранях.
 function microRelief() {
-  return grainReady ??=pixels.loadAsync('./textures/faces/pores.jpg?v=loft131').then(tex=>{
+  return grainReady ??=pixels.loadAsync('./textures/faces/pores.jpg?v=face132').then(tex=>{
     tex.name='skin/pores';
     tex.flipY=false;
     tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;
@@ -162,7 +162,7 @@ function faceSurface(look,base) {
   const tone={value:new THREE.Vector4(r/.37626,g/.19462,b/.13014,0)};
   const print={value:null};
   const skin={tone,print,irisMap,hasIris};
-  const path='./textures/faces/'+id+'.jpg?v=loft131';
+  const path='./textures/faces/'+id+'.jpg?v=face132';
   const ready=id ? pigment(path,'skin/'+id).then(tex=>{
     print.value=tex;
     tone.value.w=1;
@@ -443,12 +443,12 @@ export function faceTexture(look = {}, shout = false) {
       const fringe=roll(seed,3200+k);
       const trim=style==='long'?0:smooth(.87,1.87,Math.abs(angle));
       const fade=style==='buzz'?.42+temple*.47:.79+temple*.65;
-      const depth=(2.8+3.4*fringe)*fade;
+      const depth=(2.8+2.6*fringe)*fade;
       const stop=edge+depth*(.34+.52*roll(seed,6900+k));
       const grad=g.createLinearGradient(0,edge-(11+14*trim)*fade,0,stop+2*fade);
       grad.addColorStop(0,css(rootCol,1.));
       grad.addColorStop(.42,css(rootCol,.82+.16*fringe-.128*trim));
-      grad.addColorStop(.66,css(rootCol,.49+.14*fringe-.169*trim));
+      grad.addColorStop(.66,css(rootCol,.40+.09*fringe-.125*trim));
       grad.addColorStop(1,css(hairCol,0));
       g.fillStyle=grad;
       g.fillRect(k,0,1,stop+fade*2);
@@ -457,7 +457,7 @@ export function faceTexture(look = {}, shout = false) {
       g.beginPath();
       g.moveTo(k-.45,edge-3-9*trim);
       const sweep=2.6*temple*Math.sign(angle)+1.72*(fringe-.38);
-      g.quadraticCurveTo(k+sweep,edge+.62,k+sweep*.60,edge+(.61+fringe*3.97)*fade);
+      g.quadraticCurveTo(k+sweep,edge+.62,k+sweep*.60,edge+(.61+fringe*3.10)*fade);
       g.stroke();
     }
   }
@@ -527,15 +527,16 @@ export function faceTexture(look = {}, shout = false) {
   const clean=style==='none' && look.groom==='clean';
   const shaved=style==='none' && !clean;
   const shavedTone=.91+.31*roll(seed,219);
+  const crown=.746+.043*roll(seed,217),rise=.019+.06*roll(seed,515);
   const hairTone=mix(hairCol,[26,25,36],.37);
   const line=new Float32Array(CW);
   if (shaved) for(let i=0;i<CW;i++) {
     const x=Math.abs(i/CW-.5);
     const temple=smooth(.095,.191,x);
     const sideburn=Math.exp(-((x-.202)**2)/.00048);
-    const crown=.746+.043*roll(seed,217)+(.019+.06*roll(seed,515))*Math.exp(-((x-.103)**2)/.0025);
+    const front=crown+rise*Math.exp(-((x-.103)**2)/.0025);
     const behind=smooth(.25,.392,x);
-    line[i]=crown*(1-temple)+temple*(.59-sideburn*.088-behind*.235)
+    line[i]=front*(1-temple)+temple*(.59-sideburn*.088-behind*.235)
       +.0021*Math.sin(i*.19)+.011*roll(seed,2800+i);
   }
   let r = seed || 35;
@@ -557,7 +558,7 @@ export function faceTexture(look = {}, shout = false) {
     const pores=Math.max(0,-grain-2.9);
     const temples=Math.max(0,1-Math.abs(u-.164)*25-Math.abs(v-.62)*6);
     const shade=smooth(.738,.943,v);
-    const stain=1-shave*(.353+.188*shade+.089*pores)*shavedTone-temples*.064;
+    const stain=1-shave*(.334+.19*shade+.057*pores)*shavedTone-temples*.064;
     const cheekTone=Math.max(0,1-Math.abs(u-.091)*17-Math.abs(v-.355)*8);
     pix.data[k]=pix.data[k]*stain+cheekTone*(4-pores*2.4);
     pix.data[k+1]*=.09+.91*stain;
@@ -587,7 +588,8 @@ export function faceTexture(look = {}, shout = false) {
     const forehead=Math.max(0,1-Math.abs(v-.653)*8.6-Math.max(0,u-.05)*11);
     const scalp=clean ? smooth(.59,.84,v)*.49 : shave*.285;
     const gloss=Math.max(brow*.67,forehead,bridge,cheek*.88,lips,scalp);
-    pix.data[k+3]=Math.max(29,62+grain*2.8-21*ear+gloss*(136+grain*7.7)+patch*2-11*follicle);
+    const shine=Math.max(29,62+grain*2.8-21*ear+gloss*(136+grain*7.7)+patch*2-11*follicle);
+    pix.data[k+3]=shine;
   }
   g.putImageData(pix,0,0);
   const tex = new THREE.CanvasTexture(c);
@@ -600,6 +602,13 @@ export function faceTexture(look = {}, shout = false) {
   tex.userData.irisCenter=new THREE.Vector2(id%2*.5+.25,id>=2?.75:.25);
   tex.userData.irisGain=new THREE.Vector3(iris.r/tint[0],iris.g/tint[1],iris.b/tint[2]);
   tex.userData.phase=roll(seed,274);
+  // Поле бороды задаётся и при загруженном портрете. У коротких волос
+  // плотность и тон фолликулов меняются независимо от оттенка кожи.
+  const beardWeight={none:0,stubble:.63,goatee:.84,full:1}[beard] ?? .22;
+  tex.userData.hairline=new THREE.Vector2(crown,rise);
+  tex.userData.growth=new THREE.Vector4(
+    beardWeight,+(beard==='goatee'),shaved?shavedTone:0,
+    .96-.62*hairCol[0]/255);
   // Величины задаются один раз, форма глаза сохраняется и при смене
   // текстуры рта. Ширина радужки, нависание верхнего века, асимметрия.
   const lids=look.head?.lids;

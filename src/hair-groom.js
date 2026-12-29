@@ -263,8 +263,12 @@ export function combGeometry(g,kind,variant,surface){
       const along=fade(0,.24,t),gather=fade(.61,1,t);
       const lift=thick*(.45+.55*s)+.0011*Math.cos(az*14-2*t)+.0007*Math.sin(az*28);
       const radius=1+(lift/.09+.019*fade(.36,.92,Math.abs(Math.sin(az))))*s;
-      const stroke=.161+.132*Math.cos(t*6.45-.42)+.032*Math.sin(phase+2*t);
-      const angle=az+(.037*Math.sin(az*4-2*t)+stroke*crown)*s+.027*Math.sin(phase+8*t)*s;
+      // Соседние пучки следуют одному зачёсу. Волоски отклоняются
+      // от него сильнее у лба, перед резинкой снова идут вместе.
+      const stray=thick<0?0:.58+.42*fade(.001,.003,thick);
+      const stroke=.183+.153*Math.cos(t*6.45-.42)+stray*.044*Math.sin(phase+2*t);
+      const turn=.046*Math.sin(az*4-2*t)+.019*Math.sin(az*12+4*t)+stroke*crown;
+      const angle=az+turn*s+stray*.038*Math.sin(phase+8*t)*s;
       const u=start+t*(2.97-start);
       const R=Math.sin(u)*radius;
       const p=V(.089*R*Math.sin(angle),.094+.114*R*Math.cos(angle)-.015*gather,
@@ -272,16 +276,16 @@ export function combGeometry(g,kind,variant,surface){
       const root=v.clone().addScaledVector(scalp(v),-.0014+.39*lift);
       root.addScaledVector(p.clone().sub(v),.62);
       p.lerp(root,1-along);
-      const center=-.011+.0049*Math.cos(az*13)+.0023*Math.sin(phase);
+      const center=-.011+.0049*Math.cos(az*13)+stray*.0023*Math.sin(phase);
       const delta=(p.z-center)/.038;
       const around=Math.exp(-delta*delta)*fade(0,.229,t);
-      p.y+=around*ear*(.0126+.0017*Math.sin(phase+2*t));
+      p.y+=around*ear*(.0148+stray*.0011*Math.sin(phase+2*t));
       const comb=crown*Math.sin(t*pi);
       p.y-=comb*(.0017+.00118*Math.sin(az*6-4*t));
-      p.x+=.00147*comb*Math.sin(phase*.6+11*t);
+      p.x+=.00147*stray*comb*Math.sin(phase*.6+11*t);
       p.z+=.0029*crown*Math.sin(1.4*pi*t)*fade(.68,.21,t);
       p.x*=1.-around*ear*.073;
-      p.y+=.0013*s*Math.sin(9*t+phase);
+      p.y+=s*(.0008*stray*Math.sin(9*t+phase)+crown*.00112*Math.cos(az*11+7*t));
       if(!i)p.copy(v).addScaledVector(scalp(v),-.0017);
       list.push(p);
     }
@@ -291,17 +295,21 @@ export function combGeometry(g,kind,variant,surface){
   // он закрывает просветы между раздвинутыми при зачёсе волосами.
   function backing(){
     const loops=72,steps=20;
+    const rows=[];
     const first=verts.length/3;
     for(let j=0;j<loops;j++){
       const a=TAU*j/loops;
-      const strand=fromBrow(a,.021,-.0018,0,steps);
+      const strand=fromBrow(a,.021,-.00272,0,steps);
+      rows.push(strand);
       for(let k=0;k<=steps;k++){
         const t=k/steps,v=strand[k];
         n.copy(scalp(v));
         axis.subVectors(strand[Math.min(k+1,steps)],strand[Math.max(0,k-1)]).normalize();
         const bulk=.82*(.49+.51*fade(.003,.247,t))*(1.-.54*fade(.64,.95,t));
-        put(v,.21,bulk,0,.14*Math.sin(t*pi)**2,-1);
-        uv.push(.006,.986);
+        // Складки под наружными локонами тоже идут от кожи к хвосту.
+        // В каждой половине шевелюры атлас читается от виска к центру.
+        put(v,.21,bulk,0,.14*Math.sin(t*pi)**2,-1,-2);
+        uv.push(.537+.414*Math.abs(2*j/loops-1),.983-.415*t);
         if(k){
           const i=first+j*(steps+1)+k,u=first+((j+1)%loops)*(steps+1)+k;
           idx.push(i-1,u-1,u,i-1,u,i);
@@ -312,19 +320,36 @@ export function combGeometry(g,kind,variant,surface){
         }
       }
     }
+    return rows;
   }
   function swept(){
     if(!tied)return;
-    backing();
+    const rows=backing();
     for(let j=0;j<550;j++){
       const far=j<86,fine=j>315;
       const a=far ? TAU*(j+.3)/86 : j<460 ? TAU*rand() : span(-1.43,1.43);
-      const width=far?.005:fine?span(.00028,.00094):span(.00095,.00234);
-      const lift=far?-.0007:span(.00024,fine?.0045:.0031);
-      const strand=fromBrow(a,span(.003,.07),lift,rand()*TAU,Math.ceil(19+4*Math.cos(a)));
-      lock(strand,{w:width,far,fine,round:.12,tone:far?.91:span(.907,1.078),root:.218,
-        min:.19,sway:.196,twist:span(-.143,.17),taper:.57,sheen:.68,
-        dark:.46,endDark:.41,tile:(far?0:fine?12:4)+j%4,flip:j%2,forehead:true});
+      const width=far?.0048:fine?span(.00022,.00075):span(.00113,.00236);
+      // Широкая подложка заканчивается под гребнем. За силуэт
+      // выходят только полупрозрачные края малых локонов и волокна.
+      const lift=far?-.0012:span(.00014,fine?.0023:.00146);
+      const strand=fromBrow(a,span(.003,.07),lift,rand()*TAU,Math.ceil(20+5*Math.cos(a)));
+      lock(strand,{w:width,far,fine,round:.19,tone:far?.71:span(.64,1.15),root:.162,
+        min:.19,sway:.196,twist:span(-.19,.23),taper:.57,sheen:.87,
+        dark:.63,endDark:.41,tile:(far?0:fine?12:4)+j%4,flip:j%2,forehead:true});
+    }
+    // Вдоль гребня идут тонкие прядки с разными точками начала.
+    // Ширина меньше миллиметра, поэтому силуэт сохраняет мягкую кромку.
+    for(let j=0;j<156;j++){
+      const a=rows.length-16+(j+.18+.64*rand())*32/156;
+      const i=Math.floor(a),left=rows[i%rows.length],right=rows[(i+1)%rows.length];
+      const shift=span(.00297,.00555),phase=rand()*TAU;
+      const path=left.map((v,k)=>{
+        const t=k/(left.length-1),h=Math.sin(t*pi);
+        const p=v.clone().lerp(right[k],a-i+.06*h*Math.sin(phase+7*t));
+        return p.addScaledVector(scalp(p),h*(shift+.00072*Math.cos(phase+11*t)));
+      });
+      lock(path,{w:span(.00039,.00102),tone:span(.58,1.28),root:.12,forehead:true,
+        dark:.68,endDark:.48,sway:.176,tile:4+j%8,flip:j%2,fine:true,sheen:.89,lightLayer:true});
     }
   }
 
@@ -528,21 +553,21 @@ export function combGeometry(g,kind,variant,surface){
     swept();
   }else crop();
   // Волоски по линии роста и на висках начинаются в коже.
-  for(let j=0;j<291;j++){
-    const a=j<146?span(-1.56,1.56):rand()*TAU;
+  for(let j=0;j<411;j++){
+    const a=j<146?span(-1.56,1.56):j<291?rand()*TAU:span(-1.15,1.15);
     const back=fade(.36,-.64,Math.cos(a));
-    const lean=span(-.035,.035)+Math.sin(a)*(tied?.141:.032);
+    const lean=span(-.061,.061)+Math.sin(a)*(tied?.141:.032);
     const strand=[];
-    const shift=span(.00032,.00185)*(1+.32*back)*(buzz?.34:1);
+    const shift=span(.00032,.00232)*(1+.32*back)*(buzz?.34:1);
     const trim=loose||tied?0:fade(.77,-.085,Math.cos(a));
     for(let k=0;k<=4;k++){
       const t=k/4;
       const p=point(a+lean*t,.008+.052*trim+(tied?.192:.122)*t);
-      p.addScaledVector(scalp(p),(buzz?.00052:.0022)*Math.sin(.26+t*pi));
+      p.addScaledVector(scalp(p),(buzz?.00052:.0022)*Math.sin(.39+t*pi));
       p.y-=shift*(1-t);
       strand.push(p);
     }
-    lock(strand,{w:span(.00034,.00092)*(1.-.55*trim),nape:.94*trim,fine:true,tone:span(.38,.897),root:.27,
+    lock(strand,{w:span(.00023,.00074)*(1.-.55*trim),nape:.94*trim,fine:true,tone:span(.38,1.12),root:.15,
       tile:9+j%6,flip:j%2,sway:.13});
   }
   if(!tied&&!loose){

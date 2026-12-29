@@ -39,6 +39,7 @@
 # V — номер варианта рукава (у лица подписаны зона и смыкание век). Экспортёр Blender выносит его в TEXCOORD_1, а GLTFLoader
 # кладёт в атрибут `uv1` — проверено в браузере на боевой сборке.
 import bpy
+import json
 import bmesh
 import sys
 import os
@@ -311,10 +312,10 @@ HEAD = [
     (1.675, .0760, .0915,  .0000),
     (1.687, .0760, .0930,  .0010),
     (1.701, .0755, .0945,  .0026),
-    (1.715, .0765, .0940,  .0035),
-    (1.728, .0770, .0930,  .0040),
-    (1.742, .0770, .0915,  .0030),
-    (1.755, .0745, .0880,  .0040),
+    (1.715, .0762, .0942,  .0030),
+    (1.728, .0768, .0940,  .0031),
+    (1.742, .0762, .0911,  .0034),
+    (1.755, .0740, .0873,  .0041),
     (1.768, .0705, .0825,  .0050),
     (1.780, .0650, .0755,  .0060),
     (1.790, .0580, .0670,  .0065),
@@ -322,8 +323,10 @@ HEAD = [
     (1.806, .0405, .0450,  .0075),
     (1.811, .0320, .0350,  .0080),
     (1.815, .0215, .0230,  .0080),
+    (1.817, .0120, .0130,  .0080),
 ]
 HEAD_CROWN = 1.818
+HEAD_UV_HEIGHT = .241
 HEAD_CHEEK_POWER = .36
 HEAD_CHEEK_TOP = 1.716
 HEAD_CHEEK_FADE = .044
@@ -337,8 +340,6 @@ BROW = [(1.676,0.), (1.688,-.0025), (1.698,.0025), (1.705,.0044),
         (1.714,.0014), (1.729,0.)]
 CHIN = [(1.574,.0),(1.579,.0030),(1.593,.0065),(1.603,.0055),
         (1.612,.0045),(1.626,.0075),(1.636,.0065),(1.649,.0025),(1.658,0.)]
-EAR = dict(zc=1.6778, yc=.006, rz=.0303, ry=.0163, tilt=12.,
-           out=.0146, sink=.006, n=44)
 
 # Шорты образуют одно полотно. Последнее кольцо пояса делится пополам,
 # каждую половину замыкает общий шаговый шов вдоль середины таза.
@@ -1113,8 +1114,16 @@ def build_neck(b, turns, rim, border):
     n=len(rim)
     # Разворачиваем меридианы к углам челюсти. Так расстояние до
     # уха распределяется по поверхности без диагональной складки.
-    angles=[TAU*u-.236*math.sin(2*TAU*u)-.091*math.sin(TAU*u) for u in turns[:-1]]
-    rings=[b.ring([throat(a,*row) for a in angles]) for row in NECK]
+    angles=[TAU*u-.152*math.sin(2*TAU*u)-.075*math.sin(TAU*u) for u in turns[:-1]]
+    slices=[NECK[0]]
+    for i in range(1,len(NECK)):
+        # Косая мышца шеи пересекала два редких кольца зигзагом.
+        start,end=NECK[i-1][0],NECK[i][0]
+        steps=math.ceil((end-start)/.0045)
+        for k in range(1,steps+1):
+            z=start+(end-start)*k/steps
+            slices.append((z,*(_sample(NECK,i,z,j) for j in range(1,4))))
+    rings=[b.ring([throat(a,*row) for a in angles]) for row in slices]
     curves=[]
     for k,u in enumerate(turns[:-1]):
         a=TAU*u
@@ -1132,12 +1141,18 @@ def build_neck(b, turns, rim, border):
         tangent.x*=.58
         tangent.y*=.70
         handle=start+tangent*length*(.34+.10*side)
-        handle.y+=.0033*_bell(t/.81)
+        # Под подбородком передний пучок двубрюшной мышцы уходит
+        # к подъязычной кости. В профиль здесь нужен переход к горлу.
+        under=_bell(t/.89)
+        handle.y+=.0098*under
+        handle.z+=.0035*under
         handle.x+=.0014*math.sin(a)*side
         finish=end-(above-end).normalized()*length*(.34-.05*rear)
+        finish.y+=.0041*under
+        finish.z+=.0011*under
         curves.append((start,handle,finish,end))
     blend=[0.]*len(rings)
-    for t in (.14,.29,.45,.60,.74,.85,.93):
+    for t in (.075,.15,.23,.31,.39,.47,.55,.63,.71,.79,.86,.92,.96):
         q=1.-t
         points=[]
         for a,b0,c,d in curves:
@@ -1152,8 +1167,8 @@ def build_neck(b, turns, rim, border):
             a=math.atan2(p.x,.010-p.y)
             angle=abs(a)
             line=.28+1.44*_ease(1.478,1.619,p.z)+.022*math.sin(a)
-            bulge=.0044*_bell((angle-line)/.25) - .0023*_bell((angle-line-.29)/.24)
-            bulge+=.0038*_bell(angle/.26)*_bell((p.z-1.548)/.010)
+            bulge=.0044*_bell((angle-line)/.29) - .00184*_bell((angle-line-.35)/.27)
+            bulge+=.0036*_bell(angle/.247)*_bell((p.z-1.548)/.0125)
             bulge-=.0019*_bell((angle-.37)/.19)*_bell((p.z-1.545)/.029)
             bulge*=_ease(1.49,1.526,p.z)*(1.-_ease(.45,.99,t))
             p.x+=math.sin(a)*bulge
@@ -1164,7 +1179,7 @@ def build_neck(b, turns, rim, border):
         # Непрерывный шаг вдоль шеи. Горизонтальный шов один с лицом.
         j=k%n
         distance=(b.verts[rings[i][j]]-b.verts[rim[j]]).length
-        return (.5+turns[k],border[k][1]-distance/(HEAD[-1][0]-HEAD[0][0]))
+        return (.5+turns[k],border[k][1]-distance/HEAD_UV_HEIGHT)
     def code(i,k):
         t=blend[i]
         return (10.,0.) if t==1. else (-1.-_ease(.0,1.,t),1.-_ease(.16,.97,t))
@@ -1172,6 +1187,9 @@ def build_neck(b, turns, rim, border):
         b.bridge(rings[i],rings[i+1],'head',lambda r,k:uv(i+r,k),lambda r,k:code(i+r,k))
     # Крышка скрыта внутри футболки, вторая крышка в челюсти не нужна.
     b.cap(rings[0],'head',(.5,-.31),(-1.,1.))
+    # До челюсти от горла 25 мм, от основания затылка — больше 80.
+    # Храним долю пути вдоль каждого меридиана кожи.
+    return {i:t for ring,t in zip(rings,blend) if 0.<t<1. for i in ring}
 
 
 def _sample(rows,i,z,j):
@@ -1286,13 +1304,18 @@ def head_point(z, a):
     # У челюсти оставляем плавный изгиб, перед мочкой — углубление.
     up += .0038*_ease(1.594,1.574,z)*_ease(.55,2.15,angle)
     up += .0022*_ease(1.590,1.574,z)*_window(a,88.)
-    x *= 1.-.021*_bell((z-1.635)/.021)*_bell((angle-1.24)/.64)
+    # Чуть более длинная дуга у угла челюсти, на скуле нет прямого уступа.
+    x *= 1.-.021*_bell((z-1.601)/.013)*_bell((angle-1.55)/.72)
+    x *= 1.+.009*_bell((z-1.618)/.014)*_bell((angle-1.37)/.76)
+    x *= 1.+.024*_bell((z-1.635)/.023)*_bell((angle-1.24)/.64)
     y += .0020*_bell((z-1.618)/.022)*_bell((angle-1.42)/.54)
     y += .0015*_bell((z-1.601)/.012)*_window(a,63.)
     # Ветвь челюсти поворачивает к уху. Смягчаем излом на подбородке,
     # височную впадину и соединение большой скуловой мышцы с широкой фасцией.
-    x *= 1.+.031*_bell((z-1.609)/.019)*_bell((angle-1.17)/.52)
-    up -= .0043*_bell((z-1.604)/.022)*_bell((angle-1.95)/.60)
+    x *= 1.+.019*_bell((z-1.609)/.019)*_bell((angle-1.17)/.52)
+    up -= .0031*_bell((z-1.604)/.024)*_bell((angle-1.95)/.60)
+    # Полнота угла челюсти переходит в округлую нижнюю кромку.
+    x *= 1.+.012*_bell((z-1.604)/.016)*_bell((angle-1.46)/.41)
     y += .0019*_bell((z-1.611)/.026)*_bell((angle-1.77)/.51)
     x *= 1.-.014*_bell((z-1.672)/.018)*_bell((angle-1.28)/.42)
     if c <= 0. or z >= 1.778:
@@ -1302,29 +1325,35 @@ def head_point(z, a):
         return _bell((ax-cx)/wx)*_bell((z-cz)/wz)
     # Глабелла, угол переносицы, спинка, округлый кончик, боковые
     # плоскости носа и слегка приподнятая ноздря под каждым крылом.
-    nose = _prof_at(NOSE,z)*.74
+    nose = _prof_at(NOSE,z)*.839
     nasal = .0103 + .0027*_bell((z-1.661)/.010) + .0034*_ease(1.676,1.695,z)
     bridge = math.exp(-(ax/nasal)**2.30)
     depth = nose*bridge + .0023*spot(0,1.683,.018,.022)
-    depth += .0042*spot(.0008,1.658,.0080,.0086)
+    depth += .0036*spot(.0008,1.658,.0091,.0089)
     depth -= .0014*spot(.0,1.671,.012,.008)
     depth += .0025*spot(.005,1.656,.0067,.0062)
-    depth += .0097*spot(.0153,1.654,.0078,.0061)
-    depth += .0018*spot(.0180,1.656,.0046,.0049)
-    depth -= .0066*spot(.0122,1.6506,.0046,.00280)
-    depth -= .0018*spot(.0220,1.655,.0027,.0067)
+    depth += .0085*spot(.0153,1.654,.0068,.0061)
+    depth += .0016*spot(.0180,1.656,.0046,.0049)
+    # Крыло нависает над входом в ноздрю, колумелла ниже среза.
+    opening=spot(.0119,1.6508+.18*(ax-.012),.0047,.00263)
+    depth -= .0075*opening
+    up += .00148*opening-.00076*spot(.0064,1.6516,.007,.0037)
+    depth -= .0022*spot(.0220,1.655,.0031,.0067)
     depth += .0013*spot(.0181,1.651,.0046,.0041)
     depth -= .0012*spot(.0136,1.649,.008,.002)
-    depth += .0059*spot(0.,1.647,.0054,.0051)
+    depth += .0051*spot(0.,1.647,.0061,.0051)
+    depth += .0015*spot(.0127,1.649,.0070,.0048)
     depth += .0034*spot(.020,1.646,.012,.010)
     depth += .40*_prof_at(BROW,z)*_window(a,56.)
     depth += _prof_at(CHIN,z)*_window(a,53.)
-    depth += .0031*spot(.002,1.610,.023,.011)
+    depth += .0027*spot(.002,1.610,.023,.011)
+    depth -= .00165*spot(.002,1.612,.017,.005)
+    depth += .0014*spot(.011,1.599,.015,.009)
     depth -= .0015*spot(.000,1.628,.019,.009)
     depth += .0018*spot(.016,1.596,.018,.012)
     depth -= .0011*spot(0.,1.611,.023,.0066)
     # Скуловая дуга, переход к виску, жевательная мышца.
-    depth += .0041*spot(.047,1.661,.022,.024)
+    depth += .0035*spot(.047,1.661,.023,.026)
     depth += .0029*spot(.026,1.661,.014,.013)
     depth -= .0012*spot(.047,1.634,.017,.017)
     depth += .0016*spot(.052,1.668,.019,.013)
@@ -1334,12 +1363,38 @@ def head_point(z, a):
     # Лёгкая асимметрия надбровий и смещение кончика носа.
     up += .0012*math.copysign(1.,s)*spot(.042,1.706,.018,.013)
     x += .0006*spot(.0,1.658,.022,.017)
-    depth += .0023*spot(.051,1.613,.017,.019)
-    depth -= .0027*spot(.062,1.692,.013,.017)
+    depth += .0027*spot(.051,1.613,.020,.021)
+    depth += .0020*spot(.058,1.697,.014,.016)
     depth += .0007*spot(.013,1.701,.013,.009)
-    depth += .0018*spot(.037,1.704,.023,.011)
+    depth += .00235*spot(.037,1.704,.023,.011)
     depth -= .0034*spot(.033,1.689,.022,.012)
     depth -= .00083*spot(.030,1.673,.017,.0064)
+    # Профиль от виска к носу. Полка над глазницей выступает дальше
+    # скулы. Под глазом поверхность уходит к спинке носа плавной дугой.
+    depth += .0049*spot(.039,1.705,.028,.012)
+    depth += .0027*spot(.047,1.716,.021,.015)
+    depth -= .0023*spot(.008,1.699,.018,.0125)
+    depth += .0021*spot(.015,1.723,.032,.012)
+    depth -= .0037*spot(.031,1.671,.024,.016)
+    depth -= .0031*spot(.019,1.662,.009,.007)
+    depth -= .0015*spot(.028,1.652,.017,.013)
+    depth += .0034*spot(.051,1.628,.019,.019)
+    depth += .0029*spot(.005,1.612,.023,.0057)
+    depth -= .0021*spot(.034,1.595,.017,.0095)
+    depth -= .0044*spot(.033,1.582,.016,.011)
+    depth += .0018*spot(.010,1.603,.017,.014)
+    # Переход от орбиты к скуле. Боковая плоскость носа уходит
+    # в глубину, под внутренним уголком остаётся слёзная борозда.
+    depth -= .0033*spot(.020,1.671,.016,.019)
+    depth -= .0010*spot(.033,1.674,.025,.013)
+    depth -= .0016*spot(.009,1.689,.016,.010)
+    depth -= .00065*spot(.021+.64*(1.682-z),1.676,.0045,.008)
+    depth += .0012*spot(.039,1.705,.026,.013)
+    depth += .0006*spot(.035,1.720,.037,.018)
+    depth += .0018*spot(.056,1.643,.023,.020)
+    depth -= .0019*spot(.027,1.598,.013,.012)
+    depth += .0017*spot(.018,1.612,.014,.010)
+    depth += .0013*spot(.020,1.622,.019,.009)
     # Носогубная складка имеет плавный внутренний и более резкий внешний склон.
     fold = .0214 + .43*(1.650-z) - 2.5*(1.640-z)**2
     depth -= .00116*spot(fold,1.639,.0033,.013)
@@ -1355,24 +1410,25 @@ def head_point(z, a):
         w = _ease(1.44,.91,abs(t))
         # Самая высокая точка свода ближе к носу, нижнего века — к виску.
         shape = max(0.,1.-t*t)**.83
-        arc = .00082*t + .00016*math.sin(3*t+s*.61)
+        arc = .00091*t + .00032*math.sin(3*t+s*.61)
         lean = .00105*t
-        span = .081+.94*shape
+        span = .065+1.04*shape
         opened = min(.00485,max(-.00345,ey))
         up += w*_ease(.017,.005,abs(ey))*(arc+opened*(span-1.)-lean*shape)
         # Сферическая середина и утопленные уголки. Ободки век
         # выступают на 1.1–1.6 мм и дают собственную тень в профиль.
-        z_eye = .0852 - .0063*t*t - .0052*t
-        z_eye -= 21.*(ey*span)**2
+        z_eye = .0849 - .0078*t*t - .0045*t
+        z_eye -= 24.*(ey*span)**2
         sphere = z_eye - (-y+depth)
         wrap = _ease(-.014,-.0049,ey)*_ease(.0125,.006,ey)
         depth += w*wrap*sphere
         depth += w*(.32+.68*shape)*(
             .0020*_bell((ey-.0059)/.00162) - .00111*_bell((ey-.0086)/.0018)
-            +.00138*_bell((ey+.00445)/.00134) +.00125*_bell((ey+.0083)/.00295)
+            +.00117*_bell((ey+.00445)/.00134) +.00092*_bell((ey+.0083)/.00325)
             -.0004*_bell((ey+.0115)/.0019))
-        depth += .00086*shape*_bell((ey-.011)/.0030)
-        depth += .00107*shape*_bell((ey+.0063)/.0022)
+        depth += .00057*shape*_bell((ey-.011)/.0030)
+        depth += .00038*shape*_bell((ey+.0063)/.0022)
+        depth -= .00041*shape*_bell((ey+.0074+.00068*t)/.00115)
         depth -= .0017*spot(.0165,1.685,.0045,.004)
         part = _ease(1.0,.88,abs(t))*_ease(-.0041,-.0033,ey)*_ease(.00535,.0046,ey)
         close = (-.00159*shape-opened*(span-.020))
@@ -1383,26 +1439,30 @@ def head_point(z, a):
     t = angle/MOUTH_A
     if t<1.55 and abs(lip)<.020:
         roundness = max(0.,1.-t*t)**.73
-        seam = -.00044 + .00042*_bell((t-.28)/.21) - .00159*t*t + s*.00155
+        seam = -.00049 + .00081*_bell((t-.28)/.21) - .00133*t*t + s*.00155
         up += seam*_ease(.018,.003,abs(lip))*_ease(1.38,.76,t)
         up -= min(.005,max(-.005,lip))*.58*(1.-roundness)*_ease(1.32,.8,t)*_ease(.016,.006,abs(lip))
         upper = .0036 + .0012*_bell((t-.26)/.20)
-        depth += roundness*(.0052*_bell((lip-upper)/.0063)
-                             +.0076*_bell((lip+.0051)/.0076)
+        depth += roundness*(.0047*_bell((lip-upper)/.0059)
+                             +.0066*_bell((lip+.0051)/.0076)
                              +.0030*_bell(lip/.018)
                              -.00215*_bell(lip/.00170))
         depth += .00084*_bell((t-.64)/.4)*_bell(lip/.009)
-        depth += .0008*spot(.009,1.630,.005,.0037)
+        depth += .00115*spot(.009,1.630,.005,.0037)
+        depth += .0011*spot(.003,1.634,.014,.004)
         depth -= .0021*spot(.027,1.625,.0054,.0041)
-        part = -_ease(1.02,.79,t)*_ease(.00144,.00066,abs(lip))
+        # Кожа переходит во влажную кайму. Между кромками остаётся
+        # лишь узкая теневая щель. Дальше идёт настоящая полость рта.
+        up -= .00066*math.tanh(lip/.00038)*_bell(lip/.0018)*roundness
+        part = -.34*_ease(1.02,.79,t)*_ease(.00168,.00066,abs(lip))
     # Немного поднимаем линию глаз и уводим уголки рта вниз.
     # Развёртка не меняется. Выше бровей эта поправка равна нулю.
     up += .0031*_bell((z-1.6885)/.029)*_ease(1.25,.7,angle)*_ease(1.732,1.708,z)
     up -= .00092*_bell((z-1.627)/.020)*_ease(.17,.39,angle)*_ease(.96,.53,angle)
-    # Плавно сводим рельеф на нет перед границей волос.
-    y -= depth*_ease(1.395,1.003,angle)*_ease(1.734,1.718,z)
-    # Мягкая дуга лба над надбровьем.
-    y -= .0012*_window(a,66.)*_bell((z-1.723)/.019)
+    # На переходе к лобным буграм кривизна меняется постепенно. Сведение
+    # по широкой дуге не даёт прямой тёмной полосы от виска до виска.
+    y -= depth*_ease(1.395,1.003,angle)*_ease(1.738,1.719,z)
+    y -= (.0011*_window(a,66.)+.00125*_bell((angle-.51)/.34))*_bell((z-1.725)/.020)
     return (x,y,up), (10.+part,lid)
 
 
@@ -1412,10 +1472,10 @@ def build_head(b):
     # межгубную щель и поворот крыла носа. Сетка общая для всех участников.
     half = [j*.020 for j in range(34)]
     half += [.66+.045*j for j in range(1,14)]
-    half += [1.245+(math.pi-1.245)*j/22 for j in range(1,23)]
+    half += [1.245+(math.pi-1.245)*j/25 for j in range(1,26)]
     turns = [a/TAU for a in half] + [1.-a/TAU for a in reversed(half[1:-1])] + [1.]
     n = len(turns)-1
-    z0,z1 = HEAD[0][0], HEAD[-1][0]
+    z0 = HEAD[0][0]
     # Если рядом поставить 1.6745 века и 1.675 профиля головы, ширина
     # поясов за один шаг упадёт с 5.5 до 0.5 мм. На плавной щеке это
     # даёт прямую полосу от носа до уха. Вблизи рта и глаз профиль
@@ -1424,7 +1484,7 @@ def build_head(b):
     zs = sorted(set(round(z,6) for z in [*outline,
         1.575,1.576,1.581,1.589,1.599,1.608,1.614,1.641,1.6435,1.646,1.648,1.649,
         1.650,1.651,1.6522,1.6536,1.655,1.657,1.659,1.661,1.6635,1.666,1.6685,1.6705,1.6725,
-        1.7035,1.7065,1.710,1.720,1.735,1.749,1.762,1.774,1.785,1.794,1.803,1.809,1.813,
+        1.7035,1.7065,1.710,1.720,1.724,1.731,1.735,1.739,1.749,1.762,1.774,1.785,1.794,1.803,1.809,1.813,
         *(EYE_Y+i*.001 for i in (-14,-12,-10,-8,-6.5,-5.2,-4.45,-4.1,-3.3,-2.,-.9,0.,1.,2.5,3.8,4.6,5.35,6.2,7.3,8.4,9.6,11.,13.)),
         *(MOUTH_Y+i*.001 for i in (-10,-8.5,-7,-5,-3.5,-2.25,-1.44,-.66,0,.66,1.44,2.6,3.7,5.2,6.6,8.3,10.4))
     ]))
@@ -1436,24 +1496,163 @@ def build_head(b):
     for z in zs:
         # Лоб, веки и рот сохраняют исходные координаты развёртки.
         # К уху и затылку край кожи поднимается вместе с челюстью.
-        row=[z+max(0.,(1.648-z)/(1.648-z0))*(jaw_edge(TAU*a)-z0) for a in turns]
-        mapping.append([(.5+a,(h-z0)/(z1-z0)) for a,h in zip(turns,row)])
+        row=[z+max(0.,(1.648-z)/(1.648-z0))*(jaw_edge(TAU*a)-z0)*
+             (1.-_ease(1.579,1.614,z)*_ease(.89,.42,min(a,1-a)*TAU)) for a in turns]
+        # Последние восемь миллиметров плавно занимают верхние пять
+        # на карте. Совпадений UV и сдвига линий глаз или губ нет.
+        mapping.append([(.5+a,(h-z0-.375*max(0.,h-1.810))/HEAD_UV_HEIGHT)
+                        for a,h in zip(turns,row)])
         coords, mask = zip(*(head_point(h, TAU*a) for a,h in zip(turns[:-1],row)))
         rings.append(b.ring(coords))
         masks.append(mask)
+    centre=zs.index(MOUTH_Y)
+    width=19
     for i,(r0,r1) in enumerate(zip(rings,rings[1:])):
         for j in range(n):
+            if i in (centre-1,centre) and min(j,n-j-1)<width:
+                continue
             j1 = (j+1)%n
             quad = ((i,j),(i,j+1),(i+1,j+1),(i+1,j))
             b.face([r0[j],r0[j1],r1[j1],r1[j]], 'head',
                    [mapping[r][k] for r,k in quad],
                    [masks[r][k%n] for r,k in quad])
+    build_cavity(b,rings,mapping,masks,centre,width)
     crown = b.ring([(0.,HEAD[-1][3],HEAD_CROWN)])[0]
     for k in range(n):
         u0,u1=.5+turns[k],.5+turns[k+1]
         b.face([rings[-1][k],rings[-1][(k+1)%n],crown], 'head',
                [(u0,1.),(u1,1.),((u0+u1)*.5,1.)], [(0.,0.)]*3)
     return turns,rings[0],mapping[0]
+
+
+def build_cavity(b,rings,mapping,masks,centre,width):
+    """Заворот губ, щёки изнутри и зев. Верх и низ сходятся в уголках.
+    Все ряды сшиты с лицом. UV1.x от 12 до 13 задаёт глубину слизистой.
+    """
+    paths=[]
+    lining=((.0012,.00013,.04),(.0031,.00062,.13),(.0054,.0023,.34),
+            (.0084,.0061,.58),(.017,.010,.76),(.034,.008,.93))
+    for j in range(-width,width+1):
+        t=j/width
+        k=(1.-t*t)**.45
+        mid=rings[centre][j]
+        if k:
+            b.verts[mid].y+=.046*k
+        def half(side):
+            r=centre+side
+            i=rings[r][j]
+            uv=mapping[r][j]
+            path=[(i,uv,masks[r][j])]
+            if k:
+                p=b.verts[i]
+                for d,h,shade in lining:
+                    q=p+Vector((t*d*.27,d,side*h))*k
+                    path.append((b.ring([q])[0],uv,(12.+shade,0.)))
+            return path
+        path=half(1)+[(mid,mapping[centre][j],(13.,0.) if k else masks[centre][j])]+half(-1)[::-1]
+        if not k:
+            path=[path[0]]+[path[1]]*(2*len(lining)+1)+[path[2]]
+        paths.append(path)
+    for left,right in zip(paths,paths[1:]):
+        for i in range(len(left)-1):
+            quad=[left[i],right[i],right[i+1],left[i+1]]
+            # Крайние треугольники используют одну точку в уголке рта.
+            unique={p[0]:p for p in quad}
+            ids,uv,code=zip(*unique.values())
+            b.face(ids,'head',uv,code)
+
+
+def build_dentition(b):
+    """Отдельные резцы, клыки и первые премоляры, затем дёсны и язык.
+    Геометрия остаётся в одном материале с лицом. В UV1 записаны
+    номер дуги и расстояние от режущего края до десны.
+    """
+    def shell(rows,tag):
+        for i,row in enumerate(rows):
+            n=len(row)
+            ring=b.ring(row)
+            h=i/(len(rows)-1)
+            uv=[(.5+p[0]*2.36,(p[2]-HEAD[0][0])/HEAD_UV_HEIGHT) for p in row]
+            if i:
+                b.bridge(prev,ring,'head',lambda r,j:(last if r==0 else uv)[j%n],
+                         lambda r,j:(tag,(i-1+r)/(len(rows)-1)))
+            if i==0 or i==len(rows)-1:
+                # У крышки те же координаты и нормали, что у гребня.
+                b.face(ring,'head',uv,[(tag,h)]*n)
+            prev,last=ring,uv
+
+    def curved(v,p=.56):
+        return math.copysign(abs(v)**p,v)
+    for upper in (True,False):
+        arc=(.0085,.0068,.0073,.0069) if upper else (.0057,.0061,.0069,.0071)
+        for side in (-1,1):
+            offset=0.
+            for tooth,width in enumerate(arc):
+                angle=(offset+width*.5)/.027
+                offset+=width
+                sn,cs=math.sin(angle),math.cos(angle)
+                tip=(.0037,.00235,.00338,.00265)[tooth] if upper else .00440
+                tip+=.00024*math.sin(3.82*tooth+side*1.34)
+                height=(.011,.0098,.0114,.0099)[tooth] if upper else .0079
+                rows=[]
+                for level,radius,thick in [(0,.62,.25),(.04,.885,.56),(.13,.986,.78),
+                                           (.38,1.,.96),(.72,.94,1.),(1.,.71,.75)]:
+                    row=[]
+                    for j in range(16):
+                        a=j*TAU/16
+                        across=curved(math.sin(a))
+                        along=curved(math.cos(a),.71)
+                        dx=width*.508*radius*across
+                        dz=(along*thick-1)*(.0023+.00058*tooth)+.00032*(.5-level)
+                        x=side*((.027+dz)*sn+dx*cs)
+                        front=(.0906 if upper else .0862)-.027*(1-cs)+dz*cs-dx*sn
+                        front-=(.0013 if upper else .009)*level**1.5
+                        # Поворот у бокового резца и небольшая выпуклость
+                        # передней поверхности. Плоский фасад не ловит свет.
+                        front+=.00037*math.sin(tooth*4.8+side*1.25)
+                        front+=dx*(.046+.073*math.sin(5.11*tooth-1.53*side))
+                        front+=.00056*(1.-across**2)*_ease(.25,.9,along)
+                        bevel=(.00072+(.00126 if tooth==2 else 0.))*across**2
+                        bevel+=.00020*across+.00008*math.cos(9.2*across+tooth)
+                        bevel*=(1.-level)**4
+                        y=MOUTH_Y-tip+(height*level+bevel)*(1 if upper else -1)
+                        row.append((x,-front,y))
+                    rows.append(row)
+                shell(rows,20 if upper else 21)
+        # Коронки входят в общую дугу. При поднятой верхней губе
+        # между дальними резцами не должен просвечивать чёрный зев.
+        rows=[]
+        for j in range(39):
+            a=(j-19)*.062
+            sn,cs=math.sin(a),math.cos(a)
+            row=[]
+            for k in range(12):
+                alpha=TAU*k/12.
+                r=.024+.0025*math.cos(alpha)
+                height=.0036*math.sin(alpha)+.00038*math.cos(22.*a)
+                if upper:
+                    y=MOUTH_Y+.0066+height
+                    front=.0899-.027+r*cs
+                else:
+                    y=MOUTH_Y-.0126+height
+                    front=.0752-.027+r*cs
+                row.append((r*sn,-front,y))
+            rows.append(row)
+        shell(rows,23 if upper else 24)
+    rows=[]
+    for i in range(17):
+        a=math.pi*(.03+.94*i/16)
+        width=math.sin(a)**.46
+        front=.060-.021*math.cos(a)
+        row=[]
+        for j in range(28):
+            t=TAU*j/28
+            x=.020*width*math.sin(t)
+            ridge=.0011*(_bell((abs(x)-.006)/.004)-.48*_bell(x/.0025))
+            y=1.6145-.0016*math.cos(a)+width*(.0052*math.cos(t)+ridge)
+            row.append((x,-front,y))
+        rows.append(row)
+    shell(rows,22)
 
 
 def build_lashes(b):
@@ -1481,94 +1680,99 @@ def build_lashes(b):
                           for phi in (0.,TAU/3.,2.*TAU/3.)]
                 points.append((x+length*spread,y-length,up+slope*length))
                 ring = b.ring(points)
-                uv = (.5+a/TAU,(z-HEAD[0][0])/(HEAD[-1][0]-HEAD[0][0]))
+                uv = (.5+a/TAU,(z-HEAD[0][0])/HEAD_UV_HEIGHT)
                 tag = 4. if upper else 6.
                 for face in ((0,1,2),(0,1,3),(1,2,3),(2,0,3)):
                     b.face([ring[k] for k in face],'head',[uv]*3,
                            [(tag+(length*160 if k==3 else 0.),travel) for k in face])
 
 
-def build_ears(b):
-    """Ушная раковина: обод, утопленное внутреннее кольцо и ложбина.
-
-    ВНУТРЕННЕЕ КОЛЬЦО ОБЯЗАНО БЫТЬ УТОПЛЕНО ПО НОРМАЛИ, а не стоять на
-    постоянном x. Постоянный x даёт КАСАТЕЛЬНЫЙ стык с черепом — ровно та
-    грабля с чёрным пунктиром по совпавшим поверхностям, из-за которой в
-    проекте разводили пояс шорт и подол футболки.
+def ear_surface(cart):
+    """Один шаг Catmull–Clark по хрящу, вместе с глубиной впадин.
+    Граница заправлена внутрь черепа. Её оставляем на том же месте.
     """
-    e = EAR
-    n = e['n']
-    tilt = math.radians(e['tilt'])
-    # Развёртка та же цилиндрическая, что у черепа: правое ухо садится на
-    # u ≈ 0.25, левое на 0.75 — там чистая кожа с боковым градиентом.
-    z0, z1 = HEAD[0][0], HEAD[-1][0]
+    points=list(map(Vector,cart['points']))
+    faces=cart['faces']
+    centres=[sum((points[i] for i in face),Vector((0.,)*4))*.25 for face in faces]
+    neighbours=[[] for p in points]
+    adjacent=[[] for p in points]
+    edges={}
+    for k,face in enumerate(faces):
+        for a,b in zip(face,face[1:]+face[:1]):
+            key=tuple(sorted((a,b)))
+            edges.setdefault(key,[]).append(k)
+            adjacent[a].append(k)
+    verts=points+centres
+    lookup={}
+    for (a,b),pair in edges.items():
+        neighbours[a].append(b)
+        neighbours[b].append(a)
+        mid=(points[a]+points[b])*.5
+        if len(pair)==2:
+            mid=mid*.5+(centres[pair[0]]+centres[pair[1]])*.25
+        lookup[a,b]=lookup[b,a]=len(verts)
+        verts.append(mid)
+    for i,ring in enumerate(neighbours):
+        n=len(ring)
+        if n==len(adjacent[i]) and n>=3:
+            total=sum((points[j]+centres[k] for j,k in zip(ring,adjacent[i])),Vector((0.,)*4))
+            verts[i]=points[i]*(1.-2./n)+total/(n*n)
+    quads=[(a,lookup[a,f[(i+1)%4]],len(points)+k,lookup[a,f[i-1]])
+           for k,f in enumerate(faces) for i,a in enumerate(f)]
+    return verts,quads
 
-    def ear_uv(x, y, z):
-        """ТА ЖЕ цилиндрическая развёртка, что у черепа: u от угла вокруг
-        головы, v от высоты. Прежнее ухо брало ОДИН тексель затылка на всю
-        поверхность, и в градиенте лица это самое тёмное место — раковина
-        выходила чёрной пластиной. Теперь на неё можно нарисовать ободок и
-        ложбину (см. src/face.js, шаг 9)."""
-        _rx, _ry, y0 = head_profile_at(z)
-        a = math.atan2(x, y0 - y)
-        return (0.5 + a / TAU, (z - z0) / (z1 - z0))
 
-    # Завиток — узкая складка, под ней собственная борозда, далее
-    # противозавиток с развилкой и глубокая чаша за козелком.
-    # Первый параметр второго UV от 1 до 2 кодирует местный полутон уха.
-    layers = [(.53,.65,-e['sink'],0.),(.71,.83,.002,.28),(.91,.967,.008,.23),
-              (1.,1.,.0124,0.),(.977,.979,e['out'],0.),(.866,.905,.0137,.08),
-              (.809,.853,.0095,.63),(.721,.782,.0097,.48),(.64,.673,.012,.08),
-              (.55,.596,.0111,.12),(.46,.474,.0071,.33),(.37,.40,.0055,.49),
-              (.26,.31,.004,.58),(.137,.204,.0028,.68)]
-    for sign in (1, -1):
-        prev = None
-        for j, (width, height, depth, shade) in enumerate(layers):
-            pts, data = [], []
-            for k in range(n):
-                t = TAU*k/n
-                c, s = math.cos(t), math.sin(t)
-                inner = (j/(len(layers)-1))**1.58
-                # Рельеф развёрнут вперёд. Мочка закруглена и обращена к шее.
-                lobe = _bell((c+.995)/.315)
-                rear = _bell((c-.50)/.58)*max(0.,s)
-                tragus = _bell((c+.13)/.25)*max(0.,-s)**6
-                dy = e['ry']*s*width*(.88+.125*c+.085*rear)-.0041*inner
-                dy += .0027*lobe*(1.-inner)+.0019*tragus*(1.-inner)
-                dz = e['rz']*c*height-.0057*inner+.0018*rear
-                y = e['yc'] + dy*math.cos(tilt) + dz*math.sin(tilt)
-                z = e['zc'] - dy*math.sin(tilt) + dz*math.cos(tilt)
-                out = depth
-                occlusion = shade
-                if j:
-                    out *= .74+.49*s+.098*c
-                    out += .0048*tragus*_bell((j-9)/2.0)
-                    out += .0022*s*_bell((j-8)/1.4)
-                    out += .0035*lobe*_bell((j-6)/2.9)
-                    fork = _bell((j-9)/1.63)*_bell((s-.19)/.34)*_ease(.55,.95,c)
-                    out -= .0038*fork
-                    out *= 1.-.13*lobe-.07*max(0.,c)**5
-                    occlusion = min(.89,shade*(1.-.86*lobe)+.41*fork)
-                    occlusion += .18*tragus*_bell((j-12)/1.35)
-                pts.append((sign*(head_x_at(z,y)+out),y,z))
-                # Номер кольца и азимут. Из них строится редкая сетка для эфира.
-                data.append((1.+occlusion,j+k/n))
-            ring = b.ring(pts)
-            uv = [ear_uv(*p) for p in pts]
-            if prev is not None:
-                for k in range(n):
-                    q = (k+1)%n
-                    b.face([prev[k],prev[q],ring[q],ring[k]],'head',
-                           [last_uv[k],last_uv[q],uv[q],uv[k]],
-                           [last_data[k],last_data[q],data[q],data[k]])
-            prev, last_uv, last_data = ring, uv, data
-        y, z = e['yc']-.0058, e['zc']-.0048
-        hc = (sign*(head_x_at(z,y)+.0019),y,z)
-        hollow = b.ring([hc])[0]
-        for k in range(n):
-            q = (k+1)%n
-            b.face([prev[k],prev[q],hollow],'head',
-                   [last_uv[k],last_uv[q],ear_uv(*hc)],[data[k],data[q],(1.88,14.)])
+def build_ears(b):
+    """Хрящ по GNM Head v4.0, адаптация в build-gnm-face.py.
+    Глубина отсчитана от поверхности игровой головы в каждой точке.
+    Кромка уходит под кожу, завиток остаётся свободным.
+    """
+    with open(os.path.join(ROOT,'tools','gnm-ear.json'),encoding='utf-8') as f:
+        outline,faces=ear_surface(json.load(f))
+    for side in (-1,1):
+        ids,uv,codes=[],[],[]
+
+        for reach,depth,h,shade in outline:
+            y=.006+depth*.00001
+            z=1.6778+h*.00001
+            offset=reach*.00001
+            lobe=_ease(1.668,1.650,z)
+            y+=.0028*lobe
+            # Свободный нижний край мочки закругляется перед челюстью.
+            z+=lobe*(.0072*_ease(.010,-.002,y)-.0017*_bell((offset-.008)/.0062))
+            offset-=.0023*lobe
+            # Выделяем ножку завитка и козелок перед слуховым проходом.
+            front=_ease(.000,.004,offset)
+            channel=_bell((y-.002)/.0051)*_bell((z-1.672)/.004)
+            offset+=front*(.0026*_bell((y+.0013)/.0056)*_bell((z-1.6804)/.0029)
+                          +.0023*_bell((y+.0028)/.0035)*_bell((z-1.6714)/.0044)
+                          +.0021*_bell((y-.009)/.0049)*_bell((z-1.687)/.0094)
+                          -.0013*channel)
+            shade=min(241,shade+86*channel)
+            x=side*(head_x_at(z,y)+offset)
+            ids.append(b.ring([(x,y,z)])[0])
+            _,_,y0=head_profile_at(z)
+            uv.append((.5+math.atan2(x,y0-y)/TAU,(z-HEAD[0][0])/HEAD_UV_HEIGHT))
+            # Номер ячейки редкой версии. Основание не склеиваем с ободком.
+            cell=round((z-1.640)*110)*18+round((y+.020)*120)*3
+            cell+=0 if reach<0 else 1 if reach<815 else 2
+            codes.append((1.+shade/255.,cell))
+
+        # Смягчаем переход мочки в щёку и сохраняем свободный завиток.
+        adjacent=[set() for _ in ids]
+        for face in faces:
+            for i,a in enumerate(face):
+                adjacent[a].update((face[i-1],face[(i+1)%4]))
+        for _ in range(3):
+            points=[b.verts[i].copy() for i in ids]
+            for i,neighbours in enumerate(adjacent):
+                weight=.52*_ease(1.670,1.654,points[i].z)
+                if weight and len(neighbours)>=4:
+                    mean=sum((points[k] for k in neighbours),Vector())/len(neighbours)
+                    b.verts[ids[i]].lerp(mean,weight)
+
+        for q in faces:
+            b.face([ids[i] for i in q],'head',[uv[i] for i in q],[codes[i] for i in q])
 
 
 def shorts_fy(z):
@@ -2018,7 +2222,7 @@ def main():
     start=len(b.faces)
     turns,rim,border=build_head(b)
     mark('head')
-    build_neck(b,turns,rim,border)
+    neck_blend=build_neck(b,turns,rim,border)
     mark('neck')
     edges=Counter()
     for ids,*_ in b.faces[start:]:
@@ -2030,6 +2234,7 @@ def main():
     print('ГОЛОВА И ШЕЯ: единая поверхность, границ 0, характеристика Эйлера',chi)
     build_ears(b)
     build_lashes(b)
+    build_dentition(b)
     mark('head')
     _saddle, shorts_legs = build_shorts(b)
     mark('seat')
@@ -2171,7 +2376,7 @@ def main():
     for bone in arm_obj.data.bones:
         obj.vertex_groups.new(name=bone.name)
 
-    fit_skeleton(obj, sections)
+    fit_skeleton(obj, sections, neck_blend)
     assert verify_weights(obj, arm_obj) == 0, "Посторонняя кость влияет на сетку"
 
     mod = obj.modifiers.new('Armature', 'ARMATURE')
@@ -2231,7 +2436,7 @@ def bake_ambient(me, sections):
         ao.data[v.index].color = (amount, amount, amount, 1.)
 
 
-def fit_skeleton(obj, sections):
+def fit_skeleton(obj, sections, neck_blend):
     """Привязка частей к костям по их крою, в координатах T-позы.
     В зоне контакта двух ног ближайшая поверхность часто принадлежит другой
     ноге. Поэтому принадлежность присваивается при сборке, до наложения слоёв.
@@ -2274,10 +2479,14 @@ def fit_skeleton(obj, sections):
             else:
                 pair = (side+'ForeArm', side+'Hand', ramp(x,.735,.804))
         elif part == 'neck':
-            if z < 1.561:
-                pair = ('Spine2', 'Neck', ramp(z,1.525,1.561))
+            if vert.index in neck_blend:
+                # Последний ряд следует за головой со всех сторон.
+                # Привязка только по высоте оставляла под подбородком
+                # 22% веса головы рядом с полностью подвижной кромкой.
+                t=neck_blend[vert.index]
+                pair = ('Neck','Head',ramp(t,.062,.985))
             else:
-                pair = ('Neck','Head',ramp(z,1.561,1.610))
+                pair = ('Spine2','Neck',ramp(z,1.521,1.551))
         elif part == 'head':
             pair = ('Head','Head',0)
         elif part == 'seat':

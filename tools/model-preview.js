@@ -5,13 +5,15 @@ import * as T from 'three';
 import { PACK } from '../src/pack.js';
 import { Player } from '../src/player.js';
 import { kitTextureWithNumber } from '../src/kitnum.js';
-import { updateEyes } from '../src/gaze.js';
+import { updateEyes, faceControls } from '../src/gaze.js';
+import { chooseHead } from '../src/headshape.js';
 import { faceTexture } from '../src/face.js';
 import { dressPlayers } from '../src/sleeves.js';
 import { updateCloth } from '../src/cloth.js';
 import { BodyBlend } from '../src/frame-blend.js';
 import { initRim, updateRim, rimRig } from '../src/rimlight.js';
 import { lightRig } from '../src/stadium-light.js';
+import { makePanel } from './gnm-panel.js?v=face132';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -36,7 +38,7 @@ let renderer, player, team = qs.get('team')==='away' ? 1 : 0;
 let style = qs.get('kit') || 'winter';
 let strip = qs.get('strip')==='studio' ? 'studio' : 'team';
 let autoYaw=null;
-let shot = qs.get('view') || 'full';
+let shot = qs.get('view') || (qs.has('gnm')?'face':'full');
 let course=false,courseClock=0;
 let between=null, fromTurn=0, fromRate=0;
 const styles={tied:'Хвост',loose:'Распущенные',short:'Короткие',thin:'Короткие',afro:'Кудри',none:'Без волос'};
@@ -46,6 +48,23 @@ let mood=moods.includes(qs.get('expression')) ? qs.get('expression'):'match';
 let cycleTime=0;
 const faceCue={effort:0,focus:0,cheer:0,reaction:0};
 let attention=null;
+let rigPanel, useRig=false;
+function rigMode(id) {
+  useRig=id==='gnm';
+  select('rig-mode',id);
+  $('gnm-panel').hidden=!useRig;
+  for(const key of ['moods','expression-label','cycle-label'])$(key).hidden=useRig;
+  if(useRig) {
+    chooseHead(player.faceMesh,0);
+    rigPanel??=makePanel(play,()=>{
+      // Учитываем уже применённую поправку ширины для телосложения игрока.
+      const {morphTargetDictionary:keys,morphTargetInfluences:values}=player.faceMesh;
+      const shape=Object.fromEntries(Object.entries(keys).map(([k,i])=>[k,values[i]]));
+      return {shape,id:(player.team.side===-1?'away':'home')+'-'+player.look.number};
+    });
+    rigPanel.load(player.faceMesh);
+  }
+}
 let yaw = rad(Number(qs.get('yaw') || (shot==='hair'?116:31))), elevation = 0, zoom=1;
 let normalYaw=shot==='hair'?rad(31):yaw;
 let playing = !qs.has('pose') && !qs.has('t');
@@ -71,18 +90,19 @@ function pick(id,fn) {
 
 async function rebuild() {
   const token=++request;
-  const slot=+$('who').value, id=team*11+slot;
+  const slot=+$('who').value;
   const roster=PACK.teams[team];
-  if (!players.has(id)) {
-    const p=new Player(scene,{look:roster.squad[slot],
-      kitTexture:slot===0 ? roster.kits.goalkeeper : roster.kits.home});
+  const selected=roster.squad[slot] || roster.bench[slot-roster.squad.length];
+  // Игрок из заявки служит ключом. Запасной вратарь и первый номер
+  // другой команды остаются разными моделями даже при совпадении слота.
+  if (!players.has(selected)) {
+    const p=Player.inKit(scene,roster,selected,!slot||selected.profile?.position==='GK');
     p.homeIdx=slot;
-    p.isKeeper=!slot;
     p.group.visible=p.shadow.visible=false;
     p.team={match:game,side:team ? -1:1,opponents:[]};
-    players.set(id,p);
+    players.set(selected,p);
   }
-  const p=players.get(id);
+  const p=players.get(selected);
   // Подбираем комплект и кожу параллельно загрузке модели. На первом
   // кадре даём печати номера закончиться, ограничивая ожидание на слабой сети.
   const sample=strip==='studio' && !p.isKeeper && PACK.textures.studio;
@@ -95,6 +115,8 @@ async function rebuild() {
   if (player) player.group.visible=false;
   player=p;
   player.group.visible=true;
+  p.faceMesh.castShadow=p.faceMesh.receiveShadow=true;
+  if(p.hair?.cap)p.hair.cap.castShadow=p.hair.cap.receiveShadow=true;
   if (qs.has('nomip')) {
     const tex=p.kitMesh.material.map;
     tex.generateMipmaps=false;
@@ -138,7 +160,14 @@ function changeTeam(id,slot) {
   team=+id;
   select('teams',team);
   $('who').replaceChildren();
-  PACK.teams[team].squad.forEach((s,i)=>$('who').add(new Option(s.number+'   '+s.name,i)));
+  const {squad,bench}=PACK.teams[team];
+  for(const [label,people] of [['Стартовый состав',squad],['Запасные',bench]]){
+    if(!people?.length)continue;
+    const group=document.createElement('optgroup');
+    group.label=label;
+    $('who').append(group);
+    for(const s of people)group.append(new Option(s.number+'   '+s.name,$('who').options.length));
+  }
   $('who').selectedIndex=clamp(slot||0,0,$('who').options.length-1);
   return rebuild();
 }
@@ -163,6 +192,10 @@ function dress(){
 function expression(h,snap=false) {
   if(shot!=='face') {
     faceCue.cheer=+$('cheer').checked;
+    return;
+  }
+  if(useRig) {
+    faceCue.effort=faceCue.focus=faceCue.reaction=faceCue.cheer=0;
     return;
   }
   const cycle=$('cycle').checked;
@@ -197,6 +230,11 @@ function scan(p,h) {
   if(shot!=='face') {
     const side=2.2*Math.sin(t*1.06),s=Math.sin(p.rot),c=Math.cos(p.rot);
     target.copy(pos).add(aux.set(10*s+side*c,1.69-rate*.129,10*c-side*s));
+    return;
+  }
+  if(useRig){
+    // Автоматический взгляд на партнёра не должен отворачивать лицо от камеры.
+    target.set(pos.x,pos.y+1.69-rate*.129,pos.z+10);
     return;
   }
   const phase=p.restFace.userData.phase;
@@ -356,14 +394,18 @@ function step(h){
 // Свет стенда постоянен относительно камеры, как при предметной съёмке.
 function studioLights(cam) {
   const night=$('night').checked;
-  sky.intensity=night ? .45:.72;
-  key.color.set(night?0xdce8ff:0xfff8ef);
-  key.intensity=night?2.12:2.52;
-  edge.intensity=night?4.4:2.62;
-  bounce.intensity=night ? .41:.54;
+  const portrait=cam===camera && (shot==='face'||shot==='hair');
+  sky.intensity=portrait ? (night ? .59 : .70) : night ? .45 : .72;
+  key.color.set(night ? 0xdce8ff : portrait ? 0xffedda : 0xfff8ef);
+  key.intensity=portrait ? (night ? 2.55 : 2.97) : night ? 2.12 : 2.52;
+  edge.intensity=portrait ? (night ? 4.67 : 4.96) : night ? 4.4 : 2.62;
+  bounce.intensity=portrait ? (night ? .51 : .49) : night ? .41 : .54;
+  player.faceMesh.material.emissiveIntensity=portrait ? (night ? .42 : .36) : 1;
   const place=(l,x,y,z)=>l.position.set(x,y,z).applyQuaternion(cam.quaternion);
-  place(key,-.92,1,1.15);
-  place(edge,1,.48,-1);
+  if(portrait)place(key,night ? -1.29 : -1.26,night ? .91 : .73,1.37);
+  else place(key,-.92,1,1.15);
+  if(portrait && !night)place(edge,1,.21,-.75);
+  else place(edge,1,.48,portrait ? -1.42 : -1);
   place(bounce,.85,.15,.42);
   lightRig.uDay.value=night ? 0:1;
   lightRig.uFlood.value=night ? 1:0;
@@ -371,6 +413,14 @@ function studioLights(cam) {
   rimRig.uRimSun.value.w=.62;
   rimRig.uRimW.value[0]=1;
   updateRim(cam,night ? null:key.position);
+  // Малая область тени следует за головой. Ресницы, нос и чёлка
+  // остаются в ней и во время бега. На общем плане проход выключен.
+  key.castShadow=portrait;
+  if(portrait) {
+    player.steps.head.getWorldPosition(key.target.position);
+    key.target.position.y+=.046*player.model.scale.y;
+    key.position.add(key.target.position);
+  } else key.target.position.set(0,0,0);
 }
 
 function contactShadow() {
@@ -429,7 +479,10 @@ function point(cam,angle,pitch,d) {
   cam.updateMatrixWorld();
   studioLights(cam);
   updateEyes(game,cam,shot==='face' ? faceCue:null);
-  renderer.render(scene,cam);
+  if(shot==='face' && useRig && cam===camera) {
+    faceControls(player.faceMesh.material);
+    rigPanel.paint(player.faceMesh,()=>renderer.render(scene,cam));
+  } else renderer.render(scene,cam);
 }
 function panel() {
   const p=player,s=p.model.scale.y;
@@ -464,6 +517,9 @@ function viewTurn(){
   return between?T.MathUtils.lerp(fromTurn,player.rot,buffer/dt):player.rot;
 }
 function advance(){
+  // Прогрев одежды вызывает step() и на паузе при смене игрока.
+  // Запись мимики продвигаем только с реальными шагами просмотра.
+  if(shot==='face' && useRig)rigPanel.step(dt);
   if(shot==='hair'){
     between??=new BodyBlend(player);
     between.capture();
@@ -476,7 +532,9 @@ function draw(forcePanel=false){
   if(!player)return;
   try{
     between?.show(buffer/dt);
-    drawPose(forcePanel,viewTurn(),between?T.MathUtils.lerp(fromRate,rate,buffer/dt):rate);
+    const render=()=>drawPose(forcePanel,viewTurn(),between?T.MathUtils.lerp(fromRate,rate,buffer/dt):rate);
+    if(useRig&&shot==='face')rigPanel.pose(player.steps.head,render);
+    else render();
   }finally{between?.restore()}
 }
 function drawPose(forcePanel,turn,pace) {
@@ -606,7 +664,7 @@ function interact() {
   cv.onpointerdown=e=>{
     cv.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId,e);
-    press=fingers.size===1 && e.button===0 && shot==='face' ? e : null;
+    press=fingers.size===1 && e.button===0 && shot==='face' && !useRig ? e : null;
     $('spin').checked=false;
     autoYaw=null;
   };
@@ -639,7 +697,7 @@ function interact() {
   cv.tabIndex=0;
   cv.setAttribute('aria-label','Футболист. Стрелки поворачивают камеру, пробел останавливает движение. В режиме «Лицо» удерживай Shift со стрелкой, чтобы направить взгляд');
   cv.onkeydown=e=>{
-    if(e.shiftKey && shot==='face' && e.key.startsWith('Arrow')) {
+    if(e.shiftKey && shot==='face' && !useRig && e.key.startsWith('Arrow')) {
       directGaze(.76*((e.key==='ArrowRight')-(e.key==='ArrowLeft')),
         .78*((e.key==='ArrowUp')-(e.key==='ArrowDown')));
     }
@@ -699,9 +757,15 @@ async function main(){
     };
   }
   renderer=new T.WebGLRenderer({alpha:true,antialias:true});
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFShadowMap;
+  key.shadow.mapSize.set(1024,1024);
+  Object.assign(key.shadow.camera,{left:-.236,right:.236,top:.236,bottom:-.236,near:.64,far:3.35});
+  key.shadow.camera.updateProjectionMatrix();
+  Object.assign(key.shadow,{intensity:.76,radius:4.3,bias:-.00024,normalBias:.0012});
   $('studio').append(renderer.domElement);
   initRim();
-  scene.add(key,bounce,sky,edge);
+  scene.add(key,key.target,bounce,sky,edge);
   shadow=contactShadow();
   diagnostics();
   interact();
@@ -738,6 +802,8 @@ async function main(){
   pick('kit',k=>{style=k;dress();});
   pick('moves',v=>speed(v));
   pick('shots',view);
+  pick('rig-mode',rigMode);
+  if(qs.get('gnm')==='1')rigMode('gnm');
   $('course').onclick=()=>{
     setCourse(!course);
     if(course){resetPose();play(true)}

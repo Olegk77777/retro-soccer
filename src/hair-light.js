@@ -137,8 +137,8 @@ const light=/* glsl */`
     float lightness=dot(pigment,vec3(.26,.6,.14));
     float closeFibre=1.-smoothstep(3.,16.,length(vViewPosition));
     float scatter=soft*closeFibre*(.73+.517*smoothstep(.046,.56,lightness));
-    vec3 reflectance=vec3(.84,.90,1.)*(.043+.119*lightness);
-    vec3 warm=vec3(1.,.80,.67)*(.033+.115*pigment);
+    vec3 reflectance=vec3(.84,.90,1.)*(.043+.152*lightness);
+    vec3 warm=vec3(1.,.74,.52)*(.033+.137*pigment);
     float detail=.25+1.24*min(1.,texture2D(map,vMapUv,-.65).r);
     #ifdef HAIR_THREAD
       scatter*=1.26;
@@ -198,12 +198,26 @@ function patch(shader){
         float noise=texture2D(map,vMapUv,-.81).r-.48;
         diffuseColor.a*=mix(1.,smoothstep(-.012,1.,density+.56*noise),uClose);
       }
-      if(vMapUv.x>.4999){
+      if(vSilk.y>1.5){
+        // Подложка длинных волос сохраняет узкие светлые волокна,
+        // а между ними видны тёмные корни без прозрачных прорезей.
+        diffuseColor.rgb=diffuseColor.rgb*.72+.161*diffuse;
+        diffuseColor.a=1.;
+      }else if(vMapUv.x>.4999){
         // У скользящего света должны остаться видны отдельные нити.
         float bias=1.-smoothstep(2.,6.,length(vViewPosition));
         vec4 grain=texture2D(map,vMapUv,-1.25*bias);
         float shade=clamp((grain.r-.466)*bias,-.22,.25);
-        diffuseColor.rgb*=1.+.4*shade;
+        diffuseColor.rgb*=1.+.82*shade;
+        // На вершине локона видна отдельная прядь в просвете. Уходим
+        // от прямого обреза по ширине карты, сохраняя сплошной центр.
+        float across=abs(2.*fract(16.*vMapUv.x)-1.);
+        float feather=smoothstep(.55,.99,across);
+        diffuseColor.a*=1.-uClose*feather*clamp(.86-1.98*shade,.27,1.);
+        // На гребне плоская полоса обращена к камере ребром. Контур
+        // здесь образуют круглые волоски, ширина которых считается отдельно.
+        float grazing=abs(dot(normalize(vFibre),normalize(vViewPosition)));
+        diffuseColor.a*=1.-uClose*smoothstep(.86,.998,grazing)*.56;
         // Мелкие mip-уровни не должны закрашивать весь тонкий конец.
         float distanceToEnd=fract(2.*vMapUv.y);
         diffuseColor.a*=smoothstep(.022,.183,distanceToEnd);
@@ -238,8 +252,8 @@ function patch(shader){
 export function hairSurface(hex,map,comb,layer='hair'){
   const c=new T.Color(hex||'#241812');
   const light=c.r>.65;
-  c.multiplyScalar(light?1.26:c.r>.29?1.49:2.41);
-  if(light)c.multiply(new T.Color(.955,.997,1.138));
+  c.multiplyScalar(light?1.06:c.r>.29?1.49:2.41);
+  if(light)c.multiply(new T.Color(.978,.936,.914));
   if(c.r<.08)c.multiply(new T.Color(1.42,1.53,1.64));
   c.add(new T.Color(.004,.004,.0042));
   const m=new T.MeshLambertMaterial({

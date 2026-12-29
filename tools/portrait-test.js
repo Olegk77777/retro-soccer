@@ -33,6 +33,18 @@ export function checkPortrait({match, camera} = window.DBG) {
       if (meta.getY(i) > .0006) up++;
     }
     ok(sclera>75 && lips>30 && up>16 && down>16, 'У верхнего и нижнего века разный ход');
+    const oral=close.getAttribute('oral');
+    const moves=head.morphTargetDictionary;
+    const delta=name=>close.morphAttributes.position[moves[name]];
+    const lower=delta('jawOpen'), tongue=delta('tongueUp');
+    let crowns=0,mobile=0,tip=0;
+    for(let i=0;i<oral.count;i++){
+      const part=oral.getX(i);
+      if(part===20 && !lower.getY(i) && !lower.getZ(i))crowns++;
+      if(part===21 && lower.getY(i)<-.012)mobile++;
+      if(part===22 && tongue.getY(i)>.004)tip++;
+    }
+    ok(crowns>500 && mobile>500 && tip>20,'Подвижны нижняя дуга и язык, верхняя закреплена');
     const contact=p.kitMesh.material.userData.contact;
     ok(contact && contact===p.skinMesh.material.userData.contact &&
       contact.uBody.value.x>.98, 'У кожи и формы одна поза для теней');
@@ -168,6 +180,7 @@ export function checkPortrait({match, camera} = window.DBG) {
     cam.position.y+=60;
     updateEyes(match,cam);
     const far = head.geometry;
+    ok(!far.getAttribute('oral').array.some(v=>v>=12),'На общем плане нет деталей рта');
     ok(contact.uBody.value.x===0,'На общем плане контактные тени отключены');
     ok(far.index.count < close.index.count*.39 && far.index.count>600,
       'На общем плане работает упрощённая сетка');
@@ -211,7 +224,8 @@ export async function checkExpressions({match:m,camera}=window.DBG) {
     updateEyes(m,near);
     const {gaze,expression,action,muscles}=face.material.userData;
     return [...gaze.toArray(),...expression.toArray(),...action.toArray(),...muscles.toArray(),
-      ...['press','smile','shout'].map(k=>face.morphTargetInfluences[face.morphTargetDictionary[k]]),
+      ...['press','smile','shout','jawOpen','mouthUpperUp','mouthLowerDown','mouthPucker','tongueUp']
+        .map(k=>face.morphTargetInfluences[face.morphTargetDictionary[k]]),
       mate.faceMesh.material.userData.muscles.y,rival.faceMesh.material.userData.muscles.y];
   }
   sample();
@@ -278,7 +292,7 @@ export async function checkExpressions({match:m,camera}=window.DBG) {
       if(i%1 && view[14]>.99)hits++;
       if(view[15]>.6)smiles++;
       if(view[2]>.9)blinks++;
-      if(view[17]>.38 && view[18]<-.29)paired++;
+      if(view[view.length-2]>.38 && view[view.length-1]<-.29)paired++;
       checked.add(i);
       tested++;
     }

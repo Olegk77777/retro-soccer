@@ -45,9 +45,9 @@ export function filamentLayer(kind,variant){
         const r=span(.000017,.000053)*(looseTip?.84:1)*(long?1:.83);
         const albedo=o.tone*(.19+1.91*rand()**1.26);
         const move=span(5,12)*(loose?1.42:tied?1:.64);
-        const sweep=span(-1,1)*(looseTip?.0062:.00155)*(o.lightLayer?.37:long?1:.232);
+        const sweep=span(-1,1)*(looseTip?.0062:.00155)*(o.lightLayer?.37:o.forehead?1.67:long?1:.232);
         const lift=(long?span(.0008,.0044):span(.0003,.0021))*
-          (looseTip?span(1.19,2.22):1)*(o.lightLayer?.49:1);
+          (looseTip?span(1.19,2.22):1)*(o.lightLayer?.49:o.forehead?.77:1);
         const spread=span(-1,1)*(looseTip?.012:.0063)*(long?1:.227);
         const tail=ends?span(-.03,looseTip?.072:.035):0;
         const motion=span(.9,1.31);

@@ -129,7 +129,9 @@ function fieldHead(close) {
     const tag=uv1.getX(i);
     // С дальнего плана ресницы меньше пикселя. У ушной раковины
     // сохраняем только основание, наружный край, складку и центр.
-    if(tag>=3 && tag<8) { mapped[i]=0; continue; }
+    // Губы на дистанции сведены в одну линию. Убираем всю полость
+    // вместе с зубами и языком. Крайние треугольники не тянем к макушке.
+    if((tag>=3 && tag<8) || tag>=12) { mapped[i]=0xffffffff; continue; }
     if(tag<0) {
       // В горловине достаточно трёх сечений. Выше сохраняем
       // поперечные ряды, которые движутся за подбородком.
@@ -139,10 +141,7 @@ function fieldHead(close) {
       if (to===undefined) groups.set(key,keep.length);
     }
     if(tag>=1 && tag<3) {
-      const ring=1-uv1.getY(i);
-      const band=ring<3 ? 0 : ring<7 ? 1 : ring<12 ? 2 : 3;
-      const slice=band===3?0:Math.floor((ring%1)*11+.12);
-      const key='ear/'+Math.sign(position.getX(i))+'/'+band+'/'+slice;
+      const key='ear/'+Math.sign(position.getX(i))+'/'+(1-uv1.getY(i));
       to=groups.get(key);
       if (to===undefined) groups.set(key,keep.length);
     }
@@ -163,7 +162,7 @@ function fieldHead(close) {
   const index=[], src=close.index.array;
   for(let i=0; i<src.length; i+=3) {
     const a=mapped[src[i]], b=mapped[src[i+1]], c=mapped[src[i+2]];
-    if(a!==b && b!==c && c!==a) index.push(a,b,c);
+    if(a!==b && b!==c && c!==a && Math.max(a,b,c)<keep.length) index.push(a,b,c);
   }
   const far = new THREE.BufferGeometry();
   function pick(a) {
@@ -264,6 +263,12 @@ export function buildHeadMorphs(gltf) {
   const uneven = new Float32Array(n*3);
   const anatomy = new Float32Array(n*3);
   const mimics = new Float32Array(n*3);
+  const oral = new Float32Array(n*3);
+  const jawOpen = new Float32Array(n*3);
+  const pucker = new Float32Array(n*3);
+  const upperLip = new Float32Array(n*3);
+  const lowerLip = new Float32Array(n*3);
+  const tongue = new Float32Array(n*3);
   const uv1 = geo.attributes.uv1;
   const uv = geo.attributes.uv;
   const bell = x=>Math.exp(-x*x);
@@ -274,15 +279,15 @@ export function buildHeadMorphs(gltf) {
     const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
     const ax=Math.abs(x);
     const region=uv1?.getX(i) || 0;
-    anatomy[i*3]=region>8 ? region-10 : 0;
-    anatomy[i*3+1]=region>=3 ? 1-uv1.getY(i) : 0;
+    anatomy[i*3]=region>=12 ? -1 : region>8 ? region-10 : 0;
+    anatomy[i*3+1]=region>=3 && region<12 ? 1-uv1.getY(i) : 0;
     const j=i*3;
     if(region<0) {
       throat.push(i);
       mimics[j+1]=uv1.getY(i)-1;
       continue;
     }
-    if(region>8) {
+    if(region>8 && region<12) {
       const u=uv.getX(i);
       const edge=jawEdge.get(u);
       if(edge==null || uv.getY(i)>uv.getY(edge)) jawEdge.set(u,i);
@@ -291,8 +296,38 @@ export function buildHeadMorphs(gltf) {
     long[j+1]=(y-HEADSHAPE.boneY)*A.long;
     const low=1-smooth((y-HEADSHAPE.jawFull)/(HEADSHAPE.jawTop-HEADSHAPE.jawFull));
     const chin=smooth((z-.022)/.055);
-    jaw[j]=x*A.jaw*low*(1-.27*chin)*.83;
+    jaw[j]=x*A.jaw*low*(1-.32*chin)*.69;
     jaw[j+2]=(z-zc)*.046*low;
+    // Метки второго UV из build_cavity и build_dentition. У резцов
+    // верхней дуги нет веса нижней челюсти даже при полном открытии.
+    if(region>=12) {
+      oral[j]=region;
+      oral[j+1]=ax;
+      oral[j+2]=1-uv1.getY(i);
+    }
+    if(region>=20) {
+      const mobile=region===20 || region===23 ? 0 : 1;
+      const gums=1-uv1.getY(i);
+      const root=region===22 ? smooth((z-.045)/.038):1;
+      jaw[j]=jaw[j+2]=0;
+      anatomy[j+2]=mobile*root;
+      // Расстояние между зубами сохраняется при движении губ.
+      muzzle[j]=.048*x;
+      muzzle[j+1]=.0029;
+      uneven[j]=-.00125;
+      uneven[j+1]=.00059*x/.026;
+      if(region===22) {
+        tongue[j+1]=.0052*root;
+        tongue[j+2]=.008*root;
+      } else if(region<22) {
+        lips[j+1]=(.00064+.00026*Math.sin(414*x))*(1-gums);
+        lips[j+2]=.00054*Math.cos(363*x);
+      }
+      const lever=mobile*root*smooth((z+.053)/.123);
+      jawOpen[j+1]=shout[j+1]=-A.shout*lever;
+      jawOpen[j+2]=shout[j+2]=-.0069*lever;
+      continue;
+    }
     // Ушная раковина использует отрицательную часть не занятого на ней
     // канала брови. Ноль лежит на гребне, максимум в глубине завитка.
     if(region>=1 && region<3) { mimics[j]=1-region;continue; }
@@ -300,14 +335,14 @@ export function buildHeadMorphs(gltf) {
     const front=smooth((z-.014)/.042)*smooth((1.734-y)/.014);
     const tip=front*bell(ax/.018)*bell((y-1.66)/.023);
     profile[j+2]=A.profile*tip;
-    profile[j+1]=-tip*.0048;
+    profile[j+1]=-tip*.0030;
     profile[j+2]+=.0023*front*bell(ax/.012)*bell((y-1.677)/.009);
     const bone=front*bell((ax-.049)/.024)*bell((y-1.661)/.022);
-    cheek[j]=Math.sign(x)*bone*A.cheek*.64;
-    cheek[j+2]=bone*A.cheek*.78;
+    cheek[j]=Math.sign(x)*bone*A.cheek*.57;
+    cheek[j+2]=bone*A.cheek*.69;
     const hollow=front*bell((ax-.045)/.021)*bell((y-1.631)/.019);
-    cheek[j+2]-=.00194*hollow;
-    cheek[j]-=Math.sign(x)*.00151*hollow;
+    cheek[j+2]-=.00136*hollow;
+    cheek[j]-=Math.sign(x)*.00111*hollow;
     // Ширина крыльев, высота наружного уголка глаза и объём губ
     // меняются независимо от длины носа, подбородка и ширины головы.
     const nostril=front*bell((ax-.0155)/.0125)*bell((y-1.655)/.014);
@@ -316,7 +351,7 @@ export function buildHeadMorphs(gltf) {
     // На реснице свободный канал крыла носа хранит номер ряда и
     // расстояние до корня. Остальные морфы общие с примыкающим веком.
     mimics[j+2]=region>=3 && region<8 ? 3-region : nostril;
-    wing[j]=Math.sign(x)*.0036*nostril;
+    wing[j]=Math.sign(x)*.00315*nostril;
     wing[j+2]=.0013*nostril;
     const eye=front*bell((ax-.037)/.023)*bell((y-1.689)/.017);
     orbit[j+1]=.0032*eye*(ax-.031)/.022;
@@ -350,31 +385,44 @@ export function buildHeadMorphs(gltf) {
     uneven[j+2]=sign*(.00153*bone-.0011*cornerline);
     // Смыкание идёт по поверхности рта. У нижних рядов высота
     // выбирается по развёртке, чтобы не перекашивать уголки.
-    const part=1-smooth((line+.00128)/.00256);
+    const part=1-smooth((line+.00064)/.00128);
     const angle=Math.abs(uv.getX(i)%1-.5)*2*Math.PI;
-    const lip=front*Math.pow(Math.max(0,1-(angle/.398)**2),.65);
-    const jawline=front*smooth((1.621-y)/.02)*smooth((.073-ax)/.044);
+    const lip=front*Math.pow(Math.max(0,1-(angle/.38)**2),.62);
+    const jawline=front*smooth((1.625-y)/.017)*smooth((.077-ax)/.05);
     const curveX=Math.hypot(ax,.0075);
     const corner=front*bell((curveX-.028)/.014)*bell(line/.015);
-    const lower=THREE.MathUtils.lerp(lip*part,jawline,smooth((-line-.003)/.022));
+    const lower=THREE.MathUtils.lerp(lip*part,jawline,smooth((-line-.002)/.018));
     anatomy[j+2]=lower;
+    // Чистые формы для работы с лицом. На крике работают ещё и
+    // щёки. Эти ключи можно двигать по одному, без движения головы.
+    jawOpen[j+1]=-lower*A.shout-.0017*corner;
+    jawOpen[j+2]=-lower*.007;
+    const lipEdge=front*bell(ax/.029)*bell(line/.013);
+    pucker[j]=-.26*x*lipEdge;
+    pucker[j+2]=.0072*lipEdge;
+    pucker[j+1]=-.16*line*lipEdge;
+    const liftLip=front*bell((ax-.008)/.016)*bell(line/.008);
+    upperLip[j+1]=.0046*(1-part)*liftLip;
+    upperLip[j+2]=.0013*(1-part)*liftLip;
+    lowerLip[j+1]=-.0041*part*liftLip;
+    lowerLip[j+2]=-.0015*part*liftLip;
     // Челюсть уходит внутрь по дуге. Уголки рта остаются на щеках,
     // верхняя губа приподнимается под носом, сокращается нижнее веко.
     const smile=front*bell((curveX-.014)/.021)*bell((line-.003)/.0107);
     const squint=front*bell((ax-.031)/.02)*bell((y-1.681)/.012);
     const stretch=bell((line+.005)/.009);
     shout[j]=Math.sign(x)*(corner*.0014-stretch*lip*ax*.093);
-    shout[j+1]=-lower*A.shout-.0019*corner+.00275*smile+.00175*bone+.0013*squint;
-    shout[j+2]=-lower*.0080+bone*.0017-.0018*smile+.0010*squint;
+    shout[j+1]=jawOpen[j+1]+.0039*smile+.00175*bone+.0013*squint;
+    shout[j+2]=jawOpen[j+2]+bone*.0017-.0018*smile+.0010*squint;
     // При улыбке приподнимаются скулы, углы губ уходят к ушам.
     // Рядом с крылом носа собирается складка. От нижней челюсти
     // эта форма не зависит, поэтому она заметна и между возгласами.
     const foldX=.020+smooth((1.657-y)/.043)*.017;
     const fold=front*bell((ax-foldX)/.0037)*bell((y-1.64)/.022);
     const upperCheek=front*bell((ax-.04)/.027)*bell((y-1.664)/.017);
-    smileLift[j]=sign*(.0028*corner+.00134*upperCheek+.00125*nostril);
-    smileLift[j+1]=.00335*corner+.00104*smile+.0024*upperCheek+.0011*squint;
-    smileLift[j+2]=-.0029*corner+.0024*upperCheek-.00156*fold+.0012*nostril;
+    smileLift[j]=sign*(.0045*corner+.00134*upperCheek+.00125*nostril);
+    smileLift[j+1]=.0066*corner+.0007*smile+.0031*upperCheek+.0011*squint;
+    smileLift[j+2]=-.0042*corner+.0024*upperCheek-.00192*fold+.0012*nostril;
     // Работают межбровье, крыло носа, жевательная мышца и кайма губ.
     // Эта же форма даёт собственные нормали при скользящем свете.
     const browHead=mimics[j];
@@ -391,7 +439,7 @@ export function buildHeadMorphs(gltf) {
     const edge=jawEdge.get(uv.getX(i)), w=-1-uv1.getX(i);
     if(!w || edge==null) continue;
     const j=i*3,k=edge*3;
-    for(const shape of [wide,long,jaw,cheek,lips,mandible,muzzle,uneven,shout,press,smileLift]){
+    for(const shape of [wide,long,jaw,cheek,lips,mandible,muzzle,uneven,shout,press,smileLift,jawOpen]){
       shape[j]=shape[k]*w;
       shape[j+1]=shape[k+1]*w;
       shape[j+2]=shape[k+2]*w;
@@ -400,6 +448,7 @@ export function buildHeadMorphs(gltf) {
   }
   geo.setAttribute('anatomy',new THREE.BufferAttribute(anatomy,3));
   geo.setAttribute('mimics',new THREE.BufferAttribute(mimics,3));
+  geo.setAttribute('oral',new THREE.BufferAttribute(oral,3));
   // Относительные морфы: в атрибутах лежат СМЕЩЕНИЯ, а не готовые позиции.
   geo.morphTargetsRelative = true;
   const mk = (arr, name) => {
@@ -413,6 +462,8 @@ export function buildHeadMorphs(gltf) {
     mk(orbit, 'orbit'), mk(lips, 'lips'), mk(mandible, 'chin'),
     mk(muzzle, 'mouth'), mk(uneven, 'asymmetry'), mk(shout, 'shout'),
     mk(press,'press'), mk(smileLift,'smile'),
+    mk(jawOpen,'jawOpen'), mk(pucker,'mouthPucker'), mk(upperLip,'mouthUpperUp'),
+    mk(lowerLip,'mouthLowerDown'), mk(tongue,'tongueUp'),
   ];
   geo.morphAttributes.normal=shapeNormals(geo,geo.morphAttributes.position);
   if (uv1 && geo.index) fieldHead(geo);
