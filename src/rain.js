@@ -11,7 +11,7 @@ const W=CONFIG.weather, S=W.splash;
 const vertex=/* glsl */`
   attribute vec4 drop;
   uniform vec2 center, wind, size, closeCenter;
-  uniform float seconds, height, uDay;
+  uniform float seconds, height, uFlood;
   uniform sampler2D uCanopy;
   uniform vec2 uCanopyScale;
   varying vec2 vLocal;
@@ -48,7 +48,7 @@ const vertex=/* glsl */`
     float len=clamp(length(flow)*(.007+.004*seed),pixel*1.5,15.*pixel);
     float w=clamp(.0046,pixel*.82,pixel*1.28);
     view.xy+=axis*len*vLocal.y+vec2(-axis.y,axis.x)*w*vLocal.x;
-    vAlpha=fade*open*mix(.255,.318,uDay)*(.5+.85*seed)*
+    vAlpha=fade*open*mix(.318,.255,uFlood)*(.5+.85*seed)*
       smoothstep(0.,.08,y)*(1.-smoothstep(.90,1.,y/extent.y));
     gl_Position=projectionMatrix*view;
   }

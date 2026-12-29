@@ -35,14 +35,15 @@ test('геометрия козырька покрывает овальную ч
     const p=plan[i], q=plan[(i+1)%plan.length];
     assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<10);
     const r=Math.hypot(Math.max(0,Math.abs(p.x)-CONFIG.track.straightHalf),p.z);
-    assert.ok(r>=roof.radius-roof.tooth-1e-6 && r<=roof.radius+roof.bow+1e-6);
+    assert.ok(r>=roof.radius-1e-6 && r<=roof.outer-(roof.outer-roof.radius-roof.bow)*roof.sides[p.part][0]+1e-6);
     assert.ok(Math.hypot(p.outerX,p.outerZ)>Math.hypot(p.x,p.z));
   }
-  const edge=plan.filter(p=>p.z>0 && Math.abs(p.x)<30).map(p=>p.z);
-  const day=lightSources('day')[0], evening=lightSources('evening')[0];
-  assert.ok(Math.min(...edge)-day.z*roof.height>25);
-  const cut=roofPoint(evening,0,0,0).z;
-  assert.ok(Math.min(...edge)-cut<4 && Math.max(...edge)-cut>-4);
+  // У центральной трибуны теперь есть арка. Днём тень заходит на
+  // ближнюю половину, вечером пересекает центральный круг.
+  const edge=plan.filter(p=>p.z>0 && Math.abs(p.x)<30);
+  const cut=id=>Math.min(...edge.map(p=>p.z-p.y*lightSources(id)[0].z));
+  assert.ok(cut('day')>9.15 && cut('day')<CONFIG.field.width*.5);
+  assert.ok(Math.abs(cut('evening'))<4);
 });
 
 import {grassFibre, gradeTurf} from '../src/turf.js';

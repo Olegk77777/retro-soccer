@@ -1,113 +1,170 @@
-// Один навес над виражами и прямыми. Луч от травинки, лица или мяча
-// пересекает одну и ту же плоскость кровли, поэтому нет шва на бровке.
+// Одна проекция стадиона для всех поверхностей. На карте глубины записана
+// высота самого верхнего препятствия на пути к солнцу, в том числе у мачт.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { roofBay, roofPlan } from './daylight.js';
+import { roofMesh } from './roof-mesh.js';
+import { cloudField } from './solar-cycle.js';
 
-const R = CONFIG.atmosphere.roof;
-export const sunRig = {
-  uCanopy:{ value:null },
-  uCanopyScale:{ value:new THREE.Vector2(1/R.width,1/R.depth) },
-  // x,z — уклон луча на метр высоты, z компонента вектора — высота, w — сила тени.
-  uRoof:{ value:new THREE.Vector4(0,0,R.height,1) },
-  uDay:{ value:0 },
+const R=CONFIG.atmosphere.roof;
+// Даже спящему sampler2DShadow нужна текстура сравнения. В ночном
+// старте, на стенде и с отключённой тенью большая карта ещё не создана.
+function depthMap(w,h) {
+  const map=new THREE.DepthTexture(w,h,THREE.UnsignedShortType);
+  map.minFilter=map.magFilter=THREE.LinearFilter;
+  map.compareFunction=THREE.LessEqualCompare;
+  map.needsUpdate=true;
+  return map;
+}
+export const sunRig={
+  uCanopy:{value:null}, // красный — осадки, зелёный — доля видимого неба
+  uCanopyScale:{value:new THREE.Vector2(1/R.width,1/R.depth)},
+  uBowl:{value:depthMap(1,1)},
+  uShift:{value:new THREE.Vector2()},
+  uRoof:{value:new THREE.Vector4(0,0,R.height,1)},
+  uCloudMap:{value:null},
+  uFront:{value:new THREE.Vector4(0,0,0,1)}, // сдвиг, облачность, прямой свет
+  uFlood:{value:0},
+  uDay:{value:0},
 };
-export const roofGLSL = /* glsl */`
-  uniform sampler2D uCanopy;
-  uniform vec2 uCanopyScale;
-  uniform vec4 uRoof;
-  uniform float uDay;
+export const roofGLSL=/* glsl */`
+  uniform highp sampler2DShadow uBowl;
+  uniform sampler2D uCloudMap,uCanopy;
+  uniform vec2 uCanopyScale,uShift;
+  uniform vec4 uRoof,uFront;
+  uniform float uDay,uFlood;
+  float skyLight(vec3 p) {
+    if(uRoof.w<=0. || uFlood>=1.)return 1.;
+    float gap=texture2D(uCanopy,.5+p.xz*uCanopyScale).g;
+    float light=clamp(1.+(gap-.884)*1.92,.28,1.12);
+    return mix(1.,light,uRoof.w*(1.-uFlood));
+  }
+  float aperture(vec3 p) {
+    if(uRoof.w<=.0)return 1.;
+    vec2 uv=.5+(p.xz+uRoof.xy*(uRoof.z-p.y)+uShift)*uCanopyScale;
+    // У самой кровли полутень уже, у газона расходится до 20–45 см.
+    float r=clamp((uRoof.z-p.y)*.0046,.019,.16);
+    vec2 offset=uCanopyScale*r;
+    vec2 axis=uRoof.xy;
+    vec2 a=offset*(vec2(.85,.36)+axis*dot(axis,vec2(.85,.36))*.19);
+    vec2 b=offset*(vec2(-.36,.85)+axis*dot(axis,vec2(-.36,.85))*.19);
+    float depth=1.-(p.y+.13)/48.;
+    float open=texture(uBowl,vec3(uv,depth))*.24+
+      .19*(texture(uBowl,vec3(uv+a,depth))+texture(uBowl,vec3(uv-a,depth))+
+           texture(uBowl,vec3(uv+b,depth))+texture(uBowl,vec3(uv-b,depth)));
+    return mix(1.,open,uRoof.w);
+  }
+  float sunlight(vec3 p) {
+    if(uFront.z<=0.)return uFront.w;
+    vec2 uv=(p.xz-uRoof.xy*p.y-uFront.xy)*vec2(.0028,.0036);
+    float cloud=texture2D(uCloudMap,uv+vec2(.285,.56)).r;
+    float shadow=smoothstep(.38,.72,cloud+uFront.z*.67-.265);
+    return uFront.w*(1.-.87*shadow*smoothstep(.0,.39,uFront.z));
+  }
   float daylight(vec3 p) {
-    vec2 uv=.5+(p.xz+uRoof.xy*(uRoof.z-p.y))*uCanopyScale;
-    // Небольшая полутень даже в упор. На дальней стороне mip-карты
-    // сами смягчат тонкие рёбра и не дадут им мерцать в панораме.
-    float aperture=textureLod(uCanopy,uv,1.4).r;
-    return p.y>=uRoof.z ? 1. : mix(1.,aperture,uRoof.w);
+    if(uFront.w<=0.)return 0.;
+    return aperture(p)*sunlight(p);
   }
 `;
 
-// Карту строим один раз. Она не привязана ни к углу солнца, ни к камере.
-function canopyMask(plan) {
-  const c=document.createElement('canvas');
-  c.width=R.width*R.texels;
-  c.height=R.depth*R.texels;
-  const g=c.getContext('2d');
-  g.fillStyle='black';
-  g.fillRect(0,0,c.width,c.height);
-  g.translate(c.width/2,c.height/2);
-  g.scale(R.texels,R.texels);
-  g.beginPath();
-  for (const p of plan) g.lineTo(p.x,p.z);
-  g.closePath();
-  g.fillStyle='white';
-  g.fill();
-  const mask=new THREE.CanvasTexture(c);
-  mask.flipY=false;
-  mask.minFilter=THREE.LinearMipmapLinearFilter;
-  return mask;
-}
-
-export function buildCanopy(scene) {
-  const plan=roofPlan();
-  const ridge=roofBay.findIndex(([,tip])=>tip===1);
-  sunRig.uCanopy.value=canopyMask(plan);
-  // Козырьки, ребра, торец, опоры и перила идут одним буфером.
-  const xyz=[], rgb=[];
-  const color=new THREE.Color();
-  const quad=(a,b,c,d,tint,k=1)=>{
-    color.set(tint).multiplyScalar(k);
-    for(const p of [a,b,c,a,c,d]) {
-      xyz.push(...p);
-      rgb.push(color.r,color.g,color.b);
+// Координаты карты — метры над полем. Уклон округлён до 2 мм на метр
+// высоты. Между перестроениями компенсируем сдвиг на высоте навеса.
+// Смена камеры, пауза и движение облаков не требуют перерисовки карты.
+class BowlShadow {
+  constructor(mesh) {
+    this.photo=new THREE.Scene();
+    this.camera=new THREE.Camera();
+    this.ray=new THREE.Vector2();
+    this.mat=new THREE.ShaderMaterial({
+      uniforms:{ray:{value:this.ray},scale:sunRig.uCanopyScale},
+      side:THREE.DoubleSide,colorWrite:false,
+      vertexShader:`
+        uniform vec2 ray,scale;
+        void main(){
+          vec3 p=(modelMatrix*vec4(position,1.)).xyz;
+          vec2 q=p.xz+ray*(12.-p.y);
+          gl_Position=vec4(2.*scale*q,1.-p.y/24.,1.);
+        }`,
+      fragmentShader:'void main(){gl_FragColor=vec4(0.);}',
+    });
+    this.roof=this.add(mesh);
+  }
+  add(mesh) {
+    mesh.updateWorldMatrix(true,false);
+    const obj=new THREE.Mesh(mesh.geometry,this.mat);
+    obj.frustumCulled=obj.matrixAutoUpdate=false;
+    obj.matrix.copy(mesh.matrixWorld);
+    this.photo.add(obj);
+    this.dirty=true;
+    return obj;
+  }
+  update(renderer,sun) {
+    if(!sun || !sunRig.uRoof.value.w || sunRig.uFront.value.w===0)return;
+    const x=Math.round(sun.x*500)/500, z=Math.round(sun.z*500)/500;
+    if(!this.dirty && this.ray.x===x && this.ray.y===z)return;
+    if(!this.target) {
+      const w=R.width*R.texels, h=R.depth*R.texels;
+      const depth=depthMap(w,h);
+      this.target=new THREE.WebGLRenderTarget(w,h,{depthTexture:depth,format:THREE.RedFormat});
+      sunRig.uBowl.value.dispose();
+      sunRig.uBowl.value=depth;
     }
-  };
-  const at=(p,y,t=0)=>[p.x+(p.outerX-p.x)*t,y,p.z+(p.outerZ-p.z)*t];
-  const h=R.height;
-  const top=CONFIG.atmosphere.stands.height*Math.cos(CONFIG.atmosphere.stands.tilt);
-  for(let i=0;i<plan.length;i++){
-    const a=plan[i], b=plan[(i+1)%plan.length];
-    const k=1-.43*(a.tip+b.tip);
-    quad(at(a,h),at(b,h),at(b,h+1.1,1),at(a,h+1.1,1),0x4d5868,k);
-    quad(at(a,h),at(b,h),at(b,h+.36),at(a,h+.36),0xb0b5b9,k);
-    quad(at(a,h),at(b,h),at(b,h-.12),at(a,h-.12),0x252b35);
-    if(a.tip===1 || a.tip===0) {
-      quad(at(a,h),at(a,h-.24),at(a,h-1.1,1),at(a,h+1.1,1),0x313a48);
-      const u=at(a,h+1,1), v=at(a,top-.8,1);
-      quad(u,v,[v[0]+.32,v[1],v[2]+.28],[u[0]+.32,u[1],u[2]+.28],0x424951);
-    }
-    // За последним рядом — стекло галереи, перила и открытые фермы.
-    // Стояки лежат на внешней дуге и не повторяют зубцы козырька.
-    const band=(low,high,tint,t=.99,shade=1)=>{
-      quad(at(a,low,t),at(b,low,t),at(b,high,t),at(a,high,t),tint,shade);
-    };
-    band(top-1.45,top+.46,0x4b5865);
-    band(top+.46,top+.64,0xc9c9c3);
-    band(top+.64,top+2.84,0x283344);
-    band(top+1.14,top+2.65,0x4e6172,.985,.62+.29*Math.cos(i*1.7));
-    band(top+1.92,top+2.01,0x192433,.98);
-    band(top+2.75,top+2.98,0x9ca7b1,.976);
-    band(h-.61,h-.38,0x424750);
-    band(h+.7,h+.92,0xb4b7bb);
-    const along=j=>plan[(i+j)%plan.length];
-    if(a.tip===0) {
-      const next=along(ridge);
-      for(const p of [a,along(roofBay.length)]) {
-        quad(at(p,h-.62,1),at(p,h-.39,1),at(next,h+.85,1),at(next,h+.62,1),0x6c747f);
-        quad(at(p,top+2.89,1),at(p,top+3.10,1),at(next,h-.38,1),at(next,h-.58,1),0x454c57);
-      }
+    this.ray.set(x,z);
+    sunRig.uShift.value.copy(this.ray).multiplyScalar(12-R.height);
+    const saved=renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(this.target);
+      renderer.render(this.photo,this.camera);
+      this.dirty=false;
+    } finally {
+      renderer.setRenderTarget(saved);
     }
   }
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
-  const material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
-  // ТВ-камера стоит на уровне кровли. Ближний козырёк не должен
-  // загораживать поле, когда оператор отъезжает на общий план.
-  material.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-      '#include <clipping_planes_fragment>\n if (vFogDepth < 18.) discard;');
+}
+
+export function buildCanopy(scene,profile) {
+  const noise=new THREE.DataTexture(cloudField(256),256,256,THREE.RedFormat);
+  noise.wrapS=noise.wrapT=THREE.RepeatWrapping;
+  noise.magFilter=noise.minFilter=THREE.LinearFilter;
+  noise.needsUpdate=true;
+  sunRig.uCloudMap.value=noise;
+  const {geo,rain}=roofMesh(profile);
+  sunRig.uCanopy.value=rain;
+  const mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+  mat.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,sunRig);
+    const F=CONFIG.field;
+    shader.uniforms.uBounds={value:new THREE.Vector2(F.length*.5+10,F.width*.5+10)};
+    shader.vertexShader='attribute float luminaire; varying float vLit; varying vec3 vDeck,vNormalRoof;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\n vDeck=position; vNormalRoof=normal; vLit=luminaire;');
+    shader.fragmentShader=roofGLSL+'uniform vec2 uBounds; varying float vLit; varying vec3 vDeck,vNormalRoof;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+        // Точка, куда луч камеры за крышей пришёл бы на земле.
+        // Проверяем до деления на высоту, включая полёт камеры над кровлей.
+        float drop=cameraPosition.y-vDeck.y;
+        vec2 ground=vDeck.xz*cameraPosition.y-cameraPosition.xz*vDeck.y;
+        if (vFogDepth<18. || all(lessThan(abs(ground),drop*uBounds))) discard;
+        vec3 n=gl_FrontFacing?vNormalRoof:-vNormalRoof;
+        vec3 s=normalize(vec3(uRoof.x,1.,uRoof.y));
+        float diffuse=max(0.,dot(n,s));
+        float sky=.5+.5*n.y;
+        vec3 fill=vec3(.26,.34,.45)*(.63+.72*sky);
+        vec3 key=vec3(1.35,1.19,.92)*diffuse*daylight(vDeck);
+        float bank=smoothstep(.02,.66,uFlood);
+        outgoingLight*=mix(fill+key,vec3(.22,.25,.32),uFlood);
+        outgoingLight+=mix(vec3(1.,.46,.16),vec3(1.,.84,.57),step(1.,vLit))*vLit*bank;
+        #include <opaque_fragment>`);
   };
-  const canopy=new THREE.Mesh(geo,material);
-  scene.add(canopy);
-  return canopy;
+  const mesh=new THREE.Mesh(geo,mat);
+  scene.add(mesh);
+  const map=new BowlShadow(mesh);
+  scene.userData.bowl=map;
+  scene.userData.setRoof=next=>{
+    const fresh=roofMesh(next);
+    mesh.geometry.dispose();
+    mesh.geometry=map.roof.geometry=fresh.geo;
+    sunRig.uCanopy.value.dispose();
+    sunRig.uCanopy.value=fresh.rain;
+    map.dirty=true;
+  };
+  return mesh;
 }

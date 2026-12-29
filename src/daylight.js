@@ -27,29 +27,52 @@ export function roofPoint(sun,x,y,z) {
   return { x:x+t*sun.x, z:z+t*sun.z };
 }
 
-// Общий контур и для видимого навеса, и для света. Козырёк собран
-// пролётами над прямыми и над виражами. На стыках выступают консоли.
-export const roofBay=[[0,0],[.24,.032],[.41,.115],[.45,.22],[.52,1],[.58,.24],[.62,.088],[.78,.03]];
-export function roofPlan() {
+// Четыре части овала обходятся подряд. Второе число в каждой паре
+// поднимает секцию, первое задаёт долю перекрытия. Ноль открывает небо.
+export function roofPlan(profile=CONFIG.atmosphere.roof) {
   const R=CONFIG.atmosphere.roof, half=CONFIG.track.straightHalf;
   const plan=[];
-  const depth=[1,.52,.72,.43,.91,.65];
-  for (const sign of [1,-1]) for (const straight of [true,false]) {
-    const n=straight ? R.bays : R.bendBays;
-    for (let bay=0;bay<n;bay++) for (const [u,tip] of roofBay) {
-      const t=(bay+u)/n;
-      const arch=straight ? (2*t-1)**2 : 1;
-      const tooth=depth[bay%depth.length]*tip;
-      const r=R.radius+arch*R.bow-R.tooth*tooth;
-      const drift=R.sweep*tooth;
-      const angle=straight ? 0 : Math.PI*t;
-      const cx=sign*half*(straight ? 2*t-1 : 1);
-      const a=straight ? 0 : angle+drift/r;
+  for(let part=0;part<4;part++) {
+    const straight=!(part%2), sign=part<2?1:-1;
+    const n=straight?profile.bays:profile.bendBays;
+    const [depth,lift]=profile.sides[part];
+    for(let i=0;i<=2*n;i++) {
+      const t=i/(2*n), bay=i/2, mid=i%2;
+      const theta=straight?0:t*Math.PI;
+      const dx=sign*Math.sin(theta), dz=sign*Math.cos(theta);
+      const cx=sign*half*(straight?2*t-1:1);
+      const arch=straight?4*t*(1-t):0;
+      const cut=profile.radius+profile.bow*(1-arch);
+      const r=R.outer-(R.outer-cut)*depth;
+      const y=profile.height+lift+profile.rise*arch+mid*profile.bayRise;
       plan.push({
-        x:cx+sign*(straight ? drift : Math.sin(a)*r), z:sign*Math.cos(a)*r,
-        outerX:cx+sign*Math.sin(angle)*R.outer, outerZ:sign*Math.cos(angle)*R.outer, tip,
+        x:cx+r*dx, y, z:r*dz, dx,dz,
+        outerX:cx+R.outer*dx,outerZ:R.outer*dz,
+        part,bay,end:i===2*n,covered:depth>0,
       });
     }
   }
   return plan;
+}
+
+// Доля рассеянного света на горизонтальном участке дёрна. Проецируем
+// проём крыши на единичную полусферу над точкой и суммируем площади
+// секторов по её основанию. Второй просвет идёт над последним рядом.
+// Для каждого короткого отрезка берём высоту его середины.
+export function skyView(plan,x,z,back,eaves) {
+  let area=0;
+  for(let i=0;i<plan.length;i++) {
+    const a=plan[i],b=plan[(i+1)%plan.length];
+    const ux=a.outerX-x, uz=a.outerZ-z, vx=b.outerX-x, vz=b.outerZ-z;
+    const radius=((ux+vx)**2+(uz+vz)**2)*.25;
+    const sector=uz*vx-ux*vz;
+    area+=sector/(radius+back*back);
+    if(!a.covered && !b.covered)continue;
+    const ax=a.x-x,az=a.z-z,bx=b.x-x,bz=b.z-z;
+    // На открытом повороте последняя грань замыкается на внешнюю кромку.
+    const h=((a.covered?a.y:eaves)+(b.covered?b.y:eaves))*.5;
+    area+=(az*bx-ax*bz)/(((ax+bx)**2+(az+bz)**2)*.25+h*h);
+    area-=sector/(radius+eaves*eaves);
+  }
+  return Math.min(1,Math.max(0,area/(2*Math.PI)));
 }

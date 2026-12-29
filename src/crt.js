@@ -29,6 +29,7 @@
 // переключение чёткости 240p↔1080p меняет чёткость и НЕ меняет характер ТВ.
 
 import * as THREE from 'three';
+import { airRig, mistGLSL } from './stadium-air.js';
 import { CONFIG } from './config.js';
 
 const VERT = /* glsl */ `
@@ -104,6 +105,7 @@ const FRAG = /* glsl */ `
   uniform vec4 uGrade;
   uniform sampler2D tDepth;
   uniform vec4 uLens;   // ближайшая плоскость, дальняя, наводка, радиус в долях высоты
+  ${mistGLSL}
   uniform float uExposure;      // экспозиция ПЕРЕД тонмаппингом
   uniform float uGamma;         // гамма кинескопа (sRGB ≈ 2.2, ТВ 90-х чуть выше)
   uniform float uChroma;        // ширина размытия цветности, ТВ-пиксели
@@ -315,7 +317,7 @@ const FRAG = /* glsl */ `
     col += texture2D(tBloom, uv).rgb * uBloom * vec3(1.06, 1.0, 0.92);
 
     // Экспозиция и сведение HDR в диапазон экрана.
-    col = tonemapNeutral(col * uExposure * uIris);
+    col = tonemapNeutral(mist(col,uv) * uExposure * uIris);
 
     // ================= ДИСПЛЕЙНОЕ ПРОСТРАНСТВО =================
     // С этой строки 0.5 — это настоящий средний серый, и весь грейдинг ниже
@@ -480,6 +482,9 @@ export class CRTPipeline {
         uGrainRes: { value: R.grainRes },
         uCurvature: { value: 0.1 },
         uOverscan: { value: R.overscan },
+        ...airRig,
+        uToWorld: {value:new THREE.Matrix4()},
+        uEye: {value:new THREE.Vector3()},
         uIris: { value: 1 },
         uGrade: { value:new THREE.Vector4(1,1,1,1) },
         tDepth: { value:this.targets[0].depthTexture },
@@ -653,7 +658,9 @@ export class CRTPipeline {
 
     const u = this.material.uniforms;
     u.uTime.value = time;
-    if(scene.userData.light?.profile) u.uGrade.value.fromArray(scene.userData.light.profile.grade);
+    u.uToWorld.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
+    u.uEye.value.setFromMatrixPosition(camera.matrixWorld);
+    if(scene.userData.light?.profile) u.uGrade.value.fromArray(scene.userData.light.grade ?? scene.userData.light.profile.grade);
     u.uIris.value = scene.userData.light?.exposure ?? 1;
     // На 120 Гц новая пара полей не возникает дважды за 1/60 секунды.
     const dt = this._lastTime == null ? 0 : time - this._lastTime;

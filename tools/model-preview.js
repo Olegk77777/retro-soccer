@@ -366,8 +366,10 @@ function studioLights(cam) {
   place(edge,1,.48,-1);
   place(bounce,.85,.15,.42);
   lightRig.uDay.value=night ? 0:1;
+  lightRig.uFlood.value=night ? 1:0;
   lightRig.uRoof.value.set(-.6,.65,24,0);
-  rimRig.uRimW.value[0]=night?1:.62;
+  rimRig.uRimSun.value.w=.62;
+  rimRig.uRimW.value[0]=1;
   updateRim(cam,night ? null:key.position);
 }
 

@@ -1,0 +1,164 @@
+// До свистка в отдельной вкладке после загрузки моделей.
+// await (await import('./tools/sun-test.js')).checkSun(DBG)
+import { sunRig } from '../src/canopy.js';
+import { waterRig } from '../src/wet-grass.js';
+import { updateRim } from '../src/rimlight.js';
+import { updateEyes } from '../src/gaze.js';
+
+export async function checkSun(game=window.DBG) {
+  const {renderer,scene,camera,crt,match,ball,CONFIG:C}=game;
+  if(match.state!=='intro'||match.allPlayers.some(p=>!p.steps))throw Error('Нужна обложка с загруженными игроками');
+  const roofs=await (await fetch(new URL('../data/stadiums.json',import.meta.url))).json();
+  const d=scene.userData,L=d.light,gl=renderer.getContext();
+  const saved={mode:L.mode,sky:L.skyMode,shade:sunRig.uRoof.value.w,
+    roof:document.getElementById('set-roof').value,wet:C.weather.wet,ping:crt.ping};
+  const cam=camera.clone(), checks=[];
+  function ok(v,name) { if(!v)throw Error(name); checks.push(name); }
+  const draw=(id,seconds,sky='clear',rewind=false)=>{
+    L.select(id);
+    L.skyMode=sky;
+    // Проверка не трогает кольцо матча. Во время показа часов записи
+    // «прямой эфир» в этой пробе находится на семьдесят секунд впереди.
+    L.update(0,{state:'play',fixture:{started:9},replay:{
+      elapsed:seconds+9+(rewind?70:0),playing:rewind,playTime:seconds+9,
+    }});
+    cam.updateMatrixWorld();
+    updateRim(cam,L.sun);
+    updateEyes(match,cam);
+    d.grass.update(cam,crt.height,match);
+    ball.forCamera(cam,crt.height);
+    ball.updateShadow(L.sun);
+    d.shadows.update(L.weights,cam,L.sun,ball);
+    crt.ping=0;
+    crt.cut();
+    crt.render(scene,cam,1);
+    if(gl.getError())throw Error('Ошибка WebGL при смене света');
+  };
+  const read=()=>{
+    const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+    const crop=Math.floor(h*.62),a=new Uint8Array(w*crop*4);
+    gl.readPixels(0,Math.floor(h*.08),w,crop,gl.RGBA,gl.UNSIGNED_BYTE,a);
+    return a;
+  };
+  const delta=(a,b,limit=6)=>{
+    let n=0;
+    for(let i=1;i<a.length;i+=4) n+=Math.abs(a[i]-b[i])>limit;
+    return 4*n/a.length;
+  };
+  const memory=()=>[renderer.info.programs.length,renderer.info.memory.geometries,renderer.info.memory.textures].join('/');
+  const duration=60*C.match.realMinutes;
+  const model=match.teams[0].players[9];
+  try {
+    C.weather.wet=false;
+    cam.position.set(0,21,49);
+    cam.lookAt(0,1,0);
+    cam.fov=30;
+    cam.updateProjectionMatrix();
+    L.setShade(1);
+    d.setRoof(roofs.arc);
+    draw('evening',0);
+    const evening=read(),arc=d.canopy.geometry;
+    ok(d.bowl.roof.geometry===arc && d.bowl.photo.children.length>9,'Крыша, трибуны и мачты присутствуют на карте теней');
+    draw('evening',.37*duration);
+    ok(delta(evening,read())>.12,'Тень перемещается при неизменной камере');
+    draw('evening',0,'clear',true);
+    ok(delta(evening,read(),2)<.0001,'Перемотка возвращает тень на прежнее место');
+    draw('evening',duration,'fixed');
+    ok(delta(evening,read(),2)<.0001,'При постоянном свете вечер длится весь матч');
+    const rainMask=sunRig.uCanopy.value;
+    d.setRoof(roofs.stand);
+    draw('evening',0);
+    ok(d.canopy.geometry!==arc && d.bowl.roof.geometry===d.canopy.geometry &&
+      rainMask!==sunRig.uCanopy.value,'Кровля заменяется вместе с проекцией и укрытием от дождя');
+    ok(delta(evening,read())>.085,'У двух крыш различимы тени с рабочей камеры');
+    draw('day',31,'variable');
+    const shade=read();
+    draw('day',31,'clear');
+    ok(delta(shade,read())>.16,'Промежутки между облаками меняют рисунок газона');
+    draw('day',31,'variable',true);
+    ok(delta(shade,read(),2)<.0001,'Облака приходят в те же места при повторе');
+    draw('morning',0);
+    const morning=read();
+    draw('morning',0,'overcast');
+    ok(delta(morning,read())>.12 && L.state.sun<.1,'Низкое солнце смягчается при сплошной облачности');
+    draw('evening',duration*.62);
+    ok(L.flood>0 && L.flood<1 && L.sun && L.state.sun>0 && L.lamps.every(l=>l.intensity>0),
+       'В сумерках одновременно светят солнце и четыре мачты');
+    draw('evening',duration);
+    ok(!L.sun && !d.shadows.solar.mesh.visible && L.flood===1,'Ночь наступает без смены настройки');
+    const cycle=()=>{
+      for(const roof of [roofs.stand,roofs.arc]) {
+        d.setRoof(roof);
+        draw('morning',0);
+        draw('night',0);
+      }
+      return memory();
+    };
+    const warm=cycle();
+    ok(warm===cycle(),'Смена стадиона не накапливает программы, текстуры и геометрию');
+    const head=model._headBoneLook.getWorldPosition(cam.position.clone());
+    cam.position.copy(head);
+    cam.position.x+=1.65*Math.sin(model.rot-.81);
+    cam.position.z+=1.65*Math.cos(model.rot-.81);
+    cam.lookAt(head);
+    cam.fov=26;
+    cam.updateProjectionMatrix();
+    const last=duration*.88;
+    draw('evening',last-.01);
+    const near=read();
+    draw('evening',last+.01);
+    ok(delta(near,read(),3)<.003,'Плечи и лицо без скачка при полном переходе на мачты');
+    C.weather.wet=true;
+    // На мокром мяче блик мачты не должен включиться одним кадром,
+    // когда направленный источник окончательно уступит место лампам.
+    cam.position.copy(ball.mesh.position);
+    cam.position.y+=.17;
+    cam.position.x+=.37;
+    cam.position.z+=.61;
+    cam.near=.04;
+    cam.lookAt(ball.mesh.position);
+    cam.updateProjectionMatrix();
+    draw('evening',last-.01);
+    const leather=read();
+    draw('evening',last+.01);
+    const jump=delta(leather,read(),3);
+    ok(jump<.003,'Отражение ламп на мяче без скачка в конце сумерек, доля изменившихся пикселей '+jump);
+    cam.near=camera.near;
+    cam.position.set(37,1.45,4);
+    cam.lookAt(51,1.3,0);
+    cam.fov=48;
+    cam.updateProjectionMatrix();
+    draw('evening',0);
+    const wet=d.shadows.water;
+    ok(waterRig.uMirrorGain.value===1 && wet.mesh.count>200 &&
+      wet.mesh.count<=wet.mesh.instanceMatrix.count,'В воде отражаются позы и мяч, хватает места на всех');
+    const image=new Uint8Array(wet.target.width*wet.target.height*4);
+    renderer.readRenderTargetPixels(wet.target,0,0,wet.target.width,wet.target.height,image);
+    ok(image.some((v,i)=>i%4===3 && v>0),'Отражение попало в кадр у ворот');
+    cam.position.set(0,21,49);
+    cam.lookAt(0,1,0);
+    draw('evening',0);
+    ok(!waterRig.uMirrorGain.value,'На общей камере отключено построение отражений фигур');
+    C.weather.wet=false;
+    cam.position.set(37,1.45,4);
+    cam.lookAt(51,1.3,0);
+    draw('evening',0);
+    ok(!waterRig.uMirrorGain.value,'На сухом поле нет отражений даже вблизи');
+    return {checks,resources:warm};
+  } finally {
+    C.weather.wet=saved.wet;
+    d.setRoof(roofs[saved.roof]);
+    L.select(saved.mode);
+    L.skyMode=saved.sky;
+    L.setShade(saved.shade);
+    L.update(0,match);
+    updateRim(camera,L.sun);
+    updateEyes(match,camera);
+    d.grass.update(camera,crt.height,match);
+    ball.forCamera(camera,crt.height);
+    ball.updateShadow(L.sun);
+    d.shadows.update(L.weights,camera,L.sun,ball);
+    crt.ping=saved.ping;
+    crt.cut();
+  }
+}

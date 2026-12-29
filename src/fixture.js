@@ -31,6 +31,7 @@ export class Fixture {
   current = null;
 
   reset(m, opener) {
+    this.started = m.replay?.elapsed || 0;
     this.period = 1;
     this.series=null;
     this.practice=false;

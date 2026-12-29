@@ -1,0 +1,12 @@
+{
+  "arc": {
+    "label":"АРКА", "height":22.6, "radius":44.8, "bow":5.4, "rise":3.7,
+    "truss":4.3, "bayRise":0.26, "bays":14, "bendBays":18, "towerEvery":7,
+    "sides":[[1,0],[0.84,-0.5],[0.92,0.4],[0.84,-0.5]]
+  },
+  "stand": {
+    "label":"ДВЕ ТРИБУНЫ", "height":21.4, "radius":48, "bow":0.8, "rise":1.4,
+    "truss":2.7, "bayRise":1.15, "bays":10, "bendBays":16, "towerEvery":5,
+    "sides":[[1,0],[0,0],[0.78,0.5],[0,0]]
+  }
+}

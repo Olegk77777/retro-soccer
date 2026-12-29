@@ -35,7 +35,7 @@
 .cover-controls { margin:7.5% 2% 0 0; transform:skewX(var(--tv-skew)); }
 .sky-controls, #light-modes, #level-modes, .sg-row { display:flex; gap:3px; }
 .sky-controls, #level-modes { margin:.26em 0; }
-#light-modes { flex:3; }
+#light-modes { flex:4; }
 #sound-gate #rain-toggle { flex:1; margin-left:.4em; }
 #rain-toggle {
   --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 15a5 5 0 0 1 0-10 7.5 7.5 0 0 1 14 1 4.5 4.5 0 0 1 0 9Z'/%3E%3Cpath stroke='black' stroke-width='2.5' stroke-linecap='round' d='M6 18l-2 4m8-4-2 4m8-4-2 4'/%3E%3C/svg%3E");
@@ -62,6 +62,9 @@
   -webkit-mask:center / contain no-repeat var(--icon); mask:center / contain no-repeat var(--icon);
 }
 .sky-controls [aria-pressed=true]::before { background:var(--tv-gold); }
+#light-modes [value=morning] {
+  --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 17a7 7 0 0 1 14 0zM0 19h24v2H0zM11 10V6H8l4-5 4 5h-3v4zM0 15h4v2H0zM20 15h4v2h-4z'/%3E%3C/svg%3E");
+}
 #light-modes [value=day] {
   --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Cpath stroke='black' stroke-width='2.4' d='M12 0v4m0 16v4M0 12h4m16 0h4M3 3l3 3m12 12l3 3M3 21l3-3M18 6l3-3'/%3E%3C/svg%3E");
 }
@@ -453,4 +456,15 @@
   content:attr(data-number); position:absolute; inset:0; display:grid; place-items:center;
   color:var(--number); font:700 30cqw/1 var(--tv-font);
   text-shadow:.045em .04em 0 #10204442;
+}
+
+/* Пять клавиш в одной строке. На узком стекле оставляем подпись. */
+#sound-gate .sky-controls button { font-size:max(10px,.83em); gap:.28em; }
+@container (max-width: 920px) and (min-aspect-ratio: 1/1) {
+  .sky-controls button::before { display:none; }
+  #sound-gate .sky-controls button { font-size:max(9px,.84em); letter-spacing:0; }
+}
+@container (max-width: 480px) {
+  .sky-controls button::before { display:none; }
+  #sound-gate .sky-controls button { font-size:clamp(9px,3.1cqw,13px); letter-spacing:0; }
 }

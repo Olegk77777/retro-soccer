@@ -18,42 +18,6 @@ export function mastPositions() {
   return lightSources('night');
 }
 
-// Пятна прожекторов, впечатанные прямо в текстуру газона: в рантайме
-// бесплатно, а поле перестаёт быть ровным зелёным сукном.
-// ctx уже содержит траву и полосы покоса; разметка рисуется ПОСЛЕ.
-export function paintPitchLight(ctx, w, h) {
-  const L = CONFIG.atmosphere.pitchLight;
-
-  // Мягкое затемнение к краям: дальние углы поля до мачт не достают
-  ctx.save();
-  ctx.globalCompositeOperation = 'multiply';
-  const dark = ctx.createRadialGradient(w / 2, h / 2, w * 0.18, w / 2, h / 2, w * 0.62);
-  dark.addColorStop(0, 'rgba(255,255,255,1)');
-  dark.addColorStop(1, `rgba(${Math.round(255 * (1 - L.falloff))},${Math.round(255 * (1 - L.falloff))},${Math.round(255 * (1 - L.falloff * 0.85))},1)`);
-  ctx.fillStyle = dark;
-  ctx.fillRect(0, 0, w, h);
-  ctx.restore();
-
-  // Четыре пятна: лампы стоят по углам и бьют внутрь, поэтому центр пятна
-  // смещён от угла к середине поля.
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const cx = w / 2 + sx * w * L.poolInset;
-      const cy = h / 2 + sz * h * L.poolInset;
-      const r = w * L.poolRadius;
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      g.addColorStop(0, `rgba(255,250,225,${L.pool})`);
-      g.addColorStop(0.45, `rgba(240,245,220,${L.pool * 0.42})`);
-      g.addColorStop(1, 'rgba(200,220,190,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-    }
-  }
-  ctx.restore();
-}
-
 // Мягкое круглое пятно с крестовым бликом — текстура гало ламп.
 // Крест «звезды» — типичная засветка ТВ-оптики на ярком источнике.
 function createHaloTexture() {
@@ -760,7 +724,7 @@ export class GroundShadows {
 
     // На ближнем плане у каждой мачты к полутени добавляются проекции
     // 12 участков скелета. По-прежнему одна отрисовка на все фигуры.
-    const capacity = maxCasters * (13*this.masts.length + 2);
+    const capacity = maxCasters * (13*this.masts.length + 3);
     this.strength=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
     this.strength.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aShadow',this.strength);
@@ -839,7 +803,9 @@ export class GroundShadows {
   }
 
   update(weights=CONFIG.atmosphere.light.weights,camera=null,sun=null,ball=null) {
+    this.ball=ball;
     this.solar.update(sun,this.casters,ball);
+    const flood=sun ? lightRig.uFlood.value : 1;
     const S = this.cfg;
     const d = this._dummy;
     let i = 0;
@@ -851,7 +817,7 @@ export class GroundShadows {
       const pose=a.player;
       if (pose?.group.visible===false) continue;
       const air=Math.max(0,pose?.group.position.y||0);
-      const cameraDist=!sun && camera && pose?.steps ? camera.position.distanceTo(pose.group.position) : Infinity;
+      const cameraDist=flood>0 && camera && pose?.steps ? camera.position.distanceTo(pose.group.position) : Infinity;
       const close=1-THREE.MathUtils.smoothstep(cameraDist,S.detailNear,S.detailFar);
       // На общем плане оставляем читаемый силуэт от главной мачты.
       // Остальные три только подсвечивают края. Один буфер, одна отрисовка.
@@ -876,7 +842,23 @@ export class GroundShadows {
           this.mesh.setMatrixAt(i++,d.matrix);
         }
       }
-      if (sun) continue;
+      // В тени трибуны обе ноги всё равно перекрывают часть небосвода.
+      // Ширина полутени зависит от расстояния между ногами и высоты прыжка.
+      if(pose?.steps && flood<1) {
+        const [left,right]=pose.steps.limbs;
+        const a=left.foot.getWorldPosition(this._sole),b=right.foot.getWorldPosition(this._shoe);
+        const w=Math.min(1.18,Math.hypot(b.x-a.x,b.z-a.z));
+        const h=Math.max(0,Math.min(a.y,b.y)-.12);
+        const dir=Math.atan2(b.x-a.x,b.z-a.z);
+        const len=.98+w*1.26+h*.47;
+        d.rotation.set(0,dir,0);
+        d.position.set(.5*(a.x+b.x-len*Math.sin(dir)),.019,.5*(a.z+b.z-len*Math.cos(dir)));
+        d.scale.set(.96+h*.55,1,len);
+        d.updateMatrix();
+        this.strength.setX(i,-.68*(1-flood)/(1+2*h+w*.6));
+        this.mesh.setMatrixAt(i++,d.matrix);
+      }
+      if (!flood) continue;
       for (const m of this.masts) {
         const dx = px - m.x;
         const dz = pz - m.z;
@@ -887,7 +869,7 @@ export class GroundShadows {
         const jump=air/m.y;
         d.position.set(px+dx*jump, 0.02, pz+dz*jump);
         const shape=mast===0 ? key : close;
-        const strength=Math.min(1.17,.17+weights[mast++]);
+        const strength=Math.min(1.17*flood,.17*flood+weights[mast++]);
         this.strength.setX(i,strength*(1-.73*shape)/(1+air*1.7));
         d.rotation.set(0, Math.atan2(dx / dist, dz / dist), 0);
         d.scale.set(S.width + S.widthGrow * len, 1, flat?len*.55:len);

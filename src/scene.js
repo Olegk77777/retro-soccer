@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
 import { GoalSystem } from './goal.js';
 import {
-  mastPositions, paintPitchLight, buildFloodlightHalos, buildLightShafts,
+  mastPositions, buildFloodlightHalos, buildLightShafts,
   CameraFlashes, GroundShadows, Midges, CrowdWave,
 } from './atmosphere.js';
 import { Flares } from './flares.js';
@@ -17,6 +17,8 @@ import { NearGrass } from './turf-blades.js';
 import { gradeTurf, mow } from './turf.js';
 import { terraceArtwork, buildTouchline } from './terraces.js';
 import { Supporters } from './supporters.js';
+import { wetView } from './wet-grass.js';
+import { skyDome } from './stadium-air.js';
 import { buildCanopy } from './canopy.js';
 import { StadiumLight, pitchLight, apronLight, paintLight } from './stadium-light.js';
 import { initRim, addRim, rimRig } from './rimlight.js';
@@ -85,7 +87,7 @@ function drawMirroredTiles(ctx, img, width, height, tileSize) {
 // 0% — прежняя ухоженная плитка; 50% — умеренная карта всего поля;
 // 100% — сильно вытоптанная. Разметка остаётся кодом: так её размеры всегда
 // точны, а на дальней камере линии не мигают.
-function createPitchTexture(night) {
+function createPitchTexture() {
   const F = CONFIG.field;
   const scale = 16; // пикселей на метр
   const w = F.length * scale;
@@ -155,7 +157,6 @@ function createPitchTexture(night) {
       ctx.fillRect(0,0,w,h);
     }
     mow(ctx,findPattern(pattern),scale);
-    if(night) paintPitchLight(ctx,w,h);
     // Известь рисует шейдер в метрах поверх всех карт.
   };
 
@@ -167,12 +168,6 @@ function createPitchTexture(night) {
   const width=()=>findPattern(pattern).kind==='rings' ? -findPattern(pattern).bandMeters :
     F.length/findPattern(pattern).tones.length;
   tex.userData.mowing={value:width()};
-  tex.userData.night = (on) => {
-    if (night===on) return;
-    night=on;
-    paint();
-    markTextureDirty(tex);
-  };
   tex.userData.setWear = (value) => {
     wear = Math.max(0, Math.min(1, Number(value) || 0));
     paint();
@@ -467,6 +462,8 @@ function buildFloodlights(scene) {
     housing.position.z=-.337;
     lamp.add(housing);
     scene.add(lamp);
+    scene.userData.bowl.add(pole);
+    scene.userData.bowl.add(housing);
   }
   buildFloodlightHalos(scene);
   buildLightShafts(scene);
@@ -579,34 +576,18 @@ function buildBoards(scene) {
   }
 }
 
-// Один фон на стадион, при смене времени меняется только градиент.
-function createSkyTexture() {
-  const c=document.createElement('canvas');
-  c.width=4;
-  c.height=256;
-  const ctx=c.getContext('2d');
-  const tex=new THREE.CanvasTexture(c);
-  tex.colorSpace=THREE.SRGBColorSpace;
-  tex.userData.paint=(stops)=>{
-    const g=ctx.createLinearGradient(0,0,0,c.height);
-    stops.forEach((color,i)=>g.addColorStop([0,.55,.82,1][i],color));
-    ctx.fillStyle=g;
-    ctx.fillRect(0,0,c.width,c.height);
-    tex.needsUpdate=true;
-  };
-  return tex;
-}
-
-export function buildStadium(mode=CONFIG.atmosphere.lighting.default) {
+export function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=CONFIG.atmosphere.roof) {
   const F = CONFIG.field;
   const scene = new THREE.Scene();
-  scene.background = createSkyTexture();
+  skyDome(scene);
   scene.userData.nightLights=[];
-  scene.userData.canopy=buildCanopy(scene);
-  // Когда камера уже над козырьком, его ближнее ребро может попасть в
-  // поле зрения поверх газона. Маска тени не зависит от видимости сетки.
-  scene.onBeforeRender=(_renderer,_scene,camera)=>{
-    scene.userData.canopy.visible=camera.position.y<CONFIG.atmosphere.roof.height-1.1;
+  scene.userData.canopy=buildCanopy(scene,roof);
+  // Дальнюю трибуну видно и на общем плане. Ближние части, которые
+  // закрыли бы игру, отсекает материал крыши, их тень остаётся на поле.
+  scene.onBeforeRender=(renderer,_scene,camera)=>{
+    const {bowl,light,shadows}=scene.userData;
+    bowl.update(renderer,light.sun);
+    wetView(renderer,camera,shadows);
   };
   // Дымка. Прежние 130 м начинались ДАЛЬШЕ всего, что видно с ТВ-камеры
   // (дальняя трибуна — метров 120), поэтому воздушной перспективы не было
@@ -615,9 +596,8 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default) {
   const HZ = CONFIG.atmosphere.haze;
   scene.fog = new THREE.Fog(HZ.color, HZ.near, HZ.far);
 
-  // Газон с разметкой. MeshBasic = без освещения: яркая «запечённая» картинка,
-  // как на PS1 — там свет на поле тоже был нарисован, а не посчитан.
-  const pitchTexture = createPitchTexture(mode==='night');
+  // Свет на дёрне и разметке вычисляет один шейдер, включая сумерки.
+  const pitchTexture = createPitchTexture();
   scene.userData.pitchTexture=pitchTexture;
   scene.userData.grass=new NearGrass(scene,pitchTexture);
   const pitch = new THREE.Mesh(
@@ -649,6 +629,7 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default) {
   scene.userData.corners = new CornerFlags(scene);
   buildBoards(scene);
   const stands = buildStands(scene);
+  for(const stand of stands) scene.userData.bowl.add(stand);
   buildTouchline(scene, stands, PACK.teams);
   buildFloodlights(scene);
 
@@ -673,7 +654,7 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default) {
   masts.forEach((m, i) => {
     // distance = 0, decay = 0: затухание ровно 1.0, то есть яркость постоянная,
     // а личным у каждой лампы остаётся НАПРАВЛЕНИЕ — ради него всё и делается.
-    // Честное затухание разошлось бы с пятнами, запечёнными в текстуру газона.
+    // Распределение по полю задаёт fieldLight, общая для ткани и травы.
     const lamp = new THREE.PointLight(
       LT.mastColor, LT.mastIntensity * (LT.weights[i] ?? 1), 0, 0,
     );

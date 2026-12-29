@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { lightSources } from './daylight.js';
 import { sunRig, roofGLSL } from './canopy.js';
+import { filmGLSL, waterRig } from './wet-grass.js';
 import { chalkGLSL, grassFibre } from './turf.js';
+import { airRig, airState } from './stadium-air.js';
+import { sunlightTime, sunState } from './solar-cycle.js';
 import { LightScore } from './light-score.js';
 
 // Мелкие пучки в один канал. Карта замыкается по обоим краям.
@@ -25,6 +28,10 @@ let blades;
 export const lightRig = {
   ...sunRig,
   uWet: { value:0 },
+  uWetTime: {value:0},
+  uSky:airRig.uSky,
+  uAir:airRig.uAir,
+  uDiffuse: {value:new THREE.Vector3(1,1,1)},
   uFloods: { value:Array.from({length:4},()=>new THREE.Vector3()) },
   uTurfDay: { value:new THREE.Vector3() },
   uTurfShade: { value:new THREE.Vector3() },
@@ -46,8 +53,10 @@ export const windPattern = /* glsl */ `
 const surface =
   roofGLSL + windPattern +
   /* glsl */ `
-  uniform vec3 uTurfDay, uTurfShade;
-  uniform float uWet;
+  uniform vec3 uTurfDay, uTurfShade, uDiffuse;
+  uniform float uWet,uWetTime;
+  uniform vec3 uSky[4];
+  uniform vec4 uAir;
   uniform vec3 uFloods[4];
   uniform vec4 uMastPools[4];
   uniform vec3 uSector[2], uFire[2];
@@ -72,16 +81,18 @@ const surface =
     vec3 light;
     if(uDay>.5){
       vec3 sun=normalize(vec3(uRoof.x,1.,uRoof.y));
-      light=vec3(.057,.084,.105)+vec3(.21,.21,.18)*
+      light=vec3(.032,.037,.042)+vec3(.24,.23,.20)*
         pow(max(0.,dot(sun,R)),17.)*daylight(point);
-    } else {
-      light=vec3(.014,.028,.065);
+    } else light=vec3(0.);
+    if(uFlood>0.) {
+      vec3 flood=vec3(.012,.019,.035);
       for(int i=0;i<4;i++){
         vec3 L=normalize(uFloods[i]-point);
         float spec=pow(max(0.,dot(L,R)),15.);
         vec3 tint=mix(vec3(.68,.83,1.),vec3(1.,.90,.72),uMastPools[i].w);
-        light+=tint*uMastPools[i].z*spec*(.19+.54*spec*spec);
+        flood+=tint*uMastPools[i].z*spec*(.19+.54*spec*spec);
       }
+      light=mix(light,flood,uFlood);
     }
     return light*sheen*film;
   }
@@ -89,11 +100,11 @@ const surface =
     vec3 field=vec3(0.);
     for(int i=0;i<4;i++) {
       vec4 pool=uMastPools[i];
-      vec2 d=(p-pool.xy)*vec2(.028,.038);
+      vec2 d=(p-pool.xy)*vec2(.033,.041);
       float beam=exp2(-dot(d,d))*pool.z;
-      field+=beam*mix(vec3(.84,.99,1.21),vec3(1.15,1.02,.83),pool.w);
+      field+=beam*mix(vec3(.73,.94,1.31),vec3(1.32,1.04,.68),pool.w);
     }
-    return (vec3(.78,.83,.87)+field*.26)*(1.-cloud(p)*.22);
+    return (vec3(.53,.59,.69)+field*.39)*(1.-cloud(p)*.20);
   }
 `;
 
@@ -112,40 +123,57 @@ export function surfaceLight(shader, kind) {
     shader.fragmentShader='uniform sampler2D uTurf;\n'+shader.fragmentShader;
   }
   if (kind === 'pitch') {
+    Object.assign(shader.uniforms,waterRig);
+    shader.vertexShader='varying vec4 vWaterClip;\n'+shader.vertexShader.replace(
+      '#include <project_vertex>','#include <project_vertex>\n vWaterClip=gl_Position;');
+    const G=CONFIG.goal;
+    shader.uniforms.uGoalFrame={value:new THREE.Vector3(G.width*.5+G.postRadius,G.height+G.postRadius,G.postRadius)};
     const F=CONFIG.field;
     shader.uniforms.uLine={value:CONFIG.atmosphere.pitchTexture.line};
     shader.uniforms.uPitch={value:new THREE.Vector4(F.length/2,F.width/2,F.boxDepth,F.boxHalfWidth)};
     shader.uniforms.uBlades = { value: CONFIG.atmosphere.pitchTexture.grain };
-    shader.fragmentShader = chalkGLSL+'uniform float uBlades,uMowing;\n' + shader.fragmentShader;
+    shader.fragmentShader = chalkGLSL+filmGLSL+'uniform float uBlades,uMowing;\n' + shader.fragmentShader;
   }
   // Только прямой свет скрывается за крышей. Небо и отражение от газона
   // остаются даже на тёмной половине. Мяч сохраняет яркость на дальнем плане.
   if (kind==='player' || kind==='ball') {
-    shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>', `
+    // В сумерках мачты и солнце работают вместе. Сохраняем вклад ламп
+    // до расчёта направленного света, чтобы кровля не гасила прожекторы.
+    const lamps=THREE.ShaderChunk.lights_fragment_begin.replace(
+      '#if ( NUM_DIR_LIGHTS > 0 )', 'vec3 lamps=reflectedLight.directDiffuse, lampGlints=reflectedLight.directSpecular;\n#if ( NUM_DIR_LIGHTS > 0 )');
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <lights_fragment_begin>',lamps+`
+      float solarKey=uDay>.5 ? daylight(vStadium) : 0.;
       if (uDay>.5) {
-        float key=daylight(vStadium)*(1.-.15*cloud(vStadium.xz));
-        reflectedLight.directDiffuse*=key;
-        reflectedLight.directSpecular*=key;
-        totalEmissiveRadiance*=${kind==='ball' ? '.74' : '.24'};
-      }
-      #include <aomap_fragment>`);
+        reflectedLight.directDiffuse=mix(lamps,reflectedLight.directDiffuse,solarKey);
+        reflectedLight.directSpecular=mix(lampGlints,reflectedLight.directSpecular,solarKey);
+        totalEmissiveRadiance*=mix(${kind==='ball' ? '.74' : '.16'},1.,uFlood);
+      }`);
   }
   const body = {
     crowd:`
       if(uDay>.5) {
         vec3 cloth=pow(max(outgoingLight,vec3(.0)),vec3(.85));
-        outgoingLight=(cloth+vec3(.018,.017,.016))*mix(vec3(.52,.59,.72),vec3(1.13,1.03,.9),daylight(vStadium));
+        vec3 seats=(cloth+vec3(.008,.009,.012))*mix(vec3(.32,.43,.63)*uDiffuse,vec3(1.22,1.09,.91),daylight(vStadium));
+        outgoingLight=mix(seats,outgoingLight,uFlood);
       }
+      float level=smoothstep(0.,15.,vStadium.y);
+      outgoingLight*=1.-.50*level;
+      vec2 sector=vec2(vStadium.x+vStadium.z*.74,vStadium.z-vStadium.x*.74);
+      float local=texture2D(uCloudMap,sector*.012).r;
+      outgoingLight*=.64+local*.64;
       outgoingLight+=spill(vStadium)*(.15+diffuseColor.rgb);`,
     crew:`
       if (vFogDepth<9.) discard;
-      outgoingLight*=uDay>.5 ? mix(vec3(.51,.61,.73),vec3(1.17,1.13,1.07),daylight(vStadium)) : vec3(.42,.45,.58);
+      outgoingLight*=mix(mix(vec3(.42,.52,.71)*uDiffuse,vec3(1.23,1.14,.98),daylight(vStadium)),vec3(.42,.45,.58),uFlood);
       outgoingLight+=spill(vStadium)*.28;`,
     print:`
-      if(uDay>.5) outgoingLight*=mix(vec3(.49,.54,.68),vec3(1.19,1.15,1.08),daylight(vStadium));`,
+      vec3 paint=mix(vec3(.31,.40,.57)*uDiffuse,vec3(1.04,.99,.90),daylight(vStadium));
+      outgoingLight*=mix(paint,vec3(.67,.65,.62),uFlood);`,
     net:'diffuseColor.a*=daylight(vStadium);',
     ball:`
-      if(uDay>.5) outgoingLight+=.04*diffuseColor.rgb;
+      if(uDay>.5) outgoingLight+=(.04+.072*(1.-solarKey))*(1.-uFlood)*diffuseColor.rgb;
+      outgoingLight*=mix(1.,skyLight(vStadium),.33*(1.-solarKey));
       // У влажной кожи остаются отдельные отражения мачт, особенно
       // вдоль тёмных рёбер. На общем плане убираем мерцание точек.
       float closeUp=1.-smoothstep(3.2,12.,distance(vStadium,cameraPosition));
@@ -158,13 +186,14 @@ export function surfaceLight(shader, kind) {
         float sharp=mix(29.,112.,uWet);
         if (uDay>.5) {
           vec3 L=normalize(vec3(uRoof.x,1.,uRoof.y));
-          gloss+=vec3(.57,.56,.53)*daylight(vStadium)*pow(max(0.,dot(R,L)),sharp*.71);
-        } else {
+          gloss+=vec3(.57,.56,.53)*solarKey*pow(max(0.,dot(R,L)),sharp*.71);
+        }
+        if(uFlood>0.) {
           for (int i=0;i<4;i++){
             vec3 L=normalize(uFloods[i]-vStadium);
             float m=pow(max(0.,dot(R,L)),sharp);
             vec3 tint=mix(vec3(.68,.83,1.),vec3(1.,.90,.72),uMastPools[i].w);
-            gloss+=tint*uMastPools[i].z*m*(.27+.69*m*m);
+            gloss+=tint*uFlood*uMastPools[i].z*m*(.27+.69*m*m);
           }
         }
         outgoingLight+=gloss*closeUp*mix(.34,1.22,uWet);
@@ -172,9 +201,15 @@ export function surfaceLight(shader, kind) {
       // Свет от дерна постепенно перекрывается самим мячом.
       outgoingLight*=mix(vec3(.17,.23,.14),vec3(1.),smoothstep(-.016,.084,vStadium.y));`,
     player:`
-      if(uDay<.5) outgoingLight*=fieldLight(vStadium.xz);
-      else outgoingLight+=(1.-daylight(vStadium))*
-        (diffuseColor.rgb*vec3(.15,.19,.24)+sqrt(max(diffuseColor.rgb,vec3(0.)))*.064);
+      outgoingLight*=mix(1.,skyLight(vStadium),.72*(1.-solarKey));
+      if(uFlood>0.)outgoingLight*=mix(vec3(1.),fieldLight(vStadium.xz),uFlood);
+      if(uDay>.5) {
+        // У травы заполняющий свет зеленее, верх плеч и макушка видят небо.
+        float up=dot(normal,viewMatrix[1].xyz);
+        vec3 bounce=mix(vec3(.091,.135,.062),vec3(.08,.112,.16),smoothstep(-.84,.43,up));
+        outgoingLight+=(1.-uFlood)*(1.-solarKey)*(diffuseColor.rgb*(bounce+.061)+
+          sqrt(max(diffuseColor.rgb,vec3(0.)))*.044);
+      }
       outgoingLight+=spill(vStadium)*(.09+diffuseColor.rgb);`,
     apron:`
       float verge=smoothstep(.0,.048,outgoingLight.g-outgoingLight.r);
@@ -182,7 +217,8 @@ export function surfaceLight(shader, kind) {
       float grain=texture2D(uTurf,vStadium.xz*.75).r-.46;
       outgoingLight*=1.+verge*(.49*clump+1.1*grain);
       vec3 tint=mix(vec3(1.04),uTurfDay*.94,verge);
-      outgoingLight*=uDay>.5 ? tint*mix(uTurfShade,vec3(1.),daylight(vStadium)) : fieldLight(vStadium.xz)*vec3(.68,.75,.91);
+      vec3 apron=tint*mix(uTurfShade*uDiffuse*skyLight(vStadium),vec3(1.),daylight(vStadium));
+      outgoingLight*=mix(apron,fieldLight(vStadium.xz)*vec3(.68,.75,.91),uFlood);
       if(uWet>.5) outgoingLight=outgoingLight*.72+wetLight(vStadium,grain,clump)*mix(1.2,.62,verge);
       outgoingLight+=spill(vStadium)*(.08+diffuseColor.rgb);`,
     pitch:`
@@ -209,6 +245,15 @@ export function surfaceLight(shader, kind) {
       // На дальнем плане остаются участки разного цвета. У ближней
       // бровки скользящий свет выделяет кончики стеблей на каждом проходе.
       float sweep=dot(view,view);
+      // Сырая земля между пучками темнее, освещённые семена блестят
+      // по направлению к камере. Крупный разнотон остаётся и на общем плане.
+      float darkPatch=texture2D(uCloudMap,p*.019+.43).r;
+      float straw=clamp(.52+1.15*rough+tuft*1.2-.5*darkPatch,0.,1.);
+      vec3 grass=outgoingLight;
+      float grey=dot(grass,vec3(.24,.65,.11));
+      grass=mix(grass,vec3(grey),.14+.16*uWet+.10*uAir.y);
+      grass*=mix(vec3(.83,.91,.89),vec3(1.26,1.07,.88),straw);
+      outgoingLight=grass*(.85+.23*darkPatch);
       outgoingLight*=1.-glint+sweep*(.032+.045*nearGrass);
       outgoingLight+=vec3(.008,.013,.006)*sweep*sweep*(1.+rough);
       float white=chalk(p,clump+fine*.72);
@@ -219,17 +264,35 @@ export function surfaceLight(shader, kind) {
       if(uDay>.5) {
         float sun=daylight(vStadium);
         vec3 tint=mix(uTurfDay,vec3(1.12,1.13,1.08),white);
-        lit=tint*mix(uTurfShade,vec3(1.),sun)*(1.-.17*cloud(p)*sun);
-      } else {
-        lit=fieldLight(p)*mix(vec3(.79,.92,.84),vec3(.95,1.,1.04),white);
+        // Примятые стебли ловят солнце только против света. Граница
+        // крыши пересекает и известь, и блик, и саму фактуру дёрна.
+        vec3 ray=normalize(vec3(uRoof.x,1.,uRoof.y));
+        float back=clamp(-dot(ray.xz,view),0.,1.);
+        float lean=roll*dot(ray.xz,nap);
+        float flash=max(.0,fine+rough*.48+clump*.62);
+        float tips=(.028+.32*back*back)*(.55+.34*lean+rough*.67+tuft*.75+flash*flash*5.);
+        vec3 sky=mix(uTurfShade*uDiffuse,vec3(.35,.43,.57)*uDiffuse,white);
+        sky+=vec3(.042,.034,.06)*(darkPatch-.31);
+        sky*=skyLight(vStadium);
+        lit=tint*mix(sky,vec3(1.03,1.,.96),sun);
+        outgoingLight+=vec3(.196,.15,.068)*tips*sun*(1.-white);
+      } else lit=vec3(0.);
+      if(uFlood>0.) {
+        vec3 night=fieldLight(p)*mix(vec3(.79,.92,.84),vec3(.95,1.,1.04),white);
+        float rim=smoothstep(.2,1.1,length(p*vec2(.014,.021)));
+        night*=mix(vec3(1.29,1.31,1.56),vec3(.83,.85,1.03),rim)*(1.-white)+white;
+        lit=mix(lit,night,uFlood);
       }
       if(uWet>.5) {
-        outgoingLight*=mix(vec3(.57,.70,.81),vec3(.94),white);
-        float streak=texture2D(uTurf,p*vec2(.009,.092)+.72).r-.46;
-        outgoingLight+=wetLight(vStadium,rough+fine*.83+streak*.7,clump+tuft+streak)
-          *(1.-.68*white);
+        outgoingLight*=mix(vec3(.71,.70,.75),vec3(.92),white);
       }
       outgoingLight*=lit;
+      if(uWet>.5) {
+        float streak=texture2D(uTurf,p*vec2(.009,.092)+.72).r-.46;
+        vec3 bounce=wetLight(vStadium,rough+fine*.83+streak*.7,clump+tuft+streak);
+        outgoingLight+=bounce*(1.-.68*white);
+        outgoingLight=rainFilm(outgoingLight,p,rough,clump,fine,white);
+      }
       outgoingLight+=spill(vStadium)*(.08+diffuseColor.rgb);`,
   }[kind];
   shader.fragmentShader =
@@ -266,7 +329,6 @@ export function paintLight(shader) { surfaceLight(shader,'print'); }
 export class StadiumLight {
   constructor(scene, masts, lamps, sky, rim, mode) {
     this.data = scene.userData;
-    this.background=scene.background;
     this.daylight=new THREE.DirectionalLight(0xffffff,0);
     scene.add(this.daylight);
     this.nightSky=sky.color.clone();
@@ -279,6 +341,9 @@ export class StadiumLight {
     this.weights = CONFIG.atmosphere.light.weights.slice();
     this.haze = scene.fog.color.clone();
     this.exposure = 1;
+    this.skyMode='variable';
+    this.grade=[1,1,1,1];
+    this.tint=new THREE.Color();
     const L = CONFIG.atmosphere.pitchLight,
       F = CONFIG.field;
     masts.forEach((m, i) => {
@@ -294,7 +359,7 @@ export class StadiumLight {
   }
 
   select(id) {
-    const A=CONFIG.atmosphere, d=this.data;
+    const A=CONFIG.atmosphere;
     const wet=CONFIG.weather.wet;
     if(!Object.hasOwn(A.lighting.modes,id) || (id===this.mode && wet===this.wet)) return;
     this.wet=wet;
@@ -302,46 +367,8 @@ export class StadiumLight {
     const v=this.profile=A.lighting.modes[id];
     this.mode=id;
     this.sources=lightSources(id);
-    const night=!v.sun;
-    this.sun=night ? null : this.sources[0];
-    const fog=night ? A.haze : v;
-    this.fog.near=wet ? Math.min(fog.near,night?20:32) : fog.near;
-    this.haze.set(wet ? (night ? 0x506783 : 0xaebdc7) : (night ? A.haze.color : v.fog));
-    this.background.userData.paint(wet ? (night ? CONFIG.weather.night : CONFIG.weather.sky) : v.horizon);
-    d.pitchTexture.userData.night(night);
-    for (const obj of d.nightLights) obj.visible=night;
-    d.midges.points.visible=night && !wet;
-    d.flashes.material.uniforms.uGain.value=A.flashes.gain*(night?1:.18);
-    d.canopy.material.color.setScalar(night ? .26 : 1);
-    for(const s of d.flashes.stands) {
-      const m=s.material;
-      m.userData.baseDim=night ? A.stands.exposure : v.crowd;
-      m.color.setScalar(m.userData.baseDim);
-    }
-    // Состав ламп инвариантен. При выборе света в паузе меняются
-    // яркости и общие параметры, шейдеры футболистов не перевыпускаются.
-    lightRig.uDay.value=night ? 0 : 1;
-    this.rim.uRimColor.value.set(night ? A.rim.color ?? A.light.mastColor : v.tint);
-    if(night) {
-      this.daylight.intensity=0;
-      this.sky.color.copy(this.nightSky);
-      this.sky.groundColor.copy(this.nightGround);
-    } else {
-      this.daylight.position.set(this.sun.x,this.sun.y,this.sun.z);
-      this.daylight.color.set(wet ? 0xd5e4ee : v.tint);
-      this.daylight.intensity=v.direct*(wet ? .59 : 1);
-      this.sky.color.set(wet ? 0xd3e1ed : v.sky);
-      this.sky.groundColor.set(v.ground);
-      lightRig.uRoof.value.setX(this.sun.x).setY(this.sun.z);
-      lightRig.uTurfDay.value.fromArray(v.turf);
-      lightRig.uTurfShade.value.fromArray(v.shade);
-      if(wet) {
-        lightRig.uTurfDay.value.multiplyScalar(.94);
-        lightRig.uTurfShade.value.lerp(lightRig.uTurfShade.value.clone().setScalar(1),.4);
-      }
-      d.shadows.solar.power.value=v.shadow*(wet ? .63 : 1);
-      for (const m of d.glass) m.color.set(0x7b8287);
-    }
+    this.sun=v.sun ? this.sources[0] : null;
+    this.data.midges.points.visible=!v.sun && !wet;
   }
 
   setShade(value) {
@@ -363,33 +390,76 @@ export class StadiumLight {
       t = this.score.time;
     data.flagTime.value=t;
     lightRig.uDrift.value.set(t * C.wind[0], t * C.wind[1], v.smoke);
-    const day=this.sun, p=this.profile;
-    this.exposure=day ? p.exposure*(1+(v.exposure-C.base.exposure)*.32) : v.exposure;
-    this.sky.intensity=day ? p.ambient*(this.wet ? 1.21 : 1) : L.hemiIntensity*v.sky;
-    this.fog.far=this.wet ? (day ? 199 : 158)/v.haze : (day ? p.far : haze.far/v.haze);
-    this.fog.color.copy(this.haze).multiplyScalar(day ? 1 : v.air);
+    const A=CONFIG.atmosphere, N=A.lighting.modes.night;
+    const p=this.profile.sun ? this.profile : A.lighting.modes.evening;
+    const state=this.state=sunState(this.mode,sunlightTime(match),this.skyMode,this.wet);
+    const {x,z,cover,sun,seconds,warm,flood}=state;
+    const mix=(a,b)=>a+(b-a)*flood;
+    const day=flood<1;
+    this.flood=lightRig.uFlood.value=flood;
+    lightRig.uWetTime.value=sunlightTime(match);
+    this.sun=day?this.sources[0]:null;
+    lightRig.uDay.value=day?1:0;
+    const wind=A.wind;
+    lightRig.uFront.value.set(wind.x*seconds,wind.z*seconds,cover,sun);
+    lightRig.uRoof.value.setX(x).setY(z);
+    const cloud=Math.max(this.wet ? .61 : 0,cover);
+    this.daylight.intensity=day?p.direct*(1-.33*warm):0;
+    if(day) {
+      this.sun.x=x;
+      this.sun.z=z;
+      this.daylight.position.set(x,1,z);
+      this.daylight.color.set(this.wet?0xd5e4ee:p.tint).lerp(this.tint.set(0xffad61),warm*.44);
+      lightRig.uTurfDay.value.fromArray(p.turf);
+      lightRig.uTurfShade.value.fromArray(p.shade);
+      data.shadows.solar.power.value=p.shadow;
+    }
+    const diffuse=1+.56*cloud;
+    lightRig.uDiffuse.value.set(diffuse,diffuse,1+cloud*.37);
+    this.rim.uRimColor.value.set(p.tint).lerp(this.tint.set(A.rim.color ?? L.mastColor),flood);
+    this.sky.color.set(p.sky).lerp(this.tint.set(0xd5e3ef),cloud).lerp(this.nightSky,flood);
+    this.sky.groundColor.set(p.ground).lerp(this.nightGround,flood);
+    this.sky.intensity=mix(p.ambient*(1+.23*cloud),L.hemiIntensity*v.sky);
+    const iris=p.exposure*(1+.10*cloud);
+    this.exposure=mix(iris,v.exposure);
+    for(let i=0;i<4;i++) this.grade[i]=mix(p.grade[i],N.grade[i]);
+    this.grade[0]*=1-.09*cloud*(1-flood)-(this.wet ? .09 : 0);
+    this.grade[1]-=.026*cloud*(1-flood);
+    this.fog.near=this.wet?mix(32,20):mix(p.near,haze.near);
+    this.fog.far=this.wet?mix(194,186)/v.haze:mix(p.far-28*cloud,haze.far/v.haze);
+    this.haze.set(this.wet?0xaebdc7:p.fog).lerp(this.tint.set(0x99aac2),.55*cloud);
+    this.fog.color.copy(this.haze).lerp(this.tint.set(this.wet?0x48546f:haze.color),flood)
+      .multiplyScalar(mix(1,v.air));
+    airState(p,state,this.wet);
+    for(const obj of data.nightLights)obj.visible=flood>0;
+    data.midges.points.visible=flood>.86 && !this.wet;
+    data.flashes.material.uniforms.uGain.value=A.flashes.gain*mix(.14,1);
+    for(const stand of data.flashes.stands) {
+      const m=stand.material;
+      const k=mix(p.crowd,A.stands.exposure);
+      if(m.userData.baseDim!==k) {
+        m.color.multiplyScalar(k/m.userData.baseDim);
+        m.userData.baseDim=k;
+      }
+    }
     for(const u of data.airUniforms || []) {
       u.uFogNear.value=this.fog.near;
       u.uFogFar.value=this.fog.far;
-      if(u.uFireGain) u.uFireGain.value=day ? .24 : 1;
+      if(u.uFireGain) u.uFireGain.value=mix(.24,1);
       if(u.uFogColor) u.uFogColor.value.copy(this.fog.color);
     }
-    for (let i = 0; i < this.lamps.length; i++) {
-      const m = this.lamps[i];
-      const weight = day ? 0 : L.weights[i] * v[C.channels[i]];
-      this.weights[i] = weight;
-      this.rim.uRimW.value[i] = day && i===0 ? .65 : weight;
-      m.intensity = L.mastIntensity * weight * C.focus;
+    for (let i=0;i<this.lamps.length;i++) {
+      const m=this.lamps[i], weight=L.weights[i]*v[C.channels[i]];
+      this.weights[i]=weight*flood;
+      this.rim.uRimW.value[i]=weight;
+      m.intensity=L.mastIntensity*this.weights[i]*C.focus;
       m.color.set(C.tint[i]);
-      lightRig.uMastPools.value[i].z = weight;
-      if(day) continue;
-      const lamp = data.glass[i];
-      lamp.color.copy(m.color).multiplyScalar(1.5 + weight * v.glow);
-      const sprite = data.halos[i];
-      sprite.color.copy(m.color).multiplyScalar(halo.gain * v.glow * (0.5 + 0.5 * weight));
-      const shaft = data.shafts?.[i];
-      if (shaft) {
-        shaft.uOpacity.value = shafts.opacity * v.air * (0.4 + 0.6 * weight);
+      lightRig.uMastPools.value[i].z=weight;
+      data.glass[i].color.set(0x7b8287).lerp(this.tint.copy(m.color).multiplyScalar(1.5+weight*v.glow),flood);
+      data.halos[i].color.copy(m.color).multiplyScalar(halo.gain*v.glow*(.5+.5*weight)*flood);
+      const shaft=data.shafts?.[i];
+      if(shaft) {
+        shaft.uOpacity.value=shafts.opacity*v.air*(.4+.6*weight)*flood;
         shaft.uBeamColor.value.copy(m.color);
       }
     }
@@ -421,6 +491,6 @@ export class StadiumLight {
     }
     if (a > 0) spots[0].divideScalar(a);
     if (b > 0) spots[1].divideScalar(b);
-    for (const c of fires) c.multiplyScalar(C.spill*(day ? .22 : 1));
+    for (const c of fires) c.multiplyScalar(C.spill*mix(.22,1));
   }
 }

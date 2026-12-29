@@ -106,15 +106,19 @@ const light=/* glsl */`
     vec3 eyeDir=geometryViewDir;
     float soft=abs(vSilk.x);
     float energy=0., tint=0., through=0.;
-    #if NUM_DIR_LIGHTS > 0
+    #if NUM_POINT_LIGHTS > 0
+      // В матче блик переходит от солнца к мачтам вместе с бликом на форме.
+      for(int h=0;h<5;h++){
+        if(h>0 && uFlood<=0.)break;
+        int mast=max(0,h-1);
+        float power=h==0 ? 1.2*uRimSun.w*solarKey : .59*uRimW[mast]*uFlood;
+        if(power<=0.)continue;
+        vec3 ray=h==0 ? uRimSun.xyz : normalize(uRimMast[mast]+vViewPosition);
+    #else
+      // На портретном стенде собственный свет.
       for(int h=0;h<NUM_DIR_LIGHTS;h++){
         vec3 ray=directionalLights[h].direction;
         float power=dot(directionalLights[h].color,vec3(.12,.22,.076));
-    #else
-      for(int h=0;h<4;h++){
-        if(uDay>.5 && h>0)break;
-        vec3 ray=uDay>.5 ? uRimMast[0] : normalize(uRimMast[h]+vViewPosition);
-        float power=uRimW[h]*(uDay>.5?1.2:.59);
     #endif
         vec3 halfDir=normalize(eyeDir+ray);
         float facing=dot(geometryNormal,ray);

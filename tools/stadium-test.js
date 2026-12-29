@@ -89,8 +89,24 @@ export function checkStadium(game=window.DBG) {
     camera.position.set(22,31,52);
     camera.lookAt(-2,0,3);
     camera.updateMatrixWorld();
-    crt.render(scene,camera,1);
-    ok(!d.canopy.visible,'Высокую камеру на входе не перекрывает край крыши');
+    // Кровля дальней стороны остаётся на экране. Сравниваем центральный
+    // участок поля до и после скрытия всего навеса при одной тени.
+    const centerField=()=>{
+      crt.ping=field;
+      crt.cut();
+      crt.render(scene,camera,1);
+      const w=Math.floor(gl.drawingBufferWidth*.5),h=Math.floor(gl.drawingBufferHeight*.3);
+      const a=new Uint8Array(w*h*4);
+      gl.readPixels(w>>1,h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,a);
+      return a;
+    };
+    const seen=centerField();
+    try {
+      d.canopy.visible=false;
+      ok(changes(seen,centerField(),2)<8,'Высокую камеру на входе не перекрывает край крыши');
+    } finally {
+      d.canopy.visible=true;
+    }
     shot('day',true);
     const original=region(), hidden=shot('day',true,true), visible=region();
     const diff=changes(original,visible,2);
@@ -135,7 +151,8 @@ export function checkStadium(game=window.DBG) {
       return region();
     };
     const newTurf=grass('classic',0), oldTurf=grass('classic',1);
-    ok(changes(newTurf,oldTurf,5)>day.length*.018,'Вытоптанные зоны видны на игровом плане');
+    const changed=changes(newTurf,oldTurf,5);
+    ok(changed>day.length*.018,`Вытоптанные зоны видны на игровом плане (${changed} из ${day.length/4} пикселей)`);
     const wide=grass('wide-98',0), curves=grass('arcs-80',0);
     ok(changes(newTurf,wide,3)>day.length*.023 && changes(curves,wide,3)>day.length*.023,
        'Три покоса меняют рисунок на том же дёрне');

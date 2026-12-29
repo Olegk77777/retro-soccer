@@ -39,7 +39,13 @@ renderer.setPixelRatio(1); // рендерим в маленькую текст�
 
 const viewOptions = new URLSearchParams(location.search);
 const requestedLight = viewOptions.get('light');
-const scene = buildStadium(lightingChoice(requestedLight,localStorage.getItem('f98.light')));
+const skySelect=document.getElementById('set-sky'), roofSelect=document.getElementById('set-roof');
+const roofs=await fetch('./data/stadiums.json?v=sun112')
+  .then(r=>r.json()).catch(()=>({arc:{...CONFIG.atmosphere.roof,label:'АРКА'}}));
+for(const [id,profile] of Object.entries(roofs))roofSelect.add(new Option(profile.label,id));
+loadOption(roofSelect,'roof');
+loadOption(skySelect,'sky');
+const scene=buildStadium(lightingChoice(requestedLight,localStorage.getItem('f98.light')),roofs[roofSelect.value]);
 
 // Уровень пиротехники читаем ЗДЕСЬ, а не вместе с остальными настройками
 // ниже: заставка матча зажигает файеры прямо в конструкторе Match, который
@@ -134,6 +140,17 @@ function saveOption(name,value) {
 // В заставке сразу видны все варианты света. В настройках матч на паузе,
 // поэтому смена времени не съедает разбег и не прерывает передачу.
 const stadium=scene.userData.light;
+stadium.skyMode=skySelect.value;
+roofSelect.addEventListener('change',()=>{
+  scene.userData.setRoof(roofs[roofSelect.value]);
+  saveOption('roof',roofSelect.value);
+  crt.cut();
+});
+skySelect.addEventListener('change',()=>{
+  stadium.skyMode=skySelect.value;
+  saveOption('sky',skySelect.value);
+  crt.cut();
+});
 const selector=document.getElementById('set-light');
 const shade=document.getElementById('set-shade');
 const buttons=document.getElementById('light-modes');
@@ -155,7 +172,7 @@ function selectLight(id,save=false) {
   stadium.select(id);
   selector.value=stadium.mode;
   for(const b of buttons.children) b.setAttribute('aria-pressed',b.value===stadium.mode);
-  shade.disabled=!stadium.sun;
+  shade.disabled=skySelect.disabled=!stadium.profile.sun;
   if(save) saveOption('light',stadium.mode);
   crt.cut();
 }
@@ -1012,8 +1029,7 @@ function frame() {
   // Атмосфера: веер теней ставится ПОСЛЕ движения игроков, вспышки живут сами
   if (scene.userData.flashes) scene.userData.flashes.update(dt);
   if (scene.userData.flares) scene.userData.flares.update(dt);
-  scene.userData.light.update(dt,match);
-  if (!stadium.sun) scene.userData.midges.update(dt);
+  if (stadium.flood>0) scene.userData.midges.update(dt);
   // Флажки полощет ВЕТЕР, а ветер — это стадион, а не футбол: время реальное,
   // как у дыма и волны в футболках. Толчки от игроков приходят событиями.
   if (scene.userData.corners) {
@@ -1035,11 +1051,13 @@ function frame() {
   try {
     if(review?.active) {
       review.show(camera,camLook,dt);
+      stadium.update(dt,match);
       review.refresh();
       drawStadium(t,null,true,null,review.view);
     } else {
       if (!gateOpen && match?.showingLineups) motion.lineUp();
       else motion?.show(accumulator / playStep);
+      stadium.update(dt,match);
       drawFrame(dt, t, receiver);
     }
   } finally {

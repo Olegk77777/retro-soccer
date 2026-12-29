@@ -1,4 +1,4 @@
-import { ballLight } from './stadium-light.js';
+import { ballLight, lightRig } from './stadium-light.js';
 import { PanelSpin } from './ball-spin.js';
 // Мяч: простая аркадная физика — гравитация, отскок, качение с трением.
 // Никакого физического движка: для футбола хватает ручной математики, и её легко балансировать.
@@ -257,7 +257,8 @@ export class Ball {
     const zoom=1/THREE.MathUtils.lerp(1,.73*this.mesh.scale.x,contact);
     mask.repeat.setScalar(zoom);
     mask.offset.setScalar((1-zoom)*.5);
-    this.shadow.material.opacity=sun ? .92*contact : .42*Math.max(.12,1-h/13)+.48*contact;
+    this.shadow.material.opacity=THREE.MathUtils.lerp(.92*contact,
+      .42*Math.max(.12,1-h/13)+.48*contact,sun?lightRig.uFlood.value:1);
   }
 
   // Плюс в curl закручивает вправо, минус влево по ходу мяча.

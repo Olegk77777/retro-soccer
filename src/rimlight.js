@@ -49,6 +49,7 @@ import { mastPositions } from './atmosphere.js';
 // живёт в userData материала. Благодаря этому текст патча у всех совпадает,
 // и число шейдерных программ не растёт.
 export const rimRig = {
+  uRimSun: { value: new THREE.Vector4(0,1,0,.89) },
   uRimMast: { value: [
     new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(),
   ] },
@@ -59,7 +60,7 @@ export const rimRig = {
   uRimMax: { value: 1.0 },
 };
 
-const _masts = [];
+const _masts = [], _ray=new THREE.Vector3();
 
 /** Читает CONFIG в юниформы. Зовётся один раз при сборке сцены. */
 export function initRim() {
@@ -82,13 +83,15 @@ export function updateRim(camera,sun=null) {
   if (!_masts.length) return;
   const inv = camera.matrixWorldInverse;
   if(sun) {
-    rimRig.uRimMast.value[0].set(sun.x,sun.y,sun.z).transformDirection(inv);
-    return;
+    _ray.set(sun.x,sun.y,sun.z).transformDirection(inv);
+    const u=rimRig.uRimSun.value;
+    u.set(_ray.x,_ray.y,_ray.z,u.w);
   }
   for (let i = 0; i < 4; i++) rimRig.uRimMast.value[i].copy(_masts[i]).applyMatrix4(inv);
 }
 
 const RIM_PARS = /* glsl */`
+  uniform vec4  uRimSun;         // направление солнца и сила блика
   uniform vec3  uRimMast[ 4 ];   // мачты в пространстве вида
   uniform float uRimW[ 4 ];      // веса мачт (ОБЩИЕ со светом и с тенями)
   uniform vec3  uRimColor;
@@ -129,25 +132,28 @@ const RIM_BODY = /* glsl */`
       float scatter=0.;
     #endif
     float bounce = 0.0;
-    for ( int i = 0; i < 4; i ++ ) {
-      // Позиция фрагмента в пространстве вида = -vViewPosition, поэтому
-      // вектор «фрагмент -> лампа» это сложение, без единого varying.
-      if (uDay>.5 && i>0) break;
-      vec3 rimL = uDay>.5 ? uRimMast[0] : normalize(uRimMast[i]+vViewPosition);
+    // Один солнечный луч и четыре мачты. В сумерках на одном плече
+    // видны оба источника, а в тени крыши остаются только лампы.
+    for (int i=0;i<5;i++) {
+      if(i>0 && uFlood<=0.) break;
+      int mast=max(0,i-1);
+      float weight=i==0 ? uRimSun.w*solarKey : uRimW[mast]*uFlood;
+      if(weight<=0.) continue;
+      vec3 rimL=i==0 ? uRimSun.xyz : normalize(uRimMast[mast]+vViewPosition);
       float rimN = max( dot( geometryNormal, rimL ), 0.0 );        // грань повёрнута К лампе
       float rimB = clamp( -dot( rimL, geometryViewDir ), 0.0, 1.0 ); // лампа ЗА объектом
       // Широкий блик от той же лампы на мокрой форме и коже.
       vec3 h = normalize(rimL + geometryViewDir);
       float reflection=pow(max(0.,dot(geometryNormal,h)),22.+12.*response.x);
-      spec += uRimW[i]*rimN*reflection;
+      spec += weight*rimN*reflection;
       #ifdef FACE_DETAIL
         // Матовый блик и более узкий отблеск влажной кожи идут
         // от одного источника. В тени трибуны гаснут одновременно.
-        skinSheen+=uRimW[i]*rimN*reflection*reflection*reflection;
-        scatter+=uRimW[i]*max(0.,.56-abs(dot(geometryNormal,rimL)+.06));
+        skinSheen+=weight*rimN*reflection*reflection*reflection;
+        scatter+=weight*max(0.,.56-abs(dot(geometryNormal,rimL)+.06));
       #endif
-      bounce += uRimW[i]*max(0.,.49+dot(geometryNormal,rimL))*.33;
-      rimSum += uRimW[ i ] * rimN * pow( rimB, uRim.z );
+      bounce += weight*max(0.,.49+dot(geometryNormal,rimL))*.33;
+      rimSum += weight * rimN * pow( rimB, uRim.z );
     }
     reflectedLight.directDiffuse += (vec3(uReflection)+response.x*vec3(1.,.73,.57)) *
       bounce*diffuseColor.rgb + uReflection*response.y*spec*gloss*mix(vec3(.32),diffuseColor.rgb,.42);
@@ -170,7 +176,7 @@ const RIM_BODY = /* glsl */`
         float returnLight=.35+.65*smoothstep(-.76,.38,facingUp);
         returnLight*=close*(1.-max(eye,inner))*step(-.5,vFace.w);
         returnLight*=1.-smoothstep(.36,.70,diffuseColor.r);
-        vec3 skyTint=mix(vec3(.175,.259,.304),vec3(.10,.191,.276),uDay);
+        vec3 skyTint=mix(vec3(.175,.259,.304),vec3(.10,.191,.276),1.-uFlood);
         reflectedLight.indirectDiffuse+=ambientSkin*returnLight*skyTint;
       #endif
       // Красноватый полутон в тонкой коже уха и на крыльях носа.
@@ -197,7 +203,7 @@ const RIM_BODY = /* glsl */`
       #else
         float exposure=1.;
       #endif
-      reflectedLight.indirectDiffuse += exposure*((.041+.19*sky) * base * vec3(.97,.94,1.05)
+      reflectedLight.indirectDiffuse += (1.-uFlood)*exposure*((.041+.19*sky) * base * vec3(.97,.94,1.05)
         + (.075*skySpec+.061*shine)*gloss*vec3(.85,.91,1.)
         + .19*openSky*sky*base*vec3(1.24,.91,.86));
     }

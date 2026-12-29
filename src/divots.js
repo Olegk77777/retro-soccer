@@ -60,7 +60,7 @@ const fragmentShader=roofGLSL+/* glsl */`
       c=mix(vec3(.032,.042,.019),vec3(.242,.164,.081),grain*grain);
     }
     if(a<.015) discard;
-    c*=uDay>.5 ? mix(vec3(.27,.38,.48),vec3(1.09,1.06,.97),daylight(point)) : vec3(.70,.86,.92);
+    c*=mix(mix(vec3(.27,.38,.48),vec3(1.09,1.06,.97),daylight(point)),vec3(.70,.86,.92),uFlood);
     gl_FragColor=vec4(c,a);
   }
 `;

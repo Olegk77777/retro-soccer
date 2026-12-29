@@ -203,3 +203,24 @@
   #settings.quick .settings-head { padding-block:.12em; }
   #settings.quick .sound-mix label { min-height:2.43em; }
 }
+
+/* В альбомной ориентации на телефоне девять настроек и «Готово»
+   занимают пять строк. Поле слева остаётся видно при смене крыши. */
+@container (max-height: 455px) and (min-width: 500px) {
+  #settings.quick:not(.audio-only) { width:min(28em,93%); }
+  #settings.quick:not(.audio-only) #stadium-section + .sect {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:.25em .85em; padding:.48em .8em .68em;
+  }
+  #settings.quick .stadium-options { display:contents; }
+  #settings.quick .stadium-options label {
+    grid-template-columns:minmax(0,1fr); gap:.05em; padding:0; line-height:1.17;
+  }
+  #settings.quick #stadium-done { margin:0; align-self:end; }
+}
+@container (max-height: 350px) and (min-width: 500px) {
+  #settings.quick:not(.audio-only) #stadium-section + .sect {
+    font-size:.91em; row-gap:2px; padding-block:.2em .32em;
+  }
+  #settings.quick .stadium-options label { line-height:1.03; }
+}

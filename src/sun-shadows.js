@@ -105,7 +105,8 @@ export class SunShadows {
   update(sun,casters,ball) {
     this.net.visible=this.mesh.visible=!!sun;
     if(!sun) return;
-    if(this.sun!==sun) {
+    if(this.x!==sun.x || this.z!==sun.z) {
+      this.x=sun.x; this.z=sun.z;
       this.net.matrix.set(1,-sun.x,0,0, 0,0,0,.005, 0,-sun.z,1,0, 0,0,0,1);
       this.net.matrixWorldNeedsUpdate=true;
     }
