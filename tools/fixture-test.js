@@ -1,5 +1,7 @@
 // На новой обложке с готовыми моделями. Две разные стороны, смена ворот,
 // события по обе стороны перерыва, ручной реванш и эфир без человека.
+import { sunlightTime } from '../src/solar-cycle.js';
+
 export function checkFixture({match:m,ball,goals,CONFIG:C}=window.DBG) {
   const el=id=>document.getElementById(id);
   const checks=[];
@@ -21,8 +23,13 @@ export function checkFixture({match:m,ball,goals,CONFIG:C}=window.DBG) {
   ok(m.controlled?.team===b && !a.players[9].passAssist && !!b.players[9].passAssist,
     'Передачи и управление перешли второй команде');
   el('sg-no').click();
+  // Заставка может длиться дольше матча, пока человек выбирает момент паса.
+  m.replay.elapsed+=C.match.realMinutes*60+1;
+  step(1);
+  ok(m.state==='intro' && sunlightTime(m)===0,'Ожидание первого паса не расходует свет матча');
   el('lineups-skip').click();
   step(16);
+  ok(sunlightTime(m)>0 && sunlightTime(m)<.3,'Свет начинает движение с розыгрыша');
   ok(m.state==='play' && m.clock>0 && m.controlled?.team===b, 'Компьютер разыграл с центра');
   const plan=k=>el('tactics').querySelector('button[value="'+k+'"]').click();
   el('scoreboard').click();
@@ -56,7 +63,9 @@ export function checkFixture({match:m,ball,goals,CONFIG:C}=window.DBG) {
   ok(m.kickoffTeam===1 && m.controlled===b.players[9] && m.stats.pass[1]===mark+1,
     'Судья отдал розыгрыш другой стороне, счётчики сохранены');
   ok(m.clock===2700 && m.stoppage===0 && el('sb-time').textContent==='45:00', 'Чистое начало второго тайма');
+  const beforePass=sunlightTime(m);
   m.beginIntroKickoff(); step(6);
+  ok(sunlightTime(m)>beforePass,'После перерыва солнце продолжает движение');
   ok(m.state==='play' && ball.vel.x<0,'Первый пас идёт своему партнёру');
   const striker=b.players[9];
   m.clock=3603; ball.mesh.position.set(42,C.ball.radius,2);
@@ -75,6 +84,7 @@ export function checkFixture({match:m,ball,goals,CONFIG:C}=window.DBG) {
   el('report-next').click();
   ok(m.state==='intro' && m.clock===0 && m.fixture.period===1 && a.side===1 &&
     b.plan==='auto' && f.condition===1 && !m.fixture.shots.length && !m.fixture.goals.length,'Реванш вернул исходные стороны, новый протокол');
+  ok(sunlightTime(m)===0,'Реванш начинает свой отсчёт света');
   side('watch');
   m.beginIntroKickoff(); step(300);
   ok(m.state==='play' && !m.controlled && !m.controlledMarker.visible && m.clock>0,'Обе команды играют сами');

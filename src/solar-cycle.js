@@ -31,7 +31,7 @@ export function sunState(id,seconds,sky,wet) {
   const warm=morning ? .92-.66*k : evening ? .56+.44*smooth(0,.62,k) : .32*k;
   const mist=morning ? 1-.86*smooth(.08,.81,k) : evening ? .42*(1-flood) : 0;
   // Бегущие разрывы в облаках и большие наплывы тени имеют разные периоды.
-  const front=.41+.27*Math.sin(seconds*.061-.61)+.13*Math.sin(seconds*.138-.92);
+  const front=.358+.208*Math.sin(seconds*.061-.87)+.102*Math.sin(seconds*.138-1.25);
   const cover=sky==='overcast'?1:sky==='clear'||sky==='fixed'?0:front;
   const sun=(1-(evening?smooth(.41,.79,k):0))*(1-.94*smooth(.61,1,cover))*(wet ? .35 : 1);
   return {x:Math.sin(a)*r,z:Math.cos(a)*r,sun,flood,cover,warm:warm*(1-flood),mist,seconds};

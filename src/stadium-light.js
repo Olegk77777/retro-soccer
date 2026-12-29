@@ -397,7 +397,9 @@ export class StadiumLight {
     const mix=(a,b)=>a+(b-a)*flood;
     const day=flood<1;
     this.flood=lightRig.uFlood.value=flood;
-    lightRig.uWetTime.value=sunlightTime(match);
+    // До розыгрыша свет стоит, а рябь в лужах следует за дождём.
+    const r=match?.replay;
+    lightRig.uWetTime.value=r ? (r.playing?r.playTime:r.elapsed) : 0;
     this.sun=day?this.sources[0]:null;
     lightRig.uDay.value=day?1:0;
     const wind=A.wind;
