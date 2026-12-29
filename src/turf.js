@@ -70,15 +70,22 @@ function paintWear(ctx,w,h,scale,wear) {
     for(let i=0;i<count;i++) {
       const x=cx+(rand()+rand()+rand()-1.5)*rx;
       const z=cz+(rand()+rand()+rand()-1.5)*rz;
-      const size=(.025+rand()**3*.23)*(.64+.52*wear);
+      // Рваный след от шипов с узким отрывом и комком на выходе.
+      // Размеры сохраняются при плавной смене слоя износа.
+      const size=(.029+rand()**3*.16)*(.71+.43*wear);
       const angle=across ? Math.PI*.5+rand()-.5 : rand()*Math.PI;
-      ctx.fillStyle=i%3===0 ? '#433525' : i%3===1 ? '#cdb07b' : '#816443';
-      ctx.globalAlpha=wear*(.11+rand()*.53);
+      const u=Math.cos(angle)*size, v=Math.sin(angle)*size;
+      const wide=.15+rand()*.41;
+      ctx.fillStyle=rand()<.28 ? '#403325' : rand()<.31 ? '#b89b66' : '#725737';
+      ctx.globalAlpha=wear*(.09+rand()*.53);
       ctx.beginPath();
-      ctx.ellipse(x,z,size,size*(.12+rand()*.44),angle,0,Math.PI*2);
+      for(let j=0;j<9;j++){
+        const t=j*.69813, d=Math.cos(t)*(.52+rand()*.64);
+        const r=(Math.sin(t)*(.43+rand()*.82)+.21*d*d)*wide;
+        ctx.lineTo(x+u*d-v*r,z+v*d+u*r);
+      }
+      ctx.closePath();
       ctx.fill();
-      ctx.fillStyle='#263a1c';
-      ctx.fillRect(x-size,z+.025,.072,.041);
     }
   };
   for(const side of [-1,1]) {
@@ -87,7 +94,14 @@ function paintWear(ctx,w,h,scale,wear) {
     cluster(side*(F.length/2-11),0,.87,1.1,134,false);
   }
   cluster(0,0,3.6,4.1,510,false);
-  for(let i=0;i<104;i++) cluster((rand()-.5)*F.length,(rand()-.5)*F.width,1.1,.7,12,false);
+  // На флангах остаются короткие группы сорванной травы от разворотов.
+  // Вдоль каждого из проходов много нетронутых промежутков.
+  for(const side of [-1,1]) {
+    for(let i=0;i<9;i++) {
+      const lane=side*(F.width/2-1.8-rand()*4.8), x=(rand()-.5)*F.length;
+      cluster(x,lane,.65+rand()*3.4,.14+rand()*.8,5+rand()**2*87,false);
+    }
+  }
   ctx.restore();
 }
 

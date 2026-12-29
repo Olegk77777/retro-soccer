@@ -128,7 +128,8 @@ const light=/* glsl */`
         float offset=dot(geometryNormal,halfDir);
         float primary=along-.125*offset;
         float secondary=along+.215*offset;
-        energy+=exp2(-94.*primary*primary)*diffuseFactor;
+        // Вода собирает пряди. Полоса света становится уже вдоль волоса.
+        energy+=exp2(-(94.+51.*uWet)*primary*primary)*diffuseFactor*(1.+.69*uWet);
         tint+=exp2(-27.*secondary*secondary)*diffuseFactor;
         through+=power*backlit*backlit*(.3+.7*max(0.,-facing));
     }
@@ -154,6 +155,8 @@ const light=/* glsl */`
       energy*=.6;
       through=0.;
     }
+    reflectedLight.directDiffuse*=1.-.21*uWet;
+    reflectedLight.indirectDiffuse*=1.-.18*uWet;
     reflectedLight.directDiffuse+=scatter*detail*(reflectance*energy+warm*tint);
     reflectedLight.indirectDiffuse+=scatter*through*(.117+.082*vSilk.y)*
       (vec3(.026,.022,.018)+pigment*vec3(.99,.75,.58));
@@ -187,7 +190,7 @@ function patch(shader){
     .replace('#include <project_vertex>','#include <project_vertex>\n'+threadWidth)
     .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+move)
     .replace('#include <begin_vertex>','#include <begin_vertex>\n transformed+=hairShift;');
-  shader.fragmentShader='uniform float uClose;varying vec3 vFibre;varying vec2 vSilk;\n'+shader.fragmentShader
+  shader.fragmentShader='#define HAIR_FIBRE\nuniform float uClose;varying vec3 vFibre;varying vec2 vSilk;\n'+shader.fragmentShader
     .replace('#include <map_fragment>',`
       #include <map_fragment>
       if(vSilk.y<0.){

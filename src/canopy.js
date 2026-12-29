@@ -19,6 +19,7 @@ export const sunRig={
   uCanopy:{value:null}, // красный — осадки, зелёный — доля видимого неба
   uCanopyScale:{value:new THREE.Vector2(1/R.width,1/R.depth)},
   uBowl:{value:depthMap(1,1)},
+  uBowlSize:{value:new THREE.Vector3(CONFIG.track.straightHalf,R.outer,R.height)},
   uShift:{value:new THREE.Vector2()},
   uRoof:{value:new THREE.Vector4(0,0,R.height,1)},
   uCloudMap:{value:null},
@@ -135,6 +136,7 @@ export function buildCanopy(scene,profile) {
   sunRig.uCloudMap.value=noise;
   const {geo,rain}=roofMesh(profile);
   sunRig.uCanopy.value=rain;
+  sunRig.uBowlSize.value.z=profile.height;
   const mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,sunRig);
@@ -170,6 +172,7 @@ export function buildCanopy(scene,profile) {
     mesh.geometry=map.roof.geometry=fresh.geo;
     sunRig.uCanopy.value.dispose();
     sunRig.uCanopy.value=fresh.rain;
+    sunRig.uBowlSize.value.z=next.height;
     map.dirty=true;
   };
   return mesh;

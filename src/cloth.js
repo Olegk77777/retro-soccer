@@ -129,6 +129,7 @@ const knit = /* glsl */`
 const relief = /* glsl */`
   float microHeight = 0.;
   if (cut<.017) microHeight=pleats(vCut,vFold);
+  weaveLight+=microHeight*41.;
   vec2 dh=vec2(dFdx(microHeight),dFdy(microHeight));
   vec3 sx=-dFdx(vViewPosition), sy=-dFdy(vViewPosition);
   if (cut<.017) {
@@ -145,7 +146,7 @@ function patchCloth(shader) {
     .replace('#include <common>', '#include <common>\n'+tailoring+vertex)
     .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n'+deform)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed+=delta; transformed.x+=fitBody(position);');
-  shader.fragmentShader='uniform float uSleeve; varying vec3 vCut; varying vec2 vFold;\n'+
+  shader.fragmentShader='#define KIT_SURFACE\nuniform vec3 uMud; uniform float uSleeve; varying vec3 vCut; varying vec2 vFold;\n'+
     knit+shader.fragmentShader
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n'+relief)
     .replace('#include <color_fragment>', `
@@ -153,6 +154,13 @@ function patchCloth(shader) {
       vec3 pCut = vCut;
       vec3 dx = fwidth(pCut);
       float cut = length(dx);
+      float boot=1.-smoothstep(.103,.119,pCut.y);
+      float sock=(1.-boot)*(1.-smoothstep(.46,.52,pCut.y));
+      float fabric=1.-boot-sock;
+      float weaveLight=1.;
+      float dampCloth=.59;
+      float scuff=0.;
+      vec3 droplets=vec3(0.);
       if (cut < .024) {
         float detail = 1.-smoothstep(.004,.024,cut);
         float x = abs(pCut.x), y = pCut.y, z = pCut.z;
@@ -186,10 +194,38 @@ function patchCloth(shader) {
             f+=.062*cos(atan(y-1.434,z)*45.)*smoothstep(.718,.726,x);
           }
         }
+        // Влага остаётся привязана к вещи в позе раскроя. Там, где
+        // трикотаж сел в складку, вода впитывается широкой полосой.
+        float pickup=.61+.39*cos(y*116.+x*22.+z*31.+vFold.y*102.);
+        weaveLight=clamp(1.+f*2.+.21*(pickup-.5),.52,1.35);
+        if(uWet>.0){
+          vec2 warp=vec2(pCut.x+.37*z,y+.51*z)+uMud.z;
+          float wet=texture2D(uCloudMap,warp*vec2(.96,.62)+.47).r;
+          float edge=texture2D(uCloudMap,warp*vec2(2.4,1.6)+wet*.18).r;
+          float soaked=smoothstep(.36,.72,.72*wet+.28*edge);
+          float hollow=smoothstep(-.02,.015,-vFold.x);
+          dampCloth=mix(.56,clamp(.17+.52*soaked+.18*hollow+.15*edge-.10*pickup,.10,1.),detail);
+          diffuseColor.rgb*=1.-fabric*.17*soaked*hollow*detail;
+          // На гетрах тёмные капли от выбитого грунта. На носке бутсы
+          // остаётся светлая кожица воды, у подошвы набивается земля.
+          if(y<.42){
+            vec2 leather=vec2(z+.41*pCut.x,y-.79*pCut.x+.17*z);
+            float wetLeg=pCut.x>0. ? uMud.x : uMud.y;
+            vec2 stainUV=leather*vec2(40.,28.)+uMud.z;
+            vec3 spot=beads(stainUV,cut*31.);
+            float grit=texture2D(uCloudMap,stainUV*.63+edge*.27).r;
+            float ring=(1.-smoothstep(.052,.20,y))*(.36+.56*grit);
+            float spray=spot.z*(1.-smoothstep(.09,.36,y));
+            scuff=detail*wetLeg*clamp(ring+spray+.19*smoothstep(.58,.90,grit),0.,1.);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.077,.045,.021),scuff*.57);
+            droplets=beads(leather*102.+uMud.z,cut*89.)*boot*detail;
+          }
+        }
         diffuseColor.rgb *= 1.+f*detail;
       }
     `);
   const c = this.userData.cloth;
+  shader.uniforms.uMud = {value:this.userData.mud};
   shader.uniforms.uFit = {value:this.userData.fit ?? 1};
   shader.uniforms.uSleeve = this.userData.sleeve || {value:0};
   shader.uniforms.uFabric = {value:c.shell};
@@ -202,6 +238,9 @@ function patchCloth(shader) {
 
 export function makeClothMaterial(mat) {
   mat.onBeforeCompile=patchCloth;
+  // X и Y — недавние брызги на левой и правой ноге. Z сдвигает
+  // рисунок ткани, чтобы на разных фигурах не совпадали пятна.
+  mat.userData.mud=new THREE.Vector3(0,0,17.83*(mat.userData.fit ?? 1));
   return mat.userData.cloth=new Fabric();
 }
 
