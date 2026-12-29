@@ -308,7 +308,7 @@ for (const side of [1, -1]) {
   });
 }
 
-import { shootingLanes, aimSide, squareChance, breakawayShot } from '../src/ai/finish.js';
+import { shootingLanes, aimSide, squareChance, breakawayShot, openChest, readyToFinish } from '../src/ai/finish.js';
 for (const side of [1, -1]) {
   test('На чистом выходе форвард видит и погоню, и выход вратаря ' + side, () => {
     const b={ x:side*34.5,z:0 }, goal=side*52.5;
@@ -322,6 +322,17 @@ for (const side of [1, -1]) {
     assert.ok(breakawayShot(18,high,7)>breakawayShot(18,free,7)*2);
     assert.ok(breakawayShot(24,high,1.5)<.15);
     assert.ok(breakawayShot(16.01,free,6)>.8);
+  });
+  test('Под пас в штрафную игрок раскрывается к мячу и к воротам '+side,()=>{
+    const point={x:side*39,z:1};
+    const goal=52.5*side;
+    const b={x:side*36,z:4};
+    const angle=openChest(point,b,goal);
+    const aim={x:Math.sin(angle),z:Math.cos(angle)};
+    assert.ok(aim.x*side>.34 && aim.z>.3);
+    assert.ok(readyToFinish(aim,point,goal));
+    assert.ok(!readyToFinish({x:-side,z:0},point,goal));
+    assert.equal(openChest(point,{x:side*45,z:-5},goal)*side>0,true);
   });
   test('Удар мимо блока и в свободный угол ' + side, () => {
     const b = { x: side * 33, z: 0 },

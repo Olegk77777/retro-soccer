@@ -2848,8 +2848,11 @@ export class Player {
       return this.playTrick(trick, ball, ndir, power, lift, curl, contactSound);
     }
     if (!this.sendBall(ball, ndir, power, lift, curl, contactSound)) return false;
-    this.lastKick = { foot, contact: 'inside' };
-    this.faceStrike(Math.atan2(ndir.x, ndir.z)); // корпус ДОЕЗЖАЕТ в удар, не щёлкает
+    this.lastKick = { foot, contact: contactSound==='kick' ? anim : 'inside' };
+    // В этом такте поворот ещё выполнит aiUpdate. На втором повороте
+    // плечи дёргались вдвое быстрее, чем при человеческом ударе.
+    this._faceLock = Math.atan2(ndir.x, ndir.z);
+    this._faceLockT = CONFIG.player.strikeFaceTime;
     this.kickCooldown = CONFIG.player.kickCooldown;
     this.ownEpisodeT = 0; // передача закрывает эпизод владения
     if (typeof anim === 'string') this.playStrike(anim);
