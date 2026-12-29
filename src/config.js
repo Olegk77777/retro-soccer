@@ -2317,6 +2317,8 @@ export const CONFIG = {
     finish: {
       chipMin:8, chipMax:23, chipAngle:.70, chipOut:4.35, chipGap:3.2,
       chipWidth:2.8, chipChance:.52, chipAim:.53, chipError:.145,
+      // Подстроиться к наземной передаче перед ударом. Углы в радианах.
+      receiveNear:4.1, receiveAngle:.91, ready:1.18, turnDelay:.115, releaseUnder:2.25,
       // Обзор створа, опережение защитника и передача под удар.
       observe:.24, keeperStep:.11, aimZ:2.7, gap:.34, center:.38,
       box:16.5, channel:8, route:.5, wait:1.35, gain:4.5, cutback:6.2,

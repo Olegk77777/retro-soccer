@@ -3,6 +3,22 @@
 import { matchRandom } from '../match-random.js';
 import { CONFIG } from '../config.js';
 
+// Ещё на подлёте низкой передачи раскрываем корпус вполоборота.
+// При мяче строго за спиной сторону определяет фланг.
+export function openChest(pos,b,goal) {
+  const C=CONFIG.ai.finish;
+  const yaw=Math.atan2(goal-pos.x,-pos.z);
+  const rel=Math.atan2(b.x-pos.x,b.z-pos.z)-yaw;
+  const angle=Math.atan2(Math.sin(rel),Math.cos(rel));
+  const side=Math.abs(angle)>Math.PI-.03 ? Math.sign((goal-pos.x)*pos.z)||1 : Math.sign(angle);
+  return yaw+side*Math.min(C.receiveAngle,Math.abs(angle)*.65);
+}
+
+export function readyToFinish(face,b,goal) {
+  const x=goal-b.x;
+  return x*face.x-b.z*face.z>=Math.hypot(x,b.z)*Math.cos(CONFIG.ai.finish.ready);
+}
+
 export function shootingLanes(origin, goal, opponents) {
   const C = CONFIG.ai.finish;
   const dx = goal - origin.x;

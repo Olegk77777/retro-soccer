@@ -6,7 +6,8 @@
 
 import { matchRandom } from '../match-random.js';
 import { coverPoint, markingPoint } from './cover.js';
-import { shootingLanes, aimSide, squareChance, breakawayShot } from './finish.js';
+import { shootingLanes, aimSide, squareChance, breakawayShot, openChest, readyToFinish } from './finish.js';
+import { setForTurn } from '../ground.js';
 import { launchHeight } from '../free-kick.js';
 import { chipArc, openChip } from '../chip.js';
 import { CONFIG } from '../config.js';
@@ -213,7 +214,8 @@ export function updateFieldPlayer(p, dt, ball) {
     // удар, и пропустить её значит повторить записанную граблю «слой наклона
     // не вызывался у AI»: половина ударов осталась бы обезличенной
     if (relV > FT.minRel && dg < FT.shotRange * p.mods.shoot &&
-        Math.abs(pos.z) < AI.shootMaxZ) {
+        Math.abs(pos.z) < AI.shootMaxZ && readyToFinish(p.facing,bp,team.attackGoalX) &&
+        (!match.toucher || match.toucher===p)) {
       aiShoot(p, ball, team.attackGoalX, dg);
       p.aiUpdate(dt, { x: 0, z: 0 }, {});
       return;
@@ -223,6 +225,7 @@ export function updateFieldPlayer(p, dt, ball) {
   // Пас уже летит нашему адресату — остальные НЕ бросаются на мяч толпой:
   // доверяем передаче (принцип PES), эпизод у мяча остаётся за receiver'ом.
   // Соперники не в счёт — у них свой receiver (null) и погоня за перехватом
+  let openBody=false;
   const passEnRoute = team.receiver && team.receiver !== p &&
     team.receiveTimer > 0.3 &&
     Math.hypot(ball.vel.x, ball.vel.z) > 3 &&
@@ -250,7 +253,12 @@ export function updateFieldPlayer(p, dt, ball) {
     // Поэтому у своих ворот спринт с мячом гасится — это и правдивее
     // (нападающий выкладывает мяч под удар), и возвращает такту решений его
     // кадры
-    sprint = (p.ai.dribFree || 0) > AI.dribbleSprintFree && !p.ai.nearGoal;
+    if(move.turn!=null) {
+      face=move.turn;
+      openBody=true;
+    } else {
+      sprint = (p.ai.dribFree || 0) > AI.dribbleSprintFree && !p.ai.nearGoal;
+    }
   } else {
     p.ai.dribDir = null;
     p.ai.onBall=false;
@@ -298,7 +306,12 @@ export function updateFieldPlayer(p, dt, ball) {
       const holdLine = team.receiveSpace && ballToT > 2.5;
       if (bp.y < CONFIG.player.kickMaxBallY && ball.vel.y<1) {
         move=meetGround(p,ball,t,team.receiveSpace);
-        if (dT<1.5) face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
+        if(myBallDist<AI.finish.receiveNear && dT<AI.finish.receiveNear &&
+          Math.hypot(team.attackGoalX-pos.x,pos.z)<FT.shotRange*p.mods.shoot &&
+          Math.abs(pos.z)<AI.shootMaxZ) {
+          face=openChest(pos,bp,team.attackGoalX);
+          openBody=true;
+        } else if (dT<1.5) face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
       } else {
         move = arrive(pos.x, pos.z, t.x, t.z, 1.6);
         if (dT < 0.5) face = Math.atan2(bp.x - pos.x, bp.z - pos.z);
@@ -444,8 +457,8 @@ export function updateFieldPlayer(p, dt, ball) {
 
   // `ball` идёт в «ноги» ради финта: withBall мог начать его прямо в этом
   // кадре, и без мяча updateFeint погасил бы движение, не успев начаться
-  p.aiUpdate(dt, move, { sprint, face, faceLock: face!=null && !sprint &&
-    !p.isToucher && Math.hypot(p.vel.x,p.vel.z)<4.3, speedCap, ball });
+  p.aiUpdate(dt, move, { sprint, face, faceLock: openBody || (face!=null && !sprint &&
+    !p.isToucher && Math.hypot(p.vel.x,p.vel.z)<4.3), speedCap, ball });
 
   // Ведение: контроль мяча у ноги в сторону текущего курса
   if (p.isToucher && p.ai.dribDir) {
@@ -686,6 +699,8 @@ function withBall(p, ball) {
     distGoal > CR.clearTo && distGoal < CR.clearFrom;
   const cfg = team.phaseCfg();
   const canKick = p.kickCooldown <= 0 && distToBall(p, ball) < P.kickRadius && bp.y < P.kickMaxBallY;
+  if(canKick && p.ai.lastKind==='turn' && p.ai.decideCd>0)
+    return {x:0,z:0,turn:Math.atan2(goalX-bp.x,-bp.z)};
   if (canKick && p.ai.decideCd <= 0) {
     p.ai.decideCd = AI.decideInterval * cfg.tickK;
     // Крайний полузащитник и форвард начинают думать об ударе с разных
@@ -708,10 +723,23 @@ function withBall(p, ball) {
       layoff = (wide || view.blocked || view.pressed || distGoal>AI.shootBest) &&
         squareChance(pass,bp,goalX) && matchRandom.next()<C.passChance;
       if (!layoff && matchRandom.next()<quality) {
-        markDecision(p,team,'shoot');
-        aiShoot(p,ball,goalX,distGoal,view);
-        p.ai.dribDir=null;
-        return {x:0,z:0};
+        if(readyToFinish(p.facing,bp,goalX)) {
+          markDecision(p,team,'shoot');
+          aiShoot(p,ball,goalX,distGoal,view);
+          p.ai.dribDir=null;
+          return {x:0,z:0};
+        }
+        // Защитник уже на спине — безопасная скидка. Иначе подработка
+        // в сторону и поворот через обычный шаг. Мяч можно отобрать.
+        layoff=oppD<C.releaseUnder && pass && pass.route>C.route;
+        if(!layoff) {
+          const angle=Math.atan2(goalX-bp.x,-bp.z);
+          setForTurn(p,ball,Math.sin(angle),Math.cos(angle));
+          markDecision(p,team,'turn');
+          p.ai.dribDir=null;
+          p.ai.decideCd=C.turnDelay;
+          return {x:0,z:0,turn:angle};
+        }
       }
     }
     // Навес больше не имеет абсолютного приоритета: раньше он стоял ВЫШЕ паса
