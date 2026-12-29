@@ -12,6 +12,7 @@ import { buildHeadMorphs } from './headshape.js';
 import { NEUTRAL, shotError, passFactor } from './skills.js';
 import { Fitness } from './fitness.js';
 import { chipArc } from './chip.js';
+import { shotLaunch } from './free-kick.js';
 import { Footwork } from './footwork.js';
 import { raiseArms } from './celebration.js';
 import { playerGesture } from './gestures.js';
@@ -4523,6 +4524,9 @@ export class Player {
         // в недолёт или перелёт, а направление по-прежнему выбирает стик.
         const arc=chipArc(flightDist,effCharge,bp.y,(targetY-idealHeight)*S.chip.error);
         launch.set(dir.x*arc.power,arc.lift,dir.z*arc.power);
+      } else if(!opts.aerial && !gesture) {
+        const strike=shotLaunch(goalX-bp.x,targetZ-bp.z,power,curl,targetY,bp.y);
+        launch.set(strike.x*power,strike.lift,strike.z*power);
       } else {
         // Поправка на сопротивление воздуха: реальный полёт дольше идеального
         // (0.80 подобрано симуляцией под квадратичный drag)

@@ -156,6 +156,32 @@ export function launchHeight(dist, speed, target, start=CONFIG.ball.radius) {
   return (a + b) * 0.5;
 }
 
+// Направление задаётся в момент удара. Считаем, насколько уводит
+// закрученный мяч за полёт, и раскрываем стопу против изгиба. Стик,
+// неточность прицела и помехи уже вошли в выбранную игроком цель.
+export function shotLaunch(dx,dz,speed,spin,target,start=CONFIG.ball.radius) {
+  const d=Math.max(.001,Math.hypot(dx,dz)),B=CONFIG.ball;
+  const lift=Math.min(CONFIG.shot.maxLift,launchHeight(d,speed,target,start));
+  if(Math.abs(spin)<=.01) return {x:dx/d,z:dz/d,lift};
+  let x=0,z=0,vx=speed,vz=0,vy=lift;
+  const dt=1/60;
+  for(let n=0;n<240;n++) {
+    vy+=B.gravity*dt;
+    const damping=1-Math.min(B.dragK*Math.hypot(vx,vy,vz)*dt,.5);
+    const curl=B.magnus*spin*dt;
+    const next=(vx-vz*curl)*damping;
+    vz=(vz+vx*curl)*damping;
+    vx=next; vy*=damping;
+    spin*=B.spinDecay;
+    const ratio=Math.min(1,(d-Math.hypot(x,z))/(Math.hypot(vx,vz)*dt));
+    x+=vx*dt*ratio;
+    z+=vz*dt*ratio;
+    if(ratio<1) break;
+  }
+  const bend=Math.atan2(z,x),cs=Math.cos(bend),sn=Math.sin(bend);
+  return {x:(cs*dx+sn*dz)/d,z:(cs*dz-sn*dx)/d,lift};
+}
+
 export function aimKick(r, sideAim, charge, random = matchRandom.next) {
   const K = CONFIG.restart.free;
   const pen = r.type === 'penalty';
