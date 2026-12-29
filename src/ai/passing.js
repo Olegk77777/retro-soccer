@@ -40,7 +40,7 @@ import { legalDepth } from '../line.js';
 
 import { CONFIG } from '../config.js';
 import {
-  passPower, passTime, ROLL_LAMBDA, xThreat, freeSpace, loftPower,
+  passPower, passTime, rollLambda, xThreat, freeSpace, loftPower,
 } from './steering.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -238,7 +238,7 @@ export function solveSpacePass(passer, opts = {}) {
           // выходило МАКСИМАЛЬНЫМ — приходящая скорость считалась нулевой
           if (power > powerCap) continue;   // сильнее, чем задал человек полоской
           power = Math.max(P.through.powerMin, power);
-          if (dist > (power / ROLL_LAMBDA) * 0.98) continue;
+          if (dist > (power / rollLambda()) * 0.98) continue;
           flight = passTime(dist, power);
           if (!isFinite(flight)) continue;
           lift = P.through.lift;

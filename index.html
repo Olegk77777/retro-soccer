@@ -521,6 +521,12 @@
       <label>Свет
         <select id="set-light"></select>
       </label>
+      <label>Погода
+        <select id="set-weather">
+          <option value="dry">СУХО</option>
+          <option value="rain">ДОЖДЬ</option>
+        </select>
+      </label>
       <label>Тень трибун
         <select id="set-shade">
           <option value="1">ПОЛНАЯ</option>
@@ -585,6 +591,7 @@
     <div class="row"><span class="key">Канал</span> — выбери телетрансляцию 98-го, тёплую антенну с помехами, запись на видеокассете или чистый RGB.</div>
     <div class="row"><span class="key">Яркость, контраст и цвет</span> регулируются от −10 до +10. При смене канала ручки сохраняют положение.</div>
     <div class="row"><span class="key">Чёткость</span> — от 240 до 1080 строк. Если игра замедляется, попробуй 480 строк.</div>
+    <div class="row"><span class="key">Дождь</span> — кнопка рядом со светом на обложке или Пауза → Стадион → Погода. На мокром газоне мяч дольше скользит и ниже отскакивает. Громкость дождя меняется вместе со звуками поля.</div>
     <div class="row"><span class="key">Газон</span> — от свежей травы до вытоптанного поля. Рисунок покоса выбери в разделе «Стадион».</div>
     <div class="row"><span class="key">Во весь экран</span> — скрыть корпус телевизора. Игра запомнит твой выбор.</div>
 
@@ -721,7 +728,10 @@
       </div>
       <div class="cover-controls">
         <div id="side-modes" role="group" aria-label="За кого играем"></div>
-        <div id="light-modes" role="group" aria-label="Время матча"></div>
+        <div class="sky-controls">
+          <div id="light-modes" role="group" aria-label="Время матча"></div>
+          <button id="rain-toggle" type="button" aria-pressed="false">ДОЖДЬ</button>
+        </div>
         <div id="level-modes" role="group" aria-label="Уровень сложности"></div>
         <div class="sg-row">
           <button id="sg-yes"><i aria-hidden="true"></i>ИГРАТЬ СО ЗВУКОМ</button>
@@ -815,6 +825,7 @@
     { "imports": {
       "./src/ai/tactics.js": "./src/ai/tactics.js?v=arms104",
       "./src/game-plan.js": "./src/game-plan.js?v=arms104",
+      "./src/rain.js": "./src/rain.js?v=arms104",
       "./src/fixture.js": "./src/fixture.js?v=arms104",
       "./src/match-report.js": "./src/match-report.js?v=arms104",
       "./src/telecast.js": "./src/telecast.js?v=arms104",

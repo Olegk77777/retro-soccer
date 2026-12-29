@@ -9,7 +9,7 @@
 // может повторить свисток позже (интро добирает его в момент розыгрыша).
 
 import { audioLive, tvOutput } from './audioctx.js';
-import { impact, stands, signals, whistle } from './field-sound.js';
+import { impact, stands, signals, whistle, rainBed } from './field-sound.js';
 import { micLevel } from './match-sound.js';
 import { CONFIG } from './config.js';
 import { crowdGoal, crowdGasp, makeNoiseBuffer } from './crowd.js';
@@ -203,6 +203,46 @@ export function ballBoard(speed) {
 
 export function gloveCatch(k=1,parry=false) {
   return contact(parry?'parry':'catch',A.glove*(.38+.62*unit(k)),A.gloveCd,'glove');
+}
+
+let rain=null;
+
+export function splashSound(power,position) {
+  return contact('splash',A.splash*unit(power),A.splashCd,'splash',position);
+}
+
+// Обе дорожки дождя проходят через тот же регулятор, что и микрофоны
+// у поля. На паузе выключаем плавно, при просмотре звука слышен пример.
+export function updateRainSound(on, paused) {
+  if (!on && !rain) return;
+  const c=audioLive();
+  if (!c) return;
+  const enabled=on && !paused;
+  if (enabled && !rain) {
+    const left=rainBed(c.sampleRate,0), right=rainBed(c.sampleRate,1);
+    const buffer=c.createBuffer(2,left.length,c.sampleRate);
+    buffer.getChannelData(0).set(left);
+    buffer.getChannelData(1).set(right);
+    const src=c.createBufferSource(), out=c.createGain();
+    src.buffer=buffer;
+    src.loop=true;
+    out.gain.value=0;
+    src.connect(out);
+    out.connect(fieldBus().dry);
+    src.start();
+    rain={src,out,enabled:false};
+  }
+  if (!rain) return;
+  if (rain.enabled!==enabled) {
+    rain.enabled=enabled;
+    rain.out.gain.setTargetAtTime(enabled ? A.rain : 0,c.currentTime,enabled ? .27 : .07);
+  }
+  if (!on) {
+    const {src,out}=rain;
+    src.onended=()=>{src.disconnect();out.disconnect();};
+    src.stop(c.currentTime+.46);
+    rain=null;
+  }
 }
 
 export function turfBrush(strength,slide=false,position) {

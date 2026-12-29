@@ -24,6 +24,8 @@ function turf() {
 let blades;
 export const lightRig = {
   ...sunRig,
+  uWet: { value:0 },
+  uFloods: { value:Array.from({length:4},()=>new THREE.Vector3()) },
   uTurfDay: { value:new THREE.Vector3() },
   uTurfShade: { value:new THREE.Vector3() },
   uMastPools: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
@@ -45,6 +47,8 @@ const surface =
   roofGLSL + windPattern +
   /* glsl */ `
   uniform vec3 uTurfDay, uTurfShade;
+  uniform float uWet;
+  uniform vec3 uFloods[4];
   uniform vec4 uMastPools[4];
   uniform vec3 uSector[2], uFire[2];
   varying vec3 vStadium;
@@ -55,6 +59,31 @@ const surface =
       light+=uFire[i]*exp2(-dot(d,d)*.0028);
     }
     return light;
+  }
+  // Широкое отражение неба и четыре раздельных блика от реальных
+  // мачт. Шероховатые участки разбивают их на короткие штрихи.
+  vec3 wetLight(vec3 point, float grain, float nap){
+    vec3 V=normalize(cameraPosition-point);
+    vec3 H=normalize(vec3(grain*.21,1.,nap*.29));
+    vec3 R=reflect(-V,H);
+    float grazing=1.-clamp(V.y,0.,1.);
+    float sheen=.28+.72*grazing*grazing;
+    float film=clamp(.63+grain*1.58+nap*.67,.07,1.13);
+    vec3 light;
+    if(uDay>.5){
+      vec3 sun=normalize(vec3(uRoof.x,1.,uRoof.y));
+      light=vec3(.057,.084,.105)+vec3(.21,.21,.18)*
+        pow(max(0.,dot(sun,R)),17.)*daylight(point);
+    } else {
+      light=vec3(.014,.028,.065);
+      for(int i=0;i<4;i++){
+        vec3 L=normalize(uFloods[i]-point);
+        float spec=pow(max(0.,dot(L,R)),15.);
+        vec3 tint=mix(vec3(.68,.83,1.),vec3(1.,.90,.72),uMastPools[i].w);
+        light+=tint*uMastPools[i].z*spec*(.19+.54*spec*spec);
+      }
+    }
+    return light*sheen*film;
   }
   vec3 fieldLight(vec2 p) {
     vec3 field=vec3(0.);
@@ -131,6 +160,7 @@ export function surfaceLight(shader, kind) {
       outgoingLight*=1.+verge*(.49*clump+1.1*grain);
       vec3 tint=mix(vec3(1.04),uTurfDay*.94,verge);
       outgoingLight*=uDay>.5 ? tint*mix(uTurfShade,vec3(1.),daylight(vStadium)) : fieldLight(vStadium.xz)*vec3(.68,.75,.91);
+      if(uWet>.5) outgoingLight=outgoingLight*.72+wetLight(vStadium,grain,clump)*mix(1.2,.62,verge);
       outgoingLight+=spill(vStadium)*(.08+diffuseColor.rgb);`,
     pitch:`
       vec2 p=vStadium.xz;
@@ -170,6 +200,12 @@ export function surfaceLight(shader, kind) {
       } else {
         lit=fieldLight(p)*mix(vec3(.79,.92,.84),vec3(.95,1.,1.04),white);
       }
+      if(uWet>.5) {
+        outgoingLight*=mix(vec3(.57,.70,.81),vec3(.94),white);
+        float streak=texture2D(uTurf,p*vec2(.009,.092)+.72).r-.46;
+        outgoingLight+=wetLight(vStadium,rough+fine*.83+streak*.7,clump+tuft+streak)
+          *(1.-.68*white);
+      }
       outgoingLight*=lit;
       outgoingLight+=spill(vStadium)*(.08+diffuseColor.rgb);`,
   }[kind];
@@ -206,6 +242,7 @@ export class StadiumLight {
     const L = CONFIG.atmosphere.pitchLight,
       F = CONFIG.field;
     masts.forEach((m, i) => {
+      lightRig.uFloods.value[i].set(m.x,m.y,m.z);
       lightRig.uMastPools.value[i].set(
         Math.sign(m.x) * F.length * L.poolInset,
         Math.sign(m.z) * F.width * L.poolInset,
@@ -218,19 +255,22 @@ export class StadiumLight {
 
   select(id) {
     const A=CONFIG.atmosphere, d=this.data;
-    if(!Object.hasOwn(A.lighting.modes,id) || id===this.mode) return;
+    const wet=CONFIG.weather.wet;
+    if(!Object.hasOwn(A.lighting.modes,id) || (id===this.mode && wet===this.wet)) return;
+    this.wet=wet;
+    lightRig.uWet.value=wet ? 1 : 0;
     const v=this.profile=A.lighting.modes[id];
     this.mode=id;
     this.sources=lightSources(id);
     const night=!v.sun;
     this.sun=night ? null : this.sources[0];
     const fog=night ? A.haze : v;
-    this.fog.near=fog.near;
-    this.haze.set(night ? A.haze.color : v.fog);
-    this.background.userData.paint(v.horizon);
+    this.fog.near=wet ? Math.min(fog.near,night?20:32) : fog.near;
+    this.haze.set(wet ? (night ? 0x506783 : 0xaebdc7) : (night ? A.haze.color : v.fog));
+    this.background.userData.paint(wet ? (night ? CONFIG.weather.night : CONFIG.weather.sky) : v.horizon);
     d.pitchTexture.userData.night(night);
     for (const obj of d.nightLights) obj.visible=night;
-    d.midges.points.visible=night;
+    d.midges.points.visible=night && !wet;
     d.flashes.material.uniforms.uGain.value=A.flashes.gain*(night?1:.18);
     d.canopy.material.color.setScalar(night ? .26 : 1);
     for(const s of d.flashes.stands) {
@@ -248,14 +288,18 @@ export class StadiumLight {
       this.sky.groundColor.copy(this.nightGround);
     } else {
       this.daylight.position.set(this.sun.x,this.sun.y,this.sun.z);
-      this.daylight.color.set(v.tint);
-      this.daylight.intensity=v.direct;
-      this.sky.color.set(v.sky);
+      this.daylight.color.set(wet ? 0xd5e4ee : v.tint);
+      this.daylight.intensity=v.direct*(wet ? .59 : 1);
+      this.sky.color.set(wet ? 0xd3e1ed : v.sky);
       this.sky.groundColor.set(v.ground);
       lightRig.uRoof.value.setX(this.sun.x).setY(this.sun.z);
       lightRig.uTurfDay.value.fromArray(v.turf);
       lightRig.uTurfShade.value.fromArray(v.shade);
-      d.shadows.solar.power.value=v.shadow;
+      if(wet) {
+        lightRig.uTurfDay.value.multiplyScalar(.94);
+        lightRig.uTurfShade.value.lerp(lightRig.uTurfShade.value.clone().setScalar(1),.4);
+      }
+      d.shadows.solar.power.value=v.shadow*(wet ? .63 : 1);
       for (const m of d.glass) m.color.set(0x7b8287);
     }
   }
@@ -281,8 +325,8 @@ export class StadiumLight {
     lightRig.uDrift.value.set(t * C.wind[0], t * C.wind[1], v.smoke);
     const day=this.sun, p=this.profile;
     this.exposure=day ? p.exposure*(1+(v.exposure-C.base.exposure)*.32) : v.exposure;
-    this.sky.intensity=day ? p.ambient : L.hemiIntensity*v.sky;
-    this.fog.far=day ? p.far : haze.far/v.haze;
+    this.sky.intensity=day ? p.ambient*(this.wet ? 1.21 : 1) : L.hemiIntensity*v.sky;
+    this.fog.far=this.wet ? (day ? 199 : 158)/v.haze : (day ? p.far : haze.far/v.haze);
     this.fog.color.copy(this.haze).multiplyScalar(day ? 1 : v.air);
     for(const u of data.airUniforms || []) {
       u.uFogNear.value=this.fog.near;

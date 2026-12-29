@@ -151,6 +151,11 @@ const RIM_BODY = /* glsl */`
     }
     reflectedLight.directDiffuse += (vec3(uReflection)+response.x*vec3(1.,.73,.57)) *
       bounce*diffuseColor.rgb + uReflection*response.y*spec*gloss*mix(vec3(.32),diffuseColor.rgb,.42);
+    if (uWet>.5) {
+      float bead=(.047+.19*response.y)*spec*gloss;
+      reflectedLight.directDiffuse*=.88;
+      reflectedLight.directDiffuse+=vec3(.74,.9,1.)*(bead+.026*rimEdge*gloss);
+    }
     #ifdef FACE_DETAIL
       float sheen=gloss*close*(1.-max(eye,inner))*(1.-.75*socket);
       float damp=.72*uAct.w+.25*smoothstep(.0009,.005,uExpression.x);

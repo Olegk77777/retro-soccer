@@ -260,18 +260,21 @@ export function predictGoalPlane(ball, goalX, maxT = 2.0, dirX = Math.sign(goalX
 // Прежняя формула (v0 = d·0.55 + 5.5) давала пас на 15 м, летящий 2.15 с и
 // приходящий на 2.9 м/с — медленнее, чем добежать спринтом. Отсюда и брался
 // весь дисбаланс «легче самому бежать, чем отдавать пас».
-export const ROLL_LAMBDA = -60 * Math.log(CONFIG.ball.rollFriction);
+// Дождь можно включить по ходу матча. Константа времени относится к
+// текущему покрытию, поэтому не запоминаем её при импорте модуля.
+export function rollLambda() { return CONFIG.player.ground.drag; }
 
 // Начальная скорость паса, чтобы мяч ПРИШЁЛ к адресату со скоростью arrive
 export function passPower(dist, arrive) {
-  return arrive + ROLL_LAMBDA * dist;
+  return arrive + rollLambda() * dist;
 }
 
 // Время прихода наземного паса на дистанцию dist при начальной скорости v0
 export function passTime(dist, v0) {
-  const k = (ROLL_LAMBDA * dist) / Math.max(0.1, v0);
+  const lambda=rollLambda();
+  const k = (lambda * dist) / Math.max(0.1, v0);
   if (k >= 0.995) return Infinity; // мяч не докатится
-  return -Math.log(1 - k) / ROLL_LAMBDA;
+  return -Math.log(1 - k) / lambda;
 }
 
 // Сила ВЕРХОВОГО мяча под заданную дальность — двоичный поиск по ЧЕСТНОЙ
@@ -430,7 +433,7 @@ export function meetGround(p, ball, target, space=false) {
   const toTarget=(target.x-bp.x)*ux+(target.z-bp.z)*uz;
   if (along<-.25 || toTarget<-.25) return pursuitBall(pos.x,pos.z,ball,CONFIG.player.speed);
   const run=space ? toTarget : Math.min(toTarget,Math.max(0,along-.92));
-  const d=Math.min(run, .96*speed/ROLL_LAMBDA);
+  const d=Math.min(run, .96*speed/rollLambda());
   const x=bp.x+ux*d,z=bp.z+uz*d;
   const left=Math.hypot(x-pos.x,z-pos.z);
   const t=Math.max(.08,passTime(d,speed));

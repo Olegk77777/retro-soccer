@@ -5,6 +5,7 @@ import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
 import { mountFixtureControls } from './match-report.js';
 import { mountAlbum, stepFocus } from './album.js';
+import { Rain } from './rain.js';
 import { Divots } from './divots.js';
 import { lightingChoice } from './daylight.js';
 import { buildStadium } from './scene.js';
@@ -18,7 +19,7 @@ import { Knob, screenRect, invalidateScreenRect } from './tvset.js';
 import { updateRim } from './rimlight.js';
 import { updateEyes } from './gaze.js';
 import { dressPlayers } from './sleeves.js';
-import { updateCrowd, trackFieldSounds, setFieldVolume, previewField } from './sfx.js';
+import { updateRainSound, updateCrowd, trackFieldSounds, setFieldVolume, previewField } from './sfx.js';
 import { Commentary } from './commentary.js';
 import { Voice } from './voice.js';
 import { loadCrowd, setCrowdVolume } from './crowd.js';
@@ -69,6 +70,7 @@ const goals = scene.userData.goals;
 const ball = new Ball(scene, goals);
 const broadcast = new Broadcast(scene);
 const divots = scene.userData.divots = new Divots(scene);
+const rain = scene.userData.rain = new Rain(scene);
 const input = new Input();
 const crt = new CRTPipeline(renderer);
 const voice = new Voice(PACK);
@@ -134,6 +136,20 @@ const stadium=scene.userData.light;
 const selector=document.getElementById('set-light');
 const shade=document.getElementById('set-shade');
 const buttons=document.getElementById('light-modes');
+const weather=document.getElementById('set-weather'), rainButton=document.getElementById('rain-toggle');
+function selectWeather(id,save=false) {
+  CONFIG.weather.wet=id==='rain';
+  weather.value=CONFIG.weather.wet ? 'rain' : 'dry';
+  rainButton.setAttribute('aria-pressed',String(CONFIG.weather.wet));
+  rain.set(CONFIG.weather.wet);
+  stadium.select(stadium.mode);
+  if(save) saveOption('weather',weather.value);
+  crt.cut();
+}
+loadOption(weather,'weather');
+selectWeather(weather.value);
+rainButton.addEventListener('click',()=>selectWeather(CONFIG.weather.wet?'dry':'rain',true));
+weather.addEventListener('change',()=>selectWeather(weather.value,true));
 function selectLight(id,save=false) {
   stadium.select(id);
   selector.value=stadium.mode;
@@ -970,9 +986,11 @@ function frame() {
     if (match) {
       match.update(playStep);
       divots.step(match);
+      rain.step(match);
     }
     if (match?.state!=='replay' && match?.state!=='celebration' && !match?.interval) {
       const event=ball.update(playStep);
+      if(match) rain.bounce(match);
       goals.update(playStep,match?.allPlayers);
       if (event==='goal' && match) match.onGoal();
     }
@@ -997,6 +1015,7 @@ function frame() {
   const monitoring=stopped && settingsPanel.classList.contains('show') &&
     (settingsPanel.classList.contains('audio-only') || soundMixer.contains(document.activeElement));
   updateCrowd(stopped ? 0 : dt,stopped && !monitoring);
+  updateRainSound(CONFIG.weather.wet,stopped && !monitoring);
   // Адрес передачи выбираем по текущему состоянию игры до подмены поз.
   const receiver = match?.passTarget();
   if (stopped && motion) motion.state = null;
@@ -1124,6 +1143,7 @@ function drawFrame(dt, t, receiver) {
   if (match) {
     const r=match.replay;
     divots.time.value=r.playing ? r.playTime : r.elapsed;
+    rain.update(camera,crt.height,divots.time.value,gateOpen ? t : null);
   }
   scene.userData.grass.update(camera,crt.height,match);
   updateRim(camera,stadium.sun);
