@@ -270,10 +270,14 @@ const FRAG = /* glsl */ `
     vec3 prev = texture2D(tPrev, uv).rgb;
     float odd = mod(lineId + uField, 2.0);
     float mixPrev = clamp((uPersist + uInterlace * odd) * uHistory, 0.0, 0.9);
-    vec3 c0 = mix(cur0, prev, mixPrev);
-
-    // Собираем сигнал обратно: цветность размытая, яркость своя.
-    float y0 = dot(c0, LUMA);
+    // Если в точке уже снова трава, белая форма из старого поля не
+    // должна проявляться поверх неё. Используем готовые соседние отсчёты
+    // приёмника. Небольшой перепад оставляем для сглаживания тонких линий.
+    float currentY = dot(cur0, LUMA);
+    float deltaY = dot(prev, LUMA) - currentY;
+    float detail = abs(dot(sL - sR, LUMA));
+    float rangeY = .007 + .085 * currentY + .22 * min(.27, detail);
+    float y0 = currentY + clamp(deltaY, -rangeY, rangeY) * mixPrev;
     // Детализация телекамеры (aperture correction): вещательные камеры
     // подчёркивали яркостные перепады, отсюда узкая светлая кайма у разметки.
     // Нам это нужно вдвойне — размытие цветности иначе съело бы и чёткость.
@@ -651,7 +655,13 @@ export class CRTPipeline {
     u.uTime.value = time;
     if(scene.userData.light?.profile) u.uGrade.value.fromArray(scene.userData.light.profile.grade);
     u.uIris.value = scene.userData.light?.exposure ?? 1;
-    u.uField.value = this.ping;      // чётность поля меняется каждый кадр
+    // На 120 Гц новая пара полей не возникает дважды за 1/60 секунды.
+    const dt = this._lastTime == null ? 0 : time - this._lastTime;
+    this._lastTime = time;
+    if (dt > 0) {
+      this._fieldClock = (this._fieldClock || 0) + Math.min(1, dt * 60);
+      u.uField.value = Math.floor(this._fieldClock + 1e-5) % 2;
+    }
     const lens=CONFIG.render.lens;
     const open=focus>0 && this.height>=lens.minimum
       ? 1-THREE.MathUtils.smoothstep(focus,lens.start,lens.end) : 0;
@@ -659,7 +669,9 @@ export class CRTPipeline {
     u.uLens.value.set(camera.near,camera.far,focus,lens.radius*open);
     u.tDiffuse.value = cur.texture;
     u.tPrev.value = prev.texture;
-    u.uHistory.value = this._cut > 0 ? 0 : 1;
+    // Люминофор затухает по часам. При редких кадрах старая фигура
+    // отстоит от новой уже на десятки пикселей.
+    u.uHistory.value = this._cut > 0 || dt < 0 ? 0 : Math.exp(-Math.max(0, dt * 60 - 1) * .97);
     if (this._cut > 0) this._cut--;
     this.brightMat.uniforms.tDiffuse.value = cur.texture;
 

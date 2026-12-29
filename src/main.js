@@ -1043,8 +1043,9 @@ function drawFrame(dt, t, receiver) {
     camBallVel.copy(ball.vel);
     camInit = true;
   } else {
-    const posK = Math.min(1, C.followSmooth * dt);
-    const velK = Math.min(1, C.leadSmooth * dt);
+    // Одна и та же инерция при 30, 60 и 120 кадрах в секунду.
+    const posK = 1 - Math.pow(1 - Math.min(1,C.followSmooth/60),dt*60);
+    const velK = 1 - Math.pow(1 - Math.min(1,C.leadSmooth/60),dt*60);
     camBallPos.x += (ball.mesh.position.x - camBallPos.x) * posK;
     camBallPos.z += (ball.mesh.position.z - camBallPos.z) * posK;
     camBallVel.x += (ball.vel.x - camBallVel.x) * velK;
@@ -1092,8 +1093,8 @@ function drawFrame(dt, t, receiver) {
     camLook.copy(camLookTarget);
   } else {
     // Быстрый эпизод (прострел, дальний перевод) — камера живее, штиль — плавнее
-    const kCam = Math.min(1,
-      (C.lerp + (C.lerpFast - C.lerp) * Math.min(1, ballSpeed / C.speedRef)) * 60 * dt);
+    const follow = C.lerp + (C.lerpFast - C.lerp) * Math.min(1, ballSpeed / C.speedRef);
+    const kCam = 1 - Math.pow(1 - Math.min(1,follow),dt*60);
     camera.position.lerp(camPos, kCam);
     camLook.lerp(camLookTarget, kCam);
   }

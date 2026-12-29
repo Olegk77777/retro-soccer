@@ -152,8 +152,12 @@ export function surfaceLight(shader, kind) {
         nap=vec2(-p.y,p.x)/max(.1,track);
       }
       float roll=sin((track+.044*sin(p.y*.24)+tuft*.29)*3.141593/abs(uMowing));
-      float glint=dot(nap,view)*(.066+.049*nearGrass+tuft*.13)*(smoothstep(-.09,.09,roll)-.5);
-      outgoingLight*=1.-glint+dot(view,view)*(.013+.04*nearGrass);
+      float glint=dot(nap,view)*(.184+.036*nearGrass+tuft*.16)*(smoothstep(-.09,.09,roll)-.5);
+      // На дальнем плане остаются участки разного цвета. У ближней
+      // бровки скользящий свет выделяет кончики стеблей на каждом проходе.
+      float sweep=dot(view,view);
+      outgoingLight*=1.-glint+sweep*(.032+.045*nearGrass);
+      outgoingLight+=vec3(.008,.013,.006)*sweep*sweep*(1.+rough);
       float white=chalk(p,clump+fine*.72);
       vec3 chalkColor=vec3(.76,.78,.748)*(.93+.18*clump);
       outgoingLight=mix(outgoingLight,chalkColor,white);
@@ -164,7 +168,7 @@ export function surfaceLight(shader, kind) {
         vec3 tint=mix(uTurfDay,vec3(1.12,1.13,1.08),white);
         lit=tint*mix(uTurfShade,vec3(1.),sun)*(1.-.17*cloud(p)*sun);
       } else {
-        lit=fieldLight(p)*mix(vec3(.72,.87,.92),vec3(.95,1.,1.04),white);
+        lit=fieldLight(p)*mix(vec3(.79,.92,.84),vec3(.95,1.,1.04),white);
       }
       outgoingLight*=lit;
       outgoingLight+=spill(vStadium)*(.08+diffuseColor.rgb);`,

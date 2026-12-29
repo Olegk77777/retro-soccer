@@ -851,9 +851,12 @@ export class GroundShadows {
       const pose=a.player;
       if (pose?.group.visible===false) continue;
       const air=Math.max(0,pose?.group.position.y||0);
-      const close=!sun && camera && pose?.steps ? 1-THREE.MathUtils.smoothstep(
-        camera.position.distanceTo(pose.group.position),S.detailNear,S.detailFar) : 0;
-      if(close) pose.group.updateWorldMatrix(true,true);
+      const cameraDist=!sun && camera && pose?.steps ? camera.position.distanceTo(pose.group.position) : Infinity;
+      const close=1-THREE.MathUtils.smoothstep(cameraDist,S.detailNear,S.detailFar);
+      // На общем плане оставляем читаемый силуэт от главной мачты.
+      // Остальные три только подсвечивают края. Один буфер, одна отрисовка.
+      const key=Math.max(close,S.keyWeight*(1-THREE.MathUtils.smoothstep(cameraDist,S.keyNear,S.keyFar)));
+      if(key) pose.group.updateWorldMatrix(true,true);
       const flat=pose?.downT>0 || pose?.tackleT>0 || pose?.diveT>0;
       // В отрицательной половине aShadow — контактная тень. Обе стопы
       // и все четыре луча рисуются одной командой. В полёте ядро тает.
@@ -883,15 +886,16 @@ export class GroundShadows {
           Math.max(S.minLength, (hgt * dist / m.y) * S.lengthScale));
         const jump=air/m.y;
         d.position.set(px+dx*jump, 0.02, pz+dz*jump);
+        const shape=mast===0 ? key : close;
         const strength=Math.min(1.17,.17+weights[mast++]);
-        this.strength.setX(i,strength*(1-.69*close)/(1+air*1.7));
+        this.strength.setX(i,strength*(1-.73*shape)/(1+air*1.7));
         d.rotation.set(0, Math.atan2(dx / dist, dz / dist), 0);
         d.scale.set(S.width + S.widthGrow * len, 1, flat?len*.55:len);
         d.updateMatrix();
         this.mesh.setMatrixAt(i++, d.matrix);
-        if(close) {
+        if(shape) {
           const factor=len/(dist*hgt);
-          i=this.project(this.silhouette(pose.steps),i,dx*factor,dz*factor,close*strength*S.silhouette);
+          i=this.project(this.silhouette(pose.steps),i,dx*factor,dz*factor,shape*strength*S.silhouette);
         }
       }
     }
