@@ -9,7 +9,7 @@ export function checkBookings({match:m,ball:b,goals:g,input,crt,camera,camLook,C
   const dt=1/60;
   function step() {
     input.update(dt);m.update(dt);
-    if(m.interval || m.state==='replay' || m.state==='celebration' || m.discipline.cam) return;
+    if(m.interval || m.state==='replay' || m.state==='celebration' || m.inCut) return;
     const goal=b.update(dt);
     g.update(dt,m.allPlayers);
     if(goal==='goal')m.onGoal();

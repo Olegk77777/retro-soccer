@@ -403,7 +403,8 @@ export class Rain {
   step(m) {
     if(m.state==='intro' && (this.count || this.dirt.rows.size)) this.reset();
     if(!W.wet || !this.spray) return;
-    if(m.inCut || (m.state!=='play' && m.state!=='restart')) return;
+    // При перебивке на снос игрок ещё катится по газону.
+    if((m.inCut && !m.restart?.recovery) || (m.state!=='play' && m.state!=='restart')) return;
     const b=m.ball, t=m.replay.elapsed, q=b.mesh.position, wear=this.scene.userData.getPitchWear();
     if(b.seq && b.seq!==this.seq && q.y<=CONFIG.ball.radius+.07) {
       const v=b.vel, speed=Math.hypot(v.x,v.z);

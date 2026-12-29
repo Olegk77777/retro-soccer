@@ -90,6 +90,20 @@ function regret(p,g,t) {
 
 // Вратарь на линии разводит руки и переносит вес. При разбеге опускает
 // кисти, к касанию их полностью ведёт постановка рук на сейве.
+// Поднялся после подката, отступил от соперника и повернулся к судье.
+export function appeal(p,t) {
+  if(!p.steps || p.oneShot)return;
+  const look=smoothstep(t,.38,.76)*(1-smoothstep(t,1.12,1.71));
+  const lift=smoothstep(t,1.24,1.83)*(1-smoothstep(t,2.09,2.73));
+  p._applyBone(p._headBoneLook,Math.sin(6*t)*lift*.16,.38*look);
+  p._applyBone(p._chestBone,.091*lift,.15*look);
+  for(const leg of p.steps.limbs) {
+    const strength=leg.side>0 ? lift : .64*lift;
+    pointArm(p,leg,leg.side*.7,-.45,.49,.63,.61,-.9,strength);
+  }
+  if(lift)p.steps.liftShoulders();
+}
+
 export function spotReady(p,r) {
   if(!p.steps || !r || r.type!=='penalty' || r.phase==='dead' || p.oneShot) return;
   const C=CONFIG.match.penalties.waitMotion;

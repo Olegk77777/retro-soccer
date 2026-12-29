@@ -19,7 +19,7 @@ export function runMatchTests(game = window.DBG) {
     while (n-- > 0) {
       input.update(dt);
       m.update(dt);
-      if (m.state !== 'celebration' && m.state !== 'replay' && !m.discipline.cam) {
+      if (m.state !== 'celebration' && m.state !== 'replay' && !m.inCut) {
         const e = ball.update(dt);
         goals.update(dt, m.allPlayers);
         if (e === 'goal') m.onGoal();
@@ -568,7 +568,8 @@ export function runMatchTests(game = window.DBG) {
     const ready = () => {
       const D=C.match.discipline;
       const extra=m.book.pending.length?Math.ceil((D.duration+D.second)/dt):0;
-      for (let i = 0; i < 170+extra && m.restart?.phase !== 'ready'; i++) step();
+      const recovery=Math.ceil((m.restart?.victim?.downT||0)/dt);
+      for (let i = 0; i < 170+extra+recovery && m.restart?.phase !== 'ready'; i++) step();
     };
     start();
     for (const side of [-1, 1]) {
@@ -595,8 +596,8 @@ export function runMatchTests(game = window.DBG) {
         m.restart.type === 'free' &&
         m.stats.foul[1] === fouls + 1 &&
         m.restart.team === home &&
-        ball.vel.length() === 0,
-      'Опоздавший подкат сзади прерывает игру'
+        !m.toucher && m.restart.x===29 && ball.mesh.position.x>29.5 && ball.vel.x>0,
+      'Свисток запоминает точку штрафного, мяч докатывается'
     );
     ready();
     step(12);

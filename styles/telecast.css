@@ -153,6 +153,20 @@ body[data-match=goalpause] #goal-flash {
 body.substitution :is(#hint,#matchcard,#nameplate,#goal-flash,#radar,#power,#touch-pad,#goal-card),
 body.paused #switch-call,body.reviewing #switch-call { visibility:hidden; }
 
+/* Пострадавший остаётся в кадре до решения арбитра. */
+#foul-call:not([hidden]) {
+  position:fixed; left:max(4%,var(--safe)); bottom:max(6%,var(--bottom)); z-index:11;
+  transform:skewX(var(--tv-skew)); appearance:none; border:0; cursor:pointer;
+  background:var(--tv-slab); color:var(--tv-white); text-align:left;
+  font:700 min(3.8cqw,var(--air-size))/1.16 var(--tv-font);
+  text-shadow:var(--tv-shade); padding:.33em .83em; word-spacing:.23em;
+  box-shadow:0 .13em .03em #06143981; display:grid; grid-template-columns:auto auto;
+}
+#foul-call .flag { grid-row:1/3; align-self:center; transform:skewX(11deg); width:1.7em; margin-right:.65em; }
+#foul-call small { grid-column:2; color:var(--tv-gold); font-size:.77em; }
+body.recovering :is(#hint,#nameplate,#goal-flash,#radar,#power,#touch-pad),
+body.paused #foul-call, body.reviewing #foul-call { visibility:hidden; }
+
 /* Плашка штрафа метит цветом только решение арбитра. */
 #ref-call {
   position:fixed; z-index:11; left:50%; bottom:max(10%,var(--bottom));

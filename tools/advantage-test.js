@@ -29,7 +29,7 @@ export function checkAdvantage({match:m,ball,CONFIG:C}=window.DBG) {
       victim.group.position.set(32*s,0,5);
       check(!m.onDelivery(back),'Нельзя бить после возврата к штрафному '+s);
       check(m.restart?.type==='free' && m.restart.team===t && m.restart.x===18*s && m.restart.z===3 &&
-        m.stats.foul[1-i]===count+1 && !ball.vel.length() && !m.advantage,'Возврат на точку один раз '+s);
+        m.stats.foul[1-i]===count+1 && !m.toucher && ball.vel.x===14*s && !m.advantage,'Возврат на точку один раз '+s);
       start();
       for(let n=0;n<110 && m.advantage;n++){
         m.update(1/60);

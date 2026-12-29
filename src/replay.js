@@ -288,7 +288,7 @@ export class Replay {
       d[o++] = p.currentAction ? p.currentAction.time : 0;
       d[o++] = p.cheer || 0;
       d[o++] = p.steps?.effort || 0;
-      d[o++] = shotFocus(p.steps);
+      d[o++] = shotFocus(p.steps,p.fall);
       d[o++] = p.goalReaction || 0;
     }
     for(let i=0;i<this.players.length;i++){

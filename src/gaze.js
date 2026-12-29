@@ -61,7 +61,7 @@ export function updateEyes(match,camera,preview=null) {
     aim.subVectors(!replay.playing && player.scanTarget || match.ball.mesh.position,origin);
     const distance=aim.length();
     aim.normalize().applyQuaternion(rotation.invert());
-    const focus=preview?.focus ?? (replay.playing ? player.replayFocus||0 : shotFocus(player.steps));
+    const focus=preview?.focus ?? (replay.playing ? player.replayFocus||0 : shotFocus(player.steps,player.fall));
     const reaction=preview?.reaction ?? (replay.playing ? player.replayReaction||0 : player.goalReaction||0);
     sampleExpression(gaze,expression,action,time,mat.map.userData.phase,
       effort,cheer,aim.x,aim.y,aim.z,distance,focus,muscles,reaction);

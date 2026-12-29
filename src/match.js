@@ -10,6 +10,7 @@ import { takeSnapshot, flagged } from './line.js';
 import { playOn } from './advantage.js';
 import { MatchBook } from './discipline.js';
 import { Changes } from './changes.js';
+import { recoverAfterFoul, releaseAtWhistle } from './foul-view.js';
 import { CardScene } from './card-scene.js';
 import { rebuildTeam } from './roles.js';
 import { meetChallenge,closeQuarters } from './challenge.js';
@@ -230,6 +231,7 @@ export class Match {
       advantage: document.getElementById('sb-advantage'),
       time: document.getElementById('sb-time'),
       period: document.getElementById('sb-period'),
+      foul: document.getElementById('foul-call'),
       flash: document.getElementById('goal-flash'),
       statsCard: document.getElementById('stats-card'),
       statsBody: document.getElementById('stats-body'),
@@ -320,7 +322,7 @@ export class Match {
   }
 
   // Расстановка на розыгрыш с центра. kickingIdx — кто разыгрывает.
-  get inCut() {return this.discipline?.cam || this.changes?.cam;}
+  get inCut() {return this.restart?.recovery || this.discipline?.cam || this.changes?.cam;}
   get watching() { return !this.teams.includes(this.humanTeam); }
   get interval() { return this.state === 'halftime' || this.state === 'fulltime'; }
 
@@ -846,7 +848,8 @@ export class Match {
       return;
     }
     if (this.state==='restart' && this.restart?.phase==='dead' &&
-        this.restart.t+dt>=CONFIG.restart.outDelay && this.discipline.step(dt)) {
+        this.restart.t+dt>=CONFIG.restart.outDelay &&
+        ((this.restart.victim && recoverAfterFoul(this,dt)) || this.discipline.step(dt))) {
       this.updateHUD();
       return;
     }
@@ -942,7 +945,8 @@ export class Match {
         // Замыкание в одно касание: замах играет, мяч подлетает и
         // перенаправляется в момент контакта (до движения игрока)
         if (p.aerialStrike && this.state === 'play') p.updateAerialStrike(dt, this.ball);
-        if (this.restart?.direct) this.updateFreePlayer(p,dt);
+        if (p.fall) p.aiUpdate(dt,{x:0,z:0});
+        else if (this.restart?.direct) this.updateFreePlayer(p,dt);
         else if (this.restart && p === this.restart.taker) this.updateTaker(p, dt);
         else if (p.isKeeper && p.ai && p.ai.holding) this.updateKeeperHold(p, dt);
         else if (p === this.controlled && this.state === 'play') p.update(dt, this.input, this.ball);
@@ -1196,6 +1200,12 @@ export class Match {
       this.setControlled(team.receiver || this.nearestFieldPlayer(team),.24);
     }
     const manual = this.input.consumeSwitch();
+    if(this.state==='play' && this.controlled?.fall) {
+      const mate=this.toucher?.team===team && !this.toucher.isKeeper ? this.toucher :
+        this.nearestFieldPlayer(team,this.controlled);
+      if(mate)this.setControlled(mate,SW.handoffCd);
+      return;
+    }
 
     if(manual) {
       const target=this.switchTarget(manual);
@@ -1426,13 +1436,15 @@ export class Match {
     if (this.advantage && this.advantage.team!==victim.team) return this.recallFoul();
     const chance=call.type==='free' && (!booking || booking.kind==='yellow') && playOn(this,victim);
     if (chance) {
-      this.advantage=chance==='pass' ? {team:victim.team,x:call.x,z:call.z,age:0,hold:0} : null;
+      this.advantage=chance==='pass' ? {team:victim.team,x:call.x,z:call.z,age:0,hold:0,victim,offender:player} : null;
       this.officials.signal('advantage',victim.team.side,x,z);
       return;
     }
     if (call.type === 'penalty') victim.team.bump('penalty');
     this.beginRestart(call.type,victim.team,call.x,call.z);
-    this._placeBall(x,z);
+    this.restart.victim=victim;
+    this.restart.offender=player;
+    releaseAtWhistle(this.ball,victim);
   }
 
   // Заявка и нумерация поз повтора не меняются. Тренер, арбитраж
@@ -1464,9 +1476,12 @@ export class Match {
   }
 
   recallFoul() {
-    const {team,x,z}=this.advantage;
+    const {team,x,z,victim,offender}=this.advantage;
     this.beginRestart('free',team,x,z);
-    this._placeBall(x,z);
+    this.restart.victim=victim;
+    this.restart.offender=offender;
+    if(victim?.fall)releaseAtWhistle(this.ball,victim);
+    else this._placeBall(x,z);
     return false;
   }
 
@@ -1668,6 +1683,18 @@ export class Match {
     const r=this.restart;
     const a=p.group.position;
     const axis=r.axis;
+    if(r.phase==='dead') {
+      if(p.tackleT>0)p.updateTackle(dt,this.ball);
+      if(p===r.offender && r.recovery && !p.fall && p.downT<=0 && p.tackleT<=0) {
+        const t=r.recovery.t, other=r.victim.group.position;
+        const target=t<1.45?other:this.officials.referee.body.group.position;
+        const dx=a.x-other.x,dz=a.z-other.z,d=Math.hypot(dx,dz);
+        const back=Math.max(0,Math.min(.21,(2.1-d)*.37))/Math.max(.2,d);
+        p.aiUpdate(dt,{x:back*dx,z:back*dz},{face:Math.atan2(target.x-a.x,target.z-a.z),
+          faceLock:true,appeal:t});
+      } else p.aiUpdate(dt,{x:0,z:0},{face:Math.atan2(r.x-a.x,r.z-a.z)});
+      return;
+    }
     if (r.phase==='approach' && p===r.taker) {
       const left=runUpDistance(r.t);
       p.aiUpdate(dt,{x:axis.x,z:axis.z},{face:Math.atan2(axis.x,axis.z)});
@@ -2640,6 +2667,21 @@ export class Match {
       document.body.dataset.match = this.state;
     }
     this.updatePlate();
+    const view=this.restart?.recovery || null;
+    if(view!==this._fallView) {
+      this._fallView=view;
+      const tag=this.hud.foul;
+      document.body.classList.toggle('recovering',!!view);
+      tag.hidden=!view;
+      tag.onclick=view ? ()=>{view.skip=true;} : null;
+      if(view) {
+        const p=this.restart.victim, [flag,name,kind]=tag.children;
+        paintFlag(flag,p.team.data);
+        name.textContent=(p.number||'')+'  '+(p.name||p.team.data.name);
+        kind.textContent=this.restart.type==='penalty'?'ПЕНАЛЬТИ':'ШТРАФНОЙ';
+        tag.setAttribute('aria-label',name.textContent+'. '+kind.textContent+'. Пропустить');
+      }
+    }
     const call=this.officials.referee.call;
     const playingOn=this.state==='play' && call?.type==='advantage' && call.t<CONFIG.match.advantage.caption;
     if (this.hud.advantage && this.hud.advantage.hidden===playingOn)

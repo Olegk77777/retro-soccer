@@ -1,0 +1,154 @@
+// В отдельной вкладке на обложке после загрузки игроков.
+// Подкат с двух сторон, немедленный свисток, борьба за свободный мяч.
+import {ReviewView} from '../src/review-view.js';
+import {matchRandom,sequence} from '../src/match-random.js';
+const dt=1/60;
+
+export function collide({match:m,ball:b,input,CONFIG:C},
+    {team=0,side=1,slot=9,clean=false,glance=false,preparing=false,run=4.7,x=16,z=3}={}) {
+  m.clock=0;m.chooseTeam(team);m.kickoff(team);
+  m.state='play';m.opening=7;m.introCam=null;m.clock=1284;m.stoppage=0;
+  input.clear();
+  const t=m.teams[team],s=t.side;
+  const victim=t.roster[slot],defender=m.otherTeam(t).roster[3];
+  for(const q of m.teams)for(const [i,p] of q.roster.entries())
+    p.reset(-q.side*(i?26+i:49),i?-26+i*4.8:0,q.side*Math.PI/2);
+  victim.reset(x*s,z,s*Math.PI/2);
+  for(let j=0;j<29;j++)victim.aiUpdate(dt,{x:s*run/5.7,z:0});
+  victim.group.position.set(x*s,0,z);
+  victim.vel.set(run*s,0,0);
+  victim.shadow.position.setX(x*s).setZ(z);
+  b.reset();b.mesh.position.set((x+.57)*s,C.ball.radius,z);
+  m.possession=t;m.setControlled(victim,1);
+  m.contact(victim);m.toucher=victim;
+  victim.isToucher=victim.keptTouch=victim.hasBall=victim.controlling=true;
+  if(preparing) {
+    victim.chargeRun=victim.strikeContactLock=true;
+    victim.pendingStrike={kind:'instep'};
+    victim.jumpAge=0;victim.jumpT=.7;victim.jumpDelay=.19;
+    victim.feint={t:0};
+    t.receiver=victim;t.receiveTimer=.7;
+  }
+  const dx=(clean?-1:1)*s,dz=s*side*(clean?.32:.15);
+  defender.reset(x*s-dx*(glance?.07:.88),z-(glance?side*s*.93:dz*.88),Math.atan2(dx,dz));
+  defender.startTackle(dx,glance?0:dz);
+  defender.tackleT=C.player.tackle.time*.74;
+  defender.updateTackle(dt,b);
+  return {victim,defender};
+}
+
+export function checkFalls(game=window.DBG) {
+  const {match:m,ball:b,goals,input,CONFIG:C,camera,camLook,crt}=game;
+  const checks=[],original=matchRandom.next,team=m.teams.indexOf(m.humanTeam),held=input.suspended;
+  const ok=(x,label,detail='')=>{if(!x)throw Error(label+' '+JSON.stringify(detail));checks.push(label);};
+  const step=()=>{
+    input.update(dt);
+    m.update(dt);
+    if(!m.inCut && !m.interval && m.state!=='replay' && m.state!=='celebration') {
+      const event=b.update(dt);goals.update(dt,m.allPlayers);
+      if(event==='goal')m.onGoal();
+    }
+  };
+  try {
+    input.suspended=false;matchRandom.next=sequence(38);
+    for(const i of [0,1])for(const side of [1,-1]) {
+      const title=' '+i+'/'+side;
+      const {victim:p}=collide(game,{team:i,side,clean:true,preparing:true});
+      input.keys.add(i?'ArrowLeft':'ArrowRight');
+      input.keys.add('ShiftLeft');
+      ok(!p.jumpT && !p.feint && !p.chargeRun && !p.pendingStrike && !p.strikeContactLock &&
+        !p.team.receiver && !p.team.receiveTimer,'Сброшены финт, удар и ожидание передачи'+title);
+      ok(p.fall?.side===side && m.state==='play' && b.vel.length()>1,'Сначала мяч, затем потеря опоры'+title);
+      ok(!p.isToucher && !p.hasBall && !p.keptTouch && !p.controlling && m.toucher!==p,'Отпускает мяч сразу'+title);
+      const before=p.rot,steps=p.steps,point=b.vel.clone();
+      let lowest=5,palm=5,feet=5,head=5,first=0,rest=0,rise=0,turned=0;
+      for(let j=0;j<305 && p.fall;j++) {
+        step();
+        if(j===0)ok(m.controlled!==p && m.controlled?.team===p.team,'Пульт у партнёра'+title);
+        if(!p.fall)break;
+        if(m.toucher===p || p.controlling || p.hasBall || p.isToucher || p.pendingStrike)
+          throw Error('Владение на земле '+title+' '+j);
+        turned=Math.max(turned,Math.abs(p.rot-before));
+        if(p._fallPhase==='down') {
+          rest+=dt;
+          if(j===111) {
+            // Случайный отскок прямо под ноги не возвращает управление.
+            const saved=b.mesh.position.clone();
+            b.mesh.position.copy(p.group.position).setY(C.ball.radius);
+            m.updateToucher(dt);
+            ok(!p.isToucher && m.toucher!==p,'Не забрал отскок лёжа'+title);
+            b.mesh.position.copy(saved);
+          }
+        }
+        if(p._fallPhase==='rise')rise+=dt;
+        for(const q of steps.limbs) {
+          const knee=q.lower.getWorldPosition(point).y;
+          const wrist=q.hand.getWorldPosition(point).y;
+          const toe=q.toe.getWorldPosition(point).y;
+          lowest=Math.min(lowest,knee);
+          palm=Math.min(palm,wrist);
+          feet=Math.min(feet,toe);
+        }
+        const height=steps.head.getWorldPosition(point).y;
+        head=Math.min(head,height);
+        if(height<.48 && !first)first=j;
+      }
+      ok(first>=31 && first<=54 && head>.11,'Плечо опускается без скачка'+title,[first,head]);
+      ok(turned<.01 && rest>=C.player.fall.minRest-dt && rise>=1.13,'Пауза и подъём'+title,[turned,rest,rise]);
+      ok(lowest>.018 && palm>.02 && feet>-.035,'Колени, кисти и бутсы над газоном'+title,[lowest,palm,feet]);
+      ok(!p.downT || p.downT<0,'Закончил подъём'+title);
+      const foul=collide(game,{team:i,side,clean:false,slot:i?6:10,x:side===1?14:43});
+      const q=foul.victim,expected=side===1?'free':'penalty';
+      ok(m.restart?.type===expected && q.fall?.rough,'Нарушение и продолжение падения'+title);
+      let pause=0,stamp,film=0,checked=false;
+      const whistle=m.restart;
+      const distance=()=>Math.hypot(b.mesh.position.x-q.group.position.x,b.mesh.position.z-q.group.position.z);
+      const start=distance();
+      ok(start>.56 && start<.58 && b.vel.length()>0,'Мяч остался там, где закончился отбор'+title,[start,b.vel.length()]);
+      for(let j=0;j<550 && m.restart?.phase!=='ready';j++) {
+        step();
+        if(q._fallPhase==='down')pause+=dt;
+        if(m.restart?.recovery) {
+          stamp??=m.clock;
+          if(stamp!==m.clock || m.inCut!==m.restart.recovery)throw Error('Потеря времени в перебивке');
+          film+=dt;
+          if(!checked && q._fallPhase==='down' && pause>.55) {
+            checked=true;
+            ok(distance()>1.22,'Мяч откатился от падающего'+title,distance());
+            const sample=()=>JSON.stringify([q.downT,q.fall,q._fallPhase,b.mesh.position,b.vel,q.group.position,
+              m.clock,m.restart.recovery.t,q.poseBlend.bones.map(n=>[n.position,n.quaternion])]);
+            const live=sample(),v=new ReviewView(m,crt);
+            v.prepare();v.seek(v.to-.1*m.replay.rate);
+            try {
+              v.show(camera,camLook,0);
+              ok(q.steps.head.getWorldPosition(point).y<.63 && q.replayFocus>.3,'Поза и гримаса в повторе'+title,
+                [q.steps.head.getWorldPosition(point).y,q.replayFocus]);
+            } finally {v.restore();}
+            ok(sample()===live,'Перемотка вернула позу и время подъёма'+title);
+          }
+        }
+      }
+      ok(checked && b.mesh.position.x===whistle.x && b.mesh.position.z===whistle.z && !b.vel.length(),
+        'Мяч на точке только при расстановке'+title);
+      ok(pause>=1 && film>2.6,'После свистка остаётся на газоне'+title,[pause,film]);
+      ok(!q.fall && !q._fallPhase && !m.inCut && m.restart?.phase==='ready','Карточка и стандарт после восстановления'+title);
+      const brush=collide(game,{team:i,side,clean:true,glance:true});
+      ok(brush.defender.tackleHit && !brush.victim.fall && m.state==='play','Зацеп вскользь'+title);
+      for(let j=0;j<29;j++)brush.victim.aiUpdate(dt,{x:0,z:0});
+      ok(!brush.victim.oneShot && brush.victim.steps.hips.getWorldPosition(point).y>.78,'Остался на ногах'+title);
+    }
+    const {victim:q}=collide(game);
+    const tag=document.getElementById('foul-call');
+    for(let j=0;j<160 && !m.restart?.recovery;j++)step();
+    ok(!tag.hidden && tag.textContent.includes(q.name) && !m.controlledMarker.visible,'Титр пострадавшего');
+    for(let j=0;j<32;j++)step();
+    tag.click();step();
+    ok(!m.restart?.recovery && tag.hidden && !document.body.classList.contains('recovering'),'Титр пропускает перебивку');
+    for(let j=0;j<390 && m.restart?.phase!=='ready';j++)step();
+    ok(!q.fall && !q.downT && !m.inCut && m.restart?.phase==='ready' && !b.vel.length(),'Пропуск не разыгрывает штрафной');
+    return checks;
+  } finally {
+    input.clear();input.suspended=held;matchRandom.next=original;
+    m.clock=0;m.chooseTeam(team);m.kickoff(0);
+  }
+}

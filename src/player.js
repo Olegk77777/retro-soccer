@@ -16,8 +16,10 @@ import { gatherBall, guideMove } from './moves.js';
 import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
 import { Footwork } from './footwork.js';
+import { impact,fallTimes } from './fall.js';
+import { fallPose,fallSupport } from './fall-motion.js';
 import { raiseArms } from './celebration.js';
-import { playerGesture, spotReady, shoulderPose, centreReady } from './gestures.js';
+import { playerGesture, spotReady, shoulderPose, centreReady, appeal } from './gestures.js';
 import { askChallenge, challengeStep } from './challenge.js';
 import { applyHeadShape } from './headshape.js';
 import { PoseBlend, blendTime } from './pose.js';
@@ -30,7 +32,7 @@ import { kitGeometry, skinGeometry } from './sleeves.js';
 import { addRim } from './rimlight.js';
 import { bodyLight } from './body-light.js';
 import { predictLanding, pursuitBall, loftPower, passPower, meetGround } from './ai/steering.js';
-import { crowdJeer, ballKick, ballTouch } from './sfx.js';
+import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.js';
 
 // Один .glb на всех: грузится единожды, каждый игрок получает клон со скелетом.
 // Исходные материалы НЕ трогаем — каждый клон собирает свои (цвет команды).
@@ -40,7 +42,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=cinema124')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=fall125')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -174,7 +176,7 @@ export function setLookTarget(pos) { _lookTarget = pos; }
 // 26.07, а СЮДА вписать забыли — и правоногий пас (то есть большинство пасов)
 // уходил в вечный цикл. Подробности и замер — в комментарии к playOneShot.
 const ONE_SHOT = new Set([
-  'fallen',
+  'fallen', 'trip_other', 'fallen_other', 'getup_other',
   'kick', 'kick_r', 'kick_run', 'penalty', 'header', 'tackle', 'trip', 'getup',
   'throwin', 'receive', 'gk_catch', 'gk_dive', 'gk_dive_r', 'gk_block',
   'gk_miss', 'gk_dropkick', 'gk_throw', 'gk_scoop', 'gk_pass',
@@ -193,6 +195,7 @@ const ONE_SHOT = new Set([
 // Удар через себя `bicycle` тоже: он несёт настоящий полёт тела.
 const ROOT_LOCKED = new Set([
   'gk_dive', 'gk_dive_r', 'gk_block', 'gk_catch', 'gk_miss', 'gk_catch_hi',
+  'trip_other', 'fallen_other', 'getup_other',
   'trip', 'fallen', 'getup', 'tackle', 'tackle2', 'penalty', 'bicycle',
   'gk_dropkick', 'volley_drive',
   // Зеркала наследуют ход таза оригинала — значит и запрет на него
@@ -1472,7 +1475,7 @@ export class Player {
     // бегут, поза лежачая, и сама она уже никогда не сменится (фидбек Олега
     // 28.07.2026 — «до конца матча карабкается»). Расстановка после гола,
     // аута и любого свистка идёт именно через reset.
-    this._fallPhase = null;
+    this._fallPhase = this.fall = null;
     this._landT = 0;
     this._diveLiftEnd = 0;
     this.cancelOneShot();
@@ -2684,7 +2687,7 @@ export class Player {
         const r = this._updateFall(dt);
         tilt = r.tilt;
         lift = r.lift;
-        if (this.downT <= 0) this._fallPhase = null;
+        if (this.downT <= 0) this._fallPhase = this.fall = null;
       } else {
         // Полевая «ласточка» играет СТОЯЧИЙ клип, и весь силуэт падения даёт
         // именно ручной наклон — ему и нужен getup в середине лёжки
@@ -2720,6 +2723,7 @@ export class Player {
       // корпус», причёска и ткань обязаны видеть уже сшитую позу, иначе голова
       // и хвост поедут по несшитой и опоздают на кадр.
       this.steps?.apply(this);
+      if (this.fall && this.steps) fallPose(this);
       if (this.poseBlend) this.poseBlend.apply();
       this.lockRootXZ();
       if (this.steps?.volley) this.steps.applyVolley(this);
@@ -2729,8 +2733,10 @@ export class Player {
       this._updateStrikeLean(dt);
       // Жест должен попасть в тот же шаг, что и натяжение рукавов.
       const cheering = opts?.celebrateAt > 0;
-      if (opts?.centre!=null && this.steps?.balance) centreReady(this,opts.centre);
+      if (this.fall && this.steps) fallSupport(this);
+      else if (opts?.centre!=null && this.steps?.balance) centreReady(this,opts.centre);
       else if (opts?.booking && this.steps) opts.booking.react(this);
+      else if (opts?.appeal) appeal(this,opts.appeal);
       else if (opts?.exchange && this.steps) opts.exchange.greet(this);
       else if (opts?.spot) spotReady(this,opts.spot);
       else if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide);
@@ -2830,7 +2836,12 @@ export class Player {
       if (feintMove.cap != null) maxSpeed = feintMove.cap;
     }
 
-    if (feintMove || this.isKeeper || this.diveT>0 || this.tackleT>0 || this.aerialStrike || this.downT>0) {
+    if(this.fall) {
+      // Встречный импульс остаётся в движении до контакта бедром.
+      // Поворот стика или взгляд на мяч уже не могут развернуть тело.
+      const f=P.fall, drag=this.fall.age<f.dropGround?f.skid:f.stop;
+      this.vel.multiplyScalar(Math.exp(-dt*drag));
+    } else if (feintMove || this.isKeeper || this.diveT>0 || this.tackleT>0 || this.aerialStrike || this.downT>0) {
       const k = Math.min(1, dt * (feintMove ? P.approach.accel : P.accel));
       this.vel.x += (mvx * maxSpeed - this.vel.x) * k;
       this.vel.z += (mvz * maxSpeed - this.vel.z) * k;
@@ -2846,7 +2857,9 @@ export class Player {
 
     // Корпус: бежим — смотрим по ходу; стоим — куда велел мозг (обычно на мяч)
     const speed = Math.hypot(this.vel.x, this.vel.z);
-    if (this.isKeeper && (this.diveT>0 || this.downT>0) && this.diveFace != null) {
+    if(this.fall) {
+      this.rot=this.fall.rot;
+    } else if (this.isKeeper && (this.diveT>0 || this.downT>0) && this.diveFace != null) {
       // Вратарь летит в сторону, оставаясь грудью к полю.
       this.rot=this.diveFace;
     } else if (this._driveFeintSpin(dt)) {
@@ -2885,7 +2898,7 @@ export class Player {
 
   // Компьютер сам выбирает курс, расстояние и сила касания общие с человеком.
   aiDribble(dt, ball, dirX, dirZ) {
-    if (this.feint || this.tackleT>0 || this.aerialStrike) return;
+    if (this.feint || this.tackleT>0 || this.aerialStrike || this.downT>0) return;
     playTouch(this,ball,dirX,dirZ,false);
   }
 
@@ -2951,6 +2964,7 @@ export class Player {
   }
 
   update(dt, input, ball) {
+    if(this.fall)return this.aiUpdate(dt,{x:0,z:0});
     const P = CONFIG.player;
     const APP = P.approach;
     const F = CONFIG.field;
@@ -5540,41 +5554,48 @@ export class Player {
     this.playOneShot(name, opts.clipRate || rate, start);
   }
 
-  // Снос: игрок сбит и лежит dur секунд (клип fallen), потом встаёт.
-  // Всё «горячее» гаснет — сбитый не доигрывает пас из положения лёжа
-  // ПАДЕНИЕ — ЭТО ТРИ КЛИПА, А НЕ ОДИН (правка 28.07.2026).
-  //
-  // Раньше сбитый игрок сразу играл `fallen`, и это было не падение: замер по
-  // риггу показал, что в `fallen` таз стоит на 0.23 м ВСЕ 1.5 с (ход 7 мм) —
-  // это лежачая СТОЙКА, снятая из «fallen idle.fbx». То есть фигура мгновенно
-  // оказывалась лежащей за время блендинга, лежала, а потом так же мгновенно
-  // оказывалась бегущей: клип `getup` не проигрывался НИКОГДА, потому что его
-  // запуск был завязан на `downTiltAmp > 0`, а `startFall` ставил его в НОЛЬ —
-  // условие ложно по построению.
-  //
-  // Теперь цепочка честная и вся вымерена по риггу пересобранной модели:
-  //   trip   (1.567 с) таз 1.039 → 0.236, на газоне с 0.588 — САМО ПАДЕНИЕ;
-  //   fallen (1.533 с) таз 0.23 ровно — ПЕТЛЯ лёжки, её длина и есть драма;
-  //   getup  (1.700 с) таз 0.23 → 1.019 — ПОДЪЁМ до стойки.
-  // Стыки сходятся по высоте таза (0.236 → 0.23 → 0.23), а остаток разрыва поз
-  // сшивает слой инерциализации (src/pose.js).
-  startFall(dur) {
-    const F = CONFIG.player.fall;
-    this.downT = dur;
-    this.downDur = dur;
-    this.downTiltAmp = 0;     // весь силуэт даёт клип, ручной наклон не нужен
-    this.slideRecover = false;
-    this._gotUp = false;
-    this._fallPhase = 'drop';
-    this.controlling = false;
-    this.pendingStrike = null;
-    this.strikeContactLock = false;
+  // Снос идёт через потерю опоры, перекат, отдых и подъём.
+  // Сначала мяч отрывается от ноги. Одинаково для человека, ИИ и
+  // отложенного свистка. Сведения о последнем касании остаются у матча.
+  startFall(dur, hit={}) {
+    const F=CONFIG.player.fall, m=this.team?.match;
+    const side=hit.side<0 && this.actions.trip_other ? -1 : 1;
+    const clip=side<0?'_other':'';
+    const timing=fallTimes(dur??CONFIG.player.tackle.victimDown,hit,this.actions.getup?.getClip().duration || 1.7);
+    this.fall={...timing,age:0,rot:this.rot,side,clip,rough:!!hit.rough,power:hit.power??.63};
+    this.downT=this.downDur=timing.duration;
+    this.downTiltAmp=0;
+    this.slideRecover=this._gotUp=false;
+    this._fallPhase='drop';
+    // Обещанный прыжок отменяем. Если ноги уже оторвались от газона,
+    // завершаем текущую дугу без резкого обрыва высоты.
+    if(this.jumpT>0 && this.jumpAge<=this.jumpDelay) {
+      this.jumpT=0;
+      this.jumpHeight=null;
+    }
+    this.tackleT=this.diveT=this.trapCushion=this._hitStopT=0;
+    this._leanT=this._leanP=this._leanR=this._leanW=this._leanA=0;
+    this._leanWant=null;
+    this.tackleDir=this.slideFinish=this.airPose=null;
+    this.feint=this.brace=this.challenge=this.gesture=null;
+    this._faceLockT=0;
+    this.hasBall=this.keptTouch=this.controlling=this.isToucher=false;
+    this.chargeRun=this.strikeContactLock=false;
+    this.pendingStrike=this.aerialStrike=null;
+    this.touchCd=this.ownEpisodeT=0;
+    this.dribbleDir=null;
     this.cancelBallApproach();
-    // Падение идёт со скоростью, с которой снято: голова проходит 1.30 м за
-    // 0.59 с, а свободное падение с этой высоты занимает 0.51 с — то есть темп
-    // уже почти физический. Разгонять его (прежние 1.2 поверх ускоренного в
-    // 1.61 раза клипа давали 1.93×) значит ронять человека быстрее гравитации.
-    this.playOneShot('trip', F.dropRate, 0, null, blendTime('fall'));
+    if(this.ai) {
+      this.ai.feint=this.ai.dribDir=this.ai.intent=null;
+      this.ai.onBall=this.ai.jockey=false;
+    }
+    if(m?.toucher===this)m.toucher=null;
+    if(this.team?.receiver===this) {
+      this.team.receiver=this.team.receiveTarget=null;
+      this.team.receiveTimer=0;
+    }
+    this.steps?.reset();
+    this.playOneShot('trip'+clip,F.dropRate,0,null,F.entry);
   }
 
   // ПОДЪЁМ ФИГУРЫ ОТ ГАЗОНА В ЛАСТОЧКЕ.
@@ -5641,34 +5662,30 @@ export class Player {
     }
     _fallSil.tilt = 0;
     _fallSil.lift = 0;
-    if (this._fallPhase === 'drop') {
-      // Упал: клип падения дошёл до газона — переходим в лёжку
-      if (!this.oneShot || this.currentName !== 'trip' ||
-          this.oneShot.time >= F.dropGround) {
-        this._fallPhase = 'down';
-        this.playOneShot('fallen', 1, 0, null, blendTime('fall'));
+    if(this.fall) {
+      const f=this.fall;
+      const was=f.age;
+      f.age=this.downDur-this.downT;
+      if(was<F.dropGround && f.age>=F.dropGround) {
+        shoulderSound(.39+.59*f.power,this.group.position);
+        turfBrush(.38+.37*f.power,true,this.group.position);
+      }
+      if(this._fallPhase==='drop') {
+        if(f.age>=f.roll) {
+          this._fallPhase='down';
+          this.playOneShot('fallen'+f.clip,1,0,null,F.blend);
+        } else if(this.oneShot && f.age>=F.dropGround) this.oneShot.timeScale=f.rollRate;
+      } else if(this._fallPhase==='down') {
+        if(this.downT<=f.rise) {
+          this._fallPhase='rise';
+          this.playOneShot('getup'+f.clip,f.riseRate,0,null,blendTime('getup'));
+        } else if(!this.oneShot) this.playOneShot('fallen'+f.clip,1,0,null,F.blend);
       }
       return _fallSil;
     }
     if (this._fallPhase === 'down') {
-      // ЛЁЖКА НЕ ЗАЦИКЛИВАЕТСЯ, А ПЕРЕЗАПУСКАЕТСЯ (правка 28.07.2026).
-      //
-      // Раньше здесь стоял `setLoop(LoopRepeat, Infinity)` — то есть ручной
-      // обход защиты `playOneShot`, и она стоит там не зря: у зациклённого
-      // клипа событие `finished` не приходит НИКОГДА, обрезка хвоста ждёт
-      // условия `time >= endAt` и промахивается мимо него, а значит выхода из
-      // такого клипа нет вообще. Пока цепочку вёл `_updateFall`, это сходило с
-      // рук — из лёжки её выводил `getup`. Но `_updateFall` вызывается только
-      // при downT > 0, а `Player.reset` (расстановка после гола, аута, любого
-      // свистка) обнуляет downT, НЕ трогая ни фазу, ни играющий клип. Игрок,
-      // сбитый за миг до остановки игры, вставал на розыгрыш с вечным `fallen`
-      // на костях: управление есть, ноги бегут, а фигура ползёт по газону —
-      // «до конца матча карабкается» (фидбек Олега 28.07.2026).
-      //
-      // Клип `fallen` — лежачая СТОЙКА (таз 0.23 ровно, ход 7 мм), и он вдвое
-      // длиннее самой лёжки. Поэтому цикл ему не нужен вовсе: играем как
-      // обычный одноразовый, а если лёжку когда-нибудь удлинят сверх клипа —
-      // перезапустим. Выход есть в обоих случаях.
+      // Здесь остался только подъём после ласточки. Клипы одноразовые,
+      // чтобы смена расстановки не оставляла вечно играющую позу.
       if (!this.oneShot || this.currentName !== 'fallen') {
         this.playOneShot('fallen', 1, 0, null, blendTime('fall'));
       }
@@ -5966,15 +5983,18 @@ export class Player {
         // Мяч заметно сбоку от корпуса жертвы — дотянуться можно и сзади-сбоку
         const side = Math.abs(
           o.facing.x * (bp.z - op.z) - o.facing.z * (bp.x - op.x));
-        if (this.tackleHit && (!fromBehind || side > TK.sideClear)) {
-          // Жёстко, но чисто: мяч уже выбит, соперник спотыкается об подкат
-          o.kickCooldown = Math.max(o.kickCooldown, TK.victimTrip);
-          o.controlling = false;
-          o.playOneShot('trip', TK.tripRate, 0, null, blendTime('fall'));
-        } else {
-          // Грубо: ноги вперёд в игрока (или сзади) — снос. Свисток — Фаза 5,
-          // а вот трибуна реагирует уже сейчас: свист и улюлюканье
-          o.startFall(TK.victimDown);
+        const clean=this.tackleHit && (!fromBehind || side>TK.sideClear);
+        const hit=impact(o.facing,this.tackleDir,approach,Math.hypot(op.x-pos.x,op.z-pos.z),
+          Math.hypot(this.vel.x-speedX,this.vel.z-speedZ),clean,o.number);
+        if(hit.duration) o.startFall(hit.duration,hit);
+        else {
+          // Скользящее касание. Споткнулся, но остался на ногах.
+          o.kickCooldown=Math.max(o.kickCooldown,TK.victimTrip);
+          o.controlling=false;
+          o.playOneShot(hit.side<0 && o.actions.trip_other?'trip_other':'trip',
+            1,0,CONFIG.player.fall.brushEnd,blendTime('fall'));
+        }
+        if(!clean) {
           this.tackleFoul = true;
           crowdJeer();
           m.foul(this,o,{
