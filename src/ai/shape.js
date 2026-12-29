@@ -19,6 +19,51 @@ export function throughWindow(t,b,x,z,flight,route,gap) {
   return 1+C.bonus*depth*lane*room*(1-.55*Math.abs(z)/C.half);
 }
 
+// Обычная опека линии замедляет форварда заранее. Когда есть адресный
+// рывок и партнёр приготовился отдать пас, даём сохранить импульс.
+// Пасующий может передумать. Одно открывание даёт ровно одну попытку.
+export function timedRun(p,ball,move) {
+  const t=p.team,m=t.match,s=t.side,b=t.line-s*p.group.position.x;
+  const cfg=CONFIG.ai.attack.runs, r=cfg.break;
+  const target=t.runner===p ? t.runnerTarget : t.thirdMan===p ? t.thirdManTarget :
+    t.overlapper===p ? t.overlapTarget : null;
+  if(!target || t.line<r.from || b< -r.over || b>r.headroom || move.x*s<=0) return null;
+  const f=m.toucher,old=p.ai.break;
+  if(old?.target===target) {
+    if(f!==old.owner || m.opening>old.until) return null;
+  } else {
+    if(b<r.minGap || !f || f.team!==t || f.isKeeper || f===p ||
+       s*target.x-t.line<r.gain || s*move.x<r.angle) return null;
+    const dx=p.group.position.x-ball.x,dz=p.group.position.z-ball.z;
+    const range=Math.hypot(dx,dz);
+    if(s*dx<r.depth || range>r.far) return null;
+    if(m.controlled===f) {
+      const key=m.input.through;
+      if(!key.held || key.charge01<cfg.armFrom ||
+         (key.aim && key.aim.x*dx+key.aim.z*dz<r.look*range)) return null;
+    } else {
+      if(!f.ai?.onBall || f.kickCooldown>r.prepare || f.ai.decideCd>r.prepare ||
+        f.facing.x*dx+f.facing.z*dz<r.look*range) return null;
+    }
+    // При хорошем чтении игры форвард ждёт, пока нога ближе к мячу.
+    const sense=(p.ability?.move || 0)/CONFIG.player.skills.opening;
+    if((f.ai?.decideCd || 0)>r.prepare*(1-.19*sense) && m.controlled!==f)return null;
+    // Ищем просвет сбоку от защитника. Выбор фиксируется до конца
+    // рывка, иначе два соседних опекуна заставляли бы вилять на бегу.
+    const z=move.z*(1-r.lane)+leadChannel(t,p).z*r.lane;
+    const dir={x:s*Math.sqrt(1-z*z),z};
+    const x=p.group.position.x+dir.x*r.lead, y=p.group.position.z+z*r.lead;
+    const speed=CONFIG.player.speed*CONFIG.player.sprintFactor*CONFIG.ai.speedFactor;
+    const reach=arrival(p,dir.x*r.lead,z*r.lead,speed);
+    for(const q of t.opponents) {
+      if(q.downT>0 || q.tackleT>0) continue;
+      if(arrival(q,x-q.group.position.x,y-q.group.position.z,speed)<reach-r.margin)return null;
+    }
+    p.ai.break={target,owner:f,until:m.opening+r.time,dir};
+  }
+  return p.ai.break.dir;
+}
+
 // Указание правым стиком относится к картинке на телевизоре.
 // При смене ворот или переходе на верхнюю камеру оси не переворачиваем.
 // Среди игроков на одном луче лучше тот, до которого меньше шагов.
