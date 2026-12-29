@@ -24,9 +24,10 @@ const goodURL=value=>{
 };
 
 export function researchBrief(team) {
-  const who=[team.name,team.study?.period].filter(Boolean).join(' ');
+  const who=team.study?.searchName || [team.name,team.study?.period].filter(Boolean).join(' ');
   return [
     'Проверить год, заявку и реальные номера. Разделить стартовые составы разных матчей.',
+    ...Object.values(team.study?.sources || {}).filter(goodURL),
     who+' technical report formation lineups tournament',
     who+' tactics build up pressing transition set pieces',
     'Для каждого игрока сверить роль с мячом и без него, рабочую ногу, стандарты и пример из игры.',
@@ -72,6 +73,97 @@ export function estimate(player, reference) {
     target:level,overall:rate(best,f.position),skills:best};
 }
 
+// В протоколе записаны номера на футболках. В игре адресом служит место
+// в заявке. При перестановке игроков пересчитываем сразу все назначения.
+const setKeys=['right','left','near','penalty','free','distant'];
+function readPlan(team) {
+  const p=team.study?.plan, squad=team.squad;
+  if(!p || !Array.isArray(squad) || squad.length!==11 ||
+      !Array.isArray(p.lines) || p.lines.length<2 || !p.lines.every(l=>Array.isArray(l) && l.length) ||
+      !['wide','mixed','centre'].includes(p.route) || !['both','alternate','hold'].includes(p.backs) ||
+      !['centre','standard','high'].includes(p.press) || !['fast','balanced','patient'].includes(p.pace)) return null;
+  const slot=n=>squad.findIndex(player=>player.number===n);
+  const lines=p.lines.map(line=>line.map(slot)), all=lines.flat();
+  if(all.length!==10 || new Set(all).size!==10 || !all.every(i=>i>0)) return null;
+  if(p.kickoff!=null && (!Array.isArray(p.kickoff) || p.kickoff.length!==2 ||
+      p.kickoff[0]===p.kickoff[1] || !p.kickoff.every(n=>slot(n)>0))) return null;
+  const setPieces={};
+  for(const [key,number] of Object.entries(p.setPieces||{})) {
+    if(!setKeys.includes(key) || slot(number)<1) return null;
+    setPieces[key]=slot(number);
+  }
+  if(setPieces.near && [setPieces.right,setPieces.left].includes(setPieces.near)) return null;
+  return {...p,lines,kickoff:p.kickoff?.map(slot),setPieces};
+}
+
+// Черновые координаты в метрах. Глубину определяет амплуа, фланг — место
+// в линии слева направо. Эти подсказки уточняются после просмотра эпизодов.
+function draftStyle(team,plan,players) {
+  const {lines,route,backs,press,pace}=plan;
+  const centre=press==='centre', quick=pace==='fast';
+  const width={wide:1,mixed:0,centre:-1}[route];
+  const fb={both:1,alternate:.56,hold:.12}[backs];
+  const shape=[null];
+  const profile=i=>team.squad[i].profile;
+  const has=(i,t)=>profile(i).traits.includes(t);
+  const depth={CB:-22,FB:-6+fb*8,DM:-6,CM:1,AM:11,ST:20};
+  lines.forEach((line,j)=>line.forEach((i,k)=>{
+    const pos=profile(i).position;
+    const side=line.length===1 ? 0 : 2*k/(line.length-1)-1;
+    const wing=pos==='FB', front=j===lines.length-1;
+    const span=wing ? 26 : j===0 ? 20 : front ? 7 : line.length===2 ? 10 : line.length===3 ? 13 : 21;
+    const x=depth[pos]+(has(i,'overlap')?2:0)-(has(i,'screen')?2:0)-(has(i,'drop')?4:0);
+    const off=j===0 ? 0 : front ? 26 : j===1 ? 9 : 17;
+    shape[i]=[Math.round(x),Math.round(span*side),off,Math.round((front?6:j===0?20:span)*side)];
+  }));
+  // Назначения из протокола имеют приоритет. Без свидетельства подбираем
+  // кандидатов по технике и рабочей ноге. Подающий не замыкает свой навес.
+  const all=lines.flat(), setPieces={...plan.setPieces};
+  const best=(score,skip=[])=>all.filter(i=>!skip.includes(i))
+    .map(i=>({i,score:score(players[i].skills,i)})).sort((a,b)=>b.score-a.score)[0].i;
+  setPieces.near??=best((s,i)=>s.heading+s.movement+s.aerial+(has(i,'post')?22:0),[setPieces.right,setPieces.left]);
+  for(const key of ['right','left']) {
+    const foot=key==='right'?'L':'R';
+    setPieces[key]??=best((s,i)=>s.crossing+s.setPiece+([foot,'B'].includes(profile(i).foot)?8:0),[setPieces.near]);
+  }
+  setPieces.free??=best(s=>s.setPiece*2+s.longShot);
+  setPieces.distant??=best(s=>s.longShot+s.power+s.setPiece);
+  setPieces.penalty??=best(s=>s.composure*2+s.finishing+s.setPiece);
+  const title={wide:'Атака через края',mixed:'Смена направления',centre:'Игра через центр'}[route];
+  const transition=centre?'Перекрывают середину.':press==='high'?'Встречают высоко.':'Возвращаются за мяч.';
+  return {id:team.style,name:team.name,set:{
+    fullbackPush:fb,lineHeight:press==='high'?38:centre?31:32,
+    compact:centre ? .87 : 1,press:press==='high'?1.16:centre?1.09:1,
+    attWidth:1+width*.08,crossBias:1+width*.12,counterSpeed:quick?1.2:pace==='patient' ? .9 : 1,
+    boxRunners:backs==='both'?4:3,
+  },tactics:{title,inPossession:team.study.note,transition,lines,shape,
+    kickoff:plan.kickoff||all.slice(-2),flank:.2*width,farBack:{both:.73,alternate:.12,hold:0}[backs],
+    pressCentre:Number(centre),nearPost:has(setPieces.near,'post')?1.3:1,setPieces}};
+}
+
+export function draftTeam(team,reference) {
+  const study=team.study||{}, urls=study.sources||{}, plan=readPlan(team);
+  const issues=[];
+  if(!plan) issues.push('Сверь схему, номера и манеру команды в study.plan');
+  if(!filled(study.period) || !filled(study.note) ||
+    new Set(Object.values(urls).filter(goodURL)).size<2) issues.push('Нужны разбор, период и две ссылки');
+  const players=(team.squad||[]).map((p,i)=>{
+    const f=p.profile, e=p.study;
+    const valid=Object.hasOwn(WEIGHTS,f?.position) && (i===0)===(f.position==='GK') &&
+      ['L','R','B'].includes(f.foot) && Array.isArray(f.traits) && f.traits.length &&
+      f.traits.every(k=>Object.hasOwn(TRAITS,k)) && filled(e?.basis) && Array.isArray(e.sources) &&
+      e.sources.length && e.sources.every(k=>goodURL(urls[k]));
+    if(valid && Object.keys(SKILLS).every(k=>points(p.skills?.[k]))) {
+      return {name:p.name,overall:rate(p.skills,f.position),skills:{...p.skills}};
+    }
+    const r=valid && estimate(p,reference);
+    if(r) return r;
+    issues.push(p.name+' · сверь роль, ногу, источники и уровень study.level');
+    return {name:p.name,missing:true};
+  });
+  return {team:team.name,confidence:'draft',issues,players,style:issues.length?null:draftStyle(team,plan,players)};
+}
+
 export function auditTeam(team,catalog=styles) {
   const problems=[];
   const check=(ok,why)=>{ if(!ok) problems.push(why); };
@@ -83,6 +175,11 @@ export function auditTeam(team,catalog=styles) {
   const t=selected[0]?.tactics;
   check(selected.length===1 && t,'Нет однозначно заданной тактики '+team.style);
   if(t) {
+    const plan=readPlan(team);
+    check(plan && JSON.stringify(plan.lines)===JSON.stringify(t.lines) &&
+      (!plan.kickoff || JSON.stringify(plan.kickoff)===JSON.stringify(t.kickoff)) &&
+      Object.entries(plan.setPieces).every(([k,v])=>t.setPieces?.[k]===v),
+      'Проверь протокол study.plan и соответствие схемы номерам игроков');
     check([t.title,t.inPossession,t.transition].every(filled),'Нужен разбор фаз игры');
     const pair=t.kickoff ?? [9,10];
     check(Array.isArray(pair) && pair.length===2 && pair[0]!==pair[1] &&
@@ -97,7 +194,7 @@ export function auditTeam(team,catalog=styles) {
       'У каждого полевого игрока должно быть четыре координаты');
     check(bounded(t.flank,-.7,.7) && bounded(t.farBack,0,1) && [0,1].includes(t.pressCentre) &&
       bounded(t.nearPost,0,10),'Проверь ширину атаки, поддержку и прессинг');
-    for(const k of ['right','left','near','free','distant','penalty']) {
+    for(const k of setKeys) {
       const i=t.setPieces?.[k];
       check(Number.isInteger(i) && i>=1 && i<=10,'Проверь назначение '+k);
     }
@@ -136,9 +233,9 @@ function main(args) {
     const t=read(path);
     if (brief) { console.log(researchBrief(t).join('\n')); continue; }
     if (draft) {
-      const candidates=t.squad.map(p=>estimate(p,reference) ??
-        {name:p.name,missing:'Сверь профиль, источники, вывод и уровень study.level либо найди аналог по позиции'});
-      console.log(JSON.stringify({team:t.name,candidates},null,2));
+      const result=draftTeam(t,reference);
+      if(result.issues.length) process.exitCode=1;
+      console.log(JSON.stringify(result,null,2));
       continue;
     }
     const problems=auditTeam(t);

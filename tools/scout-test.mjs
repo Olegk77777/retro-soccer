@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { auditTeam, researchBrief, estimate } from './scout.mjs';
+import { auditTeam, researchBrief, estimate, draftTeam } from './scout.mjs';
 import { formation, boardSlots, assignLines } from '../src/lineup.js';
 import { rate, SKILLS } from '../src/skills.js';
 
@@ -87,4 +87,44 @@ test('Схема с тремя защитниками и переставлен�
   assert.equal(team.fullbacks[1],players[4]);
   assert.ok(players[8].outlet && !players[7].outlet && !players[1].inDefence);
   assert.equal(formation(t),'3–4–3');
+});
+
+test('Черновик тренера переводит номера из протокола в места, назначает стандарты и удерживает задокументированную схему',()=>{
+  for(const side of ['home','away']) {
+    const t=get(side), original=data('styles.json').styles.find(s=>s.id===t.style);
+    const r=draftTeam(t,[]);
+    assert.equal(r.confidence,'draft');
+    assert.deepEqual(r.style.tactics.lines,original.tactics.lines);
+    assert.deepEqual(r.style.tactics.setPieces,original.tactics.setPieces);
+    assert.deepEqual(auditTeam(t,[r.style]),[]);
+    assert.ok(r.players.every(p=>p.overall>=1 && p.overall<=100));
+    assert.ok(r.style.tactics.flank*(side==='home'?1:-1)>0);
+    const swapped=structuredClone(t);
+    [swapped.squad[1],swapped.squad[6]]=[swapped.squad[6],swapped.squad[1]];
+    assert.ok(auditTeam(swapped).some(s=>s.includes('протокол')));
+    const plan=draftTeam(swapped,[]).style;
+    assert.equal(plan.tactics.lines[0][0],6);
+    assert.deepEqual(auditTeam(swapped,[plan]),[]);
+  }
+});
+
+test('Новая заявка получает черновик из подтверждённых аналогов и сохраняет известные числа',()=>{
+  const t=get('away'), refs=structuredClone(t.squad);
+  const p=t.squad[3];
+  p.name='НОВИЧОК';
+  p.study.level=81;
+  p.skills={heading:92};
+  delete t.study.plan.setPieces;
+  const r=draftTeam(t,refs);
+  assert.equal(r.players[3].skills.heading,92);
+  assert.equal(r.players[3].overall,81);
+  assert.ok(r.players[3].peers.length>0);
+  assert.ok(r.style.tactics.setPieces.left!==r.style.tactics.setPieces.near);
+  assert.ok(r.style.tactics.setPieces.right!==r.style.tactics.setPieces.near);
+  assert.deepEqual(p.skills,{heading:92});
+  delete t.study.sources.report;
+  assert.equal(draftTeam(t,refs).style,null);
+  t.study.sources.report='https://example.org/report';
+  t.study.plan.lines[0][2]=16;
+  assert.equal(draftTeam(t,refs).style,null);
 });
