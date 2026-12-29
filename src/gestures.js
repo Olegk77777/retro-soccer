@@ -29,7 +29,8 @@ export function pointArm(p,leg,x,y,z,open,bend,roll,weight) {
 
 function regret(p,g,t) {
   const time=CONFIG.signals.regret;
-  if(t>=time || p.team.match.state!=='restart' || p.downT>0) {
+  const m=p.team.match;
+  if(t>=time || (m.state!=='restart' && !m.shootout?.result) || p.downT>0) {
     p.gesture=null;
     p.goalReaction=0;
     return;
@@ -44,6 +45,27 @@ function regret(p,g,t) {
   for(const leg of p.steps.limbs) {
     const weight=a*smoothstep(t,leg.side===g.side ? .06 : .17,.42);
     pointArm(p,leg,.76*leg.side,-.23-.35*t,.38,.37,.74,1.17,weight);
+  }
+}
+
+// Вратарь на линии разводит руки и переносит вес. При разбеге опускает
+// кисти, к касанию их полностью ведёт постановка рук на сейве.
+export function spotReady(p,r) {
+  if(!p.steps || !r || r.type!=='penalty' || r.phase==='dead' || p.oneShot) return;
+  const C=CONFIG.match.penalties.waitMotion;
+  const w=r.phase==='ready' ? smoothstep(r.t,0,C.open) : 1-smoothstep(r.t,0,C.relax);
+  if(!w) return;
+  const t=p.team.match.replay.elapsed*C.rate;
+  if(p===r.taker) {
+    p._applyBone(p._chestBone,.04*Math.cos(t*.55)*w,-.025*w);
+    p._applyBone(p._headBoneLook,.07*Math.sin(t*.69)*w,.22*w*smoothstep(Math.sin(t*.51),.18,1));
+  } else if(p.isKeeper && p.team!==r.team) {
+    const shift=Math.sin(t);
+    p._applyBone(p._chestBone,.093*w*shift,.075*w);
+    for(const l of p.steps.limbs) {
+      const rise=Math.sin(t*1.3+l.side*.38);
+      pointArm(p,l,.83*l.side,-.22+rise*.27,.4,.25,.41,-.25,w*.88);
+    }
   }
 }
 

@@ -14,7 +14,7 @@ import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
 import { Footwork } from './footwork.js';
 import { raiseArms } from './celebration.js';
-import { playerGesture } from './gestures.js';
+import { playerGesture, spotReady } from './gestures.js';
 import { applyHeadShape } from './headshape.js';
 import { PoseBlend, blendTime } from './pose.js';
 import { faceTexture } from './face.js';
@@ -2660,7 +2660,8 @@ export class Player {
       this._updateStrikeLean(dt);
       // Жест должен попасть в тот же шаг, что и натяжение рукавов.
       const cheering = opts?.celebrateAt > 0;
-      if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide);
+      if (opts?.spot) spotReady(this,opts.spot);
+      else if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide);
       else if(this.gesture) playerGesture(this);
       if (cheering || (this.steps?.balance && (!this.oneShot || this.steps.kick || this.steps.volley)))
         this.steps?.liftShoulders();

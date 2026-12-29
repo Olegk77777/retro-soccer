@@ -2,6 +2,7 @@
 import { mountPlan } from './game-plan.js';
 import { CONFIG } from './config.js';
 import { paintFlag } from './telecast.js';
+import { showSeries } from './shootout-view.js';
 
 const el = id => document.getElementById(id);
 const sides = ['home','away','watch'];
@@ -60,6 +61,8 @@ export function presentReport(m) {
   el('report-title').textContent=half ? 'Перерыв' : end ? 'Матч окончен' : 'Статистика · '+m.hud.time.textContent;
   el('report-next').textContent=half ? 'ВТОРОЙ ТАЙМ' : end ? 'РЕВАНШ' : 'К ПАУЗЕ';
   el('report-menu').hidden=!end;
+  el('report-penalties').hidden=!end || !!m.fixture.series || m.score[0]!==m.score[1];
+  showSeries(m);
   el('report-plan').hidden=!half || m.watching;
   el('report-review').hidden=!(half || end) || m.replay.count<.5*m.replay.rate;
   const goals=el('goal-log');
@@ -105,6 +108,15 @@ export function mountFixtureControls(m,pauseCard,stepFocus,query,loadOption,save
   }
   const side=query.get('side');
   select(sides.includes(side)?side:'home');
+  const toggle=el('sg-penalties'),venue=el('sg-venue'),label=venue.textContent;
+  function mode(active) {
+    toggle.setAttribute('aria-pressed',String(active));
+    toggle.textContent=active ? 'К МАТЧУ' : 'ПЕНАЛЬТИ';
+    venue.textContent=active ? 'СЕРИЯ ПЕНАЛЬТИ · ПО ПЯТЬ УДАРОВ' : label;
+  }
+  toggle.onclick=()=>mode(toggle.getAttribute('aria-pressed')!=='true');
+  mode(query.get('mode')==='pens');
+  el('report-penalties').onclick=()=>m.startShootout();
   const duration=el('set-duration');
   loadOption(duration,'duration');
   CONFIG.match.realMinutes=Number(duration.value);

@@ -44,6 +44,20 @@ export function positionsForKick(r, defending) {
   const penalty = r.type === 'penalty';
   const behind = (p, dist, z) => spots.set(p, { x: goal - side * dist, z });
   spots.set(taker, { x: r.x - axis.x * K.stand, z: r.z - axis.z * K.stand });
+  if (r.series) {
+    // Во время серии все остальные ждут в центральном круге. Свободный
+    // вратарь стоит за пределом штрафной у лицевой.
+    for(const [t,sign] of [[team,-1],[defending,1]]) {
+      let i=0;
+      for(const p of t.fieldPlayers) if(p!==taker) {
+        spots.set(p,{x:6.4-i%5*2.85,z:sign*(1.6+Math.floor(i/5)*2.65)});
+        i++;
+      }
+    }
+    if(taker!==team.keeper) behind(team.keeper,.9,F.boxHalfWidth+1.65);
+    behind(defending.keeper,K.goalLine,0);
+    return spots;
+  }
   spots.set(team.keeper, { x: -goal + side * 5, z: 0 });
   behind(defending.keeper, penalty ? K.goalLine : 1.1, penalty ? 0 : clamp(r.z * 0.1, -1.9, 1.9));
   if (penalty) {

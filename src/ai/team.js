@@ -167,7 +167,7 @@ export class Team {
   // поэтому спрашивает его у матча (дёшево — вызывается на событиях)
   bump(key, n = 1) {
     const s = this.match && this.match.stats;
-    if (!s || !s[key]) return;
+    if (!s || !s[key] || this.match.shootout) return;
     s[key][this.match.teams.indexOf(this)] += n;
   }
 

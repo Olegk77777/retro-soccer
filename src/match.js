@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { sanction, positionsForKick, aimKick, kickAxis, runUpDistance } from './free-kick.js';
 import { takeSnapshot, flagged } from './line.js';
 import { playOn } from './advantage.js';
+import { Shootout } from './shootout.js';
+import { penaltyAim } from './penalties.js';
 import { invitePass } from './pass-call.js';
 import { chaseCost, feetPass } from './ai/shape.js';
 import { separateBodies, reachFor, shotBlock, rebound } from './ground.js';
@@ -742,6 +744,11 @@ export class Match {
     if (this.goalCardTimer > 0) {
       this.goalCardTimer -= dt;
       if (this.goalCardTimer <= 0 && this.hud.card) this.hud.card.classList.remove('show');
+    }
+
+    if (this.shootout) {
+      this.shootout.update(dt);
+      return;
     }
 
     // Шпаргалка управления гаснет, когда игра пошла: кадр остаётся чистым,
@@ -1571,7 +1578,7 @@ export class Match {
       return;
     }
     const face=Math.atan2(r.x-a.x,r.z-a.z);
-    p.aiUpdate(dt,{x:0,z:0},{face});
+    p.aiUpdate(dt,{x:0,z:0},{face,spot:r});
   }
 
   updateFreeKick(r) {
@@ -1598,6 +1605,7 @@ export class Match {
       }
       input.cancelCross();
       input.consumeSwipe();
+      if (r.series) return;
       if (human && input.touch?.enabled) this._setTempHint(penalty
         ? 'ПЕНАЛЬТИ · СТИК ↑ ↓ · ДЕРЖИ УДАР'
         : 'ШТРАФНОЙ · СТИК ↑ ↓ · УДАР ИЛИ ПАС');
@@ -1620,13 +1628,14 @@ export class Match {
       p.sendBall(this.ball,k.dir,k.power,k.lift,0,'kick');
       p.kickCooldown=CONFIG.player.kickCooldown;
       p.playStrike('setpiece');
-      p.recordShot();
+      if (r.series) this.shotBy=p;
+      else p.recordShot();
       this.ball.afterTouch=0;
       if (penalty) {
         this._penaltyFlight=1.35;
         // Решение вратаря фиксируется до того, как он узнает траекторию.
-        const dz=humanKeeper ? input.move.z : r.guess;
-        if (Math.abs(dz)>.3) {
+        const dz=humanKeeper ? (r.series ? this.shootout.view.aim() : input.move.z) : r.guess;
+        if (Math.abs(dz)>CONFIG.match.penalties.aimFloor) {
           const G=CONFIG.ai.keeper;
           foe.keeper.startKeeperDive(0,Math.sign(dz),{
             dur:G.diveTime, speed:G.diveSpeed, recover:G.recover, lift:.23,
@@ -1640,7 +1649,9 @@ export class Match {
 
     let aim, charge;
     if (!human) {
-      if(r.t<CONFIG.restart.aiDelay) return;
+      const P=CONFIG.match.penalties;
+      const delay=r.series ? (humanKeeper ? P.humanPause : P.aiPause) : CONFIG.restart.aiDelay;
+      if(r.t<delay) return;
       if (!penalty && (r.axis.dist>K.shotRange || Math.abs(r.axis.x)<K.angle ||
           matchRandom.next()>K.shootChance)) {
         this.executeAIRestart(r);
@@ -1649,16 +1660,19 @@ export class Match {
       const roll=([lo,hi])=>lo+(hi-lo)*matchRandom.next();
       aim=(matchRandom.next()<.5?-1:1)*roll(K.aiAim);
       charge=roll(K.aiCharge);
+      if(r.series && matchRandom.next()<P.center) aim=0;
     } else {
       const pass=input.pass.consume();
       const through=input.through.consume();
       const shot=input.shot.consume();
       const cross=input.consumeCross();
       const swipe=input.consumeSwipe();
-      if (pass===null && through===null && shot===null && !swipe && !cross) return;
-      charge = shot ?? pass ?? through ?? cross?.charge ?? swipe?.power ?? .5;
+      const tap=r.series ? this.shootout.view.take() : null;
+      if (pass===null && through===null && shot===null && !swipe && !cross && !tap) return;
+      charge = tap?.power ?? shot ?? pass ?? through ?? cross?.charge ?? swipe?.power ?? .5;
       const released = input.releasedAim(pass, through, shot);
-      aim=swipe?.dir.z ?? released?.z ?? input.move.z;
+      aim=r.series ? tap?.aim ?? penaltyAim(swipe?.dir || released || input.move)
+        : swipe?.dir.z ?? released?.z ?? input.move.z;
       if(!penalty && shot===null && swipe?.kind!=='shot') {
         const dir=swipe?.dir || this._restartAim(r, released);
         r.kick={pass:through!==null || cross || swipe?'through':'pass',charge,dir};
@@ -1667,7 +1681,8 @@ export class Match {
     r.phase='approach';
     r.t=0;
     r.kick??=aimKick(r,aim,charge);
-    if (penalty && !humanKeeper) r.guess=matchRandom.next()<.18?0:matchRandom.next()<.5?-1:1;
+    if (penalty && !humanKeeper)
+      r.guess=matchRandom.next()<CONFIG.match.penalties.guessCenter ? 0 : matchRandom.next()<.5 ? -1 : 1;
   }
 
   updateRestart(dt) {
@@ -2270,6 +2285,7 @@ export class Match {
 
   // Гол: определяем сторону по позиции мяча, счёт, пауза, потом розыгрыш
   onGoal() {
+    if(this.shootout) return this.shootout.resolve('goal');
     if (this.state !== 'play' && this.state !== 'kickoff') return;
     const side = this.ball.mesh.position.x > 0 ? 1 : -1; // в чьи ворота влетело
     if (this.advantage && this.advantage.team.side!==side) return this.recallFoul();
@@ -2380,8 +2396,17 @@ export class Match {
     this.showStatsCard();
   }
 
+  startShootout(practice=false,first=this.teams.indexOf(this.humanTeam)) {
+    if(this.shootout || (!practice && (this.state!=='fulltime' || this.fixture.series ||
+       this.score[0]!==this.score[1]))) return;
+    if(practice) { this.clock=0;this.score=[0,0];this.kickoff(0); }
+    this.shootout=new Shootout(this,practice,first<0 ? 0 : first);
+    this.shootout.begin();
+  }
+
   nextPeriod() {
     if (!this.interval) return;
+    if(this.fixture.practice) return this.startShootout(true,1-this.fixture.series.first);
     this.input.clear();
     this.hud.statsCard.classList.remove('show');
     this.goals.reset();
@@ -2498,7 +2523,7 @@ export class Match {
     // Кнопки переключаются вместе с командным владением. Один отскок
     // не должен менять раскладку под пальцем.
     const phase = this.possession === this.humanTeam ? 'attack' : 'defend';
-    this.input.touch?.sync(this.state, phase);
+    this.input.touch?.sync(this.state, phase, !!this.shootout);
     if (phase !== this._phase) {
       this._phase = phase;
       document.body.dataset.phase = phase;

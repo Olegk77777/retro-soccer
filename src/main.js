@@ -609,6 +609,8 @@ function closeGate() {
   gateOpen = false;
   soundGate.classList.add('hide');
   document.getElementById('set-duration').disabled = true;
+  if(document.getElementById('sg-penalties').getAttribute('aria-pressed')==='true')
+    match?.startShootout(true);
   crt.cut();
 }
 
@@ -877,7 +879,12 @@ function togglePause(device) {
   if (!paused && match) {
     review.button.hidden=!review.available;
     document.getElementById('pause-clock').textContent = match.hud.time.textContent;
-    document.getElementById('ps-score').textContent = match.score.join(':');
+    document.getElementById('ps-score').textContent = (match.shootout?.series.score || match.score).join(':');
+    if(match.shootout) {
+      match.shootout.view.cancel();
+      document.getElementById('pause-clock').textContent='СЕРИЯ';
+      document.getElementById('pause-options').textContent='Сторона — ← → или стик. Сила — D, B или касание ворот.';
+    }
   }
   commentary.quiet();
   paused=!paused;
@@ -1066,7 +1073,7 @@ function drawFrame(dt, t, receiver) {
 
   // Низкочастотный фильтр позиции и скорости мяча: убирает дрожь от касаний
   // и отскоков, из-за которой камера дёргалась (фидбек Олега 22.07).
-  const rc = match?.replay?.cam || match?.celebration?.cam;
+  const rc = match?.replay?.cam || match?.celebration?.cam || match?.shootout?.view.camera(camera.aspect);
   // После повтора мяч уже в центре. Сбрасываем также накопленное
   // упреждение, иначе камера пролетает полполя от места гола.
   const backToGame = (lastFilm && !rc) || (lastInterval && !match?.interval);
@@ -1132,6 +1139,7 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
   // а не на игрока: сам контровик считается в шейдере (src/rimlight.js).
   camera.updateMatrixWorld();
   broadcast.finish(match,camera,camLook,ball,cutscene || !!broadcast.last,receiver);
+  if (match?.shootout && !review.active) match.shootout.view.draw(camera);
   // Сила видна там же, где игрок принимает решение. У ближней бровки
   // поднимаем шкалу над головой, оставляя середину под мини-карту.
   if (input.charging && match?.controlled) {

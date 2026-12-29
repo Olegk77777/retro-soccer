@@ -32,6 +32,8 @@ export class Fixture {
 
   reset(m, opener) {
     this.period = 1;
+    this.series=null;
+    this.practice=false;
     this.opener = opener;
     this.added = this.current = null;
     this.shots.length = this.goals.length = 0;

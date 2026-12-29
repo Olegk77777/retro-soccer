@@ -363,6 +363,7 @@
   <link rel="stylesheet" href="./styles/menu.css?v=arms104">
   <link rel="stylesheet" href="./styles/match.css?v=arms104">
   <link rel="stylesheet" href="./styles/review.css?v=arms104">
+  <link rel="stylesheet" href="./styles/shootout.css?v=arms104">
 </head>
 <body>
 <script>
@@ -436,6 +437,15 @@
       <div id="review-help">Потяни за поле, чтобы повернуть камеру. Колёсико или два пальца меняют масштаб.</div>
     </div>
   </section>
+  <section id="penalty-tv" hidden aria-label="Серия пенальти">
+    <button id="penalty-board" title="Пауза" aria-label="Пауза"></button>
+    <div id="penalty-net" aria-hidden="true"></div>
+    <i id="penalty-dot" aria-hidden="true"></i>
+    <div id="penalty-line">
+      <span id="penalty-player"></span><strong id="penalty-label" aria-live="polite"></strong>
+      <span id="penalty-help"></span>
+    </div>
+  </section>
   <div id="goal-flash">ГОЛ!</div>
   <div id="goal-card"><span id="gc-num"></span><span class="gc-mark" id="gc-mark"></span><span class="gc-team" id="gc-team"></span><span class="gc-min" id="gc-min"></span></div>
   <div id="replay-tag">ПОВТОР</div>
@@ -463,10 +473,12 @@
         <div class="shot-key"><span>Удар</span><span>Сейв</span><span>Блок</span><span>Гол</span></div>
       </div>
     </div>
+    <div id="series-result" hidden></div>
     <div id="goal-log"></div>
     <div class="report-actions">
       <button type="button" id="report-review" hidden>ПОВТОР</button>
       <button type="button" id="report-plan">ТАКТИКА</button>
+      <button type="button" id="report-penalties" hidden>ПЕНАЛЬТИ</button>
       <button type="button" id="report-menu">В МЕНЮ</button>
       <button type="button" id="report-next">ВТОРОЙ ТАЙМ</button>
     </div>
@@ -636,6 +648,7 @@
     <div class="row"><span class="key">Тактика и статистика</span> — на паузе и в перерыве. Tab или стрелки листают кнопки, Enter выбирает, Esc возвращает. Длинный спринт утомляет, сила удара видна у ног. В перерыве S или Enter начинает второй тайм. В конце выбирай реванш или меню.</div>
     <div class="row"><span class="key">В обороне</span> — держи S, чтобы закрыть путь к воротам, и подправляй позицию стрелками. Отпусти рядом с соперником для борьбы плечом. D — отбор ногой, когда мяч открыт. A — подкат.</div>
     <div class="row"><span class="key">Штрафной</span> — S сыграть коротко, W дать на ход. Для удара выбери угол ↑ или ↓ и зажми D. Отпусти для разбега. Полная шкала повышает риск пробить выше.</div>
+    <div class="row"><span class="key">Серия пенальти</span> — выбери ПЕНАЛЬТИ на обложке и начни игру. После ничьей серия доступна на итоговом табло. Взгляд со спины. Бей с помощью ← → и D или зажми мышь в воротах. Сила поднимает прицел. В воротах держи ← или → до удара. Без стрелки вратарь остаётся в центре.</div>
     <div class="row"><span class="key">Пенальти</span> — ↑ или ↓ задаёт угол, без стрелок удар по центру. Сила на D. Если бьёт соперник, держи ↑ или ↓ в момент удара для броска вратаря.</div>
     <div class="row"><span class="key">Вне игры</span> — если в момент передачи партнёр за линией предпоследнего соперника и впереди мяча, на его касании арбитр остановит атаку. Свободный удар разыгрывается пасом.</div>
     <div class="row"><span class="key">Стрелки</span> — движение. При замахе на D стрелки ↑ и ↓ выбирают верхний или нижний по экрану угол ворот</div>
@@ -678,6 +691,7 @@
     <div class="row"><span class="key">Стеночка (авто)</span> — короткий пас под прессингом: пасующий сам рвёт вперёд за спину опекуну — верни ему на ход (<span class="key">W</span>). Крайний защитник на фланге сам подключается по бровке — пас на ход накормит рывок</div>
 
     <h3 data-open="0">УПРАВЛЕНИЕ — ГЕЙМПАД</h3>
+    <div class="row"><span class="key">Серия пенальти</span> — выбери сторону стиком и отпусти B. В защите держи стик в сторону броска до касания.</div>
     <div class="row"><span class="key">Крестовина</span> — выбор на паузе, в тактике и в перерыве. A подтверждает, B возвращает. В перерыве A без выбора начинает второй тайм.</div>
     <div class="row"><span class="key">Start</span> — пауза. Кнопка ЗВУК на экране открывает громкость трибун, поля и свистка. В обороне держи A для сопровождения, отпусти для борьбы корпусом. B — отбор ногой.</div>
     <div class="row"><span class="key">Штрафной или пенальти</span> — выбери угол стиком вверх или вниз. Удерживай B для силы, отпусти для удара. A разыгрывает штрафной. При чужом пенальти держи стик в сторону броска вратаря.</div>
@@ -704,6 +718,7 @@
     <div class="row"><span class="key">РЫВОК вверх</span> — финт. Стик по ходу даёт проброс, в сторону — перевод с ноги на ногу, назад — разворот. Без наклона игрок переступит через мяч. Удерживай палец после смахивания для близкого контроля. Для ложного удара потяни УДАР вниз. Пока мяч рядом, можно сразу пасовать или бить.</div>
     <div class="row"><span class="key">Без мяча</span> — снизу СМЕНА на ближайшего партнёра. Справа держи ПРЕСС, чтобы сблизиться с мячом и попытаться забрать его. Стиком можно сместиться в сторону или отступить.</div>
     <div class="row"><span class="key">ОТБОР</span> — короткое нажатие для выпада ногой. Удерживай для сопровождения, отпусти для борьбы корпусом. Смахни вверх и держи для выхода вратаря. Слева ПОДКАТ — рискованный отбор в скольжении.</div>
+    <div class="row"><span class="key">Серия пенальти</span> — держи палец в воротах для силы и отпускай для удара. Когда защищаешься, коснись нужного угла. Работают также стик и УДАР.</div>
     <div class="row"><span class="key">Стандарты</span> — ПАС разыгрывает аут, угловой и штрафной. На угловом смахни ПАС вверх для подачи. На штрафном и пенальти стиком выбери угол, держи УДАР для силы. На чужом пенальти держи стик в сторону броска. Вратарь с мячом бросает рукой по ПАСУ, выбивает ногой по УДАРУ.</div>
     <div class="row"><span class="key">Повтор</span> — открой паузу после розыгрыша. Перематывай ползунком, крути камеру одним пальцем, меняй масштаб двумя. В режиме «Чистый кадр» коснись поля, чтобы вернуть пульт.</div>
     <div class="row"><span class="key">Ручная траектория</span> — проведи длинную линию от УДАРА или по свободному полю справа для подачи. Направление, длина и изгиб задают полёт мяча. Касание пустого места в обороне безопасно.</div>
@@ -776,6 +791,7 @@
     <nav id="cover-links" aria-label="Перед матчем">
       <button id="sg-roster">СОСТАВЫ</button>
       <button id="sg-album">АЛЬБОМ</button>
+      <button id="sg-penalties" type="button" aria-pressed="false">ПЕНАЛЬТИ</button>
       <button id="sg-settings">НАСТРОЙКИ</button>
     </nav>
   </section>

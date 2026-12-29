@@ -262,7 +262,7 @@ export class Supporters {
     const C=CONFIG.atmosphere.stands.front;
     const b=m.ball.mesh.position;
     const danger=Math.max(0,Math.min(1,(Math.abs(b.x)-22)/26));
-    if(!m.fixture.goals.length) this.goalTime=-100;
+    if(!m.fixture.goals.length && !m.shootout?.result && !m.fixture.series) this.goalTime=-100;
     this.clock.uStand.value.set(time,time-this.goalTime,this.goalTeam||0,
       -Math.sign(b.x)*m.teams[0].side*danger);
     this.clock.uPlay.value.set(b.x,b.z);
