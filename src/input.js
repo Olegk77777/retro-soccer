@@ -12,6 +12,7 @@
 // ВСЕ действия — с замахом: держишь кнопку — сила растёт, отпустил — исполнение.
 
 import { CONFIG } from './config.js';
+import { MoveInput } from './moves.js';
 import { TouchPad } from './touch-pad.js';
 
 // Боевые кнопки: нажатие любой из них при зажатом Q/LB означает, что модификатор
@@ -91,6 +92,9 @@ export class Input {
   constructor() {
     this.keys = new Set();
     this.move = { x: 0, z: 0 };
+    this.turn=new MoveInput();
+    this.stickMoves=true;
+    this.autoMoves=true;
 
     const cap = CONFIG.player.chargeOverCap;
     // Пас и пас на ход — своя БЫСТРАЯ шкала (passChargeTime): тап = резкая
@@ -180,6 +184,12 @@ export class Input {
       if (this.suspended) return;
       if (e.code === 'KeyQ' && this.keys.has(e.code) && !this._comboUsed) this._switchQueued = true;
       if (e.code==='KeyD' && this.keys.has(e.code) && this.shiftHeld) this._fakeRelease=true;
+      // Успевший закончиться между тактами короткий перевод стрелок.
+      if (e.code.startsWith('Arrow') && this.keys.has(e.code) && !this.turn.end) {
+        const x=this.keys.has('ArrowRight')-this.keys.has('ArrowLeft');
+        const z=this.keys.has('ArrowDown')-this.keys.has('ArrowUp');
+        if (Math.abs(x-this.move.x)+Math.abs(z-this.move.z)>.58) this.turn.end={x,z};
+      }
       this.keys.delete(e.code);
     });
 
@@ -201,6 +211,7 @@ export class Input {
   }
 
   clear() {
+    this.turn.reset();
     this.keys.clear();
     this.move.x=this.move.z=0;
     for (const a of [this.pass,this.shot,this.through]) {
@@ -305,6 +316,7 @@ export class Input {
     z += this._padMove.z + this.touch.stick.y;
     const len = Math.hypot(x, z);
     if (len > 1) { x /= len; z /= len; }
+    if (len>.25) this.turn.end=null;
     const prevX=this.move.x, prevZ=this.move.z;
     this.move.x = x;
     this.move.z = z;

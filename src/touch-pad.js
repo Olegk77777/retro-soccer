@@ -56,6 +56,7 @@ export class TouchPad {
     // защитнику пасовать автоматически, а нападающему — уйти в подкат.
     if (state === this.state && phase === this.phase && this.series===series) return;
     this.cancelHand();
+    this.input.turn?.reset();
     if (phase !== this.phase || series!==this.series) {
       this.series=series;
       for (const b of this.buttons) label(b, b.dataset[phase],series);
@@ -66,6 +67,7 @@ export class TouchPad {
   }
 
   clear() {
+    this.input.turn?.reset();
     this.endStick();
     this.cancelHand();
     this.skip = false;
@@ -248,6 +250,13 @@ export class TouchPad {
     if (e.pointerId === this.stick.id) {
       // Если оба пальца подняты между двумя шагами, порядок pointerup
       // не должен менять направление финта. Держим его до ближайшего шага.
+      if(cancelled) this.input.turn?.reset();
+      else if(this.input.turn && this.stick.radius>0) {
+        // pointerup иногда приносит последнюю координату без pointermove.
+        if(Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) this.moveStick(e.clientX,e.clientY);
+        if(Math.hypot(this.stick.x,this.stick.y)>.7)
+          this.input.turn.end={x:this.stick.x,z:this.stick.y};
+      }
       if (!cancelled && this.hand) this.hand.lifted = {x:this.stick.x, z:this.stick.y};
       return this.endStick();
     }

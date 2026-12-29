@@ -212,6 +212,8 @@ export class Team {
     const AI = CONFIG.ai;
 
     this.updateSequence(dt, ball);
+    if(this.match.state==='play') this.autoDelay=Math.max(0,(this.autoDelay||0)-dt);
+    if(this.match.possession && this.match.possession!==this) this.autoDone=false;
     this.passAge += dt;
     // Защитники могут шагнуть вперёд между последним взглядом форварда и пасом.
     // Судья в отличие от игроков фиксирует точную линию в миг удара.

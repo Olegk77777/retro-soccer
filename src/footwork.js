@@ -1138,7 +1138,7 @@ export class Footwork {
       const relax = air>0 && leg.support
         ? straight*moving*(.26+.64*run)*(1-held)*(brush ? .68 : 1)*(1-spin)*smooth(u/.235)*(1-smooth((u-.504)/.22))
         : 0;
-      const hinge=feint ? feint.hold : kick?.shot ? power : loading && !this.motion.passing ? wind : 0;
+      const hinge=feint ? feint.hold*smooth((ankle.y-.085)/.145) : kick?.shot ? power : loading && !this.motion.passing ? wind : 0;
       const length = legIK(leg, ankle, pitch, turn, 1, C.flex * (flex + (.44 - flex) * fix),
         keeper?.low || 0, bank, open, relax, hinge);
       if (!guided) this.motion?.record(p, leg, hip, dir, length, leg.swingPitch, turn, s, c);

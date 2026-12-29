@@ -1577,6 +1577,19 @@ export const CONFIG = {
       enabled: true,
       cooldown: 0.8,        // сек между финтами у одного игрока: спам бесполезен
       // Границы секторов, ° между стиком и курсом
+      // Косинусы углов. Плавный сдвиг до 15°, резкий от 58°, назад от 130°.
+      stick: { outer:.72, follow:.966, snap:.53, reverse:-.643, run:.092, window:.108, minSpeed:1.9, buffer:.105 },
+      help: { enabled:true, gap:16, ready:.30, skill:78, speed:3.2, near:1.66, far:2.62, approach:1.25, start:-11, end:35 },
+      // Личные движения. Проход короткий, для каждого касания есть свой такт.
+      body:    {dur:.27, push:.084, speedK:.96, sell:.93, carry:.66, travel:.53},
+      sole:    {dur:.35, push:.17,  speedK:.89, sell:1.08,carry:.38, travel:.59},
+      hook:    {dur:.30, push:.103, speedK:.93, sell:.99, carry:.48, travel:.54},
+      outside: {dur:.25, push:.058, speedK:1.04,sell:.88, carry:.83, travel:.78},
+      elastic: {dur:.32, push:.129, speedK:1,   sell:1.21,carry:.57, travel:.64},
+      drag:    {dur:.37, push:.173, speedK:.84, sell:1.03,carry:.31, travel:.46},
+      shield:  {dur:.40, push:.195, speedK:.78, sell:.91, carry:.38, travel:.39},
+      double:  {dur:.49, push:.314, speedK:1.04,sell:1.19,carry:.61, travel:.78},
+      stop:    {dur:.32, push:.147, speedK:1.05,sell:1.06,carry:.22, travel:.82},
       sideFrom: 35,         // отсюда КРОКЕТА…
       turnFrom: 125,        // …а отсюда РАЗВОРОТ
       stickDead: 0.3,       // короче — стика нет, это степовер

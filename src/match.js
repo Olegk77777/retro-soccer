@@ -162,7 +162,7 @@ export class Match {
       // Финты: сколько исполнено и сколько провалено. Без этих двух чисел
       // разговор «не слишком ли дёшево даётся обыгрыш» снова превратился бы
       // в «мне показалось» — а автосимуляция считает именно по ним
-      feint: [0, 0], feintFail: [0, 0],
+      feint: [0, 0], feintFail: [0, 0], stickFeint:[0,0], autoFeint:[0,0],
       // Комбинации «тренера» (31.07.2026). Жалоба заказчика «у AI вообще нет
       // комбинаций» была неизмерима: связки взводились, но ни одна из них не
       // инкрементила ничего, и проверить «стало больше» было нечем. Теперь
@@ -369,6 +369,8 @@ export class Match {
 
     for (const team of this.teams) {
       team.seqLive=false;
+      team.autoDelay=0;
+      team.autoDone=false;
       team.checkCall=0;
       team.seqPasses=0;
       team.seqT=0;
@@ -720,6 +722,7 @@ export class Match {
       this.controlled.cancelBallApproach();
       if (this.controlled.ai) this.controlled.ai.onBall = false;
     }
+    this.input.turn?.reset();
     this.controlled = p;
     this.switchCd = cd;
     p.pendingStrike = null;
@@ -1410,6 +1413,7 @@ export class Match {
     playWhistle(direct ? 'foul' : type==='offside' ? 'offside' : 'out');
     const taker = specialist(team,type,x,z) ?? (type === 'goalkick' ? team.keeper
       : type === 'penalty' ? team.players[9] : this.nearestToPoint(team.fieldPlayers,x,z));
+    this.input.turn?.reset();
     this.restart = { type, team, x, z, taker, phase: 'dead', t: 0, direct };
     this._releaseKeeperHolds();
     this._penaltyFlight = 0;

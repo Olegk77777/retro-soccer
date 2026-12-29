@@ -11,6 +11,7 @@ import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs } from './headshape.js';
 import { NEUTRAL, shotError, passFactor } from './skills.js';
 import { Fitness } from './fitness.js';
+import { gatherBall, guideMove } from './moves.js';
 import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
 import { Footwork } from './footwork.js';
@@ -1734,7 +1735,7 @@ export class Player {
 
     const pos = this.group.position;
     const bp = ball.mesh.position;
-    const c = this._feintCourse();
+    const c = opts.course || this._feintCourse();
     const rx = -c.z;
     const rz = c.x;                       // единичный вектор ВПРАВО от курса
     const sl = stick ? Math.hypot(stick.x, stick.z) : 0;
@@ -1751,7 +1752,7 @@ export class Player {
     // (0 обыгранных эпизодов из 20). Без бокового намерения сторону выбирает
     // обстановка, а не знак нуля.
     const latIn = sl > F.stickDead ? sx * rx + sz * rz : 0;
-    let side = Math.abs(latIn) > 0.25 ? Math.sign(latIn) : 0;
+    let side = opts.side || (Math.abs(latIn) > 0.25 ? Math.sign(latIn) : 0);
     const near = this._nearestOpponent();
     if (!side) {
       // Финт продают тому, кто рядом, — значит и в его сторону
@@ -1768,7 +1769,12 @@ export class Player {
     let ballVel = null;                 // скорость мяча после толчка, м/с
     const sp = Math.hypot(this.vel.x, this.vel.z);
 
-    if (kind === 'croq') {
+    const auto=opts.source==='auto';
+    if (cfg.travel) {
+      go=sl>F.stickDead ? {x:sx,z:sz} : {x:c.x,z:c.z};
+      fx=-rx*side;fz=-rz*side;
+      ballVel=gatherBall(this,ball,kind,c,side,auto);
+    } else if (kind === 'croq') {
       // Уходим В сторону стика, продаём ПРОТИВОПОЛОЖНУЮ
       go = sl > F.stickDead ? { x: sx, z: sz } : { x: rx * side, z: rz * side };
       fx = -rx * side;
@@ -1851,7 +1857,8 @@ export class Player {
     const skill = this.ability!==NEUTRAL ? this.ability.feint : (this.look?.touch ?? .5);
     let risk = FA.base + FA.relAdd * Math.min(1, rel / FA.relRef) + FA.pressAdd * press;
     risk *= Math.max(0.25, 1 - FA.skillK * (skill - 0.5) * 2);
-    const failed = matchRandom.next() < Math.min(FA.maxOut, risk);
+    // Помощь не добавляет случайной потери. Её можно прервать и отобрать мяч.
+    const failed = !auto && matchRandom.next() < Math.min(FA.maxOut, risk);
 
     if (ballVel) {
       let vx = ballVel.x;
@@ -1863,6 +1870,8 @@ export class Player {
         vx = (ballVel.x * ca - ballVel.z * sa) * FA.pushK;
         vz = (ballVel.x * sa + ballVel.z * ca) * FA.pushK;
       }
+      if (this.team?.match.contact?.(this)===false) return false;
+      ball.onTouch?.(Math.hypot(vx-ball.vel.x,vz-ball.vel.z),true);
       ball.vel.x = vx;
       ball.vel.z = vz;
       ball.spin = 0;
@@ -1870,12 +1879,18 @@ export class Player {
     }
 
     this.feint = {
+      source:opts.source||'button', auto,
       kind, cfg, side, go, via, spin, spinLeft: spin, failed, course:c,
       cooldown:this.kickCooldown, owner:this.team?.match?.lastTouch,
       foot:this.kickFoot(ball)==='L' ? 1 : -1,
       t: cfg.dur, dur: cfg.dur, fake: { x: fx, z: fz },
     };
     this.lastFeint = kind;
+    if (auto) {
+      this.team.autoDelay=F.help.gap;
+      this.team.autoDone=true;
+      this.team.bump?.('autoFeint');
+    } else if(opts.source==='stick') this.team.bump?.('stickFeint');
     this.feintCd = F.cooldown * (failed ? FA.cooldownK : 1) + cfg.dur;
     // Липкое ведение на время финта молчит — иначе оно в тот же кадр вернуло
     // бы мяч под ногу и никакого проброса не случилось бы
@@ -1889,7 +1904,10 @@ export class Player {
     // Переступание продолжает текущий шаг. Ничего не перематываем в кадр пенальти.
     if (this.steps?.balance) {
       this.endOneShot();
-      this.poseBlend?.begin(kind==='fake' ? .116 : .066);
+      if (cfg.travel || spin || opts.source==='stick') {
+        this.poseBlend?.begin(0);
+        this.steps.feint.start(this,this.steps);
+      } else this.poseBlend?.begin(kind==='fake' ? .116 : .066);
       this.steps.kick = null;
       this.steps.first.reset();
       this.steps.dribble.reset();
@@ -2016,7 +2034,8 @@ export class Player {
       this.downT>0 || this.tackleT>0 || this.diveT>0;
     // Отпускание может прийти между двумя шагами. Событие заберёт обычный
     // обработчик удара ниже. Чужую паузу и запрет повторного финта сохраняем.
-    const next = input && (input.strikeCommitted || input.hasSwipe);
+    const next = input && (input.strikeCommitted || input.hasSwipe ||
+      (f.auto && (input.move.x*f.course.x+input.move.z*f.course.z)<.65));
     if (lost || next) {
       if (this.kickCooldown <= f.t+1e-6)
         this.kickCooldown = Math.max(0, f.cooldown - (f.dur-f.t));
@@ -2035,13 +2054,14 @@ export class Player {
     const runCap = this._runSpeedCap();
     const stick = input ? Math.hypot(input.move.x,input.move.z) : 0;
     const steer = stick>P.feint.stickDead;
-    if (steer && (f.kind==='step' || f.kind==='fake' || f.kind==='croq')) {
+    if (steer && (f.kind==='step' || f.kind==='fake' || f.kind==='croq' || cfg.travel)) {
       f.go.x = input.move.x/stick;
       f.go.z = input.move.z/stick;
     }
     // Два отдельных касания. Первым убираем мяч поперёк бега сразу по команде.
     // Встречная нога отправляет его на выход только если до мяча ещё достать.
     const close = !f.failed && bp.y<P.kickMaxBallY && dist<P.controlKeepRadius;
+    if(cfg.travel) return guideMove(this,ball,f,age,runCap,close,dist);
     if (f.kind==='croq' && !f.sent && age >= cfg.push) {
       f.sent = true;
       if (close && dist<P.kickRadius) {
@@ -2112,7 +2132,7 @@ export class Player {
     const f = this.feint;
     // Первую перестановку делаем лицом к защитнику. Стик и мяч уже
     // ушли вбок, таз довернётся за ними на следующем шаге.
-    if (f && (f.kind==='croq' || f.kind==='step') && f.dur-f.t<=(f.cfg.push || .108)) {
+    if (f && (f.kind==='croq' || f.kind==='step' || f.cfg.travel) && f.dur-f.t<=(f.cfg.push || .108)) {
       const angle=Math.atan2(f.course.x,f.course.z)-this.rot;
       const limit=dt*CONFIG.player.turnRate;
       this.rot+=THREE.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-limit,limit);
@@ -2901,12 +2921,14 @@ export class Player {
     // толчок мяча обязан случиться раньше, чем ведение вернёт его под ногу.
     // Не исполнился (нет мяча, кулдаун) — заказ снимаем, иначе он дождался
     // бы владения и выстрелил сам по себе через секунду.
-    const feint = input.consumeFeint?.();
-    if (feint) {
+    const manual=input.consumeFeint?.();
+    const motion=input.turn?.read(this,input,ball,dt,manual);
+    const feint=manual || motion;
+    if (feint && !input.strikeCommitted && !this.pendingStrike) {
       const {aim,fake} = feint;
       const fl = Math.hypot(aim.x, aim.z);
       const stick = fl > 0.01 ? { x: aim.x / fl, z: aim.z / fl } : null;
-      this.tryFeint(ball, stick, {fake});
+      this.tryFeint(ball, stick, motion || {fake});
     }
     const feintMove = this.updateFeint(dt, ball, input);
 

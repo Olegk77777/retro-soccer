@@ -5,6 +5,7 @@
 // Решения — здесь, само движение исполняет player.aiUpdate («ноги»).
 
 import { matchRandom } from '../match-random.js';
+import { repertoire } from '../moves.js';
 import { shotError, guidance } from '../skills.js';
 import { coverPoint, markingPoint } from './cover.js';
 import { shootingLanes, aimSide, squareChance, breakawayShot, openChest, readyToFinish } from './finish.js';
@@ -1043,7 +1044,14 @@ function aiFeint(p, ball, opp, oppD, pass) {
     kind = 'croq';
     stick = { x: cz * side, z: -cx * side };
   }
-  return p.tryFeint(ball, stick, { kind });
+  const moves=repertoire(p.look);
+  if(kind==='roul') kind=moves.back;
+  else if(kind==='croq') kind=moves.side;
+  else if(p.sprintBoost>.35 && Math.abs(rx*cz-rz*cx)>.15) {
+    kind=moves.sprint;
+    stick={x:cx+.58*cz*side,z:cz-.58*cx*side};
+  }
+  return p.tryFeint(ball, stick, {kind,source:'ai'});
 }
 
 // AI-навес с фланга (ресёрч 10 + PES): вингер в финальной трети упёрся
