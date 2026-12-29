@@ -34,6 +34,11 @@ function excerpt(r,first,peak,last) {
       }
     }
   }
+  const tracks=r.winter?.excerpt(tape.sampleTime[0],tape.sampleTime[n-1]);
+  if(tracks) {
+    tape.tracks=tracks;
+    bytes+=tracks.bytes;
+  }
   const showers=r.rain?.excerpt(tape.sampleTime[0],tape.sampleTime[n-1]);
   if(showers) {
     tape.showers=showers;

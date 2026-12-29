@@ -4,6 +4,18 @@
 
 ---
 
+## 29 декабря 2026 · Жеребьёвка, снег и густой туман
+
+[Случайный матч](https://olegk77777.github.io/retro-soccer/?v=sky121&pack=retro-legends&conditions=random) · [Снег](https://olegk77777.github.io/retro-soccer/?v=sky121&pack=retro-legends&weather=snow&light=evening&sky=variable) · [Туман](https://olegk77777.github.io/retro-soccer/?v=sky121&pack=retro-legends&weather=fog&light=night)
+
+- `sky121` добавляет к `safari120` четыре варианта погоды и четыре времени суток. Режим «Случайно» запоминается, ручной выбор закрепляет условия. При загрузке ссылки с заданной погодой личные настройки сохраняются.
+- В снегопад меняются отскок и накат. Мяч красно-оранжевый, под красной разметкой расчищена трава. Слой снега нарастает с ходом матча. Следы, пролетающие хлопья и снежная крошка движутся по времени показываемой записи.
+- В тумане дальняя трибуна пропадает раньше ближних игроков. Ореолы совпадают с положением мачт. Высота камеры влияет на длину пути в приземном слое, мяч вдали сохраняет контраст.
+- Для поля и разметки смотрели [галерею Sky Sport](https://sport.sky.it/calcio/2010/11/28/serie_a_sotto_la_neve), для воздуха [кадры «Сассуоло» — «Торино»](https://www.tuttosport.com/news/calcio/serie-a/2015/12/12-6692811/sassuolo-torino_rinviata_per_nebbia_la_data_incerta). Все эффекты отрисовываются в игре.
+- Проверка включает весь цикл из 16 сочетаний, 48 смен подряд, повтор с собственными следами, работу геймпада, портретную и альбомную раскладку и WebKit на Mac. На физическом iPad предстоит оценить плавность в матче.
+
+---
+
 ## 29 декабря 2026 · Финты на стике, заброс на ход и приём навеса
 
 [Играть](https://olegk77777.github.io/retro-soccer/?v=touch118&pack=retro-legends) · [Р. Карлес в 3D](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?view=face&kit=short&pack=retro-legends&team=home&i=1&yaw=22&v=touch118)

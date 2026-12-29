@@ -175,7 +175,11 @@ export const CONFIG = {
   },
 
   weather: {
-    wet: false,
+    mode: 'dry',
+    get wet() { return this.mode==='rain'; },
+    set wet(on) { this.mode=on?'rain':'dry'; },
+    snow: { roll: .98655, bounce: .388 },
+    get surface() { return this.mode==='snow' ? this.snow : this.wet ? this.rain : this.dry; },
     dry: { roll: .988, bounce: .55 },
     rain: { roll: .98935, bounce: .432 },
     drops: 12500, lightDrops: 7600, close: 1450, span: 56, depth: 38, wind: [3.3,-.92],
@@ -191,8 +195,8 @@ export const CONFIG = {
     radius: 0.152,         // чуть крупнее реального (0.11) для читаемости, но соразмерно игроку
     gravity: -14,         // мягче реальной в 1.4 раза: дуги характером как в PES (см. ресёрч 08)
     // Выбор покрытия меняет одинаковые величины в физике и прогнозе ИИ.
-    get bounce() { const W=CONFIG.weather; return (W.wet ? W.rain : W.dry).bounce; },
-    get rollFriction() { const W=CONFIG.weather; return (W.wet ? W.rain : W.dry).roll; },
+    get bounce() { return CONFIG.weather.surface.bounce; },
+    get rollFriction() { return CONFIG.weather.surface.roll; },
     dragK: 0.013,         // сопротивление воздуха ~|v|²: быстрый мяч тормозится сильнее.
                           // Постоянная доля скорости «за кадр» — это баг floaty-FIFA (ресёрч 08)
     stopSpeed: 0.12,      // ниже этой скорости мяч останавливается

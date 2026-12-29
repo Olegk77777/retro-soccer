@@ -76,24 +76,26 @@ test('Лимит памяти учитывает и редкие кадры ко
   assert.ok(h.bytes>2100 && h.bytes<=4050);
 });
 
-test('У сохранённого гола своё время брызг, их объём входит в лимит памяти',()=>{
-  const r=new Tape(),dry=new Highlights(opt);
-  r.run(65);
-  dry.cue(event(r));dry.flush(r);
-  const bytes=dry.bytes;
-  const drops={bytes:1032};
-  r.rain={excerpt(from,to) {
-    const timeline=dry.clips[0].tape.sampleTime;
-    assert.equal(from,timeline[0]);
-    assert.equal(to,timeline.at(-1));
-    return drops;
-  }};
-  const full=new Highlights({...opt,bytes:bytes+drops.bytes});
-  full.cue(event(r));full.flush(r);
-  assert.equal(full.clips[0].tape.showers,drops);
-  assert.equal(full.bytes,bytes+drops.bytes);
-  const tight=new Highlights({...opt,bytes:bytes+drops.bytes-1});
-  tight.cue(event(r));tight.flush(r);
-  assert.equal(tight.clips.length,0);
-  assert.equal(tight.bytes,0);
-});
+for(const [weather,key,budget] of [['rain','showers',1032],['winter','tracks',768]]) {
+  test('Время и объём следов в сохранённом голе · '+key,()=>{
+    const r=new Tape(),dry=new Highlights(opt);
+    r.run(65);
+    dry.cue(event(r));dry.flush(r);
+    const bytes=dry.bytes;
+    const marks={bytes:budget};
+    r[weather]={excerpt(from,to) {
+      const timeline=dry.clips[0].tape.sampleTime;
+      assert.equal(from,timeline[0]);
+      assert.equal(to,timeline.at(-1));
+      return marks;
+    }};
+    const full=new Highlights({...opt,bytes:bytes+marks.bytes});
+    full.cue(event(r));full.flush(r);
+    assert.equal(full.clips[0].tape[key],marks);
+    assert.equal(full.bytes,bytes+marks.bytes);
+    const tight=new Highlights({...opt,bytes:bytes+marks.bytes-1});
+    tight.cue(event(r));tight.flush(r);
+    assert.equal(tight.clips.length,0);
+    assert.equal(tight.bytes,0);
+  });
+}

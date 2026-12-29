@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Футбол 98">
-  <link rel="manifest" href="./match.webmanifest?v=safari120">
-  <link rel="apple-touch-icon" sizes="180x180" href="./textures/tv/home-180.png?v=safari120">
+  <link rel="manifest" href="./match.webmanifest?v=bench122">
+  <link rel="apple-touch-icon" sizes="180x180" href="./textures/tv/home-180.png?v=bench122">
   <title>Футбол 98</title>
   <link rel="icon" href="./textures/tv/leather.svg" type="image/svg+xml">
   <link rel="preload" href="./textures/type/match98-air-bold.woff2" as="font" type="font/woff2" crossorigin>
@@ -347,14 +347,14 @@
     }
 
   </style>
-  <link rel="stylesheet" href="./styles/telecast.css?v=safari120">
-  <link rel="stylesheet" href="./styles/album.css?v=safari120">
-  <link rel="stylesheet" href="./styles/dossier.css?v=safari120">
-  <link rel="stylesheet" href="./styles/menu.css?v=safari120">
-  <link rel="stylesheet" href="./styles/match.css?v=safari120">
-  <link rel="stylesheet" href="./styles/review.css?v=safari120">
-  <link rel="stylesheet" href="./styles/shootout.css?v=safari120">
-  <link rel="stylesheet" href="./styles/display.css?v=safari120">
+  <link rel="stylesheet" href="./styles/telecast.css?v=bench122">
+  <link rel="stylesheet" href="./styles/album.css?v=bench122">
+  <link rel="stylesheet" href="./styles/dossier.css?v=bench122">
+  <link rel="stylesheet" href="./styles/menu.css?v=bench122">
+  <link rel="stylesheet" href="./styles/match.css?v=bench122">
+  <link rel="stylesheet" href="./styles/review.css?v=bench122">
+  <link rel="stylesheet" href="./styles/shootout.css?v=bench122">
+  <link rel="stylesheet" href="./styles/display.css?v=bench122">
 </head>
 <body>
 <script>
@@ -602,6 +602,14 @@
         <select id="set-weather">
           <option value="dry">СУХО</option>
           <option value="rain">ДОЖДЬ</option>
+          <option value="snow">СНЕГ</option>
+          <option value="fog">ГУСТОЙ ТУМАН</option>
+        </select>
+      </label>
+      <label>Свет и погода
+        <select id="set-conditions">
+          <option value="manual">ВРУЧНУЮ</option>
+          <option value="random">СЛУЧАЙНО</option>
         </select>
       </label>
       <label>Небо
@@ -637,6 +645,7 @@
       </label>
       <label>Форма
         <select id="set-kit">
+          <option value="auto">ПО ПОГОДЕ</option>
           <option value="short">КОРОТКИЙ РУКАВ</option>
           <option value="long">ДЛИННЫЙ РУКАВ</option>
           <option value="winter">С ПЕРЧАТКАМИ</option>
@@ -682,6 +691,8 @@
     <div class="row"><span class="key">Чёткость</span> — от 240 до 1080 строк. Если игра замедляется, попробуй 480 строк.</div>
     <div class="row"><span class="key">Свет</span> можно выбрать на обложке или в меню Пауза → Стадион. Утром солнце поднимается и рассеивает дымку. Вечером во втором тайме загораются прожекторы.</div>
     <div class="row"><span class="key">Небо</span> меняет облачность. Чтобы сохранить начальный свет на весь матч, выбери «Свет без смены». В разделе «Крыша» можно открыть трибуны за воротами и впустить больше солнца.</div>
+    <div class="row"><span class="key">Случайно</span> выбирает время суток и погоду для этого матча и каждой новой игры. Выбор подсвечен на обложке. Нажми ещё раз, чтобы закрепить пару, или выбери условия вручную. В паузе открой Стадион → Свет и погода.</div>
+    <div class="row"><span class="key">Снег</span> засыпает траву. Линии расчищены, мяч красно-оранжевый и раньше останавливается. В густом тумане трибуны исчезают вдали, за мячом удобнее следить со средней высоты.</div>
     <div class="row"><span class="key">Дождь</span> — кнопка рядом со светом на обложке или Пауза → Стадион → Погода. На мокром газоне мяч дольше скользит и ниже отскакивает. Громкость дождя меняется вместе со звуками поля.</div>
     <div class="row"><span class="key">Газон</span> — от свежей травы до вытоптанного поля. Рисунок покоса выбери в разделе «Стадион».</div>
     <div class="row">Кнопка полного экрана находится на паузе и в настройках. На компьютере можно выйти клавишей Esc.</div>
@@ -857,7 +868,13 @@
         <div id="side-modes" role="group" aria-label="За кого играем"></div>
         <div class="sky-controls">
           <div id="light-modes" role="group" aria-label="Время матча"></div>
-          <button id="rain-toggle" type="button" aria-pressed="false">ДОЖДЬ</button>
+          <div id="weather-modes" role="group" aria-label="Погода">
+            <button type="button" value="dry">СУХО</button>
+            <button type="button" value="rain" id="rain-toggle">ДОЖДЬ</button>
+            <button type="button" value="snow">СНЕГ</button>
+            <button type="button" value="fog" aria-label="Густой туман">ТУМАН</button>
+          </div>
+          <button type="button" id="random-conditions" aria-pressed="false" aria-label="Случайно выбрать время суток и погоду перед каждым матчем" title="Случайное время суток и погода на каждый матч">СЛУЧАЙНО</button>
         </div>
         <div id="level-modes" role="group" aria-label="Уровень сложности"></div>
         <div class="sg-row">
@@ -1017,148 +1034,151 @@
        вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
   <script type="importmap">
     { "imports": {
-      "./src/moves.js": "./src/moves.js?v=safari120",
-      "./src/air-receive.js": "./src/air-receive.js?v=safari120",
-      "./src/receive-motion.js": "./src/receive-motion.js?v=safari120",
-      "./src/ai/tactics.js": "./src/ai/tactics.js?v=safari120",
-      "./src/game-plan.js": "./src/game-plan.js?v=safari120",
-      "./src/pass-call.js": "./src/pass-call.js?v=safari120",
-      "./src/gestures.js": "./src/gestures.js?v=safari120",
-      "./src/chip.js": "./src/chip.js?v=safari120",
-      "./src/instant-replay.js": "./src/instant-replay.js?v=safari120",
-      "./src/review-view.js": "./src/review-view.js?v=safari120",
-      "./src/rain.js": "./src/rain.js?v=safari120",
-      "./src/fixture.js": "./src/fixture.js?v=safari120",
-      "./src/highlights.js": "./src/highlights.js?v=safari120",
-      "./src/ai/loft.js": "./src/ai/loft.js?v=safari120",
-      "./src/challenge.js": "./src/challenge.js?v=safari120",
-      "./src/display.js": "./src/display.js?v=safari120",
-      "./src/menu-pad.js": "./src/menu-pad.js?v=safari120",
-      "./src/match-report.js": "./src/match-report.js?v=safari120",
-      "./src/telecast.js": "./src/telecast.js?v=safari120",
-      "./src/album.js": "./src/album.js?v=safari120",
-      "./src/dossier.js": "./src/dossier.js?v=safari120",
-      "./src/lineup.js": "./src/lineup.js?v=safari120",
-      "./src/skills.js": "./src/skills.js?v=safari120",
-      "./src/ai/patterns.js": "./src/ai/patterns.js?v=safari120",
-      "./src/stickers.js": "./src/stickers.js?v=safari120",
-      "./src/pack.js": "./src/pack.js?v=safari120",
-      "./src/roles.js": "./src/roles.js?v=safari120",
-      "./src/config.js": "./src/config.js?v=safari120",
-      "./src/face.js": "./src/face.js?v=safari120",
-      "./src/gaze.js": "./src/gaze.js?v=safari120",
-      "./src/expression.js": "./src/expression.js?v=safari120",
-      "./src/celebration.js": "./src/celebration.js?v=safari120",
-      "./src/hair-motion.js": "./src/hair-motion.js?v=safari120",
-      "./src/hair-fibres.js": "./src/hair-fibres.js?v=safari120",
-      "./src/hair-groom.js": "./src/hair-groom.js?v=safari120",
-      "./src/hair-light.js": "./src/hair-light.js?v=safari120",
-      "./src/hair.js": "./src/hair.js?v=safari120",
-      "./src/cloth.js": "./src/cloth.js?v=safari120",
-      "./src/sleeves.js": "./src/sleeves.js?v=safari120",
-      "./src/player.js": "./src/player.js?v=safari120",
-      "./src/balance.js": "./src/balance.js?v=safari120",
-      "./src/dribble.js": "./src/dribble.js?v=safari120",
-      "./src/feint-motion.js": "./src/feint-motion.js?v=safari120",
-      "./src/volley-motion.js": "./src/volley-motion.js?v=safari120",
-      "./src/inside-foot.js": "./src/inside-foot.js?v=safari120",
-      "./src/strike-motion.js": "./src/strike-motion.js?v=safari120",
-      "./src/footwork.js": "./src/footwork.js?v=safari120",
-      "./src/fitness.js": "./src/fitness.js?v=safari120",
-      "./src/ground.js": "./src/ground.js?v=safari120",
-      "./src/match.js": "./src/match.js?v=safari120",
-      "./src/free-kick.js": "./src/free-kick.js?v=safari120",
-      "./src/input.js": "./src/input.js?v=safari120",
-      "./src/divots.js": "./src/divots.js?v=safari120",
-      "./src/replay.js": "./src/replay.js?v=safari120",
-      "./src/field-track.js": "./src/field-track.js?v=safari120",
-      "./src/field-sound.js": "./src/field-sound.js?v=safari120",
-      "./src/match-sound.js": "./src/match-sound.js?v=safari120",
-      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=safari120",
-      "./src/sfx.js": "./src/sfx.js?v=safari120",
-      "./src/audioctx.js": "./src/audioctx.js?v=safari120",
-      "./src/voice.js": "./src/voice.js?v=safari120",
-      "./src/commentary.js": "./src/commentary.js?v=safari120",
-      "./src/commentary-play.js": "./src/commentary-play.js?v=safari120",
-      "./src/crowd.js": "./src/crowd.js?v=safari120",
-      "./src/turf-blades.js": "./src/turf-blades.js?v=safari120",
-      "./src/turf.js": "./src/turf.js?v=safari120",
-      "./src/daylight.js": "./src/daylight.js?v=safari120",
-      "./src/supporters.js": "./src/supporters.js?v=safari120",
-      "./src/camera-crew.js": "./src/camera-crew.js?v=safari120",
-      "./src/discipline.js": "./src/discipline.js?v=safari120",
-      "./src/card-scene.js": "./src/card-scene.js?v=safari120",
-      "./src/terraces.js": "./src/terraces.js?v=safari120",
-      "./src/scene.js": "./src/scene.js?v=safari120",
-      "./src/canopy.js": "./src/canopy.js?v=safari120",
-      "./src/sun-shadows.js": "./src/sun-shadows.js?v=safari120",
-      "./src/stadium-light.js": "./src/stadium-light.js?v=safari120",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=safari120",
-      "./src/quadpool.js": "./src/quadpool.js?v=safari120",
-      "./src/rimlight.js": "./src/rimlight.js?v=safari120",
-      "./src/crt.js": "./src/crt.js?v=safari120",
-      "./src/broadcast.js": "./src/broadcast.js?v=safari120",
-      "./src/radar.js": "./src/radar.js?v=safari120",
-      "./src/ball.js": "./src/ball.js?v=safari120",
-      "./src/goal-net.js": "./src/goal-net.js?v=safari120",
-      "./src/goal-frame.js": "./src/goal-frame.js?v=safari120",
-      "./src/frame-blend.js": "./src/frame-blend.js?v=safari120",
-      "./src/goal.js": "./src/goal.js?v=safari120",
-      "./src/corners.js": "./src/corners.js?v=safari120",
-      "./src/kitnum.js": "./src/kitnum.js?v=safari120",
-      "./src/body-light.js": "./src/body-light.js?v=safari120",
-      "./src/fabric.js": "./src/fabric.js?v=safari120",
-      "./src/headshape.js": "./src/headshape.js?v=safari120",
-      "./src/line-flags.js": "./src/line-flags.js?v=safari120",
-      "./src/officials.js": "./src/officials.js?v=safari120",
-      "./src/advantage.js": "./src/advantage.js?v=safari120",
-      "./src/ai/cover.js": "./src/ai/cover.js?v=safari120",
-      "./src/ai/fieldplayer.js": "./src/ai/fieldplayer.js?v=safari120",
-      "./src/ai/finish.js": "./src/ai/finish.js?v=safari120",
-      "./src/ai/passing.js": "./src/ai/passing.js?v=safari120",
-      "./src/ai/save.js": "./src/ai/save.js?v=safari120",
-      "./src/ai/shape.js": "./src/ai/shape.js?v=safari120",
-      "./src/ai/steering.js": "./src/ai/steering.js?v=safari120",
-      "./src/ai/team.js": "./src/ai/team.js?v=safari120",
-      "./src/anim.js": "./src/anim.js?v=safari120",
-      "./src/confetti.js": "./src/confetti.js?v=safari120",
-      "./src/difficulty.js": "./src/difficulty.js?v=safari120",
-      "./src/flares.js": "./src/flares.js?v=safari120",
-      "./src/gloves.js": "./src/gloves.js?v=safari120",
-      "./src/keeper-pose.js": "./src/keeper-pose.js?v=safari120",
-      "./src/light-score.js": "./src/light-score.js?v=safari120",
-      "./src/line.js": "./src/line.js?v=safari120",
-      "./src/match-random.js": "./src/match-random.js?v=safari120",
-      "./src/mirror.js": "./src/mirror.js?v=safari120",
-      "./src/pose.js": "./src/pose.js?v=safari120",
-      "./src/setpieces.js": "./src/setpieces.js?v=safari120",
-      "./src/touch-pad.js": "./src/touch-pad.js?v=safari120",
-      "./src/touch.js": "./src/touch.js?v=safari120",
-      "./src/tvset.js": "./src/tvset.js?v=safari120",
-      "./src/penalties.js": "./src/penalties.js?v=safari120",
-      "./src/shootout-view.js": "./src/shootout-view.js?v=safari120",
-      "./src/shootout.js": "./src/shootout.js?v=safari120",
-      "./src/roof-mesh.js": "./src/roof-mesh.js?v=safari120",
-      "./src/solar-cycle.js": "./src/solar-cycle.js?v=safari120",
-      "./src/stadium-air.js": "./src/stadium-air.js?v=safari120",
-      "./src/wet-grass.js": "./src/wet-grass.js?v=safari120",
-      "./src/material-light.js": "./src/material-light.js?v=safari120",
-      "./src/pitch-relief.js": "./src/pitch-relief.js?v=safari120",
-      "./src/reflections.js": "./src/reflections.js?v=safari120",
-      "./src/ball-spin.js": "./src/ball-spin.js?v=safari120",
-      "./src/bench.js": "./src/bench.js?v=safari120",
-      "./src/bench-view.js": "./src/bench-view.js?v=safari120",
-      "./src/change-scene.js": "./src/change-scene.js?v=safari120",
-      "./src/changes.js": "./src/changes.js?v=safari120",
+      "./src/moves.js": "./src/moves.js?v=bench122",
+      "./src/air-receive.js": "./src/air-receive.js?v=bench122",
+      "./src/receive-motion.js": "./src/receive-motion.js?v=bench122",
+      "./src/ai/tactics.js": "./src/ai/tactics.js?v=bench122",
+      "./src/game-plan.js": "./src/game-plan.js?v=bench122",
+      "./src/pass-call.js": "./src/pass-call.js?v=bench122",
+      "./src/gestures.js": "./src/gestures.js?v=bench122",
+      "./src/chip.js": "./src/chip.js?v=bench122",
+      "./src/instant-replay.js": "./src/instant-replay.js?v=bench122",
+      "./src/review-view.js": "./src/review-view.js?v=bench122",
+      "./src/rain.js": "./src/rain.js?v=bench122",
+      "./src/fixture.js": "./src/fixture.js?v=bench122",
+      "./src/highlights.js": "./src/highlights.js?v=bench122",
+      "./src/ai/loft.js": "./src/ai/loft.js?v=bench122",
+      "./src/challenge.js": "./src/challenge.js?v=bench122",
+      "./src/display.js": "./src/display.js?v=bench122",
+      "./src/menu-pad.js": "./src/menu-pad.js?v=bench122",
+      "./src/match-report.js": "./src/match-report.js?v=bench122",
+      "./src/telecast.js": "./src/telecast.js?v=bench122",
+      "./src/album.js": "./src/album.js?v=bench122",
+      "./src/dossier.js": "./src/dossier.js?v=bench122",
+      "./src/lineup.js": "./src/lineup.js?v=bench122",
+      "./src/skills.js": "./src/skills.js?v=bench122",
+      "./src/ai/patterns.js": "./src/ai/patterns.js?v=bench122",
+      "./src/stickers.js": "./src/stickers.js?v=bench122",
+      "./src/pack.js": "./src/pack.js?v=bench122",
+      "./src/roles.js": "./src/roles.js?v=bench122",
+      "./src/config.js": "./src/config.js?v=bench122",
+      "./src/face.js": "./src/face.js?v=bench122",
+      "./src/gaze.js": "./src/gaze.js?v=bench122",
+      "./src/expression.js": "./src/expression.js?v=bench122",
+      "./src/celebration.js": "./src/celebration.js?v=bench122",
+      "./src/hair-motion.js": "./src/hair-motion.js?v=bench122",
+      "./src/hair-fibres.js": "./src/hair-fibres.js?v=bench122",
+      "./src/hair-groom.js": "./src/hair-groom.js?v=bench122",
+      "./src/hair-light.js": "./src/hair-light.js?v=bench122",
+      "./src/hair.js": "./src/hair.js?v=bench122",
+      "./src/cloth.js": "./src/cloth.js?v=bench122",
+      "./src/sleeves.js": "./src/sleeves.js?v=bench122",
+      "./src/player.js": "./src/player.js?v=bench122",
+      "./src/balance.js": "./src/balance.js?v=bench122",
+      "./src/dribble.js": "./src/dribble.js?v=bench122",
+      "./src/feint-motion.js": "./src/feint-motion.js?v=bench122",
+      "./src/volley-motion.js": "./src/volley-motion.js?v=bench122",
+      "./src/inside-foot.js": "./src/inside-foot.js?v=bench122",
+      "./src/strike-motion.js": "./src/strike-motion.js?v=bench122",
+      "./src/footwork.js": "./src/footwork.js?v=bench122",
+      "./src/fitness.js": "./src/fitness.js?v=bench122",
+      "./src/ground.js": "./src/ground.js?v=bench122",
+      "./src/match.js": "./src/match.js?v=bench122",
+      "./src/free-kick.js": "./src/free-kick.js?v=bench122",
+      "./src/input.js": "./src/input.js?v=bench122",
+      "./src/divots.js": "./src/divots.js?v=bench122",
+      "./src/replay.js": "./src/replay.js?v=bench122",
+      "./src/field-track.js": "./src/field-track.js?v=bench122",
+      "./src/field-sound.js": "./src/field-sound.js?v=bench122",
+      "./src/match-sound.js": "./src/match-sound.js?v=bench122",
+      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=bench122",
+      "./src/sfx.js": "./src/sfx.js?v=bench122",
+      "./src/audioctx.js": "./src/audioctx.js?v=bench122",
+      "./src/voice.js": "./src/voice.js?v=bench122",
+      "./src/commentary.js": "./src/commentary.js?v=bench122",
+      "./src/commentary-play.js": "./src/commentary-play.js?v=bench122",
+      "./src/crowd.js": "./src/crowd.js?v=bench122",
+      "./src/turf-blades.js": "./src/turf-blades.js?v=bench122",
+      "./src/turf.js": "./src/turf.js?v=bench122",
+      "./src/daylight.js": "./src/daylight.js?v=bench122",
+      "./src/supporters.js": "./src/supporters.js?v=bench122",
+      "./src/camera-crew.js": "./src/camera-crew.js?v=bench122",
+      "./src/discipline.js": "./src/discipline.js?v=bench122",
+      "./src/card-scene.js": "./src/card-scene.js?v=bench122",
+      "./src/terraces.js": "./src/terraces.js?v=bench122",
+      "./src/scene.js": "./src/scene.js?v=bench122",
+      "./src/canopy.js": "./src/canopy.js?v=bench122",
+      "./src/sun-shadows.js": "./src/sun-shadows.js?v=bench122",
+      "./src/stadium-light.js": "./src/stadium-light.js?v=bench122",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=bench122",
+      "./src/quadpool.js": "./src/quadpool.js?v=bench122",
+      "./src/rimlight.js": "./src/rimlight.js?v=bench122",
+      "./src/crt.js": "./src/crt.js?v=bench122",
+      "./src/broadcast.js": "./src/broadcast.js?v=bench122",
+      "./src/radar.js": "./src/radar.js?v=bench122",
+      "./src/ball.js": "./src/ball.js?v=bench122",
+      "./src/goal-net.js": "./src/goal-net.js?v=bench122",
+      "./src/goal-frame.js": "./src/goal-frame.js?v=bench122",
+      "./src/frame-blend.js": "./src/frame-blend.js?v=bench122",
+      "./src/goal.js": "./src/goal.js?v=bench122",
+      "./src/corners.js": "./src/corners.js?v=bench122",
+      "./src/kitnum.js": "./src/kitnum.js?v=bench122",
+      "./src/body-light.js": "./src/body-light.js?v=bench122",
+      "./src/fabric.js": "./src/fabric.js?v=bench122",
+      "./src/headshape.js": "./src/headshape.js?v=bench122",
+      "./src/line-flags.js": "./src/line-flags.js?v=bench122",
+      "./src/officials.js": "./src/officials.js?v=bench122",
+      "./src/advantage.js": "./src/advantage.js?v=bench122",
+      "./src/ai/cover.js": "./src/ai/cover.js?v=bench122",
+      "./src/ai/fieldplayer.js": "./src/ai/fieldplayer.js?v=bench122",
+      "./src/ai/finish.js": "./src/ai/finish.js?v=bench122",
+      "./src/ai/passing.js": "./src/ai/passing.js?v=bench122",
+      "./src/ai/save.js": "./src/ai/save.js?v=bench122",
+      "./src/ai/shape.js": "./src/ai/shape.js?v=bench122",
+      "./src/ai/steering.js": "./src/ai/steering.js?v=bench122",
+      "./src/ai/team.js": "./src/ai/team.js?v=bench122",
+      "./src/anim.js": "./src/anim.js?v=bench122",
+      "./src/confetti.js": "./src/confetti.js?v=bench122",
+      "./src/difficulty.js": "./src/difficulty.js?v=bench122",
+      "./src/flares.js": "./src/flares.js?v=bench122",
+      "./src/gloves.js": "./src/gloves.js?v=bench122",
+      "./src/keeper-pose.js": "./src/keeper-pose.js?v=bench122",
+      "./src/light-score.js": "./src/light-score.js?v=bench122",
+      "./src/line.js": "./src/line.js?v=bench122",
+      "./src/match-random.js": "./src/match-random.js?v=bench122",
+      "./src/mirror.js": "./src/mirror.js?v=bench122",
+      "./src/pose.js": "./src/pose.js?v=bench122",
+      "./src/setpieces.js": "./src/setpieces.js?v=bench122",
+      "./src/touch-pad.js": "./src/touch-pad.js?v=bench122",
+      "./src/touch.js": "./src/touch.js?v=bench122",
+      "./src/tvset.js": "./src/tvset.js?v=bench122",
+      "./src/penalties.js": "./src/penalties.js?v=bench122",
+      "./src/shootout-view.js": "./src/shootout-view.js?v=bench122",
+      "./src/shootout.js": "./src/shootout.js?v=bench122",
+      "./src/roof-mesh.js": "./src/roof-mesh.js?v=bench122",
+      "./src/solar-cycle.js": "./src/solar-cycle.js?v=bench122",
+      "./src/stadium-air.js": "./src/stadium-air.js?v=bench122",
+      "./src/wet-grass.js": "./src/wet-grass.js?v=bench122",
+      "./src/conditions.js": "./src/conditions.js?v=bench122",
+      "./src/winter.js": "./src/winter.js?v=bench122",
+      "./src/snowfall.js": "./src/snowfall.js?v=bench122",
+      "./src/material-light.js": "./src/material-light.js?v=bench122",
+      "./src/pitch-relief.js": "./src/pitch-relief.js?v=bench122",
+      "./src/reflections.js": "./src/reflections.js?v=bench122",
+      "./src/ball-spin.js": "./src/ball-spin.js?v=bench122",
+      "./src/bench.js": "./src/bench.js?v=bench122",
+      "./src/bench-view.js": "./src/bench-view.js?v=bench122",
+      "./src/change-scene.js": "./src/change-scene.js?v=bench122",
+      "./src/changes.js": "./src/changes.js?v=bench122",
       "three": "./vendor/three.module.js",
       "three/addons/": "./vendor/jsm/"
     } }
   </script>
   <script type="module">
-    const entry='./src/main.js?v=safari120';
+    const entry='./src/main.js?v=bench122';
     try {
       if (HTMLScriptElement.supports?.('importmap')) await import(new URL(entry,document.baseURI).href);
-      else await (await import(new URL('./src/compatibility.js?v=safari120',document.baseURI).href)).start(entry);
+      else await (await import(new URL('./src/compatibility.js?v=bench122',document.baseURI).href)).start(entry);
     } catch (error) {
       document.getElementById('air-loading').textContent='НЕ УДАЛОСЬ ЗАПУСТИТЬ ИГРУ · ОБНОВИ СТРАНИЦУ';
       throw error;

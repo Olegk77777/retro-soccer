@@ -33,10 +33,12 @@
   border-top:.18em dotted currentColor; white-space:nowrap;
 }
 .cover-controls { margin:7.5% 2% 0 0; transform:skewX(var(--tv-skew)); }
-.sky-controls, #light-modes, #level-modes, .sg-row { display:flex; gap:3px; }
+#weather-modes, #light-modes, #level-modes, .sg-row { display:flex; gap:3px; }
 .sky-controls, #level-modes { margin:.26em 0; }
-#light-modes { flex:4; }
-#sound-gate #rain-toggle { flex:1; margin-left:.4em; }
+.sky-controls { display:grid; grid-template-columns:minmax(0,4fr) minmax(0,1.29fr); gap:3px 5px; }
+#weather-modes, #light-modes { grid-column:1; }
+#sound-gate #random-conditions { grid-area:1/2/3/3; flex-direction:column; gap:.43em; }
+#sound-gate #random-conditions::before { display:block; width:1.6em; height:1.5em; }
 #rain-toggle {
   --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 15a5 5 0 0 1 0-10 7.5 7.5 0 0 1 14 1 4.5 4.5 0 0 1 0 9Z'/%3E%3Cpath stroke='black' stroke-width='2.5' stroke-linecap='round' d='M6 18l-2 4m8-4-2 4m8-4-2 4'/%3E%3C/svg%3E");
 }
@@ -458,13 +460,19 @@
   text-shadow:.045em .04em 0 #10204442;
 }
 
-/* Пять клавиш в одной строке. На узком стекле оставляем подпись. */
-#sound-gate .sky-controls button { font-size:max(10px,.83em); gap:.28em; }
-@container (max-width: 920px) and (min-aspect-ratio: 1/1) {
+#random-conditions { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M2%205%20H5%20Q8%205%2011.5%2012%20T18%2019%20H22%20M18%2015l4%204-4%204%20M2%2019%20H5%20Q7%2019%209%2015%20M14%208%20Q16%205%2018%205%20H22%20M18%201l4%204-4%204%22/%3E%3C/svg%3E"); }
+#weather-modes [value=dry] { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M4%2018Q5%2012%202%209%20M9%2018Q9%208%207%205%20M13%2018Q13%2010%2016%203%20M18%2018Q18%2013%2022%209%20M2%2021H22%22/%3E%3C/svg%3E"); }
+#weather-modes [value=fog] { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M4%205H18%20M2%2010H10%20M14%2010H22%20M5%2015H20%20M2%2020H8%20M12%2020H18%22/%3E%3C/svg%3E"); }
+#weather-modes [value=snow] { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M12%201V23%20M9%203l3%203%203-3%20M9%2021l3-3%203%203%20M2.5%206.5l19%2011%20M3%2010l4-1-1-4%20M21%2014l-4%201%201%204%20M2.5%2017.5l19-11%20M6%2019l1-4-4-1%20M18%205l-1%204%204%201%22/%3E%3C/svg%3E"); }
+/* Время и погода занимают две строки. Общая жеребьёвка справа. */
+#sound-gate .sky-controls button { font-size:max(10px,.82em); gap:.27em; min-width:0; }
+@container (max-width: 970px) and (min-aspect-ratio: 1/1) {
   .sky-controls button::before { display:none; }
-  #sound-gate .sky-controls button { font-size:max(9px,.84em); letter-spacing:0; }
+  #sound-gate .sky-controls button { font-size:max(8px,.81em); letter-spacing:0; }
+  #sound-gate #random-conditions { font-size:clamp(7.6px,1.19cqw,11.5px); }
 }
 @container (max-width: 480px) {
   .sky-controls button::before { display:none; }
   #sound-gate .sky-controls button { font-size:clamp(9px,3.1cqw,13px); letter-spacing:0; }
+  #sound-gate #random-conditions { font-size:clamp(8px,2.47cqw,13px); }
 }

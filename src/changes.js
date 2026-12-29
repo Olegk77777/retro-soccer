@@ -20,6 +20,11 @@ export class Changes extends ChangeScene {
     yield* this.spares.values();
   }
 
+  dress(style) {
+    this.style=style;
+    dressPlayers(this.wardrobe(),style);
+  }
+
   *extras() {
     yield* this.wardrobe();
     if(this.ref) yield this.ref;
@@ -33,7 +38,7 @@ export class Changes extends ChangeScene {
       p.team=team;
       p.group.visible=false;
       this.spares.set(look,p);
-      dressPlayers([p],document.getElementById('set-kit').value);
+      dressPlayers([p],this.style);
     }
     return this.spares.get(look);
   }

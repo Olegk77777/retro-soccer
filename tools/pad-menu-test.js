@@ -21,8 +21,15 @@ export async function checkPadMenu({match:m,input}=window.DBG,frame=()=>new Prom
   try {
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,pad]});
     await frame();
-    await press(12);await press(12);await press(12);
-    ok(document.activeElement===prev,'Над стартом выбранные уровень, свет и сборная');
+    await press(12);await press(12);
+    const weather=el('weather-modes').querySelector('[aria-pressed=true]');
+    ok(document.activeElement===weather,'Над уровнем сложности выбранная погода');
+    for(let i=0;i<4 && !focus('random-conditions');i++)await press(15);
+    ok(focus('random-conditions'),'Жеребьёвка доступна после погоды');
+    await press(12);
+    ok(document.activeElement===el('light-modes').querySelector('[aria-pressed=true]'),'Переход на выбранный свет');
+    await press(12);
+    ok(document.activeElement===prev,'Над светом выбранная сборная');
     await press(15);await press(0,5);
     ok(side()!==prev && !el('sound-gate').classList.contains('hide'),'Смена стороны с удержанием A');
     await press(14);await press(0);

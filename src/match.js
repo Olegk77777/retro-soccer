@@ -2528,6 +2528,8 @@ export class Match {
 
   nextPeriod() {
     if (!this.interval) return;
+    // Новая пара только для следующего матча, включая отдельную тренировку пенальти.
+    if(this.state==='fulltime')this.onRematch?.();
     if(this.fixture.practice) return this.startShootout(true,1-this.fixture.series.first);
     this.input.clear();
     this.hud.statsCard.classList.remove('show');

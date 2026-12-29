@@ -4,7 +4,9 @@ import { flightPath, passPower, passTime } from '../src/ai/steering.js';
 export function checkWeather({match:m,ball:b,CONFIG:C,scene,camera,crt}=window.DBG) {
   const checks=[], d=scene.userData, r=d.rain;
   const check=(v,k)=>{ if(!v) throw Error(k); checks.push(k); };
-  const old=C.weather.wet, saved=localStorage.getItem('f98.weather');
+  const old=C.weather.mode;
+  const options=['weather','conditions','light','lastConditions'].map(k=>'f98.'+k);
+  const saved=options.map(k=>localStorage.getItem(k));
   const selector=document.getElementById('set-weather');
   const toggle=document.getElementById('rain-toggle');
   const set=wet=>{
@@ -29,6 +31,8 @@ export function checkWeather({match:m,ball:b,CONFIG:C,scene,camera,crt}=window.D
     return {x:b.mesh.position.x,bounce,power:passPower(16,5),time:passTime(16,17)};
   }
   try {
+    selector.value='dry';
+    selector.dispatchEvent(new Event('change'));
     const dry=simulate(false,0), high=simulate(false,5), low=simulate(true,5), wet=simulate(true,0);
     check(wet.x>dry.x && wet.time<dry.time && wet.power<dry.power,'Мяч лучше скользит, футболист смягчает передачу');
     check(low.bounce<high.bounce && low.bounce>0,'Ниже первый отскок');
@@ -85,8 +89,8 @@ export function checkWeather({match:m,ball:b,CONFIG:C,scene,camera,crt}=window.D
   } finally {
     r.reset();
     b.reset();
-    if(old!==C.weather.wet) toggle.click();
-    if(saved==null) localStorage.removeItem('f98.weather');
-    else localStorage.setItem('f98.weather',saved);
+    selector.value=old;
+    selector.dispatchEvent(new Event('change'));
+    options.forEach((k,i)=>saved[i]==null?localStorage.removeItem(k):localStorage.setItem(k,saved[i]));
   }
 }
