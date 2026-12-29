@@ -45,6 +45,26 @@ export function checkPortrait({match, camera} = window.DBG) {
       if(part===22 && tongue.getY(i)>.004)tip++;
     }
     ok(crowns>500 && mobile>500 && tip>20,'Подвижны нижняя дуга и язык, верхняя закреплена');
+    // Срез при полном открытии. Движение нижней губы длиннее хода
+    // резцов. За ними видна спинка языка. К молярам ход уменьшается.
+    const {position:base,uv:skin}=close.attributes;
+    let incisor=-Infinity,lip=Infinity,dorsum=-Infinity,back=0,front=0;
+    for(let i=0;i<oral.count;i++){
+      const part=oral.getX(i), x=Math.abs(base.getX(i)), z=base.getZ(i);
+      const h=base.getY(i)+lower.getY(i);
+      if(part===21 && z<.063)back=Math.max(back,-lower.getY(i));
+      if(x>.004)continue;
+      if(part===21) {
+        incisor=Math.max(incisor,h);
+        front=Math.max(front,-lower.getY(i));
+      }
+      if(part===22 && z>.057)dorsum=Math.max(dorsum,h);
+      if(!part && z>.092 && Math.abs(1.815-.241*skin.getY(i)-1.62584)<.0001)
+        lip=Math.min(lip,h);
+    }
+    ok(back>.008 && front-back>.003 && front>.020,'Моляры и резцы следуют дуге челюсти');
+    ok(incisor-lip>.002 && incisor-lip<.008,'При полном открытии видны края нижних резцов');
+    ok(dorsum-incisor>.003 && dorsum<1.625,'Язык виден за резцами');
     const contact=p.kitMesh.material.userData.contact;
     ok(contact && contact===p.skinMesh.material.userData.contact &&
       contact.uBody.value.x>.98, 'У кожи и формы одна поза для теней');
@@ -280,6 +300,7 @@ export async function checkExpressions({match:m,camera}=window.DBG) {
   }
   if(!r.start(0)) throw Error('Не записан повтор');
   let peak=0,hits=0,smiles=0,blinks=0,tested=0,paired=0;
+  let narrow=1,wide=0,tipLow=1,tipHigh=0;
   const checked=new Set();
   do {
     for(const [i,ref] of frames){
@@ -291,6 +312,15 @@ export async function checkExpressions({match:m,camera}=window.DBG) {
       for(let k=0;k<view.length;k++)peak=Math.max(peak,Math.abs(view[k]-ref[k]));
       if(i%1 && view[14]>.99)hits++;
       if(view[15]>.6)smiles++;
+      // Даже на вершине празднования движения челюсти и языка
+      // продолжаются. Учитываем обе формы, которые двигают челюсть.
+      if(view[16]>.999){
+        const open=view[16]+view[17];
+        narrow=Math.min(narrow,open);
+        wide=Math.max(wide,open);
+        tipLow=Math.min(tipLow,view[21]);
+        tipHigh=Math.max(tipHigh,view[21]);
+      }
       if(view[2]>.9)blinks++;
       if(view[view.length-2]>.38 && view[view.length-1]<-.29)paired++;
       checked.add(i);
@@ -299,7 +329,10 @@ export async function checkExpressions({match:m,camera}=window.DBG) {
   } while(r._nextSegment());
   if(!(peak<.001 && hits && smiles && blinks && paired && tested>checked.size))
     throw Error('Мимика в повторе '+JSON.stringify({peak,hits,smiles,blinks,paired,tested}));
-  return {unique,lashes,neck,joins,motion,peak,hits,smiles,blinks,paired,tested,frames:checked.size};
+  if(!(narrow>.66 && wide<=1.001 && wide-narrow>.14 && tipHigh-tipLow>.16))
+    throw Error('Застывший крик '+JSON.stringify({narrow,wide,tipLow,tipHigh}));
+  return {unique,lashes,neck,joins,motion,peak,hits,smiles,blinks,paired,tested,frames:checked.size,
+    narrow,wide,tipLow,tipHigh};
 }
 
 // Отдельная вкладка. Здесь намеренно меняется состояние матча.

@@ -13,7 +13,7 @@ import { updateCloth } from '../src/cloth.js';
 import { BodyBlend } from '../src/frame-blend.js';
 import { initRim, updateRim, rimRig } from '../src/rimlight.js';
 import { lightRig } from '../src/stadium-light.js';
-import { makePanel } from './gnm-panel.js?v=air133';
+import { makePanel } from './gnm-panel.js?v=mouth134';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -571,9 +571,15 @@ function drawPose(forcePanel,turn,pace) {
     camera.fov=shot==='face'||shot==='hair' ? 16:18;
     camera.updateProjectionMatrix();
     const reach=clamp(pace/7,0,1);
+    const mouth=shot==='face' && $('mouth').checked;
     let height;
     aim.copy(origin);
-    if(shot==='face'){
+    if(mouth){
+      // Кость головы размечена в сантиметрах. Точка между губами
+      // движется с головой и при повороте из NPZ, и на бегу.
+      p.steps.head.localToWorld(aim.set(0,-.12,9.35));
+      height=.095;
+    } else if(shot==='face'){
       p.steps.head.getWorldPosition(aim).y+=h*.054;
       height=.356;
     } else if(shot==='hair'){
@@ -598,7 +604,7 @@ function drawPose(forcePanel,turn,pace) {
       aim.y+=h*.921;
       height=2.14;
     }
-    const minAspect=shot==='hair'?1.04:shot==='face'?.84:shot==='boots'?1.04:shot==='kit'?.78:.62;
+    const minAspect=mouth?1.19:shot==='hair'?1.04:shot==='face'?.84:shot==='boots'?1.04:shot==='kit'?.78:.62;
     const d=height*h/(2*Math.tan(rad(camera.fov*.5))) * Math.max(1,minAspect/camera.aspect)/zoom;
     point(camera,yaw+turn*(course?.48:1),elevation+(shot==='boots'?.21:shot==='hair'?.065:.022),d);
     $('t').value=frame;
@@ -693,7 +699,7 @@ function interact() {
     fingers.delete(e.pointerId);
   };
   cv.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.65,2.5);};
-  cv.ondblclick=()=>{autoYaw=null;yaw=rad(shot==='hair'?116:31);view(shot);};
+  cv.ondblclick=()=>{autoYaw=null;yaw=rad(shot==='hair'?116:shot==='face'&&$('mouth').checked?0:31);view(shot);};
   cv.tabIndex=0;
   cv.setAttribute('aria-label','Футболист. Стрелки поворачивают камеру, пробел останавливает движение. В режиме «Лицо» удерживай Shift со стрелкой, чтобы направить взгляд');
   cv.onkeydown=e=>{
@@ -722,7 +728,7 @@ function save(sheet=false) {
   let x=0;
   for (const image of images){g.drawImage(image,x,0);x+=image.width;}
   const link=document.createElement('a');
-  link.download=player.look.name+'-'+(sheet?'ракурсы':shot)+'.png';
+  link.download=player.look.name+'-'+(sheet?'ракурсы':shot==='face'&&$('mouth').checked?'mouth':shot)+'.png';
   link.href=c.toDataURL();
   link.click();
 }
@@ -779,6 +785,8 @@ async function main(){
   $('cloth').checked=!qs.has('nocloth');
   $('cycle').checked=qs.get('expression')==='cycle';
   $('cheer').checked=mood==='goal';
+  $('mouth').checked=qs.get('detail')==='mouth';
+  $('mouth').onchange=()=>{zoom=1;};
   $('surface').checked=!qs.has('base');
   $('spin').checked=qs.has('spin');
   $('night').checked=qs.get('light')==='night';

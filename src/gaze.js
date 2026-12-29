@@ -25,17 +25,20 @@ function flex(face,press,smile,effort=0,call=0) {
   if(keys?.press==null) return;
   const weights=face.morphTargetInfluences;
   weights[keys.press]=press;
-  weights[keys.smile]=smile;
+  const cheer=weights[keys.shout];
+  weights[keys.smile]=smile*(1-.32*cheer);
   if(keys.jawOpen==null)return;
   // Крик уже открывает рот в shout. Между возгласами улыбка сама
   // обнажает резцы, после рывка губы округляются на выдохе.
-  const grin=Math.max(0,smile)*(1-weights[keys.shout]);
+  const grin=Math.max(0,smile)*(1-cheer);
   const breath=effort*(1-press)*(1-Math.max(0,smile));
-  weights[keys.jawOpen]=.12*grin;
+  // В shout уже есть полный ход челюсти. При смене гласной убавляем
+  // часть именно этого движения, вместе с нормалями, зубами и шеей.
+  weights[keys.jawOpen]=.103*grin+.78*(call-cheer);
   weights[keys.mouthUpperUp]=.47*grin+.14*call;
-  weights[keys.mouthLowerDown]=.20*grin+.27*call+.14*breath;
-  weights[keys.mouthPucker]=.34*breath;
-  weights[keys.tongueUp]=.62*call+.17*breath;
+  weights[keys.mouthLowerDown]=.20*grin+.39*call+.14*breath;
+  weights[keys.mouthPucker]=.34*breath+.89*(cheer-call);
+  weights[keys.tongueUp]=.45*call+1.38*(cheer-call)+.17*breath;
 }
 
 export function updateEyes(match,camera,preview=null) {
@@ -66,7 +69,7 @@ export function updateEyes(match,camera,preview=null) {
       expression.set(0,0,cheer);
       action.set(0,0,cheer,0);
       muscles.set(0,cheer,0,0);
-      flex(face,0,cheer);
+      flex(face,0,cheer,0,cheer);
       continue;
     }
     head.getWorldPosition(origin);
@@ -137,12 +140,14 @@ export function eyeShader(shader,mat) {
       #ifdef USE_SKINNING
         axes=axes*mat3(skinMatrix);
       #endif
-      vOral=oral;
+      // На стыке кожи и слизистой глубина начинается с нуля.
+      vOral=oral.x==0. ? vec3(12.,abs(position.x),0.) : oral;
       vRight=normalize(axes[0]);
       vUp=normalize(axes[1]);
       float side=sign(position.x);
       vec4 adjust=side>0. ? uEyeL : uEyeR;
-      float aperture=clamp(uEye.y+side*uEye.z+uExpression.y-.004+adjust.w,-.15,.62);
+      float aperture=clamp(uEye.y+side*uEye.z+uExpression.y-.004+adjust.w+
+        .096*uAct.z*uAct.z,-.15,.62);
       float upper=1.-smoothstep(-.00044,.00039,anatomy.y);
       float follow=(uGaze.y+adjust.y)*(upper*.62-(1.-upper)*.27);
       float lidTime=max(adjust.z,uGaze.z+side*uGaze.z*(1.-uGaze.z)*.19);
@@ -165,10 +170,6 @@ export function eyeShader(shader,mat) {
       float corner=exp(-dot(around,around))*smoothstep(.032,.068,position.z)*step(oral.x,19.);
       transformed.y+=.0026*side*corner*uMuscles.w;
       transformed.x+=.0015*corner*uMuscles.w;
-      // Крик слегка пульсирует на открытой челюсти.
-      float release=(uExpression.z-uAct.z)*anatomy.z;
-      transformed.y+=.012*release;
-      transformed.z+=.005*release;
       transformed.y+=travel-uExpression.x*anatomy.z;
       // При смыкании два края немного выезжают вперёд, белок уходит вглубь.
       transformed.z+=.00086*smoothstep(.0,.002,abs(travel))
@@ -332,12 +333,21 @@ export function eyeShader(shader,mat) {
           fuzz+=strength*scalp*.64*follicles(1.57*r+.71,.73,.14,mm*1.67);
         }
         skin*=1.-uGrowth.w*trim*vec3(.24,.21,.17)-.74*min(1.,fuzz);
-        float edgeLip=bell((h+65.7)/4.2)*(1.-smoothstep(.23,.398,xx));
-        float groove=.46*cos(587.*xx+9.2*stain+.19*h)+.54*sin(931.*xx+6.3*speck+.13*h+1.9*sin(147.*xx+2.*bias));
+        float edgeLip=(bell((h+65.2)/3.72)+.39*bell((h+59.4)/2.5))*(1.-smoothstep(.23,.403,xx));
+        // На растянутой губе мелкие вертикальные складки расправляются.
+        // Плёнка собирается у внутреннего края отдельными каплями.
+        float open=smoothstep(.005,.027,uExpression.x+.027*uAct.z+uParted);
+        float wave=xx+.0052*sin(61.*xx+bias+uEye.w)+.0027*sin(9.*xx+.41*h);
+        float groove=.49*cos(503.*wave+8.2*stain+.19*h)+.51*sin(874.*wave+4.3*speck+.13*h+1.8*sin(147.*xx+2.*bias));
+        groove*=clamp(.76+2.6*spots-.39*open,.18,1.);
         float lipLines=edgeLip*groove*(1.-smoothstep(.24,.65,mm));
-        micro+=.084*lipLines-.125*fuzz+grain2*grains*(.52+.24*cheek)-.072*pores;
-        wetLip=edgeLip*clamp(.51+.41*groove+2.4*speck,.0,1.)*close;
-        skin*=1.+.101*lipLines;
+        micro+=.078*lipLines-.125*fuzz+grain2*grains*(.52+.24*cheek)-.072*pores;
+        wetLip=edgeLip*clamp(.52+.44*groove+2.1*speck,.0,1.)*close;
+        float rim=bell((h+63.71+.27*groove+1.47*spots+.25*sin(51.*xx))/.66);
+        float beads=smoothstep(.054,.171,grain2+.08*groove+.71*stain);
+        float pooling=clamp(.48+.37*sin(xx*29.+bias*1.4)+2.2*spots+.74*stain,.08,1.);
+        wet+=vec3(.172,.138,.114)*rim*wetLip*pooling*(.049+beads);
+        skin*=1.+.091*lipLines+edgeLip*vec3(.037,-.059,-.042);
       }
       skin*=1.+micro*vec3(.52,.72,.84);
       faceTexel.a*=clamp(1.+3.27*micro,.56,1.38);
@@ -476,52 +486,109 @@ export function eyeShader(shader,mat) {
         // точке на коронке оставляет эмаль на месте при движении губ.
         float part=vOral.x;
         float depth=clamp(part-12.,0.,1.);
-        float arch=1.-smoothstep(.006,.026,vOral.y);
+        float arch=1.-smoothstep(.008,.030,vOral.y);
         float root=clamp(vOral.z,0.,1.);
-        vec3 cavity=mix(vec3(.087,.015,.018),vec3(.017,.0017,.0027),
-          smoothstep(.0,.58,depth));
-        float light=smoothstep(.0012,.0086,uExpression.x+.017*uAct.z+.005*uMuscles.y+uParted);
-        float reflected=(.13+.87*arch)*light;
-        cavity*=.47+.53*arch;
+        float gap=uExpression.x+.027*uAct.z+.005*uMuscles.y+uParted;
+        float light=smoothstep(.0012,.0092,gap);
+        float wide=smoothstep(.002,.025,gap);
+        vec3 cavity=mix(vec3(.166,.031,.034),vec3(.024,.0027,.0034),smoothstep(.01,.69,depth));
+        cavity*=mix(.53,1.,arch)*(.35+.65*light);
         if(part>19.) {
           if(part<21.5) {
-            // Эмаль возле десны прикрыта губой. На режущий край попадает
-            // рассеянный свет даже в тени от носа и верхней губы.
+            // Своя развёртка каждой коронки. У шейки просвечивает
+            // дентин, по тонкому краю эмаль холоднее и полупрозрачна.
             float lower=step(20.5,part);
-            float contact=.40+.60*smoothstep(.015,.47,root);
-            float groove=1.-.19*bell((root-.043)/.044);
-            float occlusion=1.-.87*smoothstep(.20,.96,root);
-            vec3 enamel=mix(vec3(.76,.75,.69),vec3(.59,.45,.33),.12+.67*root+.11*uEye.w);
-            enamel*=1.+.031*sin(1771.*vOral.y+3.9*uEye.w)-.036*speck;
-            cavity=mix(vec3(.028,.005,.005),enamel*(.22+.78*arch)*occlusion*groove,light);
-            cavity*=mix(1.26,.64,lower)*mix(.86,1.,contact);
-            float axis=dot(normalize(vRight),normalize(vNormal));
-            float bevel=1.-.52*smoothstep(.30,.87,abs(axis));
-            float sheen=bell((root-.34)/.17)*bell((axis+.071)/.23);
-            float edgeLight=bell((root-.115)/.075);
-            cavity*=bevel;
-            wet+=reflected*(1.-.78*lower)*bevel*(vec3(.119,.111,.101)*occlusion+
-              vec3(.045,.043,.041)*sheen+vec3(.019,.023,.029)*edgeLight);
-            saliva=reflected*occlusion*(1.-.59*lower);
+            float u=clamp((uv.x-.5)/.043,-1.,1.);
+            float valley=smoothstep(.58,1.,abs(u));
+            float ridge=cos(8.81*u+.62*root+uEye.w);
+            // Край просвечивает неравномерно над тремя валиками дентина.
+            float ripple=skinGrain(vec2(.078*u,.201*root)+vOral.y*8.+uEye.w);
+            float edge=1.-smoothstep(.022,.22,root+.038*ridge+.11*ripple);
+            vec3 enamel=mix(vec3(.826,.769,.64),vec3(.63,.47,.30),
+              .12+.14*uEye.w+.56*root+.087*valley);
+            enamel=mix(enamel,vec3(.482,.517,.541),.78*edge);
+            enamel*=1.+.024*ridge+.021*sin(1481.*vOral.y+3.9*uEye.w)+.106*ripple;
+            // Губа отбрасывает мягкую тень на шейку, щека закрывает
+            // боковые зубы от света. Глубина отсчитана от резцов в метрах.
+            float shade=1.-.86*smoothstep(.025+.17*wide,.60+.29*wide-.18*lower,root);
+            float falloff=exp(-72.*vOral.y)*(1.-.89*smoothstep(.005,.020,vOral.y));
+            float facing=dot(normalize(cross(vRight,vUp)),normalize(vNormal));
+            float bevel=.54+.46*smoothstep(-.1,.88,facing);
+            float lit=light*falloff*shade*(1.-.32*valley)*bevel;
+            float lobe=bell((root-.32)/.21)*bell((u+.18)/.53);
+            vec3 bounce=vec3(.034,.006,.004)+vec3(.028,.009,.007)*arch;
+            cavity=mix(bounce,enamel,lit*(1.-.26*lower));
+            wet+=lit*(1.-.41*lower)*(vec3(.097,.082,.074)+
+              vec3(.082,.079,.071)*lobe+vec3(.016,.031,.045)*edge);
+            if(close>.01){
+              // Во влажной эмали отражается свет, дошедший сквозь
+              // проём губ. При повороте головы он проходит по зубам.
+              vec3 N=normalize(vNormal+vRight*(.026*ridge+.092*ripple));
+              vec3 ray=reflect(-normalize(vViewPosition),N);
+              vec3 sky=inverseTransformDirection(ray,viewMatrix);
+              float incidence=dot(ray,normalize(cross(vRight,vUp)));
+              float mask=smoothstep(.12,.68,incidence)*(1.-.62*valley);
+              float windowY=sky.y+.13-.046*sin(8.*sky.x);
+              float cloud=bell((sky.x+.28)/.29)*bell(windowY/.24);
+              float strip=bell((sky.x+.24+.15*windowY)/.096)*bell(windowY/.175);
+              float reflection=lit*close*mask*(.44+.56*uEyeDay)*(1.-.45*lower);
+              wet+=vec3(.96,.97,1.)*reflection*(.137*cloud+.32*strip);
+            }
+            saliva=lit*(.91+.15*ridge)*(1.-.35*lower);
           } else if(part<22.5) {
-            // Своя развёртка для языка. Срединная борозда и сосочки
-            // следуют за кончиком, у зева остаётся мягкая тень.
-            float tip=smoothstep(.46,.94,root);
-            vec2 tongueUv=vec2((uv.x-.5)*3.74,root*.43);
+            // Боковая поверхность языка в тени щеки. На спинке
+            // свет прерывают срединная борозда и сосочки.
+            float tip=smoothstep(.39,.925,root);
+            vec2 tongueUv=vec2((uv.x-.5)*5.1,root*.49);
             float papilla=skinGrain(tongueUv+uEye.w);
-            float ridge=bell((vOral.y-.0048)/.0036)-.61*bell(vOral.y/.0014);
-            float roll=.20+.80*tip;
-            float reliefTongue=max(.12,.92+.18*ridge+2.38*papilla+.71*speck);
-            cavity=mix(vec3(.019,.002,.003),vec3(.302,.062,.077),tip)*(.24+.76*arch);
-            cavity*=(.18+.82*light)*reliefTongue;
-            wet+=reflected*roll*roll*vec3(.076,.015,.019)*reliefTongue;
-            saliva=reflected*tip*(.09+.81*smoothstep(.036,.159,papilla));
+            float stain=skinGrain(tongueUv*.23-uEye.w);
+            float groove=bell((vOral.y+.004*stain)/.00134)*(1.-smoothstep(.90,.995,root));
+            float ridge=bell((vOral.y-.0058)/.0039)-1.11*groove;
+            float side=1.-smoothstep(.0018,.014,vOral.y);
+            float reliefTongue=max(.21,.87+.26*ridge+2.63*papilla+.9*speck+1.26*stain);
+            float crown=smoothstep(-.68,.49,dot(normalize(vNormal),normalize(vUp)));
+            // Нижние резцы затеняют самый кончик. В просвете за
+            // ними больше всего света достаётся спинке языка.
+            float shadow=1.-(.74-.32*wide)*smoothstep(.819,.996,root);
+            float lit=tip*light*(.034+.966*side)*reliefTongue*(.19+.81*crown)*shadow;
+            float coat=bell((root-.683)/.159)*smoothstep(-.18,.19,stain+.28*papilla);
+            cavity=vec3(.014,.0013,.0023)+vec3(.263,.059,.063)*lit;
+            wet+=lit*(vec3(.052,.009,.010)+vec3(.033,.021,.018)*coat);
+            float drops=smoothstep(.036,.113,papilla+.45*speck);
+            wet+=vec3(.106,.068,.061)*close*lit*drops;
+            saliva=lit*(.21+1.73*drops);
           } else {
-            cavity=mix(vec3(.031,.003,.005),vec3(.194,.042,.039),light*arch);
+            float gum=light*arch*(.53+.47*wide)*(1.-.97*root);
+            cavity=mix(vec3(.013,.0013,.0019),vec3(.177,.031,.028),gum);
+            wet+=vec3(.017,.0029,.0027)*gum;
+            saliva=.19*gum;
           }
+        } else {
+          // Кайма губы плавно заворачивается в тень. У уголка щека
+          // перекрывает свет раньше, чем за серединой нижней губы.
+          float side=smoothstep(.010,.025,vOral.y);
+          float film=skinGrain(vec2(1.36*uv.x,.23*depth)+uEye.w);
+          float roll=bell((depth-.046+.091*film)/.047);
+          float shade=exp(-depth*(4.4+9.6*side));
+          float tint=1.-smoothstep(.0,.116+.076*side,depth);
+          cavity=mix(cavity,skin*vec3(1.09,.64,.63),.69*tint);
+          cavity*=(.32+.68*shade)*(.99+shade*.48*film-.32*side);
+          // Рассеянный свет от влажной щеки в глубине за уголком.
+          cavity+=vec3(.019,.0021,.0026)*bell((depth-.45)/.26)*side*light;
+          wet+=inner*(.12+.88*light)*(vec3(.0064,.00057,.0007)*(1.-.8*depth)+
+            vec3(.033,.0059,.0063)*shade*(.49+.51*arch)+
+            vec3(.034,.013,.015)*roll*max(.08,.55+3.1*film+1.7*speck));
+          saliva=roll*light*arch*inner*.72;
         }
-        // Отражение от внутренней части губ смягчает тень под зубами.
-        if(part<19.)wet+=vec3(.012,.0017,.0028)*arch*(1.-.7*depth)*inner;
+        // Полоса открытого неба в плёнке влаги. Блик сдвигается при
+        // повороте головы. На узких гранях свет не должен мерцать.
+        if(saliva*close>.003){
+          vec3 ray=reflect(-normalize(vViewPosition),normalize(vNormal));
+          vec3 sky=inverseTransformDirection(ray,viewMatrix);
+          float line=bell((sky.y-.082-.062*sin(5.8*sky.x)+speck*.21)/.081);
+          float opening=bell((sky.x+.19)/.46)+.51*bell((sky.x-.69)/.16);
+          wet+=vec3(.159,.167,.186)*saliva*close*opening*line*(.36+.64*uEyeDay);
+        }
         skin=mix(skin,cavity,inner);
         faceTexel.a*=1.-inner;
       }
@@ -544,13 +611,22 @@ export function eyeShader(shader,mat) {
     .replace('#include <lights_fragment_end>', /* glsl */`
       #include <lights_fragment_end>
       reflectedLight.directDiffuse+=varnish;
+      #if NUM_POINT_LIGHTS > 0
+        if(saliva*close>.001){
+          for(int i=0;i<NUM_POINT_LIGHTS;i++){
+            vec3 L=normalize(pointLights[i].position+vViewPosition);
+            float nh=max(0.,dot(geometryNormal,normalize(geometryViewDir+L)));
+            reflectedLight.directDiffuse+=pointLights[i].color*saliva*close*.063*pow(nh,196.);
+          }
+        }
+      #endif
       #if NUM_DIR_LIGHTS > 0
         if(saliva*close>.001){
           for(int i=0;i<NUM_DIR_LIGHTS;i++){
             vec3 L=directionalLights[i].direction;
             float nh=max(0.,dot(geometryNormal,normalize(geometryViewDir+L)));
             reflectedLight.directDiffuse+=directionalLights[i].color*saliva*close*
-              (.073*pow(nh,163.)+.019*pow(nh,37.));
+              (.148*pow(nh,228.)+.026*pow(nh,47.));
           }
         }
         // Полутон на границе тени теплее, особенно на тонкой коже.

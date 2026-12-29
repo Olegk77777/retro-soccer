@@ -309,7 +309,8 @@ const RIM_BODY = /* glsl */`
     }
     rimSum = min( rimSum * rimEdge * uRim.x * uRimScale, uRimMax );
     #ifdef FACE_DETAIL
-      rimSum*=step(-.5,vFace.w)*(1.-.96*max(eye,inner))*(1.-.79*socket)*(1.-.87*ear);
+      // Мачта за головой не подсвечивает контур языка и зубов.
+      rimSum*=step(-.5,vFace.w)*(1.-max(.96*eye,inner))*(1.-.79*socket)*(1.-.87*ear);
     #endif
     // Кайма НЕ белая: цвет лампы плюс доля собственного цвета ткани. Чистый
     // белый на тёмной форме читается неоном, а двадцать две белые обводки

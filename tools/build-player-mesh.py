@@ -659,6 +659,10 @@ class Build:
         """
         best = {}
         for idx, _mat, _uvs, flut in self.faces:
+            # На голове UV1 хранит анатомию. Коронка и десна могут
+            # быть ближе 0,1 мм, но обязаны оставаться разными поверхностями.
+            if _mat == 'head':
+                continue
             for vi, fl in zip(idx, flut):
                 key = _vkey(self.verts[vi])
                 cur = best.get(key)
@@ -666,6 +670,8 @@ class Build:
                     best[key] = fl
         fixed = 0
         for idx, _mat, _uvs, flut in self.faces:
+            if _mat == 'head':
+                continue
             for j, vi in enumerate(idx):
                 want = best[_vkey(self.verts[vi])]
                 if flut[j] != want:
@@ -1530,129 +1536,189 @@ def build_cavity(b,rings,mapping,masks,centre,width):
     Все ряды сшиты с лицом. UV1.x от 12 до 13 задаёт глубину слизистой.
     """
     paths=[]
-    lining=((.0012,.00013,.04),(.0031,.00062,.13),(.0054,.0023,.34),
-            (.0084,.0061,.58),(.017,.010,.76),(.034,.008,.93))
-    for j in range(-width,width+1):
-        t=j/width
-        k=(1.-t*t)**.45
+    lining=((.00071,.00009,.025),(.00155,.00023,.063),(.00269,.00063,.13),
+            (.0044,.00158,.24),(.0066,.00368,.38),(.0092,.0068,.53),
+            (.0132,.0093,.64),(.019,.011,.76),(.027,.0108,.85),(.040,.008,.95))
+    def panel(vertices):
+        ids,uv,code=zip(*vertices)
+        b.face(ids,'head',uv,code)
+
+    for column in range(-width,width+1):
+        t=column/width
+        # В mapping есть лишний столбец для шва. Отрицательный индекс
+        # сдвигал внутренний край слева на один шаг относительно кожи.
+        j=column%len(rings[centre])
+        end=abs(column)==width
         mid=rings[centre][j]
-        if k:
-            b.verts[mid].y+=.046*k
+        origin=b.verts[mid].copy()
+        def inside(d,h):
+            # Щёки огибают премоляры. У уголка остаётся глубина, поэтому
+            # внутренняя стенка видна в профиль без веера длинных граней.
+            return Vector((t*.018*(1.-math.exp(-d/.023)),d*(1.-.22*t*t),h*(1.-.43*t*t)))
         def half(side):
             r=centre+side
             i=rings[r][j]
             uv=mapping[r][j]
             path=[(i,uv,masks[r][j])]
-            if k:
-                p=b.verts[i]
-                for d,h,shade in lining:
-                    q=p+Vector((t*d*.27,d,side*h))*k
-                    path.append((b.ring([q])[0],uv,(12.+shade,0.)))
+            p=b.verts[i]
+            for d,h,shade in lining:
+                q=p+inside(d,side*h)
+                path.append((b.ring([q])[0],uv,(12.+shade,0.)))
             return path
-        path=half(1)+[(mid,mapping[centre][j],(13.,0.) if k else masks[centre][j])]+half(-1)[::-1]
-        if not k:
-            path=[path[0]]+[path[1]]*(2*len(lining)+1)+[path[2]]
-        paths.append(path)
-    for left,right in zip(paths,paths[1:]):
+        top,bottom=half(1),half(-1)
+        uv=mapping[centre][j]
+        rear=origin+inside(.057,0.)
+        if end:
+            # От комиссуры до зева замыкаем щёку двумя полосами.
+            back=b.ring([rear])[0]
+            seam=[(mid,uv,masks[centre][j])]
+            for d,h,shade in lining:
+                v=b.ring([origin+inside(d,0.)])[0]
+                seam.append((v,uv,(12.+shade,0.)))
+            seam.append((back,uv,(13.,0.)))
+            for side in (top,bottom):
+                for i in range(len(side)-1):
+                    panel([side[i],side[i+1],seam[i+1],seam[i]])
+                panel([side[-1],seam[-1],seam[-2]])
+        else:
+            back=mid
+            b.verts[back]=rear
+        paths.append(top+[(back,uv,(13.,0.))]+bottom[::-1])
+    for j,(left,right) in enumerate(zip(paths,paths[1:])):
+        # Левую и правую сторону разделяет продольный шов U=1.5/0.5.
+        # На последней полоске слева не пересекаем всю текстуру за 1 мм.
+        if j==width-1:
+            right=[(v,(u+1,h),code) for v,(u,h),code in right]
         for i in range(len(left)-1):
-            quad=[left[i],right[i],right[i+1],left[i+1]]
-            # Крайние треугольники используют одну точку в уголке рта.
-            unique={p[0]:p for p in quad}
-            ids,uv,code=zip(*unique.values())
-            b.face(ids,'head',uv,code)
+            panel([left[i],right[i],right[i+1],left[i+1]])
 
 
 def build_dentition(b):
-    """Отдельные резцы, клыки и первые премоляры, затем дёсны и язык.
-    Геометрия остаётся в одном материале с лицом. В UV1 записаны
-    номер дуги и расстояние от режущего края до десны.
+    """Две дуги до первых моляров, дёсны с межзубными сосочками и язык.
+    Все размеры здесь в мм от линии смыкания губ, вперёд к камере +Z.
+    На коронке UV.x описывает её собственную ширину, UV1.y идёт от
+    режущей кромки к десне. Подсветка и рисунок эмали следуют за зубом.
     """
+    shells=[]
     def shell(rows,tag):
-        for i,row in enumerate(rows):
+        start=len(b.verts)
+        for i,(level,row) in enumerate(rows):
             n=len(row)
-            ring=b.ring(row)
-            h=i/(len(rows)-1)
-            uv=[(.5+p[0]*2.36,(p[2]-HEAD[0][0])/HEAD_UV_HEIGHT) for p in row]
+            ring=b.ring([(.001*x,-.001*z,MOUTH_Y+.001*y) for x,y,z,u in row])
+            uv=[(.5+.043*u,(MOUTH_Y+.001*y-HEAD[0][0])/HEAD_UV_HEIGHT) for x,y,z,u in row]
             if i:
                 b.bridge(prev,ring,'head',lambda r,j:(last if r==0 else uv)[j%n],
-                         lambda r,j:(tag,(i-1+r)/(len(rows)-1)))
+                         lambda r,j:(tag,level if r else prev_h))
             if i==0 or i==len(rows)-1:
-                # У крышки те же координаты и нормали, что у гребня.
-                b.face(ring,'head',uv,[(tag,h)]*n)
-            prev,last=ring,uv
+                b.face(ring,'head',uv,[(tag,level)]*n)
+            prev,last,prev_h=ring,uv,level
+        shells.append((start,len(b.verts)))
 
-    def curved(v,p=.56):
-        return math.copysign(abs(v)**p,v)
     for upper in (True,False):
-        arc=(.0085,.0068,.0073,.0069) if upper else (.0057,.0061,.0069,.0071)
+        widths=(8.55,6.93,7.50,6.93,6.76,9.66) if upper else (5.46,5.91,6.86,7.01,7.21,9.92)
+        span=27.9 if upper else 25.6
+        depth=30.4 if upper else 28.4
+        incisor=90.84 if upper else 85.65
+        direction=1. if upper else -1.
+        def arch(s,rise,relief,u):
+            a=s/span
+            x=(span+relief)*math.sin(a)
+            z=incisor-depth+(depth+relief)*math.cos(a)
+            return x,rise,z,u
+
         for side in (-1,1):
             offset=0.
-            for tooth,width in enumerate(arc):
-                angle=(offset+width*.5)/.027
-                offset+=width
-                sn,cs=math.sin(angle),math.cos(angle)
-                tip=(.0037,.00235,.00338,.00265)[tooth] if upper else .00440
-                tip+=.00024*math.sin(3.82*tooth+side*1.34)
-                height=(.011,.0098,.0114,.0099)[tooth] if upper else .0079
+            for k,width in enumerate(widths):
+                seed=3.82*k+side*1.34
+                # Высота, наклон и степень стирания кромки различаются
+                # у центрального и бокового резца, клыка и жевательных зубов.
+                tip=(-3.55,-2.47,-2.95,-2.12,-1.87,-1.51)[k] if upper else (-1.36,-1.38,-1.86,-2.48,-2.62,-2.57)[k]
+                tip+=.14*math.sin(seed)
+                height=(10.7,9.51,10.49,9.32,8.86,8.03)[k] if upper else (8.95,9.23,9.51,8.32,7.76,7.41)[k]
+                thick=(2.57,2.43,3.24,3.76,3.95,4.62)[k]*(1 if upper else .88)
+                skew=.11*math.sin(k*4.76-1.45*side)
+                incline=.13*math.cos(k*5.12+1.7*side)
                 rows=[]
-                for level,radius,thick in [(0,.62,.25),(.04,.885,.56),(.13,.986,.78),
-                                           (.38,1.,.96),(.72,.94,1.),(1.,.71,.75)]:
+                # У края тонкая пластинка, на лицевой стороне три
+                # слабовыпуклых валика. У шейки сечение снова узкое.
+                for level,w,f in ((0,.818,.17),(.034,.971,.30),(.122,1.019,.47),
+                                  (.33,1.044,.74),(.56,1.030,.93),(.77,.987,1.),
+                                  (.93,.866,.94),(1.,.70,.77)):
                     row=[]
-                    for j in range(16):
-                        a=j*TAU/16
-                        across=curved(math.sin(a))
-                        along=curved(math.cos(a),.71)
-                        dx=width*.508*radius*across
-                        dz=(along*thick-1)*(.0023+.00058*tooth)+.00032*(.5-level)
-                        x=side*((.027+dz)*sn+dx*cs)
-                        front=(.0906 if upper else .0862)-.027*(1-cs)+dz*cs-dx*sn
-                        front-=(.0013 if upper else .009)*level**1.5
-                        # Поворот у бокового резца и небольшая выпуклость
-                        # передней поверхности. Плоский фасад не ловит свет.
-                        front+=.00037*math.sin(tooth*4.8+side*1.25)
-                        front+=dx*(.046+.073*math.sin(5.11*tooth-1.53*side))
-                        front+=.00056*(1.-across**2)*_ease(.25,.9,along)
-                        bevel=(.00072+(.00126 if tooth==2 else 0.))*across**2
-                        bevel+=.00020*across+.00008*math.cos(9.2*across+tooth)
-                        bevel*=(1.-level)**4
-                        y=MOUTH_Y-tip+(height*level+bevel)*(1 if upper else -1)
-                        row.append((x,-front,y))
-                    rows.append(row)
+                    for j in range(20):
+                        a=j*TAU/20
+                        u=math.sin(a)
+                        v=math.copysign(max(0.,1.-u**4)**.40,math.cos(a))
+                        dx=.5*width*w*u
+                        buccal=_ease(.0,.72,v)
+                        d=f if k<3 else .67+.33*f
+                        relief=(v-1.)*d*thick
+                        relief+=.23*math.sin(seed+1.2)+skew*dx
+                        relief-=.79*u*u*buccal+.57*(1.-level)**3+1.49*level**2
+                        relief+=buccal*(.073*math.cos(8.4*u+skew*level)+.075*math.cos(3.8*u+seed))*(1.-level)
+                        if k<3:
+                            # Закруглённый дальний угол резца, вершина клыка.
+                            bevel=(.46,.81,1.78)[k]*abs(u)**(2 if k==2 else 4)
+                            bevel+=incline*u+.26*max(0.,u)**3+.077*math.cos(8.85*u+seed)
+                            bevel+=.42*(1.-v)*.5
+                        else:
+                            bevel=1.2*u*u+.87*(1.-v*v)+.31*(1.-v)
+                        y=tip+direction*(height*level+bevel*(1.-level)**3)
+                        row.append(arch(side*(offset+width*.5+dx),y,relief,u*side))
+                    rows.append((level,row))
                 shell(rows,20 if upper else 21)
-        # Коронки входят в общую дугу. При поднятой верхней губе
-        # между дальними резцами не должен просвечивать чёрный зев.
+                offset+=width
+
+        # Поперечное сечение от губы к нёбу или дну рта. За шейками
+        # зубов остаётся широкая опора для языка. Только край у эмали
+        # повторяет контур коронок, основание дуги гладкое.
+        section=((-.67,.0,.93),(-.48,1.75,.36),(-.38,4.8,.06),(-.91,8.,0.),
+                 (-3.4,10.4,0.),(-8.,11.2,0.),(-14.,10.4,0.),(-18.8,7.9,0.),
+                 (-19.6,3.7,0.),(-18.2,1.55,0.),(-12.9,.37,0.),(-9.11,-.52,0.),
+                 (-7.2,-2.83,.17),(-4.5,-3.83,.37),(-2.44,-3.28,.92),(-1.17,-1.91,1.))
+        spans=[(0.,1.)]
+        for width in widths:
+            start=spans[-1][0]
+            for j in range(1,9):
+                t=j/8
+                spans.append((start+width*t,math.cos(t*math.pi)**4))
+        spans=[(-d,h) for d,h in reversed(spans[1:])]+spans
         rows=[]
-        for j in range(39):
-            a=(j-19)*.062
-            sn,cs=math.sin(a),math.cos(a)
+        for j,(distance,papilla) in enumerate(spans):
             row=[]
-            for k in range(12):
-                alpha=TAU*k/12.
-                r=.024+.0025*math.cos(alpha)
-                height=.0036*math.sin(alpha)+.00038*math.cos(22.*a)
-                if upper:
-                    y=MOUTH_Y+.0066+height
-                    front=.0899-.027+r*cs
-                else:
-                    y=MOUTH_Y-.0126+height
-                    front=.0752-.027+r*cs
-                row.append((r*sn,-front,y))
-            rows.append(row)
+            for depth_offset,rise,weight in section:
+                pad=papilla*weight
+                y=(8.98 if upper else 11.27)+rise
+                y-=pad*(1.98 if upper else 1.35)
+                y+=.31*math.sin(.62*distance)
+                relief=depth_offset-.28*pad
+                row.append(arch(distance,direction*y,relief,distance/35.))
+            rows.append((j/(len(spans)-1),row))
         shell(rows,23 if upper else 24)
+
+    # Спинка языка уходит к зеву. Впереди сужается между нижними
+    # резцами. В центре желобок, по бокам два несимметричных валика.
     rows=[]
-    for i in range(17):
-        a=math.pi*(.03+.94*i/16)
-        width=math.sin(a)**.46
-        front=.060-.021*math.cos(a)
+    for i in range(27):
+        a=math.pi*(.018+.964*i/26)
+        dz=.5-.5*math.cos(a)
+        # В покое края лежат внутри нижней дуги. Перед резцами
+        # оставляем место для переката кончика при начале крика.
+        z=33.+44.5*dz
+        band=math.sin(a)**.72
+        width=(15.55-3.4*_ease(.60,1.,dz))*band
+        centre=-1.48-6.47*_ease(.16,.87,dz)-1.13*_bell((dz-.77)/.13)
         row=[]
-        for j in range(28):
-            t=TAU*j/28
-            x=.020*width*math.sin(t)
-            ridge=.0011*(_bell((abs(x)-.006)/.004)-.48*_bell(x/.0025))
-            y=1.6145-.0016*math.cos(a)+width*(.0052*math.cos(t)+ridge)
-            row.append((x,-front,y))
-        rows.append(row)
+        for j in range(36):
+            t=TAU*j/36
+            x=width*math.sin(t)
+            ridge=1.24*_bell((abs(x)-6.7)/4.1)-.78*_bell((x-.61*math.sin(8.*dz))/1.86)
+            ridge+=.44*math.sin(.26*x+dz*6.1)+.17*math.sin(.75*x+dz*18.)
+            y=centre+band*((7.68-1.71*dz)*math.cos(t)+ridge*_ease(-.3,.65,math.cos(t)))
+            row.append((x,y,z,x/19.))
+        rows.append((dz,row))
     shell(rows,22)
+    return shells
 
 
 def build_lashes(b):
@@ -2234,7 +2300,7 @@ def main():
     print('ГОЛОВА И ШЕЯ: единая поверхность, границ 0, характеристика Эйлера',chi)
     build_ears(b)
     build_lashes(b)
-    build_dentition(b)
+    oral_shells=build_dentition(b)
     mark('head')
     _saddle, shorts_legs = build_shorts(b)
     mark('seat')
@@ -2325,6 +2391,16 @@ def main():
     # трубы «наружу» определяется неоднозначно, и часть фигуры вывернулась бы
     # наизнанку — на Lambert с отсечением задних граней это дыра в игроке.
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # У тонкого резца Blender иногда выбирает внутреннюю сторону.
+    # Проверяем знак объёма каждой замкнутой детали отдельно.
+    bm.normal_update()
+    for first,last in oral_shells:
+        faces={f for v in bverts[first:last] for f in v.link_faces}
+        origin=bverts[first].co
+        volume=sum(f.calc_area()*f.normal.dot(f.calc_center_median()-origin) for f in faces)
+        if volume<0:
+            for f in faces:
+                f.normal_flip()
     # Сглаживание не должно закруглять плоские крышки и подошву в воздушный
     # шар. Граница материала тоже шов; UV-шов сам по себе нормали не ломает.
     for edge in bm.edges:

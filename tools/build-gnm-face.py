@@ -16,7 +16,7 @@ import sys
 import numpy as np
 from scipy.spatial import cKDTree
 from scipy.sparse import csr_matrix
-from scipy.sparse.csgraph import dijkstra
+from scipy.sparse.csgraph import connected_components, dijkstra
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / 'models' / 'player.glb'
@@ -62,7 +62,7 @@ def cartilage(gnm):
     print(f'{path.name} · {len(points)} точек')
 
 
-def head():
+def head(triangles=False):
     buf = MODEL.read_bytes()
     end = 20 + struct.unpack_from('<I', buf, 12)[0]
     doc = json.loads(buf[20:end])
@@ -76,7 +76,13 @@ def head():
             raise ValueError('Проверь упаковку '+key)
         offset = end + 8 + v.get('byteOffset', 0) + a.get('byteOffset', 0)
         return np.frombuffer(buf, '<f4', a['count']*cols, offset).reshape(-1, cols)
-    return attr('POSITION', 3), attr('TEXCOORD_0', 2), attr('TEXCOORD_1', 2)
+    data=attr('POSITION', 3), attr('TEXCOORD_0', 2), attr('TEXCOORD_1', 2)
+    if not triangles:
+        return data
+    a=doc['accessors'][mesh['indices']]
+    offset=end+8+doc['bufferViews'][a['bufferView']].get('byteOffset',0)+a.get('byteOffset',0)
+    dtype={5123:'<u2',5125:'<u4'}[a['componentType']]
+    return (*data,np.frombuffer(buf,dtype,a['count'],offset).reshape(-1,3))
 
 
 def fade(a, b, x):
@@ -94,12 +100,77 @@ def align(vertices):
     return ref
 
 
+def tooth_arcs(points,faces,mask):
+    """Разделяем коронки по связности, затем идём от резцов к молярам."""
+    ids=np.flatnonzero(mask)
+    edges=(faces.ravel(),np.roll(faces,1,axis=1).ravel())
+    graph=csr_matrix((np.ones(faces.size),edges),shape=(len(points),len(points)))
+    n,parts=connected_components(graph[ids][:,ids],directed=False)
+    crowns=[ids[parts==i] for i in range(n)]
+    for side in (-1,1):
+        row=[v for v in crowns if side*points[v,0].mean()>0]
+        yield sorted(row,key=lambda v:points[v,2].max(),reverse=True)
+
+
+def teeth_map(gnm,group,identity,pos,tags,triangles,shapes):
+    """В GNM 16 коронок в ряду, в игре 12. Сопоставляем передние
+    пять пар на каждой дуге. Моляры у двух сеток уходят на разную глубину.
+    """
+    # Геометрия и личные смещения хранятся в метрах. Обе части
+    # переводим в миллиметры, как и базис GNM.
+    game=np.concatenate((pos[None],shapes))*1000.
+    rest=gnm['template_vertex_positions']*1000.
+    teeth=group['teeth']
+    # Первые 170 параметров черепа уже сдвинули обе дуги.
+    # Вычитаем этот ход, оставляя 80 параметрам только разницу.
+    basis=gnm['vertex_identity_basis'][:,teeth].astype(float)*1000.
+    above=rest[teeth,1]>=232
+    # Местные наклоны тех же отрезков преобразования, что и в align.
+    basis[:,:,2]+=np.where(above,0.,5./36)*basis[:,:,1]
+    basis[:,:,1]*=np.where(above,31.5/36,32.5/32)
+    base=np.einsum('ij,jkl->ikl',identity,basis[:170])
+    aligned=align(rest)
+    base[0]+=aligned[teeth]
+    aligned[teeth]=base[0]
+    source=np.concatenate((base,basis[173:]))
+    order=np.cumsum(teeth)-1
+
+    def extent(mesh,axis):
+        # Небольшой участок поверхности вместо единственной вершины.
+        along=mesh@axis
+        return along[:,along[0]>=along[0].max()-.43].mean(axis=1)
+
+    coefficients,targets=[],[]
+    for k,name in enumerate(('upper','lower')):
+        ref=tooth_arcs(aligned,gnm['quads'],teeth & group[name+'_teeth_and_gums'])
+        dst=tooth_arcs(game[0],triangles,tags[:,0]==20+k)
+        tip=np.array([0.,1. if k else -1.,0.])
+        for old,new in zip(ref,dst):
+            if len(old)!=8 or len(new)!=6:
+                raise ValueError('Нарушена связность зубной дуги '+name)
+            for i,j,strength in zip(old,new,(1.,1.,.77,.52,.3)):
+                # Режущий край, передняя стенка, скос и ширина зуба.
+                front=game[0,j].mean(axis=0)-[0.,0.,60.]
+                front[1]=0
+                front/=np.linalg.norm(front)
+                across=np.cross(tip,front)
+                for axis,weight in [(tip,1.),(front,.77),(.8*front+.6*tip,.68),
+                                    (across,.55),(-across,.55),(-tip,.26)]:
+                    ref_shape=extent(source[:,order[i]],axis)
+                    delta=extent(game[:,j],axis)-ref_shape[:len(game)]
+                    coefficients.append(ref_shape[len(game):]*weight*strength)
+                    targets.append(delta*weight*strength)
+    # Регуляризация удерживает корни около исходного положения.
+    a=np.array(coefficients)
+    return np.linalg.solve(a.T@a+np.eye(80)*12.,a.T@np.array(targets)).T
+
+
 def identity_map(gnm):
     """Приближаем основу игрового лица и личные пропорции.
     Подгонка в пространстве GNM оставляет исходную топологию Google.
     Внешность постоянна для всей записи и независима от движения мышц.
     """
-    pos,_,tags = head()
+    pos,_,tags,triangles = head(triangles=True)
     result = subprocess.check_output(['node',str(ROOT/'tools'/'gnm-morphs.mjs')])
     names,body = result.split(b'\n',1)
     shapes = np.frombuffer(body,'<f4').reshape((len(names.split()),len(pos),3))
@@ -111,8 +182,8 @@ def identity_map(gnm):
     group = dict(zip(gnm['vertex_group_names'],gnm['vertex_groups']>.5))
     ref = align(gnm['template_vertex_positions']*1000.)
     skin = group['skin_exterior'] & ~group['ears']
-    # Принимаем только область пересечения двух лиц. Отдельных
-    # параметров зубов и глазного яблока в игре нет, в GNM они нулевые.
+    # Принимаем только область пересечения двух лиц. Отдельные
+    # параметры глазного яблока в GNM остаются нейтральными.
     ids = np.flatnonzero(skin & (ref[:,1]>1576) & (ref[:,1]<1772) & (ref[:,2]>10))
     dist,near = tree.query(ref[ids],k=12)
     weights = np.exp(-((dist-dist[:,:1])/(1.8+dist[:,:1]*.35))**2)
@@ -130,7 +201,9 @@ def identity_map(gnm):
     gram = b@b.T
     base = np.linalg.solve(gram+np.eye(len(b))*80.,b@(offset*importance).ravel())
     projection = np.linalg.solve(gram+np.eye(len(b))*190.,b@y.T).T
-    return [b'neutral',*names.split()],np.vstack([base,projection])
+    head_shapes=np.vstack([base,projection])
+    crowns=teeth_map(gnm,group,head_shapes,pos,tags,triangles,shapes)
+    return [b'neutral',*names.split()],np.hstack((head_shapes,np.zeros((len(head_shapes),3)),crowns))
 
 
 def head_export(path,model):
@@ -192,11 +265,11 @@ def transfer(gnm, pos, uv, tags):
             # Возвращаем обе каймы к общей линии перед резцами,
             # сохраняя движение подбородка и нижней дуги зубов.
             a = np.abs(uv[:,0]%1-.5)*2*np.pi
-            lip = np.maximum(0.,1.-(a/.38)**2)**.62
-            lip *= fade(14,56,z)*fade(16,2,np.abs(line))*(tag>8)*(tag<20)
+            lip = np.maximum(0.,1.-(a/.38)**2)**.63
+            lip *= fade(14,56,z)*fade(24,5,np.abs(line))*(tag>8)*(tag<20)
             lower = fade(.64,-.64,line)
-            motion[:,1] = lip*(17.5*lower-6.9)
-            motion[:,2] = lip*(7.*lower-.8)
+            motion[:,1] = lip*(27.*lower-6.9)
+            motion[:,2] = lip*(8.6*lower-.8)
         elif not (name.startswith('eyes_') or name=='jaw_drop'):
             motion = np.einsum('ij,ijk->ik',weights,basis[nearest])*1000.
             motion *= live[:,None]
@@ -204,20 +277,36 @@ def transfer(gnm, pos, uv, tags):
             if name.startswith('tongue_'):
                 motion.fill(0)
                 tongue = tag == 22
-                tip = fade(42.,80.,z[tongue])
-                amount = {'out':[0,18,29], 'left':[10,0,0], 'right':[-10,0,0],
-                          'up':[0,7,1], 'down':[0,-5,1]}[name[7:]]
-                motion[tongue] = tip[:,None]*amount
+                tip = fade(42.,77.5,z[tongue])
                 if name=='tongue_out':
-                    # Кончик идёт по дуге над нижними резцами. У выхода
-                    # изо рта он сужается и становится площе.
-                    motion[tongue,0] -= tip*x[tongue]*.44
-                    motion[tongue,1] -= tip*(h[tongue]-1615)*.43
+                    # Спинка выходит вместе с кончиком, который
+                    # опускается за нижнюю губу, сохраняя толщину.
+                    front = fade(68.,77.5,z[tongue])
+                    motion[tongue,0] = -tip*x[tongue]*.16
+                    motion[tongue,1] = tip*(12.-4.2*front-.18*(h[tongue]-1618))
+                    motion[tongue,2] = 34.*fade(39.,66.,z[tongue])
+                elif name in ('tongue_left','tongue_right'):
+                    # Кончик и спинка поворачиваются по дуге. Внизу у
+                    # моляров ткань сжимается, сохраняя место для зубов.
+                    direction = 1. if name=='tongue_left' else -1.
+                    top = fade(1617.,1628.,h[tongue])
+                    bend = tip*(3.4+8.4*top)*fade(12.,-1.,direction*x[tongue])
+                    motion[tongue,0] = direction*bend
+                    motion[tongue,1] = tip*(1.+1.6*top)
+                    motion[tongue,2] = -.60*bend
+                else:
+                    amount = {'up':[0,7,1], 'down':[0,-5,1]}[name[7:]]
+                    motion[tongue] = tip[:,None]*amount
             elif name.startswith('jaw_'):
                 # Одинаковый жёсткий перенос нижних зубов одной дугой.
                 motion[(tag==21)|(tag==22)|(tag==24)] = basis[groups['lower_teeth_and_gums']].mean(0)*1000.
             if name.startswith(('lip_suck','lip_pressor','lip_tightener','chin_raiser')):
                 motion *= .50
+            # У середины губы сходятся обе стороны. В исходной паре
+            # депрессоров это почти 11 мм вниз поверх хода челюсти.
+            # У игрового прикуса оставляем 5 мм для обнажения резцов.
+            if name.startswith('lower_lip_depressor'):
+                motion[:,1] *= .46
             # При разной ширине зубной дуги отступ от губ остаётся общим.
             motion[:,2] = np.maximum(motion[:,2],-3.3-.16*abs(line))
         yield str(name), motion

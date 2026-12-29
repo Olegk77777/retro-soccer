@@ -54,12 +54,73 @@ test('Рот внутри головы. Две дуги зубов и язык �
   assert.ok(inside.some(i=>point(i,2)>.09),'Губы не завёрнуты внутрь');
 });
 
-test('На каждой дуге восемь отдельных коронок, на дальнем плане их можно убрать целиком',()=>{
+test('Один край губы сохраняет свои координаты с лица и изнутри при открытии рта',()=>{
+  const uv=read('TEXCOORD_0'), seam=new Map();
+  for(const i of verts){
+    if(region(i)<8 || region(i)>=20 || point(i,2)<.064 ||
+       Math.abs(point(i,1)-1.6265)>.009 || Math.abs(point(i))>.035)continue;
+    const key=[point(i),point(i,1),point(i,2)].join(',');
+    if(seam.has(key)){
+      const j=seam.get(key);
+      // На середине лица U=1.5 и U=0.5 обозначают одно место.
+      assert.ok(Math.abs(uv(i)%1-uv(j)%1)<1e-6 && uv(i,1)===uv(j,1),
+        'Двойной ход одной точки у губы '+j+' / '+i);
+    }else seam.set(key,i);
+  }
+  assert.ok(seam.size>500);
+});
+
+test('Резцы перекрываются по высоте, боковые зубы доходят за угол рта',()=>{
+  const mid=tag=>verts.filter(i=>region(i)===tag && Math.abs(point(i))<.004);
+  const front=mid(20), back=mid(21);
+  const overlap=Math.max(...back.map(i=>point(i,1)))-Math.min(...front.map(i=>point(i,1)));
+  assert.ok(overlap>.0005 && overlap<.0035,'Перекрытие резцов в миллиметрах '+overlap*1000);
+  const depth=ids=>Math.max(...ids.map(i=>point(i,2)));
+  assert.ok(depth(front)-depth(back)>.002,'Верхний ряд чуть впереди нижнего');
+  for(const tag of [20,21]) {
+    const arch=verts.filter(i=>region(i)===tag);
+    assert.ok(depth(arch)-Math.min(...arch.map(i=>point(i,2)))>.027,'Короткая дуга '+tag);
+    assert.ok(arch.every(i=>region(i,1)>=0 && region(i,1)<=1),'Высота коронки '+tag);
+  }
+});
+
+test('В покое язык помещается между нижними молярами и за резцами',()=>{
+  // Смотрим сверху. На каждом луче сравниваем дальний край языка с
+  // ближней стенкой зуба, проходя по рёбрам треугольников обеих сеток.
+  const edges=[];
+  for(let k=0;k<doc.accessors[head.indices].count;k+=3){
+    const tag=region(indices(k));
+    if(tag!==21 && tag!==22)continue;
+    for(let j=0;j<3;j++){
+      const a=indices(k+j),b=indices(k+(j+1)%3);
+      edges.push([tag,point(a),point(a,2)-.056,point(b),point(b,2)-.056]);
+    }
+  }
+  for(let n=-17;n<=17;n++){
+    const dx=Math.sin(n*.082),dz=Math.cos(n*.082);
+    let tooth=Infinity,tongue=0;
+    for(const [tag,x,z,u,v] of edges){
+      const a=x*dz-z*dx,b=u*dz-v*dx;
+      if(a>0||b<=0)continue;
+      const t=a/(a-b);
+      const r=(x+(u-x)*t)*dx+(z+(v-z)*t)*dz;
+      if(r<=0)continue;
+      if(tag===21)tooth=Math.min(tooth,r);
+      else tongue=Math.max(tongue,r);
+    }
+    assert.ok(tongue>.012 && tooth<.032 && tooth-tongue>.0004,'Зазор на луче '+n+' = '+(tooth-tongue)*1000+' мм');
+  }
+});
+
+test('На каждой дуге двенадцать отдельных коронок, на дальнем плане их можно убрать целиком',()=>{
   for(const tag of [20,21,22,23,24]){
-    const links=new Map();
+    const links=new Map(), volume=new Float64Array(count);
+    const position=i=>new Vector3(point(i),point(i,1)-1.6265,point(i,2)-.075);
     for(let k=0;k<doc.accessors[head.indices].count;k+=3) {
       const tri=[indices(k),indices(k+1),indices(k+2)];
       if(!tri.some(i=>region(i)===tag))continue;
+      const [a,b,c]=tri.map(position);
+      volume[tri[0]]+=a.dot(b.cross(c));
       for(const i of tri){
         assert.equal(region(i),tag);
         if(!links.has(i))links.set(i,new Set());
@@ -70,14 +131,17 @@ test('На каждой дуге восемь отдельных коронок,
     for(const i of links.keys()){
       parts++;
       const stack=[i];
+      let sum=0;
       while(stack.length){
         const v=stack.pop();
         if(!links.has(v))continue;
+        sum+=volume[v];
         stack.push(...links.get(v));
         links.delete(v);
       }
+      assert.ok(sum>0,'Вывернутая оболочка '+tag+', вершина '+i);
     }
-    assert.equal(parts,tag>=22?1:8);
+    assert.equal(parts,tag>=22?1:12);
   }
 });
 
@@ -123,6 +187,9 @@ test('Параметры для GNM Head имеют общую длину, со�
   assert.ok(a.expression.every(Number.isFinite)&&a.identity.every(Number.isFinite));
   assert.deepEqual(a.expression,b.expression);
   assert.notDeepEqual(a.identity,b.identity);
+  assert.deepEqual(a.identity.slice(170,173),new Float32Array(3),'Параметры глаз остаются нейтральными');
+  assert.notDeepEqual(a.identity.slice(173,253),b.identity.slice(173,253),'Зубы подогнаны к разным лицам');
+  assert.ok(a.identity.slice(173,253).every(v=>Math.abs(v)<3.5));
   assert.deepEqual(a.identity.slice(0,253),a.identity.slice(253,506));
   assert.ok(a.rotations[12+7]>.21 && !a.rotations[12+10]);
   assert.ok(a.rotations[24+10]<-.33 && !a.rotations[24+7]);
@@ -131,6 +198,15 @@ test('Параметры для GNM Head имеют общую длину, со�
   assert.equal(data.fps,25);
   assert.ok(Math.abs(data.values[68+16]-.4)<1e-6);
   assert.ok(Math.abs(data.values[136+19]-.68)<1e-6);
+});
+
+test('Основание обеих дёсен продолжается за коронки и закрывает просвет у губы',()=>{
+  for(const tag of [23,24]){
+    const front=verts.filter(i=>region(i)===tag && Math.abs(point(i))<.004);
+    const depth=front.map(i=>point(i,2));
+    const margin=front.map(i=>Math.abs(point(i,1)-1.6265));
+    assert.ok(Math.max(...depth)-Math.min(...depth)>.016 && Math.max(...margin)>.017);
+  }
 });
 
 test('Стенд понимает порядок каналов из файла, паузу и обратный ход',()=>{

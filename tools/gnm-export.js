@@ -5,24 +5,24 @@ export function makeHead(bytes) {
   const view=new DataView(bytes);
   const n=view.getUint32(4,true),decoder=new TextDecoder();
   if(view.getUint32(0)!==0x48454434 || !n ||
-    bytes.byteLength!==8+16*n+4*(170*n+383*68))throw Error('Неполная таблица GNM Head');
+    bytes.byteLength!==8+16*n+4*(253*n+383*68))throw Error('Неполная таблица GNM Head');
   const names=Array.from({length:n},(_,i)=>
     decoder.decode(new Uint8Array(bytes,8+16*i,16)).replace(/\0+$/,''));
-  const shapes=new Float32Array(bytes,8+16*n,n*170);
-  const moves=new Float32Array(bytes,8+16*n+4*170*n);
+  const shapes=new Float32Array(bytes,8+16*n,n*253);
+  const moves=new Float32Array(bytes,8+16*n+4*253*n);
   return (shape,rig,{count,values,fps,source})=>{
     if(count*648*4+1024>64*1024*1024)throw Error('Клип для ПК получится больше 64 МБ. Выбери фрагмент короче.');
     const identity=new Float32Array(count*253), expression=new Float32Array(count*383);
     const rotations=new Float32Array(count*12);
     const channels=Object.fromEntries(rig.map((r,i)=>[r.name,i]));
-    // Первые 170 коэффициентов задают голову, прочие оставляем нейтральными.
+    // 170 параметров лица, 3 нейтральных параметра глаз и 80 для зубов.
     // В GNM все аргументы должны иметь одинаковую длину.
     for(let i=0;i<n;i++){
       const value=names[i]==='neutral'?1:shape[names[i]]??0;
-      for(let j=0;j<170;j++)identity[j]+=value*shapes[170*i+j];
+      for(let j=0;j<253;j++)identity[j]+=value*shapes[253*i+j];
     }
     for(let t=0;t<count;t++){
-      if(t)identity.set(identity.subarray(0,170),253*t);
+      if(t)identity.set(identity.subarray(0,253),253*t);
       if(source){
         expression.set(source.expression[t],383*t);
         if(source.rotations)for(let j=0;j<4;j++)rotations.set(source.rotations[t][j],12*t+j*3);
