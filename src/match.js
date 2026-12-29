@@ -24,7 +24,7 @@ import { Player, setLookTarget } from './player.js';
 import { Team } from './ai/team.js';
 import { updateFieldPlayer } from './ai/fieldplayer.js';
 import { updateKeeper } from './ai/goalkeeper.js';
-import { distToBall, freeSpace, passPower, passStrikeKind, passTime } from './ai/steering.js';
+import { distToBall, freeSpace, passPower, passTime } from './ai/steering.js';
 import { solveSpacePass } from './ai/passing.js';
 import { specialist } from './ai/patterns.js';
 import { pickCornerRoutine, spotToWorld } from './setpieces.js';
@@ -354,7 +354,7 @@ export class Match {
     this.controlledMarker.visible = !this.watching;
     if (this.replay.count || this.replay.playing) this.replay.stop();
     this._restoreHint();
-    this.officials.clear();
+    this.officials.atCentre(this.teams[kickingIdx].side);
     this.state = 'kickoff';
     this.stateTimer = 0;
     this.kickoffTeam = kickingIdx;
@@ -422,12 +422,15 @@ export class Match {
       }
     }
 
-    // Разыгрывающая пара нападающих — к мячу
+    // Двое по разные стороны от точки, оба на своей половине.
     const kt = this.teams[kickingIdx];
-    const st1 = kt.kickPair[0];
-    const st2 = kt.kickPair[1];
-    st1.reset(-kt.side * .74, 0.22, Math.atan2(kt.side, 0));
-    st2.reset(-kt.side * 5.6, -6.3, Math.atan2(kt.side, 0));
+    const {taker,mate} = CONFIG.match.centre;
+    const [first,second] = kt.kickPair;
+    first.reset(-kt.side*taker.back,taker.z,kt.side*(Math.PI/2+taker.turn));
+    second.reset(-kt.side*mate.back,mate.z,kt.side*mate.turn);
+    this.introCam=null;
+    this.introPhase=null;
+    this._introWhistled=true;
 
     this.possession = kt;
     this.toucher = null;
@@ -449,6 +452,8 @@ export class Match {
 
   frameLineups(aspect = this._introAspect || 16/9) {
     this._introAspect = aspect;
+    if (this.introPhase === 'wait' || (this.state==='kickoff' && this.introCam))
+      this.framePair(this.state==='kickoff' ? this.stateTimer : this.introT);
     if (!this.showingLineups) return;
     // Составы занимают верхние 65% стекла. Держим центральную точку
     // под игроками. На высоком экране поднимаем кран над ближней бровкой,
@@ -519,7 +524,9 @@ export class Match {
     // мяч мёртв на центральной точке
     const forward=this.teams[this.kickoffTeam].kickPair[0];
     forward.scanTarget=this.introCam.scan || null;
-    for (const p of this._all) p.aiUpdate(dt, { x: 0, z: 0 }, {});
+    const time=this.introPhase==='pull' ? this.introT :
+      this.introPhase==='wait' ? I.pullTime+this.introT : null;
+    this.standAtCentre(dt,time);
     this.ball.mesh.position.set(0, CONFIG.ball.radius, 0);
     this.ball.vel.set(0, 0, 0);
 
@@ -584,9 +591,7 @@ export class Match {
       cam.look.z-=.04*lead;
       cam.fov=THREE.MathUtils.lerp(P.startFov,P.endFov,smooth01(k));
     } else if (this.introPhase==='pull') {
-      const k=smooth01(this.introT/I.pullTime), A=I.pull, B=I.mid;
-      cam.pos.set((A.x+(B.x-A.x)*k)*s, A.y+(B.y-A.y)*k, A.z+(B.z-A.z)*k);
-      cam.look.set(I.midLook.x*s,I.midLook.y,I.midLook.z);
+      this.framePair(0,smooth01(this.introT/I.pullTime));
       if (this.introT >= I.pullTime) {
         this.introPhase = 'wait';
         this.introT = 0;
@@ -596,12 +601,33 @@ export class Match {
       }
     } else {
       // Ожидание розыгрыша: лёгкое «дыхание» камеры, как у живого оператора
-      const b = Math.sin(this.introT * 0.7) * I.breath;
-      cam.pos.set(I.mid.x * s + b * 0.6, I.mid.y + b * 0.35, I.mid.z);
-      cam.look.set(I.midLook.x * s, I.midLook.y, I.midLook.z);
+      this.framePair(this.introT);
       const humanKick = this.teams[this.kickoffTeam] === this.humanTeam;
       if (!humanKick && this.introT >= I.aiWait) this.beginIntroKickoff();
     }
+  }
+
+  standAtCentre(dt,time) {
+    const pair=this.teams[this.kickoffTeam].kickPair;
+    this.officials.wait(dt);
+    for (const p of this._all)
+      p.aiUpdate(dt,{x:0,z:0},pair.includes(p) ? {centre:time} : {});
+  }
+
+  // В узком окне отходим, сохраняя обе фигуры внутри стекла. Оставляем
+  // место сверху для титра матча, а после перерыва — для счёта и подсказки.
+  framePair(t,k=1) {
+    const I=CONFIG.intro,s=this.teams[this.kickoffTeam].side;
+    const aspect=this._introAspect||16/9;
+    const tall=1-THREE.MathUtils.smoothstep(aspect,.78,1.04);
+    const restart=this.state==='kickoff';
+    const b=Math.sin(t*.7)*I.breath;
+    const cam=this.introCam ??= {pos:new THREE.Vector3(),look:new THREE.Vector3(),mix:1};
+    const A=I.pull, B=I.mid;
+    cam.pos.set((A.x+(B.x-A.x)*k+b*.6)*s,A.y+(B.y-A.y)*k+b*.35,A.z+(B.z-A.z)*k);
+    cam.look.set(I.midLook.x*s,I.midLook.y+(restart ? .25 : .05)+tall*(restart ? .13 : .43),I.midLook.z);
+    const room=Math.max(restart ? 1.13 : 1.035,1+tall*.28,.79/aspect);
+    cam.pos.sub(cam.look).multiplyScalar(room).add(cam.look);
   }
 
   _showKickoffHint() {
@@ -622,38 +648,21 @@ export class Match {
     this.hud.lineups.classList.remove('show');
     this.controlledMarker.visible = !this.watching;
     this.teams[this.kickoffTeam].kickPair[0].scanTarget=null;
-    if (this.introPhase !== 'pull' && this.introPhase !== 'wait') this.introCam = null;
+    if (this.state==='intro' && this.introPhase !== 'pull' && this.introPhase !== 'wait') this.introCam = null;
     else if (this.introCam) this.introCam.fading = true;
     this.introPhase = null;
     // Свисток мог молчать до первого жеста (автоплей) — добираем его сейчас
     if (!this._introWhistled) this._introWhistled = playWhistle(0.55);
-    const kt = this.teams[this.kickoffTeam];
-    if (kt === this.humanTeam) {
-      const st1 = kt.kickPair[0];
-      const st2 = kt.kickPair[1];
-      const bp = this.ball.mesh.position;   // мяч на центральной точке
-      const p2 = st2.group.position;
-      // Пас катится ИЗ мяча в ноги второго нападающего (раньше направление
-      // считалось между игроками — мяч летел мимо; фидбек Олега 22.07)
-      const dx = p2.x - bp.x;
-      const dz = p2.z - bp.z;
-      const d = Math.hypot(dx, dz) || 1;
-      const power = Math.max(6, Math.min(11, d * 1.25)); // мягко, чтоб не проскочил
-      st1.rot = Math.atan2(dx, dz);
-      st1.aiKick(this.ball, { x: dx / d, z: dz / d }, power, 0, 0, 'pass');
-      kt.receiver = st2;
-      kt.receiveSpace = false;
-      kt.receiveTarget = { x: p2.x, z: p2.z };
-      kt.receiveTimer = CONFIG.ai.receiveGiveUp;
-      // Курсор — на ПАСУЮЩЕМ: адресат остаётся AI-приёмщиком, сам добежит и
-      // примет (не «убегает»). cd=0, чтобы курсор перешёл к нему СРАЗУ при
-      // приёме — пока мяч летит, курсор держит защита receiver в updateSwitching
-      this.setControlled(st1, 0);
-      this.state = 'play';
-    } else {
-      // Чужой розыгрыш: обычная логика кикоффа, AI пасанёт на ближайшем такте
-      this.state = 'kickoff';
-      this.stateTimer = CONFIG.match.kickoffDelay + 0.01;
+    const kt=this.teams[this.kickoffTeam];
+    const [first,second]=kt.kickPair;
+    const C=CONFIG.match.centre;
+    // Правило 8 сезона 1997/98. Первый касается вперёд. Партнёр
+    // встречает пас за линией, уже оттуда можно вернуть полузащитнику.
+    const target={x:kt.side*C.forward,z:-C.across};
+    if (first.aiKick(this.ball,target,C.speed,0,0,'pass')) {
+      kt.commitPass({mate:second,target,kind:'centre'},first);
+      if (kt===this.humanTeam) this.setControlled(first,0);
+      this.state='play';
     }
   }
 
@@ -841,24 +850,18 @@ export class Match {
         this.teams[1 - this._scorerIdx]);
     }
 
-    // Розыгрыш AI с центра: выдержал паузу — отдал пас
+    // До свистка никто не выбегает из своей половины. И человек,
+    // и компьютер открывают оба тайма одним коротким пасом.
     if (this.state === 'kickoff') {
-      const kt=this.teams[this.kickoffTeam];
-      if (kt===this.humanTeam) {
-        this._showKickoffHint();
-        if (this._actionPressed()) this.beginIntroKickoff();
-        else {
-          for(const p of this._all) p.aiUpdate(dt,{x:0,z:0});
-          this.updateHUD();
-          return;
-        }
-      } else if (this.stateTimer>M.kickoffDelay) {
-        const st=kt.kickPair[0];
-        const pass=kt.choosePass(st,this.ball);
-        if(pass) {
-          if (st.aiKick(this.ball, pass.dir, pass.power, pass.lift, 0, passStrikeKind(pass))) kt.commitPass(pass,st);
-        } else st.aiKick(this.ball, {x:-kt.side*.5,z:.86},12,.5);
-        this.state='play';
+      const mine=this.teams[this.kickoffTeam]===this.humanTeam;
+      this.framePair(this.stateTimer);
+      this.controlledMarker.visible=false;
+      if (mine) this._showKickoffHint();
+      if (mine ? this._actionPressed() : this.stateTimer>M.kickoffDelay) this.beginIntroKickoff();
+      else {
+        this.standAtCentre(dt,this.stateTimer);
+        this.updateHUD();
+        return;
       }
     }
 

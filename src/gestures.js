@@ -109,6 +109,30 @@ export function spotReady(p,r) {
   }
 }
 
+// В центре партнёр показывает, куда ему покатить. Первый отвечает
+// кивком. Пауза между сигналами длиннее самого жеста.
+export function centreReady(p,t) {
+  const m=p.team.match,first=p.team.kickPair[0]===p;
+  const time=t%5.8, side=p.team.side;
+  const go=smoothstep(time,.05,.42)*(1-smoothstep(time,.92,1.38));
+  const nod=smoothstep(time,.48,.68)*(1-smoothstep(time,.68,.98));
+  const take=p.steps.atCenter;
+  if(first) {
+    p._applyBone(p._headBoneLook,side*.41*go,-.13*go+.19*nod);
+    p._applyBone(p._chestBone,side*.085*go,.055*nod);
+  } else {
+    p._applyBone(p._headBoneLook,-side*.22*go,.125*nod);
+    p._applyBone(p._chestBone,side*.18*go,.095*go,.051*go*side);
+  }
+  for(const leg of p.steps.limbs) {
+    const arm=leg.side;
+    const show=!first && arm===side ? go : 0;
+    const ease=Math.sin(m.replay.elapsed*1.83+arm+(first ? 1.7:0));
+    pointArm(p,leg,arm*(.18+.29*show),-.96+.27*show,.027*ease+.55*show,
+      .24+.22*show,.27+.07*ease+.16*show,.11+.62*show,take*(.65+.35*show));
+  }
+}
+
 export function playerGesture(p) {
   const g=p.gesture;
   if(!g || !p.steps) return;

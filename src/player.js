@@ -15,7 +15,7 @@ import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
 import { Footwork } from './footwork.js';
 import { raiseArms } from './celebration.js';
-import { playerGesture, spotReady, shoulderPose } from './gestures.js';
+import { playerGesture, spotReady, shoulderPose, centreReady } from './gestures.js';
 import { askChallenge, challengeStep } from './challenge.js';
 import { applyHeadShape } from './headshape.js';
 import { PoseBlend, blendTime } from './pose.js';
@@ -38,7 +38,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=sun112b')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=pair114')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -2670,7 +2670,8 @@ export class Player {
       this._updateStrikeLean(dt);
       // Жест должен попасть в тот же шаг, что и натяжение рукавов.
       const cheering = opts?.celebrateAt > 0;
-      if (opts?.spot) spotReady(this,opts.spot);
+      if (opts?.centre!=null && this.steps?.balance) centreReady(this,opts.centre);
+      else if (opts?.spot) spotReady(this,opts.spot);
       else if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide);
       else if(this.brace) shoulderPose(this,dt);
       else if(this.gesture) playerGesture(this);
