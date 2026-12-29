@@ -197,7 +197,7 @@ export function leadChannel(team, mate) {
 }
 
 // Время до точки приёма с учётом текущей скорости вдоль будущего рывка.
-function arrival(player, dx, dz, top) {
+export function arrival(player, dx, dz, top) {
   top *= player.fitness?.pace(1) ?? 1;
   const d = Math.hypot(dx, dz);
   const along = (player.vel.x * dx + player.vel.z * dz) / Math.max(0.05, d);

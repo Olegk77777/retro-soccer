@@ -26,7 +26,7 @@ const DEFAULT_FRAME = 1 / 60;
 // Ключи Match.stats, которые ведёт сам движок (Team.bump)
 // ВНИМАНИЕ: новый ключ обязан появляться в match.stats и здесь СИНХРОННО —
 // иначе агрегация падает на undefined[0] (записанная грабля проекта)
-const STAT_KEYS = ['foul','penalty','offside','block','pass', 'passOk', 'shot', 'cross', 'save', 'hold', 'parry', 'loose',
+const STAT_KEYS = ['foul','penalty','offside','block','pass', 'passOk', 'lob', 'lobOk', 'shot', 'cross', 'save', 'hold', 'parry', 'loose',
   'feint', 'feintFail', 'run', 'third', 'overlap', 'short',
   // Осмысленность атаки: серии владения и метание (31.07.2026)
   'seq', 'seqPass', 'seqTime', 'seqProg', 'seqLong', 'shotAfter3', 'switchPass', 'flips',
@@ -368,6 +368,7 @@ function summarize(perMatch, probe, ms) {
       return [p[0] ? Math.round((ok[0] / p[0]) * 100) : 0,
         p[1] ? Math.round((ok[1] / p[1]) * 100) : 0];
     })(),
+    lobs: st('lob'), lobsReceived:st('lobOk'),
     crosses: st('cross'),
     saves: st('save'),
     holds: st('hold'),

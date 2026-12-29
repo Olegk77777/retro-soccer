@@ -40,8 +40,9 @@ import { legalDepth } from '../line.js';
 
 import { CONFIG } from '../config.js';
 import {
-  passPower, passTime, rollLambda, xThreat, freeSpace, loftPower,
+  passPower, passTime, rollLambda, xThreat, freeSpace,
 } from './steering.js';
+import {airRoute,spaceArc} from './loft.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -135,7 +136,6 @@ export function solveSpacePass(passer, opts = {}) {
   const PM = AI.passModel;
   const P = CONFIG.player;
   const F = CONFIG.field;
-  const B = CONFIG.ball;
   const pos = team.match.ball.mesh.position;
   const opponents = team.opponents;
   const side = team.side;
@@ -215,19 +215,19 @@ export function solveSpacePass(passer, opts = {}) {
 
         let power;
         let lift;
-        let flight;
+        let flight,arc;
         if (lob) {
           const L = P.lob;
           // Путь свободен — траектория настильнее (FC 26)
           const clear = laneClear(pos.x, pos.z, tx, tz, opponents, L.clearLane);
           const near = clamp((dist - 10) / 22, 0, 1);
           const deg = clear ? L.angleClear : lerp(L.angleNear, L.angleFar, near);
-          const theta = (deg * Math.PI) / 180;
-          power = loftPower(dist, theta, B.radius, L.powerFloor, L.powerMax);
-          if (power >= L.powerMax - 0.05) continue; // не долетает — не наш вариант
-          if (power > powerCap) continue;           // сильнее, чем задал человек
-          lift = power * Math.tan(theta);
-          flight = (2 * lift) / -B.gravity;
+          arc=spaceArc(dist,deg,powerCap);
+          // Длинная настильная дуга может требовать скорости выше
+          // физического потолка. Сохраняем выбранное направление и силу.
+          if(!arc && clear && dist>22) arc=spaceArc(dist,L.angleFar,powerCap);
+          if(!arc) continue;
+          ({power,lift,flight}=arc);
         } else {
           power = passPower(dist, arrive);
           // ДОСТИЖИМОСТЬ ПРОВЕРЯЕТСЯ ЧЕСТНО. Мяч, пущенный со скоростью v0,
@@ -263,8 +263,8 @@ export function solveSpacePass(passer, opts = {}) {
         if (race < 0.05) continue;
 
         // --- Общая модель ценности (та же, что у тренера): S = P^safety·Q·V·F ---
-        const pc = team.passComplete(pos.x, pos.z, tx, tz, power, opponents,
-          PM.pressBonus);
+        const pc = arc ? airRoute(pos,{x:(tx-pos.x)/dist,z:(tz-pos.z)/dist},arc,opponents).safe :
+          team.passComplete(pos.x, pos.z, tx, tz, power, opponents, PM.pressBonus);
         if (pc <= 0.01) continue;
         const spaceQ = 0.55 + 0.45 * freeSpace(tx, tz, opponents);
         const dxt = xThreat(tx, tz, side) - xtFrom;
