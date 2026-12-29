@@ -12,7 +12,7 @@
 // Игра обязана открыться и с битым JSON — тогда работает прежнее поведение.
 
 import { matchRandom } from './match-random.js';
-const URL = './data/setpieces.json';
+const setPiecesURL = './data/setpieces.json'+new URL(import.meta.url).search;
 
 // Замороженный фолбэк: без файла угловой разыгрывается как раньше (одна
 // подача на дальнюю штангу), и это ровно то, что было до правки
@@ -30,7 +30,7 @@ const FALLBACK = Object.freeze({
 // Грузим на ВЕРХНЕМ УРОВНЕ (top-level await), как пак атрибутики: схема
 // нужна уже в конструкторе Match, а ждать её через колбэк значило бы
 // разыграть первый же угловой матча по фолбэку
-const DATA = await fetch(URL)
+const DATA = await fetch(setPiecesURL)
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
   .then((j) => {
     if (!j || !j.corner || !Array.isArray(j.corner.routines) || !j.corner.routines.length) {
