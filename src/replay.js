@@ -192,6 +192,20 @@ export class Replay {
     this._smoothVel = new THREE.Vector3();
   }
 
+  // Смена состава приходится на монтажную склейку. Закрываем эпизод
+  // до перестановки ссылок. Сохранённые фрагменты сохраняют свои массивы.
+  lineup(roster) {
+    this.stop();
+    this.players=[...roster,...this.players.slice(roster.length)];
+    this.hairSizes=this.players.map(p=>hairSize(p.look));
+    const stride=this.hairOffset+this.hairSizes.reduce((sum,n)=>sum+n,0);
+    // Выделенное место для волос оставляем до конца сеанса.
+    if(stride>this.jointStride) {
+      this.joints=new Int16Array(this.cap*stride);
+      this.jointStride=stride;
+    }
+  }
+
   _names() {
     if (!this._clipNames) {
       const p = this.players.find((x) => x.actions && Object.keys(x.actions).length);

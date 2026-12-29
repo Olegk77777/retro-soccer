@@ -1,5 +1,6 @@
 // Схема всегда ориентирована слева направо, как доска в раздевалке.
 // Нагрузка и запас рывка берутся у конкретного игрока прямо на паузе.
+import { mountBench } from './bench-view.js';
 import { paintFlag } from './telecast.js';
 import { boardSlots, formation } from './lineup.js';
 
@@ -15,6 +16,7 @@ const plans={
 
 export function mountPlan(m,pauseCard,stepFocus) {
   const card=el('tactics'), options=[...card.querySelectorAll('.plan-options button')];
+  const bench=mountBench(m,card);
   const marks=Array.from({length:11},()=>{
     const node=document.createElement('span');
     node.innerHTML='<b></b><small></small><i></i><i></i>';
@@ -53,6 +55,7 @@ export function mountPlan(m,pauseCard,stepFocus) {
     if (from===el('pause-plan')) pauseCard.hidden=true;
     else m.hud.statsCard.classList.remove('show');
     card.hidden=false;
+    bench.menu();
     const team=m.humanTeam.data;
     const mark=document.createElement('span');
     paintFlag(mark,team);
@@ -63,6 +66,10 @@ export function mountPlan(m,pauseCard,stepFocus) {
   }
   function close(save) {
     if (!opened()) return;
+    if(bench.opened()) {
+      bench.leave(save);
+      if(!save)return;
+    }
     if (save && !m.watching) {
       const t=m.humanTeam;
       t.plan=selected;
@@ -80,6 +87,7 @@ export function mountPlan(m,pauseCard,stepFocus) {
     from.focus({preventScroll:true});
   }
   for (const b of options) b.addEventListener('click',()=>preview(b.value));
+  el('sub-confirm').onclick=()=>close(true);
   el('plan-done').addEventListener('click',()=>close(true));
   for (const id of ['pause-plan','report-plan']) el(id).addEventListener('click',show);
   card.addEventListener('pointerdown',e=>e.stopPropagation());

@@ -186,7 +186,11 @@ export async function runSim(opts = {}) {
       // Страховка от зависания. Считается ОТ ШАГА, а не от 60 кадров в
       // секунду: на мелком шаге кадров на тот же матч уходит больше, и
       // фиксированный потолок обрубал бы матч до финального свистка.
-      const limit = Math.ceil(CONFIG.match.realMinutes * 60 / FRAME * 1.15);
+      // При заменах часы стоят. На коротком матче в старый запас
+      // могли не поместиться шесть выходов и несколько карточек.
+      const {realMinutes,changes,discipline}=CONFIG.match;
+      const stops=2*changes.max*changes.footage+2*(11-discipline.minimum)*discipline.duration;
+      const limit = Math.ceil((realMinutes*60*1.15+stops)/FRAME);
 
       // Гоняем ровно один игровой матч: до финального свистка
       while (match.state !== 'fulltime' && frames < limit) {
@@ -255,7 +259,7 @@ function step(match, ball, goals, probe, F, boxDepth, boxHalfZ, FRAME) {
     match.nextPeriod();
     return;
   }
-  const replaying = match.state === 'replay' || match.state === 'celebration' || match.interval || !!match.discipline.cam;
+  const replaying = match.state === 'replay' || match.state === 'celebration' || match.interval || !!match.inCut;
   const event = replaying ? null : ball.update(FRAME);
   if (!replaying) goals.update(FRAME,match.allPlayers);
   if (event === 'goal') match.onGoal();

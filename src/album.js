@@ -80,7 +80,7 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     card.style.setProperty('--seat', (player.number * 43 % 100) + '%');
     return card;
   }
-  const print = (card, t, i) => printPortrait(card.querySelector('canvas'), renderer, match.teams[t].roster[i], t);
+  const print = (card, t, i) => printPortrait(card.querySelector('canvas'), renderer, match.teams[t].bench.starters[i], t);
 
   function choose(index) {
     chosen = index;
@@ -92,7 +92,7 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     // вкладке сначала показываем того же игрока и тот же комплект.
     const link=document.createElement('a');
     const url=new URL('./tools/model-preview.html',location.href);
-    const shirt=match.teams[side].roster[index].sleeve.value;
+    const shirt=match.teams[side].bench.starters[index].sleeve.value;
     url.search=new URL(import.meta.url).search;
     url.searchParams.set('pack',PACK.id);
     url.searchParams.set('team',side ? 'away':'home');

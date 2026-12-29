@@ -200,6 +200,21 @@ const ROOT_LOCKED = new Set([
 ]);
 
 export class Player {
+  // У стартового состава и скамейки один источник формы, номера и внешности.
+  static inKit(scene,data,look,keeper) {
+    const p=new Player(scene,{
+      kitColor:keeper ? data.colors.gk : data.colors.primary,
+      kitTexture:keeper ? data.kits?.goalkeeper : data.kits?.home,
+      look,
+    });
+    p.isKeeper=keeper;
+    if(look) {
+      p.name=look.name;
+      p.number=look.number;
+    }
+    return p;
+  }
+
   // opts.kitTexture — путь к PNG-атласу; kitColor — цвет старого фолбэка/капсулы.
   // Команду, роль и isKeeper проставляет Team (src/ai/team.js).
   constructor(scene, opts = {}) {
@@ -2712,12 +2727,14 @@ export class Player {
       const cheering = opts?.celebrateAt > 0;
       if (opts?.centre!=null && this.steps?.balance) centreReady(this,opts.centre);
       else if (opts?.booking && this.steps) opts.booking.react(this);
+      else if (opts?.exchange && this.steps) opts.exchange.greet(this);
       else if (opts?.spot) spotReady(this,opts.spot);
       else if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide);
       else if(this.brace) shoulderPose(this,dt);
       else if(this.gesture) playerGesture(this);
       if (cheering || (this.steps?.balance && (!this.oneShot || this.steps.kick || this.steps.volley)))
         this.steps?.liftShoulders();
+      if(opts?.exchange && this.steps)opts.exchange.touch(this);
       // Прыжок и клип ловли могут пропустить шаг ног. Перчатки
       // доводим по мячу уже после сшивки клипов и постановки груди.
       if (this.steps?.keeper) {

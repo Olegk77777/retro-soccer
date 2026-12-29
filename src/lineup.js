@@ -57,7 +57,7 @@ export function assignLines(team) {
   for (const p of active) {
     if(p.sentOff) continue;
     const i=p.duty;
-    const pos=t && squad[i]?.look?.profile?.position;
+    const pos=t && (team.data?.squad?.[i] || squad[i]?.look)?.profile?.position;
     p.inDefence=lines[0].includes(i);
     p.centreBack=pos ? pos==='CB' : i===2 || i===3;
     p.fullBack=pos ? pos==='FB' : i===1 || i===4;

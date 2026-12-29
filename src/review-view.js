@@ -55,10 +55,13 @@ function keepScene(m,camera,look) {
   const pos=b.mesh.position.clone(), q=b.mesh.quaternion.clone(), scale=b.mesh.scale.clone();
   const lift=b.mount.position.y, glow=b.mesh.material.emissive.clone(), dent=b.dent.clone();
   const marker=m.controlledMarker.visible, land=b.mark.visible, bump=b.mesh.material.bumpScale;
-  const players=r.players.map(keepPlayer);
+  const cast=new Set(r.players);
+  if(m.changes) for(const p of m.changes.extras()) cast.add(p);
+  const players=Array.from(cast,keepPlayer);
   const nets=r.nets.map(({panel:p})=>[p,p.deformed,p.positions.slice()]);
   const {fov}=camera, eye=camera.position.clone(), direction=camera.quaternion.clone(), aim=look.clone();
   return ()=>{
+    m.reviewCast=null;
     r.playing=playing;
     r.playTime=playTime;
     b.mesh.position.copy(pos);
@@ -184,6 +187,17 @@ export class ReviewView {
     }
     // Свет, лица и движение трибун в любом режиме смотрят на часы матча.
     this.match.replay.playing=true;
+    if(this.match.changes) {
+      // На одной позиции в разных таймах могли играть разные люди.
+      // Скрываем также обе фигуры у бровки при входе из паузы замены.
+      const current=this.match.replay.players;
+      const cast=this.match.reviewCast=r.players;
+      if(this.match.changes.cam) for(const p of this.match.changes.cast) p.group.visible=false;
+      for(let i=0;i<current.length;i++) {
+        if(current[i]!==cast[i]) current[i].group.visible=false;
+        cast[i].group.visible=true;
+      }
+    }
     r.ball.mark.visible=false;
     this.match.controlledMarker.visible=false;
     const current=Math.floor(this.pos);

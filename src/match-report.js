@@ -69,13 +69,18 @@ export function presentReport(m) {
   el('report-review').textContent=moments?'МОМЕНТЫ':'ПОВТОР';
   const goals=el('goal-log');
   goals.replaceChildren();
-  const events=[...m.fixture.goals,...m.book.history];
+  const events=[...m.fixture.goals,...m.book.history,...m.teams.flatMap(t=>t.bench.history)];
   goals.hidden=!events.length;
   for (const g of events.sort((a,b)=>a.period-b.period || a.clock-b.clock)) {
     const tag=document.createElement('span'),flag=document.createElement('i');
     paintFlag(flag,m.teams[g.team??g.side].data);
     tag.append(flag,g.minute+' '+(g.name||g.player?.name||''));
-    if(g.kind) {
+    if(g.on) {
+      const swap=document.createElement('b');
+      swap.textContent='→';
+      tag.title='Замена';
+      tag.append(g.off.name,swap,g.on.name);
+    } else if(g.kind) {
       const card=document.createElement('i');
       card.className='foul-mark '+(g.kind==='yellow'?'yellow':'red');
       tag.title=g.kind==='yellow'?'Предупреждение':g.kind==='red'?'Удаление':'Вторая жёлтая';

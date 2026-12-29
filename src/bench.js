@@ -40,7 +40,8 @@ export class Bench {
   }
   commit(off,on,minute) {
     this.cancel(off);
-    this.history.push({off,on,minute});
+    const m=this.team.match;
+    this.history.push({off,on,minute,period:m?.fixture.period,clock:m?.clock,side:m?.teams.indexOf(this.team)});
   }
 }
 

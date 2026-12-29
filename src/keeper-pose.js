@@ -53,7 +53,7 @@ export function clearTurf(pole, axis, y, bend, height, previous = null) {
 
 // Сначала строим треугольник плечо–локоть–кисть,
 // затем переводим две его стороны в повороты костей текущей фигуры.
-function reach(p, leg, target, weight, bank, grip) {
+function reach(p, leg, target, weight, bank, grip, overhead=false) {
   const { arm, fore, hand, restHand, side } = leg;
   arm.getWorldPosition(from);
   p.model.worldToLocal(from);
@@ -75,6 +75,7 @@ function reach(p, leg, target, weight, bank, grip) {
     side * 0.72 * Math.sin(bank) - 0.55 * Math.cos(bank),
     -0.75
   );
+  if(overhead)plane.set(side*.35,-.53,.84);
   if (p.jumpT>0 && !bank) plane.set(side*.89,-.82,.08);
   if (weight < 1) plane.lerp(restElbow, 1 - weight);
   plane.addScaledVector(dir, -plane.dot(dir)).normalize();
@@ -126,6 +127,19 @@ function reach(p, leg, target, weight, bank, grip) {
   leg.saveArm.copy(upper);
   leg.saveFore.copy(lower);
   leg.stretching = true;
+}
+
+// Касание ладонью у бровки. Тот же треугольник костей, что при ловле.
+// При первом таком жесте заводим рабочие векторы только для нужной руки.
+export function reachWrist(p,leg,world,weight,overhead=false) {
+  if(!leg.elbowPole) {
+    leg.elbowPole=new THREE.Vector3();
+    leg.saveArm=new THREE.Quaternion();
+    leg.saveFore=new THREE.Quaternion();
+  }
+  leg.stretching=false;
+  reach(p,leg,p.model.worldToLocal(aim.copy(world)),weight,0,0,overhead);
+  leg.stretching=false;
 }
 
 export class KeeperPose {

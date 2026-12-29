@@ -9,6 +9,7 @@ import { sanction, positionsForKick, aimKick, kickAxis, runUpDistance } from './
 import { takeSnapshot, flagged } from './line.js';
 import { playOn } from './advantage.js';
 import { MatchBook } from './discipline.js';
+import { Changes } from './changes.js';
 import { CardScene } from './card-scene.js';
 import { rebuildTeam } from './roles.js';
 import { meetChallenge,closeQuarters } from './challenge.js';
@@ -108,22 +109,8 @@ export class Match {
     // месте), поэтому отдаём его слою анимации один раз — дальше он читает сам
     setLookTarget(ball.mesh.position);
 
-    const mkPlayers = (data) => CONFIG.formation.roles.map((r, i) => {
-      const isKeeper = i === 0;
-      // Внешность и фамилия — из состава (data.squad[i]); нет состава —
-      // игрок остаётся «средним», как было до Фазы 5
-      const look = data.squad && data.squad[i] ? data.squad[i] : null;
-      const p = new Player(scene, {
-        kitColor: isKeeper ? data.colors.gk : data.colors.primary,
-        kitTexture: isKeeper ? data.kits?.goalkeeper : data.kits?.home,
-        look,
-      });
-      if (look) {
-        p.name = look.name;
-        p.number = look.number;
-      }
-      return p;
-    });
+    const mkPlayers=data=>CONFIG.formation.roles.map((_,i)=>
+      Player.inKit(scene,data,data.squad?.[i] || null,i===0));
     this.teams = [
       new Team(this, +1, teamsData[0], mkPlayers(teamsData[0])),
       new Team(this, -1, teamsData[1], mkPlayers(teamsData[1])),
@@ -318,6 +305,7 @@ export class Match {
     this.replayTag = document.getElementById('replay-tag');
     // Празднование: живой эпизод после гола, он же попадает в повтор
     this.celebration = new Celebration();
+    this.changes=new Changes(this);
 
     this.kickoff(0);
     this.startIntro(); // первый матч начинается с представления команд
@@ -332,6 +320,7 @@ export class Match {
   }
 
   // Расстановка на розыгрыш с центра. kickingIdx — кто разыгрывает.
+  get inCut() {return this.discipline?.cam || this.changes?.cam;}
   get watching() { return !this.teams.includes(this.humanTeam); }
   get interval() { return this.state === 'halftime' || this.state === 'fulltime'; }
 
@@ -350,6 +339,7 @@ export class Match {
 
   kickoff(kickingIdx) {
     if (this.clock === 0) {
+      this.changes.reset();
       this.discipline.clear();
       this.book.reset(this);
       this.fixture.abandoned=false;
@@ -374,6 +364,7 @@ export class Match {
     this.controlledMarker.visible = !this.watching;
     if (this.replay.count || this.replay.playing) this.replay.stop();
     this._restoreHint();
+    this.changes.atCentre();
     this.officials.atCentre(this.teams[kickingIdx].side);
     this.state = 'kickoff';
     this.stateTimer = 0;
@@ -856,6 +847,10 @@ export class Match {
     }
     if (this.state==='restart' && this.restart?.phase==='dead' &&
         this.restart.t+dt>=CONFIG.restart.outDelay && this.discipline.step(dt)) {
+      this.updateHUD();
+      return;
+    }
+    if(this.changes.step(dt)) {
       this.updateHUD();
       return;
     }
@@ -1447,6 +1442,7 @@ export class Match {
     p.group.visible=false;
     p.sentAt=this.replay.elapsed;
     t.players=t.roster.filter(q=>!q.sentOff);
+    t.bench.prune();
     this._all=this.roster.filter(q=>!q.sentOff);
     rebuildTeam(t);
     for(const side of this.teams) {

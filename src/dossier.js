@@ -140,7 +140,7 @@ function phaseSlots(team,phase) {
   const plot=p=>({x:50+92*s*p.x/F.length,y:50+92*s*p.z/F.width});
   // В альбоме остаётся исходный замысел тренера. Если после удаления
   // полузащитник подменяет защитника, его текущая роль есть на паузе.
-  const slots=team.roster.map(p=>{
+  const slots=team.bench.starters.map(p=>{
     if(p.isKeeper) return {x:8,y:50};
     const role=p.duty===p.homeIdx ? p : {homeIdx:p.homeIdx,ability:p.ability};
     return plot(position(view,role,b));

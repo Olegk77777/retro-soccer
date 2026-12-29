@@ -154,7 +154,7 @@ export class Broadcast {
       this.tele=clamp(demand+(diff+displacement)*decay,0,1);
       this.zoomSpeed=(this.zoomSpeed-rate*displacement)*decay;
     }
-    const film=match?.replay?.cam || match?.celebration?.cam || match?.discipline?.cam || match?.introCam || match?.shootout?.view.cam;
+    const film=match?.replay?.cam || match?.celebration?.cam || match?.inCut || match?.introCam || match?.shootout?.view.cam;
     let fov = cutscene ? filmFov(film,camera.aspect) : this.fov;
     if(match?.shootout && film===match.shootout.view.cam) fov=film.fov;
     if (match?.introCam?.fading) {

@@ -104,12 +104,8 @@ export class BodyBlend {
 export class FrameBlend {
   constructor(match) {
     this.m = match;
-    const officials = match.officials;
-    this.players = [
-      ...match.allPlayers,
-      officials.referee.body,
-      ...officials.lines.map((l) => l.body),
-    ].map((p) => new BodyBlend(p));
+    this.bodies=new WeakMap();
+    this.selectPlayers();
     this.ball = new THREE.Vector3();
     this.spin = new THREE.Quaternion();
     this.dent = new THREE.Vector3();
@@ -126,7 +122,18 @@ export class FrameBlend {
     this.cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), mix: 1 };
   }
 
+  selectPlayers() {
+    const m=this.m, cast=m.changes?.cast || m.roster || m.allPlayers;
+    if(this.cast===cast) return;
+    this.cast=cast;
+    this.players=[...cast,m.officials.referee.body,...m.officials.lines.map(l=>l.body)].map(p=>{
+      if(!this.bodies.has(p)) this.bodies.set(p,new BodyBlend(p));
+      return this.bodies.get(p);
+    });
+  }
+
   capture() {
+    this.selectPlayers();
     const m = this.m,
       b = m.ball.mesh;
     this.state = m.state;
@@ -142,7 +149,7 @@ export class FrameBlend {
       if (n.moving) n.start.set(n.panel.positions);
     }
     for (const p of this.players) p.capture();
-    this.card=m.discipline?.cam;
+    this.card=m.inCut;
     this.cut = m.replay.cam || m.celebration.cam || this.card || m.introCam;
     if (this.cut) {
       this.eye.copy(this.cut.pos);
@@ -162,7 +169,7 @@ export class FrameBlend {
     const hit = save ? save.point : volley?.struck && volley.age === 0 && volley.ballAtHit;
     const at = save ? save.at : .5;
     this.active = this.state === m.state && this.segment === m.replay.seg &&
-      this.card===m.discipline?.cam &&
+      this.card===m.inCut && this.cast===(m.changes?.cast || m.roster || m.allPlayers) &&
       (hit ? hit.distanceToSquared(this.ball) < 1 && b.position.distanceToSquared(hit) < 1
            : b.position.distanceToSquared(this.ball) < 1);
     if (!this.active) return;
@@ -203,6 +210,7 @@ export class FrameBlend {
   // Перед общей фотографией у каждой команды шесть сзади, пятеро
   // в просветах ближнего ряда. Арбитры ждут у боковой линии вне кадра.
   lineUp() {
+    this.selectPlayers();
     this.presenting = true;
     const layout = CONFIG.intro.lineups;
     const n = this.m.teams[0].players.length;

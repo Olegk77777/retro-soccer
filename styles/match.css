@@ -181,7 +181,12 @@ body.watching #pause-plan { display:none; }
 .plan-legend span+span::before { --bar:var(--tv-gold); }
 .plan-legend b { margin-left:auto; font-style:italic; }
 #plan-info { font-size:.92em; margin:.32em .88em .55em; min-height:2.4em; }
-#tactics #plan-done { display:block; width:calc(100% - 1.5em); margin:0 .75em .75em; }
+.plan-actions { display:flex; gap:.34em; padding:0 .75em .75em; }
+#tactics #plan-subs { background:#2c55ae; border-bottom:.15em solid var(--tv-ink); }
+#tactics button:disabled { opacity:.51; cursor:default; }
+#tactics button:focus-visible,body.menu-pad #tactics button:focus {
+  outline:.14em solid white; outline-offset:-.15em; z-index:1;
+}
 @container (max-aspect-ratio:1/1) {
   #plan-board { height:min(88cqw,57cqh); }
   #plan-board > span:first-of-type { margin-left:.4em; }
@@ -203,5 +208,80 @@ body.watching #pause-plan { display:none; }
   #tactics header,.plan-options { padding-block:.2em; }
   .plan-legend { padding-block:.26em; }
   #plan-info { margin-block:.14em; }
-  #tactics #plan-done { margin-bottom:.35em; }
+  .plan-actions { padding-bottom:.35em; }
+}
+
+/* Заявка двух колонок. На телефоне прокручиваются только фамилии,
+   снятие пары и подтверждение всегда остаются под рукой. */
+#tactics.bench-open > :not(header,#bench-sheet) { display:none; }
+#tactics.bench-open {
+  --reserve-y:calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
+  height:min(90cqh,calc(100% - var(--reserve-y) - 16px),34em);
+  top:calc(50% + (env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .5);
+  display:flex; flex-direction:column; overflow:hidden;
+  width:min(95%,48em,calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 14px));
+  font-size:clamp(14px,min(3.4cqw,2.72cqh),24px);
+}
+#tactics.bench-open header { flex:none; font-size:1.14em; }
+#bench-sheet { flex:auto; min-height:0; display:flex; flex-direction:column; }
+.bench-note,.bench-tables h3 {
+  display:flex; justify-content:space-between; align-items:center; padding:.46em .84em;
+  background:#0d235a; font:italic 700 1em/1.18 var(--tv-font); gap:.5em;
+}
+.bench-note b { color:var(--tv-gold); white-space:nowrap; }
+.bench-note span { font:500 .93em/1.24 var(--tv-font); text-align:right; }
+.bench-tables { flex:auto; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:.47em; padding:.48em .74em; }
+.bench-tables section { display:flex; min-width:0; flex-direction:column; min-height:0; }
+.bench-tables h3 { background:#284da0; margin:0; padding:.31em .56em; text-transform:uppercase; color:#ffe484; }
+.bench-tables h3 span { color:#fff; font-size:.82em; }
+#sub-field,#sub-pool {
+  min-height:0; flex:1; display:flex; flex-direction:column; scroll-padding:.5em;
+  overflow:auto; overscroll-behavior:contain; touch-action:pan-y; scrollbar-width:thin;
+}
+#bench-sheet .bench-tables button {
+  position:relative; display:grid; grid-template-columns:1.41em 1.72em 1fr minmax(2.26em,auto);
+  gap:.42em; align-items:center; text-align:left; text-transform:uppercase;
+  line-height:1.18; padding:.41em .54em; min-height:max(36px,2.05em); flex:1;
+  box-shadow:inset 0 -1px #9cbbfa5e;
+}
+#bench-sheet #sub-pool button { flex:0 0 auto; min-height:max(36px,2.32em); }
+#bench-sheet button b { background:#ffdb4a; color:var(--tv-ink); text-align:center; transform:skewX(-8deg); }
+#bench-sheet button i { color:#c2dfff; font:500 .84em var(--tv-font); }
+#bench-sheet button strong { justify-self:end; color:#94f4b8; font-size:.9em; }
+#bench-sheet button span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bench-sheet #sub-field button::after { content:''; position:absolute; left:0; bottom:1px;
+  width:var(--legs); height:.1em; background:#69ce9e; }
+#bench-sheet #sub-field .exhausted::after { background:#ff755c; }
+#bench-sheet #sub-field .exhausted strong,#bench-sheet #sub-field .sent strong { color:#ffa984; }
+#bench-sheet #sub-field .booked span::before { content:''; display:inline-block; width:.45em; height:.74em; background:#ffdc18; margin-right:.36em; }
+#bench-sheet .queued span,#bench-sheet .sent span { text-decoration:line-through; }
+#bench-sheet #sub-pool button strong {color:#ffdb4a;}
+#bench-sheet #sub-pool button:not(.queued):disabled {opacity:.7;}
+#bench-sheet #sub-field button[aria-pressed=true] { color:white; background:#375cb1; box-shadow:inset 4px 0 #ffd025; }
+#sub-order { display:flex; flex-wrap:wrap; gap:.28em; }
+#bench-sheet #sub-order button { display:block; flex:1 0 auto; background:#25468d; color:#ffdc57;
+  border-left:.2em solid #ffcc31; min-height:2.35em; margin-top:.22em; }
+#tactics #sub-confirm {color:var(--tv-ink); background:var(--tv-gold); box-shadow:inset 0 -.15em #ee9c24; }
+#goal-log b { color:#8affaf; }
+@container (max-width: 570px) {
+  #tactics.bench-open header { font-size:1em; }
+  .bench-tables { gap:.22em; padding:.3em; }
+  .bench-tables h3 { font-size:.92em; padding-inline:.34em; }
+  .bench-note { padding:.45em; }
+  .bench-note span { font-size:.89em; }
+  #bench-sheet .bench-tables button {
+    grid-template-columns:1.32em 1fr auto; padding:.38em .34em .32em;
+    column-gap:.4em; row-gap:.09em; font-size:.97em; min-height:42px;
+  }
+  #bench-sheet button span { grid-column:2/4; grid-row:1; }
+  #bench-sheet button strong { grid-area:2/3; font-size:.79em; }
+  #bench-sheet button i { grid-area:2/2; }
+  #bench-sheet #sub-pool button { min-height:42px; }
+  #bench-sheet #sub-order button { font-size:.92em; }
+}
+@container (max-height: 500px) {
+  #tactics.bench-open { height:calc(100% - var(--reserve-y) - 8px); }
+  .bench-tables { padding:.28em .5em; }
+  .bench-note { padding:.22em .64em; }
+  .bench-tables h3 { padding:.21em .48em; }
 }

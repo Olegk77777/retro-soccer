@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { Player } from './player.js';
 
-class Official {
+export class Official {
   constructor(scene, color) {
     this.body = new Player(scene, {kitColor:color,kitTexture:'./textures/kits/officials.png?v=safari120'});
     this.vel = new THREE.Vector3();

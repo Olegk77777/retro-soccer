@@ -241,9 +241,9 @@ for(const n of WEARS) wearSelect.add(new Option(n+'%',String(n)));
 wearSelect.addEventListener('change',()=>applyPitchWear(Number(wearSelect.value),true));
 const kitSelect = document.getElementById('set-kit');
 loadOption(kitSelect,'kit');
-dressPlayers(match?.allPlayers || [],kitSelect.value);
+dressPlayers(match ? match.changes.wardrobe() : [],kitSelect.value);
 kitSelect.addEventListener('change',()=>{
-  dressPlayers(match?.allPlayers || [],kitSelect.value);
+  dressPlayers(match ? match.changes.wardrobe() : [],kitSelect.value);
   saveOption('kit',kitSelect.value);
   crt.cut();
 });
@@ -1006,7 +1006,7 @@ function frame() {
       divots.step(match);
       rain.step(match);
     }
-    if (match?.state!=='replay' && match?.state!=='celebration' && !match?.interval && !match?.discipline.cam) {
+    if (match?.state!=='replay' && match?.state!=='celebration' && !match?.interval && !match?.inCut) {
       const event=ball.update(playStep);
       if(match) rain.bounce(match);
       goals.update(playStep,match?.allPlayers);
@@ -1083,7 +1083,7 @@ function drawFrame(dt, t, receiver, preview) {
 
   // Низкочастотный фильтр позиции и скорости мяча: убирает дрожь от касаний
   // и отскоков, из-за которой камера дёргалась (фидбек Олега 22.07).
-  const rc = match?.replay?.cam || match?.celebration?.cam || match?.discipline?.cam || match?.shootout?.view.camera(camera.aspect);
+  const rc = match?.replay?.cam || match?.celebration?.cam || match?.inCut || match?.shootout?.view.camera(camera.aspect);
   // После повтора мяч уже в центре. Сбрасываем также накопленное
   // упреждение, иначе камера пролетает полполя от места гола.
   const backToGame = (lastFilm && !rc) || (lastInterval && !match?.interval);
@@ -1172,6 +1172,7 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
     divots.time.value=r.playing ? r.playTime : r.elapsed;
     match.officials.flags.update(divots.time.value);
     match.discipline.draw(review.active);
+    match.changes.draw(review.active);
     scene.userData.cameraCrew.update(ball.mesh.position,divots.time.value);
     scene.userData.supporters.update(camera,match,divots.time.value,crt.height);
     rain.update(camera,crt.height,divots.time.value,gateOpen ? t : null,review?.active ? review.r.showers : undefined);

@@ -444,6 +444,9 @@
     </div>
   </section>
   <div id="goal-flash">ГОЛ!</div>
+  <button type="button" id="switch-call" hidden title="Пропустить">
+    <span></span><small></small><b class="leaves"></b><b class="enters"></b>
+  </button>
   <button type="button" id="ref-call" hidden title="Пропустить"><span></span><b></b><i></i><span></span></button>
   <div id="goal-card"><span id="gc-num"></span><span class="gc-mark" id="gc-mark"></span><span class="gc-team" id="gc-team"></span><span class="gc-min" id="gc-min"></span></div>
   <div id="replay-tag">ПОВТОР</div>
@@ -483,7 +486,7 @@
   </section>
 
   <section id="tactics" role="dialog" aria-label="План на матч" hidden>
-    <header><strong>План на матч</strong><span id="plan-team"></span></header>
+    <header><strong id="plan-topic">План на матч</strong><span id="plan-team"></span></header>
     <div class="plan-options">
       <button type="button" value="block">НИЗКИЙ БЛОК</button>
       <button type="button" value="auto">ПО СЧЁТУ</button>
@@ -500,7 +503,23 @@
     </div>
     <div class="plan-legend"><span>Силы на матч</span><span>Запас рывка</span><b>АТАКА →</b></div>
     <p id="plan-info" aria-live="polite"></p>
-    <button type="button" id="plan-done">ГОТОВО</button>
+    <div class="plan-actions">
+      <button type="button" id="plan-subs" hidden>ЗАМЕНЫ</button>
+      <button type="button" id="plan-done">ГОТОВО</button>
+    </div>
+    <div id="bench-sheet" hidden>
+      <div class="bench-note"><b id="sub-count"></b><span id="sub-hint" aria-live="polite"></span></div>
+      <div class="bench-tables">
+        <section><h3>На поле <span>Силы</span></h3><div id="sub-field" aria-label="Кого заменить"></div></section>
+        <section><h3>Запасные <span>Рейтинг</span></h3><div id="sub-pool" aria-label="Кто выйдет на поле"></div>
+          <div id="sub-order" aria-label="Отменить замену"></div>
+        </section>
+      </div>
+      <div class="plan-actions">
+        <button type="button" id="sub-cancel">ОТМЕНА</button>
+        <button type="button" id="sub-confirm">ГОТОВО</button>
+      </div>
+    </div>
   </section>
 
   <div id="settings" role="dialog" aria-labelledby="settings-title">
@@ -667,6 +686,9 @@
     <div class="row"><span class="key">Газон</span> — от свежей травы до вытоптанного поля. Рисунок покоса выбери в разделе «Стадион».</div>
     <div class="row">Кнопка полного экрана находится на паузе и в настройках. На компьютере можно выйти клавишей Esc.</div>
 
+    <h3 data-open="0">ЗАМЕНЫ</h3>
+    <div class="row">Открой «Тактика» на паузе или в перерыве, затем «Замены». Выбери игрока на поле и запасного. Подтверди заявку. До остановки её можно изменить, нажав на пару номеров.</div>
+    <div class="row">Можно заменить троих. Вратарь меняется на вратаря. Удалённого заменить нельзя. В перерыве новые игроки выйдут до розыгрыша второго тайма.</div>
     <h3 data-open="0">ТЕЛЕГРАФИКА</h3>
     <div class="row"><span class="key">Табло</span> — счёт и время матча. Коснись табло, чтобы взять паузу.</div>
     <div class="row"><span class="key">Бегущая строка</span> представляет обе команды перед стартовым свистком. Полные списки и альбом открываются из меню или на паузе.</div>
@@ -1125,6 +1147,9 @@
       "./src/reflections.js": "./src/reflections.js?v=safari120",
       "./src/ball-spin.js": "./src/ball-spin.js?v=safari120",
       "./src/bench.js": "./src/bench.js?v=safari120",
+      "./src/bench-view.js": "./src/bench-view.js?v=safari120",
+      "./src/change-scene.js": "./src/change-scene.js?v=safari120",
+      "./src/changes.js": "./src/changes.js?v=safari120",
       "three": "./vendor/three.module.js",
       "three/addons/": "./vendor/jsm/"
     } }

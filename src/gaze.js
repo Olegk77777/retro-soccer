@@ -29,7 +29,10 @@ export function updateEyes(match,camera,preview=null) {
   const replay=match.replay;
   const time=replay.playing ? replay.playTime : replay.elapsed;
   const lens=Math.tan(camera.fov*Math.PI/360)/.265;
-  for(const player of replay.playing && match.roster ? match.roster : match.allPlayers) {
+  const actors=match.reviewCast || match.changes?.cast ||
+    (replay.playing && match.roster ? match.roster : match.allPlayers);
+  for(const player of actors) {
+    if(!player.group.visible) continue;
     const head=player._headBoneLook, face=player.faceMesh, mat=face?.material;
     if(!head || !mat?.userData.gaze) continue;
     const {gaze,expression,action,muscles}=mat.userData;
