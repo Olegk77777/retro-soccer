@@ -12,7 +12,7 @@ import { meetChallenge,closeQuarters } from './challenge.js';
 import { Shootout } from './shootout.js';
 import { penaltyAim } from './penalties.js';
 import { invitePass } from './pass-call.js';
-import { chaseCost, feetPass } from './ai/shape.js';
+import { chaseCost, directedSwitch, feetPass } from './ai/shape.js';
 import { separateBodies, reachFor, shotBlock, rebound } from './ground.js';
 import { attackHeat, missStrength, restartHeat } from './match-sound.js';
 import { CONFIG } from './config.js';
@@ -1118,6 +1118,23 @@ export class Match {
     return best;
   }
 
+  // Предварительный и окончательный выбор пользуются одной ТВ-проекцией.
+  // Во время своего паса первым остаётся адресат, даже при жесте в сторону.
+  switchTarget(request) {
+    const team=this.humanTeam,p=this.controlled;
+    if(!request || !team || !p || p.isToucher || p.hasBall || this.toucher===p) return null;
+    if(this.state!=='play' && this.state!=='restart') return null;
+    if(this.state==='restart' && this.restart?.team===team && this.restart.type!=='goalkick') return null;
+    if(this.toucher?.team===team) return this.toucher.isKeeper ? null : this.toucher;
+    if(!this.toucher && team.receiver && !team.receiver.isKeeper && team.receiveTimer>0) {
+      if(team.receiver!==p) return team.receiver;
+      if(request!==true) return null;
+    }
+    if(request===true) return this.nearestFieldPlayer(team,p);
+    if(this.state!=='play' || p.isKeeper) return null;
+    return directedSwitch(team.fieldPlayers,p,request,this.switchView);
+  }
+
   // Переключение управляемого игрока: Q/LB — вручную (ближний к мячу),
   // авто — партнёр принял мяч, или мяч свободен/у соперника, а сосед
   // ощутимо ближе текущего (с кулдауном против дёрганья)
@@ -1134,20 +1151,9 @@ export class Match {
     }
     const manual = this.input.consumeSwitch();
 
-    if (manual) {
-      // С мячом Q/LB курсор НЕ переключает: это модификатор СТЕНОЧКИ (Q+ПАС),
-      // и курсор никогда не убегает с владеющего мячом (дух PES: L1 в атаке)
-      if (this.controlled && (this.controlled.isToucher || this.controlled.hasBall)) return;
-      // ПОКА НАШ ПАС ЛЕТИТ, РУЧНОЕ ПЕРЕКЛЮЧЕНИЕ ЖДЁТ АДРЕСАТА (правило с
-      // 29.07.2026). `nearestFieldPlayer` ищет ближайшего К МЯЧУ, а мяч в этот
-      // момент ещё рядом с пасующим — то есть человек, жмущий Q «дайте мне
-      // того, к кому летит», получал кого угодно, только не его.
-      if (team.receiver && !team.receiver.isKeeper && team.receiveTimer > 0 && !this.toucher &&
-          team.receiver !== this.controlled) {
-        this.setControlled(team.receiver, SW.manualHold);
-        return;
-      }
-      this.setControlled(this.nearestFieldPlayer(team, this.controlled), SW.manualHold);
+    if(manual) {
+      const target=this.switchTarget(manual);
+      if(target) this.setControlled(target,SW.manualHold);
       return;
     }
     // Первое реальное касание своего важнее задержки автоматической смены.
@@ -1185,6 +1191,8 @@ export class Match {
       return;
     }
 
+    // Не смещаем начало жеста до отпускания, если нет своего приёма.
+    if(this.input.switchPreview) return;
     // Партнёр взял мяч — управление к нему (как после паса в PES)
     if (!this.toucher || this.toucher.team !== team) {
       const player=this.controlled;

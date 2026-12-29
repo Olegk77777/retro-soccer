@@ -21,7 +21,8 @@ function label(el, action, series=false) {
     sub.textContent = names[alt];
     el.append(sub);
   }
-  el.setAttribute('aria-label', names[action] + (alt ? ', вверх — ' + names[alt] : ''));
+  el.setAttribute('aria-label', names[action] + (alt ? ', вверх — ' + names[alt] :
+    action==='switch' ? ', проведи к нужному защитнику' : ''));
 }
 
 export class TouchPad {
@@ -171,7 +172,6 @@ export class TouchPad {
       i[action].feed(0, true);
       i[action].remember(this.stick.x, this.stick.y);
     }
-    if (action === 'switch') i._switchQueued = true;
     if (action === 'slide') i._crossPressEdge = true;
   }
 
@@ -183,6 +183,10 @@ export class TouchPad {
     h.lastY = e.clientY;
     if(this.series) return;
     const dx = e.clientX - h.x, dy = e.clientY - h.y;
+    if(this.action==='switch') {
+      h.aim=Math.hypot(dx,dy)>=h.size*C.flick ? {x:dx,z:dy} : null;
+      return;
+    }
     if (this.action === 'sprint') {
       const hit = buttonHit(h.buttons, e.clientX, e.clientY, C.roll);
       if (hit && hit !== h.button) {
@@ -268,6 +272,9 @@ export class TouchPad {
           const aim = this.stick.id === null && h.lifted ? h.lifted : {x:this.stick.x, z:this.stick.y};
           this.feint = {aim, fake:this.action === 'fake'};
         }
+        break;
+      case 'switch':
+        i._switchQueued=h.aim || true;
         break;
       case 'mark':
         this.duel = h.t < C.hold ? 'poke' : 'shoulder';

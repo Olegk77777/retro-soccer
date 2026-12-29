@@ -98,6 +98,7 @@ const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 16 / 9, 0.5, 400);
 // Сразу ставим камеру на позицию ТВ-оператора (lerp в цикле — только для слежения за мячом)
 camera.position.set(0, CONFIG.camera.height, CONFIG.camera.distance);
 camera.lookAt(0, 1, 0);
+if(match) match.switchView=camera;
 
 // --- Жучок телеканала в левом верхнем углу ---
 // Картинку назначает ПАК атрибутики: у своей сборки реальный УТ-1, у публичной
@@ -1051,7 +1052,7 @@ function frame() {
   updateCrowd(stopped ? 0 : dt,stopped && !monitoring);
   updateRainSound(CONFIG.weather.wet,stopped && !monitoring);
   // Адрес передачи выбираем по текущему состоянию игры до подмены поз.
-  const receiver = match?.passTarget();
+  const receiver = match?.passTarget() || match?.switchTarget(input.switchPreview);
   if (stopped && motion) motion.state = null;
   try {
     if(review?.active) {

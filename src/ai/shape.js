@@ -19,6 +19,36 @@ export function throughWindow(t,b,x,z,flight,route,gap) {
   return 1+C.bonus*depth*lane*room*(1-.55*Math.abs(z)/C.half);
 }
 
+// Указание правым стиком относится к картинке на телевизоре.
+// При смене ворот или переходе на верхнюю камеру оси не переворачиваем.
+// Среди игроков на одном луче лучше тот, до которого меньше шагов.
+export function directedSwitch(players,from,dir,camera=null) {
+  const sw=CONFIG.ai.switch, at=from.group.position;
+  const base=camera ? at.clone().project(camera) : null;
+  const length=Math.hypot(dir.x,dir.z);
+  if(length===0) return null;
+  let best=null, value=-Infinity;
+  for(const p of players) {
+    if(p===from || p.isKeeper || p.downT>0 || p.tackleT>0 || p.slideRecover || p.ai?.feint)continue;
+    const pos=p.group.position;
+    let dx=pos.x-at.x,dz=pos.z-at.z, penalty=0;
+    const metres=Math.hypot(dx,dz);
+    if(camera) {
+      const point=pos.clone().project(camera);
+      if(point.z>1 || point.z< -1)continue;
+      dx=(point.x-base.x)*camera.aspect;
+      dz=base.y-point.y;
+      if(Math.abs(point.x)>1 || Math.abs(point.y)>1) penalty=sw.outside;
+    }
+    const span=Math.hypot(dx,dz);
+    if(span<1e-5) continue;
+    const alignment=(dir.x*dx+dir.z*dz)/(span*length);
+    const score=alignment-metres*sw.distance-penalty;
+    if(alignment>=sw.cone && score>value) { best=p;value=score; }
+  }
+  return best;
+}
+
 // Стоимость в метрах бега. Футболист, мимо которого уже проходит мяч,
 // уступает тому, кто перерезает траекторию впереди.
 export function chaseCost(p, ball) {
