@@ -52,7 +52,13 @@ export class Broadcast {
     this.back = new THREE.Vector3();
     this.pointer = makePointer();
     this.receiver = makePointer(true);
-    scene.add(this.pointer, this.receiver);
+    // Место заброса до удара. Кольцо обычного полёта живёт у мяча
+    // отдельно, после удара оно строится по фактической траектории.
+    this.lobMark=new THREE.Mesh(new THREE.RingGeometry(.53,.695,32),
+      new THREE.MeshBasicMaterial({color:0xffda6a,transparent:true,opacity:.88,depthWrite:false}));
+    this.lobMark.rotation.x=-Math.PI/2;
+    this.lobMark.visible=false;
+    scene.add(this.pointer, this.receiver, this.lobMark);
     this.clip = new THREE.Vector3();
     this.offset = new THREE.Vector3();
     this.last = null;
@@ -260,7 +266,13 @@ export class Broadcast {
     pos.copy(want).addScaledVector(back, depth + C.margin);
   }
 
+  aimPass(pass) {
+    this.lobMark.visible=!!(pass?.lob && pass.target);
+    if(this.lobMark.visible)this.lobMark.position.set(pass.target.x,.041,pass.target.z);
+  }
+
   finish(match, camera, look, ball, lock, mate = match?.passTarget()) {
+    if(lock || !mate)this.lobMark.visible=false;
     const G = CONFIG.camera.glass;
     if (!lock) {
       // Ограничитель срабатывает на резком переводе или у углового флага.

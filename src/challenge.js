@@ -3,7 +3,7 @@
 import {CONFIG} from './config.js';
 
 const C=CONFIG.player.challenge;
-const available=p=>p && !p.isKeeper && !(p.downT>0 || p.tackleT>0 || p.diveT>0 || p.aerialStrike);
+const available=p=>p && (!p.isKeeper || p.atFeet) && !(p.downT>0 || p.tackleT>0 || p.diveT>0 || p.aerialStrike);
 const unit=x=>Math.min(1,Math.max(0,x));
 
 function brace(p,x,z,weight,impact=0) {

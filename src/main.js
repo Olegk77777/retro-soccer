@@ -42,7 +42,7 @@ renderer.setPixelRatio(1); // рендерим в маленькую текст�
 const viewOptions = new URLSearchParams(location.search);
 const requestedLight = viewOptions.get('light');
 const skySelect=document.getElementById('set-sky'), roofSelect=document.getElementById('set-roof');
-const roofs=await fetch('./data/stadiums.json?v=glass117')
+const roofs=await fetch('./data/stadiums.json?v=glass119')
   .then(r=>r.json()).catch(()=>({arc:{...CONFIG.atmosphere.roof,label:'АРКА'}}));
 for(const [id,profile] of Object.entries(roofs))roofSelect.add(new Option(profile.label,id));
 loadOption(roofSelect,'roof');
@@ -328,6 +328,17 @@ radarSelect.addEventListener('change', () => {
   radar.setEnabled(on);
   remember('f98.radar', on ? '1' : '0');
 });
+
+for (const [name,key] of [['stick-moves','stickMoves'],['auto-moves','autoMoves']]) {
+  const select=document.getElementById('set-'+name);
+  input[key]=localStorage.getItem('f98.'+key)!=='0';
+  select.value=input[key]?'1':'0';
+  select.addEventListener('change',()=>{
+    input[key]=select.value==='1';
+    input.turn.reset();
+    remember('f98.'+key,select.value);
+  });
+}
 
 // --- Ручки картинки: множители ПОВЕРХ пресета ---
 // Пресет задаёт характер канала, ручка правит его под свою комнату — ровно
@@ -850,9 +861,9 @@ function pauseGuide(device) {
   const keys=pad ? ['', 'A','Y','B','X'] : ['', 'S','W','D','A'];
   pauseCard.querySelectorAll('#pause-buttons b').forEach((el,i)=>{el.textContent=keys[i]});
   document.getElementById('pause-options').textContent = pad
-    ? 'Стик — движение  ·  RT — рывок  ·  LB — смена  ·  LT — финт'
-    : touch ? 'С РЫВКА можно сразу вести палец на ПАС или УДАР. Маленькая стрелка на кнопке — жест вверх.'
-    : 'Стрелки — движение  ·  E — рывок  ·  Q — смена  ·  Shift — финт';
+    ? 'Резкий поворот стика — финт  ·  RT — рывок  ·  LB+Y — заброс'
+    : touch ? 'Резкий поворот стика — финт  ·  НА ХОД ↑ — заброс  ·  ПАС ↑ — навес'
+    : 'Резкая смена стрелки — финт  ·  E — рывок  ·  Q+W — заброс';
 }
 
 function togglePause(device) {
@@ -1023,7 +1034,9 @@ function frame() {
   updateCrowd(stopped ? 0 : dt,stopped && !monitoring);
   updateRainSound(CONFIG.weather.wet,stopped && !monitoring);
   // Адрес передачи выбираем по текущему состоянию игры до подмены поз.
-  const receiver = match?.passTarget() || match?.switchTarget(input.switchPreview);
+  const preview=match?.passPreview();
+  const receiver=preview?.mate || match?.switchTarget(input.switchPreview);
+  broadcast.aimPass(stopped || review?.active ? null : preview);
   if (stopped && motion) motion.state = null;
   try {
     if(review?.active) {
@@ -1035,7 +1048,7 @@ function frame() {
       if (!gateOpen && match?.showingLineups) motion.lineUp();
       else motion?.show(accumulator / playStep);
       stadium.update(dt,match);
-      drawFrame(dt, t, receiver);
+      drawFrame(dt, t, receiver, stopped ? null : preview);
     }
   } finally {
     broadcast.restoreVisibility();
@@ -1045,8 +1058,8 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-function drawFrame(dt, t, receiver) {
-  radar.draw(match, dt); // мини-карта: 23 точки на 2D-canvas, цена — ноль
+function drawFrame(dt, t, receiver, preview) {
+  radar.draw(match, dt, preview); // мини-карта: 23 точки на 2D-canvas, цена — ноль
 
   // Шкала замаха видна, пока держится любая кнопка действия.
   // Больше 100% — красная зона: передержка, исполнение уйдёт сильнее задуманного.
@@ -1054,8 +1067,10 @@ function drawFrame(dt, t, receiver) {
     powerEl.style.display = 'block';
     powerFill.style.width = `${Math.min(input.chargeLevel, 1) * 100}%`;
     powerFill.classList.toggle('over', input.chargeLevel > 1);
+    powerEl.classList.toggle('lob',!!(input.through.held && input.through.mod && !input.pass.held &&
+      match?.state==='play' && (!match.controlled?.isKeeper || match.controlled.atFeet) && !match.controlled?.aerialStrike));
     powerEl.classList.toggle('chip',!!(input.shot.held && input.shot.mod && match?.state==='play' &&
-      !match.controlled?.isKeeper && !match.controlled?.aerialStrike));
+      (!match.controlled?.isKeeper || match.controlled.atFeet) && !match.controlled?.aerialStrike));
   } else {
     powerEl.style.display = 'none';
   }

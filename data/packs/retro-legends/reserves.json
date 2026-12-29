@@ -35,7 +35,12 @@
         "detail": "Рано выходит на прострел, начинает атаку коротким пасом.",
         "traits": [
           "sweep"
-        ]
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "stop"
+        }
       },
       "skills": {
         "speed": 63,
@@ -104,7 +109,12 @@
         "traits": [
           "stop",
           "late"
-        ]
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "stop"
+        }
       },
       "skills": {
         "speed": 73,
@@ -173,7 +183,12 @@
         "traits": [
           "overlap",
           "cross"
-        ]
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "drag",
+          "sprint": "stop"
+        }
       },
       "skills": {
         "speed": 92,
@@ -242,7 +257,12 @@
         "traits": [
           "screen",
           "switch"
-        ]
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "shield",
+          "sprint": "body"
+        }
       },
       "skills": {
         "speed": 76,
@@ -312,7 +332,12 @@
         "traits": [
           "late",
           "link"
-        ]
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "drag",
+          "sprint": "body"
+        }
       },
       "skills": {
         "speed": 84,
@@ -382,7 +407,12 @@
           "creator",
           "drop",
           "link"
-        ]
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "half",
+          "sprint": "elastic"
+        }
       },
       "skills": {
         "speed": 88,
@@ -452,7 +482,12 @@
           "poach",
           "post",
           "burst"
-        ]
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "half",
+          "sprint": "double"
+        }
       },
       "skills": {
         "speed": 94,
@@ -522,7 +557,12 @@
         "detail": "Ждёт удара и отбивает в сторону от набегающих.",
         "traits": [
           "line"
-        ]
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "body"
+        }
       },
       "skills": {
         "speed": 62,
@@ -591,7 +631,12 @@
         "detail": "Страхует крайнего защитника и выходит из обороны через короткий пас.",
         "traits": [
           "cover"
-        ]
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "shield",
+          "sprint": "outside"
+        }
       },
       "skills": {
         "speed": 80,
@@ -660,7 +705,12 @@
         "traits": [
           "stop",
           "cover"
-        ]
+        ],
+        "moves": {
+          "side": "body",
+          "back": "hook",
+          "sprint": "stop"
+        }
       },
       "skills": {
         "speed": 89,
@@ -729,7 +779,12 @@
         "traits": [
           "cover",
           "screen"
-        ]
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "shield",
+          "sprint": "stop"
+        }
       },
       "skills": {
         "speed": 81,
@@ -798,7 +853,12 @@
         "traits": [
           "switch",
           "cross"
-        ]
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "hook",
+          "sprint": "outside"
+        }
       },
       "skills": {
         "speed": 79,
@@ -868,7 +928,12 @@
           "cutIn",
           "link",
           "burst"
-        ]
+        ],
+        "moves": {
+          "side": "elastic",
+          "back": "drag",
+          "sprint": "double"
+        }
       },
       "skills": {
         "speed": 92,
@@ -937,7 +1002,12 @@
         "traits": [
           "target",
           "post"
-        ]
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "shield",
+          "sprint": "body"
+        }
       },
       "skills": {
         "speed": 81,

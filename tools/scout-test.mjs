@@ -137,10 +137,15 @@ test('Новая заявка получает черновик из подтв�
   p.name='НОВИЧОК';
   p.study.level=81;
   p.skills={heading:92};
+  delete p.profile.moves;
+  assert.ok(auditTeam(t).some(msg=>msg.includes('финта')));
   delete t.study.plan.setPieces;
   const r=draftTeam(t,refs);
   assert.equal(r.players[3].skills.heading,92);
   assert.equal(r.players[3].overall,81);
+  assert.deepEqual(Object.keys(r.players[3].moves),['side','back','sprint']);
+  assert.deepEqual(r.players[1].moves,t.squad[1].profile.moves);
+  assert.equal(p.profile.moves,undefined);
   assert.ok(r.players[3].peers.length>0);
   assert.ok(r.style.tactics.setPieces.left!==r.style.tactics.setPieces.near);
   assert.ok(r.style.tactics.setPieces.right!==r.style.tactics.setPieces.near);

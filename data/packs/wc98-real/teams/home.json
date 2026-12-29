@@ -29,6 +29,7 @@
         "position": "GK",
         "foot": "R",
         "style": "Спокойный первый пас",
+        "moves": {"side":"body","back":"shield","sprint":"outside"},
         "detail": "Начинает от защитников. Под прессингом ищет свободного игрока дальше по полю. При ударе держит линию.",
         "traits": [
           "launch",
@@ -57,7 +58,8 @@
       "face": "p02",
       "head": {"wide":0.22,"long":-0.48,"jaw":-0.11,"profile":0.17,"cheek":0.65,"wing":0.44,"orbit":-0.36,"lips":0.36,"chin":0.56,"mouth":0.36,"asymmetry":0.31,"lids":[0.149,0.162]},
       "iris": "#422d20",
-      "hair": "buzz",
+      "hair": "none",
+      "groom": "clean",
       "hairColor": "#211812",
       "role": "wingback",
       "shoot": 1.35,
@@ -67,6 +69,7 @@
         "position": "FB",
         "foot": "L",
         "style": "Рывок и удар слева",
+        "moves": {"side":"hook","back":"drag","sprint":"outside"},
         "detail": "Набирает скорость у бровки, у штрафной срезает угол под мощный удар. Берёт дальние штрафные.",
         "traits": [
           "overlap",
@@ -101,6 +104,7 @@
         "position": "CB",
         "foot": "R",
         "style": "Страховка за спиной",
+        "moves": {"side":"sole","back":"shield","sprint":"hook"},
         "detail": "Ждёт выхода напарника, перекрывает передачу за спину и начинает атаку спокойным пасом.",
         "traits": [
           "cover",
@@ -135,6 +139,7 @@
         "position": "CB",
         "foot": "R",
         "style": "Жёсткая встреча",
+        "moves": {"side":"body","back":"shield","sprint":"stop"},
         "detail": "Идёт навстречу нападающему и давит корпусом. При стандарте поднимается на дальнюю штангу.",
         "traits": [
           "stop",
@@ -171,6 +176,7 @@
         "position": "FB",
         "foot": "R",
         "style": "Челнок по бровке",
+        "moves": {"side":"vcut","back":"hook","sprint":"double"},
         "detail": "Уходит за спину партнёру справа. На скорости подаёт или играет в стенку и снова открывается.",
         "traits": [
           "overlap",
@@ -209,6 +215,7 @@
         "position": "AM",
         "foot": "L",
         "style": "Удар из полуфланга",
+        "moves": {"side":"elastic","back":"hook","sprint":"stop"},
         "detail": "Сдвигается с края к центру. Если защитник выходит под удар, отдаёт разрезающий пас за его спину.",
         "traits": [
           "cutIn",
@@ -246,6 +253,7 @@
         "position": "DM",
         "foot": "R",
         "style": "Капитан из глубины",
+        "moves": {"side":"hook","back":"shield","sprint":"body"},
         "detail": "Страхует центр перед защитой. После отбора поднимает голову и переводит мяч на свободный край.",
         "traits": [
           "screen",
@@ -283,6 +291,7 @@
         "position": "DM",
         "foot": "R",
         "style": "Рывок из опорной зоны",
+        "moves": {"side":"body","back":"drag","sprint":"hook"},
         "detail": "Разыгрывает в одно касание. Врывается под скидку из глубины и атакует первый мяч на угловом.",
         "traits": [
           "late",
@@ -319,6 +328,7 @@
         "position": "AM",
         "foot": "L",
         "style": "Связующий справа",
+        "moves": {"side":"sole","back":"drag","sprint":"vcut"},
         "detail": "Встречает мяч между линиями и освобождает бровку для защитника. Возвращает пас ему на ход.",
         "traits": [
           "link",
@@ -362,6 +372,7 @@
         "position": "ST",
         "foot": "R",
         "style": "Взрыв с разворота",
+        "moves": {"side":"elastic","back":"half","sprint":"double"},
         "detail": "Отходит за мячом, увлекает защитника и резко ускоряется в свободный коридор. Ищет обводку один в один.",
         "traits": [
           "drop",
@@ -399,6 +410,7 @@
         "position": "ST",
         "foot": "B",
         "style": "За плечом защитника",
+        "moves": {"side":"outside","back":"hook","sprint":"stop"},
         "detail": "Остаётся высоко на линии обороны. Резко меняет направление под последнюю передачу и добивание.",
         "traits": [
           "poach",

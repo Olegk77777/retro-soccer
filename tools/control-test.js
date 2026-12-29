@@ -1,0 +1,127 @@
+// На обложке после загрузки модели. Сигналы клавиатуры, левого стика
+// геймпада и виртуального стика проходят через обычный шаг Input → Match.
+import { Vector3 } from 'three';
+import { matchRandom, sequence } from '../src/match-random.js';
+
+export function checkControls({match:m,input,ball,goals,CONFIG:C}) {
+  const home=m.teams[0], b=ball.mesh.position, dt=1/60, results={}, errors=[];
+  if (m.state!=='intro' || !home.players[9].steps) throw Error('Нужна новая вкладка с загруженной моделью');
+  const rng=matchRandom.next, old=Object.getOwnPropertyDescriptor(navigator,'getGamepads');
+  const {suspended,stickMoves,autoMoves}=input;
+  const pad={connected:true,axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+  const key=(code,pressed)=>window.dispatchEvent(new KeyboardEvent(pressed?'keydown':'keyup',{code}));
+  const buttons=(...ids)=>pad.buttons.forEach((q,i)=>{q.pressed=ids.includes(i);q.value=Number(q.pressed)});
+  const run=()=>{input.update(dt);m.update(dt);ball.update(dt);goals.update(dt,m.allPlayers)};
+  function setup(i) {
+    input.clear();buttons();pad.axes=[0,0];
+    matchRandom.next=sequence(38);
+    m.kickoff(0);goals.reset();
+    Object.assign(m,{state:'play',opening:5,introCam:null,clock:30,stoppage:0,score:[0,0]});
+    for(const t of m.teams)for(const [j,q] of t.players.entries())
+      q.reset(-t.side*(j?32+j:50),j?-29+j*5.6:0,t.side*Math.PI/2);
+    const p=home.players[i];
+    p.reset(2,0,Math.PI/2); m.setControlled(p,.25);
+    b.set(2.56,C.ball.radius,0);ball.vel.set(0,0,0);
+    m.contact(p);m.toucher=p;m.possession=home;
+    input.stickMoves=input.autoMoves=true;
+    for(let n=0;n<21;n++)run();
+    return p;
+  }
+  try {
+    input.suspended=false;
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});
+    const cases=[
+      ['hook',1,'side','keys'],['drag',1,'back','touch'],['outside',1,'sprint','pad'],
+      ['sole',2,'side','pad'],['shield',2,'back','keys'],['body',3,'side','touch'],
+      ['stop',3,'sprint','pad'],['vcut',4,'side','keys'],['elastic',9,'side','touch'],
+      ['double',9,'sprint','pad'],['half',9,'back','keys'],
+      ['trigger',9,'button','pad'],['cancel',9,'side','touch'],['disabled',9,'side','keys'],
+      ['pass',9,'side','pad'],['auto',9,'auto','touch'],['autoOff',9,'auto','touch'],
+      ['two',9,'auto','keys'],['autoTurn',9,'auto','pad'],['miss',3,'sprint','pad'],
+    ];
+    for(const [name,i,slot,device] of cases) {
+      const p=setup(i), touch=input.touch, pos=p.group.position;
+      const back=slot==='back', sprint=slot==='sprint', assist=slot==='auto';
+      input.autoMoves=name!=='autoOff'; input.stickMoves=name!=='disabled';
+      if(device==='keys')key('ArrowRight',true);
+      if(device==='touch') {
+        Object.assign(touch.stick,{id:1,radius:80,ox:160,oy:220,cx:160,cy:220});
+        touch.moveStick(240,220);
+      }
+      if(device==='pad') {pad.axes=[1,0]; if(sprint) buttons(7);}
+      for(let n=0;n<69;n++)run();
+      // Успешный манёвр и потерю после ошибки проверяем раздельно.
+      matchRandom.next=()=>name==='miss' ? .001 : .64;
+      const nudge=()=> {
+        if(device==='keys') {key('ArrowRight',false);key(back?'ArrowLeft':'ArrowUp',true);}
+        if(device==='pad') pad.axes=back?[-1,0]:[0,-1];
+        if(device==='touch')touch.moveStick(back?80:160,back?220:140);
+      };
+      if(assist) {
+        const block=(j,z)=>{
+          const o=m.teams[1].players[j];
+          o.reset(pos.x+2.54,z,-Math.PI/2);o.vel.x=-3.8;
+        };
+        block(1,.29);
+        if(name==='two')block(2,-.32);
+      } else {
+        if(name==='trigger')buttons(6);
+        nudge();
+        if(name==='cancel')touch.up({pointerId:1},true);
+      }
+      let started=null, triggers=0, min=Infinity, floor=Infinity, near=Infinity;
+      let toeDelta=0, prev=null, ended=false;
+      for(let n=0;n<61;n++) {
+        if(name==='trigger' && n===1)buttons();
+        if(name==='pass' && n===3)buttons(0);
+        if(name==='pass' && n===5)buttons();
+        if(name==='autoTurn' && n===2)nudge();
+        run();
+        if(p.feint && started!==p.feint) {triggers++;started=p.feint;}
+        if(started && !p.feint)ended=true;
+        if(n<42) {
+          const toes=p.steps.limbs.map(l=>l.toe.getWorldPosition(new Vector3()));
+          floor=Math.min(floor,...toes.map(v=>v.y));
+          if(prev)toeDelta=Math.max(toeDelta,...toes.map((v,k)=>v.distanceTo(prev[k])));
+          prev=toes;
+          min=Math.min(min,Math.hypot(b.x-pos.x,b.z-pos.z));
+          if(p.feint)near=Math.min(near,...toes.map(v=>v.distanceTo(b)));
+        }
+        if((name==='autoTurn' && n===2 || name==='pass' && n===3) && p.feint)
+          errors.push(name+' не прервал движение');
+        if(assist && n===7)break;
+      }
+      const kind=started?.kind, source=started?.source;
+      const off=['disabled','cancel','two','autoOff'].includes(name);
+      const expect=off?undefined:assist?'body':name==='trigger'?'croq':p.look.profile.moves[slot];
+      results[name]={kind,source,triggers,min,floor,near,toeDelta,release:started?.released,ended};
+      const fail=msg=>errors.push(name+' '+msg+' '+JSON.stringify(results[name]));
+      if(kind!==expect || triggers!==Number(!off))fail('выбор');
+      if(off)continue;
+      if(source!==(assist?'auto':name==='trigger'?'button':'stick'))fail('источник');
+      if(assist) {
+        if(!home.autoDone || home.autoDelay<15)fail('таймер');
+        continue;
+      }
+      if(name==='pass') {
+        if(m.lastTouch!==p || ball.vel.length()<2)fail('ответ на пас');
+        continue;
+      }
+      if(floor<-.024 || toeDelta>.415 || near>.52 || !ended)fail('поза');
+      if(name==='miss') {
+        if(!started?.failed || started.released)fail('вернул потерянный мяч');
+        continue;
+      }
+      if(started?.cfg.travel && !started.failed && !started.released)fail('нет второго касания');
+      if(m.controlled!==p || m.lastTouch!==p || Math.hypot(b.x-pos.x,b.z-pos.z)>1.55)fail('контроль');
+    }
+  } finally {
+    if(old)Object.defineProperty(navigator,'getGamepads',old);
+    else delete navigator.getGamepads;
+    matchRandom.next=rng;
+    input.clear();
+    Object.assign(input,{suspended,stickMoves,autoMoves});
+  }
+  if(errors.length)throw Error(errors.join('\n'));
+  return results;
+}

@@ -12,6 +12,7 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
   const tick = () => {
     input.update(dt);
     m.update(dt);
+    if(m.discipline.cam)return;
     const event = ball.update(dt);
     goals.update(dt, m.allPlayers);
     if (event === 'goal') m.onGoal();
@@ -47,8 +48,12 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
         q.startTackle(1, 0);
         q.tackleT = C.player.tackle.time * .74;
         q.updateTackle(dt, ball);
-        for (let n = 0; n < 170 && m.restart?.phase !== 'ready'; ++n) tick();
-        if (m.restart?.phase !== 'ready') throw Error('Не назначен пенальти');
+        if(m.restart?.type!=='penalty')throw Error('Не назначен пенальти');
+        // Перед установкой мяча судья может показать карточку за подкат сзади.
+        const cards=C.match.discipline;
+        const limit=170+Math.ceil((cards.duration+cards.second)/dt);
+        for(let n=0;n<limit && m.restart?.phase!=='ready';++n)tick();
+        if(m.restart?.phase!=='ready' || m.discipline.cam)throw Error('Не готов удар после свистка');
         p = m.restart.taker;
       }
       const s = p.steps, r = m.replay;

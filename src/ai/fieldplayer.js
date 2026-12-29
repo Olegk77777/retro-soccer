@@ -5,6 +5,8 @@
 // Решения — здесь, само движение исполняет player.aiUpdate («ноги»).
 
 import { matchRandom } from '../match-random.js';
+import { airRead, approaching, shapeReceive } from '../air-receive.js';
+import { repertoire } from '../moves.js';
 import { shotError, guidance } from '../skills.js';
 import { coverPoint, markingPoint } from './cover.js';
 import { shootingLanes, aimSide, squareChance, breakawayShot, openChest, readyToFinish } from './finish.js';
@@ -136,11 +138,13 @@ export function updateFieldPlayer(p, dt, ball) {
   // ждёт настоящего касания корпусом и до этого продолжает бежать к точке
   const isTrapper = !diving && team.receiver === p &&
     Math.hypot(team.attackGoalX - pos.x, pos.z) >= AI.aerial.headerRange;
+  const read=isTrapper && match.possession===team && match.state==='play' ? airRead(p,ball,true) : null;
+  shapeReceive(p,read);
   const aerialOk = diving
     ? (myBallDist < AP.reach + AP.dive.stretch &&
         bp.y >= AP.dive.minY && bp.y <= AP.dive.maxY)
     : isTrapper
-      ? p.bodyContactPoint(bp).reachable
+      ? read && approaching(p,ball,p.bodyContactPoint(bp))
       : (() => {
         // Замах только если прогноз нашёл НАСТОЯЩИЙ контакт: мяч действительно
         // придёт на бутсу/лоб. Без этой проверки AI начинал замах под любой
@@ -264,7 +268,11 @@ export function updateFieldPlayer(p, dt, ball) {
     p.ai.kindT = 0;
     p.ai.intent = null;
     p.ai.carryT = 0;
-    if (team.receiver === p && team.receiveTarget) {
+    if(read) {
+      move=read.move;
+      sprint=Math.hypot(move.x,move.z)>.62;
+      if(read.t<.32 && read.margin<.48) { face=read.face;openBody=true; }
+    } else if (team.receiver === p && team.receiveTarget) {
       // Приём паса: бегу к точке адреса, у самой точки — навстречу мячу.
       // Верховой мяч (навес) — строго к точке прилёта: врывание на прилёт,
       // погоня за тенью мяча увела бы с траектории.
@@ -542,7 +550,7 @@ function pressBall(p, dt, ball, match) {
   // было бы нечем — вся система свелась бы к «финт = бесплатный подкат»
   const closing = (bp.x-pos.x) * owner.vel.x + (bp.z-pos.z) * owner.vel.z < 0;
   const ready = team.pressTime >= D.readTime / (p.mods.gPress * p.ability.read * (1+guidance(p))) || badTouch;
-  if (ready && myBallDist<CONFIG.player.ground.poke*p.ability.tackle && !owner.isKeeper && !p.ai.feint &&
+  if (ready && myBallDist<CONFIG.player.ground.poke*p.ability.tackle && (!owner.isKeeper || owner.atFeet) && !p.ai.feint &&
       p.challengeCd <= 0 && (badTouch || closing)) {
     p.poke(ball,owner);
     return { move:{x:0,z:0}, sprint:false, face:null, speedCap:null };
@@ -1041,7 +1049,14 @@ function aiFeint(p, ball, opp, oppD, pass) {
     kind = 'croq';
     stick = { x: cz * side, z: -cx * side };
   }
-  return p.tryFeint(ball, stick, { kind });
+  const moves=repertoire(p.look);
+  if(kind==='roul') kind=moves.back;
+  else if(kind==='croq') kind=moves.side;
+  else if(p.sprintBoost>.35 && Math.abs(rx*cz-rz*cx)>.15) {
+    kind=moves.sprint;
+    stick={x:cx+.58*cz*side,z:cz-.58*cx*side};
+  }
+  return p.tryFeint(ball, stick, {kind,source:'ai'});
 }
 
 // AI-навес с фланга (ресёрч 10 + PES): вингер в финальной трети упёрся

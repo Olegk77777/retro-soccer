@@ -50,13 +50,14 @@ test('Два длинных силуэта выбираются из соста�
   }
 });
 
-test('№6 · короткая стрижка под машинку остаётся на портрете и в повторе',()=>{
+test('№6 · лысая голова на портрете, в матче и повторе, оттенок кожи сохраняется',()=>{
   for (const pack of ['wc98-real','retro-legends']){
     const team=JSON.parse(readFileSync(new URL('../data/packs/'+pack+'/teams/home.json',import.meta.url)));
     const p=team.squad.find(p=>p.number===6);
-    assert.equal(groomKind(p),'buzz');
-    assert.equal(hairSize(p),new HairMotion('buzz').pose.length);
-    assert.ok(hairSize(p)>0 && parseInt(p.skin.slice(1,3),16)>130);
+    assert.equal(groomKind(p),'none');
+    assert.equal(hairSize(p),0);
+    assert.equal(p.skin,'#aa7853');
+    assert.equal(p.groom,'clean');
   }
 });
 

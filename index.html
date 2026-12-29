@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Футбол 98">
-  <link rel="manifest" href="./match.webmanifest?v=glass117">
-  <link rel="apple-touch-icon" sizes="180x180" href="./textures/tv/home-180.png?v=glass117">
+  <link rel="manifest" href="./match.webmanifest?v=glass119">
+  <link rel="apple-touch-icon" sizes="180x180" href="./textures/tv/home-180.png?v=glass119">
   <title>Футбол 98</title>
   <link rel="icon" href="./textures/tv/leather.svg" type="image/svg+xml">
   <link rel="preload" href="./textures/type/match98-air-bold.woff2" as="font" type="font/woff2" crossorigin>
@@ -347,14 +347,14 @@
     }
 
   </style>
-  <link rel="stylesheet" href="./styles/telecast.css?v=glass117">
-  <link rel="stylesheet" href="./styles/album.css?v=glass117">
-  <link rel="stylesheet" href="./styles/dossier.css?v=glass117">
-  <link rel="stylesheet" href="./styles/menu.css?v=glass117">
-  <link rel="stylesheet" href="./styles/match.css?v=glass117">
-  <link rel="stylesheet" href="./styles/review.css?v=glass117">
-  <link rel="stylesheet" href="./styles/shootout.css?v=glass117">
-  <link rel="stylesheet" href="./styles/display.css?v=glass117">
+  <link rel="stylesheet" href="./styles/telecast.css?v=glass119">
+  <link rel="stylesheet" href="./styles/album.css?v=glass119">
+  <link rel="stylesheet" href="./styles/dossier.css?v=glass119">
+  <link rel="stylesheet" href="./styles/menu.css?v=glass119">
+  <link rel="stylesheet" href="./styles/match.css?v=glass119">
+  <link rel="stylesheet" href="./styles/review.css?v=glass119">
+  <link rel="stylesheet" href="./styles/shootout.css?v=glass119">
+  <link rel="stylesheet" href="./styles/display.css?v=glass119">
 </head>
 <body>
 <script>
@@ -548,8 +548,24 @@
       <input id="set-pass-assist" type="range" min="10" max="30" step="5">
       <output for="set-pass-assist" id="set-pass-assist-val"></output>
     </label>
+    <div class="adjust choice">
+      <label for="set-stick-moves">Финты на поворотах</label>
+      <select id="set-stick-moves">
+        <option value="1">ВКЛ</option>
+        <option value="0">ВЫКЛ</option>
+      </select>
+    </div>
+    <div class="adjust choice">
+      <label for="set-auto-moves">Автофинт</label>
+      <select id="set-auto-moves">
+        <option value="1">ВКЛ</option>
+        <option value="0">ВЫКЛ</option>
+      </select>
+    </div>
     <details>
       <summary>Об уровнях и помощи</summary>
+      <div class="row"><span class="key">Финты на поворотах</span> срабатывают от резкого перевода стика или стрелок на бегу с мячом. Личные приёмы смотри в разделе «Составы → Финты».</div>
+      <div class="row"><span class="key">Автофинт</span> помогает техничному игроку обойти одного набегающего защитника. Игрок делает его один раз за владение с перерывом минимум 16 секунд. Резкий поворот, пас или удар прервут движение.</div>
       <div class="row"><span class="key">Новичок</span> — соперник осторожно пасует и даёт время на приём мяча. Удобно освоить управление.</div>
       <div class="row"><span class="key">Любитель</span> — в ход идут стеночки и подключения защитников. Вратари быстрее реагируют, у чужих ворот приходится торопиться.</div>
       <div class="row"><span class="key">Профессионал</span> — прессинг по всему полю. В штрафной сразу двое борются за верховой мяч. При смене уровня помощь в ударах и передачах меняется вместе с ним.</div>
@@ -673,7 +689,8 @@
     <div class="row"><span class="key">Q</span> — смена игрока в обороне. Выбирается партнёр, который раньше успеет к мячу. После ручной смены у тебя есть 1,2 секунды на манёвр. Повторная Q и приём мяча партнёром срабатывают сразу.</div>
     <div class="row"><span class="key">Q + S (с мячом)</span> — СТЕНОЧКА: отдал пас и сам рванул вперёд за спину опекуну; курсор переходит на принимающего — верни мяч на ход (<span class="key">W</span>), когда пасующий откроется</div>
     <div class="row"><span class="key">E</span> — спринт (мяч ведётся толчками, хуже контроль)</div>
-    <div class="row"><span class="key">Shift</span> — нажми и отпусти для финта. Направление выбирай относительно бега. Без стрелок игрок переступит через мяч и обманет плечом. По ходу — проброс мимо защитника с обеганием с другой стороны. Вбок — перевод с ноги на ногу. Назад — разворот на 360°. Пока мяч у ноги, можно сразу пасовать или бить.</div>
+    <div class="row"><span class="key">Резкий поворот</span> — веди мяч прямо, затем быстро смени стрелку на боковую или противоположную. С зажатой E боковой поворот даёт третий личный финт. Плавно меняй курс для обычного ведения. Приёмы каждого игрока указаны в «Составы → Финты».</div>
+    <div class="row"><span class="key">Shift</span> — нажми и отпусти. Без стрелок получится переступ, по ходу бега — проброс, вбок — крокета, назад — рулетка. Распоряжайся мячом сразу, пока он у ноги.</div>
     <div class="row"><span class="key">Shift + D</span> — ЛОЖНЫЙ УДАР: полный замах, мяча нога не касается. Защитники покупают его охотнее всего — бросаются в блок</div>
     <div class="row"><span class="key">Как защитник ведётся на финт</span> — не «выключается», а ПЕРЕНОСИТ ВЕС НЕ ТУДА: бежит в ложную сторону, теряет темп и не может подкатиться, пока не восстановится. Покупает только тот, кто с тобой играет и близко: вплотную почти всегда, с трёх метров изредка, дальше четырёх — никогда. СДЕРЖИВАЮЩИЙ (тот, что пятится и не выбрасывается) ведётся заметно реже — против него финт работает хуже, и это правильно</div>
     <div class="row"><span class="key">Цена финта</span> — он может НЕ УДАТЬСЯ, и тогда мяч уходит сильнее и мимо: тем вероятнее, чем быстрее катится мяч, чем плотнее опека и чем слабее техника игрока. Плюс пауза между финтами и потеря темпа в самом движении. Разворот и обманное движение мяча почти не теряют, проброс мимо — самый рискованный</div>
@@ -682,7 +699,7 @@
     <div class="row"><span class="key">S</span> — пас низом. Пока держишь S или W, белая стрелка показывает адресата. Стрелками можно сменить направление до отпускания. Жёлтая стрелка остаётся над твоим игроком.</div>
     <div class="row"><span class="key">S в обороне</span> — отпусти рядом с соперником. Защитник шагнёт к нему и при контакте плечом сможет оттеснить от мяча. Под навесом отвоюй позицию. Если толкать в спину, сам потеряешь ход. Потяни назад, чтобы прервать сближение.</div>
     <div class="row"><span class="key">W</span> — ПАС В ЗОНУ (на ход). S кладёт мяч В НОГИ, W — В ТОЧКУ, куда партнёр добежит. Полоска здесь не только сила, а ДАЛЬНОСТЬ: тап — лёгкий накат рядом стоящему, полный замах — сильный пас на забег метров за пятнадцать вперёд. Стрелки задают сектор; помощь выбирает точку ВНУТРИ него и уводит её от ближайшего соперника — но если под стик никого разумного нет, мяч летит строго как нарисован. Курсор сразу переходит на бегущего под пас</div>
-    <div class="row"><span class="key">Q + W (с мячом)</span> — ЗАБРОС НА ХОД: тот же пас в зону, но верхом, через выдвинувшуюся линию обороны. Тап перекидывает одного защитника, полный замах бросает мяч за спину линии. Если на пути никого — траектория сама становится настильнее. В руки вратарю не кладётся никогда</div>
+    <div class="row"><span class="key">Q + W (с мячом)</span> — заброс на ход. Направь передачу в свободную зону, удерживай W для дальности и отпусти. Можно добавить Q, пока держишь W. Золотое кольцо на поле и радаре показывает цель. Высота дуги зависит от защитника на пути. Вратарь может сыграть на выходе.</div>
     <div class="row"><span class="key">W в обороне (мяч не у нас)</span> — ВРАТАРЬ НА ВЫХОД: пока держишь, свой кипер идёт на мяч — забрать подачу, накрыть выход один на один, подчистить за спиной защиты. Расчёты при этом выключены: обычно вратарь выходит только там, где успевает наверняка, а по твоей команде — идёт всегда. Вышел не вовремя — пустые ворота за спиной, и это твоя ошибка, а не его</div>
     <div class="row"><span class="key">Q + D</span> — перебрось вышедшего вратаря. Удерживай Q перед ударом и отпусти D у белой метки посередине голубой шкалы. При коротком нажатии мяч опустится раньше, на полной шкале легко перебросить ворота.</div>
     <div class="row"><span class="key">D</span> — удар. Рядом с воротами нападающий разворачивается сам. ↑ и ↓ выбирают угол, удержание задаёт силу. Короткий тап — тычок носком</div>
@@ -690,18 +707,19 @@
     <div class="row"><span class="key">A в обороне (мяч не у нас)</span> — ПОДКАТ: скольжение с вытянутой ногой по направлению стрелок; без стрелок целит САМ В МЯЧ — в точку, где мяч будет к приходу ноги. Выбивает именно вытянутая нога, поэтому подкат достаёт дальше, чем кажется по корпусу, и на бегущего соперника идёт чисто, а не в него. Чисто в мяч — тот отлетает в 50/50, подбирай. Промазал — лежишь и выключен из эпизода. Если опоздал и сбил соперника, арбитр назначит штрафной или пенальти.</div>
     <div class="row"><span class="key">Навес с фланга</span> — сам наводится в штрафную (бежать можно не разворачиваясь!): сила замаха = адрес (короткий — ближняя штанга, средний — центр, полный — дальняя, передержка — мяч уйдёт за дальнюю)</div>
     <div class="row"><span class="key">A вдали от штрафной</span> — АДРЕСНЫЙ верховой мяч: тап — короткая КРУТАЯ перекидка через соперника на ближнего, полный замах — дальний перевод на другой фланг. Адресат сам выйдет под мяч и примет его, как обычный пас</div>
-    <div class="row"><span class="key">Приём верхового мяча (авто)</span> — опускающийся свой пас/перевод игрок гасит себе в ноги, КОГДА МЯЧ РЕАЛЬНО КОСНУЛСЯ КОРПУСА. Часть тела решает высота: СТОПА кладёт мяч точно под ногу (и играет свой клип), БЕДРО гасит мягче всего, ГРУДЬ позволяет пробросить мяч дальше всех, ГОЛОВА гасит хуже всех. Если заказан удар или пас — приёма нет; в чужой штрафной авто-приём молчит — там подачу замыкают</div>
-    <div class="row"><span class="key">Стрелки в момент приёма</span> — НАПРАВЛЕННОЕ ПЕРВОЕ КАСАНИЕ: мягкий доворот подрабатывает мяч под ногу, а резкая смена стороны (больше ~60°) ПРОБРАСЫВАЕТ его туда грудью, и корпус доворачивается следом. Цена честная: чем быстрее приходит мяч, чем круче разворот и чем ближе опекун — тем больше разброс первого касания. Мяч может и убежать — это окно для подбора</div>
-    <div class="row"><span class="key">Приём НА БЕГУ (авто)</span> — если бежишь на мяч по ходу атаки и впереди свободно, игрок не останавливает мяч, а ПРОБРАСЫВАЕТ его вперёд со скоростью своего бега и мчится дальше: темп атаки не теряется, мяч остаётся перед ногами. Соперник рядом с точкой проброса — игрок берёт мяч под ногу, как обычно. Пробрасывать рискованнее: разброс касания выше, мяч может и убежать</div>
+    <div class="row"><span class="key">Приём навеса</span> — игрок заранее подстраивает шаг и встречает мяч стопой, бедром, грудью или лбом по высоте подачи. В штрафной тоже можно принять под удар. Чтобы сыграть в касание, закажи пас или удар ещё в полёте.</div>
+    <div class="row"><span class="key">Первое касание</span> — без стрелок игрок гасит мяч перед собой. Укажи свободную сторону, чтобы уйти от опеки. На сложной подаче или под давлением мяч может отскочить дальше.</div>
+    <div class="row"><span class="key">Рывок на приёме</span> — беги по ходу мяча с зажатой E. Если впереди свободно, игрок отпустит мяч под следующий шаг. Для мягкой остановки удерживай Shift.</div>
     <div class="row"><span class="key">S / W пока мяч ЛЕТИТ к тебе</span> — ПАС В КАСАНИЕ: игрок не принимает мяч, а сразу отдаёт его с лёта. Жать можно в любой момент полёта, заказ не сгорает. Цена — ТОЧНОСТЬ, а не сила: помощь прицела урезана вдвое, разброс растёт со скоростью мяча, крутизной разворота и опекой. Скорость мяча наоборот выше обычной — импульс приходящей передачи складывается с касанием</div>
     <div class="row"><span class="key">Стрелки при навесе</span> — уточняют точку: к воротам = прижать к вратарской, от ворот = оттянуть под удар, поперёк = сдвиг между штангами</div>
     <div class="row"><span class="key">D в полёте навеса</span> — ЗАМЫКАНИЕ в одно касание: с лёта (мяч ниже груди) или головой в прыжке (выше). Жать можно в ЛЮБОЙ момент полёта — заказ не сгорает. Пока D зажат, игрок НЕ вкапывается в прицельную стойку, а врывается к точке встречи и бьёт ровно в кадре контакта: удар, выпрыг и разворот корпуса приходят одним мигом</div>
     <div class="row"><span class="key">ЗАЖАТЬ D (или ПАС), пока мяч летит</span> — ЗАЯВКА НА УДАР. Угадывать миг нажатия больше не нужно: держи кнопку, и футболист сам выйдет к точке встречи и сыграет по мячу. Тайминг теперь в ДЛИТЕЛЬНОСТИ удержания — чем дольше держишь, тем сильнее удар и тем хуже прицел, а на полном замахе легче и вовсе смазать по мячу. Отпустил раньше — сила зафиксирована на этом уровне. Если игрок к мячу физически не поспевает, заявка не принимается: это по-прежнему промах, а не гарантия</div>
     <div class="row"><span class="key">Удар в падении (авто)</span> — не успеваешь на ноги, а мяч пролетает мимо — игрок бросается ласточкой: рывок ~2 м + вытянутый корпус, головой или ногой. Слабее и рискованнее обычного, после броска лежит секунду</div>
-    <div class="row"><span class="key">Кольцо на газоне</span> — пока мяч летит верхом, маленький маркер показывает точку падения — беги туда</div>
+    <div class="row"><span class="key">Кольцо на газоне</span> — золотое показывает цель заброса при замахе. В полёте белое указывает, куда опустится мяч.</div>
     <div class="row"><span class="key">После подачи</span> — управление само переходит на врывающегося (как курсор в PES): веди его на мяч. Врывание на скорости бьёт мощнее и точнее; стоять и ждать под мячом — слабый шумный кивок</div>
     <div class="row"><span class="key">После удара держать направление</span> — докрутка мяча в полёте</div>
     <div class="row"><span class="key">Стандарты (авто-свисток)</span> — мяч полностью ушёл за линию: АУТ / УГЛОВОЙ / ОТ ВОРОТ. Свой аут: игрок сам подходит к бровке — S бросок ближнему (стрелки = направление), W или A — бросок сильнее. Свой угловой: обычная машина навеса — полоска A выбирает штангу, тапы — тип дуги, S — короткий розыгрыш, D — низовой прострел. Удар от ворот бьёт вратарь сам</div>
+    <div class="row"><span class="key">Ведение вратарём</span> — после ловли дождись, пока он встанет. Коротко нажми Shift или LT/L2, либо смахни от РЫВКА вверх. Вратарь отпустит мяч из рук и сможет финтить. После паса или потери он сам вернётся в ворота.</div>
     <div class="row"><span class="key">Вратарь забрал мяч в руки</span> — управление сразу на вратаре: <span class="key">D</span> — выбить ногой (сильно; стрелки задают сторону), <span class="key">S</span> / <span class="key">W</span> — бросок рукой в ноги партнёру (точно, настильно). Не выбрал за 6 сек — вратарь выносит сам. Соперник вратаря с мячом в руках не отбирает — это свисток</div>
     <div class="row"><span class="key">Начало матча</span> — ТВ-заставка: крупный план мяча, свисток, отлёт камеры. <span class="key">S</span> (или любая кнопка действия) — разыграть с центра</div>
     <div class="row"><span class="key">Пауза → Повтор</span> — до 30 последних секунд. Пробел останавливает и запускает запись, ← и → идут по кадрам, C находит касание, V меняет скорость, ↑ и ↓ переключают камеры. Потяни за поле для поворота, крути колесо для приближения. H прячет пульт. Esc возвращает к паузе.</div>
@@ -712,11 +730,12 @@
     <h3 data-open="0">УПРАВЛЕНИЕ — ГЕЙМПАД</h3>
     <div class="row"><span class="key">Серия пенальти</span> — выбери сторону стиком и отпусти B. В защите держи стик в сторону броска до касания.</div>
     <div class="row"><span class="key">Крестовина или левый стик</span> — выбор на обложке, паузе и в перерыве. A подтверждает, B возвращает. В настройках ↑ ↓ выбирают пункт, ← → меняют значение. Если браузер ждёт разрешения на звук, коснись экрана.</div>
-    <div class="row"><span class="key">Составы</span> — LB и RB листают разделы, на доске X меняет фазу игры. Стрелки выбирают игрока и сборную.</div>
+    <div class="row"><span class="key">Составы</span> — LB и RB листают разделы, X меняет фазу игры на доске или показывает финты запасных. Стрелки выбирают игрока и сборную.</div>
     <div class="row"><span class="key">Start</span> — пауза. Кнопка ЗВУК на экране открывает громкость трибун, поля и свистка. В обороне держи A для сопровождения, отпусти для борьбы корпусом. B — отбор ногой.</div>
     <div class="row"><span class="key">Штрафной или пенальти</span> — выбери угол стиком вверх или вниз. Удерживай B для силы, отпусти для удара. A разыгрывает штрафной. При чужом пенальти держи стик в сторону броска вратаря.</div>
     <div class="row"><span class="key">Левый стик</span> — движение · <span class="key">RT/R2</span> (дальний правый курок) — спринт · <span class="key">LB/L1</span> — смена игрока (когда мяч не у тебя)</div>
-    <div class="row"><span class="key">LT/L2</span> — финт при отпускании. Без наклона левого стика игрок переступит через мяч. По ходу — проброс, вбок — перевод с ноги на ногу, назад — разворот. Удерживай курок для близкого контроля и мягкого приёма. Пока мяч у ноги, можно сразу пасовать или бить.</div>
+    <div class="row"><span class="key">Поворот левого стика</span> — на бегу с мячом резко переведи стик в сторону или назад. На рывке с RT/R2 боковой поворот вызывает третий личный финт. Раскладка есть у каждого игрока в «Составы → Финты».</div>
+    <div class="row"><span class="key">LT/L2</span> — стандартный финт при отпускании. Стик по ходу даёт проброс, вбок — крокету, назад — рулетку. По центру получится переступ. Удерживай курок для близкого контроля и мягкого приёма навеса. Короткое нажатие после ловли позволяет вратарю опустить мяч под ноги.</div>
     <div class="row"><span class="key">В повторе</span> — A пауза, X следующее касание, B назад, LB и RB меняют ракурс, LT и RT листают моменты матча. Левый стик поворачивает камеру, правый приближает. Крестовина ← и → листает кадры, ↑ и ↓ меняет скорость. Y скрывает пульт.</div>
     <div class="row"><span class="key">Правый стик в обороне</span> — резко отклони к игроку на экране. Для следующей смены верни стик в центр. Левым можно продолжать бежать.</div>
     <div class="row"><span class="key">LB/L1 + B</span> — удар «парашютом» через вышедшего вратаря. Попробуй половину шкалы.</div>
@@ -724,7 +743,8 @@
     <div class="row"><span class="key">A</span> пас · <span class="key">Y</span> пас на ход · <span class="key">B</span> удар · <span class="key">X</span> навес (в обороне — ПОДКАТ)</div>
     <div class="row"><span class="key">Y в обороне (мяч не у нас)</span> — ВРАТАРЬ НА ВЫХОД: держи — и свой кипер идёт на мяч (подача, выход один на один, мяч за спиной защиты). Расчёты выключены: решение и риск — твои</div>
     <div class="row"><span class="key">LB/L1 + A (с мячом)</span> — СТЕНОЧКА: пас и рывок вперёд; курсор на принимающем, возврат — <span class="key">Y</span> (пас на ход)</div>
-    <div class="row"><span class="key">LB/L1 + Y (с мячом)</span> — ЗАБРОС НА ХОД: верховой пас в зону за спину линии обороны (та же раскладка, что в FIFA). Полоска = дальность: тап перекидывает одного защитника, полный замах бросает мяч через полполя</div>
+    <div class="row"><span class="key">LB/L1 + Y (с мячом)</span> — заброс на ход. Удерживай Y для дальности, стиком направь золотую метку в зону рывка и отпусти кнопку. Можно добавить LB, пока держишь Y.</div>
+    <div class="row"><span class="key">Под подачей</span> — левым стиком задай выход после первого касания. Для мягкого приёма удерживай LT/L2. Если бежишь по ходу мяча и впереди есть место, RT/R2 поможет принять на скорости.</div>
     <div class="row"><span class="key">A / Y пока мяч ЛЕТИТ к тебе</span> — пас в касание: игрок отдаёт с лёта, не принимая. Точность ниже, скорость мяча выше</div>
     <div class="row"><span class="key">После удара наклонить левый стик вбок</span> — подкрутка мяча в полёте (тот же приём, что жест-докрутка на планшете)</div>
 
@@ -734,9 +754,12 @@
     <div class="row"><span class="key">3D · Волосы</span> — коснись «Хвост» или «Распущенные». Включи «Бег с поворотами». «Замедлить ×3» замедляет пробежку, «Кадр +1» останавливает её и показывает следующий кадр. На паузе можно сравнить позу с физикой волос и без неё.</div>
     <div class="row"><span class="key">ПАС</span> — начать матч. Слева веди стик большим пальцем. Отклоняй чуть-чуть для шага или до края для бега. Чем дольше держишь кнопку передачи или удара, тем сильнее бьёшь.</div>
     <div class="row"><span class="key">С мячом</span> — снизу ПАС в ноги, <span data-ipad="слева РЫВОК, сверху НА ХОД, справа УДАР">слева НА ХОД, сверху УДАР, справа РЫВОК</span>. Можно вести палец с РЫВКА на другую кнопку и отпускать там. Стиком выбирай направление, во время полёта мяча можно докрутить удар.</div>
-    <div class="row"><span class="key">Смахни вверх</span> от ПАСА для навеса, от НА ХОД для заброса за спины защитников. С фланга навес наводится в штрафную. УДАР во время полёта — замкнуть с лёта или головой. ПАС до приёма — сыграть в касание.</div>
+    <div class="row"><span class="key">Резкий перевод стика</span> — веди мяч и резко поверни в сторону или назад. Боковой поворот с зажатым РЫВКОМ даёт третий личный финт. Список смотри в «Составы → Финты». Плавно поворачивай для обычного ведения.</div>
+    <div class="row"><span class="key">НА ХОД вверх</span> — смахни от кнопки вверх для заброса в свободную зону. Можно начать с РЫВКА, перейти на НА ХОД и сразу потянуть вверх. Стик задаёт направление, время удержания — дальность. До отпускания золотая метка на поле и радаре показывает цель.</div>
+    <div class="row"><span class="key">ПАС вверх</span> — навес. На приёме стиком направь отскок, удерживай РЫВОК для продолжения бега или оставь стик в центре, чтобы погасить мяч перед собой. УДАР в полёте замыкает подачу, ПАС позволяет сыграть в касание.</div>
     <div class="row"><span class="key">УДАР вверх</span> — коротко потяни палец от центра кнопки до её верхней кромки. Отпусти у белой метки на голубой шкале, чтобы перебросить вратаря. Длинная линия по-прежнему рисует удар вручную.</div>
-    <div class="row"><span class="key">РЫВОК вверх</span> — финт. Стик по ходу даёт проброс, в сторону — перевод с ноги на ногу, назад — разворот. Без наклона игрок переступит через мяч. Удерживай палец после смахивания для близкого контроля. Для ложного удара потяни УДАР вниз. Пока мяч рядом, можно сразу пасовать или бить.</div>
+    <div class="row"><span class="key">РЫВОК вверх</span> — стандартный финт. Стик по ходу даёт проброс, в сторону — крокету, назад — рулетку, в центре — переступ. Удерживай палец после смахивания для близкого контроля и мягкого приёма навеса. Для ложного удара потяни УДАР вниз. Чтобы выйти с мячом из ворот после ловли, быстро смахни с РЫВКА вверх.</div>
+    <div class="row"><span class="key">Автофинт</span> — при прямом ведении техничный футболист иногда обманет плечом одного набегающего соперника. Автофинт и личные финты на поворотах можно отключить по отдельности в настройках игры.</div>
     <div class="row"><span class="key">Без мяча</span> — внизу СМЕНА. Тап выбирает партнёра, который успеет к мячу первым. Проведи от кнопки в сторону нужного игрока и отпусти. Белая стрелка покажет, кого выберешь. Справа держи ПРЕСС, чтобы сблизиться с мячом и попытаться забрать его. Стиком можно сместиться в сторону или отступить.</div>
     <div class="row"><span class="key">ОТБОР</span> — короткое нажатие для выпада ногой. Удерживай для сопровождения, отпусти для борьбы корпусом. Смахни вверх и держи для выхода вратаря. Слева ПОДКАТ — рискованный отбор в скольжении.</div>
     <div class="row"><span class="key">Серия пенальти</span> — держи палец в воротах для силы и отпускай для удара. Когда защищаешься, коснись нужного угла. Работают также стик и УДАР.</div>
@@ -843,7 +866,7 @@
         <aside id="album-detail" aria-live="polite"></aside>
       </div>
     </div>
-    <section id="dossier" aria-label="Навыки и тактика" hidden>
+    <section id="dossier" aria-label="Навыки, тактика и финты" hidden>
       <div class="dossier-page">
         <header>
           <div id="dossier-team"></div>
@@ -865,6 +888,23 @@
             </div>
           </div>
           <div id="skill-grid" aria-label="Игровые оценки от 1 до 100"></div>
+          <div id="move-grid" hidden>
+            <section>
+              <h3>Личные финты</h3>
+              <p id="move-tip">Разгонись с мячом и резко смени направление стиком или стрелками.</p>
+              <div id="move-list" aria-live="polite"></div>
+            </section>
+            <section>
+              <h3 id="move-head"><span id="move-caption">У всех игроков</span>
+                <button id="move-toggle" type="button" aria-controls="move-bench" aria-expanded="false" hidden>Запасные ▸</button>
+              </h3>
+              <div id="move-standards">
+                <p>Коротко нажми Shift или LT / L2. На экране смахни с РЫВКА вверх.</p>
+                <div id="move-common"></div>
+              </div>
+              <table id="move-bench" aria-labelledby="move-caption" hidden></table>
+            </section>
+          </div>
         </div>
         <div id="scheme-page" hidden>
           <div id="scheme-field">
@@ -888,6 +928,7 @@
       <button id="book-cards">АЛЬБОМ</button>
       <button id="book-skills">НАВЫКИ</button>
       <button id="book-scheme">ТАКТИКА</button>
+      <button id="book-moves">ФИНТЫ</button>
     </nav>
   </section>
 
@@ -954,136 +995,140 @@
        вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
   <script type="importmap">
     { "imports": {
-      "./src/ai/tactics.js": "./src/ai/tactics.js?v=glass117",
-      "./src/game-plan.js": "./src/game-plan.js?v=glass117",
-      "./src/pass-call.js": "./src/pass-call.js?v=glass117",
-      "./src/gestures.js": "./src/gestures.js?v=glass117",
-      "./src/chip.js": "./src/chip.js?v=glass117",
-      "./src/instant-replay.js": "./src/instant-replay.js?v=glass117",
-      "./src/review-view.js": "./src/review-view.js?v=glass117",
-      "./src/rain.js": "./src/rain.js?v=glass117",
-      "./src/fixture.js": "./src/fixture.js?v=glass117",
-      "./src/highlights.js": "./src/highlights.js?v=glass117",
-      "./src/ai/loft.js": "./src/ai/loft.js?v=glass117",
-      "./src/challenge.js": "./src/challenge.js?v=glass117",
-      "./src/display.js": "./src/display.js?v=glass117",
-      "./src/menu-pad.js": "./src/menu-pad.js?v=glass117",
-      "./src/match-report.js": "./src/match-report.js?v=glass117",
-      "./src/telecast.js": "./src/telecast.js?v=glass117",
-      "./src/album.js": "./src/album.js?v=glass117",
-      "./src/dossier.js": "./src/dossier.js?v=glass117",
-      "./src/lineup.js": "./src/lineup.js?v=glass117",
-      "./src/skills.js": "./src/skills.js?v=glass117",
-      "./src/ai/patterns.js": "./src/ai/patterns.js?v=glass117",
-      "./src/stickers.js": "./src/stickers.js?v=glass117",
-      "./src/pack.js": "./src/pack.js?v=glass117",
-      "./src/roles.js": "./src/roles.js?v=glass117",
-      "./src/config.js": "./src/config.js?v=glass117",
-      "./src/face.js": "./src/face.js?v=glass117",
-      "./src/gaze.js": "./src/gaze.js?v=glass117",
-      "./src/expression.js": "./src/expression.js?v=glass117",
-      "./src/celebration.js": "./src/celebration.js?v=glass117",
-      "./src/hair-motion.js": "./src/hair-motion.js?v=glass117",
-      "./src/hair-fibres.js": "./src/hair-fibres.js?v=glass117",
-      "./src/hair-groom.js": "./src/hair-groom.js?v=glass117",
-      "./src/hair-light.js": "./src/hair-light.js?v=glass117",
-      "./src/hair.js": "./src/hair.js?v=glass117",
-      "./src/cloth.js": "./src/cloth.js?v=glass117",
-      "./src/sleeves.js": "./src/sleeves.js?v=glass117",
-      "./src/player.js": "./src/player.js?v=glass117",
-      "./src/balance.js": "./src/balance.js?v=glass117",
-      "./src/dribble.js": "./src/dribble.js?v=glass117",
-      "./src/feint-motion.js": "./src/feint-motion.js?v=glass117",
-      "./src/volley-motion.js": "./src/volley-motion.js?v=glass117",
-      "./src/inside-foot.js": "./src/inside-foot.js?v=glass117",
-      "./src/strike-motion.js": "./src/strike-motion.js?v=glass117",
-      "./src/footwork.js": "./src/footwork.js?v=glass117",
-      "./src/fitness.js": "./src/fitness.js?v=glass117",
-      "./src/ground.js": "./src/ground.js?v=glass117",
-      "./src/match.js": "./src/match.js?v=glass117",
-      "./src/free-kick.js": "./src/free-kick.js?v=glass117",
-      "./src/input.js": "./src/input.js?v=glass117",
-      "./src/divots.js": "./src/divots.js?v=glass117",
-      "./src/replay.js": "./src/replay.js?v=glass117",
-      "./src/field-track.js": "./src/field-track.js?v=glass117",
-      "./src/field-sound.js": "./src/field-sound.js?v=glass117",
-      "./src/match-sound.js": "./src/match-sound.js?v=glass117",
-      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=glass117",
-      "./src/sfx.js": "./src/sfx.js?v=glass117",
-      "./src/audioctx.js": "./src/audioctx.js?v=glass117",
-      "./src/voice.js": "./src/voice.js?v=glass117",
-      "./src/commentary.js": "./src/commentary.js?v=glass117",
-      "./src/commentary-play.js": "./src/commentary-play.js?v=glass117",
-      "./src/crowd.js": "./src/crowd.js?v=glass117",
-      "./src/turf-blades.js": "./src/turf-blades.js?v=glass117",
-      "./src/turf.js": "./src/turf.js?v=glass117",
-      "./src/daylight.js": "./src/daylight.js?v=glass117",
-      "./src/supporters.js": "./src/supporters.js?v=glass117",
-      "./src/camera-crew.js": "./src/camera-crew.js?v=glass117",
-      "./src/discipline.js": "./src/discipline.js?v=glass117",
-      "./src/card-scene.js": "./src/card-scene.js?v=glass117",
-      "./src/terraces.js": "./src/terraces.js?v=glass117",
-      "./src/scene.js": "./src/scene.js?v=glass117",
-      "./src/canopy.js": "./src/canopy.js?v=glass117",
-      "./src/sun-shadows.js": "./src/sun-shadows.js?v=glass117",
-      "./src/stadium-light.js": "./src/stadium-light.js?v=glass117",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=glass117",
-      "./src/quadpool.js": "./src/quadpool.js?v=glass117",
-      "./src/rimlight.js": "./src/rimlight.js?v=glass117",
-      "./src/crt.js": "./src/crt.js?v=glass117",
-      "./src/broadcast.js": "./src/broadcast.js?v=glass117",
-      "./src/radar.js": "./src/radar.js?v=glass117",
-      "./src/ball.js": "./src/ball.js?v=glass117",
-      "./src/goal-net.js": "./src/goal-net.js?v=glass117",
-      "./src/goal-frame.js": "./src/goal-frame.js?v=glass117",
-      "./src/frame-blend.js": "./src/frame-blend.js?v=glass117",
-      "./src/goal.js": "./src/goal.js?v=glass117",
-      "./src/corners.js": "./src/corners.js?v=glass117",
-      "./src/kitnum.js": "./src/kitnum.js?v=glass117",
-      "./src/body-light.js": "./src/body-light.js?v=glass117",
-      "./src/fabric.js": "./src/fabric.js?v=glass117",
-      "./src/headshape.js": "./src/headshape.js?v=glass117",
-      "./src/line-flags.js": "./src/line-flags.js?v=glass117",
-      "./src/officials.js": "./src/officials.js?v=glass117",
-      "./src/advantage.js": "./src/advantage.js?v=glass117",
-      "./src/ai/cover.js": "./src/ai/cover.js?v=glass117",
-      "./src/ai/fieldplayer.js": "./src/ai/fieldplayer.js?v=glass117",
-      "./src/ai/finish.js": "./src/ai/finish.js?v=glass117",
-      "./src/ai/passing.js": "./src/ai/passing.js?v=glass117",
-      "./src/ai/save.js": "./src/ai/save.js?v=glass117",
-      "./src/ai/shape.js": "./src/ai/shape.js?v=glass117",
-      "./src/ai/steering.js": "./src/ai/steering.js?v=glass117",
-      "./src/ai/team.js": "./src/ai/team.js?v=glass117",
-      "./src/anim.js": "./src/anim.js?v=glass117",
-      "./src/confetti.js": "./src/confetti.js?v=glass117",
-      "./src/difficulty.js": "./src/difficulty.js?v=glass117",
-      "./src/flares.js": "./src/flares.js?v=glass117",
-      "./src/gloves.js": "./src/gloves.js?v=glass117",
-      "./src/keeper-pose.js": "./src/keeper-pose.js?v=glass117",
-      "./src/light-score.js": "./src/light-score.js?v=glass117",
-      "./src/line.js": "./src/line.js?v=glass117",
-      "./src/match-random.js": "./src/match-random.js?v=glass117",
-      "./src/mirror.js": "./src/mirror.js?v=glass117",
-      "./src/pose.js": "./src/pose.js?v=glass117",
-      "./src/setpieces.js": "./src/setpieces.js?v=glass117",
-      "./src/touch-pad.js": "./src/touch-pad.js?v=glass117",
-      "./src/touch.js": "./src/touch.js?v=glass117",
-      "./src/tvset.js": "./src/tvset.js?v=glass117",
-      "./src/penalties.js": "./src/penalties.js?v=glass117",
-      "./src/shootout-view.js": "./src/shootout-view.js?v=glass117",
-      "./src/shootout.js": "./src/shootout.js?v=glass117",
-      "./src/roof-mesh.js": "./src/roof-mesh.js?v=glass117",
-      "./src/solar-cycle.js": "./src/solar-cycle.js?v=glass117",
-      "./src/stadium-air.js": "./src/stadium-air.js?v=glass117",
-      "./src/wet-grass.js": "./src/wet-grass.js?v=glass117",
-      "./src/material-light.js": "./src/material-light.js?v=glass117",
-      "./src/pitch-relief.js": "./src/pitch-relief.js?v=glass117",
-      "./src/reflections.js": "./src/reflections.js?v=glass117",
-      "./src/ball-spin.js": "./src/ball-spin.js?v=glass117",
+      "./src/moves.js": "./src/moves.js?v=glass119",
+      "./src/air-receive.js": "./src/air-receive.js?v=glass119",
+      "./src/receive-motion.js": "./src/receive-motion.js?v=glass119",
+      "./src/ai/tactics.js": "./src/ai/tactics.js?v=glass119",
+      "./src/game-plan.js": "./src/game-plan.js?v=glass119",
+      "./src/pass-call.js": "./src/pass-call.js?v=glass119",
+      "./src/gestures.js": "./src/gestures.js?v=glass119",
+      "./src/chip.js": "./src/chip.js?v=glass119",
+      "./src/instant-replay.js": "./src/instant-replay.js?v=glass119",
+      "./src/review-view.js": "./src/review-view.js?v=glass119",
+      "./src/rain.js": "./src/rain.js?v=glass119",
+      "./src/fixture.js": "./src/fixture.js?v=glass119",
+      "./src/highlights.js": "./src/highlights.js?v=glass119",
+      "./src/ai/loft.js": "./src/ai/loft.js?v=glass119",
+      "./src/challenge.js": "./src/challenge.js?v=glass119",
+      "./src/display.js": "./src/display.js?v=glass119",
+      "./src/menu-pad.js": "./src/menu-pad.js?v=glass119",
+      "./src/match-report.js": "./src/match-report.js?v=glass119",
+      "./src/telecast.js": "./src/telecast.js?v=glass119",
+      "./src/album.js": "./src/album.js?v=glass119",
+      "./src/dossier.js": "./src/dossier.js?v=glass119",
+      "./src/lineup.js": "./src/lineup.js?v=glass119",
+      "./src/skills.js": "./src/skills.js?v=glass119",
+      "./src/ai/patterns.js": "./src/ai/patterns.js?v=glass119",
+      "./src/stickers.js": "./src/stickers.js?v=glass119",
+      "./src/pack.js": "./src/pack.js?v=glass119",
+      "./src/roles.js": "./src/roles.js?v=glass119",
+      "./src/config.js": "./src/config.js?v=glass119",
+      "./src/face.js": "./src/face.js?v=glass119",
+      "./src/gaze.js": "./src/gaze.js?v=glass119",
+      "./src/expression.js": "./src/expression.js?v=glass119",
+      "./src/celebration.js": "./src/celebration.js?v=glass119",
+      "./src/hair-motion.js": "./src/hair-motion.js?v=glass119",
+      "./src/hair-fibres.js": "./src/hair-fibres.js?v=glass119",
+      "./src/hair-groom.js": "./src/hair-groom.js?v=glass119",
+      "./src/hair-light.js": "./src/hair-light.js?v=glass119",
+      "./src/hair.js": "./src/hair.js?v=glass119",
+      "./src/cloth.js": "./src/cloth.js?v=glass119",
+      "./src/sleeves.js": "./src/sleeves.js?v=glass119",
+      "./src/player.js": "./src/player.js?v=glass119",
+      "./src/balance.js": "./src/balance.js?v=glass119",
+      "./src/dribble.js": "./src/dribble.js?v=glass119",
+      "./src/feint-motion.js": "./src/feint-motion.js?v=glass119",
+      "./src/volley-motion.js": "./src/volley-motion.js?v=glass119",
+      "./src/inside-foot.js": "./src/inside-foot.js?v=glass119",
+      "./src/strike-motion.js": "./src/strike-motion.js?v=glass119",
+      "./src/footwork.js": "./src/footwork.js?v=glass119",
+      "./src/fitness.js": "./src/fitness.js?v=glass119",
+      "./src/ground.js": "./src/ground.js?v=glass119",
+      "./src/match.js": "./src/match.js?v=glass119",
+      "./src/free-kick.js": "./src/free-kick.js?v=glass119",
+      "./src/input.js": "./src/input.js?v=glass119",
+      "./src/divots.js": "./src/divots.js?v=glass119",
+      "./src/replay.js": "./src/replay.js?v=glass119",
+      "./src/field-track.js": "./src/field-track.js?v=glass119",
+      "./src/field-sound.js": "./src/field-sound.js?v=glass119",
+      "./src/match-sound.js": "./src/match-sound.js?v=glass119",
+      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=glass119",
+      "./src/sfx.js": "./src/sfx.js?v=glass119",
+      "./src/audioctx.js": "./src/audioctx.js?v=glass119",
+      "./src/voice.js": "./src/voice.js?v=glass119",
+      "./src/commentary.js": "./src/commentary.js?v=glass119",
+      "./src/commentary-play.js": "./src/commentary-play.js?v=glass119",
+      "./src/crowd.js": "./src/crowd.js?v=glass119",
+      "./src/turf-blades.js": "./src/turf-blades.js?v=glass119",
+      "./src/turf.js": "./src/turf.js?v=glass119",
+      "./src/daylight.js": "./src/daylight.js?v=glass119",
+      "./src/supporters.js": "./src/supporters.js?v=glass119",
+      "./src/camera-crew.js": "./src/camera-crew.js?v=glass119",
+      "./src/discipline.js": "./src/discipline.js?v=glass119",
+      "./src/card-scene.js": "./src/card-scene.js?v=glass119",
+      "./src/terraces.js": "./src/terraces.js?v=glass119",
+      "./src/scene.js": "./src/scene.js?v=glass119",
+      "./src/canopy.js": "./src/canopy.js?v=glass119",
+      "./src/sun-shadows.js": "./src/sun-shadows.js?v=glass119",
+      "./src/stadium-light.js": "./src/stadium-light.js?v=glass119",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=glass119",
+      "./src/quadpool.js": "./src/quadpool.js?v=glass119",
+      "./src/rimlight.js": "./src/rimlight.js?v=glass119",
+      "./src/crt.js": "./src/crt.js?v=glass119",
+      "./src/broadcast.js": "./src/broadcast.js?v=glass119",
+      "./src/radar.js": "./src/radar.js?v=glass119",
+      "./src/ball.js": "./src/ball.js?v=glass119",
+      "./src/goal-net.js": "./src/goal-net.js?v=glass119",
+      "./src/goal-frame.js": "./src/goal-frame.js?v=glass119",
+      "./src/frame-blend.js": "./src/frame-blend.js?v=glass119",
+      "./src/goal.js": "./src/goal.js?v=glass119",
+      "./src/corners.js": "./src/corners.js?v=glass119",
+      "./src/kitnum.js": "./src/kitnum.js?v=glass119",
+      "./src/body-light.js": "./src/body-light.js?v=glass119",
+      "./src/fabric.js": "./src/fabric.js?v=glass119",
+      "./src/headshape.js": "./src/headshape.js?v=glass119",
+      "./src/line-flags.js": "./src/line-flags.js?v=glass119",
+      "./src/officials.js": "./src/officials.js?v=glass119",
+      "./src/advantage.js": "./src/advantage.js?v=glass119",
+      "./src/ai/cover.js": "./src/ai/cover.js?v=glass119",
+      "./src/ai/fieldplayer.js": "./src/ai/fieldplayer.js?v=glass119",
+      "./src/ai/finish.js": "./src/ai/finish.js?v=glass119",
+      "./src/ai/passing.js": "./src/ai/passing.js?v=glass119",
+      "./src/ai/save.js": "./src/ai/save.js?v=glass119",
+      "./src/ai/shape.js": "./src/ai/shape.js?v=glass119",
+      "./src/ai/steering.js": "./src/ai/steering.js?v=glass119",
+      "./src/ai/team.js": "./src/ai/team.js?v=glass119",
+      "./src/anim.js": "./src/anim.js?v=glass119",
+      "./src/confetti.js": "./src/confetti.js?v=glass119",
+      "./src/difficulty.js": "./src/difficulty.js?v=glass119",
+      "./src/flares.js": "./src/flares.js?v=glass119",
+      "./src/gloves.js": "./src/gloves.js?v=glass119",
+      "./src/keeper-pose.js": "./src/keeper-pose.js?v=glass119",
+      "./src/light-score.js": "./src/light-score.js?v=glass119",
+      "./src/line.js": "./src/line.js?v=glass119",
+      "./src/match-random.js": "./src/match-random.js?v=glass119",
+      "./src/mirror.js": "./src/mirror.js?v=glass119",
+      "./src/pose.js": "./src/pose.js?v=glass119",
+      "./src/setpieces.js": "./src/setpieces.js?v=glass119",
+      "./src/touch-pad.js": "./src/touch-pad.js?v=glass119",
+      "./src/touch.js": "./src/touch.js?v=glass119",
+      "./src/tvset.js": "./src/tvset.js?v=glass119",
+      "./src/penalties.js": "./src/penalties.js?v=glass119",
+      "./src/shootout-view.js": "./src/shootout-view.js?v=glass119",
+      "./src/shootout.js": "./src/shootout.js?v=glass119",
+      "./src/roof-mesh.js": "./src/roof-mesh.js?v=glass119",
+      "./src/solar-cycle.js": "./src/solar-cycle.js?v=glass119",
+      "./src/stadium-air.js": "./src/stadium-air.js?v=glass119",
+      "./src/wet-grass.js": "./src/wet-grass.js?v=glass119",
+      "./src/material-light.js": "./src/material-light.js?v=glass119",
+      "./src/pitch-relief.js": "./src/pitch-relief.js?v=glass119",
+      "./src/reflections.js": "./src/reflections.js?v=glass119",
+      "./src/ball-spin.js": "./src/ball-spin.js?v=glass119",
+      "./src/bench.js": "./src/bench.js?v=glass119",
       "three": "./vendor/three.module.js",
       "three/addons/": "./vendor/jsm/"
     } }
   </script>
-  <script type="module" src="./src/main.js?v=glass117"></script>
+  <script type="module" src="./src/main.js?v=glass119"></script>
 </body>
 </html>

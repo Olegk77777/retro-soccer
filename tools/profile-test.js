@@ -1,6 +1,7 @@
 // В новой вкладке до свистка. Оба альбома и карточки используют живой состав.
 import { matchRandom, sequence } from '../src/match-random.js';
 import { spotToWorld } from '../src/setpieces.js';
+import { repertoire, MOVES, standard } from '../src/moves.js';
 import { SKILLS, TRAITS, rate } from '../src/skills.js';
 import { formation, boardSlots } from '../src/lineup.js';
 
@@ -69,6 +70,37 @@ export async function checkProfiles({match}) {
           Math.abs(parseFloat(b.style.top)-slots[i].y)<.01,'Позиция '+p.name);
         b.click();
         verify(p);
+        pick('#book-moves').click();
+        const rows=list('#move-list>div'),sets=repertoire(p);
+        ok(!pick('#move-grid').hidden && pick('#skill-grid').hidden &&
+           rows.length===3 && pick('#skill-name').textContent===p.name &&
+           rows.every(r=>sets[r.dataset.slot]===r.dataset.move &&
+             r.querySelector('b').textContent===MOVES[r.dataset.move][0]),'Финты '+p.name);
+        ok(list('#move-common b').every((b,i)=>b.textContent===MOVES[standard[i]][0]) &&
+           list('#move-common b').length===5,'Базовые финты '+p.name);
+        fit('#move-grid');
+        fit('#skill-page');
+        if(i===0 && t.data.bench?.length) {
+          const button=pick('#move-toggle');
+          ok(!button.hidden,'Доступны запасные');
+          button.click();
+          const subs=list('#move-bench tbody tr');
+          ok(!pick('#move-bench').hidden && pick('#move-standards').hidden &&
+             subs.length===t.data.bench.length && t.data.bench.every((sub,j)=>{
+               const sets=repertoire(sub), cells=subs[j].cells;
+               return cells[0].textContent===sub.number+' '+sub.name &&
+                  ['side','back','sprint'].every((slot,k)=>cells[k+1].textContent===MOVES[sets[slot]][0]);
+             }),'Личные приёмы запасных');
+          fit('#move-bench');
+          fit('#skill-page');
+          button.click();
+          ok(pick('#move-bench').hidden && !pick('#move-standards').hidden,'Возврат к общим финтам');
+        }
+        if(i===1) {
+          key('ArrowRight');
+          ok(!pick('#move-grid').hidden && pick('#skill-name').textContent===squad[2].name,'Листание финтов');
+          key('ArrowLeft');
+        }
         count++;
         pick('#book-scheme').click();
       }

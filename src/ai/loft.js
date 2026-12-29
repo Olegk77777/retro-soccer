@@ -41,6 +41,24 @@ export function airRoute(b,dir,arc,opponents) {
   return {safe,cut};
 }
 
+export function lobRoute(from,dir,distance,degrees,limit,opponents,clear) {
+  // Когда между ногами защитника и адресатом мало пространства,
+  // повышаем угол, сохраняя точку и потолок силы с полоски.
+  let arc=spaceArc(distance,degrees,limit);
+  if(!arc && clear && distance>22)arc=spaceArc(distance,L.angleFar,limit);
+  let safety=arc ? airRoute(from,dir,arc,opponents).safe : 0;
+  if(!clear && distance>=8 && distance<=24 && safety<.76) {
+    const angle=L.anglePop-(L.anglePop-36)*unit((distance-12)/12);
+    const higher=spaceArc(distance,angle,limit);
+    if(higher) {
+      const test=airRoute(from,dir,higher,opponents).safe;
+      if(test>safety+.08) { arc=higher;safety=test; }
+    }
+  }
+  if(arc)arc.safety=safety;
+  return arc;
+}
+
 // Отдаём за спину, пока адресат сам по эту сторону линии. Альтернативу
 // низом и возврат мяча выбирает общая модель Team.choosePass.
 export function loftForRunner(t,from,mate,b,legal) {

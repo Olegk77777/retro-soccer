@@ -57,6 +57,7 @@ export class TouchPad {
     // защитнику пасовать автоматически, а нападающему — уйти в подкат.
     if (state === this.state && phase === this.phase && this.series===series) return;
     this.cancelHand();
+    this.input.turn?.reset();
     if (phase !== this.phase || series!==this.series) {
       this.series=series;
       for (const b of this.buttons) label(b, b.dataset[phase],series);
@@ -67,6 +68,7 @@ export class TouchPad {
   }
 
   clear() {
+    this.input.turn?.reset();
     this.endStick();
     this.cancelHand();
     this.skip = false;
@@ -196,8 +198,13 @@ export class TouchPad {
         return;
       }
     }
-    if (!h.alt && !h.rolled) {
-      let alt = flickFor(this.action, dx, dy, h.size);
+    const continued=h.rolled && this.action==='through';
+    if (!h.alt && (!h.rolled || continued)) {
+      // С РЫВКА можно дойти до центра НА ХОД и продолжить вверх.
+      // Часть движения внутри круга не засчитывается как смахивание.
+      let alt = continued
+        ? flickFor('through',e.clientX-h.button.x,e.clientY-Math.min(h.y,h.button.y),h.size)
+        : flickFor(this.action, dx, dy, h.size);
       if (this.action === 'shot' && dy > h.size * C.flick && dy > Math.abs(dx) * C.vertical) alt = 'fake';
       if (alt) {
         h.alt = alt;
@@ -252,6 +259,13 @@ export class TouchPad {
     if (e.pointerId === this.stick.id) {
       // Если оба пальца подняты между двумя шагами, порядок pointerup
       // не должен менять направление финта. Держим его до ближайшего шага.
+      if(cancelled) this.input.turn?.reset();
+      else if(this.input.turn && this.stick.radius>0) {
+        // pointerup иногда приносит последнюю координату без pointermove.
+        if(Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) this.moveStick(e.clientX,e.clientY);
+        if(Math.hypot(this.stick.x,this.stick.y)>.7)
+          this.input.turn.end={x:this.stick.x,z:this.stick.y};
+      }
       if (!cancelled && this.hand) this.hand.lifted = {x:this.stick.x, z:this.stick.y};
       return this.endStick();
     }
@@ -268,7 +282,7 @@ export class TouchPad {
         break;
       case 'feint':
       case 'fake':
-        if (this.action === 'fake' || h.t < C.hold) {
+        if (!h.control && (this.action === 'fake' || h.t < C.hold)) {
           const aim = this.stick.id === null && h.lifted ? h.lifted : {x:this.stick.x, z:this.stick.y};
           this.feint = {aim, fake:this.action === 'fake'};
         }

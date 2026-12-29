@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SKILLS, TRAITS, WEIGHTS, rate } from '../src/skills.js';
+import { repertoire,validMoves } from '../src/moves.js';
 import { formation } from '../src/lineup.js';
 
 const file=fileURLToPath(import.meta.url);
@@ -31,7 +32,8 @@ export function researchBrief(team) {
     who+' technical report formation lineups tournament',
     who+' tactics build up pressing transition set pieces',
     'Для каждого игрока сверить роль с мячом и без него, рабочую ногу, стандарты и пример из игры.',
-    ...(team.squad||[]).map(p=>[p.study?.searchName||p.name,who,'match report role preferred foot'].join(' ')),
+    'Отметить обводку вбок, выход из-под опеки спиной и приём на скорости. Сверить набор финтов по эпизодам.',
+    ...(team.squad||[]).map(p=>[p.study?.searchName||p.name,who,'match report role preferred foot dribbling'].join(' ')),
     'Сохранить ссылки, вывод по эпизодам и уверенность. Цифры по шкале 1–100 являются оценками игры.',
   ];
 }
@@ -177,10 +179,10 @@ export function draftTeam(team,reference) {
       f.traits.every(k=>Object.hasOwn(TRAITS,k)) && filled(e?.basis) && Array.isArray(e.sources) &&
       e.sources.length && e.sources.every(k=>goodURL(urls[k]));
     if(valid && Object.keys(SKILLS).every(k=>points(p.skills?.[k]))) {
-      return {name:p.name,overall:rate(p.skills,f.position),skills:{...p.skills}};
+      return {name:p.name,overall:rate(p.skills,f.position),skills:{...p.skills},moves:{...repertoire(p)}};
     }
     const r=valid && estimate(p,reference);
-    if(r) return r;
+    if(r) return {...r,moves:{...repertoire({profile:f,skills:r.skills})}};
     issues.push(p.name+' · сверь роль, ногу, источники и уровень study.level');
     return {name:p.name,missing:true};
   });
@@ -241,6 +243,7 @@ export function auditTeam(team,catalog=styles) {
     check(filled(f.style) && filled(f.detail) && Array.isArray(f.traits) && f.traits.length>0 &&
       new Set(f.traits).size===f.traits.length && f.traits.every(k=>Object.hasOwn(TRAITS,k)),
       prefix+'нужны манера игры, описание и известные черты');
+    check(validMoves(f.moves),prefix+'проверь три личных финта в profile.moves (side, back, sprint)');
     const errors=Object.keys(SKILLS).filter(k=>!points(s[k]));
     errors.push(...Object.keys(s).filter(k=>!Object.hasOwn(SKILLS,k)));
     check(errors.length===0,prefix+'проверь навыки 1–100 · '+errors.join(', '));

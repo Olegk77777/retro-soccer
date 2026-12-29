@@ -165,11 +165,12 @@ export class Match {
       yellow:[0,0], red:[0,0],
       pass: [0, 0], passOk: [0, 0], shot: [0, 0], cross: [0, 0],
       lob:[0,0], lobOk:[0,0],
+      airFoot:[0,0], airThigh:[0,0], airChest:[0,0], airHead:[0,0],
       save: [0, 0], hold: [0, 0], parry: [0, 0], loose: [0, 0],
       // Финты: сколько исполнено и сколько провалено. Без этих двух чисел
       // разговор «не слишком ли дёшево даётся обыгрыш» снова превратился бы
       // в «мне показалось» — а автосимуляция считает именно по ним
-      feint: [0, 0], feintFail: [0, 0],
+      feint: [0, 0], feintFail: [0, 0], stickFeint:[0,0], autoFeint:[0,0],
       // Комбинации «тренера» (31.07.2026). Жалоба заказчика «у AI вообще нет
       // комбинаций» была неизмерима: связки взводились, но ни одна из них не
       // инкрементила ничего, и проверить «стало больше» было нечем. Теперь
@@ -336,6 +337,7 @@ export class Match {
 
   chooseTeam(index) {
     this.input.clear();
+    if(this.controlled?.atFeet)this.controlled.keeperFeet(false);
     this.controlled?.cancelBallApproach();
     this.controlled = null;
     this.humanTeam = this.teams[index] || null;
@@ -391,6 +393,8 @@ export class Match {
 
     for (const team of this.teams) {
       team.seqLive=false;
+      team.autoDelay=0;
+      team.autoDone=false;
       team.checkCall=0;
       team.seqPasses=0;
       team.seqT=0;
@@ -748,10 +752,12 @@ export class Match {
       return;
     }
     if (this.controlled) {
+      if(this.controlled.atFeet)this.controlled.keeperFeet(false);
       this.controlled.cancelBallApproach();
       this.controlled.challenge=null;
       if (this.controlled.ai) this.controlled.ai.onBall = false;
     }
+    this.input.turn?.reset();
     this.controlled = p;
     this.switchCd = cd;
     p.pendingStrike = null;
@@ -1186,6 +1192,14 @@ export class Match {
       this.input.consumeSwitch();
       return;
     }
+    // После самостоятельного выхода ногами вратарь остаётся управляемым
+    // до передачи или потери. Чужой удар снова встречает вратарская логика.
+    const gk=this.controlled;
+    if(gk?.atFeet && (this.state!=='play' || this.lastTouch!==gk ||
+       (this.toucher && this.toucher!==gk) || this.kickedBy===gk ||
+       distToBall(gk,this.ball)>CONFIG.player.controlKeepRadius+1.1)) {
+      this.setControlled(team.receiver || this.nearestFieldPlayer(team),.24);
+    }
     const manual = this.input.consumeSwitch();
 
     if(manual) {
@@ -1271,8 +1285,12 @@ export class Match {
   // Белый указатель пользуется тем же расчётом, что и передача при отпускании.
   // Он не назначает получателя и не меняет ни тактику, ни статистику.
   passTarget() {
+    return this.passPreview()?.mate ?? null;
+  }
+
+  passPreview() {
     const p = this.controlled;
-    if (this.state !== 'play' || !p || p !== this.toucher || p.isKeeper || p.kickCooldown > 0) return null;
+    if (this.state !== 'play' || !p || p !== this.toucher || (p.isKeeper && !p.atFeet) || p.kickCooldown > 0) return null;
     const input = this.input;
     const type = input.pass.held ? 'pass' : 'through';
     const key = input[type];
@@ -1281,7 +1299,7 @@ export class Match {
     const kind = type === 'through' && (key.mod || input.comboHeld) ? 'lob' : type;
     const { powerMin, powerMax } = CONFIG.player[type];
     const power = powerMin + (powerMax - powerMin)*charge;
-    return this.resolvePass(p, kind, power, key.aim, {charge})?.pass?.mate ?? null;
+    return this.resolvePass(p, kind, power, key.aim, {charge})?.pass ?? null;
   }
 
   resolvePass(player, type, power, aimDir = null, opts = {}) {
@@ -1301,7 +1319,7 @@ export class Match {
       });
       if (sp) {
         return {
-          pass: { ...sp, kind:'through', space:true },
+          pass: { ...sp, kind:type, space:true },
           dir: new THREE.Vector3(sp.dir.x, 0, sp.dir.z),
           power: sp.power,
           lift: sp.lift,
@@ -1490,6 +1508,7 @@ export class Match {
     playWhistle(direct ? 'foul' : type==='offside' ? 'offside' : 'out');
     const taker = specialist(team,type,x,z) ?? (type === 'goalkick' ? team.keeper
       : type === 'penalty' ? team.kickPair[0] : this.nearestToPoint(team.fieldPlayers,x,z));
+    this.input.turn?.reset();
     this.restart = { type, team, x, z, taker, phase: 'dead', t: 0, direct };
     this._releaseKeeperHolds();
     this._penaltyFlight = 0;
@@ -2136,6 +2155,8 @@ export class Match {
     const human = p.team === this.humanTeam;
     const ai = p.ai;
     ai.holdAge = (ai.holdAge || 0) + dt;
+    const release=human && this.input.consumeFeint?.();
+    if(human && (ai.holdAge<.18 || p.diveT>0 || p.downT>0 || ai.act))this.input.markControl?.();
     // В прыжке и на траве удерживаем мяч. Команда броска дождётся подъёма.
     if (p.diveT > 0 || p.downT > 0 || p.jumpT > 0) {
       if (human && this.controlled !== p) this.setControlled(p, 0);
@@ -2163,7 +2184,7 @@ export class Match {
       // Пока мяч в руках — управление на вратаре: человек целится и выбирает
       if (this.controlled !== p) this.setControlled(p, 0);
       if (!this._keeperHintShown) {
-        this._setTempHint('МЯЧ У ВРАТАРЯ · ПАС — РУКОЙ · УДАР — НОГОЙ · 6 СЕК');
+        this._setTempHint('6 СЕК · ПАС РУКОЙ · УДАР НОГОЙ · ФИНТ ПОД НОГИ');
         this._keeperHintShown = true;
       }
       const pass = this.input.pass.consume();
@@ -2181,6 +2202,16 @@ export class Match {
       } else if (swipe) {
         if (swipe.kind === 'cross') this._keeperPunt(p, swipe.dir, swipe.power);
         else this._keeperThrow(p, 'pass', swipe.power, swipe.dir);
+      } else if (release && !release.fake && ai.holdAge>=.18 && !this.input.strikeCommitted) {
+        // Руки разжимаются в текущей точке. Падение и отскок считает мяч.
+        ai.holding=false;
+        ai.holdAge=0;
+        this.ball.vel.set(.4*Math.sin(p.rot),-1.45,.4*Math.cos(p.rot));
+        this.input.turn?.reset();
+        p.endOneShot();
+        p.keeperFeet(true);
+        this._restoreHint();
+        return;
       } else if (ai.holdAge >= K.holdMaxHuman) {
         this._keeperPunt(p, aim, 1); // время вышло — выносим автоматически
       }

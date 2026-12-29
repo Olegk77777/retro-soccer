@@ -13,13 +13,29 @@ function pose(bone,x,y,z,w) {
 export class FeintMotion {
   constructor() {
     this.anchor = new Vector3();
+    this.from = [new Vector3(),new Vector3()];
+    this.lastFoot = [new Vector3(),new Vector3()];
+  }
+
+  // Переход со спринта в работу подошвой. Смешиваем координаты стоп
+  // до решения колена, иначе две по отдельности корректные позы дают
+  // длинную дугу носка под газоном.
+  start(p,steps) {
+    this.started=p.feint;
+    for (const leg of steps.limbs) {
+      const i=leg.side>0 ? 0 : 1;
+      const a=leg.foot.getWorldPosition(this.from[i]);
+      this.lastFoot[i].copy(a);
+      p.group.worldToLocal(a).divide(p.model.scale);
+    }
+    this.lead=this.from[0].z>this.from[1].z ? 1 : -1;
   }
 
   // Плечо опережает таз, затем опора принимает вес и выталкивает игрока.
   // Бег под движением идёт непрерывно, в том числе при смене решения.
   body(p,steps,root,body,s,c) {
     const f=p.feint, u=(f.dur-f.t)/f.dur;
-    const cut=f.kind==='croq', spin=f.kind==='roul', dummy=f.kind==='fake';
+    const cut=f.kind==='croq', spin=!!f.spin, dummy=f.kind==='fake';
     const past=f.kind==='past', step=f.kind==='step';
     const side=cut ? f.side : dummy ? -f.foot : spin ? -f.side :
       Math.sign(f.fake.x*f.course.z-f.fake.z*f.course.x) || -f.side;
@@ -34,10 +50,29 @@ export class FeintMotion {
     // догоняют его за несколько кадров без скачка через всю стойку.
     this.exit=this.move===f ? lerp(this.exit,send,.33) : send;
     this.move=f;
-    const shift=lerp(side,this.exit,change)*(spin ? .58 : dummy ? .76 : cut ? .81 : 1);
+    const special=f.cfg.travel>0 && !spin, release=f.cfg.push/f.dur;
+    let shift=lerp(side,this.exit,change)*(spin ? .58 : dummy ? .76 : cut ? .81 : 1);
+    let twistExtra=0, lean=0;
+    // Отдельный ритм плеч и таза. У двух переступов вес переносится
+    // дважды. При укрытии игрок подставляет защитнику спину и локоть.
+    if (special) {
+      const exit=smooth((u-release+.18)/.43);
+      const push=lerp(side,this.exit,exit);
+      switch(f.kind) {
+        case 'double': shift=this.lead*.8*Math.cos(2*Math.PI*(u-.1)/release)*(1-exit)+this.exit*exit; break;
+        case 'body': shift=1.09*push; break;
+        case 'shield': shift=push*.57;twistExtra=side*.64*(1-exit);lean=.078;break;
+        case 'drag': shift=.66*push;twistExtra=-side*.37*exit;lean=-.096*(1-exit);break;
+        case 'stop': shift=push*.47;lean=-.16+.31*exit; break;
+        case 'sole': shift=.68*push;twistExtra=side*.21;break;
+        case 'outside': shift=push*.68;lean=.1*exit;break;
+        case 'hook': shift=push*.74;twistExtra=-side*.30*(1-exit);break;
+        case 'elastic': shift=push*.86;twistExtra=.24*push;break;
+      }
+    }
     const press=pulse(u,.03,.29,.43,.79);
-    const twist=spin ? .39*side*Math.sin(u*Math.PI*2) : -.18*shift-.37*side*kick;
-    const pitch=.139+.093*press+.081*change-.12*kick;
+    const twist=spin ? .39*side*Math.sin(u*Math.PI*2) : -.18*shift-.37*side*kick+twistExtra;
+    const pitch=.139+.093*press+.081*change-.12*kick+lean;
     const roll=-(.27+.081*bluff)*shift;
     root.x=lerp(root.x,(spin ? .045 : .104)*shift,w);
     root.z=lerp(root.z,.028*change-.033*bluff,w);
@@ -54,7 +89,7 @@ export class FeintMotion {
     this.side=side;
     this.drive=shift;
     this.swing=kick;
-    this.open=press;
+    this.open=press+(f.kind==='shield' ? .67*(1-change) : 0);
   }
 
   foot(p,leg,ankle,pitch,turn,s,c) {
@@ -101,14 +136,76 @@ export class FeintMotion {
         down=1.16*this.swing+.14*stop;
         aim+=side*.51*stop;
       }
-    } else if (f.kind==='roul') {
-      const sole=plant ? pulse(u,0,.14,.27,.51) : pulse(u,.36,.56,.7,.94);
+    } else if (f.spin) {
+      const sole=f.kind==='half'
+        ? (plant ? pulse(u,0,.135,.245,.432) : pulse(u,.231,.401,.505,.727))
+        : (plant ? pulse(u,0,.14,.27,.51) : pulse(u,.36,.56,.7,.94));
       x=side*.187+clamp(this.bx-side*.18,-.135,.135)*sole;
       z=lerp(-.073,clamp(this.bz-.11,-.24,.29),sole);
       y+=.234*sole;
       down=-.077*sole;
       aim+=side*.41*sole;
       fix=plant ? pulse(u,.46,.54,.6,.69) : pulse(u,.05,.12,.19,.28);
+    } else if (f.kind==='vcut') {
+      // Ближняя нога тянет подошвой к опоре, вторая раскрывается наружу.
+      const back=plant ? pulse(u,0,.135,.249,.443) : 0;
+      const out=plant ? 0 : pulse(u,.227,.386,.447,.687);
+      const touch=back+out;
+      x=lerp(side*.238,this.bx+side*(.024*back-.091*out),touch);
+      z=lerp(-.035,this.bz-.127,touch);
+      y+=.23*back+.074*out;
+      down=-.081*back+.16*out;
+      aim+=side*(.37*back-.39*out);
+      fix=plant ? pulse(u,.42,.49,.53,.68) : pulse(u,0,.13,.22,.345);
+    } else if (f.kind==='double') {
+      // Первая стопа уходит наружу, вторая проходит по своей дуге
+      // после постановки первой. Обе считают расстояние от живого мяча.
+      const first=side===this.lead, t=u-(first ? 0 : .291);
+      const around=smooth((t-.031)/.24);
+      const lift=pulse(t,0,.107,.18,.31);
+      x=lerp(side*.232,clamp(this.bx,-.15,.15)+side*lerp(-.115,.38,around),lift);
+      y+=.278*lift;
+      z=lerp(-.088,this.bz-.119+.071*Math.sin(around*Math.PI),lift);
+      aim+=side*(.85*around-.37)*lift;
+      down=-.135*lift;
+      fix=first ? pulse(u,.29,.34,.43,.56) : pulse(u,0,.082,.184,.285);
+      w=pulse(u,0,.153,.62,.97);
+    } else if (f.cfg.travel) {
+      const release=f.cfg.push/f.dur;
+      const hit=pulse(u,0,Math.max(.12,release-.08),release+.014,release+.29);
+      const pivot=f.kind==='shield', outer=pivot || f.kind==='outside' || f.kind==='body';
+      const active=outer ? !plant : plant;
+      if (!active) {
+        // Опора сначала держится на газоне. При выходе пятка
+        // освобождается, чтобы не скручивать колено при повороте.
+        x=side*(f.kind==='body' ? .323 : .224);
+        z=pivot ? -.16 : .076;
+        fix=pulse(u,0,.128,release,release+.19);
+        w*=1-smooth((u-release-.03)/.34);
+        y+=.075*smooth((u-release)/.27);
+        aim+=side*(pivot ? .32 : .12);
+      } else {
+        const cover=f.kind==='sole' || f.kind==='drag' || f.kind==='stop';
+        const reach=clamp(this.bz-.137,-.24,.416);
+        const retreat=smooth((u-release)/.30);
+        if (cover) {
+          // Носок вверх при остановке, голеностоп проходит над сферой.
+          x=lerp(side*.174,this.bx+.043*side,hit);
+          z=lerp(f.kind==='drag' ? -.26 : -.10,reach,hit);
+          y+=.235*hit;
+          down=-.115*hit;
+          aim+=side*(f.kind==='sole' ? .54 : .18)*hit;
+        } else {
+          const flick=f.kind==='elastic' ? smooth((u-release+.16)/.19) : 1;
+          const edge=outer ? -.118 : lerp(-.112,.12,flick);
+          x=lerp(side*.165,this.bx+side*edge,hit);
+          z=lerp(-.115,reach+(f.kind==='hook' ? .081 : -.026),hit);
+          y+=.068*hit+.087*retreat;
+          down=(pivot ? -.13 : .14)*hit;
+          aim+=side*hit*(outer ? -.4 : lerp(-.43,.63,flick));
+        }
+        w=pulse(u,0,Math.min(.21,release),release+.08,Math.min(.99,release+.47));
+      }
     } else {
       if (side===f.foot) {
         const tap=1-smooth((u-.11)/.24);
@@ -146,12 +243,30 @@ export class FeintMotion {
     const dx=gapX+sx*a,dz=gapZ+sz*a;
     const space=r*r-dx*dx-dz*dz;
     if (space>dy*dy) {
-      if (dy>0 || f.kind==='roul' || f.kind==='step') ankle.y+=Math.sqrt(space)-dy;
+      if (dy>0 || f.spin || f.kind==='step' || f.kind==='double') ankle.y+=Math.sqrt(space)-dy;
       else {
         const k=Math.min(1,Math.sqrt(r*r-dy*dy)/Math.max(.03,Math.hypot(dx,dz))-1);
         ankle.x+=dx*k;
         ankle.z+=dz*k;
       }
+    }
+    if (this.started===f) {
+      const src=this.from[side>0 ? 0 : 1];
+      const dt=f.dur-f.t;
+      if (dt<.093) ankle.lerp(src,1-smooth(dt/.093));
+      // Ограничиваем перемещение на поле, включая движение самого игрока.
+      const prev=this.lastFoot[side>0 ? 0 : 1];
+      boot.set(pos.x+ankle.x*c*scale.x+ankle.z*s*scale.z,ankle.y*scale.y,
+               pos.z-ankle.x*s*scale.x+ankle.z*c*scale.z);
+      const step=boot.distanceTo(prev), cap=14.4*p.steps.dt;
+      if (step>cap) {
+        boot.lerp(prev,(1-cap/step)*(1-smooth((u-.75)/.25)));
+        const dx=boot.x-pos.x,dz=boot.z-pos.z;
+        ankle.set((dx*c-dz*s)/scale.x,boot.y/scale.y,(dx*s+dz*c)/scale.z);
+      }
+      prev.copy(boot);
+      // Большой шаг не должен вынуждать подошву войти в газон.
+      ankle.y=Math.max(ankle.y,.085+.186*Math.max(0,Math.sin(this.pitch)));
     }
     this.hold=w;
   }
