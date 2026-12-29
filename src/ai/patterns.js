@@ -24,7 +24,7 @@ export function attackingPoint(team,p,b) {
     if(a.cutIn && near && u>16) z*=1-.29*clamp((u-16)/17,0,1);
   } else {
     const run=team.phase==='COUNTER';
-    z+=v*(a.screen?.22:.15);
+    z+=v*(a.screen ? .22 : .15);
     if(a.screen) x=Math.min(x,u-5);
     if(a.late && u>10) x+=Math.min(6,(u-10)*.3);
     // В начале атаки предлагаем пас в ноги. Когда мяч проходит центр,
@@ -50,7 +50,7 @@ export function defendingPoint(team,p,b) {
   // Пока соперник строит атаку, пара за форвардом держит коридоры
   // к его опорнику. В своей трети к защитникам сдвигается весь блок.
   const shade=t.pressCentre && slot[2]>14 && b.x*s>0 && !low;
-  return {x:team.defLineX+s*depth, z:z+(shade?.19:D.ballShiftZ)*b.z};
+  return {x:team.defLineX+s*depth, z:z+(shade ? .19 : D.ballShiftZ)*b.z};
 }
 
 // Поправка к уже допустимому пасу. Она не отменяет линию офсайда,

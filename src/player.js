@@ -2828,7 +2828,7 @@ export class Player {
     if ((cross || sound==='pass') && this.ability!==NEUTRAL) {
       const a=this.ability, distance=Math.max(0,(power-10)*1.75);
       const technique=cross ? a.cross : passFactor(this,distance);
-      const noise=(cross?.021:.004+Math.min(.012,distance*.00042)) *
+      const noise=(cross ? .021 : .004+Math.min(.012,distance*.00042)) *
         (1+this.sprintBoost*.52) * Math.max(.25,1-5*(technique-1));
       const corner=cross && this.team?.match.restart?.type==='corner';
       dir=this._scatter(dir,corner ? noise*a.deadBall : noise);

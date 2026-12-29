@@ -999,6 +999,14 @@ export class Team {
     if (foe && foe.onCrossDefend) foe.onCrossDefend(ball, land);
 
     // Кандидаты: врывающиеся + вся группа полузащиты и нападения
+    // Если угловой действительно идёт на ближнюю, адресат по схеме
+    // первым решает, успевает ли он на мяч. При промахе подающего
+    // или позднем рывке партнёры подберут мяч по месту.
+    const r=this.match.restart;
+    const near=r?.team===this && r.routine?.id==='near-flick'
+      ? this.players[this.style.tactics?.setPieces?.near] : null;
+    const assigned=near && this.boxRuns.get(near);
+    const toPost=assigned && Math.hypot(land.x-assigned.x,land.z-assigned.z)<4;
     const pool = [...this.boxRuns.keys(), ...this.attackers]
       .filter((p, i, arr) => arr.indexOf(p) === i &&
         p !== this.match.toucher && !p.isKeeper);
@@ -1013,6 +1021,10 @@ export class Team {
       const pp = p.group.position;
       const need = Math.hypot(land.x - pp.x, land.z - pp.z) / (spd * (p.fitness?.pace(1) ?? 1));
       const slack = land.t - need;
+      if (toPost && p===near && slack>=.09 && p.downT<=0 && p.tackleT<=0 && p.kickCooldown<=0) {
+        best=p;
+        break;
+      }
       // Опоздание штрафуем жёстко: лучше тот, кто успевает с небольшим запасом
       const cost = slack >= 0 ? slack - .18*p.ability.instinct -
         (this._setPieceT>0 && p.ability.traits.post ? .28 : 0) : 3 - slack * 6;

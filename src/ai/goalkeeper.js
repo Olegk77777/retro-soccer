@@ -636,7 +636,7 @@ function readShot(p, ball, gk, dt, match, K, G) {
     const dist = Math.hypot(bp.x - p.team.ownGoalX, bp.z);
     const closeK = 1 + Math.max(0, K.readNoiseClose - dist) / K.readNoiseClose;
     const sigma = (K.readNoise + K.readNoiseSpeed * cross.speed) * closeK *
-      (1-.12*p.ability.position) * (p.ability.traits.line?.9:1);
+      (1-.12*p.ability.position) * (p.ability.traits.line ? .9 : 1);
     gk.readErrZ = gauss() * sigma;
     gk.readErrY = gauss() * sigma * 0.45;
   }

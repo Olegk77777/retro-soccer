@@ -1,4 +1,6 @@
 // В новой вкладке до свистка. Оба альбома и карточки используют живой состав.
+import { matchRandom, sequence } from '../src/match-random.js';
+import { spotToWorld } from '../src/setpieces.js';
 import { SKILLS, TRAITS, rate } from '../src/skills.js';
 import { formation, boardSlots } from '../src/lineup.js';
 
@@ -79,5 +81,66 @@ export async function checkProfiles({match}) {
     return {count,ratings:count*Object.keys(SKILLS).length,teams:match.teams.map(t=>formation(t.style.tactics))};
   } finally {
     if (!pick('#match-book').hidden) pick('#book-back').click();
+  }
+}
+
+// Сравниваем обе стороны на реальном шаге матча с заданной схемой углового.
+export function checkPlayStyles({match:m,ball,goals,CONFIG:C}) {
+  ok(m.state==='intro','Нужна обложка до стартового свистка');
+  const [home,away]=m.teams, prev=matchRandom.next, result=[];
+  const goal=C.field.length/2, line=C.field.width/2, dt=1/60;
+  const start=(team,type,x,z)=>{
+    matchRandom.next=sequence(38);
+    m.kickoff(0);
+    goals.reset();
+    Object.assign(m,{state:'play',opening:5,introCam:null,clock:30,stoppage:0});
+    // Контратаку заканчивает сейв на угловой. Исходно игроки ещё в движении.
+    const s=team.side;
+    for(const t of m.teams) for(const p of t.players) {
+      const slot=t.style.tactics.shape[p.homeIdx];
+      if(!slot) { p.reset(-t.side*(goal-1),0,t.side*Math.PI/2); continue; }
+      const u=t===team ? Math.min(goal-7,26+slot[0]) : goal-6-slot[2];
+      p.reset(s*u,(t===team?slot[1]:slot[3])*t.side,t.side*Math.PI/2);
+    }
+    ball.mesh.position.set(x,C.ball.radius,z);
+    matchRandom.next=()=>0;
+    m.beginRestart(type,team,x,z);
+    matchRandom.next=sequence(38);
+    return m.restart;
+  };
+  const play=()=>{
+    for(let i=0;i<460 && m.state==='restart';i++) {
+      m.input.update(dt);
+      m.update(dt);
+      if (m.state!=='restart') break;
+      ball.update(dt);
+      goals.update(dt,m.allPlayers);
+    }
+    ok(m.state==='play' && ball.vel.length()>8,'Мяч не введён в игру');
+  };
+  try {
+    m.chooseTeam(-1);
+    ok(home.leader.number===8 && away.leader.number===7,'Лидеры команд');
+    for(const [team,flank,server,runner] of [[away,1,17,10],[away,-1,6,10],[home,1,11,5],[home,-1,10,5]]) {
+      const s=team.side;
+      const r=start(team,'corner',s*(goal-.35),flank*s*(line-.35));
+      ok(r.taker.number===server && r.routine.id==='near-flick','Подающий и схема '+server);
+      const w=spotToWorld(r.routine.aim,s,r.z,goal);
+      const player=team.players.find(p=>p.number===runner), slot=team.boxRuns.get(player);
+      ok(slot && Math.hypot(slot.x-w.x,slot.z-w.z)<.1,'Ближняя штанга №'+runner);
+      play();
+      const pos=player.group.position;
+      if (team===away) ok(team.receiver===player,'Угловой с фланга '+flank+' достался не свободному №10');
+      result.push({server,runner,selected:team.receiver?.number,dist:Math.round(Math.hypot(pos.x-w.x,pos.z-w.z)*10)/10,
+        land:team.receiveTarget,foot:r.taker.lastKick?.foot});
+    }
+    const r=start(home,'free',home.side*(goal-28),1);
+    ok(r.taker.number===6,'Дальний штрафной');
+    play();
+    ok(r.taker.lastKick?.foot==='L' && m.shotBy===r.taker,'Удар №6 левой с разбега');
+    result.push({kick:r.taker.number,foot:r.taker.lastKick.foot});
+    return result;
+  } finally {
+    matchRandom.next=prev;
   }
 }
