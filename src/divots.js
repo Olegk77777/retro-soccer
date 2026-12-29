@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { sunRig, roofGLSL } from './canopy.js';
 import { strikeTrace } from './turf.js';
+import { PitchDamage, STRIKE, SLIDE } from './pitch-damage.js';
+import { GroundMarks } from './ground-marks.js';
 import { turfBrush } from './sfx.js';
 
 const T=CONFIG.atmosphere.pitchTexture.traces;
@@ -66,7 +68,10 @@ const fragmentShader=roofGLSL+/* glsl */`
 `;
 
 export class Divots {
-  constructor(scene) {
+  constructor(scene,renderer) {
+    this.scene=scene;
+    this.renderer=renderer;
+    this.damage=new PitchDamage();
     const geometry=new THREE.InstancedBufferGeometry();
     const v=[-1,-1,0,1,-1,0,1,1,0, -1,-1,0,1,1,0,-1,1,0];
     for(let i=1;i<=T.chips;i++) v.push(-1,-.4,i,1,-.65,i,.34,1,i);
@@ -85,11 +90,13 @@ export class Divots {
     this.mesh.renderOrder=-3;
     this.mesh.name='Turf marks';
     scene.add(this.mesh);
-    this.slides=new WeakMap();
     this.reset();
   }
 
   reset() {
+    this.slides=new WeakMap();
+    this.damage.reset();
+    this.marks?.reset();
     this.next=0;
     this.mesh.geometry.instanceCount=0;
     this.mesh.visible=false;
@@ -106,16 +113,26 @@ export class Divots {
     this.next=(i+1)%T.capacity;
   }
 
+  show(clock) {
+    this.time.value=clock;
+    // Пока видна заставка дождливого матча, готовим программы и карту.
+    // Первой опоре остаётся записать след. В сухую погоду карта не нужна.
+    if(!this.marks && (CONFIG.weather.wet || this.damage.count))
+      this.marks=new GroundMarks(this.scene,this.renderer,this.time);
+    if(this.damage.count)this.marks.update(this.damage,clock);
+  }
+
   step(match) {
     const {ball,state,replay}=match;
     const seq=ball.seq||0;
     const now=replay.elapsed;
-    if(state==='intro' && this.mesh.visible) this.reset();
-    if(state==='play' || state==='restart') {
+    const wet=CONFIG.weather.wet;
+    if(!replay.playing && !match.inCut && (state==='play' || state==='restart')) {
       if(seq!==this.seq && seq>0) {
         const t=strikeTrace(ball.mesh.position,ball.vel);
         if(t) {
-          this.mark(now,t.x,t.z,t.dx,t.dz,t.strength,.11+t.strength*.14,.076);
+          if(wet)this.damage.cut(now,t.x,t.z,t.dx,t.dz,t.strength,STRIKE);
+          else this.mark(now,t.x,t.z,t.dx,t.dz,t.strength,.11+t.strength*.14,.076);
           turfBrush(t.strength);
         }
       }
@@ -124,9 +141,11 @@ export class Divots {
         const {x,z}=p.group.position;
         const last=this.slides.get(p);
         if(!last || now-last.t>=CONFIG.player.tackle.time) turfBrush(.45+p.tackleT*.75,true,p.group.position);
-        if(last && now-last.t<CONFIG.player.tackle.time && Math.hypot(x-last.x,z-last.z)<T.spacing) continue;
+        if(last && now-last.t<CONFIG.player.tackle.time && Math.hypot(x-last.x,z-last.z)<(wet ? .235 : T.spacing)) continue;
         const {x:dx,z:dz}=p.tackleDir;
-        this.mark(now,x+.24*dx,z+.24*dz,dx,dz,.45+p.tackleT*.75,.32,.114);
+        const power=.45+p.tackleT*.75;
+        if(wet)this.damage.cut(now,x+.24*dx,z+.24*dz,dx,dz,power,SLIDE);
+        else this.mark(now,x+.24*dx,z+.24*dz,dx,dz,power,.32,.114);
         this.slides.set(p,{x,z,t:now});
       }
     }

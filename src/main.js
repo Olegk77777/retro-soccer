@@ -80,8 +80,8 @@ applyDifficulty(askedLevel() ||
 const goals = scene.userData.goals;
 const ball = new Ball(scene, goals);
 const broadcast = new Broadcast(scene);
-const divots = scene.userData.divots = new Divots(scene);
-const rain = scene.userData.rain = new Rain(scene);
+const divots = scene.userData.divots = new Divots(scene,renderer);
+const rain = scene.userData.rain = new Rain(scene,divots.damage);
 const winter = scene.userData.winter = new Winter(scene,renderer);
 const input = new Input();
 const crt = new CRTPipeline(renderer);
@@ -1226,7 +1226,7 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
   ball.updateShadow(stadium.sun);
   if (match) {
     const r=match.replay;
-    divots.time.value=r.playing ? r.playTime : r.elapsed;
+    divots.show(r.playing ? r.playTime : r.elapsed);
     match.officials.flags.update(divots.time.value);
     match.discipline.draw(review.active);
     match.changes.draw(review.active);

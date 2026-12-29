@@ -6,6 +6,7 @@ import { CONFIG } from './config.js';
 import { sequence } from './match-random.js';
 import { sunRig } from './canopy.js';
 import { KitDirt } from './kit-dirt.js';
+import { LAND } from './pitch-damage.js';
 import { surfaceAt } from './puddles.js';
 import { splashSound } from './sfx.js';
 
@@ -190,7 +191,8 @@ function particles(scene,name,geometry,uniforms,vertexShader,fragmentShader){
 }
 
 export class Rain {
-  constructor(scene) {
+  constructor(scene,damage) {
+    this.damage=damage;
     this.scene=scene;
     this.center={value:new THREE.Vector2()};
     this.closeCenter={value:new THREE.Vector2()};
@@ -392,6 +394,11 @@ export class Rain {
       const point=hipDepth>chestDepth?this.hipPoint:this.contact;
       this.mark(t,point,p.vel.x,p.vel.z,.77,.24,.88,true);
     }
+    if(!state.landed && !p.slideRecover && !p.tackleT && Math.max(hip,torso)>.58) {
+      state.landed=true;
+      const hit=hip>torso?this.hipPoint:this.contact;
+      this.damage.cut(t,hit.x,hit.z,p.vel.x,p.vel.z,p.isKeeper ? .93 : .65,LAND);
+    }
     this.dirt.slide(target,t,
       -a.set(1,0,0).transformDirection(hips.matrixWorld).y,
       -a.set(0,0,1).transformDirection(hips.matrixWorld).y,
@@ -403,8 +410,8 @@ export class Rain {
   step(m) {
     if(m.state==='intro' && (this.count || this.dirt.rows.size)) this.reset();
     if(!W.wet || !this.spray) return;
-    // При перебивке на снос игрок ещё катится по газону.
-    if((m.inCut && !m.restart?.recovery) || (m.state!=='play' && m.state!=='restart')) return;
+    // На перебивке после свистка пострадавший ещё катится. Перемотка только читает журнал.
+    if(m.replay.playing || (m.inCut && !m.restart?.recovery) || (m.state!=='play' && m.state!=='restart')) return;
     const b=m.ball, t=m.replay.elapsed, q=b.mesh.position, wear=this.scene.userData.getPitchWear();
     if(b.seq && b.seq!==this.seq && q.y<=CONFIG.ball.radius+.07) {
       const v=b.vel, speed=Math.hypot(v.x,v.z);
@@ -429,16 +436,27 @@ export class Rain {
       if(p.downT>0 || p.diveT>0) continue;
       const speed=v.x*v.x+v.z*v.z;
       for(const leg of p.steps.limbs) {
-        if(!leg.onGrass) { this.steps.delete(leg); continue; }
-        if(this.steps.has(leg)) continue;
+        if(!p.isKeeper) {
+          if(!leg.onGrass) { this.steps.delete(leg); continue; }
+          if(this.steps.has(leg))continue;
+        }
         // Приставной шаг вратаря тоже поднимает воду. На обычной траве
         // прежний порог сохраняется, неподвижная опора повторно не срабатывает.
         if(speed<.12){this.steps.add(leg);continue;}
         const slow=speed<S.stepSpeed*S.stepSpeed;
         const boot=leg.toe.getWorldPosition(this.contact);
-        if(boot.y>.139) continue;
-        this.steps.add(leg);
+        if(p.isKeeper) {
+          if(!this.damage.plant(leg,t,boot.y))continue;
+        } else {
+          if(boot.y>.139)continue;
+          this.steps.add(leg);
+        }
         const ground=surfaceAt(boot,wear,this.surface), run=Math.sqrt(speed);
+        // Влага, вырванный пучок и след на форме относятся к одной опоре.
+        const balance=p.steps.balance;
+        const turn=balance ? Math.abs(balance.cut)+Math.abs(balance.pivot)*.5+
+          Math.max(0,-balance.push)*.62 : .25;
+        this.damage.foot(t,boot.x,boot.z,v.x,v.z,ground,turn,p.isKeeper);
         this.dirt.step(kit?.stains,t,leg.side,run/7.6,ground.y);
         if(slow && ground.x<.84)continue;
         const k=Math.min(.78,run*(.071+.025*ground.z));
