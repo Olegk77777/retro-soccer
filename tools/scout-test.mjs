@@ -70,6 +70,10 @@ test('Новая команда получает список для поиск�
   assert.deepEqual(Object.keys(result.skills),Object.keys(SKILLS));
   assert.ok(Object.values(result.skills).every(n=>Number.isInteger(n)&&n>=1&&n<=100));
   assert.equal(estimate(p,[]),null);
+  const unverified=refs.map(({study,...r})=>r);
+  assert.equal(estimate(p,unverified),null);
+  p.profile.traits.push('missing');
+  assert.equal(estimate(p,refs),null);
 });
 
 test('Схема с тремя защитниками и переставленной заявкой работает без смены индексов в коде',()=>{

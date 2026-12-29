@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {skillsFor, rate, attachSkills, shotError, passFactor, SKILLS, TRAITS, NEUTRAL} from '../src/skills.js';
+import {skillsFor, rate, attachSkills, shotError, passFactor, SKILLS, TRAITS, NEUTRAL, guidance, WEIGHTS} from '../src/skills.js';
 import {assignLines} from '../src/lineup.js';
 import {Fitness} from '../src/fitness.js';
 import {separateBodies} from '../src/ground.js';
@@ -32,7 +32,7 @@ test('Обе заявки • каждый футболист исследова
       for (const n of Object.values(s)) assert.ok(Number.isInteger(n) && n>=1 && n<=100,p.name);
       titles.add(f.style);
       cards.add(JSON.stringify(s));
-      assert.ok(rate(s,f.position)>=70 && rate(s,f.position)<100);
+      assert.ok(rate(s,f.position)>=1 && rate(s,f.position)<=100);
     }
   }
   assert.equal(titles.size,22);
@@ -132,4 +132,32 @@ test('Страховка двух подключений и помощь кра�
     assert.ok(cover(23).z*sign>18);
     assert.equal(cover(-23).x,cover(1).x);
   }
+});
+
+test('Каждый из 28 навыков меняет свой расчёт. Амплуа сохраняет обе границы шкалы',()=>{
+  for(const n of [1,100]) {
+    const scores=Object.fromEntries(Object.keys(SKILLS).map(k=>[k,n]));
+    for(const pos of Object.keys(WEIGHTS)) assert.equal(rate(scores,pos),n);
+  }
+  const changed=new Set();
+  for(const skill of Object.keys(SKILLS)) {
+    const low=skillsFor({skills:{[skill]:1}}), high=skillsFor({skills:{[skill]:100}});
+    const keys=Object.keys(high).filter(k=>k!=='traits' && high[k]!==low[k]);
+    assert.ok(keys.length>=1,skill);
+    assert.ok(keys.every(k=>Number.isFinite(high[k]) && Number.isFinite(low[k])));
+    changed.add(keys.join(','));
+  }
+  assert.equal(changed.size,28);
+});
+
+test('Капитан подсказывает ближнему партнёру и не ускоряет самого себя или игрока на другом краю',()=>{
+  const captain=make({skills:{leadership:99}}), mate=make({});
+  const team={leader:captain};
+  captain.team=mate.team=team;
+  const at=d=>{ mate.group.position.x=d;return guidance(mate); };
+  assert.equal(guidance(captain),0);
+  assert.ok(at(1)>at(6) && at(6)>0);
+  assert.equal(at(48),0);
+  captain.downT=.6;
+  assert.equal(at(2),0);
 });

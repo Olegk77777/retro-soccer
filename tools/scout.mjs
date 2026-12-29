@@ -45,9 +45,10 @@ export function estimate(player, reference) {
   const level=player.study?.level;
   if (!f || !Object.hasOwn(WEIGHTS,f.position) || !points(level) ||
       !player.study?.sources?.length || !filled(player.study?.basis) ||
-      !Array.isArray(f.traits) || !f.traits.length) return null;
+      !Array.isArray(f.traits) || !f.traits.length || !f.traits.every(k=>Object.hasOwn(TRAITS,k))) return null;
   const peers=reference.filter(p=>p.profile?.position===f.position && p.name!==player.name &&
-    p.study?.confidence!=='draft' && Object.keys(SKILLS).every(key=>points(p.skills?.[key])));
+    Array.isArray(p.profile.traits) && ['high','medium','low'].includes(p.study?.confidence) &&
+    p.study.sources?.length && filled(p.study.basis) && Object.keys(SKILLS).every(key=>points(p.skills?.[key])));
   if(!peers.length) return null;
   const weights=peers.map(p=>1+f.traits.filter(trait=>p.profile.traits.includes(trait)).length*2);
   const sum=weights.reduce((a,b)=>a+b,0);
