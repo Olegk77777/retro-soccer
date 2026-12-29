@@ -7,6 +7,7 @@ import { matchRandom } from './match-random.js';
 import * as THREE from 'three';
 import { sanction, positionsForKick, aimKick, kickAxis, runUpDistance } from './free-kick.js';
 import { takeSnapshot, flagged } from './line.js';
+import { playOn } from './advantage.js';
 import { invitePass } from './pass-call.js';
 import { chaseCost, feetPass } from './ai/shape.js';
 import { separateBodies, reachFor, shotBlock, rebound } from './ground.js';
@@ -228,6 +229,7 @@ export class Match {
       home: document.getElementById('sb-home'),
       away: document.getElementById('sb-away'),
       score: document.getElementById('sb-score'),
+      advantage: document.getElementById('sb-advantage'),
       time: document.getElementById('sb-time'),
       period: document.getElementById('sb-period'),
       flash: document.getElementById('goal-flash'),
@@ -341,7 +343,7 @@ export class Match {
       this._possFrames = [0,0];
       this._markStats();
     }
-    this.fixture.current = null;
+    this.fixture.current = this.advantage = null;
     this.controlledMarker.visible = !this.watching;
     if (this.replay.count || this.replay.playing) this.replay.stop();
     this._restoreHint();
@@ -862,6 +864,7 @@ export class Match {
     if (this.state === 'play') {
       this.opening += dt;
       this.updateToucher(dt);
+      if (this.advantage) this.updateAdvantage(dt);
     }
     for (const p of this._all) {
       p.touchCd=Math.max(0,p.touchCd-dt);
@@ -993,6 +996,10 @@ export class Match {
   }
 
   onDelivery(p, header = false) {
+    if (this.advantage) {
+      if (p.team!==this.advantage.team || flagged(this.offside,p)) return this.recallFoul();
+      this.advantage=null; // Отдал следующий пас или пробил сам.
+    }
     if (this.checkOffside(p)) return false;
     this.fixture.current = null;
     this.shotBy = null;
@@ -1019,6 +1026,8 @@ export class Match {
   contact(p) {
     // Право сыграть определяется до движения, событие касания — при
     // фактической игре мячом. Пробегающий под навесом автором не становится.
+    if (this.advantage && (p.team!==this.advantage.team || flagged(this.offside,p)))
+      return this.recallFoul();
     if (this.checkOffside(p)) return false;
     this.offside = null;
     this.kickedBy = null;
@@ -1266,6 +1275,8 @@ export class Match {
     }
     const halfL = F.length / 2;
     const halfW = F.width / 2;
+    if (this.advantage && !this.ball.inGoalNet &&
+        (Math.abs(bp.z)>halfW+rr || Math.abs(bp.x)>halfL+rr)) return this.recallFoul();
     const lastTeam = this.lastTouch ? this.lastTouch.team : this.possession;
 
     if (Math.abs(bp.z) > halfW + rr) {
@@ -1334,13 +1345,38 @@ export class Match {
     const { x, z } = victim.group.position;
     const call = sanction(victim.team.side, x, z);
     player.team.bump('foul');
+    // Ответный фол до приёма возвращает первый штрафной.
+    if (this.advantage && this.advantage.team!==victim.team) return this.recallFoul();
+    const chance=call.type==='free' && playOn(this,victim);
+    if (chance) {
+      this.advantage=chance==='pass' ? {team:victim.team,x:call.x,z:call.z,age:0,hold:0} : null;
+      this.officials.signal('advantage',victim.team.side,x,z);
+      return;
+    }
     if (call.type === 'penalty') victim.team.bump('penalty');
     this.beginRestart(call.type,victim.team,call.x,call.z);
     this._placeBall(x,z);
   }
 
+  recallFoul() {
+    const {team,x,z}=this.advantage;
+    this.beginRestart('free',team,x,z);
+    this._placeBall(x,z);
+    return false;
+  }
+
+  updateAdvantage(dt) {
+    const a=this.advantage, A=CONFIG.match.advantage, p=this.toucher;
+    a.age+=dt;
+    // Близость к катящемуся мячу сама по себе не доказывает владение.
+    if (p && p.team!==a.team && (p.keptTouch || this.possession===p.team)) return this.recallFoul();
+    a.hold=p && p.team===a.team && (p.keptTouch || p.controlling) ? a.hold+dt : 0;
+    if (a.hold>=A.secured) this.advantage=null;
+    else if (a.age>=A.wait) this.recallFoul();
+  }
+
   beginRestart(type, team, x, z) {
-    this.fixture.current = null;
+    this.fixture.current = this.advantage = null;
     if (type==='goalkick') {
       const miss=missStrength(this);
       if (miss>0) crowdGasp(.46+.54*miss,'miss');
@@ -2236,6 +2272,8 @@ export class Match {
   onGoal() {
     if (this.state !== 'play' && this.state !== 'kickoff') return;
     const side = this.ball.mesh.position.x > 0 ? 1 : -1; // в чьи ворота влетело
+    if (this.advantage && this.advantage.team.side!==side) return this.recallFoul();
+    this.advantage=null;
     const scorerIdx = this.teams.findIndex((t) => t.side === side);
     this.score[scorerIdx]++;
     this.kickoffTeam = 1 - scorerIdx; // разыгрывает пропустившая команда
@@ -2324,6 +2362,7 @@ export class Match {
   }
 
   endPeriod(half) {
+    this.advantage=null;
     this.state = half ? 'halftime' : 'fulltime';
     this.stateTimer = 0;
     this.restart = null;
@@ -2451,6 +2490,10 @@ export class Match {
       document.body.dataset.match = this.state;
     }
     this.updatePlate();
+    const call=this.officials.referee.call;
+    const playingOn=this.state==='play' && call?.type==='advantage' && call.t<CONFIG.match.advantage.caption;
+    if (this.hud.advantage && this.hud.advantage.hidden===playingOn)
+      this.hud.advantage.hidden=!playingOn;
 
     // Кнопки переключаются вместе с командным владением. Один отскок
     // не должен менять раскладку под пальцем.

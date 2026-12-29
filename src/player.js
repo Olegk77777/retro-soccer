@@ -5825,7 +5825,7 @@ export class Player {
       const nz = (matchRandom.next() * 2 - 1) * F.noise;
       const d = { x: sf.dir.x + nz * -sf.dir.z, z: sf.dir.z + nz * sf.dir.x };
       const dl = Math.hypot(d.x, d.z) || 1;
-      this.sendBall(ball, { x: d.x / dl, z: d.z / dl }, power, F.lift,0,'kick');
+      if (!this.sendBall(ball, { x: d.x / dl, z: d.z / dl }, power, F.lift,0,'kick')) return;
       ball.afterTouch = 0;
       this.tackleHit = true;
       this.lastStrikeStyle = 'slide';

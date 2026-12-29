@@ -4,7 +4,7 @@
 // назначения, «головы» игроков (fieldplayer.js) их исполняют.
 
 import { matchRandom } from '../match-random.js';
-import { attackBase, chaseCost, supportAngles, routeValue, leadForRun, leadChannel } from './shape.js';
+import { attackBase, chaseCost, supportAngles, routeValue, leadForRun, leadChannel, throughWindow } from './shape.js';
 import { intent, trapOutlet } from './tactics.js';
 import { coverPoint } from './cover.js';
 import { legalDepth } from '../line.js';
@@ -1911,6 +1911,7 @@ export class Team {
         // остаётся единственным писателем самого PM.safety
         let score = Math.pow(p, PM.safety * cfg.safetyK * style.patience * mods.riskK * urgK)
           * q * Math.sqrt(v * f) * route;
+        if(inFinalThird && !mate.isKeeper) score*=throughWindow(this,fp,tx,tz,flight,route,dOpp);
         // ИНЕРЦИЯ АДРЕСАТА (31.07.2026). Softmax честно отдаёт лучшему варианту
         // около двух третей случаев — но два-три близких по счёту адресата на
         // пяти тактах подряд дают почти гарантированную чехарду: «смотрю на
