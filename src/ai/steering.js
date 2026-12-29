@@ -3,7 +3,7 @@
 // Никакого Three.js — чистая математика на плоскости XZ, легко тестировать.
 
 import { CONFIG } from '../config.js';
-import { rollingLoss, waterLanding } from '../puddles.js';
+import { rollingLoss, groundBounce } from '../puddles.js';
 
 // Полный ход к точке: единичный вектор на цель
 // Вид касания по выбору тренера: он уже различает пас в ноги и пас на ход
@@ -132,7 +132,8 @@ export function predictLanding(ball, h = CONFIG.ball.radius, maxT = 4) {
 // могу его встретить». Вратарю на выходе нужно именно это: он ловит подачу не
 // на фиксированной высоте, а в САМОЙ РАННЕЙ точке, до которой успевает
 // добежать, — и чем раньше, тем выше над головами (правило с 28.07.2026).
-export function flightPath(ball, cb, maxT = 3, step = 1 / 30) {
+export function flightPath(ball, cb, maxT = 3, step = CONFIG.weather.wet ? 1 / 60 : 1 / 30) {
+  const hit={};
   const B = CONFIG.ball;
   const p = ball.mesh.position;
   let x = p.x;
@@ -161,7 +162,9 @@ export function flightPath(ball, cb, maxT = 3, step = 1 / 30) {
         spin *= Math.pow(B.spinDecay, step * 60);
       }
     } else {
-      const roll = rollingLoss(ball,x,z,vx,vz,step,Math.pow(B.rollFriction, step * 60));
+      const roll = rollingLoss(ball,x,z,vx,vz,step,Math.pow(B.rollFriction, step * 60),hit);
+      if(hit.lift)vy=hit.lift;
+      spin *= Math.pow(.9, step*60);
       vx *= roll;
       vz *= roll;
     }
@@ -171,17 +174,16 @@ export function flightPath(ball, cb, maxT = 3, step = 1 / 30) {
     if (y < B.radius) {
       y = B.radius;
       if (Math.abs(vy) > 1.2) {
-        const k=waterLanding(ball,x,z,-vy),pool=CONFIG.weather.pool;
-        vy=-vy*B.bounce*(1-pool.bounce*k);
-        vx*=1-pool.impact*k;
-        vz*=1-pool.impact*k;
+        vy=groundBounce(ball,x,z,-vy,hit);
+        vx*=hit.roll;
+        vz*=hit.roll;
       } else vy=0;
     }
     // Пятым аргументом идёт СКОРОСТЬ мяча в этой точке. Без неё «медленный мяч»
     // приходится определять по скорости СЕЙЧАС, а она ничего не говорит о
     // встрече: удар с 35 м уходит на 20 м/с, а на вратаря выкатывается на 4 —
     // и это ровно тот мяч, который надо не отбивать, а забирать в руки.
-    if (cb(x, y, z, t + step, Math.hypot(vx, vy, vz))) return true;
+    if (cb(x, y, z, t + step, Math.hypot(vx, vy, vz), vx)) return true;
   }
   return false;
 }
@@ -195,69 +197,22 @@ export function flightPath(ball, cb, maxT = 3, step = 1 / 30) {
 // координаты (ворота всегда далеко от центра поля), но вратарь спрашивает и
 // про СВОЮ плоскость, которая может стоять где угодно, — там знак задаётся явно.
 export function predictGoalPlane(ball, goalX, maxT = 2.0, dirX = Math.sign(goalX)) {
-  const B = CONFIG.ball;
-  const p = ball.mesh.position;
-  // Мяч уже за линией или летит от ворот — предсказывать нечего
-  if ((goalX - p.x) * dirX <= 0) return null;
-  if (ball.vel.x * dirX <= 0.1) return null;
-
-  let x = p.x;
-  let y = p.y;
-  let z = p.z;
-  let vx = ball.vel.x;
-  let vy = ball.vel.y;
-  let vz = ball.vel.z;
-  let spin = ball.spin;
-  const dt = 1 / 60;
-  for (let t = 0; t < maxT; t += dt) {
-    const airborne = y > B.radius || vy > 0;
-    if (airborne) {
-      vy += B.gravity * dt;
-      const sp = Math.hypot(vx, vy, vz);
-      if (sp > 0.01) {
-        const d = Math.min(B.dragK * sp * dt, 0.5);
-        vx *= 1 - d;
-        vy *= 1 - d;
-        vz *= 1 - d;
-      }
-      if (Math.abs(spin) > 0.01) {
-        const ax = -vz * spin * B.magnus * dt;
-        const az = vx * spin * B.magnus * dt;
-        vx += ax;
-        vz += az;
-        spin *= Math.pow(B.spinDecay, dt * 60);
-      }
-    } else {
-      const roll = rollingLoss(ball,x,z,vx,vz,dt,Math.pow(B.rollFriction, dt * 60));
-      vx *= roll;
-      vz *= roll;
+  const p=ball.mesh.position;
+  if((goalX-p.x)*dirX<=0 || ball.vel.x*dirX<=.1)return null;
+  // Те же точки и тот же шаг 60 Гц, что у мяча. Включая высоту между
+  // отрывом на кочке и приземлением в момент пересечения плоскости.
+  let px=p.x,py=p.y,pz=p.z,answer=null;
+  const dt=1/60;
+  flightPath(ball,(x,y,z,t,speed,vx)=>{
+    if((x-goalX)*dirX>=0){
+      const k=px!==x ? (goalX-px)/(x-px) : 0;
+      answer={z:pz+(z-pz)*k,y:py+(y-py)*k,t:t-dt*(1-k),speed};
+      return true;
     }
-    const px = x;
-    x += vx * dt;
-    y += vy * dt;
-    z += vz * dt;
-    if (y < B.radius) {
-      y = B.radius;
-      if (Math.abs(vy) > 1.2) {
-        const k=waterLanding(ball,x,z,-vy),pool=CONFIG.weather.pool;
-        vy=-vy*B.bounce*(1-pool.bounce*k);
-        vx*=1-pool.impact*k;
-        vz*=1-pool.impact*k;
-      } else vy=0;
-    }
-    if ((x - goalX) * dirX >= 0) {
-      // Линейная доводка внутри шага — точность до сантиметров
-      const k = px !== x ? (goalX - px) / (x - px) : 0;
-      return {
-        z: z - vz * dt * (1 - k),
-        y: Math.max(B.radius, y - vy * dt * (1 - k)),
-        t: t + dt * k,
-        speed: Math.hypot(vx, vy, vz),
-      };
-    }
-    if (vx * dirX <= 0.05) return null; // мяч встал/развернулся — до линии не дойдёт
-  }
-  return null;
+    px=x;py=y;pz=z;
+    return vx*dirX<=.05;
+  },maxT,dt);
+  return answer;
 }
 
 // ===== Арифметика паса (ресёрч 15, раздел 1) =====

@@ -520,7 +520,10 @@ export class KeeperPose {
   place(p, ball) {
     // Сначала мяч прилетает точно в плоскость перчаток, затем
     // вратарь мягко подхватывает его двумя руками.
-    if (!this.action && this.origin && p.ai?.holding && p.ai.holdAge < CONFIG.ai.keeper.pose.absorb) {
+    // В броске место контакта хранит сама поза нырка. Сразу притягивать
+    // низкий мяч к середине ладоней рано, особенно после торможения в луже.
+    const caught = this.origin || this.dive?.hit != null;
+    if (!this.action && caught && p.ai?.holding && p.ai.holdAge < CONFIG.ai.keeper.pose.absorb) {
       const mid=p.handsWorldPoint(from);
       if (mid) {
         p.model.localToWorld(aim.copy(this.center).divide(p.model.scale));

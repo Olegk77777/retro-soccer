@@ -925,6 +925,21 @@ export class Footwork {
     if (brush) brush.pose(p, this, root, body, 1 - wind);
     if (absorb) absorb.body(p,this,root,body,s,c);
     if (feint) feint.body(p,this,root,body,s,c);
+    // Подлом опоры. Таз уходит вниз и назад, плечи запаздывают,
+    // вторая нога подхватывает вес. Приём и удар сохраняют свою опору.
+    const slip=!kick && !feint && !absorb && !first?.w && !loading ? p.slip : null;
+    const skid=CONFIG.weather.slip.skid;
+    const sink=slip ? smooth(slip.age/skid)*slip.strength*
+      (1-smooth((slip.age-skid)/(CONFIG.weather.slip.balance-skid))) : 0;
+    if(slip) {
+      const lean=sink*slip.side;
+      root.y-=.164*sink;
+      root.x-=.052*lean;
+      root.z-=.064*sink;
+      body.multiply(q.setFromEuler(euler.set(-.21*sink,-.23*lean,.14*lean)));
+      this.spine.quaternion.multiply(q.setFromEuler(euler.set(-.16*sink,.27*lean,.19*lean)));
+      this.neck.quaternion.multiply(q.setFromEuler(euler.set(.17*sink,0,-.18*lean)));
+    }
     const bite = balance && !feint && !kick && !p.isToucher && p.ai?.feint && p.team.match.controlled!==p
       ? wrongFoot(p.ai.feint,s,c,this,root) : 0;
     if (keeper?.dive) keeper.diveBody(root, body, this.spine, this.neck, this.chest);
@@ -1019,6 +1034,22 @@ export class Footwork {
           pitch += rollUp * ((folded-air)*.69 - .19*air*smooth((u-.43)/.26));
         }
         ankle.y += forward * air * (C.support.heel * (1 + Math.cos(Math.PI*u)) - .082*this.carry);
+      }
+      if(slip && side===slip.side && slip.age<2*skid){
+        // Бутсу несёт по прежнему курсу даже при повороте таза.
+        // Передаём новую цель голеностопа до решения колена.
+        const u=slip.age/skid;
+        const w=1-smooth(u-1);
+        const travel=slip.speed*slip.age*(.89-.14*u);
+        const ox=slip.x+slip.dx*travel-p.group.position.x;
+        const oz=slip.z+slip.dz*travel-p.group.position.z;
+        const lead=clamp((ox*s+oz*c)/scale.z,-.32,.34);
+        const spread=side*clamp(side*(ox*c-oz*s)/scale.x+.16*smooth(u),.07,.36);
+        ankle.lerp(target.set(spread,.085,lead),w);
+        pitch+=(.016-pitch)*w;
+        turn+=(side*.24-turn)*w;
+        toeBend*=1-w;
+        if(w>.5){leg.onGrass=true;leg.support.reset();}
       }
       // В верхней точке прыжка колени согнуты, обычный бег в воздухе затихает.
       if (this.goalLift) {
@@ -1205,6 +1236,12 @@ export class Footwork {
           stroke=THREE.MathUtils.lerp(stroke,(opposite?.31:-.084)+sink*.29-side*turnOut*.34,w);
           counter+=w*(spread+.21*sink);
           extend+=w*(spread+.24*(opposite?1:0)-.16*sink);
+        }
+        if(slip){
+          const same=side===slip.side;
+          stroke+=((same?-.45:.68)-stroke)*sink;
+          counter+=sink*(same?1.26:.78);
+          extend+=sink*(same?1.08:.71);
         }
         const brace = Math.max(0, -side * counterweight);
         armPose(

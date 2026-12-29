@@ -52,6 +52,7 @@ const ball = new Ball(scene, goals);
 await yieldUI();
 const broadcast = new Broadcast(scene);
 const divots = scene.userData.divots = new Divots(scene,renderer);
+ball.pitchDamage=divots.damage;
 const rain = scene.userData.rain = new Rain(scene,divots.damage);
 const winter = scene.userData.winter = new Winter(scene,renderer);
 const input = new Input();

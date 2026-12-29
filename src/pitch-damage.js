@@ -1,6 +1,7 @@
 // Журнал мокрого газона общий для матча и его повторов. Часы повтора
 // сквозные, включая перерыв, смену сторон и замену состава.
 import { CONFIG } from './config.js';
+import { pitchData } from './puddles.js';
 
 export const FOOT=0, STRIKE=1, SLIDE=2, LAND=3, KEEPER=4;
 const F=CONFIG.field;
@@ -14,6 +15,43 @@ function scatter(i) {
   return ((h^(h>>>13))>>>0)/4294967296;
 }
 
+// Упрощённый след для контакта с мячом и бутсой. Сетка совпадает с рельефом
+// луж (12,5 см), пятно нагрузки и оси те же, что в GroundMarks. Рисуем один
+// раз при контакте. Кадр повтора и камера никогда не пишут сюда.
+function stamp(field,a,i) {
+  const x=a[i],z=a[i+1],load=a[i+3],dx=a[i+4],dz=a[i+5],kind=a[i+6],bite=a[i+7];
+  const {width:w,height:h}=pitchData(), scale=w/F.length;
+  const {pressure,rim}=field;
+  const phase=x*4.371+z*7.113+a[i+2]*.621;
+  const seed=phase-Math.floor(phase), size=.8+.36*seed;
+  const keep=kind===KEEPER, step=kind===FOOT || keep, slide=kind===SLIDE;
+  const length=step ? size*(keep ? 1.86 : 1.72) : slide ? .42 : kind===LAND ? .48 : .37;
+  const width=step ? size*(keep ? 1.92 : .95) : length;
+  const u=(x+F.length*.5)*scale-.5, v=(z+F.width*.5)*scale-.5;
+  const radius=Math.max(length,width)*scale;
+  const j0=Math.max(0,Math.ceil(v-radius)),j1=Math.min(h-1,Math.floor(v+radius));
+  const k0=Math.max(0,Math.ceil(u-radius)),k1=Math.min(w-1,Math.floor(u+radius));
+  const force=255*load*(step ? (keep ? .435 : .38) : slide ? .69 : 1);
+  // Выброшенная травинка не всегда оставляет кочку. Целую кромку
+  // образует лишь глубокий срез или зацеп корня на жёсткой опоре.
+  const torn=slide || kind===LAND ? bite : step ?
+    sat((bite-.86)/.10)*(.62+.38*seed) : sat((bite-.72)/.27);
+  for(let j=j0;j<=j1;j++)for(let k=k0;k<=k1;k++){
+    const f=((k-u)*dx+(j-v)*dz)/scale, l=((j-v)*dx-(k-u)*dz)/scale;
+    const r=1-f*f/(length*length)-l*l/(width*width);
+    if(r<=0)continue;
+    const b=j*w+k;
+    pressure[b]=Math.min(255,pressure[b]+Math.round(force*(step?r*r:r)));
+    if(!torn)continue;
+    // Поднятый край подката идёт вдоль борозды. После удара срез
+    // остаётся позади мяча. Радиус мяча смягчает совсем мелкие щербины.
+    const across=slide ? l+.125 : l;
+    const along=f+(kind===STRIKE ? .065 : 0);
+    const lip=1-along*along/(slide ? .105 : .043)-across*across/(slide ? .034 : .026);
+    if(lip>0)rim[b]=Math.max(rim[b],Math.round(255*lip*torn));
+  }
+}
+
 export class PitchDamage {
   constructor() {
     this.data=new Float32Array(0);
@@ -21,6 +59,7 @@ export class PitchDamage {
   }
   reset() {
     this.count=0;
+    this.surface=null;
     this.soles=new WeakMap();
   }
   // У вратаря нет фиксатора опоры полевого игрока. Ловим момент,
@@ -51,6 +90,11 @@ export class PitchDamage {
     const a=this.data;
     a[i]=x;a[i+1]=z;a[i+2]=t;a[i+3]=load;
     a[i+4]=dx;a[i+5]=dz;a[i+6]=kind;a[i+7]=bite;
+    if(!this.surface){
+      const {width,height}=pitchData(), n=width*height;
+      this.surface={pressure:new Uint8Array(n),rim:new Uint8Array(n)};
+    }
+    stamp(this.surface,a,i);
     this.count++;
   }
   foot(t,x,z,vx,vz,ground,turn,keeper) {

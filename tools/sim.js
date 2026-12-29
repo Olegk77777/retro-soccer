@@ -1,4 +1,5 @@
 import { matchRandom, sequence } from '../src/match-random.js';
+import { CONFIG } from '../src/config.js';
 
 // Стенд автосимуляции AI vs AI (Фаза 3, пункт CONCEPT.md «скрипт автосимуляции
 // матчей для замера баланса»). Работает ПРЯМО В ИГРЕ: берёт живой матч из
@@ -76,7 +77,7 @@ export async function runSim(opts = {}) {
 
   const DBG = window.DBG;
   if (!DBG || !DBG.match) throw new Error('Матч ещё не загрузился — подожди секунду и повтори');
-  const { match, ball, goals, CONFIG } = DBG;
+  const { match, ball, goals } = DBG;
 
   // Уровень сложности: runSim({ difficulty: 'pro' }) — чтобы А/Б по уровням
   // делался одной строкой, а не правкой конфига руками. Прежний уровень
@@ -174,6 +175,7 @@ export async function runSim(opts = {}) {
     match.score = [0, 0];
     match.clock = 0;
     match.stoppage = 0;
+    if(CONFIG.weather.wet)match.scene.userData.rain.reset();
     match.kickoff(0);
     match.state = 'kickoff';
     match.stateTimer = 0;
@@ -218,6 +220,7 @@ export async function runSim(opts = {}) {
       match.stoppage = 0;
       goals.reset();
       initSeed(m+1);
+      if(CONFIG.weather.wet)match.scene.userData.rain.reset();
       match.kickoff((m+1)%2);
       match.state = 'kickoff';
       match.stateTimer = 0;
@@ -246,14 +249,19 @@ export async function runSim(opts = {}) {
     match.clock = 0;
     match.stoppage = 0;
     goals.reset();
+    if(CONFIG.weather.wet)match.scene.userData.rain.reset();
     match.kickoff(0);
   }
 }
 
 // Один кадр симуляции: то же, что делает главный цикл в main.js, но без
-// рендера, камеры и атмосферы (они на игру не влияют)
+// рендера и камеры. Под дождём опоры и срезы влияют на физику мяча.
 function step(match, ball, goals, probe, F, boxDepth, boxHalfZ, FRAME) {
   match.update(FRAME);
+  if (CONFIG.weather.wet) {
+    match.scene.userData.divots.step(match);
+    match.scene.userData.rain.step(match);
+  }
   if (match.state === 'halftime') {
     probe.states.halftime = (probe.states.halftime || 0) + 1;
     match.nextPeriod();

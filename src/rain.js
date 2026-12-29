@@ -6,7 +6,7 @@ import { CONFIG } from './config.js';
 import { sequence } from './match-random.js';
 import { sunRig } from './canopy.js';
 import { KitDirt } from './kit-dirt.js';
-import { LAND } from './pitch-damage.js';
+import { FOOT, LAND } from './pitch-damage.js';
 import { surfaceAt } from './puddles.js';
 import { splashSound } from './sfx.js';
 
@@ -256,6 +256,7 @@ export class Rain {
     this.kits.clear();
     this.legs?.fill(null);
     this.steps=new WeakSet();
+    this.skids=new WeakSet();
     this.slides=new WeakMap();
     this.pressure=new WeakMap();
     this.dirt.reset();
@@ -438,6 +439,16 @@ export class Rain {
       for(const leg of p.steps.limbs) {
         if(!p.isKeeper) {
           if(!leg.onGrass) { this.steps.delete(leg); continue; }
+          const slip=p.slip;
+          if(slip && slip.side===leg.side && slip.age>=.05 && slip.age<=W.slip.skid && !this.skids.has(slip)){
+            const boot=leg.toe.getWorldPosition(this.contact);
+            if(boot.y<.115) {
+              this.skids.add(slip);
+              this.damage.cut(t,boot.x,boot.z,-slip.dx,-slip.dz,slip.strength,FOOT);
+              this.mark(t,boot,-slip.dx,-slip.dz,.79*slip.strength,.23,.94,false,kit?.mud,leg.side);
+              this.steps.add(leg);
+            }
+          }
           if(this.steps.has(leg))continue;
         }
         // Приставной шаг вратаря тоже поднимает воду. На обычной траве

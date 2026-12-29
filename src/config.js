@@ -185,6 +185,19 @@ export const CONFIG = {
     // В лужах есть сопротивление за секунду и за метр пути. При падении
     // вода гасит вертикальную скорость заметнее горизонтальной.
     pool: { drag: .18, perMetre: .015, impact: .047, bounce: .26 },
+    // Мягкий грунт сопротивляется и за время контакта, и за пройденный метр.
+    // Скорость отрыва ниже порога второго отскока. Подскок на несколько сантиметров.
+    mud: { drag:.31, perMetre:.021, impact:.061, bounce:.29 },
+    bump: { minSpeed:3.7, fullSpeed:15, lip:.54, minLift:.49, maxLift:1.15, loss:.076,
+      glancing:.58, soften:.32 },
+    // Одна попытка на смену курса от 78° при поставленной стопе.
+    slip: { speed:5.2, target:3.3, cos:.20, chance:.014, cooldown:6,
+      // Новая попытка возможна после торможения или выпрямления курса.
+      resetSpeed:3, resetCos:.65, behind:.12, stick:.5,
+      paceRange:3.2, paceFloor:.27, turnFloor:.32, fatigue:.35, water:.85, soft:3,
+      duel:2.1, urgent:1.45, ordinary:.72,
+      // Потеря тяги, возврат сцепления и более долгий выход из позы.
+      grip:.21, skid:.12, recover:.19, balance:.45, strength:.66, effort:.26, sink:.18 },
     drops: 12500, lightDrops: 7600, close: 1450, span: 56, depth: 38, wind: [3.3,-.92],
     splash: { capacity: 4096, visible: 144, count: 48, stepSpeed: 2.85, kickSpeed: 8.2, bounceSpeed: 2.5 },
     sky: ['#3c556d','#72889d','#b9c4c7','#d2d9d5'],

@@ -18,6 +18,7 @@ import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
 import { Footwork } from './footwork.js';
 import { impact,fallTimes } from './fall.js';
+import { canSlip } from './player-grip.js';
 import { fallPose,fallSupport } from './fall-motion.js';
 import { raiseArms } from './celebration.js';
 import { playerGesture, spotReady, shoulderPose, centreReady, appeal } from './gestures.js';
@@ -43,7 +44,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=secret128')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=grip130')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -1418,6 +1419,9 @@ export class Player {
   }
 
   reset(x = -3, z = 0, rot = Math.PI / 2) {
+    this.slip=null;
+    this.testedTurn=false;
+    this.gripUntil=0;
     if(this.atFeet)this.keeperFeet(false);
     this.scanTarget=null;
     this.goalReaction=0;
@@ -2587,6 +2591,7 @@ export class Player {
   // шаги вбок (strafe), бег спиной (run_back). Вратарь стоит своей стойкой
   // (gk_idle, руки наготове) — фидбек Олега 18.07.2026 «отбивает ногами».
   _updateAnim(dt, speed, opts) {
+    if(this.slip && !canSlip(this))this.slip=null;
     const P = CONFIG.player;
     // Высота фигуры над газоном СКЛАДЫВАЕТСЯ из двух источников — выпрыга под
     // замыкание и подъёма таза в ласточке, — поэтому собирается в локальную

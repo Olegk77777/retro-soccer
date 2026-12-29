@@ -5,7 +5,7 @@ import { PanelSpin } from './ball-spin.js';
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { rollingLoss, waterLanding } from './puddles.js';
+import { rollingLoss, groundBounce } from './puddles.js';
 import { PACK } from './pack.js';
 import { predictLanding } from './ai/steering.js';
 import { createBlobAlphaMap } from './atmosphere.js';
@@ -123,7 +123,7 @@ function createBallTexture() {
 export class Ball {
   constructor(scene, goals = null) {
     this.getPitchWear=scene.userData.getPitchWear;
-    this.waterHit={depth:0,x:0,z:0};
+    this.waterHit={depth:0,mud:0,lift:0,x:0,z:0};
     const B = CONFIG.ball;
     // Панели отражают мачты. Поддержка яркости нужна лишь на общем плане.
     const leather = createBallTexture();
@@ -187,7 +187,7 @@ export class Ball {
   }
 
   reset() {
-    this.landSpeed=this.waterHit.depth=0;
+    this.landSpeed=this.waterHit.depth=this.waterHit.mud=this.waterHit.lift=0;
     this.mesh.position.set(0, CONFIG.ball.radius, 0);
     this.vel.set(0, 0, 0);
     this.spin = 0;
@@ -339,7 +339,7 @@ export class Ball {
     this.noteStrike();
     this.dent.multiplyScalar(Math.exp(-dt*CONFIG.ball.panels.recover));
     if(this.dent.lengthSq()<1e-9) this.dent.set(0,0,0);
-    this.landSpeed=this.waterHit.depth=0;
+    this.landSpeed=this.waterHit.depth=this.waterHit.mud=this.waterHit.lift=0;
     const B = CONFIG.ball;
     const F = CONFIG.field;
     const p = this.mesh.position;
@@ -368,6 +368,7 @@ export class Ball {
         Math.pow(B.rollFriction, dt * 60),this.waterHit);
       this.vel.x *= roll;
       this.vel.z *= roll;
+      if(this.waterHit.lift)this.vel.y=this.waterHit.lift;
       this.spin *= Math.pow(0.9, dt * 60);
       this.afterTouch = 0;
     }
@@ -387,15 +388,9 @@ export class Ball {
         this.landSpeed=Math.max(0,-this.vel.y);
         this.compress(this.spinAxis.set(0,1,0),this.landSpeed/B.panels.bounceSpeed);
         ballBounce(this.vel.y); // глухой шлепок о газон (порог и кулдаун внутри)
-        const k=waterLanding(this,p.x,p.z,this.landSpeed);
-        this.vel.y = -this.vel.y * B.bounce*(1-CONFIG.weather.pool.bounce*k);
-        if(k>0) {
-          this.waterHit.depth=k;
-          this.waterHit.x=p.x;
-          this.waterHit.z=p.z;
-          this.vel.x*=1-CONFIG.weather.pool.impact*k;
-          this.vel.z*=1-CONFIG.weather.pool.impact*k;
-        }
+        this.vel.y=groundBounce(this,p.x,p.z,this.landSpeed,this.waterHit);
+        this.vel.x*=this.waterHit.roll;
+        this.vel.z*=this.waterHit.roll;
       } else this.vel.y = 0;
     }
 
