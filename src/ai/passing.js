@@ -56,7 +56,7 @@ function logistic(x, k) {
 function runSpeedOf(p) {
   const P = CONFIG.player;
   const human = p.team && p.team.match && p.team.match.controlled === p;
-  return P.speed * P.sprintFactor * (human ? 1 : CONFIG.ai.speedFactor);
+  return P.speed * P.sprintFactor * (human ? 1 : CONFIG.ai.speedFactor) * (p.fitness?.pace(1) ?? 1);
 }
 
 // Время прихода игрока в точку: реакция + бег по прямой. Модель Spearman в

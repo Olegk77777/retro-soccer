@@ -23,7 +23,7 @@ export function chaseCost(p, ball) {
   const t = clamp(d / (CONFIG.player.speed + Math.hypot(v.x, v.z) * 0.45), 0, T.switchLead);
   const lead = t * (1 - 0.32 * t);
   const run = Math.hypot(dx + v.x * lead - p.vel.x * t * 0.32, dz + v.z * lead - p.vel.z * t * 0.32);
-  return run * 0.83 + d * 0.17 + Math.max(0, p.kickCooldown || 0) * CONFIG.player.speed;
+  return run * 0.83 / (p.fitness?.pace(1) ?? 1) + d * 0.17 + Math.max(0, p.kickCooldown || 0) * CONFIG.player.speed;
 }
 
 // Выход из обороны — две линии паса, одна из них назад.
@@ -143,14 +143,14 @@ export function leadForRun(player, ux, uz, flight) {
   const P = CONFIG.player,
     A = CONFIG.ai,
     C = A.passModel;
-  const top = P.speed * P.sprintFactor * A.speedFactor;
+  const top = P.speed * P.sprintFactor * A.speedFactor * (player.fitness?.pace(1) ?? 1);
   const v = player.vel;
   const start = clamp(v.x * ux + v.z * uz, -top, top);
   const across = Math.abs(v.x * uz - v.z * ux);
   const brake = Math.max(0, -start) / P.ground.brake;
   const t = Math.max(0, flight - C.runDelay - brake - across / (2 * P.ground.brake));
   const v0 = Math.max(0, start);
-  const a = P.ground.accel - P.ground.cost * 0.5;
+  const a = (P.ground.accel - P.ground.cost * 0.5) * (player.fitness?.acceleration ?? 1);
   const ramp = Math.min(t, (top - v0) / a);
   const run = v0 * ramp + 0.5 * a * ramp * ramp + top * (t - ramp) + Math.min(0, start) * brake * 0.5;
   return clamp(run, 0, C.spaceAhead);
@@ -183,9 +183,10 @@ export function leadChannel(team, mate) {
 
 // Время до точки приёма с учётом текущей скорости вдоль будущего рывка.
 function arrival(player, dx, dz, top) {
+  top *= player.fitness?.pace(1) ?? 1;
   const d = Math.hypot(dx, dz);
   const along = (player.vel.x * dx + player.vel.z * dz) / Math.max(0.05, d);
-  const a = CONFIG.player.ground.accel - CONFIG.player.ground.cost * 0.5;
+  const a = (CONFIG.player.ground.accel - CONFIG.player.ground.cost * 0.5) * (player.fitness?.acceleration ?? 1);
   const gain = top - clamp(along, -top, top);
   return d / top + (gain * gain) / (2 * a * top);
 }
@@ -201,7 +202,7 @@ export function routeValue(team, from, mate, target, flight, kind, underPressure
   const progress = dx * team.side;
   const lead = distance(target, m);
   const C = CONFIG.ai.shape;
-  if (lead > flight * CONFIG.player.speed * CONFIG.player.sprintFactor + 0.55) return 0;
+  if (lead > flight * CONFIG.player.speed * CONFIG.player.sprintFactor * (mate.fitness?.pace(1) ?? 1) + 0.55) return 0;
   const moving = mate.vel.x * (target.x - m.x) + mate.vel.z * (target.z - m.z);
   let free = 12,
     traffic = 1,

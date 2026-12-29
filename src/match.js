@@ -245,6 +245,7 @@ export class Match {
       plateMark: document.getElementById('np-mark'),
       plateNum: document.getElementById('np-num'),
       plateName: document.getElementById('np-name'),
+      plateEnergy: document.getElementById('np-energy'),
       lineups: document.getElementById('lineups'),
     };
     this._plateKey = '';
@@ -331,6 +332,8 @@ export class Match {
   kickoff(kickingIdx) {
     if (this.clock === 0) {
       this.fixture.reset(this,kickingIdx);
+      for (const t of this.teams) t.plan='auto';
+      for (const p of this._all) p.fitness.reset();
       this._possFrames = [0,0];
       this._markStats();
     }
@@ -359,12 +362,14 @@ export class Match {
       team.seqPasses=0;
       team.seqT=0;
       team.recovery=0;
+      team.trap=null;
       team.lineAge = Infinity;
       team._passWait=null;
       team._runCheckTimer=team._armCd=team._spotTimer=0;
       team.pressTime=team.passAge=0;
       team.phase='PROGRESS';
-      team.phaseT=team.phaseLock=team.counterT=team.urgency=0;
+      team.phaseT=team.phaseLock=team.counterT=0;
+      team.readPlan();
       team._passBest=0;
       team._trackPrev=null;
       team.angles.clear();
@@ -881,6 +886,14 @@ export class Match {
         else if (p.isKeeper && this.state === 'restart') p.aiUpdate(dt, {x:0,z:0});
         else if (p.isKeeper) updateKeeper(p, dt, aiBall);
         else updateFieldPlayer(p, dt, aiBall);
+      }
+    }
+
+    // На паузе, в заставке и в повторе сюда не попадаем. После аута и
+    // гола перестановка фигур не должна обнулять нагрузку всего матча.
+    if (this.state === 'play' || this.state === 'restart') {
+      for (const p of this._all) {
+        if (!p.isKeeper) p.fitness.step(dt, this.state === 'play' ? Math.hypot(p.vel.x, p.vel.z) : 0, p.sprintBoost);
       }
     }
 
@@ -2319,6 +2332,7 @@ export class Match {
     this.hud.statsCard.classList.remove('show');
     this.goals.reset();
     if (this.state === 'halftime') {
+      for (const p of this._all) p.fitness.half();
       this.kickoff(this.fixture.changeEnds(this));
       if (!this.watching && this.teams[this.kickoffTeam] !== this.humanTeam)
         this._setTempHint(this.humanTeam.side === 1 ? 'АТАКУЕМ ВПРАВО →' : '← АТАКУЕМ ВЛЕВО',3);
@@ -2388,15 +2402,28 @@ export class Match {
     if (!h.plate) return;
     const quiet = this.state === 'intro' || this.state === 'replay' || this.state === 'celebration'
       || this.interval || this.state === 'goalpause';
-    const p = quiet ? null : (this.toucher || this.controlled);
+    const p = quiet ? null : (this.watching ? this.toucher : this.controlled || this.toucher);
+    const energy=p && p===this.controlled && !p.isKeeper ? p.fitness : null;
+    if (energy && h.plateEnergy) {
+      const condition=Math.round(100*energy.condition), reserve=Math.round(100*energy.reserve);
+      const code=condition*101+reserve;
+      if (code!==this._energyCode) {
+        this._energyCode=code;
+        const bars=h.plateEnergy.children;
+        bars[0].style.transform='scaleX('+(condition/100)+')';
+        bars[1].style.transform='scaleX('+(reserve/100)+')';
+        h.plateEnergy.classList.toggle('low',reserve<27);
+      }
+    }
     // Ключ-кэш: трогаем DOM только когда игрок реально сменился
-    const key = p ? `${p.name}|${p.number}|${this.teams.indexOf(p.team)}` : '';
+    const key = p ? `${p.name}|${p.number}|${this.teams.indexOf(p.team)}|${!!energy}` : '';
     if (key === this._plateKey) return;
     this._plateKey = key;
     if (!p || !p.name) {
       h.plate.classList.remove('show');
       return;
     }
+    if (h.plateEnergy) h.plateEnergy.hidden=!energy;
     paintFlag(h.plateMark, p.team.data);
     h.plateNum.textContent = p.number != null ? String(p.number) : '';
     h.plateName.textContent = p.name;

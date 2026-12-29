@@ -792,6 +792,7 @@ farSlider.addEventListener('input', () => {
 // --- Шкала замаха ---
 const powerEl = document.getElementById('power');
 const powerFill = document.getElementById('power-fill');
+const powerPlace = new THREE.Vector3();
 
 // --- Размер стекла ---
 // Считаем от ЭКРАНА ТЕЛЕВИЗОРА, а не от окна: вокруг него теперь корпус
@@ -842,6 +843,10 @@ function pauseGuide(device) {
 }
 
 function togglePause(device) {
+  if (fixtureControls?.plan.opened()) {
+    fixtureControls.plan.close(true);
+    return;
+  }
   if (gateOpen || album?.open || match?.interval || settingsPanel.classList.contains('show')) return;
   if (match?.hud.statsCard.classList.contains('show')) {
     document.getElementById('report-next').click();
@@ -892,9 +897,9 @@ pauseCard.addEventListener('pointerdown',e=>e.stopPropagation());
 document.getElementById('pause-resume').addEventListener('click',togglePause);
 window.addEventListener('keydown',e=>{
   if (!paused || document.body.classList.contains('pad-edit')) return;
-  if (e.key==='Tab') {
+  if (e.key==='Tab' || e.key.startsWith('Arrow')) {
     e.preventDefault();
-    stepFocus(pauseCard,e.shiftKey);
+    stepFocus(pauseCard,e.shiftKey||e.key==='ArrowLeft'||e.key==='ArrowUp');
   } else if (e.key==='Escape') {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -1098,6 +1103,20 @@ function drawFrame(dt, t, receiver) {
   // а не на игрока: сам контровик считается в шейдере (src/rimlight.js).
   camera.updateMatrixWorld();
   broadcast.finish(match,camera,camLook,ball,cutscene || !!broadcast.last,receiver);
+  // Сила видна там же, где игрок принимает решение. У ближней бровки
+  // поднимаем шкалу над головой, оставляя середину под мини-карту.
+  if (input.charging && match?.controlled) {
+    const p=match.controlled.group.position;
+    powerPlace.copy(p).project(camera);
+    const x=50+50*powerPlace.x;
+    let y=50-50*powerPlace.y+2.8;
+    if (y>92 || (Math.abs(x-50)<15 && y>76)) {
+      powerPlace.set(p.x,p.y+2.85,p.z).project(camera);
+      y=50-50*powerPlace.y-1;
+    }
+    powerEl.style.left=Math.max(13,Math.min(87,x))+'%';
+    powerEl.style.top=Math.max(11,Math.min(91,y))+'%';
+  }
   // Под высоким мячом остаётся одно пятно по лучу солнца. При контакте
   // добавляется мягкое затемнение непосредственно под кожей мяча.
   ball.updateShadow(stadium.sun);

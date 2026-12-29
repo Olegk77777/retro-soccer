@@ -103,3 +103,87 @@ body.watching #pause-summary { margin-bottom:.6em; }
   #sound-gate .sg-row { margin-top:.82cqh; }
   #cover-links { top:88.7%; }
 }
+
+/* Доска тренера. Направление атаки одинаково для обоих таймов. */
+body.watching #pause-plan { display:none; }
+#tactics {
+  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+  z-index:24; width:min(94%,111cqh); max-height:94%; box-sizing:border-box;
+  font:500 min(3.52cqw,2.55cqh)/1.2 var(--tv-font);
+  color:var(--tv-white); background:#143884f7; text-shadow:var(--tv-shade);
+  box-shadow:.08em .15em .045em #0512397a;
+  overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
+  scrollbar-width:thin;
+}
+#tactics header {
+  display:flex; align-items:center; padding:.34em .72em;
+  justify-content:space-between; font-size:1.24em; font-style:italic;
+  background:var(--tv-head); letter-spacing:.012em; color:var(--tv-gold);
+}
+#plan-team { display:flex; align-items:center; gap:.52em; color:var(--tv-white); }
+#plan-team .flag { width:1.23em; }
+.plan-options { display:flex; gap:3px; padding:.55em .75em; }
+#tactics button {
+  flex:1; background:var(--tv-head); color:var(--tv-white); border:0;
+  font:italic 700 1em var(--tv-font); min-height:max(32px,5cqh);
+  padding:.34em .28em; cursor:pointer; border-radius:0;
+}
+#tactics button[aria-pressed=true],#tactics #plan-done {
+  color:var(--tv-ink); background:var(--tv-gold); box-shadow:inset 0 -.15em #ee9c24;
+}
+#plan-board {
+  position:relative; margin:0 .75em; height:min(55cqh,63cqw); color:#ddfbd391;
+  background:repeating-linear-gradient(90deg,#16585b 0 10%,#1b615d 10% 20%);
+}
+#plan-board svg { position:absolute; inset:0; width:100%; height:100%; }
+#plan-board > span {
+  position:absolute; display:grid; grid-template-columns:1fr; justify-items:center;
+  transform:translate(-50%,-50%); color:var(--tv-white);
+  transition:top .24s ease-in-out, left .24s ease-in-out;
+}
+#plan-board b {
+  font-size:1em; font-weight:700; font-style:italic; line-height:1.36;
+  min-width:1.65em; text-align:center; color:var(--tv-ink); text-shadow:none;
+  background:var(--tv-gold); transform:skewX(var(--tv-skew));
+}
+#plan-board small {
+  font-size:.81em; text-align:center; text-transform:uppercase;
+  padding:.12em .52em; min-width:5.1em; font-weight:700;
+  background:var(--tv-head); white-space:nowrap;
+}
+#plan-board i, .plan-legend span::before {
+  --bar:#82eeab; height:clamp(2px,.45cqh,6px); width:100%;
+  background:linear-gradient(90deg,var(--bar) var(--level),var(--tv-ink) var(--level));
+}
+#plan-board i+i { --bar:var(--tv-gold); border-top:1px solid #102560; }
+#plan-board .low i+i { --bar:#ff6952; }
+.plan-legend { display:flex; align-items:center; gap:1.2em; font-size:.86em; padding:.5em .9em; }
+.plan-legend span { display:flex; align-items:center; gap:.4em; }
+.plan-legend span::before { content:''; width:1.8em; --level:100%; }
+.plan-legend span+span::before { --bar:var(--tv-gold); }
+.plan-legend b { margin-left:auto; font-style:italic; }
+#plan-info { font-size:.92em; margin:.32em .88em .55em; min-height:2.4em; }
+#tactics #plan-done { display:block; width:calc(100% - 1.5em); margin:0 .75em .75em; }
+@container (max-aspect-ratio:1/1) {
+  #plan-board { height:min(88cqw,57cqh); }
+  #plan-board > span:first-of-type { margin-left:.4em; }
+  #plan-board small { font-size:.68em; padding-inline:.25em; }
+  #plan-info { min-height:3.6em; }
+  #tactics button { min-height:42px; }
+  .plan-options button { font-size:.87em; }
+  .plan-legend { font-size:.78em; }
+}
+@container (max-height:495px) {
+  #tactics { font-size:clamp(12px,2.82cqh,15px); width:min(93cqw,151cqh); }
+  #plan-board { height:46cqh; }
+  #plan-board > span { grid-template-columns:auto auto; }
+  #plan-board b { font-size:.91em; min-width:1.34em; line-height:1.47; }
+  #plan-board small { font-size:.83em; line-height:1.42; padding-inline:.24em; }
+  #plan-board i { grid-column:1/-1; }
+  #plan-board > span:first-of-type { margin-left:.42em; }
+  #plan-board > span:nth-of-type(2),#plan-board > span:nth-of-type(4) { margin-left:1em; }
+  #tactics header,.plan-options { padding-block:.2em; }
+  .plan-legend { padding-block:.26em; }
+  #plan-info { margin-block:.14em; }
+  #tactics #plan-done { margin-bottom:.35em; }
+}

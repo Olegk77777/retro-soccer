@@ -241,7 +241,9 @@ export class Input {
     const ax = p.axes[0] || 0;
     const ay = p.axes[1] || 0;
     if (Math.hypot(ax, ay) > 0.22) { this._padMove.x = ax; this._padMove.z = ay; }
-    const btn = (i) => !!(p.buttons[i] && p.buttons[i].pressed);
+    // A и B, которыми закрыли окно, не начинают новый пас или удар.
+    if (this.menuButton!=null && !p.buttons[this.menuButton]?.pressed) this.menuButton=null;
+    const btn = (i) => i!==this.menuButton && !!(p.buttons[i] && p.buttons[i].pressed);
     // Правый триггер RT/R2 (7) — аналоговый: считаем нажатым и по value,
     // чтобы спринт ловился от лёгкого выжима, а не только «до упора».
     const trig = (i) => { const b = p.buttons[i]; return !!b && (b.pressed || b.value > 0.35); };

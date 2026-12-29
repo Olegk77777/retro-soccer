@@ -112,6 +112,16 @@ body.paused :is(#lineups .team-sheet,#matchcard,#goal-card,#goal-flash,#replay-w
 #np-num,#gc-num { color:var(--tv-gold); padding:0 .54em; min-width:2.05em; }
 #np-name { padding:0 .76em 0 0; }
 #np-mark { margin-right:.15em; }
+#nameplate:has(#np-energy:not([hidden])) {
+  min-width:7.1em; padding-bottom:clamp(6px,1.05cqh,11px);
+}
+#np-energy {
+  position:absolute; inset:auto .5em 1px .5em; display:grid; gap:1px;
+  background:#0a1848; padding:1px;
+}
+#np-energy i { transform-origin:left; background:#82eeab; height:clamp(2px,.32cqh,4px); }
+#np-energy i+i { background:var(--tv-gold); }
+#np-energy.low i+i { background:#ff6952; }
 #goal-flash {
   display:none; left:50%; top:calc(var(--safe) + 2.08 * var(--air-size));
   color:var(--tv-gold); background:var(--tv-head);
@@ -295,8 +305,8 @@ body[data-match=intro] #tv-screen:has(#lineups.show) #channel-logo {
 #radar { bottom:calc(var(--bottom) + 1.85cqh); aspect-ratio:105 / 68; }
 #radar.show { display:block; }
 #power {
-  bottom:var(--bottom); height:clamp(5px,.93cqh,10px);
-  background:#101639b8; box-shadow:0 0 0 1px #fffcde98;
+  top:64%; height:clamp(6px,1.1cqh,13px); width:clamp(74px,9cqw,15cqh);
+  background:#0b1a46db; box-shadow:0 0 0 2px #061337c7,0 0 0 3px #fffcdeaa;
 }
 #power::after {
   content:''; position:absolute; inset:0;
@@ -357,7 +367,7 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
   #mc-venue { font-size:2.8cqw; }
   .touch #nameplate { bottom:calc(var(--bottom) + 6.5cqh); font-size:12px; }
   .touch #radar { width:clamp(69px,21cqw,92px); }
-  .touch #power { width:25cqw; }
+  .touch #power { width:19cqw; }
 }
 /* Узкий телефон. Оставляем коридор для радара и замаха по центру
    даже под самой длинной фамилией. Номер остаётся двухзначным. */
@@ -373,7 +383,8 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
 @container (max-height: 505px) {
   #channel-logo { top:var(--safe); height:8.6cqh; }
   .touch #nameplate, #nameplate { font-size:12px; bottom:var(--bottom); }
-  #radar,#power { width:clamp(73px,12cqw,23cqh); }
+  #radar { width:clamp(73px,12cqw,23cqh); }
+  #power { width:clamp(55px,11cqw,20cqh); }
   #mc-teams { font-size:clamp(14px,min(4.2cqw,4.8cqh),23px); }
   #mc-venue { font-size:clamp(10px,min(2.45cqh,2.5cqw),13px); }
   .touch #hint:not(:empty) { max-width:54%; }

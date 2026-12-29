@@ -10,7 +10,8 @@ export function drive(p, vx, vz, dt, urgent) {
     dz = vz - v.z;
   const s = Math.hypot(v.x, v.z);
   const braking = v.x * dx + v.z * dz < 0;
-  const accel = braking ? C.brake : C.accel - Math.min(1, s / C.top) * C.cost;
+  const accel = braking ? C.brake :
+    (C.accel - Math.min(1, s / C.top) * C.cost) * (p.fitness?.acceleration ?? 1);
   const k = Math.min(
     1 - Math.exp(-(urgent ? CONFIG.player.approach.accel : CONFIG.player.accel) * dt),
     (accel * dt * (urgent ? C.burst : 1)) / Math.max(0.001, Math.hypot(dx, dz))

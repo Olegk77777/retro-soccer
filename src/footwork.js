@@ -536,7 +536,7 @@ export class Footwork {
     this.dt = dt;
     this.t += dt;
     // После рывка дыхание восстанавливается медленнее, чем останавливаются ноги.
-    const loadRate = smooth((speed-1.4)/6.1);
+    const loadRate = Math.max(smooth((speed-1.4)/6.1), .66*(p.fitness?.load || 0));
     this.effort += (loadRate-this.effort)*(1-Math.exp(-dt*(loadRate>this.effort ? 1.75 : .49)));
     this.age += dt;
     if (this.first?.taken) {
@@ -752,6 +752,7 @@ export class Footwork {
     const free = balance && !throwing ? loose*(1-guard)*(1-mark)*(1-.78*this.carry)*(1-this.wind)
       * (1-this.meet)*(1-this.brake) : 0;
     const rest = free*(1-moving);
+    const tired = rest * (p.fitness?.load || 0);
     const settle = rest*(.58*this.relaxedSide+.42*Math.sin(this.t*1.49+this.offset));
     const walk = moving*(1-run)*free;
     const straight = balance && !throwing ? loose*(1-cross)*(1-back)*(1-.72*mark) : 0;
@@ -790,18 +791,18 @@ export class Footwork {
     // Плечи противовращаются тазу. Голова остаётся на линии взгляда.
     this.spine.quaternion.setFromEuler(
       euler.set(
-        0.048 + 0.21 * rush + .053*rush*straight - .036*rest + 0.094 * guard - 0.05 * this.brake + 0.17 * this.ready - 0.16 * this.height + tilt,
+        0.048 + 0.21 * rush + .053*rush*straight - .036*rest + .16*tired + 0.094 * guard - 0.05 * this.brake + 0.17 * this.ready - 0.16 * this.height + tilt,
         -0.14 * swing * moving - turnIn*.53,
         -0.045 * cross * Math.sign(this.vx) - C.posture.brace*cut + .12*shield
       )
     );
     this.chest.quaternion.setFromEuler(
-      euler.set(0.012 * breath+.023*standing, -0.17 * swing * moving + .23 * openBody - .27 * shield + .039*settle,
+      euler.set((.012+.025*tired) * breath+.023*standing, -0.17 * swing * moving + .23 * openBody - .27 * shield + .039*settle,
         0.05 * stance * moving + .05 * cut - .056*settle)
     );
     this.neck.quaternion.setFromEuler(
       euler.set(
-        -0.053 - 0.2 * rush - .049*rush*straight + .056*rest - .027*standing - 0.07 * guard - 0.17 * this.ready + 0.12 * this.height - .91 * tilt,
+        -0.053 - 0.2 * rush - .049*rush*straight + .056*rest - .048*tired - .027*standing - 0.07 * guard - 0.17 * this.ready + 0.12 * this.height - .91 * tilt,
         0.08 * swing * moving - .14 * openBody + .21 * shield,
         .14 * cut - .09 * shield
       )

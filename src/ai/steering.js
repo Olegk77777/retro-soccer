@@ -365,7 +365,7 @@ export function isPassSafe(fromX, fromZ, toX, toZ, power, opponents) {
     const ly = Math.abs(-(op.x - fromX) * nz + (op.z - fromZ) * nx); // поперёк
     // Время мяча до проекции соперника: линейно с поправкой на трение
     const tBall = lx / Math.max(power * 0.8, 1);
-    const reach = oppSpeed * tBall + 1.2; // радиус досягаемости + корпус
+    const reach = oppSpeed * (o.fitness?.pace(1) ?? 1) * tBall + 1.2; // радиус досягаемости + корпус
     if (ly < reach && lx > 2) return false;
   }
   return true;
@@ -393,7 +393,7 @@ export function passSafeMargin(fromX, fromZ, toX, toZ, power, opponents, cfg) {
     if (lx < 0.5 || lx > len) continue;                   // за спиной или дальше цели
     const ly = Math.abs(-(op.x - fromX) * nz + (op.z - fromZ) * nx); // поперёк
     const tBall = lx / Math.max(power * 0.8, 1);
-    const reach = cfg.body + oppSpeed * cfg.speedK * Math.max(0, tBall - cfg.react);
+    const reach = cfg.body + oppSpeed * (o.fitness?.pace(1) ?? 1) * cfg.speedK * Math.max(0, tBall - cfg.react);
     margin = Math.min(margin, ly - reach);
   }
   return margin;

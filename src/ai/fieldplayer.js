@@ -322,6 +322,12 @@ export function updateFieldPlayer(p, dt, ball) {
       move = arrive(pos.x, pos.z, t.x, t.z, 1.6);
       sprint = Math.hypot(t.x - pos.x, t.z - pos.z) > 2;
       if (!sprint) face = Math.atan2(bp.x - pos.x, bp.z - pos.z);
+    } else if (team.trap?.p===p && !team.attacking && team.recovery>0 &&
+               match.toucher && match.toucher.team!==team && !team.marks.has(p)) {
+      const {x,z}=team.trap;
+      move=arrive(pos.x,pos.z,x,z,1.65);
+      sprint=Math.hypot(x-pos.x,z-pos.z)>3;
+      face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
     } else if (team.angles.has(p) && team.attacking && !team.boxRuns.has(p) &&
                p!==team.runner && p!==team.overlapper && p!==team.thirdMan) {
       const t=team.angles.get(p);
@@ -568,13 +574,16 @@ function pressBall(p, dt, ball, match) {
   // Стиль команды добавляет метры АДДИТИВНО, а не множителем: на «Новичке»
   // D.pressLine ровно 0, и умножать там нечего. Плюс личный press защитника:
   // стоппер лезет в отбор глубже в своей половине, страхующий отходит раньше
-  const pressLine = D.pressLine + team.style.pressLine + p.mods.bPress;
+  const high=team.plan==='press' && p.fitness?.reserve>AI.plan.fresh;
+  const low=team.plan==='block';
+  const pressLine = D.pressLine + team.style.pressLine + p.mods.bPress +
+    (high ? AI.plan.highLine : low ? AI.plan.lowLine : 0);
   const inOurHalf = team.side * bp.x < pressLine;
   // Пока мяч в далёкой от наших ворот зоне, закрываем передачу в
   // центр. Бросок в отбор оправдан у бровки, на плохом приёме либо
   // сразу после потери, когда за спиной осталась страховка.
   if (!inOurHalf && team.recovery<=0 && Math.abs(op.z)<CONFIG.field.width*.38) {
-    const gap=AI.shape.screen/(p.mods.gPress*team.style.pressK);
+    const gap=AI.shape.screen*(low ? AI.plan.screen : 1)/(p.mods.gPress*team.style.pressK);
     const tx=op.x-team.side*gap+owner.vel.x*AI.shape.pressureLead;
     const tz=op.z*.86+owner.vel.z*AI.shape.pressureLead;
     const d=Math.hypot(tx-pos.x,tz-pos.z);
@@ -587,8 +596,9 @@ function pressBall(p, dt, ball, match) {
   const dgz = -op.z;
   const dgl = Math.hypot(dgx, dgz) || 1;
   const look = closing ? AI.shape.pressureLead : AI.shape.pressureLead * .35;
-  const tx = op.x + (dgx / dgl) * D.jockeyDist + owner.vel.x * look;
-  const tz = op.z + (dgz / dgl) * D.jockeyDist + owner.vel.z * look;
+  const pressure=D.jockeyDist * (high ? AI.plan.chase : 1);
+  const tx = op.x + (dgx / dgl) * pressure + owner.vel.x * look;
+  const tz = op.z + (dgz / dgl) * pressure + owner.vel.z * look;
   const toBlock = Math.hypot(tx - pos.x, tz - pos.z);
   let speedCap = null;
   if (toBlock < D.jockeyDist * 1.5) {

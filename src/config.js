@@ -298,6 +298,13 @@ export const CONFIG = {
     accel: 10,              // отзывчивость разгона (1/с)
     turnRate: 14,           // скорость разворота
     // Спринт (E / ⚡ / RB): быстрее, но мяч хуже контролируется — как R1 в PES
+    fitness: {
+      seconds: 7.5, recharge: 7, jog: .42, cruise: .82,
+      distance: .62, sprints: .94, starts: .29, halfRecovery: .075,
+      wind: .56, tired: .82, range: .36,
+      runLoss: .047, sprintLoss: .14, lateLoss: .032,
+      burstLoss: .12, accelLoss: .085, freshRun: .25,
+    },
     sprintFactor: 1.35,     // множитель скорости на спринте
     sprintTurnFactor: 0.55, // развороты тяжелее
     sprintInertia: 0.30,     // сек: отпустил спринт — темп спадает ПЛАВНО, по инерции
@@ -2242,6 +2249,11 @@ export const CONFIG = {
   // (fieldplayer.js / goalkeeper.js) → ноги (steering.js). Все рычаги
   // баланса счёта — здесь, как в Params.ini Бакленда.
   ai: {
+    plan: {
+      weight: .84, press: 3.9, retreat: 12, highLine: 24, lowLine: -15,
+      width: .82, depth: .71, screen: 1.28, chase: .76,
+      min: 5, max: 22, back: 6, look: .28, close: 2.6, radius: 13, fresh: .33, keep: 3.1,
+    },
     shape: {
       pressureLead: .32, recovery: 1.65, screen: 3.7, contest: .62,
       supportNear: 9, supportFar: 14, crowd: 5, switchLead: .48,

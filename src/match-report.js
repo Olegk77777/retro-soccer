@@ -1,4 +1,5 @@
 // Аналитика в стиле телестудии. Карту рисуем один раз при открытии.
+import { mountPlan } from './game-plan.js';
 import { CONFIG } from './config.js';
 import { paintFlag } from './telecast.js';
 
@@ -59,6 +60,7 @@ export function presentReport(m) {
   el('report-title').textContent=half ? 'Перерыв' : end ? 'Матч окончен' : 'Статистика · '+m.hud.time.textContent;
   el('report-next').textContent=half ? 'ВТОРОЙ ТАЙМ' : end ? 'РЕВАНШ' : 'К ПАУЗЕ';
   el('report-menu').hidden=!end;
+  el('report-plan').hidden=!half || m.watching;
   const goals=el('goal-log');
   goals.replaceChildren();
   goals.hidden=!m.fixture.goals.length;
@@ -76,6 +78,7 @@ export function presentReport(m) {
 }
 
 export function mountFixtureControls(m,pauseCard,stepFocus,query,loadOption,saveOption) {
+  const plan=mountPlan(m,pauseCard,stepFocus);
   const group=el('side-modes');
   function select(id) {
     m.chooseTeam(sides.indexOf(id));
@@ -130,15 +133,34 @@ export function mountFixtureControls(m,pauseCard,stepFocus,query,loadOption,save
     if (!opened()) return;
     e.stopImmediatePropagation();
     e.preventDefault();
-    if(e.key==='Tab') stepFocus(card,e.shiftKey);
+    if(e.key==='Tab' || e.key.startsWith('Arrow')) stepFocus(card,e.shiftKey||e.key==='ArrowLeft'||e.key==='ArrowUp');
     else if(!e.repeat && (e.key==='Enter'||e.key===' ')) {
       (card.contains(document.activeElement) ? document.activeElement : el('report-next')).click();
     } else if(!e.repeat && (e.code==='KeyS'||(e.key==='Escape'&&!m.interval))) el('report-next').click();
   },true);
-  let prev=false;
-  return {pad(pad) {
-    const down=!!pad?.buttons[0]?.pressed;
-    if(down && !prev && opened()) el('report-next').click();
-    prev=down;
+  // Крестовина листает активное окно. Удержание A при переходе не
+  // должно закрывать два экрана или превращаться в передачу с центра.
+  let prev=0;
+  return {plan, pad(pad) {
+    let now=0;
+    if (pad) for (const n of [0,1,12,13,14,15]) if(pad.buttons[n]?.pressed) now|=1<<n;
+    const edge=now & ~prev;
+    prev=now;
+    if(!edge || document.body.classList.contains('pad-edit') ||
+        el('settings').classList.contains('show') || !el('match-book').hidden) return;
+    const box=plan.opened() ? plan.card : opened() ? card : !pauseCard.hidden ? pauseCard : null;
+    if(!box) return;
+    if(edge & 0xf000) stepFocus(box,!!(edge & 0x5000));
+    else if(edge&1) {
+      m.input.menuButton=0;
+      if (box.contains(document.activeElement)) document.activeElement.click();
+      else if(box===card) el('report-next').click();
+      else if(box===pauseCard) el('pause-resume').click();
+    } else if(edge&2) {
+      m.input.menuButton=1;
+      if(box===plan.card) plan.close(false);
+      else if(box===card && !m.interval) el('report-next').click();
+      else if(box===pauseCard) el('pause-resume').click();
+    }
   }};
 }

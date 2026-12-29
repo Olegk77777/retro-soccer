@@ -9,6 +9,7 @@ import { drive, cutAround, playTouch, pressMove, setForTurn, sprintCut, sprintTo
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs } from './headshape.js';
+import { Fitness } from './fitness.js';
 import { Footwork } from './footwork.js';
 import { raiseArms } from './celebration.js';
 import { applyHeadShape } from './headshape.js';
@@ -239,6 +240,7 @@ export class Player {
     this.shadow.position.y = 0.02;
 
     this.vel = new THREE.Vector3();
+    this.fitness = new Fitness();
     this.rot = 0;            // угол поворота (0 = смотрит в +Z)
     this.hasBall = false;
     this.controlling = false; // гистерезис дриблинга: подобрал вплотную — ведёт до keepRadius
@@ -2111,7 +2113,7 @@ export class Player {
     const P = CONFIG.player;
     const m = this.team && this.team.match;
     const base = P.speed * (m && m.controlled === this ? 1 : CONFIG.ai.speedFactor);
-    return base * (1 + (P.sprintFactor - 1) * this.sprintBoost);
+    return base * (1 + (P.sprintFactor - 1) * this.sprintBoost) * this.fitness.pace(this.sprintBoost);
   }
 
   // Куда игрок будет бить (единичный вектор): в чужие ворота — туда же за время
@@ -2701,7 +2703,7 @@ export class Player {
 
     let maxSpeed = P.speed * CONFIG.ai.speedFactor *
       (this.isToucher ? P.dribbleSpeedFactor : 1);
-    maxSpeed *= 1 + (P.sprintFactor - 1) * this.sprintBoost;
+    maxSpeed *= (1 + (P.sprintFactor - 1) * this.sprintBoost) * this.fitness.pace(this.sprintBoost);
     // Кап скорости от мозга: сдерживающий защитник зеркалит темп владельца
     if (opts.speedCap != null) maxSpeed = Math.min(maxSpeed, opts.speedCap);
     // В броске скорость ЗАДАЁТСЯ, а не «берётся максимум»: у вратаря она своя
@@ -3006,7 +3008,7 @@ export class Player {
           this.cancelBallApproach();
         }
         if (this.ballApproach) {
-          approachMove = pursuitBall(pos.x, pos.z, ball, P.speed * P.sprintFactor);
+          approachMove = pursuitBall(pos.x, pos.z, ball, P.speed * P.sprintFactor * this.fitness.pace(1));
           if (a.kind === 'switch' && approachDist > APP.autoSprintDist) sprinting = true;
         }
       }
@@ -3056,7 +3058,7 @@ export class Player {
         // Мяч низом (пас в ноги / опустившаяся подача): навстречу мячу
         const dBall = Math.hypot(bpEarly.x - pos.x, bpEarly.z - pos.z);
         if (dBall > APP.strikeHoldRadius) {
-          receiverMove = pursuitBall(pos.x, pos.z, ball, P.speed * P.sprintFactor);
+          receiverMove = pursuitBall(pos.x, pos.z, ball, P.speed * P.sprintFactor * this.fitness.pace(1));
           if (dBall > 2) sprinting = true;
         }
       }
@@ -3101,7 +3103,7 @@ export class Player {
     // hasBall тянется до 2.4 м) — вечный отрыв (фидбек Олега 22.07)
     const ballAtFoot = Math.hypot(bpEarly.x - pos.x, bpEarly.z - pos.z) < P.stickyRadius;
     let maxSpeed = P.speed * (this.hasBall && ballAtFoot ? P.dribbleSpeedFactor : 1);
-    maxSpeed *= 1 + (P.sprintFactor - 1) * this.sprintBoost;
+    maxSpeed *= (1 + (P.sprintFactor - 1) * this.sprintBoost) * this.fitness.pace(this.sprintBoost);
     // Ближний контроль стоит темпа — иначе он был бы бесплатным улучшением
     if (input.feintHeld && this.hasBall && ballAtFoot) {
       maxSpeed *= CONFIG.player.feint.close.speedK;
@@ -3129,7 +3131,7 @@ export class Player {
       // strikePursuitRange): сильный спринт-толчок вырывался за неё
       if (dd < APP.maxSwitchDist) {
         if (dd > APP.strikeHoldRadius) {
-          strikeMove = pursuitBall(pos.x, pos.z, ball, P.speed * P.sprintFactor);
+          strikeMove = pursuitBall(pos.x, pos.z, ball, P.speed * P.sprintFactor * this.fitness.pace(1));
         } else {
           // Мяч прямо у бутсы: продолжаем прежний разбег. Использовать здесь
           // input.move нельзя — это и есть направление будущего действия.
