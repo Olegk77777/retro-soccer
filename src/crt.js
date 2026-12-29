@@ -25,13 +25,13 @@
 //
 // Строчность, зерно и КОМПОЗИТНЫЕ АРТЕФАКТЫ не привязаны к разрешению
 // рендера: кинескоп 90-х — это ~480 строк, сколько бы пикселей мы ни рисовали.
-// Всё меряется в «телевизионных пикселях» (uScanRes × аспект), поэтому
+// До 1080p всё меряется в «телевизионных пикселях» (uScanRes × аспект), поэтому
 // переключение чёткости 240p↔1080p меняет чёткость и НЕ меняет характер ТВ.
 
 import * as THREE from 'three';
 import { airRig, mistGLSL } from './stadium-air.js';
 import { CONFIG } from './config.js';
-import { pictureSize } from './resolution.js';
+import { pictureSize, signalDetail } from './resolution.js';
 
 const VERT = /* glsl */ `
   varying vec2 vUv;
@@ -97,6 +97,7 @@ const FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uField;         // 0/1 — чётность поля, меняется каждый кадр
   uniform vec2  uTexel;         // пиксель буфера сцены в UV
+  uniform vec2 uFine;           // шаг в пикселях рендера и доля поправки для 4К
   uniform float uAspect;        // ширина/высота кадра: ТВ-пиксель квадратный
   uniform float uScanRes;       // сколько строк рисует «кинескоп» (НЕ высота рендера)
   uniform float uGrainRes;      // крупность зерна (тоже своя, не от разрешения)
@@ -215,6 +216,7 @@ const FRAG = /* glsl */ `
     // ровно как строчность. Ниже пикселя буфера опускаться незачем: на 240p
     // размывать нечего.
     float tvPx = max(1.0 / (uScanRes * uAspect), uTexel.x);
+    tvPx=mix(tvPx,uFine.x*uTexel.x,uFine.y);
 
     // Композитный сигнал: ЯРКОСТЬ широкополосная, ЦВЕТНОСТЬ — нет. У NTSC
     // яркость идёт до 4.2 МГц, а цветоразностные — 1.3 и 0.4 МГц, то есть
@@ -285,7 +287,9 @@ const FRAG = /* glsl */ `
     // Детализация телекамеры (aperture correction): вещательные камеры
     // подчёркивали яркостные перепады, отсюда узкая светлая кайма у разметки.
     // Нам это нужно вдвойне — размытие цветности иначе съело бы и чёткость.
-    float y = y0 + uDetail * (y0 - yAcc);
+    // Не обводим белую разметку и номера тёмным ореолом.
+    float correction=y0-yAcc, limit=.05*y0+.001;
+    float y=y0+uDetail*mix(correction,clamp(correction,-limit,limit),uFine.y);
     vec3 col = max(chAcc + (y - dot(chAcc, LUMA)), vec3(0.0));
 
     // Точечный бег: яркость и цветность делили один провод, и остаток
@@ -311,6 +315,18 @@ const FRAG = /* glsl */ `
     float chromaEdge = length(cR - cL);
     float phase = uv.x * uScanRes * uAspect * 0.2207 + lineId * 0.5 + uField * 0.25;
     col = max(col + uDotCrawl * chromaEdge * cos(6.2831853 * phase), vec3(0.0));
+
+    // На диагональных ступеньках есть перепад в обоих направлениях.
+    // Смешиваем только угловой пиксель. У прямой линии и мелкой фактуры
+    // сохраняем исходную резкость, второго прохода по кадру нет.
+    if(uFine.y>0.) {
+      vec2 dy=vec2(0.,uTexel.y), dx=vec2(uTexel.x,0.);
+      vec3 top=texture2D(tDiffuse,uv+dy).rgb, bot=texture2D(tDiffuse,uv-dy).rgb;
+      vec3 lft=texture2D(tDiffuse,uv-dx).rgb, rgt=texture2D(tDiffuse,uv+dx).rgb;
+      vec2 edge=abs(vec2(dot(lft-rgt,LUMA),dot(top-bot,LUMA)));
+      float corner=min(edge.x,edge.y)/max(.03,currentY);
+      col=mix(col,.25*(lft+rgt+top+bot),.29*uFine.y*smoothstep(.17,.7,corner));
+    }
 
     // Halation: свет от ярких мест растекается в стекле экрана. Ореол чуть
     // теплее источника — так ведёт себя люминофор. Считается ДО тонмаппинга:
@@ -479,6 +495,7 @@ export class CRTPipeline {
         uTime: { value: 0 },
         uField: { value: 0 },
         uTexel: { value: new THREE.Vector2(1 / 320, 1 / 240) },
+        uFine: { value: new THREE.Vector2(1,0) },
         uAspect: { value: 16 / 9 },
         uScanRes: { value: R.scanLines },
         uGrainRes: { value: R.grainRes },
@@ -567,6 +584,7 @@ export class CRTPipeline {
     const u = this.material.uniforms;
     u.uTexel.value.set(1 / w, 1 / h);
     u.uAspect.value = w / h;
+    this._signal();
     this.brightMat.uniforms.uTexel.value.set(1 / w, 1 / h);
 
     const k = Math.max(2, CONFIG.render.bloom.downscale);
@@ -576,6 +594,15 @@ export class CRTPipeline {
     this.bloomB.setSize(bw, bh);
     this._bloomTexel = new THREE.Vector2(1 / bw, 1 / bh);
     this.cut();   // setSize уничтожил буферы: в истории сейчас мусор
+  }
+
+  _signal() {
+    const u=this.material.uniforms,p=this._preset;
+    const {pitch,amount}=signalDetail(this.height,p?.id);
+    const rgb=p?.id==='rgb';
+    u.uFine.value.set(pitch,amount);
+    u.uChroma.value=THREE.MathUtils.lerp(p?.chroma??CONFIG.render.chroma,rgb?1.19:2.6,amount);
+    u.uChromaLag.value=THREE.MathUtils.lerp(p?.chromaLag??CONFIG.render.chromaLag,rgb ? .06 : .8,amount);
   }
 
   // Применить ТВ-пресет (объект из data/tv-presets.json).
@@ -604,8 +631,7 @@ export class CRTPipeline {
     // или потемнее, но общая точка съёмки задана один раз в CONFIG.
     u.uExposure.value = R.exposure * (p.exposure ?? 1.0);
     u.uGamma.value = p.gamma ?? R.gamma;
-    u.uChroma.value = p.chroma ?? R.chroma;
-    u.uChromaLag.value = p.chromaLag ?? R.chromaLag;
+    this._signal();
     u.uDetail.value = p.detail ?? R.detail;
     u.uDotCrawl.value = p.dotCrawl ?? 0.0;
     u.uPersist.value = p.persist ?? R.persist;

@@ -13,6 +13,15 @@ export function displayChoice(query,saved) {
   return 0;
 }
 
+// В 2160p один пиксель старого тракта занимал 4,5 реальных пикселя.
+// На разных проводах RGB можно сохранить все детали. В эфире остаётся
+// характерный след цветности. На кассете и у антенны оставляем его целиком.
+export function signalDetail(height,id) {
+  const rgb=id==='rgb';
+  const amount=rgb || id==='tv98' ? Math.max(0,Math.min(1,(height-R.normal)/360)) : 0;
+  return {pitch:rgb?1:2.15,amount};
+}
+
 export function pictureSize(width,heightCSS,{height=0,density=1,touch=false,limit=Infinity}={}) {
   const screenH=Math.max(1,heightCSS),aspect=Math.max(1,width)/screenH;
   const native=screenH*density;
