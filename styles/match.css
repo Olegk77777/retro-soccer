@@ -1,19 +1,4 @@
-/* Обложка, два тайма, студия статистики. */
-#side-modes {
-  display:flex; gap:3px; margin:.26em 0 .52em;
-}
-#sound-gate #side-modes button {
-  display:flex; align-items:center; justify-content:center; gap:.5em;
-  flex:1; font-size:.92em; font-weight:700; color:var(--tv-ink);
-  background:var(--tv-paper); border:1px solid #172e6957;
-  min-height:clamp(32px,5.6cqh,62px);
-}
-#sound-gate #side-modes button[value=watch] { flex:.8; }
-#sound-gate #side-modes button[aria-pressed=true] {
-  background:var(--tv-gold); box-shadow:inset 0 -.19em var(--tv-red);
-}
-#side-modes i.flag { width:1.32em; transform:skewX(11deg); }
-#sound-gate .cover-controls { margin-top:4.25%; }
+/* Два тайма, студия статистики. */
 #sb-advantage {
   position:absolute; top:100%; left:0; padding:.22em .72em;
   font-size:.73em; background:var(--tv-gold); color:var(--tv-ink); text-shadow:none;
@@ -23,23 +8,54 @@
   font-size:.72em; width:1.6em; color:var(--tv-gold); background:var(--tv-ink);
 }
 body.watching:not(.pad-edit) :is(#power,#touch-pad,#gesture-viz,#radar,#hint,#touch-edit),
-body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz,#power,#touch-pause,#goal-card),
-body.watching #pause-card :is(#pause-buttons,#touch-guide,#pause-options) { display:none !important; }
-body.watching #pause-summary { margin-bottom:.6em; }
-#pause-card .pause-nav { flex-wrap:wrap; }
+body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz,#power,#touch-pause,#goal-card) { display:none !important; }
 #stats-card {
   width:min(92cqw,119cqh); max-height:94%; overflow:auto; pointer-events:auto;
-  background:rgba(18,48,132,.96); touch-action:pan-y; z-index:23;
+  touch-action:pan-y; z-index:23;
   font-size:min(3.36cqw,3.1cqh); scrollbar-width:thin;
 }
+#stats-card,#tactics {
+  background:linear-gradient(125deg,#122d59fa,#091731fa 70%);
+  border:1px solid var(--line); color:var(--ice); border-radius:12px;
+  box-shadow:0 0 0 100vmax #040d228c,0 1em 2em #03133287;
+  text-shadow:none;
+}
+#stats-card h2,#tactics header {
+  background:linear-gradient(100deg,#1b417f74,transparent);
+  border-bottom:1px solid var(--line); color:var(--ice);
+  font:600 1.1em/1.3 var(--sport); letter-spacing:.015em; text-transform:uppercase;
+  padding:.51em .7em;
+}
+#stats-title {
+  background:radial-gradient(ellipse at center,#254c92af,transparent 75%);
+  border:0; padding:.34em .85em;
+}
+#st-score { color:var(--lemon); font:700 1.38em/1.22 var(--sport); letter-spacing:.05em; }
 .match-breakdown {
   display:grid; grid-template-columns:1.03fr 1fr; align-items:center;
   padding:.66em .82em; column-gap:.88em;
 }
 #stats-body { padding:0; }
-#stats-body .st-row { grid-template-columns:1fr 2.98fr 1fr; }
-#stats-body .st-label { font-size:.83em; }
-.shot-chart { background:#0c245d; padding:.46em; }
+#stats-body .st-row { grid-template-columns:1fr 2.98fr 1fr; background:transparent; }
+#stats-body .st-row:nth-child(odd) { background-color:#699be515; border-radius:.19em; }
+#stats-body .st-label {
+  font:600 .71em/1.15 var(--ui); transform:none; position:relative; padding-block:0 .48em;
+  background:linear-gradient(#ffffff18,#ffffff18) left bottom / 49% .17em no-repeat,
+             linear-gradient(#ffffff18,#ffffff18) right bottom / 49% .17em no-repeat;
+}
+.st-label::before,.st-label::after { content:''; position:absolute; bottom:0; height:.17em; width:49%; }
+.st-label::before { left:0; transform-origin:right; transform:scaleX(var(--a)); background:var(--lemon); }
+.st-label::after { right:0; transform-origin:left; transform:scaleX(var(--b)); background:#80b6ff; }
+.st-b { color:#a2ccff; }
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes statistic { from { transform:scaleX(0); } }
+  .st-label::before,.st-label::after { animation:statistic .44s var(--snap); }
+  #tactics:not([hidden]),#bench-sheet:not([hidden]) { animation:air-in .2s var(--snap); }
+}
+@media (prefers-reduced-motion:reduce) {
+  #stats-card.show { animation:none; }
+}
+.shot-chart { background:#04112daa; padding:.46em; border-radius:.4em; }
 .shot-labels,.shot-key {
   display:flex; align-items:center; justify-content:space-between; font-size:.79em;
 }
@@ -64,7 +80,7 @@ body.watching #pause-summary { margin-bottom:.6em; }
 .shot-key span:last-child::before { outline:.08em solid currentColor; outline-offset:.12em; }
 #goal-log {
   display:flex; align-items:center; justify-content:center; flex-wrap:wrap;
-  gap:.3em 1.55em; padding:.48em .9em; background:#0c245d;
+  gap:.3em 1.55em; padding:.48em .9em; background:#07132b;
   font-size:.83em; font-style:italic;
 }
 #goal-log span { display:flex; align-items:center; gap:.46em; }
@@ -84,42 +100,31 @@ body.watching #pause-summary { margin-bottom:.6em; }
   background:var(--tv-gold); box-shadow:.08em .07em .03em #04144188; transform:rotate(6deg);
 }
 .report-actions { display:flex; justify-content:center; padding:.52em .82em .7em; gap:.25em; }
-.report-actions button {
-  border:0; border-radius:0; background:var(--tv-head); color:var(--tv-white);
-  font:italic 700 1em var(--tv-font); padding:.35em .92em;
-  min-height:clamp(32px,5.3cqh,66px); cursor:pointer; flex:1;
+.report-actions button,#tactics button {
+  border:0; border-radius:5px; background:#1a3560; color:var(--ice); flex:1;
+  font:600 .89em/1.24 var(--sport); padding:.41em .34em;
+  min-height:clamp(42px,5.74cqh,66px); cursor:pointer; touch-action:manipulation;
+}
+@media (prefers-reduced-motion:no-preference) {
+  :is(.report-actions,.plan-options,.plan-actions) button {
+    transition:color .16s,background .18s,transform .16s var(--snap);
+  }
+  :is(.report-actions,.plan-options,.plan-actions) button:active { transform:scale(.97); }
 }
 #report-next {
   background:var(--tv-gold); color:var(--tv-ink); box-shadow:inset 0 -.15em 0 #ee9c24;
 }
 @media (hover:hover) {
-  #side-modes button:hover,.report-actions button:hover,#pause-card button:hover { filter:brightness(1.15); }
+  .report-actions button:hover { filter:brightness(1.15); }
 }
 @container (max-height:490px) {
-  #sound-gate #side-modes button { min-height:7.8cqh; }
-  #side-modes { margin-bottom:.26em; }
   #stats-card { width:min(90cqw,126cqh); font-size:3.36cqh; }
 }
-@container (max-width:730px) {
-  #sound-gate #side-modes button { font-size:max(10px,.88em); gap:.27em; }
-}
 @container (aspect-ratio < 1/1) {
-  #sound-gate .cover-controls { margin:0; top:60.2%; }
-  #sound-gate #side-modes button { font-size:1em; min-height:5.5cqh; }
-  #cover-pair { top:44%; width:min(68cqw,39cqh); }
-  #side-modes { margin:.18em 0 .26em; }
-  #sound-gate .sg-row { margin-top:.65em; }
-  #cover-links { top:89%; }
   #stats-card { font-size:min(4.2cqw,2.3cqh); width:min(92cqw,62cqh); }
   .match-breakdown { grid-template-columns:100%; padding:.61em .8em; gap:.5em; }
   .shot-chart { width:79%; margin:auto; }
   #stats-body .st-row { padding:.21em 0; }
-}
-@container (aspect-ratio < 1/1) and (height < 740px) {
-  #sound-gate :is(.sky-controls,#level-modes) button { min-height:5.4cqh; }
-  #sound-gate .sg-row button { min-height:7.1cqh; }
-  #sound-gate .sg-row { margin-top:.82cqh; }
-  #cover-links { top:88.7%; }
 }
 
 /* Доска тренера. Направление атаки одинаково для обоих таймов. */
@@ -128,24 +133,15 @@ body.watching #pause-plan { display:none; }
   position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
   z-index:24; width:min(94%,111cqh); max-height:94%; box-sizing:border-box;
   font:500 min(3.52cqw,2.55cqh)/1.2 var(--tv-font);
-  color:var(--tv-white); background:#143884f7; text-shadow:var(--tv-shade);
-  box-shadow:.08em .15em .045em #0512397a;
   overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
   scrollbar-width:thin;
 }
 #tactics header {
-  display:flex; align-items:center; padding:.34em .72em;
-  justify-content:space-between; font-size:1.24em; font-style:italic;
-  background:var(--tv-head); letter-spacing:.012em; color:var(--tv-gold);
+  display:flex; align-items:center; justify-content:space-between;
 }
 #plan-team { display:flex; align-items:center; gap:.52em; color:var(--tv-white); }
 #plan-team .flag { width:1.23em; }
-.plan-options { display:flex; gap:3px; padding:.55em .75em; }
-#tactics button {
-  flex:1; background:var(--tv-head); color:var(--tv-white); border:0;
-  font:italic 700 1em var(--tv-font); min-height:max(32px,5cqh);
-  padding:.34em .28em; cursor:pointer; border-radius:0;
-}
+.plan-options { display:flex; gap:.34em; padding:.55em .75em; }
 #tactics button[aria-pressed=true],#tactics #plan-done {
   color:var(--tv-ink); background:var(--tv-gold); box-shadow:inset 0 -.15em #ee9c24;
 }
@@ -180,7 +176,7 @@ body.watching #pause-plan { display:none; }
 .plan-legend span::before { content:''; width:1.8em; --level:100%; }
 .plan-legend span+span::before { --bar:var(--tv-gold); }
 .plan-legend b { margin-left:auto; font-style:italic; }
-#plan-info { font-size:.92em; margin:.32em .88em .55em; min-height:2.4em; }
+#plan-info { font:500 .82em/1.28 var(--ui); color:var(--muted); margin:.25em .9em .68em; min-height:2.56em; }
 .plan-actions { display:flex; gap:.34em; padding:0 .75em .75em; }
 #tactics #plan-subs { background:#2c55ae; border-bottom:.15em solid var(--tv-ink); }
 #tactics button:disabled { opacity:.51; cursor:default; }
@@ -226,19 +222,20 @@ body.watching #pause-plan { display:none; }
 #bench-sheet { flex:auto; min-height:0; display:flex; flex-direction:column; }
 .bench-note,.bench-tables h3 {
   display:flex; justify-content:space-between; align-items:center; padding:.46em .84em;
-  background:#0d235a; font:italic 700 1em/1.18 var(--tv-font); gap:.5em;
+  background:#071631; font:italic 700 1em/1.18 var(--tv-font); gap:.5em;
 }
 .bench-note b { color:var(--tv-gold); white-space:nowrap; }
 .bench-note span { font:500 .93em/1.24 var(--tv-font); text-align:right; }
 .bench-tables { flex:auto; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:.47em; padding:.48em .74em; }
 .bench-tables section { display:flex; min-width:0; flex-direction:column; min-height:0; }
-.bench-tables h3 { background:#284da0; margin:0; padding:.31em .56em; text-transform:uppercase; color:#ffe484; }
+.bench-tables h3 { background:#214477; margin:0; padding:.31em .56em; text-transform:uppercase; color:var(--ice); }
 .bench-tables h3 span { color:#fff; font-size:.82em; }
 #sub-field,#sub-pool {
   min-height:0; flex:1; display:flex; flex-direction:column; scroll-padding:.5em;
   overflow:auto; overscroll-behavior:contain; touch-action:pan-y; scrollbar-width:thin;
 }
 #bench-sheet .bench-tables button {
+  font:italic 700 1em var(--tv-font); background:#142c51; border-radius:0; touch-action:pan-y;
   position:relative; display:grid; grid-template-columns:1.41em 1.72em 1fr minmax(2.26em,auto);
   gap:.42em; align-items:center; text-align:left; text-transform:uppercase;
   line-height:1.18; padding:.41em .54em; min-height:max(36px,2.05em); flex:1;
@@ -284,19 +281,4 @@ body.watching #pause-plan { display:none; }
   .bench-tables { padding:.28em .5em; }
   .bench-note { padding:.22em .64em; }
   .bench-tables h3 { padding:.21em .48em; }
-}
-
-/* Матч с выбором погоды. Высоту блока считаем от стекла телевизора. */
-#sound-gate .cover-controls { margin-top:2%; }
-#sound-gate .sky-controls button { min-height:clamp(28px,5.55cqh,60px); }
-#sound-gate .sg-row { margin-top:.49em; }
-@container (min-aspect-ratio:1/1) and (max-height: 520px) {
-  #sound-gate .sky-controls button { min-height:7.45cqh; }
-  #sound-gate .sg-row { margin-top:.34em; }
-}
-@container (aspect-ratio < 1/1) {
-  #sound-gate .cover-controls { margin:0; top:56.8%; }
-  #sound-gate .sky-controls button { min-height:5.1cqh; }
-  #cover-pair { top:41.2%; width:min(66cqw,36cqh); }
-  #cover-links { top:90%; }
 }

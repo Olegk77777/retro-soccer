@@ -1,9 +1,11 @@
 // Обложка, две эфирные таблицы и разворот наклеек используют один состав.
 // Альбом открывается только из меню или с паузы. Время матча там уже стоит.
 import { caption, featuredPlayer, paintFlag } from './telecast.js';
-import { printPortrait } from './stickers.js';
+import { stepFocus } from './menu-ui.js';
+import { buildStyle } from './roles.js';
 import { PACK } from './pack.js';
 import { mountDossier } from './dossier.js';
+import { formation } from './lineup.js';
 import { rate } from './skills.js';
 
 const el = id => document.getElementById(id);
@@ -27,12 +29,21 @@ function flag(team) {
   return mark;
 }
 
+function position(player,index) {
+  return player.role === 'playmaker10' ? 'Плеймейкер'
+  : index === 0 ? 'Вратарь'
+  : player.profile ? (['CB','FB'].includes(player.profile.position) ? 'Защитник'
+    : player.profile.position==='ST' ? 'Нападающий' : 'Полузащитник')
+  : index < 5 ? 'Защитник'
+  : index < 9 ? 'Полузащитник' : 'Нападающий';}
+
 // В меню строка ведёт к наклейке. В передаче те же фамилии и номера
 // должны читаться одновременно, без фокуса и кнопок между ними.
-function teamSheet(team, openPlayer) {
+function teamSheet(team, openPlayer, style) {
   const panel = document.createElement('section');
   const title = document.createElement('h2');
   title.append(flag(team), span(caption(team.name), 'tv-caption'));
+  if(openPlayer)title.append(span(formation(style.tactics),'roster-formation'));
   panel.append(title);
   for (const [i, player] of team.squad.entries()) {
     const row = openPlayer
@@ -40,24 +51,27 @@ function teamSheet(team, openPlayer) {
       : document.createElement('div');
     row.className = 'roster-row';
     row.append(span(player.number, 'roster-num'), span(caption(player.name), 'tv-caption'));
+    if(openPlayer){
+      const role=position(player,i);
+      row.append(span(role,'roster-role'));
+      if(player.skills && player.profile) {
+        const score=rate(player.skills,player.profile.position);
+        row.append(span(score,'roster-rate'));
+        row.setAttribute('aria-label',player.number+' · '+player.name+' · '+role+' · рейтинг '+score);
+      }
+    }
     panel.append(row);
   }
   return panel;
 }
 
-// Порядок Tab ограничиваем текущей страницей. Вне неё у корпуса есть
-// свои кнопки, а на паузе за таблицей ещё и команда «Продолжить».
-export function stepFocus(root, back) {
-  const list = [...root.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),summary,a[href],[tabindex="0"]')]
-    .filter(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
-  const index = list.indexOf(document.activeElement);
-  const next = index < 0 ? (back ? list.length - 1 : 0)
-    : (index + (back ? -1 : 1) + list.length) % list.length;
-  list[next]?.focus();
-}
-
-export function mountAlbum(renderer, match, levels, levelSelect) {
-  const teams = match.teams.map(t => t.data);
+export function mountAlbum(menu) {
+  const teams=PACK.teams;
+  // Листаем составы и читаем карточки, пока грузится 3D. Фотографии
+  // печатаются на том же рендерере, что и матч, только для открытой страницы.
+  const pages=teams.map(data=>({data,style:buildStyle(data.style)}));
+  let connect;
+  const mounted=new Promise(resolve=>{connect=resolve;});
   const book = el('match-book'), sheet = el('roster'), album = el('album');
   const grid = el('album-grid'), detail = el('album-detail'), tabs = el('album-switch');
   let side = 0, chosen = -1, returnTo = null;
@@ -80,7 +94,11 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     card.style.setProperty('--seat', (player.number * 43 % 100) + '%');
     return card;
   }
-  const print = (card, t, i) => printPortrait(card.querySelector('canvas'), renderer, match.teams[t].bench.starters[i], t);
+  async function print(card,t,i) {
+    const canvas=card.querySelector('canvas');
+    const {renderer,match,printPortrait}=await mounted;
+    if(canvas.isConnected && !book.hidden) return printPortrait(canvas,renderer,match.teams[t].bench.starters[i],t);
+  }
 
   function choose(index) {
     chosen = index;
@@ -92,12 +110,13 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     // вкладке сначала показываем того же игрока и тот же комплект.
     const link=document.createElement('a');
     const url=new URL('./tools/model-preview.html',location.href);
-    const shirt=match.teams[side].bench.starters[index].sleeve.value;
+    const shirt=pages[side].bench?.starters[index].sleeve.value;
+    const kit=['short','long','winter'][shirt] || menu.prefs?.kit() || 'short';
     url.search=new URL(import.meta.url).search;
     url.searchParams.set('pack',PACK.id);
     url.searchParams.set('team',side ? 'away':'home');
     url.searchParams.set('i',index);
-    url.searchParams.set('kit',['short','long','winter'][shirt]);
+    url.searchParams.set('kit',kit);
     url.searchParams.set('from','album');
     link.className='studio-link';
     link.target='_blank';
@@ -114,12 +133,7 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
       badge.className='album-rank';
       card.append(badge);
     }
-    const role = player.role === 'playmaker10' ? 'Плеймейкер'
-      : index === 0 ? 'Вратарь'
-      : player.profile ? (['CB','FB'].includes(player.profile.position) ? 'Защитник'
-        : player.profile.position==='ST' ? 'Нападающий' : 'Полузащитник')
-      : index < 5 ? 'Защитник'
-      : index < 9 ? 'Полузащитник' : 'Нападающий';
+    const role=position(player,index);
     const row = span('', 'album-data');
     row.append(span(player.name, 'selected-name'), span(role, 'role'));
     if (player.height) row.append(span(player.height + ' см', 'height'));
@@ -130,7 +144,7 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
   const dossier=el('dossier');
   let pageKey='skills';
   const turn=step=>(chosen+step+teams[side].squad.length) % teams[side].squad.length;
-  const display=mountDossier(match.teams,
+  const display=mountDossier(pages,
     t=>showDossier(pageKey,t,t===side ? chosen : featured[t],false),
     step=>showDossier(pageKey,side,turn(step),false),
     i=>showDossier('skills',side,i));
@@ -193,17 +207,15 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
   for (const [t, team] of teams.entries()) {
     const index = featured[t];
     const cover = button('', () => showAlbum(t,index), 'Открыть альбом · ' + team.squad[index].name);
-    cover.append(sticker(t, index));
+    const player=team.squad[index];
+    cover.append(span(player.number,'squad-no'),span(player.name,'squad-name'));
     el('cover-pair').append(cover);
-    print(cover, t, index);
     const page = button(team.short, () => showAlbum(t,featured[t]), team.name);
     tabs.append(page);
 
-    sheet.append(teamSheet(team, i => showAlbum(t,i)));
+    sheet.append(teamSheet(team, i => showAlbum(t,i), pages[t].style));
     el('lineups').querySelector('.team-sheet').append(teamSheet(team));
   }
-  el('sg-roster').addEventListener('click', showRoster);
-  el('sg-album').addEventListener('click', () => showAlbum(side,chosen < 0 ? featured[side] : chosen));
   el('pause-roster').addEventListener('click', e => {
     e.stopPropagation();
     showRoster();
@@ -214,27 +226,16 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     el('book-'+page).addEventListener('click',()=>showDossier(page));
   el('book-back').addEventListener('click', close);
 
-  // В разных меню один источник истины. Смена уровня проходит через тот же
-  // обработчик, что и в настройках, включая сохранение и пересчёт помощи.
-  const modes = el('level-modes');
-  function select(i) {
-    levelSelect.selectedIndex = (i + levels.length) % levels.length;
-    levelSelect.dispatchEvent(new Event('change'));
-  }
-  for (const [i,level] of levels.entries()) {
-    const b = button(level.name, () => select(i));
-    b.value = level.id;
-    if (level.id === 'pro') b.replaceChildren(span(level.name, 'long-level'), span('ПРОФИ', 'short-level'));
-    modes.append(b);
-  }
-  const reflect = () => {
-    for (const b of modes.children) b.setAttribute('aria-pressed', b.value === levelSelect.value);
-  };
-  reflect();
-  levelSelect.addEventListener('change', reflect);
   return {
     get open() { return !book.hidden; },
-    stepLevel(step) { select(levelSelect.selectedIndex + step); },
+    showRoster,
+    showCards() { return showAlbum(side,chosen < 0 ? featured[side] : chosen); },
+    attach(game,printPortrait) {
+      pages.splice(0,pages.length,...game.match.teams);
+      connect({renderer:game.renderer,match:game.match,printPortrait});
+      if(!book.hidden && !dossier.hidden && pageKey==='scheme')
+        showDossier(pageKey,side,chosen,false);
+    },
     key(e) {
       e.stopImmediatePropagation();
       if(this.navigate(e.key,e.shiftKey,e.repeat)) e.preventDefault();
@@ -244,7 +245,8 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
       else if (key === 'Escape') close();
       else if (key === 'Enter' || key === ' ') {
         if (!repeat && book.contains(document.activeElement)) document.activeElement.click();
-      } else if (!dossier.hidden && key.startsWith('Arrow')) {
+      } else if (!key)return false;
+      else if (!dossier.hidden && key.startsWith('Arrow')) {
         if (key==='ArrowUp' || key==='ArrowDown') {
           showDossier(pageKey,1-side,featured[1-side]);
         } else {

@@ -108,7 +108,8 @@ export function checkBenchMenu({match:m}=window.DBG) {
   const ok=(v,s)=>{if(!v)throw Error(s);checks.push(s);};
   const open=()=>{click('pause-plan');click('plan-subs');};
   const t=m.teams[0], b=t.bench;
-  click('sg-no');
+  if(el('sg-sound').getAttribute('aria-pressed')==='true')click('sg-sound');
+  click('sg-yes');
   m.kickoff(0);m.clock=1900;m.state='play';
   click('scoreboard');open();
   ok(!el('bench-sheet').hidden && el('sub-field').children.length===11 && el('sub-pool').children.length===7,'11 и 7');

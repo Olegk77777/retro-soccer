@@ -218,7 +218,7 @@ function strandTexture() {
   strands.anisotropy=4;
   // Сразу доступна процедурная основа. В неё же загружается карта
   // волокон, одна на все стрижки. Не меняем материал после компиляции.
-  const radial=new THREE.ImageLoader().loadAsync('./textures/faces/strands.jpg?v=turf125').then(img=>{
+  const radial=new THREE.ImageLoader().loadAsync('./textures/faces/strands.jpg?v=menu126').then(img=>{
     g.resetTransform();
     g.globalAlpha=.86;
     g.drawImage(img,0,0,768,768);
@@ -242,7 +242,7 @@ function strandTexture() {
     crown();
     strands.needsUpdate=true;
   }).catch(()=>console.warn('Нет карты макушки, оставляем базовые пряди'));
-  const locks=new THREE.ImageLoader().loadAsync('./textures/faces/locks.png?v=turf125').then(img=>{
+  const locks=new THREE.ImageLoader().loadAsync('./textures/faces/locks.png?v=menu126').then(img=>{
     tex.clearRect(1024,0,1024,1024);
     tex.drawImage(img,1024,0,1024,1024);
     strands.needsUpdate=true;

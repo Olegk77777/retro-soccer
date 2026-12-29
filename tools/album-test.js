@@ -22,12 +22,15 @@ export async function checkAlbum({ match, renderer } = window.DBG) {
   const pose = () => JSON.stringify(match.allPlayers.map(p =>
     p.faceMesh.skeleton.bones.map(b => [...b.position.toArray(), ...b.quaternion.toArray()])));
   const time = match.clock;
-  await photos('#cover-pair', 2);
+  const art=all('#sound-gate .runner');
+  await Promise.all(art.map(img=>img.decode()));
+  ok(art.length===2 && art.every(img=>img.naturalWidth>0),'Два портрета на афише');
+  ok(all('#cover-pair button').length===2 && match.teams.every(({data},i)=>
+    all('#cover-pair button')[i].getAttribute('aria-label').includes(
+      data.squad.find(p=>p.number===data.cover).name)), 'Переход к карточкам обоих игроков');
   await document.fonts.ready;
   const face = (selector, name) => getComputedStyle(pick(selector)).fontFamily.includes(name)
     && [...document.fonts].some(f => f.family.includes(name) && f.status === 'loaded');
-  ok(face('#sg-teams','Match 98 Air') && face('#cover-pair .sticker-label b','Match 98 Print'),
-    'Для эфира и наклеек загрузились обе гарнитуры');
   const before = pose();
   const shaders = renderer.info.programs.length;
   const teamNames = match.teams.map(t => t.data.name);
@@ -62,6 +65,9 @@ export async function checkAlbum({ match, renderer } = window.DBG) {
         if (!data[3]) throw Error('В центре портрета пусто');
         images.add(data.join(','));
       }
+      await document.fonts.ready;
+      ok(face('#roster .roster-row','Match 98 Air') && face('#album-grid .sticker-label b','Match 98 Print'),
+        'Для эфира и наклеек загрузились обе гарнитуры');
       ok(all('#album-grid .sticker-label b').every(b => b.scrollWidth <= b.clientWidth + 1),
         'Фамилии уместились в жёлтую полосу ' + side);
       all('#album-grid button')[0].click();
@@ -98,7 +104,8 @@ export async function checkTitles({ match: m, CONFIG } = window.DBG) {
     if (!value) throw Error(title);
     checks.push(title);
   }
-  el('sg-no').click();
+  if(el('sg-sound').getAttribute('aria-pressed')==='true')el('sg-sound').click();
+  el('sg-yes').click();
   ok(visible('lineups') && !visible('matchcard') && !visible('scoreboard'),
     'До выхода на центральный круг видны только составы');
   const sheets = [...el('lineups').querySelectorAll('section')];

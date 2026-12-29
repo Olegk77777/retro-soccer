@@ -1,3 +1,4 @@
+import { yieldUI } from './warmup.js';
 // Сцена стадиона: газон с разметкой, ворота, трибуны, прожекторы.
 // Геометрия — из примитивов, а крупные цветовые карты дают фактуру 1998-го.
 // Если PNG не загрузился, canvas-заглушка остаётся: белого/чёрного экрана нет.
@@ -105,7 +106,7 @@ function createPitchTexture() {
   // Каждую исходную карту заранее приводим к одной яркости. Старая плитка
   // темнее полноразмерных карт и требует той же подсветки, что была у неё
   // до появления ползунка; иначе ползунок менял бы не износ, а экспозицию.
-  const buildLayer = (img, kind) => {
+  const buildLayer = async (img, kind) => {
     const layer = document.createElement('canvas');
     layer.width = w;
     layer.height = h;
@@ -114,7 +115,7 @@ function createPitchTexture() {
     if (kind === 'clean') drawMirroredTiles(lctx, img, w, h, 18*scale);
     else lctx.drawImage(img, 0, 0, w, h);
 
-    gradeTurf(lctx,kind,scale);
+    await gradeTurf(lctx,kind,scale);
     return layer;
   };
 
@@ -193,8 +194,8 @@ function createPitchTexture() {
   ];
   for (const [kind, path] of sources) {
     loadTextureImage(path)
-      .then((img) => {
-        layers[kind] = buildLayer(img, kind);
+      .then(async (img) => {
+        layers[kind] = await buildLayer(img, kind);
         paint();
         markTextureDirty(tex);
       })
@@ -242,11 +243,11 @@ function createApronTexture() {
     ctx.fill('evenodd');
   };
 
-  const paint = (grass = null) => {
+  const paint = async (grass = null) => {
     ctx.clearRect(0, 0, c.width, c.height);
     if (grass) {
       drawMirroredTiles(ctx, grass, c.width, c.height, m(18));
-      gradeTurf(ctx,'clean',pxPerM);
+      await gradeTurf(ctx,'clean',pxPerM);
     } else {
       ctx.fillStyle = 'rgb('+CONFIG.atmosphere.pitchTexture.green.join(',')+')';
       ctx.fillRect(0, 0, c.width, c.height);
@@ -305,7 +306,7 @@ function createApronTexture() {
   const tex = configureColorTexture(new THREE.CanvasTexture(c), { anisotropy: 4 });
   tex.magFilter = THREE.LinearFilter; // дуги гладкие, а не ступенчатые
   loadTextureImage(STADIUM_TEXTURES.grass)
-    .then((img) => { paint(img); markTextureDirty(tex); })
+    .then(async (img) => { await paint(img); markTextureDirty(tex); })
     .catch((e) => console.warn(e.message));
   return tex;
 }
@@ -578,7 +579,7 @@ function buildBoards(scene) {
   }
 }
 
-export function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=CONFIG.atmosphere.roof) {
+export async function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=CONFIG.atmosphere.roof) {
   const F = CONFIG.field;
   const scene = new THREE.Scene();
   skyDome(scene);
@@ -599,8 +600,10 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=CONFIG
   scene.fog = new THREE.Fog(HZ.color, HZ.near, HZ.far);
 
   // Свет на дёрне и разметке вычисляет один шейдер, включая сумерки.
+  await yieldUI();
   const pitchTexture = createPitchTexture();
   scene.userData.pitchTexture=pitchTexture;
+  await yieldUI();
   scene.userData.grass=new NearGrass(scene,pitchTexture);
   const pitch = new THREE.Mesh(
     new THREE.PlaneGeometry(F.length, F.width),
@@ -616,6 +619,7 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=CONFIG
   // Газон-отбивка вокруг разметки: большой, чтобы низ кадра при наклоне камеры
   // к ближней бровке всегда был травой, а не чёрной пустотой. Дальний край
   // растворяется в тумане (fog) — жёсткой границы не видно.
+  await yieldUI();
   const apron = new THREE.Mesh(
     new THREE.PlaneGeometry(F.length + 150, F.width + 130),
     new THREE.MeshBasicMaterial({ map: createApronTexture() }),
@@ -626,10 +630,12 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=CONFIG
   pitch.material.onBeforeCompile=pitchLight;
   apron.material.onBeforeCompile=apronLight;
 
+  await yieldUI();
   scene.userData.goals = new GoalSystem(scene);
   // Угловые флажки: четыре в углах поля, живут на ветру и гнутся от игроков
   scene.userData.corners = new CornerFlags(scene);
   buildBoards(scene);
+  await yieldUI();
   const stands = buildStands(scene);
   for(const stand of stands) scene.userData.bowl.add(stand);
   buildTouchline(scene, stands, PACK.teams);
@@ -645,6 +651,7 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=CONFIG
   scene.userData.flares = new Flares(scene, stands);
   scene.userData.midges = new Midges(scene);
   scene.userData.wave = new CrowdWave(stands);
+  await yieldUI();
   scene.userData.supporters=new Supporters(scene,stands,PACK.teams);
   // Бумага берёт фанатские секторы у пиротехники — сектор у них общий
   scene.userData.confetti = new Confetti(scene, scene.userData.flares);
@@ -653,6 +660,7 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=CONFIG
   // (40,40,-30), не связанных с мачтами ничем. Теперь лампы стоят В МАЧТАХ:
   // от одних и тех же координат считаются столбы, гало, пятна на газоне,
   // конусы, веер теней и контровая кайма — расходиться им нельзя.
+  await yieldUI();
   const LT = CONFIG.atmosphere.light;
   const lamps=[], masts=mastPositions();
   masts.forEach((m, i) => {

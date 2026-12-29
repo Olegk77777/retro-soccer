@@ -1,6 +1,7 @@
 // Большие карты задают состояние дёрна. Мелкая фактура, проходы катка
 // и известь привязаны к метрам поля и переживают любой размер экрана.
 import { CONFIG } from './config.js';
+import { yieldUI } from './warmup.js';
 
 function generator(seed) {
   let x=seed;
@@ -30,7 +31,7 @@ function patches(w,h,pixelWidth,pixelHeight,seed) {
 
 // Три исходника отличаются и яркостью, и цветом. Отделяем пятна
 // вытоптанного дёрна от общего тона. Работаем один раз при загрузке карты.
-export function gradeTurf(ctx,kind,scale) {
+export async function gradeTurf(ctx,kind,scale) {
   const T=CONFIG.atmosphere.pitchTexture;
   const {width:w,height:h}=ctx.canvas;
   const image=ctx.getImageData(0,0,w,h), pixels=image.data;
@@ -45,14 +46,19 @@ export function gradeTurf(ctx,kind,scale) {
   const contrast=T.contrast*(kind==='clean' ? .49 : 1);
   const moisture=patches(w,h,scale*4.2,scale*3.3,725);
   const shoots=patches(w,h,scale*.38,scale*.93,843);
-  for(let y=0,i=0;y<h;y++) for(let x=0;x<w;x++,i+=4) {
-    const tufts=shoots(x,y);
-    const dry=moisture(x+(.5+.5*tufts)*scale,y)+.37*tufts;
-    const delta=(pixels[i+1]-avg)*contrast+tufts*3.4;
-    const soil=k*Math.min(1,Math.max(0,(pixels[i]-pixels[i+1]-warm-3)*.086));
-    pixels[i]=T.green[0]+delta+soil*42+dry*7.1;
-    pixels[i+1]=T.green[1]+delta-soil*8+dry*2.7;
-    pixels[i+2]=T.green[2]+delta*.86-soil*11-dry*3.5;
+  // Четыре карты могут прийти в один кадр. Красим полосами в памяти,
+  // давая браузеру принять нажатие. На поле выводим только готовую карту.
+  for(let y=0,i=0;y<h;y++) {
+    if(y && y%48===0)await yieldUI();
+    for(let x=0;x<w;x++,i+=4) {
+      const tufts=shoots(x,y);
+      const dry=moisture(x+(.5+.5*tufts)*scale,y)+.37*tufts;
+      const delta=(pixels[i+1]-avg)*contrast+tufts*3.4;
+      const soil=k*Math.min(1,Math.max(0,(pixels[i]-pixels[i+1]-warm-3)*.086));
+      pixels[i]=T.green[0]+delta+soil*42+dry*7.1;
+      pixels[i+1]=T.green[1]+delta-soil*8+dry*2.7;
+      pixels[i+2]=T.green[2]+delta*.86-soil*11-dry*3.5;
+    }
   }
   ctx.putImageData(image,0,0);
   if(k>0) paintWear(ctx,w,h,scale,k);

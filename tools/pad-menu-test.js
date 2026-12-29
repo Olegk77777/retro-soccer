@@ -21,20 +21,33 @@ export async function checkPadMenu({match:m,input}=window.DBG,frame=()=>new Prom
   try {
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,pad]});
     await frame();
-    await press(12);await press(12);
-    const weather=el('weather-modes').querySelector('[aria-pressed=true]');
-    ok(document.activeElement===weather,'Над уровнем сложности выбранная погода');
-    for(let i=0;i<4 && !focus('random-conditions');i++)await press(15);
+    await press(15);
+    ok(focus('sg-weather'),'Быстрые условия справа от старта');
+    await press(0,4);
+    ok(!el('quick-menu').hidden && document.activeElement===el('light-modes').querySelector('[aria-pressed=true]'),
+      'Переход на выбранный свет одним нажатием');
+    await press(13);
+    ok(el('weather-modes').contains(document.activeElement),'Выбор погоды');
+    await press(13);
     ok(focus('random-conditions'),'Жеребьёвка доступна после погоды');
-    await press(12);
-    ok(document.activeElement===el('light-modes').querySelector('[aria-pressed=true]'),'Переход на выбранный свет');
-    await press(12);
-    ok(document.activeElement===prev,'Над светом выбранная сборная');
-    await press(15);await press(0,5);
-    ok(side()!==prev && !el('sound-gate').classList.contains('hide'),'Смена стороны с удержанием A');
-    await press(14);await press(0);
-    ok(side()===prev,'Возврат сборной');
+    await press(1,3);
+    ok(focus('sg-weather')&&el('quick-menu').hidden,'Возврат к условиям');
+    await press(12);await press(12);
+    ok(document.activeElement.value==='away','Выбор гостей');
+    await press(0,5);
+    ok(side().value==='away' && !el('sound-gate').classList.contains('hide'),'Смена стороны с удержанием A');
     await press(12);await press(0);
+    ok(side().value==='home','Выбор хозяев');
+    if(prev!==side()) {
+      await press(13);
+      if(prev.value==='watch')await press(13);
+      await press(0);
+      await press(12);
+      if(prev.value==='watch')await press(12);
+    }
+    for(let i=0;i<2 && !el('cover-links').contains(document.activeElement);i++)await press(12);
+    for(let i=0;i<2 && !focus('sg-roster');i++)await press(15);
+    await press(0);
     ok(!el('roster').hidden && !el('match-book').hidden,'Переход к составам');
     pad.axes[1]=.81;await frame();pad.axes[1]=0;await frame();
     ok(el('roster').contains(document.activeElement),'Стик выбирает футболиста');
@@ -56,7 +69,7 @@ export async function checkPadMenu({match:m,input}=window.DBG,frame=()=>new Prom
     await press(15);
     ok(!el('move-grid').hidden && el('skill-name').textContent!==player,'Следующий игрок со стика');
     await press(1,3);ok(focus('sg-roster')&&el('match-book').hidden,'Возврат ровно на один экран');
-    await press(14);await press(0);
+    await press(15);await press(15);await press(15);await press(0);
     ok(el('settings').classList.contains('show'),'Настройки');
     await waitFocus('set-duration');
     const length=el('set-duration'), before=length.selectedIndex;
@@ -71,8 +84,11 @@ export async function checkPadMenu({match:m,input}=window.DBG,frame=()=>new Prom
     await press(dir===14 ? 15 : 14);
     await press(1);
     ok(focus('sg-settings') && !el('settings').classList.contains('show'),'B закрыло настройки');
-    await press(12);await press(15);
-    ok(focus('sg-no'),'Выбор без звука');
+    await press(14);
+    ok(focus('sg-sound'),'Переключатель звука');
+    if(el('sg-sound').getAttribute('aria-pressed')==='true')await press(0);
+    await press(1);
+    ok(focus('sg-yes') && el('sg-sound').getAttribute('aria-pressed')==='false','Возврат к старту без звука');
     await press(0,8);
     ok(m.state==='intro' && !m.skipLineups && !input.pass.held && input.pass._edge==null,
       'Удержание старта не отправило пас');

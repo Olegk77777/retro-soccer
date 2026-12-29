@@ -1,51 +1,19 @@
 // Одна обработка нажатия для всех окон. Крестовина и левый стик ходят
 // по пунктам. Повторяем только направление, пока открыт тот же раздел.
-import { stepFocus } from './album.js';
+import { el, cycle, stepFocus, stepValue, spatialFocus } from './menu-ui.js';
 
-const el=id=>document.getElementById(id);
-const cycle=(list,at,step)=>list[(at+step+list.length)%list.length];
 const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
 
-function cover(key) {
-  const start=el('sg-yes');
-  const rows=['#side-modes','#light-modes','#weather-modes','#level-modes','.sg-row','#cover-links']
-    .map(id=>[...document.querySelectorAll('#sound-gate '+id+' button:not(:disabled)')]);
-  rows[2].push(el('random-conditions'));
-  const active=rows.some(r=>r.includes(document.activeElement))?document.activeElement:start;
-  const row=rows.find(r=>r.includes(active));
-  if(key==='Enter') { active.click();return; }
-  if(key==='Escape') { start.focus();return; }
-  const dir=key==='ArrowUp'||key==='ArrowLeft'?-1:1;
-  if(key==='ArrowUp'||key==='ArrowDown') {
-    const next=cycle(rows,rows.indexOf(row),dir);
-    (next.find(b=>b.getAttribute('aria-pressed')==='true') || next[0]).focus();
-  } else cycle(row,row.indexOf(active),dir).focus();
-}
-
-function settings(root,key) {
-  const b=document.activeElement;
+function settings(menu,key,edge) {
   if(key==='Escape') { el('settings-close').click();return; }
-  if(key==='ArrowUp'||key==='ArrowDown'||!root.contains(b)) {
-    stepFocus(root,key==='ArrowUp');return;
-  }
-  const dir=key==='ArrowLeft'?-1:1;
-  if (key==='Enter' && !b.matches('input,select')) { b.click();return; }
-  if (b.matches('select')) {
-    const options=[...b.options].filter(o=>!o.disabled);
-    const value=cycle(options,options.indexOf(b.selectedOptions[0]),dir);
-    if(!value || b.value===value.value) return;
-    b.value=value.value;
-  } else if (b.matches('input[type=range]')) {
-    if (key==='Enter') {stepFocus(root,false);return;}
-    const old=b.value;
-    if (dir<0) b.stepDown(); else b.stepUp();
-    if(old===b.value) return;
-  } else {
-    stepFocus(root,dir<0);
-    return;
-  }
-  b.dispatchEvent(new Event('input',{bubbles:true}));
-  b.dispatchEvent(new Event('change',{bubbles:true}));
+  if(edge&0x30)return menu.settings.turn(edge&16?-1:1);
+  const b=document.activeElement;
+  if(!key)return;
+  if(key!=='Enter')return menu.settings.arrow(key);
+  if(!el('settings').contains(b))return stepFocus(el('settings'),false);
+  if(b.matches('select,[role=switch]'))return stepValue(b,1);
+  if(b.matches('input,#guide-list,#setting-pages button'))return menu.settings.arrow('ArrowDown');
+  b.click();
 }
 
 function book(album,key,edge) {
@@ -61,11 +29,12 @@ function book(album,key,edge) {
   } else if(key) album.navigate(key);
 }
 
-export function mountMenuPad(input,album,fixture) {
+export function mountMenuPad(menu) {
   let prev=0, axis=0, held=0, last=null;
   const pointer=()=>document.body.classList.remove('menu-pad');
   for(const ev of ['pointerdown','keydown']) window.addEventListener(ev,pointer,true);
   return (pad,dt,reviewing)=>{
+    const {input,album,fixture}=menu;
     if(!pad) {
       if(last || prev)pointer();
       last=null;
@@ -85,7 +54,7 @@ export function mountMenuPad(input,album,fixture) {
       !el('screen-help').hidden ? el('screen-help') :
       el('settings').classList.contains('show') ? el('settings') :
       album?.open ? el('match-book') :
-      !el('sound-gate').classList.contains('hide') ? el('sound-gate') : fixture?.panel();
+      menu.open ? menu.panel() : fixture?.panel();
     if(!root || last!==root || !move || move!==(prev&0xf000)) held=0;
     else if((held+=dt)>.41) {edge|=move; held-=.115;}
     prev=now;
@@ -93,13 +62,21 @@ export function mountMenuPad(input,album,fixture) {
     if(!root || !edge) return;
     const key=edge&2?'Escape':edge&1?'Enter':arrows.find((_,i)=>edge&(1<<(i+12)));
     document.body.classList.add('menu-pad');
-    if(edge&3) input.menuButton=edge&2?1:0;
+    if(edge&3) {
+      menu.button=edge&2?1:0;
+      if(input)input.menuButton=menu.button;
+    }
     if(root.id==='screen-help') {
       if(edge&3) el('screen-dismiss').click();
     } else if(root.id==='match-book') book(album,key,edge);
+    else if(root.id==='settings') settings(menu,key,edge);
     else if(!key) return;
-    else if(root.id==='sound-gate') cover(key);
-    else if(root.id==='settings') settings(root,key);
-    else fixture.choose(root,key);
+    else if(menu.open)menu.navigate(key);
+    else if(root.id==='pause-card') {
+      const back=el('leave-game').hidden ? el('pause-resume') : el('leave-back');
+      if(key==='Escape')back.click();
+      else if(key==='Enter')(root.contains(document.activeElement)?document.activeElement:back).click();
+      else spatialFocus(root,key,back);
+    } else fixture.choose(root,key);
   };
 }

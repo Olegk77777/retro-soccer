@@ -24,7 +24,7 @@ test('Запасная разметка охватывает всю игру и 
     assert.doesNotMatch(old,/@container|\bcq[wh]\b|\dcq[wh]|@media [^{]*(?:[<>]| or )|\.\.\/textures\//);
     assert.equal((old.match(/@media /g)||[]).length,(css.match(/@(?:media|container) /g)||[]).length);
   }
-  assert.ok(lists.some(c=>fitCSS(c).includes('url(./textures/tv/cover.svg)')));
+  assert.ok(lists.some(c=>fitCSS(c).includes('url(./textures/tv/arena.webp)')));
   assert.ok(lists.some(c=>fitCSS(c).includes('url(./textures/type/match98-air-bold.woff2)')));
 });
 test('В старом меню пауза и кнопки скрыты и при открытии нескольких панелей',()=>{

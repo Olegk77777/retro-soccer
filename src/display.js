@@ -30,16 +30,16 @@ export function protectField(event,suspended) {
     !!event.target?.closest?.('#game, .tbtn, #left-pad, #right-pad, #gesture-viz');
 }
 
-export function mountDisplay(input,relayout,lost) {
+export function mountDisplay(menu) {
   const el=id=>document.getElementById(id);
   const api=displayAPI(document),ios=appleTouch(navigator);
   const app=fromHome(navigator,q=>matchMedia(q).matches) ||
-    (!api.active && input.touch.enabled && matchMedia('(display-mode: fullscreen)').matches);
+    (!api.active && menu.touch && matchMedia('(display-mode: fullscreen)').matches);
   const key=el('key-full'),gate=el('sound-gate'),settings=el('settings'),pause=el('pause-card');
   const panel=el('tv-panel'), controls=[...panel.querySelectorAll('.knob,#key-sharp,#key-pitch')];
   const help=el('screen-help'),done=el('screen-dismiss');
   const body=document.body;
-  const touch=()=>input.touch.enabled || ios;
+  const touch=()=>menu.touch || ios;
   let shown=api.active, waiting=null, timer;
   let bare=body.classList.contains('tv-full');
   const field=el('tv-screen');
@@ -51,13 +51,13 @@ export function mountDisplay(input,relayout,lost) {
   // Кнопка одна, на том же месте в шапке открытого меню. На поле
   // при двух руках у пользователя вообще нет мишени, сворачивающей игру.
   function place() {
-    const menu=settings.classList.contains('show') && !settings.classList.contains('quick');
+    const menu=settings.classList.contains('show');
     const covered=!gate.classList.contains('hide');
     let slot=null;
     if(menu) slot=el('screen-settings');
     else if(!pause.hidden) slot=el('screen-pause');
-    else if(!body.classList.contains('tv-full')) slot=panel;
     else if(covered) slot=el('screen-cover');
+    else if(!body.classList.contains('tv-full')) slot=panel;
     const terminal=app && !api.active;
     key.hidden=terminal || !slot;
     if(!slot) return;
@@ -83,8 +83,8 @@ export function mountDisplay(input,relayout,lost) {
     }
     if(host===panel && key.parentNode===panel) panel.insertBefore(key,el('key-menu'));
     place();
-    relayout();
-    requestAnimationFrame(relayout);
+    menu.relayout?.();
+    requestAnimationFrame(()=>menu.relayout?.());
   }
   function hint(fail=false) {
     el('screen-steps').hidden=!ios;
@@ -95,7 +95,7 @@ export function mountDisplay(input,relayout,lost) {
     el('screen-caption').textContent=ios?'Игра без вкладок':'Во весь экран';
     help.hidden=false;
     help.firstElementChild.scrollTop=0;
-    input.clear();
+    menu.input?.clear();
     done.focus({preventScroll:true});
   }
   function hide() {
@@ -124,9 +124,9 @@ export function mountDisplay(input,relayout,lost) {
     bare=now;
     finish();
     try {localStorage.setItem('f98.fullscreen',now?'1':'0');} catch {}
-    input.clear();
+    menu.input?.clear();
     fit();
-    if(interrupted && touch() && gate.classList.contains('hide') && !settings.classList.contains('show')) lost();
+    if(interrupted && touch() && gate.classList.contains('hide') && !settings.classList.contains('show')) menu.lost?.();
   }
   function denied() {
     if(!waiting) return;
@@ -159,7 +159,7 @@ export function mountDisplay(input,relayout,lost) {
   for(const e of [gate,settings,pause])watch.observe(e,{attributeFilter:['class','hidden']});
 
   function guard(e) {
-    if(protectField(e,input.suspended))e.preventDefault();
+    if(protectField(e,menu.input?.suspended ?? true))e.preventDefault();
   }
   // Safari также присылает парные события масштабирования.
   for(const type of ['touchstart','touchmove','gesturestart','gesturechange'])
