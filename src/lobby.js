@@ -112,24 +112,25 @@ const groups={level:'difficulty',duration:'duration',light:'light',weather:'weat
 const hints={rookie:'Больше времени на решение',amateur:'Соперник быстрее вступает в отбор',pro:'Плотная опека и быстрый розыгрыш'};
 const symbols={morning:'sunset',day:'sun',evening:'sunset',night:'moon',dry:'sun',rain:'rain',snow:'snow',fog:'fog'};
 function refresh() {
+  const random=el('set-conditions').value==='random';
   for(const [id,name] of Object.entries(groups)){
     const select=el('set-'+name);
-    for(const b of el(id+'-modes').children)pressed(b,select.value===b.value);
+    const hidden=random && (id==='light' || id==='weather');
+    for(const b of el(id+'-modes').children)pressed(b,!hidden && select.value===b.value);
   }
   const level=el('set-difficulty'),weather=el('set-weather'),light=el('set-light');
-  const random=el('set-conditions').value==='random';
-  const summary=label(light)+' · '+label(weather);
+  const summary=random?'Случайно':label(light)+' · '+label(weather);
   el('sg-level').querySelector('strong').textContent=level.value==='pro'?'Профи':label(level);
   el('sg-duration').querySelector('strong').textContent='2 × '+label(el('set-duration'));
   const button=el('sg-weather');
   button.dataset.random=String(random);
-  button.querySelector('span').textContent=label(light);
-  button.querySelector('strong').textContent=label(weather);
-  button.setAttribute('aria-label','Условия · '+(random?'Случайно · ':'')+summary);
+  button.querySelector('span').textContent=random?'':label(light);
+  button.querySelector('strong').textContent=random?summary:label(weather);
+  button.setAttribute('aria-label',random?summary:'Условия · '+summary);
   button.title=summary;
   button.firstElementChild.querySelector('use').setAttribute('href','#i-'+(random?'random':symbols[weather.value==='dry'?light.value:weather.value]));
-  gate.dataset.weather=weather.value;
-  gate.dataset.light=light.value;
+  gate.dataset.weather=random?'random':weather.value;
+  gate.dataset.light=random?'random':light.value;
 }
 function mountChoices() {
   for(const [id,name] of Object.entries(groups)){
@@ -150,8 +151,7 @@ function mountChoices() {
       b.append(words);
       if(modal)b.append(icon('check'));
       b.onclick=()=>{
-        // Повторное нажатие снимает осадки или туман. При жеребьёвке
-        // первое нажатие закрепляет показанный вариант вручную.
+        // Повторное нажатие снимает осадки или туман только при ручном выборе.
         const off=id==='weather' && select.value===value && el('set-conditions').value==='manual';
         select.value=off?'dry':value;
         select.dispatchEvent(new Event('change',{bubbles:true}));

@@ -1,6 +1,6 @@
 # Футбол 98 (рабочее название)
 
-[Играть в браузере](https://olegk77777.github.io/retro-soccer/?v=match127&pack=retro-legends)
+[Играть в браузере](https://olegk77777.github.io/retro-soccer/?v=secret128&pack=retro-legends)
 
 Футбол 11×11 в стиле вечерней телетрансляции конца 90-х. В открытой версии **Retro Legends** команды и футболисты играют под вымышленными именами. Матч можно пройти от розыгрыша с центра до финального свистка. Игра в разработке.
 
@@ -8,7 +8,7 @@
 
 ## Картинка и повторы
 
-В настройках изображения режим «Авто» подбирает чёткость по текущему монитору. В полный экран для нужного дисплея можно открыть [3840 × 2160](https://olegk77777.github.io/retro-soccer/?v=match127&pack=retro-legends&resolution=3840x2160) или [3840 × 1600](https://olegk77777.github.io/retro-soccer/?v=match127&pack=retro-legends&resolution=3840x1600). В окне другой формы игра сохранит пропорции поля. Настройка показывает, сколько пикселей отрисовано.
+В настройках изображения режим «Авто» подбирает чёткость по текущему монитору. В полный экран для нужного дисплея можно открыть [3840 × 2160](https://olegk77777.github.io/retro-soccer/?v=secret128&pack=retro-legends&resolution=3840x2160) или [3840 × 1600](https://olegk77777.github.io/retro-soccer/?v=secret128&pack=retro-legends&resolution=3840x1600). В окне другой формы игра сохранит пропорции поля. Настройка показывает, сколько пикселей отрисовано.
 
 Для чётких номеров на форме выбери «Чистый RGB» в настройках изображения. Для мягкой картинки с эффектом кинескопа оставь «ТВ-эфир 98».
 
@@ -26,13 +26,13 @@
 
 ## Свет и погода
 
-Нажми на погоду под названиями команд. [Случайно на каждый матч](https://olegk77777.github.io/retro-soccer/?v=match127&pack=retro-legends&conditions=random) выбирает время суток и погоду. Повторное нажатие закрепляет выпавшую пару. На паузе открой **Стадион → Погода**.
+Нажми на погоду под названиями команд и выбери [Случайно](https://olegk77777.github.io/retro-soccer/?v=secret128&pack=retro-legends&conditions=random). Время суток и погода откроются только при выходе на поле. До старта повторное нажатие вернёт ручной выбор. Во время матча смотри **Пауза → Стадион → Погода**.
 
-В [дождь](https://olegk77777.github.io/retro-soccer/?v=match127&pack=retro-legends&weather=rain&light=evening&sky=variable&roof=arc&shade=1) на пути к воротам мяч может замедлиться в луже. Низкий пас оставляет след на воде. На бегу бутсы поднимают мелкие брызги. К концу матча на шортах и подоле заметна земля, после падений пачкаются бок и рукав.
+В [дождь](https://olegk77777.github.io/retro-soccer/?v=secret128&pack=retro-legends&weather=rain&light=evening&sky=variable&roof=arc&shade=1) на пути к воротам мяч может замедлиться в луже. Низкий пас оставляет след на воде. На бегу бутсы поднимают мелкие брызги. К концу матча на шортах и подоле заметна земля, после падений пачкаются бок и рукав.
 
-В [дождливом дневном матче](https://olegk77777.github.io/retro-soccer/?v=match127&pack=retro-legends&weather=rain&light=day&sky=variable&roof=arc&shade=1) особенно хорошо видно, как меняется газон. Шипы вырывают комочки земли с травой, подкат оставляет борозду. За матч вытаптываются участки, где шла игра. В повторе видны следы, оставленные к этому моменту.
+В [дождливом дневном матче](https://olegk77777.github.io/retro-soccer/?v=secret128&pack=retro-legends&weather=rain&light=day&sky=variable&roof=arc&shade=1) особенно хорошо видно, как меняется газон. Шипы вырывают комочки земли с травой, подкат оставляет борозду. За матч вытаптываются участки, где шла игра. В повторе видны следы, оставленные к этому моменту.
 
-В [снегопад](https://olegk77777.github.io/retro-soccer/?v=match127&pack=retro-legends&weather=snow&light=evening&sky=variable) мяч медленнее катится, под бутсами остаются следы. Форма «По погоде» добавляет полевым игрокам перчатки. В [ночном тумане](https://olegk77777.github.io/retro-soccer/?v=match127&pack=retro-legends&weather=fog&light=night) свет прожекторов рассеивается над полем.
+В [снегопад](https://olegk77777.github.io/retro-soccer/?v=secret128&pack=retro-legends&weather=snow&light=evening&sky=variable) мяч медленнее катится, под бутсами остаются следы. Форма «По погоде» добавляет полевым игрокам перчатки. В [ночном тумане](https://olegk77777.github.io/retro-soccer/?v=secret128&pack=retro-legends&weather=fog&light=night) свет прожекторов рассеивается над полем.
 
 ## Составы, навыки и тактика
 

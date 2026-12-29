@@ -204,7 +204,8 @@
 }
 .match-options button .glyph:first-child { width:1em; height:1em; color:#a6ceff; }
 .match-options span { grid-column:2/-1; color:#cbdbf3; font-size:.78em; font-weight:500; }
-#sg-weather[data-random=true] span::after { content:" · авто"; color:var(--lemon); }
+#sg-weather[data-random=true] span { display:none; }
+#sg-weather[data-random=true] .glyph:first-child { display:block; color:var(--lemon); }
 .match-options strong {
   grid-column:1/3; font:600 1.21em/1.3 var(--sport); letter-spacing:.008em; white-space:nowrap;
 }
@@ -331,9 +332,6 @@
   .match-options button { padding-inline:.33em; }
   .match-options button .glyph:last-child { display:none; }
   .match-options button strong { grid-column:1/-1; font-size:max(11px,2.3cqw); }
-  #sg-weather[data-random=true] span::after { content:none; }
-  #sg-weather[data-random=true] .glyph:first-child { display:block; width:.9em; height:.9em; color:var(--lemon); }
-  #sg-weather[data-random=true] span { grid-column:2/-1; }
 }
 @container (max-height:360px) and (min-aspect-ratio:1/1) {
   #sound-gate { --hit:36px; }
@@ -418,6 +416,11 @@
   .match-options strong { font-size:1.05em; }
   .date-line { margin-bottom:.46cqh; }
   #sg-yes { padding:.56em 1em; }
+}
+
+@container (max-width:360px) {
+  #sg-weather[data-random=true] { padding-inline:.36em; column-gap:0; }
+  #sg-weather[data-random=true] .glyph:last-child { width:.72em; }
 }
 
 /* Отклик на выбор и короткая телевизионная перебивка при старте. */

@@ -147,15 +147,24 @@ function environment(menu,{select,load,range,save,remember,onAttach,get}) {
     return +v===0?'Выкл':v+'%';
   });
 
-  const pair=()=>({light:light.value,weather:weather.value});
-  function present(p,random) {
+  const [time,sky]=(get('lastConditions')||'').split(' ');
+  let previous={light:time,weather:sky};
+  function present(random) {
     const game=menu.game;
+    // До выхода с обложки даже предпросмотр стадиона и форма используют
+    // прежнюю пару. Отмена и перезагрузка не расходуют жеребьёвку.
+    const surprise=random && menu.open;
+    const p=random && !menu.open ? chooseConditions(previous) : {light:light.value,weather:weather.value};
+    light.closest('.option').hidden=weather.closest('.option').hidden=surprise;
     light.value=p.light;
     weather.value=CONFIG.weather.mode=p.weather;
     conditions.value=random?'random':'manual';
-    field('shade').disabled=field('sky').disabled=!modes[p.light].sun;
+    field('shade').disabled=field('sky').disabled=!surprise && !modes[p.light].sun;
     pressed(el('random-conditions'),random);
-    if(random)remember('lastConditions',p.light+' '+p.weather);
+    if(!menu.open) {
+      previous=p;
+      remember('lastConditions',p.light+' '+p.weather);
+    }
     if(game) {
       const d=game.scene.userData;
       d.rain.set(CONFIG.weather.wet);
@@ -168,26 +177,25 @@ function environment(menu,{select,load,range,save,remember,onAttach,get}) {
   }
   function set(random,changed) {
     const wasRandom=conditions.value==='random';
-    present(random?chooseConditions(pair()):pair(),random);
+    present(random);
     save('conditions',conditions.value);
     if(!changed || wasRandom || changed===light)save('light',light.value);
     if(!changed || wasRandom || changed===weather)save('weather',weather.value);
   }
-  const [time,sky]=(get('lastConditions')||'').split(' ');
-  const auto=randomConditions(menu.query,get('conditions'));
-  present(auto?chooseConditions({light:time,weather:sky}):pair(),auto);
+  const applyConditions=()=>present(conditions.value==='random');
+  present(randomConditions(menu.query,get('conditions')));
   for(const sel of [weather,light])sel.addEventListener('change',()=>set(false,sel));
   conditions.addEventListener('change',()=>set(conditions.value==='random'));
   el('random-conditions').onclick=()=>set(conditions.value!=='random');
   onAttach(game=>{
-    present(pair(),conditions.value==='random');
+    applyConditions();
     game.match.onRematch=()=>{
       game.scene.userData.rain.reset();
       game.scene.userData.winter.reset();
-      if(conditions.value==='random')present(chooseConditions(pair()),true);
+      applyConditions();
     };
   });
-  return {roof,kit};
+  return {roof,kit,applyConditions};
 }
 
 function sound(menu,{range}) {

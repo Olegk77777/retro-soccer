@@ -106,6 +106,7 @@ function closeGate(sound) {
   document.body.classList.remove('front');
   document.activeElement?.blur();
   el('set-duration').disabled=true;
+  lobby.prefs.applyConditions();
   if(lobby.series)match.startShootout(true);
   lobby.relayout();
   crt.cut();

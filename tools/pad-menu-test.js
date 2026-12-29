@@ -24,10 +24,16 @@ export async function checkPadMenu({match:m,input}=window.DBG,frame=()=>new Prom
     await press(15);
     ok(focus('sg-weather'),'Быстрые условия справа от старта');
     await press(0,4);
-    ok(!el('quick-menu').hidden && document.activeElement===el('light-modes').querySelector('[aria-pressed=true]'),
-      'Переход на выбранный свет одним нажатием');
-    await press(13);
-    ok(el('weather-modes').contains(document.activeElement),'Выбор погоды');
+    if(el('set-conditions').value==='random') {
+      ok(!el('quick-menu').hidden && focus('random-conditions'),'Вход на случайный выбор без показа пары');
+      await press(12);
+      ok(el('weather-modes').contains(document.activeElement),'Возврат к погоде');
+    } else {
+      ok(!el('quick-menu').hidden && document.activeElement===el('light-modes').querySelector('[aria-pressed=true]'),
+        'Переход на выбранный свет одним нажатием');
+      await press(13);
+      ok(el('weather-modes').contains(document.activeElement),'Выбор погоды');
+    }
     await press(13);
     ok(focus('random-conditions'),'Жеребьёвка доступна после погоды');
     await press(1,3);
