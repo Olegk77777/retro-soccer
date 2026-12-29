@@ -950,7 +950,7 @@ export const CONFIG = {
       // грудь и лоб на модели находятся на разных расстояниях от таза.
       bodyLowY:.25, bodyTopY:2.095, minAir:.335, edge:.108,
       prepare:.255, follow:.226, horizon:2.7, plant:.22,
-      runHeight:.95, catchHeight:1.48,
+      runHeight:.95, runOffset:.25, catchHeight:1.48,
       keepRun: 0.5,         // …плюс доля бега игрока (мяч катится вместе с ним)
       dropRefY: 1.35,       // высота, на которой падение с корпуса полное:
                             // приняв мяч у самой земли, вниз его не вколачиваем

@@ -67,8 +67,11 @@ export function airRead(p,ball,assigned) {
       const k=Math.sign(Math.abs(side)>.08 ? side : p.look?.profile?.foot==='L'?1:-1);
       fx=.46*ux-.888*k*uz; fz=.46*uz+.888*k*ux;
     }
-    const reach=T.parts[part].ahead*h;
-    const side=foot ? clamp((vx*fz-vz*fx)*.77,-.21,.21) : 0;
+    // На диагональном забросе мяч догоняет бегущего со спины.
+    // Ставим корпус ближе к линии полёта, чтобы мяч успел пройти
+    // от плеча к ближнему бедру. Доступность по-прежнему даёт airPoint.
+    const reach=(rolling ? T.runOffset : T.parts[part].ahead)*h;
+    const side=foot && !rolling ? clamp((vx*fz-vz*fx)*.77,-.21,.21) : 0;
     const tx=x-reach*fx-side*fz, tz=z-reach*fz+side*fx;
     const ahead=Math.min(t,.082);
     const ax=tx-pos.x-p.vel.x*ahead, az=tz-pos.z-p.vel.z*ahead;

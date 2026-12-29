@@ -2,6 +2,7 @@
 // Сверяем расчёт с полётом реального мяча в двух направлениях атаки.
 import {matchRandom,sequence} from '../src/match-random.js';
 import {passStrikeKind} from '../src/ai/steering.js';
+import {spaceArc} from '../src/ai/loft.js';
 export function checkLoft({match:m,ball,goals,CONFIG:C}=window.DBG) {
   const dt=1/60, old=matchRandom.next, human=m.teams.indexOf(m.humanTeam), rows=[];
   const check=(v,title)=>{if(!v)throw Error(title+' · '+JSON.stringify(rows));};
@@ -48,5 +49,53 @@ export function checkLoft({match:m,ball,goals,CONFIG:C}=window.DBG) {
     return rows;
   } finally {
     matchRandom.next=old;m.chooseTeam(human);m.kickoff(0);
+  }
+}
+
+// Мяч обгоняет бегущего форварда наискосок. Без защитника видна
+// собственная ошибка последнего шага, даже если мяч потом догонят.
+export function checkDiagonal({match:m,ball,goals,input,CONFIG:C}=window.DBG) {
+  const dt=1/60, old=matchRandom.next, human=m.teams.indexOf(m.humanTeam);
+  const rows=[],errors=[], b=ball.mesh.position;
+  try {
+    for(const manual of [false,true])for(const id of [0,1]) {
+      for(const [d,z,v] of [[18,-8,2.8],[21,5,6.4],[24,12,2.8],[27,-12,6.4]]) {
+        const x=Math.sqrt(d*d-z*z);
+        matchRandom.next=sequence(38);input.clear();m.chooseTeam(manual?id:-1);
+        m.clock=0;m.kickoff(0);goals.reset();
+        Object.assign(m,{state:'play',opening:6,introCam:null,clock:30,stoppage:0,score:[0,0]});
+        const t=m.teams[id],s=t.side,opp=m.otherTeam(t);
+        const from=t.players[7],runner=t.kickPair[0];
+        for(const [i,p] of m.allPlayers.entries())p.reset(s*(-25-i*.6),27,0);
+        opp.keeper.reset(s*52,0,-s*Math.PI/2);
+        opp.players[1].reset(s*x,-24,0);
+        from.reset(s*5.57,0,s*Math.PI/2);
+        runner.reset(s*(6+x-7.8),z*1.078,s*Math.PI/2);
+        runner.vel.x=s*v;runner.vel.z=-z*.058;
+        b.set(s*6,C.ball.radius,0);ball.vel.set(0,0,0);ball.spin=0;
+        if(manual)m.setControlled(from);
+        m.toucher=from;from.isToucher=from.keptTouch=true;m.lastTouch=from;
+        m.possession=t;t.attacking=true;
+        const arc=spaceArc(d,35-7*(d-15)/14),dir={x:s*x/d,z:z/d};
+        if(!from.aiKick(ball,dir,arc.power,arc.lift,0,'cross'))throw Error('Нет удара');
+        t.commitPass({mate:runner,target:{x:s*(6+x),z},dir,space:true,lob:true,...arc},from);
+        let hit=null,near=Infinity;
+        for(let n=0;n<145;n++) {
+          ball.update(dt);input.update(dt);m.update(dt);goals.update(dt,m.allPlayers);
+          const a=runner.group.position;
+          if(b.y<2.12 && n>30)near=Math.min(near,Math.hypot(a.x-b.x,a.z-b.z));
+          if(m.lastTouch!==from || m.state!=='play') {
+            if(m.lastTouch===runner && runner.airPose?.hit)hit=runner.airPose.part;
+            break;
+          }
+        }
+        rows.push({id,manual,d,z,hit,near});
+        if(!hit)errors.push(rows.at(-1));
+      }
+    }
+    if(errors.length)throw Error('Пропущен заброс в свободной зоне '+JSON.stringify(errors));
+    return rows;
+  } finally {
+    matchRandom.next=old;input.clear();m.chooseTeam(human);m.kickoff(0);
   }
 }
