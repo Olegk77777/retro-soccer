@@ -3,6 +3,8 @@
 import { SKILLS, TRAITS, rate } from './skills.js';
 import { boardSlots, formation } from './lineup.js';
 import { paintFlag } from './telecast.js';
+import { attackingPoint, defendingPoint } from './ai/patterns.js';
+import { CONFIG } from './config.js';
 
 const el = id => document.getElementById(id);
 const groups = [
@@ -72,18 +74,70 @@ function showSkills(team,i,picture) {
   grid.lastElementChild.append(tag('small','Оценки от 1 до 100'));
 }
 
+// Один эпизод для обеих сборных. Подаём в общий расчёт только
+// положение мяча, не переставляя живых игроков во время паузы.
+function phaseSlots(team,phase) {
+  const attack=phase==='attack', s=team.side, F=CONFIG.field;
+  const b={x:(attack ? 17 : -11)*s,z:-17*s};
+  const view={side:s,style:team.style,defence:team.defence,plan:team.plan,phase:'PROGRESS',
+    defLineX:team.defLineTarget({mesh:{position:b}})};
+  const position=attack ? attackingPoint : defendingPoint;
+  const plot=p=>({x:50+92*s*p.x/F.length,y:50+92*s*p.z/F.width});
+  const slots=team.players.map(p=>p.isKeeper ? {x:8,y:50} : plot(position(view,p,b)));
+  // Цифра на маленьком экране шире игрока. Чуть разводим только
+  // плашки на доске, оставляя привычные стороны и расстояния линий.
+  const ball=plot(b), points=[...slots,ball];
+  for(let n=0;n<16;n++) for(let i=0;i<slots.length;i++) {
+    const a=slots[i];
+    for(let j=i+1;j<points.length;j++) {
+      const b=points[j], isBall=b===ball;
+      const dx=b.x-a.x, dy=b.y-a.y;
+      const x=(isBall ? 6.1 : 8.35)-Math.abs(dx), y=(isBall ? 8.9 : 11.55)-Math.abs(dy);
+      if(x<=0 || y<=0) continue;
+      const axis=x<y ? 'x' : 'y';
+      const push=(Math.sign(b[axis]-a[axis])||1)*Math.min(x,y)*(isBall?1:.5);
+      a[axis]-=push;
+      if(!isBall) b[axis]+=push;
+    }
+  }
+  return {slots,ball};
+}
+
+function moveBoard(team,phase) {
+  const field=el('scheme-board'), tabs=el('scheme-phases'), t=team.style.tactics;
+  if(!t) phase='lineup';
+  tabs.hidden=!t;
+  for(const b of tabs.children) b.setAttribute('aria-pressed',String(phase===b.value));
+  const {slots,ball}=phase==='lineup' ? {slots:boardSlots(t,[9,28,57,89],36)} : phaseSlots(team,phase);
+  field.dataset.phase=phase;
+  field.querySelectorAll('button').forEach((dot,i)=>{
+    dot.style.left=slots[i].x+'%';
+    dot.style.top=slots[i].y+'%';
+  });
+  const symbol=field.querySelector('i');
+  symbol.hidden=!ball;
+  if(ball) {
+    symbol.style.left=ball.x+'%';
+    symbol.style.top=ball.y+'%';
+  }
+}
+
 function showScheme(team,tactics,chosen,open) {
   const field=el('scheme-board');
   field.replaceChildren(el('plan-board').querySelector('svg').cloneNode(true));
-  const slots=boardSlots(tactics,[9,28,57,89],36);
+  const ball=tag('i');
+  ball.setAttribute('aria-hidden','true');
+  const legend=tag('strong');
+  const name=i=>legend.textContent=team.squad[i].number+'  '+team.squad[i].name;
+  name(chosen);
+  field.append(ball,legend);
   for(const [i,p] of team.squad.entries()) {
     const dot=tag('button');
     dot.type='button';
     dot.setAttribute('aria-label',p.number+' · '+p.name+' · Навыки');
     dot.setAttribute('aria-current',String(i===chosen));
-    dot.style.left=slots[i].x+'%';
-    dot.style.top=slots[i].y+'%';
     dot.append(tag('b',p.number),tag('span',p.name));
+    dot.addEventListener('focus',()=>name(i));
     dot.addEventListener('click',()=>open(i));
     field.append(dot);
   }
@@ -104,6 +158,11 @@ function showScheme(team,tactics,chosen,open) {
 
 export function mountDossier(teams, switchTeam, flip, open) {
   const tabs=el('dossier-switch');
+  let active=teams[0], phase='lineup';
+  for(const b of el('scheme-phases').children) b.addEventListener('click',()=>{
+    phase=b.value;
+    moveBoard(active,phase);
+  });
   teams.forEach(({data},i)=>{
     const b=tag('button',data.short);
     b.type='button';
@@ -121,8 +180,11 @@ export function mountDossier(teams, switchTeam, flip, open) {
     for (const [j,b] of [...tabs.children].entries()) b.setAttribute('aria-pressed',String(j===side));
     el('skill-page').hidden=scheme;
     el('scheme-page').hidden=!scheme;
-    if (scheme) showScheme(data,style.tactics,i,open);
-    else showSkills(data,i,picture);
+    if (scheme) {
+      active=teams[side];
+      showScheme(data,style.tactics,i,open);
+      moveBoard(active,phase);
+    } else showSkills(data,i,picture);
     el('dossier').scrollTop=0;
   };
 }

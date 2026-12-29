@@ -115,8 +115,10 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
       card.append(badge);
     }
     const role = player.role === 'playmaker10' ? 'Плеймейкер'
-      : index === 0 ? 'Вратарь' : index < 5 ? 'Защитник'
-      : player.profile ? (player.profile.position==='ST' ? 'Нападающий' : 'Полузащитник')
+      : index === 0 ? 'Вратарь'
+      : player.profile ? (['CB','FB'].includes(player.profile.position) ? 'Защитник'
+        : player.profile.position==='ST' ? 'Нападающий' : 'Полузащитник')
+      : index < 5 ? 'Защитник'
       : index < 9 ? 'Полузащитник' : 'Нападающий';
     const row = span('', 'album-data');
     row.append(span(player.name, 'selected-name'), span(role, 'role'));

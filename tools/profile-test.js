@@ -49,7 +49,20 @@ export async function checkProfiles({match}) {
       const squad=t.data.squad, slots=boardSlots(t.style.tactics,[9,28,57,89],36);
       list('#dossier-switch button')[side].click();
       ok(pick('#dossier-team b').textContent===formation(t.style.tactics),'Номер схемы');
-      fit('#scheme-page');
+      const positions=()=>list('#scheme-board button').map(b=>[parseFloat(b.style.left),parseFloat(b.style.top)]);
+      const phase=value=>{
+        const b=pick('#scheme-phases [value="'+value+'"]');
+        b.click();
+        ok(b.getAttribute('aria-pressed')==='true','Выбрана фаза '+value);
+        fit('#scheme-page');
+        return positions();
+      };
+      const base=positions(), attack=phase('attack'), defence=phase('defence');
+      ok(attack[1][0]>defence[1][0]+18 && attack[4][0]>defence[4][0]+13,'Подключения на краях');
+      ok(attack[1][1]<50 && attack[4][1]>50,'Поле всегда развёрнуто вправо');
+      ok(attack[9][0]>defence[9][0] && attack[10][0]>defence[10][0],'Перестроение впереди');
+      ok(attack.concat(defence).flat().every(n=>n>=4 && n<=96),'Расстановка в границах поля');
+      ok(JSON.stringify(phase('lineup'))===JSON.stringify(base),'Восстановлена схема');
       for(const [i,p] of squad.entries()) {
         const b=list('#scheme-board button')[i];
         ok(b.querySelector('span').textContent===p.name && Number(b.querySelector('b').textContent)===p.number &&

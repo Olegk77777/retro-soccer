@@ -37,7 +37,7 @@ export function trapOutlet(t) {
       const pos=p.group.position;
       const travel=Math.hypot(x-pos.x,z-pos.z);
       if (travel>C.radius) continue;
-      const rank=travel + Math.abs(z)*(centre?.56:.23) + d*.18 + s*dx*.22 -
+      const rank=travel + Math.abs(z)*(centre ? .56 : .23) + d*.18 + s*dx*.22 -
         (t.trap?.p===p && t.trap.to===to ? C.keep : 0);
       if (rank<cost) {
         cost=rank;
