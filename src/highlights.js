@@ -3,6 +3,23 @@
 // Скелеты, сетки и мяч общие с матчем, копируем только значения движения.
 import { CONFIG } from './config.js';
 
+// Находим начало последней серии передач по часам записи. Игровая
+// минута здесь не подходит, её скорость зависит от длительности матча.
+// Первый приём должен быть виден вместе с движением навстречу мячу.
+export function buildUp(touches,team,at,kind) {
+  const c=CONFIG.replay.highlights, limit=kind==='goal'?c.attack:c.chance;
+  let first=null;
+  for(let i=touches.length-1;i>=0;i--) {
+    const hit=touches[i];
+    if(!Number.isFinite(hit.at) || at-hit.at>limit)break;
+    if(hit.p.team===team)first=hit.at;
+    // Не обрезаем атаку из-за отскока от защитника или ловли при сейве.
+    else if(first!==null && first-hit.at>c.ricochet)break;
+  }
+  if(first===null)return c.before;
+  return Math.max(c.before,Math.min(limit,at-first+c.lead));
+}
+
 function excerpt(r,first,peak,last) {
   const n=last-first+1, start=r._at(first)/r.stride;
   const tape=Object.create(Object.getPrototypeOf(r));
@@ -76,7 +93,8 @@ export class Highlights {
     while(peak>0 && time(peak)>e.at+.5/r.rate)peak--;
     if(Math.abs(time(peak)-e.at)>2/r.rate)return;
     let first=peak,last=peak;
-    while(first>0 && peak-first<Math.round(C.before*r.rate) &&
+    const lead=Math.round((e.before??C.before)*r.rate);
+    while(first>0 && peak-first<lead &&
           time(first)-time(first-1)<=2/r.rate)first--;
     while(last<r.count-1 && last-peak<Math.round(C.after*r.rate) &&
           time(last+1)-time(last)<=2/r.rate)last++;

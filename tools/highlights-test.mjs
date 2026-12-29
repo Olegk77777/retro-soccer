@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Highlights} from '../src/highlights.js';
+import {Highlights,buildUp} from '../src/highlights.js';
 
 class Tape {
   constructor() {
@@ -26,6 +26,27 @@ class Tape {
 }
 const event=(r,kind='goal',rank=4)=>({at:r.elapsed,kind,rank,name:'Р. Карлес',minute:'4′'});
 const opt={before:3,after:.8,count:3,bytes:1000000};
+test('В гол попадают завязка атаки и передача с фланга, короткий рикошет сохраняет цепочку',()=>{
+  const A={},B={};
+  const touches=times=>times.map(dt=>({at:22-Math.abs(dt),p:{team:dt>0?A:B}}));
+  const group=touches([-7.6,6.8,6.13,5.17,4.17,-2.68,2.65]);
+  const span=buildUp(group,A,22,'goal');
+  assert.ok(span>6.8 && span<7.6);
+  assert.ok(buildUp(group,A,22,'post')<span);
+  assert.equal(buildUp(touches([6.8,-4.1,2.2,1.1]),A,22,'goal'),4.2);
+  assert.equal(buildUp(touches([8.8,1.1,-.04]),A,22,'save'),4.2);
+  assert.equal(buildUp([],A,22,'goal'),4.2);
+  assert.equal(buildUp([{p:{team:A}}],A,22,'goal'),4.2);
+});
+
+test('Длинная комбинация укладывается в кольцо и обрывается на предыдущей остановке',()=>{
+  const h=new Highlights(opt),r=new Tape();
+  r.run(98);h.cue({...event(r),before:6.6});r.run(9);h.step(r);
+  assert.equal(h.clips[0].tape.goalFrame,66);
+  r.elapsed+=5;r.run(38);h.cue({...event(r),before:7});r.run(9);h.step(r);
+  assert.equal(h.clips[1].tape.goalFrame,37);
+});
+
 test('Запись после оборота кольца сохраняет позы, сетку и мяч между кадрами',()=>{
   const h=new Highlights(opt),r=new Tape();
   r.run(155);h.cue(event(r));h.step(r);

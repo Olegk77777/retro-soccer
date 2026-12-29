@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { sanction, positionsForKick, aimKick, kickAxis, runUpDistance } from './free-kick.js';
 import { takeSnapshot, flagged } from './line.js';
 import { playOn } from './advantage.js';
+import { buildUp } from './highlights.js';
 import { MatchBook } from './discipline.js';
 import { Changes } from './changes.js';
 import { recoverAfterFoul, releaseAtWhistle } from './foul-view.js';
@@ -897,7 +898,7 @@ export class Match {
       if(frame && frame!==this.lastFrameHit) {
         this.lastFrameHit=frame;
         const shot=this.fixture.current;
-        if(shot) this.keepMoment(frame.kind==='post'?'post':'bar',3,shot.name);
+        if(shot) this.keepMoment(frame.kind==='post'?'post':'bar',3,shot.name,this.teams[shot.team]);
       }
       this.checkOutOfPlay();
     }
@@ -1023,7 +1024,7 @@ export class Match {
           const last=this.teams[i].keeper.gk?.last;
           const held=last?.outcome==='catch';
           const reach=Math.min(1,last?.rel ?? 0);
-          this.keepMoment('save',1+reach+(held?0:.5),this.teams[i].keeper.name);
+          this.keepMoment('save',1+reach+(held?0:.5),this.teams[i].keeper.name,this.teams[1-i]);
           if (held && reach<CONFIG.audio.events.saveReach) crowdApplause(.28,'catch');
           else crowdGasp(.63+.37*reach,'save');
         }
@@ -1078,7 +1079,7 @@ export class Match {
     this._possClaim = null;
     const log=this.touchLog;
     if (!log.length || log[log.length-1].p!==p) {
-      log.push({p,t:this.clock});
+      log.push({p,t:this.clock,at:this.replay.elapsed});
       if(log.length>12) log.shift();
     }
   }
@@ -2422,8 +2423,10 @@ export class Match {
     if (lit) flareHiss(lit, F.life);
   }
 
-  keepMoment(kind,rank,name) {
-    this.replay.highlights.cue({kind,rank,name,at:this.replay.elapsed,
+  keepMoment(kind,rank,name,team) {
+    const at=this.replay.elapsed;
+    const before=buildUp(this.touchLog,team,at,kind);
+    this.replay.highlights.cue({kind,rank,name,at,before,
       minute:goalMinute(this.clock,this.fixture.period)});
   }
 
@@ -2452,7 +2455,7 @@ export class Match {
     // крупный план в конце серии повторов
     this._scorerPlayer = this.findScorer(scorerIdx);
     this.fixture.goal(this,scorerIdx,this._scorerPlayer);
-    this.keepMoment('goal',4,this.fixture.goals[this.fixture.goals.length-1].name);
+    this.keepMoment('goal',4,this.fixture.goals[this.fixture.goals.length-1].name,this.teams[scorerIdx]);
     this.replay.markGoal(this._scorerPlayer ? this.replay.players.indexOf(this._scorerPlayer) : -1);
     // Стадион взрывается: рёв трибун, шквал фотовспышек, сектора светлеют
     crowdCheer(1);

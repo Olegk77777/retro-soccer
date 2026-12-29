@@ -3842,7 +3842,10 @@ export const CONFIG = {
   replay: {
     rate: 30,             // снимков в секунду (в буфер пишем позы, не физику)
     memory: 30,           // сек истории каждого розыгрыша
-    highlights: { before:4.2, after:1.1, count:6, bytes:18*1024*1024 },
+    highlights: {
+      before:4.2, after:1.1, count:6, bytes:18*1024*1024,
+      attack:7.6, chance:5.6, lead:.48, ricochet:.22,
+    },
     // Общие планы подборки. Размеры в метрах, ход панорамы и объектива в секундах.
     director: {
       lead:1.26, trail:.91, goalLead:1.43, box:16, head:2.04,
