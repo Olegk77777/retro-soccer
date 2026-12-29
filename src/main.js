@@ -41,7 +41,7 @@ renderer.setPixelRatio(1); // рендерим в маленькую текст�
 const viewOptions = new URLSearchParams(location.search);
 const requestedLight = viewOptions.get('light');
 const skySelect=document.getElementById('set-sky'), roofSelect=document.getElementById('set-roof');
-const roofs=await fetch('./data/stadiums.json?v=ref115')
+const roofs=await fetch('./data/stadiums.json?v=cup116')
   .then(r=>r.json()).catch(()=>({arc:{...CONFIG.atmosphere.roof,label:'АРКА'}}));
 for(const [id,profile] of Object.entries(roofs))roofSelect.add(new Option(profile.label,id));
 loadOption(roofSelect,'roof');
@@ -89,6 +89,7 @@ const commentary = new Commentary(voice);
 let match = null;
 if (PACK.teams) {
   match = new Match(scene, ball, goals, input, PACK.teams);
+  match.replay.rain=rain;
   trackFieldSounds(match.replay);
 } else {
   console.error('Пак без составов: матч не запущен.');
@@ -1188,7 +1189,7 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
     match.discipline.draw(review.active);
     scene.userData.cameraCrew.update(ball.mesh.position,divots.time.value);
     scene.userData.supporters.update(camera,match,divots.time.value,crt.height);
-    rain.update(camera,crt.height,divots.time.value,gateOpen ? t : null);
+    rain.update(camera,crt.height,divots.time.value,gateOpen ? t : null,review?.active ? review.r.showers : undefined);
   }
   scene.userData.grass.update(camera,crt.height,match);
   updateRim(camera,stadium.sun);

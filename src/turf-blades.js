@@ -7,6 +7,8 @@ import { pitchLight } from './stadium-light.js';
 
 const shape=/* glsl */`
   uniform vec4 uPatch;
+  uniform sampler2D uRelief;
+  uniform float uWet,uWear,uLevel;
   uniform vec2 uWorldSize;
   uniform vec3 uBallLoad;
   uniform int uFeet;
@@ -23,6 +25,10 @@ const blades=/* glsl */`
   vec2 root=uPatch.xy+delta;
   float range=length(delta);
   float h=(1.-smoothstep(uPatch.z*.20,uPatch.z*.49,range))*uPatch.w;
+  // Глубокие лужи остаются открытыми, на кромке видны редкие травинки.
+  vec4 soil=texture2D(uRelief,.5+root/uWorldSize);
+  h*=1.-uWet*smoothstep(-.046,.106,soil.r-uLevel+.062*(aBunch.w-.5));
+  h*=1.-smoothstep(.46,.98,soil.g)*uWear*.69;
   float pressed=0.;
   if (h<=0. || any(greaterThan(abs(root),uWorldSize*.5))) {
     transformed=vec3(root.x,-.1,root.y);
@@ -56,7 +62,7 @@ function patchBlades(shader) {
   Object.assign(shader.uniforms,this.userData.contact);
   shader.uniforms.uWorldSize={ value:new THREE.Vector2(CONFIG.field.length,CONFIG.field.width) };
   shader.vertexShader=shape+shader.vertexShader.replace('#include <begin_vertex>','vec3 transformed;\n'+blades);
-  shader.fragmentShader='varying float vTip;\n'+shader.fragmentShader.replace(
+  shader.fragmentShader='#define GRASS_TIPS\nvarying float vTip;\n'+shader.fragmentShader.replace(
     '#include <opaque_fragment>','outgoingLight*=vTip;\n#include <opaque_fragment>');
 }
 

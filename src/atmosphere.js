@@ -847,12 +847,15 @@ export class GroundShadows {
           const foot=limb.foot.getWorldPosition(this._shoe);
           const angle=Math.atan2(toe.x-foot.x,toe.z-foot.z);
           const shift=-.5*S.contactLength+.035;
-          d.position.set((foot.x+toe.x)*.5+Math.sin(angle)*shift,.021,
+          // У стопы, опёртой на шипы, кость носка всё ещё над травой.
+          // Узкое ядро под ней расширяется и исчезает при отрыве ноги.
+          const raised=THREE.MathUtils.smoothstep(toe.y,.047,S.contactHeight);
+          d.position.set((foot.x+toe.x)*.5+Math.sin(angle)*shift,.008,
             (foot.z+toe.z)*.5+Math.cos(angle)*shift);
           d.rotation.set(0,angle,0);
-          d.scale.set(S.contactWidth,1,S.contactLength);
+          d.scale.set(S.contactWidth*(1.+.46*raised),1,S.contactLength*(1.+.23*raised));
           d.updateMatrix();
-          this.strength.setX(i,-S.contact*Math.max(0,1-Math.max(0,toe.y)/S.contactHeight));
+          this.strength.setX(i,-S.contact*(1.-raised));
           this.mesh.setMatrixAt(i++,d.matrix);
         }
       }

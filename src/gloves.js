@@ -171,6 +171,7 @@ function material(color, cuff) {
   const m = new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex });
   // Тот же уровень самосвечения, что у формы: перчатка — снаряжение, а не кожа
   m.emissive.setScalar(CONFIG.player.emissive.kit);
+  m.userData.latex=true;
   addRim(m, CONFIG.atmosphere.rim.gearScale);
   matCache.set(key, m);
   return m;

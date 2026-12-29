@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { sequence } from './match-random.js';
 import { sunRig } from './canopy.js';
+import { surfaceAt } from './wet-grass.js';
 import { splashSound } from './sfx.js';
 
 const W=CONFIG.weather, S=W.splash;
@@ -126,6 +127,8 @@ export class Rain {
     this.forward=new THREE.Vector3();
     this.contact=new THREE.Vector3();
     this.offset=0;
+    this.surface=new THREE.Vector2();
+    this.kits=new Set();
     this.reset();
   }
 
@@ -150,6 +153,8 @@ export class Rain {
     geo.setIndex(index);
     geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     this.log=new Float32Array(S.capacity*8);
+    this.legs=new Array(S.capacity);
+    this.stains=new Float32Array(S.capacity);
     const attr=()=>new THREE.InstancedBufferAttribute(new Float32Array(S.visible*4),4).setUsage(THREE.DynamicDrawUsage);
     this.origin=attr();
     this.motion=attr();
@@ -160,11 +165,15 @@ export class Rain {
   }
 
   reset() {
+    for(const mud of this.kits)mud.x=mud.y=0;
+    this.kits.clear();
+    this.legs?.fill(null);
     this.steps=new WeakSet();
     this.slides=new WeakMap();
     this.next=this.count=0;
     this.seq=0;
     this.lastActive=this.firstActive=-1;
+    this.source=null;
     if(this.spray) this.spray.geometry.instanceCount=0;
   }
 
@@ -173,26 +182,75 @@ export class Rain {
     if(this.rain) this.rain.visible=this.spray.visible=wet;
   }
 
-  mark(t,p,dx,dz,k,width,water=1,sound=false) {
+  mark(t,p,dx,dz,k,width,water=1,sound=false,mud=null,side=0) {
     const speed=Math.hypot(dx,dz);
     if(Math.abs(p.x)>59 || Math.abs(p.z)>39) return;
+    const ground=surfaceAt(p,this.scene.userData.getPitchWear(),this.surface);
     const data=this.log, n=this.next*8;
+    this.legs[this.next]=mud;
+    if(mud){
+      this.kits.add(mud);
+      this.stains[this.next]=side*k*ground.y;
+    }
     data[n]=p.x; data[n+1]=p.z; data[n+2]=t; data[n+3]=k;
     data[n+4]=speed>.01 ? dx/speed : 1; data[n+5]=speed>.01 ? dz/speed : 0;
-    data[n+6]=width; data[n+7]=water;
+    data[n+6]=width; data[n+7]=Math.min(1,water*ground.x);
     this.next=(this.next+1)%S.capacity;
     this.count=Math.min(S.capacity,this.count+1);
     if(sound) splashSound(k,p);
   }
 
+  // Сохранённый гол может быть старше кольца матча. Берём события
+  // самого фрагмента и только те ранние следы, которые ещё не смыло.
+  excerpt(first,last) {
+    if(!this.count)return;
+    let count=0, start=0;
+    for(let i=0;i<this.count;i++) {
+      const n=(this.next+S.capacity-1-i)%S.capacity;
+      const t=this.log[n*8+2];
+      if(t>last)continue;
+      if(t<first-12)break;
+      start=n;
+      count++;
+    }
+    if(!count)return;
+    const log=new Float32Array(count*8), stains=new Float32Array(count), legs=[];
+    for(let i=0;i<count;i++) {
+      const n=(start+i)%S.capacity;
+      log.set(this.log.subarray(n*8,n*8+8),i*8);
+      stains[i]=this.stains[n];
+      legs.push(this.legs[n]);
+    }
+    return {log,stains,legs,count,next:0,bytes:log.byteLength+stains.byteLength+8*count};
+  }
+
+  // Тот же журнал касаний определяет мокрые следы на обеих ногах.
+  // Вычисляем их заново по времени показа, в том числе при перемотке.
+  showMud(clock,source) {
+    const {log,count,next,legs,stains}=source;
+    const cap=legs.length;
+    if(!this.kits.size)return;
+    for(const mud of this.kits)mud.x=mud.y=0;
+    for(let i=0;i<count;i++) {
+      const n=(next+cap-1-i)%cap;
+      const age=clock-log[8*n+2];
+      if(age>12)break;
+      const mud=legs[n];
+      if(!mud || age<0)continue;
+      const mark=stains[n]*(1-THREE.MathUtils.smoothstep(age,.5,12));
+      if(mark>0)mud.x=Math.min(1,mud.x+mark);
+      else mud.y=Math.min(1,mud.y-mark);
+    }
+  }
+
   // История на 30 секунд хранится на стороне матча. На видеокарту
   // отправляем события всего за 0,61 с до показанного кадра, даже
   // когда зритель отмотал эпизод назад или поставил его на паузу.
-  showSpray(clock) {
-    const data=this.log;
+  showSpray(clock,source) {
+    const data=source.log, cap=source.legs.length;
     let from=-1, to=-1, count=0;
-    for(let i=0;i<this.count && count<S.visible;i++) {
-      const n=(this.next+S.capacity-1-i)%S.capacity;
+    for(let i=0;i<source.count && count<S.visible;i++) {
+      const n=(source.next+cap-1-i)%cap;
       const dt=clock-data[8*n+2];
       if(dt<-.0001) continue;
       if(dt>.61) break;
@@ -205,7 +263,7 @@ export class Rain {
     this.lastActive=to;
     this.spray.geometry.instanceCount=count;
     for(let i=0;i<count;i++){
-      const n=8*((from+i)%S.capacity);
+      const n=8*((from+i)%cap);
       this.origin.setXYZW(i,data[n],data[n+1],data[n+2],data[n+3]);
       this.motion.setXYZW(i,data[n+4],data[n+5],data[n+6],data[n+7]);
     }
@@ -213,8 +271,8 @@ export class Rain {
   }
 
   step(m) {
-    if(!W.wet || !this.spray) return;
     if(m.state==='intro' && this.count) this.reset();
+    if(!W.wet || !this.spray) return;
     if(m.state!=='play' && m.state!=='restart') return;
     const b=m.ball, t=m.replay.elapsed, q=b.mesh.position;
     if(b.seq && b.seq!==this.seq && q.y<=CONFIG.ball.radius+.07) {
@@ -238,12 +296,17 @@ export class Rain {
         if(!leg.onGrass) { this.steps.delete(leg); continue; }
         if(this.steps.has(leg)) continue;
         this.steps.add(leg);
-        if(speed<S.stepSpeed*S.stepSpeed) continue;
+        // Приставной шаг вратаря тоже поднимает воду. На обычной траве
+        // прежний порог сохраняется, неподвижная опора повторно не срабатывает.
+        if(speed<.12)continue;
+        const slow=speed<S.stepSpeed*S.stepSpeed;
         const boot=leg.toe.getWorldPosition(this.contact);
         if(boot.y>.139) continue;
+        if(slow && surfaceAt(boot,this.scene.userData.getPitchWear(),this.surface).x<.84)continue;
         const k=Math.min(.76,Math.sqrt(speed)*.089);
         const nearBall=(q.x-boot.x)**2+(q.z-boot.z)**2<12;
-        this.mark(t,boot,-v.x,-v.z,k,.14,.54,k>.49 && nearBall);
+        this.mark(t,boot,-v.x,-v.z,k,.14,slow ? .18 : .54,k>.49 && nearBall,
+          p.kitMesh?.material.userData.mud,leg.side);
       }
     }
   }
@@ -254,12 +317,19 @@ export class Rain {
       this.mark(m.replay.elapsed,b.mesh.position,b.vel.x,b.vel.z,Math.min(.94,b.landSpeed*.11),.21,1,true);
   }
 
-  update(camera,height,clock,coverTime) {
+  update(camera,height,clock,coverTime,source=this) {
     if(!W.wet || !this.rain) return;
     if(coverTime!=null) this.offset=coverTime-clock;
     this.seconds.value=this.offset+clock;
     this.clock.value=clock;
-    this.showSpray(clock);
+    if(source!==this.source){
+      this.firstActive=this.lastActive=-1;
+      this.spray.geometry.instanceCount=0;
+      this.source=source;
+      if(source!==this)for(const mud of source.legs)if(mud)this.kits.add(mud);
+    }
+    this.showSpray(clock,source);
+    this.showMud(clock,source);
     this.height.value=height;
     const d=camera.getWorldDirection(this.forward), p=camera.position;
     this.rain.geometry.instanceCount=p.y<6 ? W.drops+W.close : height<600 ? W.lightDrops : W.drops;
