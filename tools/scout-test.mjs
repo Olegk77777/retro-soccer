@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { auditTeam, researchBrief, estimate, draftTeam } from './scout.mjs';
+import { auditTeam, researchBrief, estimate, draftTeam, referencePlayers } from './scout.mjs';
 import { formation, boardSlots, assignLines } from '../src/lineup.js';
 import { rate, SKILLS } from '../src/skills.js';
 
@@ -112,6 +112,25 @@ test('Черновик тренера переводит номера из пр�
   }
 });
 
+test('Расчёт учитывает проверенных игроков третьей сборной и исключает псевдонимы, дубли и открытые черновики',()=>{
+  const left=get('home'),right=get('away');
+  const future=structuredClone(right);
+  future.squad[2].name='ТРЕТИЙ ЗАЩИТНИК';
+  future.squad[2].study.searchName='Third Defender';
+  future.squad[3].name='БЕЗ ИСТОЧНИКА';
+  future.squad[3].study.searchName='Unconfirmed';
+  future.squad[3].study.sources=['missing'];
+  const refs=referencePlayers([left,right,get('home','retro-legends'),future]);
+  assert.equal(refs.length,23);
+  assert.ok(refs.some(p=>p.name==='ТРЕТИЙ ЗАЩИТНИК'));
+  assert.ok(!refs.some(p=>p.name==='БЕЗ ИСТОЧНИКА'));
+  future.study.confidence='draft';
+  assert.equal(referencePlayers([future]).length,0);
+  assert.ok(auditTeam(future).some(msg=>msg.includes('черновик')));
+  future.study.confidence='high';
+  future.squad[2].study.confidence='draft';
+  assert.equal(referencePlayers([future]).length,9);
+});
 test('Новая заявка получает черновик из подтверждённых аналогов и сохраняет известные числа',()=>{
   const t=get('away'), refs=structuredClone(t.squad);
   const p=t.squad[3];

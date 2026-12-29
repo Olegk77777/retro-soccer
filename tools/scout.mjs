@@ -1,6 +1,6 @@
 // Набор команды: запросы к источникам → черновой расчёт → проверка состава.
 // Исторический разбор делает автор по документам турнира. Игра в сеть за ним не ходит.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SKILLS, TRAITS, WEIGHTS, rate } from '../src/skills.js';
@@ -36,6 +36,28 @@ export function researchBrief(team) {
   ];
 }
 
+const reviewed=value=>['high','medium','low'].includes(value);
+const hasEvidence=(e,refs)=>filled(e?.basis) && reviewed(e.confidence) &&
+  Array.isArray(e.sources) && e.sources.length>0 && e.sources.every(k=>Object.hasOwn(refs,k) && goodURL(refs[k]));
+
+// Игрок может встречаться в нескольких протоколах одного турнира.
+// Псевдонимы, черновики и повторное упоминание не увеличивают его вес.
+export function referencePlayers(teams) {
+  const seen=new Map();
+  for(const t of teams) {
+    const s=t.study;
+    if(!filled(s?.period) || !s.sources || s.confidence!=null && !reviewed(s.confidence)) continue;
+    for(const p of t.squad || []) {
+      if(!filled(p.name) || !hasEvidence(p.study,s.sources) ||
+         !Object.hasOwn(WEIGHTS,p.profile?.position) || !Array.isArray(p.profile.traits) ||
+         !Object.keys(SKILLS).every(k=>points(p.skills?.[k]))) continue;
+      const id=[s.period,p.study.searchName||p.name].join('|').toLowerCase();
+      if(!seen.has(id)) seen.set(id,p);
+    }
+  }
+  return [...seen.values()];
+}
+
 // За основу берём только проверенные образцы той же позиции. Черта,
 // подтверждённая у обоих, повышает вес примера. Заданные вручную баллы
 // приоритетны. Ориентир уровня нужен, чтобы клуб из низшей лиги случайно
@@ -47,7 +69,7 @@ export function estimate(player, reference) {
       !player.study?.sources?.length || !filled(player.study?.basis) ||
       !Array.isArray(f.traits) || !f.traits.length || !f.traits.every(k=>Object.hasOwn(TRAITS,k))) return null;
   const peers=reference.filter(p=>p.profile?.position===f.position && p.name!==player.name &&
-    Array.isArray(p.profile.traits) && ['high','medium','low'].includes(p.study?.confidence) &&
+    Array.isArray(p.profile.traits) && reviewed(p.study?.confidence) &&
     p.study.sources?.length && filled(p.study.basis) && Object.keys(SKILLS).every(key=>points(p.skills?.[key])));
   if(!peers.length) return null;
   const weights=peers.map(p=>1+f.traits.filter(trait=>p.profile.traits.includes(trait)).length*2);
@@ -170,6 +192,7 @@ export function auditTeam(team,catalog=styles) {
   const check=(ok,why)=>{ if(!ok) problems.push(why); };
   const study=team.study || {}, refs=study.sources || {};
   check(filled(team.name) && filled(study.period) && filled(study.note),'Нужны название, период и разбор команды');
+  check(study.confidence==null || reviewed(study.confidence),'Команда пока помечена как черновик. Проверь разбор тактики');
   const urls=Object.values(refs);
   check(new Set(urls).size>=2 && urls.every(goodURL),'Нужны источники о составе и тактике с корректными ссылками');
   const selected=catalog.filter(t=>t.id===team.style);
@@ -211,8 +234,7 @@ export function auditTeam(team,catalog=styles) {
     check(filled(p.name) && Number.isInteger(p.number) && p.number>0 && !numbers.has(p.number),
       prefix+'нет имени или неверный номер');
     numbers.add(p.number);
-    check(filled(e.basis) && ['high','medium','low'].includes(e.confidence) &&
-      Array.isArray(e.sources) && e.sources.length>0 && e.sources.every(k=>Object.hasOwn(refs,k) && goodURL(refs[k])),
+    check(hasEvidence(e,refs),
       prefix+'проверь наблюдение, уверенность и ссылки на источники');
     check(Object.hasOwn(WEIGHTS,f.position) && (f.position==='GK')===(i===0) &&
       (i===0 || roles.includes(p.role)) && ['L','B','R'].includes(f.foot),prefix+'неизвестная позиция, роль или нога');
@@ -229,7 +251,9 @@ export function auditTeam(team,catalog=styles) {
 function main(args) {
   const brief=args.includes('--brief'), draft=args.includes('--draft');
   const paths=args.filter(path=>!path.startsWith('--'));
-  const reference=draft ? defaults.flatMap(p=>read(p).squad) : [];
+  const folder=resolve(source,'teams');
+  const reference=draft ? referencePlayers(readdirSync(folder).filter(n=>n.endsWith('.json'))
+    .sort().map(n=>read(resolve(folder,n)))) : [];
   for(const path of (paths.length ? paths : defaults)) {
     const t=read(path);
     if (brief) { console.log(researchBrief(t).join('\n')); continue; }
