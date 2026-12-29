@@ -83,6 +83,13 @@ export function shotError(p,dist,header=false) {
   return header ? a.header : a.finish+(a.distance-a.finish)*clamp((dist-14)/10,0,1);
 }
 
+// С точки важны техника стандарта, реализация и выдержка. По тому же
+// разбросу тренер выбирает очерёдность после штатного пенальтиста.
+export function penaltyError(p) {
+  const a=p?.ability || NEUTRAL;
+  return .4*(a.deadBall ?? 1)+.3*(a.finish ?? 1)+.3*(a.pressure ?? 1);
+}
+
 export function passFactor(p,dist) {
   const a=p.ability || NEUTRAL;
   return a.shortPass+(a.longPass-a.shortPass)*clamp((dist-12)/15,0,1);

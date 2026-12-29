@@ -77,6 +77,8 @@ test('Ошибки удара, выбор дистанции опеки и ск�
 });
 
 import { attackingPoint, defendingPoint, buildUp, specialist, cornerBias } from '../src/ai/patterns.js';
+import { Series } from '../src/penalties.js';
+import { aimKick } from '../src/free-kick.js';
 const tactics=read('styles.json').styles;
 function fixture(side,sign=1){
   const data=read('packs/wc98-real/teams/'+side+'.json');
@@ -86,6 +88,31 @@ function fixture(side,sign=1){
   assignLines(team);
   return team;
 }
+test('После перестановки номеров первым бьёт штатный пенальтист, остальные по навыкам, вратарь замыкает',()=>{
+  const t=fixture('home');
+  t.style={tactics:{setPieces:{penalty:3}}};
+  t.players.forEach((p,i)=>{p.team=t;p.isKeeper=i===0;});
+  t.players[6].ability=skillsFor({skills:{finishing:100,setPiece:100,composure:100}});
+  const series=new Series(),order=[];
+  for(let k=0;k<22;k++){
+    const next=series.taker(t.players);
+    if(k%2===0)order.push(next);
+    series.record('saved',next.number);
+  }
+  assert.equal(order[0],t.players[3]);
+  assert.equal(order[1],t.players[6]);
+  assert.equal(order.at(-1),t.players[0]);
+  assert.equal(new Set(order).size,11);
+  assert.equal(series.taker(t.players),order[0]);
+});
+test('При равной технике с точки важнее хладнокровие, со штрафного остаётся прежняя точность',()=>{
+  const attempt=(type,composure)=>{
+    const taker=make({skills:{composure,setPiece:90,finishing:90}});
+    return aimKick({type,taker,x:41.5,z:0,team:{side:1}},0,.45,()=>.9).dir.z;
+  };
+  assert.ok(attempt('penalty',96)<attempt('penalty',42));
+  assert.equal(attempt('free',96),attempt('free',42));
+});
 test('Подвижные линии команд и выбор стороны не зависят от смены ворот',()=>{
   for(const sign of [-1,1]){
     const br=fixture('home',sign),fr=fixture('away',sign);

@@ -1,6 +1,7 @@
 // Счёт серии живёт отдельно от счёта игры. Индекс стороны на табло
 // постоянен, у ворот меняются местами исполнитель и защищающий вратарь.
 import { CONFIG } from './config.js';
+import { penaltyError } from './skills.js';
 
 export function penaltyAim(v) {
   return Math.abs(v.x)>=Math.abs(v.z) ? v.x : v.z;
@@ -17,7 +18,15 @@ export class Series {
   get round() { return Math.floor(this.shots.length/2)+1; }
 
   taker(players) {
-    return players[CONFIG.match.penalties.order[(this.round-1)%players.length]];
+    const slot=(this.round-1)%players.length;
+    const preferred=players[0]?.team?.style?.tactics?.setPieces?.penalty;
+    const first=players[preferred];
+    if(!first || first.isKeeper) return players[CONFIG.match.penalties.order[slot]];
+    if(slot===0) return first;
+    // Не трогаем порядок заявки. Вратарь выходит после всех полевых.
+    const queue=players.filter(p=>p!==first).sort((a,b)=>
+      Number(!!a.isKeeper)-Number(!!b.isKeeper) || penaltyError(a)-penaltyError(b));
+    return queue[slot-1];
   }
 
   outcome(goal) {
