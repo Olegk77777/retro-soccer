@@ -16,7 +16,8 @@ import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
 import { Footwork } from './footwork.js';
 import { raiseArms } from './celebration.js';
-import { playerGesture, spotReady } from './gestures.js';
+import { playerGesture, spotReady, shoulderPose, centreReady } from './gestures.js';
+import { askChallenge, challengeStep } from './challenge.js';
 import { applyHeadShape } from './headshape.js';
 import { PoseBlend, blendTime } from './pose.js';
 import { faceTexture } from './face.js';
@@ -38,7 +39,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=sun112b')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=pair114')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -568,6 +569,8 @@ export class Player {
     if (!this.isKeeper || !this.model || this.gloves) return;
     try {
       this.gloves = attachGloves(this.model, this.look);
+      if(this.skinMesh && this.gloves.length===2)
+        this.skinMesh.geometry=skinGeometry(this.skinMesh.geometry,this.sleeve.value,true);
     } catch (e) {
       console.error('Перчатки не собрались:', e);
       this.gloves = null;
@@ -1376,6 +1379,7 @@ export class Player {
     this.scanTarget=null;
     this.goalReaction=0;
     this.gesture=null;
+    this.brace=this.challenge=null;
     this.callAfter=0;
     this.setCheer(0);
     this.group.position.set(x, 0, z);
@@ -2686,11 +2690,21 @@ export class Player {
       this._updateStrikeLean(dt);
       // Жест должен попасть в тот же шаг, что и натяжение рукавов.
       const cheering = opts?.celebrateAt > 0;
-      if (opts?.spot) spotReady(this,opts.spot);
+      if (opts?.centre!=null && this.steps?.balance) centreReady(this,opts.centre);
+      else if (opts?.spot) spotReady(this,opts.spot);
       else if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide);
+      else if(this.brace) shoulderPose(this,dt);
       else if(this.gesture) playerGesture(this);
       if (cheering || (this.steps?.balance && (!this.oneShot || this.steps.kick || this.steps.volley)))
         this.steps?.liftShoulders();
+      // Прыжок и клип ловли могут пропустить шаг ног. Перчатки
+      // доводим по мячу уже после сшивки клипов и постановки груди.
+      if (this.steps?.keeper) {
+        for (const leg of this.steps.limbs) {
+          if (this.steps.keeper.gather) this.steps.keeper.arm(this, leg);
+          else leg.stretching = false;
+        }
+      }
       // Волосы и ткань — ПОСЛЕДНИМИ. Раньше нельзя: и микшер, и слой «живой
       // корпус» переписывают поворот головы, и причёска поехала бы за ним
       // с опозданием на кадр.
@@ -3290,7 +3304,9 @@ export class Player {
       const scale=Math.max(1,Math.hypot(mvx,mvz));
       mvx/=scale; mvz/=scale;
     }
-    const urgent=approachMove || strikeMove || receiverMove || aerialMove;
+    const challenge=this.challenge && challengeStep(this,input.move);
+    if(challenge) {mvx=challenge.x;mvz=challenge.z;}
+    const urgent=approachMove || strikeMove || receiverMove || aerialMove || challenge;
     if (feintMove || this.diveT>0 || this.tackleT>0 || this.aerialStrike || downed) {
       const k=Math.min(1,dt*((urgent || feintMove) ? APP.accel : P.accel));
       this.vel.x+=(mvx*maxSpeed-this.vel.x)*k;
@@ -3347,7 +3363,8 @@ export class Player {
       let want;
       const bpp = ball.mesh.position; // bp определяется ниже — берём позицию напрямую
       const bd2 = Math.hypot(bpp.x - pos.x, bpp.z - pos.z);
-      if (this.ballApproach && bd2 > APP.contactRadius) {
+      if(challenge?.face!=null) want=challenge.face;
+      else if (this.ballApproach && bd2 > APP.contactRadius) {
         want = Math.atan2(bpp.x - pos.x, bpp.z - pos.z);
       } else if (this.controlling && bd2 > P.dribbleChaseDist) {
         want = Math.atan2(bpp.x - pos.x, bpp.z - pos.z); // смотрим на мяч, пока догоняем
@@ -5994,74 +6011,7 @@ export class Player {
   }
 
   tryChallenge(ball) {
-    const CH = CONFIG.player.challenge;
-    const P = CONFIG.player;
-    const team = this.team;
-    const m = team && team.match;
-    // На мёртвом мяче (стандарт) толкаться нельзя — свисток бы не дал;
-    // в подкате руки заняты газоном
-    if (!m || m.state === 'restart' || this.challengeCd > 0 ||
-        this.tackleT > 0 || this.isToucher) return false;
-    const owner = m.toucher;
-    if (owner && owner.team === team) return false; // мяч у своих — это пас
-    const pos = this.group.position;
-
-    // Цель навала: владелец в радиусе; мяч ничей и верхом — ближний соперник
-    let target = null;
-    if (owner) {
-      const op = owner.group.position;
-      if (Math.hypot(op.x - pos.x, op.z - pos.z) <= CH.range) target = owner;
-    } else if (ball.mesh.position.y > P.kickMaxBallY) {
-      let bd = Infinity;
-      for (const o of m.otherTeam(team).players) {
-        if (o.isKeeper) continue;
-        const op = o.group.position;
-        const d = Math.hypot(op.x - pos.x, op.z - pos.z);
-        if (d < bd) {
-          bd = d;
-          target = o;
-        }
-      }
-      if (bd > CH.range) target = null;
-    }
-    if (!target) return false;
-
-    const tp = target.group.position;
-    const dx = tp.x - pos.x;
-    const dz = tp.z - pos.z;
-    const dl = Math.hypot(dx, dz) || 1;
-    const nx = dx / dl;
-    const nz = dz / dl;
-    this.challengeCd = CH.cooldown;
-
-    // Толчок по направлению взгляда цели = в спину: сам спотыкаешься
-    if (nx * target.facing.x + nz * target.facing.z > CH.backCos) {
-      this.vel.x *= 0.25;
-      this.vel.z *= 0.25;
-      this.challengeCd = CH.cooldown + CH.stumble;
-      this.playOneShot('trip', 1.5, 0.1);
-      return true;
-    }
-
-    // Честный навал: оттесняем цель, вкладываясь корпусом
-    const leverage=this.ability.mass/(target.ability?.mass ?? 1);
-    target.vel.x += nx * CH.pushTarget * leverage;
-    target.vel.z += nz * CH.pushTarget * leverage;
-    this.vel.x += nx * CH.pushSelf;
-    this.vel.z += nz * CH.pushSelf;
-    if (target.isToucher) {
-      const bp = ball.mesh.position;
-      if (bp.y < P.kickMaxBallY &&
-          Math.hypot(bp.x - tp.x, bp.z - tp.z) < P.controlKeepRadius) {
-        // Сбитое касание: мяч отскакивает — ничей, окно отбора
-        ball.vel.x = nx * CH.looseBall + target.vel.x * 0.4 + (matchRandom.next() - 0.5) * 2;
-        ball.vel.z = nz * CH.looseBall + target.vel.z * 0.4 + (matchRandom.next() - 0.5) * 2;
-        target.kickCooldown = Math.max(target.kickCooldown, CH.targetLock*leverage);
-        target.controlling = false;
-        target.playOneShot('trip', 1.4, 0.12); // сбитый спотыкается
-      }
-    }
-    return true;
+    return askChallenge(this,ball);
   }
 
   // Ближайшая точка КОРПУСА к мячу: вертикальный отрезок от стопы до лба,

@@ -145,6 +145,8 @@ export class Input {
     this._switchQueued = false;
     this._padSwitchPrev = false;
     this._padSwitchHeld = false;
+    this._switchAim=null;
+    this._rightHeld=false;
 
     // СМЕНА ИГРОКА СРАБАТЫВАЕТ НА ОТПУСКАНИИ, а не на нажатии — и это не
     // придирка. Q одновременно и кнопка смены, и модификатор комбо (Q+S —
@@ -177,12 +179,23 @@ export class Input {
         );
       }
       if (e.code==='KeyA') this._feedCross(0,true);
-      if (e.code === 'KeyQ') this._comboUsed = false;
+      if (e.code === 'KeyQ') {
+        this._comboUsed=false;
+        this._switchAim=null;
+      } else if(this.keys.has('KeyQ') && e.code.startsWith('Arrow')) {
+        // Стрелка, зажатая ещё до Q для бега, не меняет обычную смену.
+        const x=this.keys.has('ArrowRight')-this.keys.has('ArrowLeft');
+        const z=this.keys.has('ArrowDown')-this.keys.has('ArrowUp');
+        this._switchAim=x||z ? {x,z} : null;
+      }
       else if (this.comboHeld && COMBO_KEYS.has(e.code)) this._comboUsed = true;
     });
     window.addEventListener('keyup', (e) => {
       if (this.suspended) return;
-      if (e.code === 'KeyQ' && this.keys.has(e.code) && !this._comboUsed) this._switchQueued = true;
+      if(e.code==='KeyQ' && this.keys.has(e.code)) {
+        if(!this._comboUsed) this._switchQueued=this._switchAim || true;
+        this._switchAim=null;
+      }
       if (e.code==='KeyD' && this.keys.has(e.code) && this.shiftHeld) this._fakeRelease=true;
       // Успевший закончиться между тактами короткий перевод стрелок.
       if (e.code.startsWith('Arrow') && this.keys.has(e.code) && !this.turn.end) {
@@ -224,6 +237,9 @@ export class Input {
     this._switchQueued=this._fakeRelease=this._feintPrev=this._crossPressEdge=false;
     this._cross.prevHeld=false;
     this._padSwitchPrev=this._padSwitchHeld=false;
+    this._switchAim=null;
+    // После меню или повтора правый стик должен побывать в центре.
+    this._rightHeld=true;
     this.cancelCross();
     this.feintHeld=this.sprint=false;
   }
@@ -246,7 +262,7 @@ export class Input {
     this._pad.feint = this._pad.sprint = false;
     this._padSwitchHeld = false;
     if (!p) {
-      this._padSwitchPrev = false;
+      this._padSwitchPrev = this._rightHeld = false;
       return;
     }
     const ax = p.axes[0] || 0;
@@ -274,6 +290,15 @@ export class Input {
     if (!sw && this._padSwitchPrev && !this._comboUsed) this._switchQueued = true;
     this._padSwitchPrev = sw;
     this._padSwitchHeld = sw;
+    const x=p.axes[2]||0,z=p.axes[3]||0, tilt=Math.hypot(x,z);
+    if(tilt<CONFIG.ai.switch.reset) this._rightHeld=false;
+    if(!this._rightHeld && tilt>=CONFIG.ai.switch.flick) {
+      this._rightHeld=true;
+      if(!this._comboUsed || !sw) {
+        this._switchQueued={x,z};
+        if(sw) this._comboUsed=true;
+      }
+    }
   }
 
   // Модификатор комбо: Q (клавиатура) или LB/L1 (геймпад) удерживается.
@@ -284,6 +309,12 @@ export class Input {
 
   get comboHeld() {
     return this.keys.has('KeyQ') || this._padSwitchHeld;
+  }
+
+  get switchPreview() {
+    if(this.touch.action==='switch') return this.touch.hand?.aim || true;
+    if(!this.comboHeld || this._comboUsed) return null;
+    return this._switchAim || true;
   }
 
   // Смена игрока: одноразовое событие (Q / LB / СМЕНА).

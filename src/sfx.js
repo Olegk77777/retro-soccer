@@ -245,6 +245,10 @@ export function updateRainSound(on, paused) {
   }
 }
 
+export function shoulderSound(power,position) {
+  return contact('shoulder',A.shoulder*unit(power),A.shoulderCd,undefined,position);
+}
+
 export function turfBrush(strength,slide=false,position) {
   if (strength<.08) return false;
   return contact(slide?'slide':'stud',(slide?A.slide:A.turf)*unit(strength),

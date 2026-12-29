@@ -66,7 +66,8 @@ export function checkFixture({match:m,ball,goals,CONFIG:C}=window.DBG) {
   const beforePass=sunlightTime(m);
   m.beginIntroKickoff(); step(6);
   ok(sunlightTime(m)>beforePass,'После перерыва солнце продолжает движение');
-  ok(m.state==='play' && ball.vel.x<0,'Первый пас идёт своему партнёру');
+  ok(m.state==='play' && ball.vel.x*b.side>0 && ball.mesh.position.x*b.side>0,
+    'Розыгрыш второго тайма идёт вперёд');
   const striker=b.players[9];
   m.clock=3603; ball.mesh.position.set(42,C.ball.radius,2);
   striker.recordShot();

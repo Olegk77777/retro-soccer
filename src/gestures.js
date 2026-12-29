@@ -27,6 +27,46 @@ export function pointArm(p,leg,x,y,z,open,bend,roll,weight) {
   leg.hand.quaternion.slerp(leg.restHand,weight);
 }
 
+// В тесноте игрок закрывает внутренний локоть и выставляет дальнюю
+// руку для равновесия. Опорный шаг продолжает вести Footwork. Направление
+// контакта хранится на поле, смена курса не переворачивает отдачу.
+export function shoulderPose(p,dt) {
+  const C=CONFIG.player.challenge, b=p.brace, m=p.team.match;
+  const t=m.replay.elapsed;
+  if(!p.steps?.balance || m.state!=='play'||p.downT>0||p.tackleT>0||p.aerialStrike||p.oneShot||p.cheer) {
+    p.brace=null;
+    return;
+  }
+  const age=t-b.time, speed=1-Math.exp(-dt*C.load);
+  const load=age<.041;
+  const shock=t-b.hit;
+  const hit=b.impact*smoothstep(shock,0,C.rise)*(1-smoothstep(shock,C.rise,C.recoil));
+  if(shock>C.recoil) b.impact=0;
+  b.weight+=((load?b.target:0)-b.weight)*(load?speed:1-Math.exp(-dt*C.recover));
+  if(!load && b.weight<.025 && !hit) {p.brace=null;return;}
+  if(p.feint || p.steps.kick || p.steps.volley) return;
+  const s=Math.sin(p.rot),c=Math.cos(p.rot);
+  const across=b.x*c-b.z*s, front=b.x*s+b.z*c;
+  b.lean+=(across-b.lean)*speed;
+  const side=b.lean<0?-1:1, power=b.weight, kick=Math.abs(hit);
+  const weight=Math.min(1,power+.62*kick), sideways=Math.abs(b.lean);
+  // Шаг уже переносит вес по ускорению. На входе гасим лишний
+  // завал от виража, оставляя заданный угол плеча над опорой.
+  const ride=Math.max(0,Math.sign(b.lean)*p.steps.balance.cut);
+  const roll=-(.071*power+.162*hit)*b.lean-weight*p.leanZ*.67+.19*b.lean*ride*weight;
+  const pitch=.026*power+.12*front*hit-weight*p.leanX*.62;
+  p._applyBone(p._spineBone,0,pitch,roll);
+  p._applyBone(p._chestBone,-b.lean*(power*.23+.095*hit),.034*power,.43*roll);
+  p._applyBone(p._headBoneLook,b.lean*.16*power,-pitch*.44,-roll*.72);
+  for(const l of p.steps.limbs) {
+    const inside=l.side===side;
+    const guard=weight*(.66+.34*sideways);
+    if(inside) pointArm(p,l,.044*side,-.94,-.075,-.53,1.86,-.51,1-(1-guard)**3);
+    else pointArm(p,l,l.side*(.42+.41*kick),-.75+.52*kick,.05-.48*front,
+      .26,.85-.44*kick,-.16,guard*.93);
+  }
+}
+
 function regret(p,g,t) {
   const time=CONFIG.signals.regret;
   const m=p.team.match;
@@ -66,6 +106,30 @@ export function spotReady(p,r) {
       const rise=Math.sin(t*1.3+l.side*.38);
       pointArm(p,l,.83*l.side,-.22+rise*.27,.4,.25,.41,-.25,w*.88);
     }
+  }
+}
+
+// В центре партнёр показывает, куда ему покатить. Первый отвечает
+// кивком. Пауза между сигналами длиннее самого жеста.
+export function centreReady(p,t) {
+  const m=p.team.match,first=p.team.kickPair[0]===p;
+  const time=t%5.8, side=p.team.side;
+  const go=smoothstep(time,.05,.42)*(1-smoothstep(time,.92,1.38));
+  const nod=smoothstep(time,.48,.68)*(1-smoothstep(time,.68,.98));
+  const take=p.steps.atCenter;
+  if(first) {
+    p._applyBone(p._headBoneLook,side*.41*go,-.13*go+.19*nod);
+    p._applyBone(p._chestBone,side*.085*go,.055*nod);
+  } else {
+    p._applyBone(p._headBoneLook,-side*.22*go,.125*nod);
+    p._applyBone(p._chestBone,side*.18*go,.095*go,.051*go*side);
+  }
+  for(const leg of p.steps.limbs) {
+    const arm=leg.side;
+    const show=!first && arm===side ? go : 0;
+    const ease=Math.sin(m.replay.elapsed*1.83+arm+(first ? 1.7:0));
+    pointArm(p,leg,arm*(.18+.29*show),-.96+.27*show,.027*ease+.55*show,
+      .24+.22*show,.27+.07*ease+.16*show,.11+.62*show,take*(.65+.35*show));
   }
 }
 

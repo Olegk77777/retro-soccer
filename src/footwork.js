@@ -590,19 +590,9 @@ export class Footwork {
     }
     // До свистка обе бутсы стоят на газоне. Удержание замаха здесь
     // оставляло носок одной ноги в воздухе на все время ожидания.
-    const waiting=match?.state==='intro' && !p.isKeeper && speed<.12 &&
-      match.teams[match.kickoffTeam]?.kickPair?.[0]===p;
-    // Встать к мячу и выйти из свободной стойки без скачка таза и пяток.
+    const waiting=(match?.state==='intro' || match?.state==='kickoff') &&
+      !p.isKeeper && speed<.12 && match.teams[match.kickoffTeam]?.kickPair?.includes(p);
     this.atCenter+=((waiting?1:0)-this.atCenter)*(1-Math.exp(-dt*14));
-    if (
-      match?.state === 'kickoff' && speed < 0.12 &&
-      match.ball.mesh.position.distanceToSquared(p.group.position) < 1.21 &&
-      match.teams[match.kickoffTeam]?.kickPair?.[0] === p
-    ) {
-      load = 0.88;
-      prepare = 0.84;
-      this.windSide = p.kickFoot(match.ball) === 'L' ? 1 : -1;
-    }
     const r = match?.restart;
     if (r?.direct && r.phase === 'approach' && r.taker === p && r.kick?.pass) {
       const u = r.t / CONFIG.restart.free.runTime;
@@ -1239,8 +1229,6 @@ export class Footwork {
           leg.arm.quaternion.slerp(q.copy(leg.shoulder.quaternion).invert().multiply(leg.beforeArm), carry);
           leg.fore.quaternion.slerp(leg.beforeFore, carry);
         }
-        if (keeper?.gather) keeper.arm(p, leg);
-        else leg.stretching = false;
       }
     }
   }

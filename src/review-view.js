@@ -1,6 +1,6 @@
 // Виртуальная камера для просмотра на паузе. В одном кольце живут матч,
-// автоматический повтор гола и ручная перемотка. Храним лишь ту позу, к
-// которой надо вернуться, без копирования 30 секунд записи.
+// автоматический повтор гола и ручная перемотка. Короткий фрагмент
+// прошедшего тайма читаем с тем же шагом и той же камерой.
 import { CONFIG } from './config.js';
 import { filmFov } from './broadcast.js';
 
@@ -95,15 +95,19 @@ export class ReviewView {
     this.speed=1;
   }
 
-  get available() { return this.r.count>=this.r.rate*.5; }
+  get available() {
+    const r=this.match.replay;
+    return r.count>=r.rate*.5 || r.highlights.clips.length>0;
+  }
 
-  prepare() {
-    const r=this.r;
+  prepare(tape=this.match.replay) {
+    const r=this.r=tape;
     this.active=true;
     this.play=true;
     this.from=0;
     this.to=r.count-1;
-    this.pos=Math.max(0,r.goalFrame>=0 ? r.goalFrame-2.3*r.rate : this.to-5*r.rate);
+    this.pos=tape===this.match.replay
+      ? Math.max(0,r.goalFrame>=0 ? r.goalFrame-2.3*r.rate : this.to-5*r.rate) : 0;
     this.side=r.data[r._at(this.to)]<0 ? -1 : 1;
     this.cues=[];
     // Между свистком и вводом в игру записи нет. На этой границе
@@ -154,12 +158,14 @@ export class ReviewView {
       this.pos=Math.min(this.to,this.pos+dt*r.rate*this.speeds[this.speed]);
       if(this.pos===this.to) this.play=false;
     }
-    r.playing=true;
+    // Свет, лица и движение трибун в любом режиме смотрят на часы матча.
+    this.match.replay.playing=true;
     r.ball.mark.visible=false;
     this.match.controlledMarker.visible=false;
     const current=Math.floor(this.pos);
     const end=this.ends[current], start=this.starts[current];
     r._showFrame(0,{pos:Math.min(end,this.pos),to:end});
+    this.match.replay.playTime=r.playTime;
     if(this.section!==start) this.crt.cut();
     this.section=start;
 

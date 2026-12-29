@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { Highlights } from './highlights.js';
 import { FieldTrack } from './field-track.js';
 import { SAMPLE_SIZE } from './fabric.js';
 import { hairSize } from './hair-motion.js';
@@ -157,6 +158,7 @@ export class Replay {
     this.halfAt=new Float32Array(this.cap);
     this.playTime = 0;
     this.sounds = new FieldTrack(this.cap);
+    this.highlights = new Highlights();
     // Для неподвижной сетки достаточно пустого кадра. У движущейся
     // сохраняем смещения узлов по трём осям, включая движение вдоль швов.
     this.nets = (ball.goals?.panels || []).map(panel => ({ panel, frames: new Array(this.cap) }));
@@ -203,6 +205,7 @@ export class Replay {
   record(dt, possessionIdx, contactNow = false) {
     if (this.playing) return;
     this.ball.noteStrike();
+    if(this.ball.glove && !this.ball.glove.played) contactNow=true;
     this.acc += dt;
     const step = 1 / this.rate;
     if (this.acc < step) {
@@ -240,6 +243,7 @@ export class Replay {
     this.halfAt[this.head]=0;
     if (this.count < this.cap) this.count++;
     else if (this.goalFrame >= 0) this.goalFrame--; // буфер уехал — метка вместе с ним
+    this.highlights.step(this);
   }
 
   _ballSample(d,o) {
@@ -667,6 +671,7 @@ export class Replay {
   }
 
   stop() {
+    this.highlights.flush(this);
     for (const p of this.players) {
       p.hair?.motion?.resume();
       p.cloth?.resume();

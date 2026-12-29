@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
 import { mountFixtureControls } from './match-report.js';
+import { mountMenuPad } from './menu-pad.js';
 import { mountAlbum, stepFocus } from './album.js';
 import { Rain } from './rain.js';
 import { InstantReplay } from './instant-replay.js';
@@ -25,7 +26,7 @@ import { Commentary } from './commentary.js';
 import { Voice } from './voice.js';
 import { loadCrowd, setCrowdVolume } from './crowd.js';
 import { Radar } from './radar.js';
-import { forceAudio, denyAudio } from './audioctx.js';
+import { forceAudio, denyAudio, onAudioUnlock } from './audioctx.js';
 import {
   LEVELS, DEFAULT_LEVEL, applyDifficulty, askedLevel, currentLevel,
 } from './difficulty.js';
@@ -40,7 +41,7 @@ renderer.setPixelRatio(1); // рендерим в маленькую текст�
 const viewOptions = new URLSearchParams(location.search);
 const requestedLight = viewOptions.get('light');
 const skySelect=document.getElementById('set-sky'), roofSelect=document.getElementById('set-roof');
-const roofs=await fetch('./data/stadiums.json?v=sun112b')
+const roofs=await fetch('./data/stadiums.json?v=pair114')
   .then(r=>r.json()).catch(()=>({arc:{...CONFIG.atmosphere.roof,label:'АРКА'}}));
 for(const [id,profile] of Object.entries(roofs))roofSelect.add(new Option(profile.label,id));
 loadOption(roofSelect,'roof');
@@ -97,6 +98,7 @@ const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 16 / 9, 0.5, 400);
 // Сразу ставим камеру на позицию ТВ-оператора (lerp в цикле — только для слежения за мячом)
 camera.position.set(0, CONFIG.camera.height, CONFIG.camera.distance);
 camera.lookAt(0, 1, 0);
+if(match) match.switchView=camera;
 
 // --- Жучок телеканала в левом верхнем углу ---
 // Картинку назначает ПАК атрибутики: у своей сборки реальный УТ-1, у публичной
@@ -632,30 +634,32 @@ function closeGate() {
 }
 
 if (soundGate) {
+  const audioTap=document.getElementById('audio-tap');
+  audioTap.addEventListener('click',forceAudio);
+  window.addEventListener('keydown',e=>{
+    if(e.code==='Space' && !audioTap.hidden && !paused && !settingsPanel.classList.contains('show')) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      forceAudio();
+    }
+  },true);
   // Тап по плашке не должен взводить игровой жест: слушатели управления сидят
   // на window, и без остановки всплытия ответ на вопрос заодно копил бы замах
   // (та же грабля, что с ручками телевизора и кнопкой ⤡).
   for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) {
-    soundGate.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    for (const node of [soundGate,audioTap])
+      node.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   }
   document.getElementById('sg-yes').addEventListener('click', (e) => {
     e.stopPropagation();
     if (levels.every(({slider})=>+slider.value===0)) defaultMix();
     // Зовём СИНХРОННО, прямо в обработчике нажатия: любой setTimeout между
     // жестом и resume — и браузер считает жест просроченным
-    forceAudio().then((ok) => {
-      if (ok) return;
-      // Бывает и такое (жёсткая политика, беззвучный режим, старый Safari).
-      // Молчать нельзя: игрок ответил «да» и вправе знать, что не вышло, —
-      // следующее касание экрана всё равно попробует ещё раз (слушатели
-      // жестов в audioctx.js живут всё время).
-      console.warn('[audio] браузер не отдал звук даже по нажатию');
-      const hint = document.getElementById('hint');
-      if (hint) {
-        hint.classList.remove('dim');
-        hint.textContent = 'ЗВУК НЕ ВКЛЮЧИЛСЯ — КОСНИСЬ ЭКРАНА ЕЩЁ РАЗ';
-      }
-    });
+    // При старте с геймпада браузер иногда оставляет resume в ожидании
+    // касания. Подсказка исчезает сразу, как только контекст оживает.
+    const timeout=setTimeout(()=>{audioTap.hidden=false;},950);
+    onAudioUnlock(()=>{clearTimeout(timeout);audioTap.hidden=true;});
+    forceAudio();
     closeGate();
   });
   document.getElementById('sg-no').addEventListener('click', (e) => {
@@ -910,6 +914,7 @@ function togglePause(device) {
   input.clear();
 }
 const fixtureControls = match ? mountFixtureControls(match, pauseCard, stepFocus, viewOptions, loadOption, saveOption) : null;
+const menuPad=mountMenuPad(input,album,fixtureControls);
 for (const key of ['stadium','sound']) {
   document.getElementById('pause-'+key).addEventListener('click',e=>{
     e.stopPropagation();
@@ -997,8 +1002,9 @@ function frame() {
   const dt=Math.max(0,Math.min(.1,(now-lastFrame)/1000));
   lastFrame=now;
   const pad=Array.from(navigator.getGamepads?.() || []).find(p=>p?.connected);
-  fixtureControls?.pad(pad);
+  const reviewing=review?.active;
   review?.pad(pad,dt);
+  menuPad(pad,dt,reviewing);
   const startDown=!!pad?.buttons?.[9]?.pressed;
   if(startDown && !startWasDown) togglePause('pad');
   startWasDown=startDown;
@@ -1046,7 +1052,7 @@ function frame() {
   updateCrowd(stopped ? 0 : dt,stopped && !monitoring);
   updateRainSound(CONFIG.weather.wet,stopped && !monitoring);
   // Адрес передачи выбираем по текущему состоянию игры до подмены поз.
-  const receiver = match?.passTarget();
+  const receiver = match?.passTarget() || match?.switchTarget(input.switchPreview);
   if (stopped && motion) motion.state = null;
   try {
     if(review?.active) {

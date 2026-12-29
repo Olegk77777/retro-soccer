@@ -253,8 +253,9 @@ export function setForTurn(p, ball, gx, gz) {
 
 // Парные контакты решаются после шага обеих команд. Двигаем обоих,
 // гасим только встречную скорость, касательная остаётся для обхода.
-export function separateBodies(players) {
+export function separateBodies(players,nearby=null) {
   const gap = CONFIG.ai.shape.contest;
+  const range=nearby ? CONFIG.player.challenge.brace : gap;
   for (let i = 0; i < players.length; i++) {
     const a = players[i],
       u = a.group.position;
@@ -263,8 +264,8 @@ export function separateBodies(players) {
       const b = players[j],
         v = b.group.position;
       if (
-        Math.abs(u.x - v.x) >= gap ||
-        Math.abs(u.z - v.z) >= gap ||
+        Math.abs(u.x - v.x) >= range ||
+        Math.abs(u.z - v.z) >= range ||
         b.downT > 0 ||
         b.tackleT > 0 ||
         b.diveT > 0 ||
@@ -273,6 +274,7 @@ export function separateBodies(players) {
       )
         continue;
       const d = Math.hypot(u.x - v.x, u.z - v.z);
+      if (nearby && d>.001 && d<range) nearby(a,b,(v.x-u.x)/d,(v.z-u.z)/d,d);
       if (d >= gap) continue;
       const x = d ? (u.x - v.x) / d : 1,
         z = d ? (u.z - v.z) / d : 0;

@@ -136,17 +136,28 @@ export class Officials {
     this.lines[0].side = 1;
     this.lines[1].side = -1;
     this.flags=new LineFlags(scene,this.lines);
-    const F = CONFIG.field;
-    // Стартовая точка судьи — по ДАЛЬНЮЮ сторону от ТВ-камеры и камеры
-    // заставки (они стоят на +Z): иначе на крупном плане мяча арбитр
-    // оказывается прямо перед объективом и закрывает пол-кадра.
-    // Ставим через place(): во время ТВ-заставки `Officials.update` не
-    // вызывается вовсе (Match.update выходит раньше), поэтому первым, кто
-    // подтянет тени за телами, окажется только первый кадр игры — а до него
-    // все три тени лежали кучей на стартовой точке Player.reset (−3, 0).
-    this.referee.place(7, -13);
+    this.atCentre(1);
+  }
+
+  atCentre(side) {
+    this.clear();
+    const F=CONFIG.field,O=CONFIG.officials;
+    // После гола и перерыва судья тоже возвращается к центральному
+    // кругу. На общем плане остаётся за парой нападающих.
+    this.referee.place(-side*5, -11);
     this.lines[0].place(20, F.width / 2 + O.lineOffset);
     this.lines[1].place(-20, -(F.width / 2 + O.lineOffset));
+    for (const a of [this.referee,...this.lines]) {
+      a.vel.set(0,0,0);
+      const p=a.body.group.position;
+      a.target.copy(p);
+      a.body.rot=a.body.group.rotation.y=a.face=Math.atan2(-p.x,-p.z);
+    }
+  }
+
+  wait(dt) {
+    this.referee._animate(dt);
+    for (const a of this.lines) a._animate(dt);
   }
 
   clear() {

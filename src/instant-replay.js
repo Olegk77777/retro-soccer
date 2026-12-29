@@ -16,6 +16,8 @@ export class InstantReplay extends ReviewView {
     const fromReport=document.getElementById('report-review');
     fromReport.onclick=()=>this.open(fromReport);
     el('exit').onclick=()=>this.close();
+    el('prev').onclick=()=>this.jump(-1);
+    el('next').onclick=()=>this.jump(1);
     el('back').onclick=()=>this.seek(this.pos-.5);
     el('forward').onclick=()=>this.seek(this.pos+.5);
     el('cue').onclick=()=>this.seek(this.cues.find(t=>t>this.pos+.01) ?? this.cues[0] ?? this.from);
@@ -45,6 +47,8 @@ export class InstantReplay extends ReviewView {
       if(e.key==='ArrowUp') this.angle(this.index+1);
       if(e.key==='ArrowDown') this.angle(this.index-1);
       if(e.code==='KeyC') el('cue').click();
+      if(e.code==='BracketLeft' || e.key==='PageUp') this.jump(-1);
+      if(e.code==='BracketRight' || e.key==='PageDown') this.jump(1);
       if(e.code==='KeyV') el('rate').click();
       if(e.code==='KeyH') this.clean();
       if(e.key===' ') this.toggle();
@@ -58,14 +62,39 @@ export class InstantReplay extends ReviewView {
 
   open(button) {
     if (!this.available || this.active || !button.getClientRects().length) return;
-    this.prepare();
     this.origin=button;
+    const live=this.match.replay;
+    this.items=live.highlights.clips.slice();
+    this.fromReport=this.match.interval;
+    const hasMoments=this.items.length>0;
+    if(live.count>=live.rate*.5) this.items.push({tape:live});
+    el('tag').hidden=hasMoments;
+    el('moments').hidden=!hasMoments;
+    el('prev').disabled=el('next').disabled=this.items.length===1;
     this.pause.hidden=true;
     if(this.match.interval) this.match.hud.statsCard.classList.remove('show');
     document.body.classList.add('reviewing');
     this.panel.hidden=false;
     this.panel.classList.remove('clean');
     this.match.input.clear();
+    this.select(this.fromReport ? 0 : this.items.length-1);
+    this.spaceForBall();
+    el('play').focus({preventScroll:true});
+  }
+
+  jump(delta) {
+    if(this.items.length>1)this.select((this.item+delta+this.items.length)%this.items.length);
+  }
+
+  select(index) {
+    this.item=index;
+    const item=this.items[index];
+    const names={goal:'ГОЛ',save:'СЕЙВ',bar:'ПЕРЕКЛАДИНА',post:'ШТАНГА'};
+    const label=item.kind ? item.minute+' '+names[item.kind]+' · '+item.name : 'ПОСЛЕДНИЙ ЭПИЗОД';
+    const info=el('event');
+    info.textContent=label;
+    info.title=label;
+    this.prepare(item.tape);
     this.lastPos=null;
     this.jog.max=this.to;
     el('cue').disabled=!this.cues.length;
@@ -77,14 +106,25 @@ export class InstantReplay extends ReviewView {
       marks.append(tick);
     }
     this.refresh();
-    this.spaceForBall();
-    el('play').focus({preventScroll:true});
+  }
+
+  show(camera,look,dt) {
+    // На экране отчёта включаем подборку. На паузе зритель сам решает,
+    // листать ли дальше. В текущую игру автоматически не перескакиваем.
+    if(this.play && this.pos>=this.to && this.fromReport && this.items[this.item+1]?.kind)
+      this.select(this.item+1);
+    const running=this.play;
+    super.show(camera,look,dt);
+    if(running && this.fromReport && this.items[this.item+1]?.kind && this.pos>=this.to)
+      this.play=true;
   }
 
   close() {
     if (!this.active) return;
     this.restore();
     this.undo=null;
+    this.r=this.match.replay;
+    this.items=null;
     this.active=false;
     this.panel.hidden=true;
     this.pointers.clear();
@@ -172,7 +212,7 @@ export class InstantReplay extends ReviewView {
 
   pad(pad,dt) {
     let held=0;
-    if (pad) for(const i of [0,1,2,3,4,5,12,13,14,15]) if(pad.buttons[i]?.pressed) held|=1<<i;
+    if (pad) for(const i of [0,1,2,3,4,5,6,7,12,13,14,15]) if(pad.buttons[i]?.pressed) held|=1<<i;
     const edge=held & ~this.held;
     this.held=held;
     if(!this.active || !pad) return;
@@ -181,6 +221,7 @@ export class InstantReplay extends ReviewView {
     if(edge&4) el('cue').click();
     if(edge&8) this.clean();
     if(edge&0x30) this.angle(this.index+(edge&16?-1:1));
+    if(edge&0xc0)this.jump(edge&64?-1:1);
     if(edge&0x3000) el('rate').click();
     if(edge&0xc000) this.seek(this.pos+(edge&0x4000?-.5:.5));
     this.orbit(dead(pad.axes?.[0])*dt*.6,dead(pad.axes?.[1])*dt*.6);

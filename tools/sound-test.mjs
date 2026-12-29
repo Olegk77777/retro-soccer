@@ -43,7 +43,7 @@ test('За лицевой реагируем на удар рядом с кар�
 });
 test('Сухие контакты короткие, не обрезаны, различимы и воспроизводимы при повторе',()=>{
   const checks=new Set();
-  for (const type of ['kick','pass','touch','trap','head','bounce','post','board','net','catch','parry','throw','block','stud','slide']) {
+  for (const type of ['kick','pass','touch','trap','head','bounce','post','board','net','catch','parry','throw','block','stud','slide','shoulder']) {
     const a=impact(48000,type,1);
     assert.ok(a.length<48000 && a.length>1800);
     assert.ok(a.every(Number.isFinite));
@@ -55,7 +55,7 @@ test('Сухие контакты короткие, не обрезаны, ра�
     assert.notDeepEqual(impact(48000,type,2),a);
     checks.add(a.slice(0,150).join());
   }
-  assert.equal(checks.size,15);
+  assert.equal(checks.size,16);
 });
 test('Звук возникает один раз при гашении мяча и молчит при отменённом касании',()=>{
   const p={group:{position:{x:0,z:0}},vel:{x:3,z:0},kickCooldown:0,touchCd:0};

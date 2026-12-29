@@ -37,6 +37,7 @@
 #tv-screen { container-type: size; min-height: 0; }
 #tv-screen [hidden] { display: none !important; }
 #tv-screen button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.menu-pad #tv-screen :is(button, [role=button], select, input):focus,
 #tv-screen :is(button, [role=button], select, input):focus-visible {
   outline: 3px solid #ffed83; outline-offset: 2px; box-shadow:0 0 0 5px var(--tv-ink);
 }
@@ -208,6 +209,14 @@ body.replaying #tv-screen::after {
   font:700 min(2.3cqh,2.7cqw)/1.25 var(--tv-font); letter-spacing:.045em;
   text-shadow:var(--tv-shade); border-top:2px dotted #fff9;
 }
+#audio-tap:not([hidden]) {
+  position:fixed; z-index:13; left:50%; top:calc(var(--safe) + 2.9 * var(--air-size));
+  transform:translateX(-50%) skewX(-7deg); width:max-content; max-width:75%;
+  background:var(--tv-gold); color:var(--tv-ink); border:1px solid var(--tv-ink);
+  padding:.55em .85em; cursor:pointer; font:700 clamp(11px,2cqh,21px)/1.2 var(--tv-font);
+}
+#tv-screen:has(#lineups.show) #audio-tap { top:auto; bottom:var(--safe); }
+.paused #audio-tap, #tv-screen:has(#settings.show) #audio-tap { visibility:hidden; }
 #hint { pointer-events:none; }
 #hint.dim { opacity:0; }
 #hint:not(:empty) {

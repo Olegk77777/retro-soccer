@@ -283,14 +283,16 @@ export function passTime(dist, v0) {
 // Жила методом Player.solveLoftPower; вынесена сюда, когда её понадобилось
 // звать и решателю паса в зону (src/ai/passing.js) — двух копий такой
 // калибровки в проекте быть не должно.
-export function loftPower(dist, theta, targetH, lo, hi) {
+export function loftPower(dist, theta, targetH, lo, hi, arc=null) {
   const B = CONFIG.ball;
-  const fly = (power) => {
+  const fly = (power,trace=false) => {
     let x = 0;
     let y = B.radius;
     let vx = power;
     let vy = power * Math.tan(theta);
-    const dt = 1 / 120;
+    // При поиске заброса нужен тот же такт, что и в полёте матча.
+    // Остальные навесы сохраняют прежнюю калибровку по высоте головы.
+    const dt = arc ? 1/60 : 1/120;
     for (let t = 0; t < 6; t += dt) {
       vy += B.gravity * dt;
       const sp = Math.hypot(vx, vy);
@@ -299,19 +301,35 @@ export function loftPower(dist, theta, targetH, lo, hi) {
         vx *= 1 - k;
         vy *= 1 - k;
       }
+      const prev=y;
       x += vx * dt;
       y += vy * dt;
-      if (vy < 0 && y <= targetH) return x;
+      if(trace) {
+        arc.peak=Math.max(arc.peak,y);
+        // Проекция первой и последней доступных для перехвата точек.
+        if(prev<arc.clear && y>=arc.clear) arc.up=x-(y-arc.clear)*vx/vy;
+        if(prev>=arc.clear && y<arc.clear) arc.down=x-(y-arc.clear)*vx/vy;
+        const h=CONFIG.player.aerial.contactY;
+        if(prev>=h && y<h) {
+          arc.meet=x-(y-h)*vx/vy;
+          arc.at=t+dt-(y-h)/vy;
+        }
+      }
+      if (vy < 0 && y <= targetH) {
+        if(trace) arc.flight=t+dt-(y-targetH)/vy;
+        return arc ? x-(y-targetH)*vx/vy : x;
+      }
       if (y < 0) return x;
     }
     return x;
   };
   let a = lo;
   let b = hi;
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < (arc ? 18 : 26); i++) {
     const mid = (a + b) / 2;
     if (fly(mid) < dist) a = mid; else b = mid;
   }
+  if(arc) arc.distance=fly((a+b)/2,true);
   return (a + b) / 2;
 }
 

@@ -6,6 +6,7 @@
 import { matchRandom } from '../match-random.js';
 import { attackBase, chaseCost, supportAngles, routeValue, leadForRun, leadChannel, throughWindow } from './shape.js';
 import { intent, trapOutlet } from './tactics.js';
+import { loftForRunner } from './loft.js';
 import { attackingPoint, defendingPoint, cornerBias, buildUp } from './patterns.js';
 import { guidance } from '../skills.js';
 import { coverPoint } from './cover.js';
@@ -1740,6 +1741,10 @@ export class Team {
       // Два кандидата на каждого партнёра: «в ноги с упреждением» и «на ход».
       // Пас на ход кладётся ПЕРЕД бегущим (+2 м фикс), иначе мяч приходит
       // в пятки и адресат вынужден тормозить — ровно то, что убивает темп
+      if(!from.isKeeper && this.match.toucher===from) {
+        const loft=loftForRunner(this,from,mate,fp,legal);
+        if(loft) options.push(loft);
+      }
       const cands = [{ kind: 'feet', lead: AI.shape.feetLead, ahead: 0 }];
       const runSpeed = Math.hypot(mate.vel.x, mate.vel.z);
       if (runSpeed > 1.5 || mate === this.runner || mate === this.overlapper) {
@@ -2133,7 +2138,10 @@ export class Team {
       this._passLive = null;
     }
     if (p.team === this && w.from !== p) {
-      if (p === w.mate) this.bump('passOk');
+      if (p === w.mate) {
+        this.bump('passOk');
+        if(w.lob) this.bump('lobOk');
+      }
       this.bump('passKept');
     }
     this._passWait = null;
@@ -2148,7 +2156,8 @@ export class Team {
     this.passAge=0;
     this.bump('pass');
     // Ждём, кто первым тронет мяч: он и решит судьбу передачи
-    if (from) this._passWait = { mate: pass.mate, from, t: this.receiveTimer };
+    if(pass.lob) this.bump('lob');
+    if (from) this._passWait = { mate: pass.mate, from, t: this.receiveTimer, lob:pass.lob };
     // Передача в серии + перевод фланга. Перевод считаем ПО ЗАМЫСЛУ, а не по
     // факту приёма: важно, сколько раз команда решила сменить фланг
     this.seqPasses++;

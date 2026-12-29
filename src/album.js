@@ -235,15 +235,18 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     stepLevel(step) { select(levelSelect.selectedIndex + step); },
     key(e) {
       e.stopImmediatePropagation();
-      if (e.key === 'Tab') stepFocus(book,e.shiftKey);
-      else if (e.key === 'Escape') close();
-      else if (e.key === 'Enter' || e.key === ' ') {
-        if (!e.repeat && book.contains(document.activeElement)) document.activeElement.click();
-      } else if (!dossier.hidden && e.key.startsWith('Arrow')) {
-        if (e.key==='ArrowUp' || e.key==='ArrowDown') {
+      if(this.navigate(e.key,e.shiftKey,e.repeat)) e.preventDefault();
+    },
+    navigate(key,shiftKey=false,repeat=false) {
+      if (key === 'Tab') stepFocus(book,shiftKey);
+      else if (key === 'Escape') close();
+      else if (key === 'Enter' || key === ' ') {
+        if (!repeat && book.contains(document.activeElement)) document.activeElement.click();
+      } else if (!dossier.hidden && key.startsWith('Arrow')) {
+        if (key==='ArrowUp' || key==='ArrowDown') {
           showDossier(isScheme(),1-side,featured[1-side]);
         } else {
-          const i=turn(e.key==='ArrowRight' ? 1 : -1);
+          const i=turn(key==='ArrowRight' ? 1 : -1);
           if (!isScheme()) showDossier(false,side,i);
           else {
             chosen=i;
@@ -253,21 +256,21 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
           }
         }
       } else if (!album.hidden) {
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-          choose(turn(e.key === 'ArrowRight' ? 1 : -1));
+        if (key === 'ArrowLeft' || key === 'ArrowRight') {
+          choose(turn(key === 'ArrowRight' ? 1 : -1));
           grid.children[chosen].focus({preventScroll:true});
         }
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') showAlbum(1-side,featured[1-side]);
-      } else if (e.key.startsWith('Arrow')) {
+        if (key === 'ArrowUp' || key === 'ArrowDown') showAlbum(1-side,featured[1-side]);
+      } else if (key.startsWith('Arrow')) {
         const active = document.activeElement;
         const t = active.parentElement === sheet.lastElementChild ? 1 : 0;
         const rows = sheet.children[t].querySelectorAll('button');
         const i = [...rows].indexOf(active);
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp')
-          rows[i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length].focus();
+        if (key === 'ArrowDown' || key === 'ArrowUp')
+          rows[i < 0 ? 0 : (i + (key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length].focus();
         else sheet.children[1-t].querySelectorAll('button')[Math.max(i,0)].focus();
-      } else return;
-      e.preventDefault();
+      } else return false;
+      return true;
     },
   };
 }

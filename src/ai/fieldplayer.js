@@ -9,6 +9,7 @@ import { repertoire } from '../moves.js';
 import { shotError, guidance } from '../skills.js';
 import { coverPoint, markingPoint } from './cover.js';
 import { shootingLanes, aimSide, squareChance, breakawayShot, openChest, readyToFinish } from './finish.js';
+import { timedRun } from './shape.js';
 import { setForTurn } from '../ground.js';
 import { shotLaunch } from '../free-kick.js';
 import { chipArc, openChip } from '../chip.js';
@@ -41,14 +42,6 @@ export function updateFieldPlayer(p, dt, ball) {
   let sprint = false;
   let face = null;
   let speedCap = null;
-
-  // Розыгрыш с центра: AI замирает по местам лицом к мячу — мяч трогает
-  // только разыгрывающий (человек или скриптовый пас тренера в match.js)
-  if (match.state === 'kickoff') {
-    p.ai.dribDir = null;
-    p.aiUpdate(dt, { x: 0, z: 0 }, { face: Math.atan2(bp.x - pos.x, bp.z - pos.z) });
-    return;
-  }
 
   // Замыкание в одно касание уже идёт (замах): новых решений не принимаем,
   // но и НЕ ЗАМИРАЕМ — ноги добегают до точки контакта. Стойка на месте гасила
@@ -437,14 +430,18 @@ export function updateFieldPlayer(p, dt, ball) {
   // в точку прилёта и там ОТТОЛКНУЛИ ДРУГ ДРУГА от мяча. В воздухе так не
   // бывает: там как раз идут корпус в корпус. Множитель по умолчанию 1 —
   // «Новичок» не меняется, уровни его снижают
-  // Бег за спину начинает сам пас. До него — дуга вдоль линии.
+  // Форвард начинает забегание под движение пасующего. Если передачи
+  // вовремя нет, он снова открывается перед линией.
   if(team.attacking && match.state==='play' && !p.isToucher && p!==team.receiver &&
      !team.airGuards.has(p) && !team.crossAir && !p.aerialStrike && !p.feint) {
     const runs = p === team.runner || p === team.overlapper || p === team.thirdMan;
     const margin = runs ? -AI.shape.runStart : AI.shape.holdLine;
     const room = team.line - margin - team.side * pos.x;
     const cap=Math.max(-.78,room*.42);
-    if (team.side*move.x>cap) {
+    const run=runs && !p.ai.feint && timedRun(p,bp,move);
+    if(run) {
+      move=run;sprint=true;face=null;
+    } else if (team.side*move.x>cap) {
       move.x=team.side*cap;
       sprint=room< -3;
       face=Math.atan2(bp.x-pos.x,bp.z-pos.z);

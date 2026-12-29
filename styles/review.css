@@ -24,6 +24,16 @@ body.reviewing #tv-screen::after,body.reviewing #tv-screen::before { visibility:
   background:var(--tv-head); min-height:max(38px,2.16em); padding:0 .82em;
   pointer-events:auto; border-bottom:.14em solid #4881d7;
 }
+#review-moments:not([hidden]) {
+  position:absolute; left:50%; transform:translateX(-50%); width:min(54%,23em);
+  display:flex; align-items:stretch; gap:2px;
+}
+#review #review-moments button { min-width:2.35em; padding:0; font:inherit; }
+#review-event {
+  flex:auto; padding:.48em .65em .4em; line-height:1.2; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; text-align:center; font-style:italic;
+  text-transform:uppercase; background:var(--tv-red); border-bottom:.14em solid #a51a29;
+}
 #review-deck {
   position:absolute; left:50%; bottom:3.8%; transform:translateX(-50%); width:min(94%,38em);
   padding:.12em .6em .46em; box-shadow:.14em .15em .12em #03154255;
@@ -72,6 +82,9 @@ body.reviewing #tv-screen::after,body.reviewing #tv-screen::before { visibility:
   #review-help { font-size:1em; }
   #review header button { padding:0 .43em; font-size:.88em; }
   #review header span { padding:.23em .62em; }
+  #review-moments:not([hidden]) { width:100%; top:calc(100% + .28em); }
+  #review-event { padding-top:.66em; }
+  #review #review-moments button { min-width:3.25em; }
 }
 @container (max-height: 500px) {
   #review-help { display:none; }
