@@ -39,10 +39,19 @@ async function loadPack() {
   const pack = await fetchJSON(base + 'pack.json' + REVISION);
   // Пути к составам — относительно папки пака (это его данные),
   // пути к текстурам — от корня сайта (они общие для всех паков).
-  const teams = await Promise.all([
+  const [home,away,bench] = await Promise.all([
     fetchJSON(base + pack.teams.home + REVISION),
     fetchJSON(base + pack.teams.away + REVISION),
+    pack.reserves ? fetchJSON(base + pack.reserves + REVISION).catch(e=>{
+      console.warn('Заявка запасных недоступна. Играем стартовым составом.',e);
+      return null;
+    }) : null,
   ]);
+  if(bench) {
+    if(Array.isArray(bench.home)) home.bench=bench.home;
+    if(Array.isArray(bench.away)) away.bench=bench.away;
+  }
+  const teams=[home,away];
 
   return {
     id,

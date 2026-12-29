@@ -77,6 +77,7 @@ writeJSON(resolve(PACKS, TARGET, 'pack.json'), {
   _собрано: `Автоматически из пака ${aliases.source} скриптом tools/build-anon-pack.mjs. Руками не править.`,
   venue: aliases.venue,
   teams: { home: 'teams/home.json', away: 'teams/away.json' },
+  reserves: 'reserves.json',
   textures: {
     studio: aliases.textures.studio,
     boards: aliases.textures.boards,

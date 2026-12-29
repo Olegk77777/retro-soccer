@@ -2106,6 +2106,14 @@ export const CONFIG = {
         reaction:.68, approach:2.85, close:4.05, end:3.6},
       waitMotion:{rate:4.7,open:.48,relax:.44},
     },
+    // Заявка меняется при остановке. Состояние поля, счёт и запас
+    // сил определяют выбор тренера, а не отдельный бросок кубика.
+    changes:{
+      max:3, windows:[55,67,78], closing:87, gap:6,
+      urgent:.44, tired:.73, protect:.77, deficit:.81,
+      caution:.075, energy:2.25, duty:.22, quality:.004, lead:.17, boost:.16,
+      footage:2.5, skip:.48, slide:1.02, midline:3.5,
+    },
     // Контакт оценивается до импульса падения. Первый порог — подкат
     // с риском, второй — опасная атака прямо в ноги сзади на скорости.
     discipline:{
