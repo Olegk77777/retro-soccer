@@ -15,7 +15,9 @@ const {smoothstep}=THREE.MathUtils;
 function fingerCurl(limb,effort,cheer) {
   const bend=1-Math.abs(limb.fore.quaternion.dot(limb.restFore));
   const tension=.45*effort+.38*smoothstep(bend,.038,.36);
-  return tension*(1-cheer)-.24*cheer;
+  // Упираясь в газон, расправляет пальцы. Здесь уже видна поза повтора.
+  const support=smoothstep(limb.hand.matrixWorld.elements[13],.081,.206);
+  return (tension*(1-cheer)-.24*cheer)*support;
 }
 
 function flex(face,press,smile) {

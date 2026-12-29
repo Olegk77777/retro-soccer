@@ -37,7 +37,7 @@ export function fallPose(p) {
   const t=f.age-f.roll, rise=Math.max(0,f.rise-p.downT);
   const lead=ease(t,0,.38);
   const weight=lead*(1-ease(rise,0,.46));
-  rotate(k.hips,y,-f.side*F.yaw*(1-ease(rise,.08,.87)));
+  rotate(k.hips,y,-f.side*F.yaw*(1-ease(rise,.06,f.rise*.85)));
   if(weight<=0)return;
   heading(k);
   // На выдохе голова опускается, затем игрок ищет мяч взглядом.
@@ -62,19 +62,23 @@ function directChild(node,child,world) {
 
 // Возвращаем кисть и локоть на поверхность, сохраняя длину обеих
 // частей руки. Направление сгиба берём из позы, не из направления бега.
-function support(arm,fore,hand,height,jointHeight,weight=0) {
+function support(arm,fore,hand,height,jointHeight,weight=0,plant=0) {
   hand.getWorldPosition(end);
   fore.getWorldPosition(elbow);
-  if(!weight && end.y>=height && elbow.y>=jointHeight)return;
+  if(!weight && !plant && end.y>=height && elbow.y>=jointHeight)return;
   arm.getWorldPosition(root);
   const a=root.distanceTo(elbow),b=elbow.distanceTo(end);
+  axis.subVectors(end,root).normalize();
   end.y=Math.max(end.y,height);
-  if(weight)end.lerp(hold,weight);
+  if(weight || plant)end.lerp(hold,weight || plant);
   dir.subVectors(end,root);
   const d=clamp(dir.length(),Math.abs(a-b)+.008,a+b-.001);
   dir.normalize();
   const x=(d*d+a*a-b*b)/(2*d), h=Math.sqrt(Math.max(0,a*a-x*x));
   pole.subVectors(elbow,root);
+  // Поворачиваем всю плоскость локтя вместе с запястьем. При одной
+  // проекции локоть может перескочить через линию плечо — кисть.
+  if(!weight) pole.applyQuaternion(turn.setFromUnitVectors(axis,dir));
   if(weight)pole.lerp(lean,weight);
   pole.addScaledVector(dir,-pole.dot(dir)).normalize();
   clearTurf(pole,dir,root.y+x*dir.y,h,jointHeight);
@@ -108,9 +112,25 @@ function boot({upper,lower,foot,toe}) {
   }
 }
 
-function brace({arm,fore,hand,side,restArm,restFore,restHand},weight) {
+function brace({arm,fore,hand,side,restArm,restFore,restHand},weight,f,rise) {
+  // Одна рука уже под плечом, вторая возвращается с ушибленного бедра.
+  // Когда ладонь принимает вес, оставляем точку опоры в координатах поля.
+  const upper=side===f.side, key=upper?'topPalm':'basePalm';
+  const release=upper ? .285 : .34;
+  const height=hand.getWorldPosition(point).y;
+  let plant=0, lift=0;
+  if(!weight && rise>-.06 && rise<.79) {
+    if(!f[key] && rise<.15 && height<.13)f[key]={pos:point.clone().setY(.047),start:rise};
+    if(f[key]) {
+      const {pos,start}=f[key];
+      const push=ease(rise,release,release+.296);
+      plant=ease(rise,start,start+.082)*(1-push);
+      lift=.184*ease(rise,release-.017,release+.173)*(1-ease(rise,.59,.79));
+      hold.copy(pos);hold.y+=lift;
+    }
+  }
+  support(arm,fore,hand,.054+lift,.079,weight,plant);
   const blend=(1-ease(hand.getWorldPosition(point).y,.074,.185))*(1-weight);
-  support(arm,fore,hand,.054,.079,weight);
   if(weight)hand.quaternion.slerp(restHand,weight);
   if(!blend)return;
   hand.getWorldPosition(end);
@@ -151,22 +171,43 @@ function underside(mesh) {
 }
 
 function onGrass(p) {
-  const w=ease(p.fall.age,.46,.57)*ease(p.downT,.61,.88);
+  const w=ease(p.fall.age,.46,.57)*ease(p.downT,.08,.32);
   if(!w)return;
   p.group.updateMatrixWorld(true);
   const ground=Math.min(underside(p.kitMesh),underside(p.skinMesh));
   if(!Number.isFinite(ground))return;
   const k=p.steps.hips;
   k.getWorldPosition(point);
-  point.y-=clamp(ground+.003,-.075,.028)*w;
+  point.y-=clamp(ground+.003,-.075,.052)*w;
   k.position.copy(k.parent.worldToLocal(point));
+}
+
+// Перенос веса на ведущее колено. В исходной записи таз успевал
+// подняться выше затылка. Поднимаем взгляд и грудь вслед за опорой,
+// не уводя колени вместе с наклоном таза.
+function pushUp(k,rise) {
+  const effort=ease(rise,.17,.615)*(1-ease(rise,.78,.97));
+  if(!effort)return;
+  heading(k);
+  k.head.getWorldPosition(point).sub(hip);
+  const pitch=Math.atan2(point.y,Math.hypot(point.x,point.z));
+  const aim=.244+.34*ease(rise,.26,.795)+.38*ease(rise,.59,.91);
+  const lift=effort*Math.max(0,aim-pitch);
+  rotate(k.hips,across,-.44*lift);
+  for (const leg of k.limbs)rotate(leg.upper,across,.44*lift);
+  rotate(k.spine,across,-.46*lift);
+  rotate(k.mid,across,-.24*lift);
+  rotate(k.neck,across,-.23*lift);
 }
 
 export function fallSupport(p) {
   const k=p.steps,f=p.fall;
-  if(f.age<.43 || p.downT<.6)for(const limb of k.limbs)boot(limb);
-  if(f.age<F.dropGround-.19 || p.downT<.24)return;
+  const rise=1-p.downT/f.rise;
+  if(rise>.17)pushUp(k,rise);
+  if(f.age<.43 || rise>.19)for(const limb of k.limbs)boot(limb);
+  if(f.age<F.dropGround-.19)return;
   onGrass(p);
+  if(p.downT<.24)return;
   heading(k);
   const t=f.age-f.roll;
   const wince=f.rough ? ease(t,.03,.45)*(1-ease(t,f.pause-.52,f.pause-.04)) : 0;
@@ -181,6 +222,6 @@ export function fallSupport(p) {
       lean.copy(across).multiplyScalar(.29*limb.side).addScaledVector(along,-.055);
       lean.y=-.031;
     }
-    brace(limb,weight);
+    brace(limb,weight,f,rise);
   }
 }

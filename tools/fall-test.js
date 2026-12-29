@@ -114,7 +114,9 @@ export function checkFalls(game=window.DBG) {
         const n=shadows.mesh.count;
         return shadows.mesh.instanceMatrix.array.slice(0,n*16);
       };
-      let lying=0;
+      let lying=0,palmPath=0;
+      const anchors=new Map(),elbows=new Map();
+      let headRoom=Infinity,elbowStep=0;
       const whistle=m.restart;
       const distance=()=>Math.hypot(b.mesh.position.x-q.group.position.x,b.mesh.position.z-q.group.position.z);
       const start=distance();
@@ -124,6 +126,24 @@ export function checkFalls(game=window.DBG) {
         if(q.fall) {
           field.replay.elapsed=m.replay.elapsed;
           winter.step(field);
+          const rise=1-q.downT/q.fall.rise;
+          if(rise>.53 && rise<.88) {
+            const height=q.steps.head.getWorldPosition(point).y;
+            headRoom=Math.min(headRoom,height-q.steps.hips.getWorldPosition(point).y);
+          }
+          if(rise>.13 && rise<.84)for(const leg of q.steps.limbs) {
+            leg.fore.getWorldPosition(point);
+            if(!elbows.has(leg))elbows.set(leg,point.clone());
+            const prev=elbows.get(leg);
+            elbowStep=Math.max(elbowStep,prev.distanceTo(point));
+            prev.copy(point);
+          }
+          // От переноса на колени до первого отрыва кисти от земли.
+          if(rise>.08 && rise<.27) for(const leg of q.steps.limbs) {
+            leg.hand.getWorldPosition(point);
+            if(!anchors.has(leg))anchors.set(leg,point.clone());
+            palmPath=Math.max(palmPath,point.distanceTo(anchors.get(leg)));
+          }
         }
         if(q._fallPhase==='down')pause+=dt;
         if(m.restart?.recovery) {
@@ -160,6 +180,8 @@ export function checkFalls(game=window.DBG) {
           }
         }
       }
+      ok(headRoom>.14 && headRoom<1 && elbowStep<.14,'Перенос веса без кувырка или скачка локтя'+title,[headRoom,elbowStep]);
+      ok(anchors.size===2 && palmPath<.045,'Упор на обе ладони без проскальзывания'+title,palmPath);
       ok(winter.shapes.some((n,j)=>j%4===3 && n>.134 && n<.18),
         'При опоре на колено остаётся узкий след'+title);
       ok(checked && b.mesh.position.x===whistle.x && b.mesh.position.z===whistle.z && !b.vel.length(),
