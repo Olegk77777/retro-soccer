@@ -31,6 +31,7 @@
 import * as THREE from 'three';
 import { airRig, mistGLSL } from './stadium-air.js';
 import { CONFIG } from './config.js';
+import { pictureSize } from './resolution.js';
 
 const VERT = /* glsl */ `
   varying vec2 vUv;
@@ -527,8 +528,7 @@ export class CRTPipeline {
     this.quadScene = makeQuad(this.material);
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-    this._winW = 1;
-    this._winH = 1;
+
     this._preset = null;
     // Сколько ближайших кадров рисовать БЕЗ буфера истории. Два, а не один:
     // после склейки истории нет ни у текущего кадра, ни у следующего, который
@@ -544,12 +544,10 @@ export class CRTPipeline {
   cut() { this._cut = 2; }
 
   // Пересчитать размер внутреннего рендера под аспект окна
-  resize(width, height) {
-    this._winW = width || this._winW;
-    this._winH = height || this._winH;
-    const aspect = Math.min(this._winW / this._winH, CONFIG.render.maxAspect);
-    const h = this.height;
-    const w = Math.round(h * aspect);
+  resize(width,height,size=pictureSize(width,height,{height:this.height})) {
+    const {w,h}=size;
+    if(w===this.size.x && h===this.size.y && this.height===h)return;
+    this.height=CONFIG.render.targetHeight=h;
     this.size.set(w, h);
 
     // Ступеньки PS1 держим только на низких разрешениях. На 720p+ NEAREST
@@ -578,13 +576,6 @@ export class CRTPipeline {
     this.bloomB.setSize(bw, bh);
     this._bloomTexel = new THREE.Vector2(1 / bw, 1 / bh);
     this.cut();   // setSize уничтожил буферы: в истории сейчас мусор
-  }
-
-  // Сменить высоту внутреннего рендера (селектор «Чёткость» в настройках)
-  setHeight(h) {
-    this.height = Math.max(120, Math.round(h) || CONFIG.render.targetHeight);
-    CONFIG.render.targetHeight = this.height;
-    this.resize();
   }
 
   // Применить ТВ-пресет (объект из data/tv-presets.json).

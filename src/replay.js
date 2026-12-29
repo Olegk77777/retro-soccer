@@ -308,6 +308,8 @@ export class Replay {
   }
 
   // Абсолютный индекс i (0 — самый старый в буфере) → смещение в массиве
+  playerOffset(n) { return BALL_SLOTS+n*PER_PLAYER; }
+
   _at(i) {
     const start = (this.head - this.count + this.cap) % this.cap;
     return ((start + i) % this.cap) * this.stride;

@@ -36,7 +36,7 @@ export function mountDisplay(input,relayout,lost) {
   const app=fromHome(navigator,q=>matchMedia(q).matches) ||
     (!api.active && input.touch.enabled && matchMedia('(display-mode: fullscreen)').matches);
   const key=el('key-full'),gate=el('sound-gate'),settings=el('settings'),pause=el('pause-card');
-  const panel=el('tv-panel'), controls=[...panel.querySelectorAll('.knob,#key-sharp,#key-pitch')];
+  const panel=el('tv-panel'), controls=[...panel.querySelectorAll('.knob,#key-pitch')];
   const help=el('screen-help'),done=el('screen-dismiss');
   const body=document.body;
   const touch=()=>input.touch.enabled || ios;
@@ -81,7 +81,10 @@ export function mountDisplay(input,relayout,lost) {
     if(controls[0].parentNode!==host) {
       for(const node of controls) host.insertBefore(node,edge?null:el('key-menu'));
     }
-    if(host===panel && key.parentNode===panel) panel.insertBefore(key,el('key-menu'));
+    if(host===panel) {
+      panel.insertBefore(el('key-sharp'),el('key-pitch'));
+      if(key.parentNode===panel)panel.insertBefore(key,el('key-menu'));
+    }
     place();
     relayout();
     requestAnimationFrame(relayout);

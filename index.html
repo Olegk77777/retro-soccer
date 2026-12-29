@@ -684,11 +684,16 @@
     <div class="row">Камера приближается, когда мяч уходит на дальнюю сторону — дальний игрок не мельчает.</div>
 
     <h3 data-open="0">ИЗОБРАЖЕНИЕ</h3>
+    <div class="adjust choice">
+      <label for="set-resolution">Разрешение</label>
+      <select id="set-resolution" aria-describedby="actual-pixels"></select>
+    </div>
+    <div class="row" id="actual-pixels" aria-live="polite"></div>
     <div id="screen-dials"></div>
     <div class="row">Поверни ручку мышью, пальцем или колёсиком. Двойной щелчок возвращает её в среднее положение.</div>
     <div class="row"><span class="key">Канал</span> — выбери телетрансляцию 98-го, тёплую антенну с помехами, запись на видеокассете или чистый RGB.</div>
     <div class="row"><span class="key">Яркость, контраст и цвет</span> регулируются от −10 до +10. При смене канала ручки сохраняют положение.</div>
-    <div class="row"><span class="key">Чёткость</span> — от 240 до 1080 строк. Если игра замедляется, попробуй 480 строк.</div>
+    <div class="row"><span class="key">Авто</span> учитывает плотность пикселей и смену монитора. Во весь экран доступны 3840 × 2160 и 3840 × 1600. В окне игра сохраняет пропорции поля. Для более плавной игры снизь разрешение.</div>
     <div class="row"><span class="key">Свет</span> можно выбрать на обложке или в меню Пауза → Стадион. Утром солнце поднимается и рассеивает дымку. Вечером во втором тайме загораются прожекторы.</div>
     <div class="row"><span class="key">Небо</span> меняет облачность. Чтобы сохранить начальный свет на весь матч, выбери «Свет без смены». В разделе «Крыша» можно открыть трибуны за воротами и впустить больше солнца.</div>
     <div class="row"><span class="key">Случайно</span> выбирает время суток и погоду для этого матча и каждой новой игры. Выбор подсвечен на обложке. Нажми ещё раз, чтобы закрепить пару, или выбери условия вручную. В паузе открой Стадион → Свет и погода.</div>
@@ -1044,6 +1049,7 @@
       "./src/chip.js": "./src/chip.js?v=bench122",
       "./src/instant-replay.js": "./src/instant-replay.js?v=bench122",
       "./src/review-view.js": "./src/review-view.js?v=bench122",
+      "./src/replay-director.js": "./src/replay-director.js?v=bench122",
       "./src/rain.js": "./src/rain.js?v=bench122",
       "./src/fixture.js": "./src/fixture.js?v=bench122",
       "./src/highlights.js": "./src/highlights.js?v=bench122",
@@ -1113,6 +1119,7 @@
       "./src/atmosphere.js": "./src/atmosphere.js?v=bench122",
       "./src/quadpool.js": "./src/quadpool.js?v=bench122",
       "./src/rimlight.js": "./src/rimlight.js?v=bench122",
+      "./src/resolution.js": "./src/resolution.js?v=bench122",
       "./src/crt.js": "./src/crt.js?v=bench122",
       "./src/broadcast.js": "./src/broadcast.js?v=bench122",
       "./src/radar.js": "./src/radar.js?v=bench122",

@@ -50,7 +50,8 @@ html,body { overscroll-behavior:none; }
   padding:.8em; gap:.6em; background:#091532; align-items:center;
 }
 #screen-dials .knob { --k:clamp(36px,6cqh,56px); }
-#screen-dials .tv-key { width:auto;grid-column:span 2; padding:.48em; min-height:42px; font-style:normal; }
+#actual-pixels { color:#ffdf6b; font-variant-numeric:tabular-nums; text-align:right; }
+#screen-dials .tv-key { width:auto;grid-column:1/-1; padding:.48em; min-height:42px; font-style:normal; }
 #screen-dials .tv-key b { font-size:1em; }
 #screen-help {
   z-index:60; position:absolute; inset:0; background:rgba(5,11,32,.78);

@@ -50,9 +50,17 @@ export function checkHighlights({match:m,ball:b,goals:g,input,CONFIG:C,review:v,
     strike('post',4302);
     m.kickoff(0);m.fullTime();
     ok(!r.count && book.clips.length===3 && book.bytes<=C.replay.highlights.bytes,'Три эпизода после очистки');
-    const base=current();
+    const base=current(),speed=v.speed;
     document.getElementById('report-review').click();
     ok(v.active && v.r===goal,'С первого момента');
+    ok(v.view.shot==='auto' && v.speed===v.speeds.length,'В отчёте начинается Кино');
+    v.seek(v.r.goalFrame);
+    ok(v.playbackRate()<.6,'Замедление у ворот');
+    try {
+      v.show(camera,camLook,0);
+      ok(camera.position.distanceTo(b.mesh.position)>16,'Дальний план атаки');
+    } finally {v.restore();}
+    ok(current()===base,'Кино не сдвигает кадр матча');
     for(const [i,c] of book.clips.entries()) {
       v.select(i);
       for(const u of [0,.5,1]) {
@@ -66,11 +74,13 @@ export function checkHighlights({match:m,ball:b,goals:g,input,CONFIG:C,review:v,
         ok(current()===base,'Возврат живой сцены '+i+' '+u);
       }
     }
-    v.select(0);v.pos=v.to-.25;
+    v.select(0);v.angle(7);v.pos=v.to-.25;
     for(let i=0;i<2;i++){try{v.show(camera,camLook,.05);}finally{v.restore();}}
     ok(v.item===1 && v.r===book.clips[1].tape,'Переход к следующему моменту');
+    ok(v.view.shot==='crane','Ручной ракурс сохранён между эпизодами');
     v.jump(1);ok(v.r===book.clips[2].tape,'Штанга во втором тайме');
     v.close();ok(!v.active && v.r===r && current()===base,'Закрытие и возврат к свистку');
+    ok(v.speed===speed,'Темп ручного повтора восстановлен');
     if(!keep) {
       m.nextPeriod();
       ok(!book.bytes && !book.clips.length && !book.pending,'Чистый реванш');

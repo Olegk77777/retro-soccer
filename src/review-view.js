@@ -3,6 +3,7 @@
 // прошедшего тайма читаем с тем же шагом и той же камерой.
 import { CONFIG } from './config.js';
 import { filmFov } from './broadcast.js';
+import { direct,frameAt } from './replay-director.js';
 
 const RAD=Math.PI/180;
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
@@ -12,7 +13,13 @@ const views=[
   {label:'С ТОРЦА', bearing:85, pitch:18, range:19, fov:31},
   {label:'СВЕРХУ', bearing:0, pitch:77, range:38, fov:44},
   {label:'ТВ', bearing:0, pitch:0, range:10, tv:true},
+  {label:'КИНО',shot:'auto'},
+  {label:'ТРИБУНА',shot:'stand'},
+  {label:'КРАН',shot:'crane'},
+  {label:'С УГЛА',shot:'corner'},
 ];
+const programme=['stand','crane','corner'];
+const cinema=views.findIndex(v=>v.shot==='auto');
 
 // Чтение позы в движке ткани и волос при первом вызове запоминает живую
 // позу. Сохраняем и её на случай, если открыт уже идущий повтор гола.
@@ -100,6 +107,7 @@ export class ReviewView {
     this.ballInFrame=this.r.ball.mesh.position.clone();
     this.speeds=[.25,.5,1];
     this.speed=1;
+    this.shot={};
   }
 
   get available() {
@@ -107,7 +115,7 @@ export class ReviewView {
     return r.count>=r.rate*.5 || r.highlights.clips.length>0;
   }
 
-  prepare(tape=this.match.replay) {
+  prepare(tape=this.match.replay,angle=0) {
     const r=this.r=tape;
     this.active=true;
     this.play=true;
@@ -129,13 +137,14 @@ export class ReviewView {
     }
     this.ends[this.to]=this.to;
     for(let i=this.to-1;i>=0;i--) this.ends[i]=this.starts[i+1]===i+1 ? i : this.ends[i+1];
-    this.angle(0);
+    this.angle(angle);
   }
 
   angle(index) {
     this.index=(index+views.length)%views.length;
     this.view=views[this.index];
-    const {bearing,pitch,range}=this.view;
+    this.pan=null;
+    const {bearing=0,pitch=0,range=22}=this.view;
     this.yaw=bearing*RAD*this.side;
     this.elevation=pitch*RAD;
     this.distance=range;
@@ -164,7 +173,7 @@ export class ReviewView {
       return;
     }
     this.yaw-=dx*4;
-    this.elevation=clamp(this.elevation+dy*2.5,-.12,1.55);
+    this.elevation=clamp(this.elevation+dy*2.5,this.view.shot?-.88:-.12,1.55);
   }
 
   zoom(k) { this.distance=clamp(this.distance*k,2.2,49); }
@@ -177,12 +186,57 @@ export class ReviewView {
     this.crt.cut();
   }
 
+  // В отчёте зритель сначала видит комбинацию. Если он сам выбрал
+  // ракурс, сохраняем его при переходе к следующему эпизоду.
+  startAngle() {return this.fromReport?cinema:0;}
+
+  playbackRate() {
+    if(this.speed<this.speeds.length)return this.speeds[this.speed];
+    const peak=this.r.goalFrame;
+    if(peak<0)return 1;
+    const time=(this.pos-peak)/this.r.rate;
+    const k=clamp(Math.min((time+1.2)/.78,(1.1-time)/.78),0,1);
+    return 1-.53*k*k*(3-2*k);
+  }
+
+  // В каждый момент берём одну и ту же точку пути, в том числе при
+  // произвольном переходе ползунком. Перестраиваем только при смене
+  // сцены или размеров окна, а не при каждом движении пальца.
+  wide(camera,look,start,end) {
+    const aspect=camera.aspect, top=this.headroom??.73,bottom=this.clearance??.57;
+    if(!this.pan || this.pan.first!==start || this.pan.aspect!==aspect ||
+       this.pan.top!==top || this.pan.bottom!==bottom) {
+      const style=this.view.shot==='auto'?programme[(this.item||0)%programme.length]:this.view.shot;
+      this.pan=direct(this.r,{first:start,last:end,aspect,top,bottom,style});
+      Object.assign(this.pan,{aspect,top,bottom,style});
+    }
+    const f=frameAt(this.pan,this.pos,this.shot),eye=camera.position;
+    look.set(f.x,f.y,f.z);
+    eye.set(f.ex,f.ey,f.ez);
+    const zoom=this.distance/22;
+    if(this.yaw || this.elevation) {
+      const x=f.ex-f.x,y=f.ey-f.y,z=f.ez-f.z,d=Math.hypot(x,y,z);
+      const yaw=Math.atan2(x,z)+this.yaw,angle=clamp(Math.asin(y/d)+this.elevation,.13,1.51);
+      const radius=d*Math.cos(angle);
+      eye.set(f.x+radius*Math.sin(yaw),f.y+d*Math.sin(angle),f.z+radius*Math.cos(yaw));
+      eye.y=Math.max(eye.y,3,.78*(Math.abs(eye.x)-CONFIG.field.length/2),.78*(Math.abs(eye.z)-CONFIG.field.width/2));
+    }
+    if(zoom<1 || this.yaw || this.elevation) {
+      const follow=clamp(Math.max(1-zoom,.52*Math.abs(this.yaw),Math.abs(this.elevation)),0,1);
+      look.lerp(this.r.ball.mesh.position,follow);
+    }
+    camera.fov=Math.atan(f.lens*zoom)*2/RAD;
+    camera.updateProjectionMatrix();
+    camera.lookAt(look);
+    camera.updateMatrixWorld();
+  }
+
   show(camera,look,dt) {
     const r=this.r;
     this.undo??=keepScene(this.match,camera,look);
     this.drawing=true;
     if(this.play) {
-      this.pos=Math.min(this.to,this.pos+dt*r.rate*this.speeds[this.speed]);
+      this.pos=Math.min(this.to,this.pos+dt*r.rate*this.playbackRate());
       if(this.pos===this.to) this.play=false;
     }
     // Свет, лица и движение трибун в любом режиме смотрят на часы матча.
@@ -206,6 +260,7 @@ export class ReviewView {
     this.match.replay.playTime=r.playTime;
     if(this.section!==start) this.crt.cut();
     this.section=start;
+    if(this.view.shot)return this.wide(camera,look,start,end);
 
     // Симметричное окно вокруг мяча гасит дрожание при ведении.
     // Результат не зависит от скорости и направления перемотки.

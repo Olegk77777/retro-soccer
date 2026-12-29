@@ -24,7 +24,7 @@ export class InstantReplay extends ReviewView {
     el('cue').onclick=()=>this.seek(this.cues.find(t=>t>this.pos+.01) ?? this.cues[0] ?? this.from);
     el('angle').onclick=()=>this.angle(this.index+1);
     el('play').onclick=()=>this.toggle();
-    el('rate').onclick=()=>{this.speed=(this.speed+1)%this.speeds.length};
+    el('rate').onclick=()=>{this.speed=(this.speed+1)%(this.speeds.length+Number(this.fromReport));};
     el('clean').onclick=()=>this.clean();
     this.jog.oninput=()=>this.seek(Number(this.jog.value));
     this.panel.onpointerdown=e=>e.stopPropagation();
@@ -70,7 +70,10 @@ export class InstantReplay extends ReviewView {
     this.origin=button;
     const live=this.match.replay;
     this.items=live.highlights.clips.slice();
-    this.fromReport=this.match.interval;
+    this.fromReport=!!this.match.interval;
+    this.index=this.startAngle();
+    this.pauseSpeed=this.speed;
+    if(this.fromReport)this.speed=this.speeds.length;
     const hasMoments=this.items.length>0;
     if(live.count>=live.rate*.5) this.items.push({tape:live});
     el('tag').hidden=hasMoments;
@@ -99,7 +102,7 @@ export class InstantReplay extends ReviewView {
     const info=el('event');
     info.textContent=label;
     info.title=label;
-    this.prepare(item.tape);
+    this.prepare(item.tape,this.index);
     this.lastPos=null;
     this.jog.max=this.to;
     el('cue').disabled=!this.cues.length;
@@ -129,7 +132,8 @@ export class InstantReplay extends ReviewView {
     this.restore();
     this.undo=null;
     this.r=this.match.replay;
-    this.items=null;
+    this.items=this.pan=null;
+    if(this.fromReport)this.speed=this.pauseSpeed;
     this.active=false;
     this.panel.hidden=true;
     this.pointers.clear();
@@ -145,6 +149,9 @@ export class InstantReplay extends ReviewView {
     if(!this.active) return;
     const {top,height}=this.panel.getBoundingClientRect();
     const bottom=this.deck.getBoundingClientRect().top;
+    const bar=this.panel.querySelector('header').getBoundingClientRect().bottom;
+    const nav=el('moments').getBoundingClientRect().bottom;
+    this.headroom=bar?Math.max(.17,.92-2*(Math.max(bar,nav)-top)/height):.88;
     this.clearance=bottom ? Math.max(.1,2*(bottom-top)/height-1.09) : .87;
   }
 
@@ -171,8 +178,8 @@ export class InstantReplay extends ReviewView {
     }
     set('clock',((this.pos-this.to)/this.r.rate).toFixed(2).replace('-', '−')+' с');
     set('angle',this.station ? 'ТВ '+(this.channel+1)+' / 6' : this.view.label);
-    set('help',this.station ? 'Выбери оператора свайпом или клавишами 1–6. Колёсико или два пальца меняют масштаб.' : this.help);
-    set('rate',['¼×','½×','1×'][this.speed]);
+    set('help',this.view.shot==='auto' ? 'Камера меняется между атаками. Выбери ракурс, чтобы оставить его для всей подборки.' : this.station ? 'Выбери оператора свайпом или клавишами 1–6. Колёсико или два пальца меняют масштаб.' : this.help);
+    set('rate',['¼×','½×','1×','АВТО'][this.speed]);
     set('play',this.play?'Ⅱ':'▶');
     if(this.wasPlaying!==this.play) el('play').setAttribute('aria-label',this.play?'Пауза':'Смотреть');
     this.wasPlaying=this.play;

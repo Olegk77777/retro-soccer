@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { displayChoice, pictureSize } from './resolution.js';
 import { PACK } from './pack.js';
 import { mountFixtureControls } from './match-report.js';
 import { mountDisplay } from './display.js';
@@ -38,7 +39,7 @@ loadCrowd();
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil:true }); // ступеньки = стиль PS1
-renderer.setPixelRatio(1); // рендерим в маленькую текстуру, ретина не нужна
+renderer.setPixelRatio(1); // Физический размер буфера уже посчитан в pictureSize.
 
 const viewOptions = new URLSearchParams(location.search);
 const requestedLight = viewOptions.get('light');
@@ -249,38 +250,34 @@ shade.addEventListener('change',()=>{
   crt.cut();
 });
 
-// --- Клавиша ЧЁТКОСТЬ: перебор ступеней внутреннего рендера ---
-// Строчность кинескопа и зерно к разрешению НЕ привязаны
-// (CONFIG.render.scanLines / grainRes), поэтому 720p не съедает ретро-дух.
-const keySharp = document.getElementById('key-sharp');
-const HEIGHTS = CONFIG.render.heights;
-let qualityIdx = 0;
-
-function applyQuality(height, save = false) {
-  const i = HEIGHTS.findIndex(([h]) => h === height);
-  qualityIdx = i >= 0 ? i : HEIGHTS.findIndex(([h]) => h === CONFIG.render.targetHeight);
-  if (qualityIdx < 0) qualityIdx = 0;
-  const h = HEIGHTS[qualityIdx][0];
-  keySharp.querySelector('b').textContent = `${h}p`;
-  crt.setHeight(h);
-  // Вспышки меряют себя в метрах, а рисуются в пикселях буфера — им нужно
-  // знать новую высоту, иначе на 720p они станут вдвое крупнее.
-  if (scene.userData.flashes) scene.userData.flashes.setRenderHeight(h);
-  // Мошкара меряется в метрах ровно так же, как вспышки
-  if (scene.userData.midges) scene.userData.midges.setRenderHeight(h);
-  if (save) remember('f98.renderHeight', h);
+// Размер сцены и выхода меняются одновременно. Настройка на корпусе
+// и выбор в меню управляют одним значением, в ссылке режим временный.
+let displayDensity;
+const keySharp=document.getElementById('key-sharp');
+const resolution=document.getElementById('set-resolution');
+const actualPixels=document.getElementById('actual-pixels');
+const gl=renderer.getContext();
+const pixelLimit=Math.min(renderer.capabilities.maxTextureSize,
+  gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+for(const [value,title] of CONFIG.render.heights) resolution.add(new Option(title,String(value)));
+resolution.value=String(displayChoice(viewOptions.get('resolution'),localStorage.getItem('f98.renderHeight')));
+function applyQuality() {
+  remember('f98.renderHeight',resolution.value);
+  if(viewOptions.has('resolution')) {
+    viewOptions.delete('resolution');
+    const url=new URL(location.href);
+    url.searchParams.delete('resolution');
+    history.replaceState(history.state,'',url);
+  }
+  resize();
 }
-
-const savedQuality = Number(localStorage.getItem('f98.renderHeight'));
-applyQuality(Number.isFinite(savedQuality) && savedQuality > 0
-  ? savedQuality : CONFIG.render.targetHeight);
-keySharp.addEventListener('click', () => {
-  applyQuality(HEIGHTS[(qualityIdx + 1) % HEIGHTS.length][0], true);
+resolution.addEventListener('change',applyQuality);
+keySharp.addEventListener('click',()=>{
+  resolution.selectedIndex=(resolution.selectedIndex+1)%resolution.options.length;
+  applyQuality();
 });
 
-// --- Клавиша ГАЗОН: износ поля пятью ступенями ---
-// Плавный ползунок никуда не делся по сути — три карты по-прежнему
-// смешиваются в CanvasTexture, просто щёлкаем по круглым значениям.
+// --- Клавиша ГАЗОН. Износ поля пятью ступенями ---
 const keyPitch = document.getElementById('key-pitch');
 const WEARS = [0, 25, 50, 75, 100];
 let wearIdx = 2;
@@ -851,15 +848,29 @@ const powerPlace = new THREE.Vector3();
 // Считаем от ЭКРАНА ТЕЛЕВИЗОРА, а не от окна: вокруг него теперь корпус
 // с панелью ручек, и окно заметно шире кадра (src/tvset.js → screenRect).
 function resize() {
+  displayDensity=window.devicePixelRatio||1;
   const r = screenRect();
   const w = Math.max(1, Math.round(r.width));
   const h = Math.max(1, Math.round(r.height));
-  renderer.setSize(w, h, false);
+  const height=Number(resolution.value);
+  const pixels=pictureSize(r.width,r.height,{
+    height,density:displayDensity,touch:input.touch.enabled,limit:pixelLimit,
+  });
+  if(canvas.width!==pixels.outW || canvas.height!==pixels.outH)
+    renderer.setSize(pixels.outW,pixels.outH,false);
   camera.aspect = w / h;
   match?.frameLineups(camera.aspect);
   broadcast.resize(w,h);
   camera.updateProjectionMatrix();
-  crt.resize(w, h);
+  crt.resize(w,h,pixels);
+  // Вспышки трибун и мошкара используют размер кадра, а кнопки — размер окна.
+  scene.userData.flashes?.setRenderHeight(pixels.h);
+  scene.userData.midges?.setRenderHeight(pixels.h);
+  keySharp.querySelector('b').textContent=height===2160?'4K':height?height+'p':'АВТО';
+  const sceneSize=pixels.w+' × '+pixels.h;
+  const output=gl.drawingBufferWidth+' × '+gl.drawingBufferHeight;
+  actualPixels.textContent=sceneSize===output?'Кадр '+sceneSize:'Сцена '+sceneSize+' · Вывод '+output;
+  keySharp.title=actualPixels.textContent;
 }
 // screenRect кэширует прямоугольник и сбрасывает кэш по своему слушателю
 // resize; наш обработчик обязан идти ПОСЛЕ него, иначе прочитаем старый размер.
@@ -1020,6 +1031,9 @@ function smooth01(t) {
 }
 
 function frame() {
+  // При переносе окна между мониторами размер в CSS может остаться
+  // прежним. В Chrome даже событие matchMedia иногда ждёт resize.
+  if(displayDensity!==(window.devicePixelRatio||1))resize();
   const now=performance.now();
   const dt=Math.max(0,Math.min(.1,(now-lastFrame)/1000));
   lastFrame=now;
