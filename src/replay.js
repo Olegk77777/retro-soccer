@@ -166,6 +166,8 @@ export class Replay {
     this.fabric = new Int8Array(this.cap * this.fabricStride);
     // Редкий дополнительный снимок перед очередным кадром записи.
     this.contacts = new Array(this.cap);
+    // Метка касания на обычном такте или между двумя снимками.
+    this.beats = new Float32Array(this.cap);
     this.head = 0;        // куда пишем следующий кадр
     this.count = 0;       // сколько кадров реально записано (≤ cap)
     this.acc = 0;         // накопитель времени до следующего снимка
@@ -215,6 +217,7 @@ export class Replay {
     this.acc = Math.min(this.acc - step, step); // не копим долг после лага
 
     this.sampleTime[this.head] = this.elapsed;
+    this.beats[this.head] = contactNow ? 1 : this.contacts[this.head]?.fraction || 0;
     for (const {panel, frames} of this.nets) {
       if (panel.asleep) frames[this.head] = null;
       else {
@@ -425,19 +428,24 @@ export class Replay {
     return this._showFrame(dt);
   }
 
-  _showFrame(dt) {
-    const seg = this.seg;
-    const i0 = Math.floor(this.pos);
+  // Ручной просмотр на паузе использует ту же интерполяцию. Не двигаем
+  // автоматический монтаж, указатель звука и часы анимации при перемотке.
+  _showFrame(dt, review=null) {
+    const seg = review || this.seg;
+    const pos = seg.pos ?? this.pos;
+    const i0 = Math.floor(pos);
     const i1 = Math.min(seg.to, i0 + 1);
-    let k = this.pos - i0;
+    let k = pos - i0;
     let a = this._at(i0);
     let b = this._at(i1);
     const startTime=this.sampleTime[a/this.stride], endTime=this.sampleTime[b/this.stride];
     this.playTime = (1-k)*startTime+k*endTime;
     // Не проигрываем всё, что звучало в вырезанной паузе на стандарте.
     // На крупном плане празднования оставляем только живые трибуны.
-    if (!dt || endTime-startTime>2/this.rate) this.sounds.seek(this.playTime);
-    else if(seg.target==='ball') this.sounds.through(this.playTime);
+    if (!review) {
+      if (!dt || endTime-startTime>2/this.rate) this.sounds.seek(this.playTime);
+      else if(seg.target==='ball') this.sounds.through(this.playTime);
+    }
     for (const {panel, frames} of this.nets) {
       panel.showNet(frames[a / this.stride], frames[b / this.stride], k);
     }
@@ -493,7 +501,7 @@ export class Replay {
       if (!poseAt(from.joints,ja,to.joints,jb,k,p.poseBlend?.bones)) {
         // Модель могла ещё не загрузиться к первому снимку.
         const clip = d[a + o + 5];
-        if (names && clip >= 0) p.setReplayPose(names[clip | 0], d[a + o + 6]);
+        if (!review && names && clip >= 0) p.setReplayPose(names[clip | 0], d[a + o + 6]);
       }
     }
     // Те же два отсчёта и доля шага, что у тела. Это важно и для
@@ -505,7 +513,7 @@ export class Replay {
       ta+=this.hairSizes[i];tb+=this.hairSizes[i];
     }
 
-    this._updateCam(dt, (this.pos - seg.from) / Math.max(1, seg.to - seg.from));
+    if (!review) this._updateCam(dt, (this.pos - seg.from) / Math.max(1, seg.to - seg.from));
     return true;
   }
 

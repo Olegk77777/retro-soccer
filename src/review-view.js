@@ -1,0 +1,214 @@
+// Виртуальная камера для просмотра на паузе. В одном кольце живут матч,
+// автоматический повтор гола и ручная перемотка. Храним лишь ту позу, к
+// которой надо вернуться, без копирования 30 секунд записи.
+import { CONFIG } from './config.js';
+import { filmFov } from './broadcast.js';
+
+const RAD=Math.PI/180;
+const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+const views=[
+  {label:'БРОВКА', bearing:-24, pitch:12, range:11, fov:24},
+  {label:'ГАЗОН', bearing:38, pitch:2, range:6, fov:31},
+  {label:'С ТОРЦА', bearing:85, pitch:18, range:19, fov:31},
+  {label:'СВЕРХУ', bearing:0, pitch:77, range:38, fov:44},
+];
+
+// Чтение позы в движке ткани и волос при первом вызове запоминает живую
+// позу. Сохраняем и её на случай, если открыт уже идущий повтор гола.
+function keepMotion(motion,key) {
+  if(!motion) return;
+  const pose=motion.pose.slice(), flag=motion[key], live=motion.live.slice();
+  return ()=>{
+    motion.pose.set(pose);
+    motion[key]=flag;
+    motion.live.set(live);
+  };
+}
+
+function keepPlayer(p) {
+  const group=p.group.position.clone(), rotation=p.group.rotation.clone(), shade=p.shadow.position.clone();
+  const joints=p.poseBlend?.bones.map(b=>[b,b.position.clone(),b.quaternion.clone()]);
+  const {cheer,replayEffort,replayFocus,replayReaction}=p;
+  const cloth=keepMotion(p.cloth,'rewound'), hair=keepMotion(p.hair?.motion,'inReplay');
+  return ()=>{
+    p.group.position.copy(group);
+    p.group.rotation.copy(rotation);
+    p.shadow.position.copy(shade);
+    if (p.cheer!==cheer) p.setCheer(cheer);
+    p.replayEffort=replayEffort;
+    p.replayFocus=replayFocus;
+    p.replayReaction=replayReaction;
+    if (joints) for(const [bone,pos,q] of joints) {
+      bone.position.copy(pos);
+      bone.quaternion.copy(q);
+    }
+    cloth?.();
+    hair?.();
+  };
+}
+
+function keepScene(m,camera,look) {
+  const r=m.replay, b=m.ball, {playing,playTime}=r;
+  const pos=b.mesh.position.clone(), q=b.mesh.quaternion.clone(), scale=b.mesh.scale.clone();
+  const lift=b.mount.position.y, glow=b.mesh.material.emissive.clone();
+  const marker=m.controlledMarker.visible, land=b.mark.visible;
+  const players=r.players.map(keepPlayer);
+  const nets=r.nets.map(({panel:p})=>[p,p.deformed,p.positions.slice()]);
+  const {fov}=camera, eye=camera.position.clone(), direction=camera.quaternion.clone(), aim=look.clone();
+  return ()=>{
+    r.playing=playing;
+    r.playTime=playTime;
+    b.mesh.position.copy(pos);
+    b.mesh.quaternion.copy(q);
+    b.mesh.scale.copy(scale);
+    b.mount.position.y=lift;
+    b.mesh.material.emissive.copy(glow);
+    m.controlledMarker.visible=marker;
+    b.mark.visible=land;
+    b.updateShadow(m.scene.userData.light.sun);
+    for(const f of players) f();
+    for(const [panel,deformed,positions] of nets) {
+      if (!panel.deformed && !deformed) continue;
+      panel.deformed=deformed;
+      panel.positions.set(positions);
+      panel.positionsChanged();
+    }
+    camera.fov=fov;
+    camera.position.copy(eye);
+    camera.quaternion.copy(direction);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    look.copy(aim);
+  };
+}
+
+export class ReviewView {
+  constructor(match,crt) {
+    this.match=match;
+    this.r=match.replay;
+    this.crt=crt;
+    this.active=false;
+    this.cues=[];
+    this.ballInFrame=this.r.ball.mesh.position.clone();
+    this.speeds=[.25,.5,1];
+    this.speed=1;
+  }
+
+  get available() { return this.r.count>=this.r.rate*.5; }
+
+  prepare() {
+    const r=this.r;
+    this.active=true;
+    this.play=true;
+    this.from=0;
+    this.to=r.count-1;
+    this.pos=Math.max(0,r.goalFrame>=0 ? r.goalFrame-2.3*r.rate : this.to-5*r.rate);
+    this.side=r.data[r._at(this.to)]<0 ? -1 : 1;
+    this.cues=[];
+    // Между свистком и вводом в игру записи нет. На этой границе
+    // нужен монтажный стык без пролёта через всё поле.
+    this.starts=new Int32Array(r.count);
+    this.ends=new Int32Array(r.count);
+    for(let i=1;i<=this.to;i++) {
+      const j=r._at(i)/r.stride;
+      this.starts[i]=r.sampleTime[j]-r.sampleTime[r._at(i-1)/r.stride]>2/r.rate ? i : this.starts[i-1];
+      const beat=r.beats[j];
+      if(beat && this.starts[i]!==i) this.cues.push(i-1+beat);
+    }
+    this.ends[this.to]=this.to;
+    for(let i=this.to-1;i>=0;i--) this.ends[i]=this.starts[i+1]===i+1 ? i : this.ends[i+1];
+    this.angle(0);
+  }
+
+  angle(index) {
+    this.index=(index+views.length)%views.length;
+    this.view=views[this.index];
+    const {bearing,pitch,range}=this.view;
+    this.yaw=bearing*RAD*this.side;
+    this.elevation=pitch*RAD;
+    this.distance=range;
+    this.crt.cut();
+  }
+
+  orbit(dx,dy) {
+    this.yaw-=dx*4;
+    this.elevation=clamp(this.elevation+dy*2.5,-.12,1.55);
+  }
+
+  zoom(k) { this.distance=clamp(this.distance*k,2.2,49); }
+
+  // Используется и для одиночного шага в 1/60 с, и для перехода на
+  // внеочередной кадр касания, который обычный ползунок мог бы пропустить.
+  seek(where) {
+    this.pos=clamp(where,this.from,this.to);
+    this.play=false;
+    this.crt.cut();
+  }
+
+  show(camera,look,dt) {
+    const r=this.r;
+    this.undo??=keepScene(this.match,camera,look);
+    this.drawing=true;
+    if(this.play) {
+      this.pos=Math.min(this.to,this.pos+dt*r.rate*this.speeds[this.speed]);
+      if(this.pos===this.to) this.play=false;
+    }
+    r.playing=true;
+    r.ball.mark.visible=false;
+    this.match.controlledMarker.visible=false;
+    const current=Math.floor(this.pos);
+    const end=this.ends[current], start=this.starts[current];
+    r._showFrame(0,{pos:Math.min(end,this.pos),to:end});
+    if(this.section!==start) this.crt.cut();
+    this.section=start;
+
+    // Симметричное окно вокруг мяча гасит дрожание при ведении.
+    // Результат не зависит от скорости и направления перемотки.
+    const ball=r.ball.mesh.position;
+    const width=this.index===3 ? 12 : 5;
+    let x=0,z=0,y=0,sum=0;
+    for(let i=Math.max(start,current-width);i<=Math.min(end,current+width+1);i++) {
+      const w=Math.max(0,1-Math.abs(i-this.pos)/(width+1)), at=r._at(i);
+      x+=w*r.data[at];
+      y+=w*r.data[at+1];
+      z+=w*r.data[at+2];
+      sum+=w;
+    }
+    const d=this.distance, fov=filmFov(this.view,camera.aspect);
+    const half=d*Math.tan(fov*RAD*.5);
+    const margin=half*Math.min(1,camera.aspect)*.26;
+    look.set(ball.x+clamp(x/sum-ball.x,-margin,margin),
+      ball.y+clamp(Math.max(this.index===1 ? .72 : .97,y/sum+.15)-ball.y,-.3*half,.43*half),
+      ball.z+clamp(z/sum-ball.z,-margin,margin));
+    const radius=d*Math.cos(this.elevation);
+    const fx=CONFIG.field.length/2, fz=CONFIG.field.width/2;
+    const cx=look.x+radius*Math.sin(this.yaw), cz=look.z+radius*Math.cos(this.yaw);
+    // Огибаем рекламные щиты, ограждение и нижний ярус трибун.
+    const outside=Math.max(Math.abs(cx)-fx,Math.abs(cz)-fz,0);
+    const cy=Math.max(.32,look.y+d*Math.sin(this.elevation),.82*(outside-1.2));
+    camera.position.set(cx,cy,cz);
+    camera.fov=fov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(look);
+    camera.updateMatrixWorld();
+    // Крупное приближение на телефоне. Нижняя граница кадра проходит
+    // по верху пульта, с запасом в один радиус мяча и просвет над шкалой.
+    const disc=this.ballInFrame.copy(ball);
+    disc.y+=r.ball.mount.position.y;
+    disc.applyMatrix4(camera.matrixWorldInverse);
+    const radiusY=CONFIG.ball.radius*r.ball.mesh.scale.y;
+    const slope=Math.tan(fov*RAD*.5);
+    const limit=-slope*(this.clearance ?? .78);
+    const bottom=(disc.y-radiusY)/-disc.z;
+    if (bottom<limit) {
+      camera.rotateX(Math.atan(bottom)-Math.atan(limit));
+      camera.updateMatrixWorld();
+      camera.getWorldDirection(look).multiplyScalar(d).add(camera.position);
+    }
+  }
+
+  restore() {
+    if(this.drawing) this.undo();
+    this.drawing=false;
+  }
+}

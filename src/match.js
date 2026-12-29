@@ -297,7 +297,10 @@ export class Match {
     this.officials = new Officials(scene);
 
     // Повтор гола: кольцевая запись поз всех тел, включается после гола
-    this.replay = new Replay(this._all, ball);
+    // Судьи тоже возвращаются в позицию эпизода. Порядок двух составов
+    // впереди неизменен, по нему определяется автор гола.
+    const refs = [this.officials.referee, ...this.officials.lines];
+    this.replay = new Replay([...this._all, ...refs.map(official=>official.body)], ball);
     this.replayTag = document.getElementById('replay-tag');
     // Празднование: живой эпизод после гола, он же попадает в повтор
     this.celebration = new Celebration();

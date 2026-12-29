@@ -22,7 +22,7 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
     for (const [name, hold, run = 0, angle = 0] of [
       ['tap', 0], ['toe', 5], ['side', 18], ['drive', 29], ['mirror', 30],
       ['sprint', 9, 28], ['close', 8, 40], ['carry', 22, 24],
-      ['turn', 21, 0, -Math.PI], ['penalty', 22],
+      ['turn', 21, 0, -Math.PI], ['penalty', 22], ['chip',16], ['chip-run',15,27],
     ]) {
       matchRandom.next = sequence(38);
       input.clear();
@@ -77,9 +77,11 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
             p.touchCd = 1;
           }
           if (penalty) key('ArrowUp', true);
+          if(name.startsWith('chip')) key('KeyQ',true);
           key('KeyD', true);
           if (run) key('KeyE', false);
         }
+        if (n===-3 && name.startsWith('chip')) key('KeyQ',false);
         if (!n) { key('KeyD', false); if (penalty) key('ArrowUp', false); }
         tick();
         const pose = frame();
@@ -111,6 +113,11 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
       check(!hold || run || a.wind === k.side, 'смена ноги при отпускании');
       if (name === 'mirror') check(k.side === -1, 'мяч у правой ноги');
       if (run) check(b.feet[swing].x - a.feet[swing].x > -.04, 'обратный мах у мяча');
+      if(name.startsWith('chip')) {
+        check(k.chip && p.lastStrikeStyle==='chip','потеря модификатора Q до отпускания');
+        check(b.feet[swing].y<k.y-.04,'носок прошёл над мячом');
+        check(peak>.20 && peak<.58,'амплитуда подсечки '+peak);
+      }
       check(gap < .205, 'промах мимо мяча ' + gap);
       check(d < (run ? .15 : .065), 'скачок опоры ' + d);
       check(hip < (run ? .11 : .065) && head < (run ? .14 : .09), 'рывок корпуса ' + hip + ' / ' + head);

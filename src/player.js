@@ -11,6 +11,7 @@ import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs } from './headshape.js';
 import { NEUTRAL, shotError, passFactor } from './skills.js';
 import { Fitness } from './fitness.js';
+import { chipArc } from './chip.js';
 import { Footwork } from './footwork.js';
 import { raiseArms } from './celebration.js';
 import { applyHeadShape } from './headshape.js';
@@ -1265,7 +1266,7 @@ export class Player {
   // Внутри подходящей группы вариант выбирается случайно — два одинаковых
   // паса подряд выглядят как повтор кадра.
   playStrike(kind) {
-    const table = CONFIG.player.anim.strike[kind];
+    const table = CONFIG.player.anim.strike[kind==='chip' ? 'pass' : kind];
     if (!table) { this.playOneShot('kick', 1.2, 0.16); return; }
     const foot = (this.lastKick && this.lastKick.foot) || CONFIG.player.dominantFoot;
     let list = table.filter((v) => this.actions[v.clip] && (!v.foot || v.foot === foot));
@@ -2827,7 +2828,7 @@ export class Player {
     // вперёд, а корпус потом доворачивался — до 180° за считаные кадры. Замер
     // по двум матчам: 42 % касаний AI шли под углом больше 100° к взгляду.
     const trick = this.trickTouch(ndir.x, ndir.z, ball);
-    const contactSound=anim==='instep'||anim==='side' ? 'kick' : anim==='cross'?'cross':'pass';
+    const contactSound=anim==='instep'||anim==='side'||anim==='chip' ? 'kick' : anim==='cross' ? 'cross' : 'pass';
     if (trick) {
       return this.playTrick(trick, ball, ndir, power, lift, curl, contactSound);
     }
@@ -3498,7 +3499,7 @@ export class Player {
     if (pass !== null) strike = { type: 'pass', v: pass, mod: passMod };
     else if (through !== null) strike = { type: 'through', v: through, mod: throughMod };
     else if (cross !== null) strike = { type: 'cross', v: cross };
-    else if (shot !== null) strike = { type: 'shot', v: shot };
+    else if (shot !== null) strike = { type: 'shot', v: shot, mod:input.shot.modWas };
     else if (swipe !== null) strike = { type: 'swipe', v: swipe };
 
     if (downed || this.tackleT > 0) strike = null; // лежим/в подкате — замахи не копим
@@ -3673,7 +3674,7 @@ export class Player {
         const fl = Math.hypot(input.move.x, input.move.z);
         const fstick = fl > 0.01 ? { x: input.move.x / fl, z: input.move.z / fl } : null;
         if (!(input.feintHeld && this.tryFeint(ball, fstick, { fake: true }))) {
-          this.shoot(s.v, input, ball, null, { aim:s.aim, pivot });
+          this.shoot(s.v, input, ball, null, { aim:s.aim, pivot, chip:s.mod });
         }
       } else if (s.type === 'swipe') {
         this.swipeShot(s.v, input, ball);
@@ -3964,7 +3965,7 @@ export class Player {
 
     // Нога — по корпусу; если крутка к воротам «наружу» от неё — шведка
     const fw = this.applyFootwork(curl, ball);
-    this.sendBall(ball, f, power * fw.powerF, lift, curl * fw.curlF);
+    this.sendBall(ball, f, power * fw.powerF, lift, curl * fw.curlF,'pass');
     this.kickCooldown = CONFIG.player.kickCooldown;
     this.playStrike('cross');
     this.afterCross(ball);
@@ -4183,7 +4184,7 @@ export class Player {
       const fw = this.applyFootwork(curl, ball);
       const power = (type.powerMin + (type.powerMax - type.powerMin) * charge) * fw.powerF;
       const lift = power * Math.tan((type.angle * Math.PI) / 180);
-      this.sendBall(ball, dir, power, lift, curl * fw.curlF);
+      this.sendBall(ball, dir, power, lift, curl * fw.curlF,'cross');
       this.afterCross(ball);
     }
     // Развернуться в сторону мяча — читаемость
@@ -4267,8 +4268,9 @@ export class Player {
     // верхового мяча (opts.aerial) — головой или с лёта, по высоте мяча
     const styleName = opts.aerial
       ? (bp.y >= A.headerY ? 'header' : 'volley')
-      : this.strikeStyle(charge, ball);
-    const st = S.styles[styleName];
+      : opts.chip ? 'chip' : this.strikeStyle(charge, ball);
+    const chip=styleName==='chip';
+    const st = chip ? S.styles.side : S.styles[styleName];
     this.lastStrikeStyle = styleName;
     // У тычка сила почти не зависит от замаха — он всегда «средний, но мгновенный»
     const effCharge = styleName === 'toe' ? st.effCharge : charge;
@@ -4445,8 +4447,9 @@ export class Player {
         nz+=error;
         ny+=error*S.riseError;
       }
-      let targetY = (S.heightMin + (S.heightMax - S.heightMin) *
+      const idealHeight = (S.heightMin + (S.heightMax - S.heightMin) *
         Math.min(effCharge / S.overchargeFrom, 1)) * (st.heightFactor || 1);
+      let targetY=idealHeight;
       if (effCharge > S.overchargeFrom) targetY += matchRandom.next() * S.overchargeRise; // перезаряд — риск выше ворот
       const precision=shotError(this,dist,styleName==='header');
       nz*=precision;
@@ -4491,14 +4494,23 @@ export class Player {
       const dir = new THREE.Vector3(goalX - bp.x, 0, targetZ - bp.z);
       const flightDist = dir.length();
       dir.normalize();
-      // Поправка на сопротивление воздуха: реальный полёт дольше идеального
-      // (0.80 подобрано симуляцией под квадратичный drag)
-      const t = flightDist / (power * 0.80);
-      // Вертикальная скорость, чтобы на воротах оказаться на высоте цели.
-      // Замыкание сверху может бить ВНИЗ (кивок в газон/угол — классика)
-      let vy = (targetY - bp.y) / t - 0.5 * B.gravity * t;
-      vy = Math.max(opts.aerial ? A.downLift : 0, Math.min(S.maxLift, vy));
-      launch.set(dir.x * power, vy, dir.z * power);
+      if(chip) {
+        // Носок заходит под мяч. Ошибка по высоте превращается
+        // в недолёт или перелёт, а направление по-прежнему выбирает стик.
+        const arc=chipArc(flightDist,effCharge,bp.y,(targetY-idealHeight)*S.chip.error);
+        launch.set(dir.x*arc.power,arc.lift,dir.z*arc.power);
+      } else {
+        // Поправка на сопротивление воздуха: реальный полёт дольше идеального
+        // (0.80 подобрано симуляцией под квадратичный drag)
+        const t = flightDist / (power * 0.80);
+        // Замыкание сверху может бить вниз, кивком в газон.
+        let vy = (targetY - bp.y) / t - 0.5 * B.gravity * t;
+        vy = Math.max(opts.aerial ? A.downLift : 0, Math.min(S.maxLift, vy));
+        launch.set(dir.x * power, vy, dir.z * power);
+      }
+    } else if(chip) {
+      const arc=chipArc(S.chip.limit,effCharge,bp.y);
+      launch.set(f.x*arc.power,arc.lift,f.z*arc.power);
     } else if (opts.aerial && this.team) {
       // Замыкание у самой линии (dist ≤ 2.5): всё равно бьём В ВОРОТА, а не
       // по корпусу — иначе кивок в упор улетал мимо (фидбек Олега 22.07)

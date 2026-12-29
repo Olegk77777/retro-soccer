@@ -1,0 +1,86 @@
+/* Пульт за нижней кромкой телевизионного кадра. Между ним и шапкой
+   всё поле принимает вращение одним пальцем и масштаб двумя. */
+body.reviewing #tv-screen > :not(#game,#review) { visibility:hidden !important; pointer-events:none !important; }
+body.reviewing #tv-screen::after,body.reviewing #tv-screen::before { visibility:hidden; }
+#review {
+  position:fixed; inset:0; z-index:46; user-select:none; color:var(--tv-white);
+  font:700 clamp(14px,min(2.4cqh,2.3cqw),26px)/1.15 var(--tv-font);
+  touch-action:none; font-variant-numeric:tabular-nums;
+}
+#review * { box-sizing:border-box; }
+#review-lens { position:absolute; inset:0; cursor:grab; }
+#review-lens:active { cursor:grabbing; }
+#review header {
+  position:absolute; top:3.4%; left:3%; right:3%; display:flex;
+  justify-content:space-between; align-items:center; pointer-events:none;
+}
+#review header span {
+  position:absolute; left:50%; transform:translateX(-50%) skewX(var(--tv-skew));
+  background:var(--tv-red); color:var(--tv-white); padding:.3em 1em;
+  font-style:italic; letter-spacing:.055em; box-shadow:.12em .16em #0a1b50aa;
+}
+#review button {
+  font:inherit; color:var(--tv-white); border:0; margin:0; cursor:pointer;
+  background:var(--tv-head); min-height:max(38px,2.16em); padding:0 .82em;
+  pointer-events:auto; border-bottom:.14em solid #4881d7;
+}
+#review-deck {
+  position:absolute; left:50%; bottom:3.8%; transform:translateX(-50%); width:min(94%,38em);
+  padding:.12em .6em .46em; box-shadow:.14em .15em .12em #03154255;
+  background:linear-gradient(to top,rgba(9,26,75,.96),rgba(21,55,143,.92));
+  border-top:2px solid #6e94e8;
+}
+#review-keys { display:flex; align-items:center; gap:3px; }
+#review-keys button { padding:0 .42em; flex:1 1 2.4em; }
+#review-keys #review-play { background:var(--tv-gold); color:var(--tv-ink); border-bottom-color:#c08a1a; }
+#review-keys :is(#review-rate,#review-back,#review-forward) { min-width:2.34em; }
+#review-keys #review-angle { flex-basis:9em; background:#2b54b1; }
+#review-keys #review-cue { flex-basis:6em; }
+#review-keys #review-clock { text-align:center; width:5.4em; white-space:nowrap; flex:none; }
+#review-time { position:relative; display:grid; align-items:center; }
+#review-jog {
+  position:relative; cursor:ew-resize; background:transparent; margin:0; padding:0;
+  border:none; width:100%; height:max(30px,1.76em); font:inherit;
+  appearance:none; -webkit-appearance:none; touch-action:none; accent-color:var(--tv-gold);
+}
+#review-jog::-webkit-slider-runnable-track {
+  height:.32em; background:linear-gradient(90deg,var(--tv-gold) var(--progress),#b1c9ed var(--progress));
+}
+#review-jog::-webkit-slider-thumb {
+  appearance:none; -webkit-appearance:none; margin-top:-.38em; height:1.1em; width:.56em;
+  border-radius:1px; box-shadow:0 0 0 .09em var(--tv-ink); background:var(--tv-white);
+}
+#review-marks { position:absolute; inset:0 .28em; }
+#review-marks i {
+  position:absolute; top:calc(50% - .21em); height:.7em; width:.14em;
+  background:var(--tv-gold); pointer-events:none;
+}
+#review-help { margin-top:.46em; font-weight:500; text-align:center; font-size:.78em; }
+#review.clean :is(header,#review-deck) { display:none; }
+#review.clean #review-lens { cursor:none; }
+#review button:disabled { opacity:.5; cursor:default; }
+@media (hover:hover) {
+  #review button:enabled:hover { filter:brightness(1.26); }
+}
+@container (max-width: 570px) {
+  #review { font-size:clamp(12px,3.6cqw,17px); }
+  #review-keys { display:grid; grid-template-columns:repeat(3,1fr) 2fr 1.4fr; }
+  #review-deck { padding-inline:.39em; bottom:3%; }
+  #review-keys #review-cue { grid-column:1/4; }
+  #review-keys #review-angle { grid-column:4/6; }
+  #review-keys #review-clock { width:auto; }
+  #review-help { font-size:1em; }
+  #review header button { padding:0 .43em; font-size:.88em; }
+  #review header span { padding:.23em .62em; }
+}
+@container (max-height: 500px) {
+  #review-help { display:none; }
+  #review-deck { bottom:1.7%; }
+  #review header { top:1.7%; }
+  #review button { min-height:34px; }
+  #review-jog { height:26px; }
+}
+@container (max-height: 400px) and (max-width: 570px) {
+  #review-keys { display:flex; }
+  #review-keys button { min-width:0 !important; padding:0; font-size:.84em; }
+}

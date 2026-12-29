@@ -491,6 +491,7 @@ export class Footwork {
       y: b.mesh.position.y,
       z: b.mesh.position.z,
       inside: short || kind === 'side',
+      chip: kind === 'chip',
       pace: strong,
       shot, pass,
     };

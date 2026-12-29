@@ -42,6 +42,7 @@ const flicks = { pass: 'cross', through: 'lob', sprint: 'feint', mark: 'keeper' 
 
 export function flickFor(action, dx, dy, size) {
   if (-dy < size * C.flick || -dy < Math.abs(dx) * C.vertical) return null;
+  if(action==='shot') return Math.hypot(dx,dy)<size*C.drawShot ? 'chip' : null;
   return flicks[action] || null;
 }
 

@@ -61,6 +61,7 @@ export function presentReport(m) {
   el('report-next').textContent=half ? 'ВТОРОЙ ТАЙМ' : end ? 'РЕВАНШ' : 'К ПАУЗЕ';
   el('report-menu').hidden=!end;
   el('report-plan').hidden=!half || m.watching;
+  el('report-review').hidden=!(half || end) || m.replay.count<.5*m.replay.rate;
   const goals=el('goal-log');
   goals.replaceChildren();
   goals.hidden=!m.fixture.goals.length;

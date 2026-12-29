@@ -6,6 +6,7 @@ import { PACK } from './pack.js';
 import { mountFixtureControls } from './match-report.js';
 import { mountAlbum, stepFocus } from './album.js';
 import { Rain } from './rain.js';
+import { InstantReplay } from './instant-replay.js';
 import { Divots } from './divots.js';
 import { lightingChoice } from './daylight.js';
 import { buildStadium } from './scene.js';
@@ -434,7 +435,7 @@ const settingsClose = document.getElementById('settings-close');
 let settingsReturn;
 function openSettings(e) {
   e.stopPropagation();
-  if (album?.open || document.body.classList.contains('pad-edit')) return;
+  if (album?.open || review?.active || document.body.classList.contains('pad-edit')) return;
   commentary.quiet();
   settingsReturn = e.currentTarget;
   settingsPanel.classList.add('show');
@@ -808,6 +809,7 @@ farSlider.addEventListener('input', () => {
 // --- Шкала замаха ---
 const powerEl = document.getElementById('power');
 const powerFill = document.getElementById('power-fill');
+powerEl.style.setProperty('--chip',CONFIG.shot.chip.sweet*100+'%');
 const powerPlace = new THREE.Vector3();
 
 // --- Размер стекла ---
@@ -845,6 +847,7 @@ const playStep=1/60;
 const motion = match ? new FrameBlend(match) : null;
 const board=document.getElementById('scoreboard');
 const pauseCard=document.getElementById('pause-card');
+const review=match ? new InstantReplay(match,crt,stepFocus) : null;
 let paused=false, startWasDown=false, lastInterval=false;
 // Под рукой именно те кнопки, с которых поставили матч на паузу.
 function pauseGuide(device) {
@@ -859,6 +862,7 @@ function pauseGuide(device) {
 }
 
 function togglePause(device) {
+  if(review?.active) { review.close(); return; }
   if (fixtureControls?.plan.opened()) {
     fixtureControls.plan.close(true);
     return;
@@ -871,6 +875,7 @@ function togglePause(device) {
   if (!paused) pauseGuide(typeof device==='string' ? device : input.touch.enabled ? 'touch' : 'keys');
   document.body.classList.remove('pad-edit');
   if (!paused && match) {
+    review.button.hidden=!review.available;
     document.getElementById('pause-clock').textContent = match.hud.time.textContent;
     document.getElementById('ps-score').textContent = match.score.join(':');
   }
@@ -969,10 +974,11 @@ function frame() {
   lastFrame=now;
   const pad=Array.from(navigator.getGamepads?.() || []).find(p=>p?.connected);
   fixtureControls?.pad(pad);
+  review?.pad(pad,dt);
   const startDown=!!pad?.buttons?.[9]?.pressed;
   if(startDown && !startWasDown) togglePause('pad');
   startWasDown=startDown;
-  const stopped=gateOpen || paused || settingsPanel.classList.contains('show');
+  const stopped=gateOpen || paused || review?.active || settingsPanel.classList.contains('show');
   if(stopped!==input.suspended) { input.clear(); input.suspended=stopped; }
   stadiumTime+=dt;
   const t=stadiumTime;
@@ -1020,11 +1026,18 @@ function frame() {
   const receiver = match?.passTarget();
   if (stopped && motion) motion.state = null;
   try {
-    if (!gateOpen && match?.showingLineups) motion.lineUp();
-    else motion?.show(accumulator / playStep);
-    drawFrame(dt, t, receiver);
+    if(review?.active) {
+      review.show(camera,camLook,dt);
+      review.refresh();
+      drawStadium(t,null,true,null,review.view);
+    } else {
+      if (!gateOpen && match?.showingLineups) motion.lineUp();
+      else motion?.show(accumulator / playStep);
+      drawFrame(dt, t, receiver);
+    }
   } finally {
     broadcast.restoreVisibility();
+    review?.restore();
     motion?.restore();
   }
   requestAnimationFrame(frame);
@@ -1039,6 +1052,8 @@ function drawFrame(dt, t, receiver) {
     powerEl.style.display = 'block';
     powerFill.style.width = `${Math.min(input.chargeLevel, 1) * 100}%`;
     powerFill.classList.toggle('over', input.chargeLevel > 1);
+    powerEl.classList.toggle('chip',!!(input.shot.held && input.shot.mod && match?.state==='play' &&
+      !match.controlled?.isKeeper && !match.controlled?.aerialStrike));
   } else {
     powerEl.style.display = 'none';
   }
@@ -1118,6 +1133,10 @@ function drawFrame(dt, t, receiver) {
     camLook.lerp(camLookTarget, kCam);
   }
   camera.lookAt(camLook);
+  drawStadium(t,receiver,cutscene,ic,rc);
+}
+
+function drawStadium(t,receiver,cutscene,ic,rc) {
   // Мачты в пространство вида — ПОСЛЕ lookAt, иначе кайма отстанет на кадр и
   // на облёте камеры повтора будет «плавать». Четыре вектора на всю сцену,
   // а не на игрока: сам контровик считается в шейдере (src/rimlight.js).
@@ -1178,6 +1197,6 @@ function drawFrame(dt, t, receiver) {
 
 // Отладка: ?nocrt в адресе — рендер без CRT-прохода
 const NO_CRT = location.search.includes('nocrt');
-window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK, radar, broadcast, commentary };
+window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK, radar, broadcast, commentary, review };
 
 frame();
