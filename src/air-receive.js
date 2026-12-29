@@ -49,7 +49,8 @@ export function airRead(p,ball,assigned) {
   const h=p.tall||1, speed=P.speed*P.sprintFactor*(p.fitness?.pace(1) || 1);
   const rolling=assigned && p.team?.receiveSpace && horizontal>1 && v.x*p.team.side>0;
   const ux=horizontal>1?v.x/horizontal:0, uz=horizontal>1?v.z/horizontal:0;
-  const targetY=(rolling?T.runHeight:T.catchHeight)*h;
+  const preferred=assigned && p.team?.receiveTarget?.height;
+  const targetY=preferred || (rolling?T.runHeight:T.catchHeight)*h;
   let best=null,cost=Infinity,prevY=b.y;
   function see(x,y,z,t) {
     const down=y<=prevY+.002;
@@ -111,17 +112,42 @@ export function airRead(p,ball,assigned) {
   return best;
 }
 
+// Мягкость контакта не меняет границы тела. Считаем её один раз
+// по скорости сближения, прижиму соперника и тому, пришлось ли тянуться.
+export function cushion(p,ball,c,press,technical) {
+  const skill=p.ability?.receive?.[c.part] ?? 0;
+  const v=ball.vel, E=T.err;
+  const speed=Math.hypot(v.x-p.vel.x,v.z-p.vel.z,v.y*.62);
+  const stretch=clamp(c.dist/T.edge,0,1);
+  const load=clamp((speed-6)/15,0,1);
+  const strain=.48*load+.32*press+.2*stretch;
+  const spill=(1-skill*T.rebound)*(.8+.58*strain);
+  const settle=(1-skill*T.recovery)*(.94+.23*strain);
+  const error=(E.base+E.relAdd*Math.min(1,speed/E.relRef)+E.pressAdd*press+E.stretchAdd*stretch)*
+    (1-E.skillK*skill);
+  const give=clamp(.79+.23*skill+.27*load+(technical ? .16 : 0),.58,1.36);
+  return {spill,settle,error,give};
+}
+
 // Время до касания берём с траектории. Время уступающего движения
 // отсчитываем от реального удара, даже при поздней смене игрока.
-export function shapeReceive(p,spot,hit=false,aim=null) {
-  if(!spot || (!hit && (spot.t>T.prepare || spot.margin>.48)))return;
+export function shapeReceive(p,spot,hit=false,aim=null,give=1) {
+  if(!spot)return;
+  const skill=p.ability?.receive?.[spot.part] ?? 0;
+  const prepare=T.prepare+T.anticipation*skill;
+  if(!hit && (spot.t>prepare || spot.margin>.48))return;
   const old=p.airPose;
   if(!hit && old?.hit)return;
   const pos=p.group.position, sx=Math.sin(p.rot),sz=Math.cos(p.rot);
   const cross=(spot.x-pos.x)*sz-(spot.z-pos.z)*sx;
-  const side=old?.side || (Math.abs(cross)>.065 ? Math.sign(cross) : p.dominantFoot==='L'?1:-1);
+  // Выбираем рабочую ногу по будущему развороту, пока мяч ещё
+  // в полёте. С началом подъёма менять сторону уже поздно.
+  const lateral=spot.face==null ? cross :
+    (spot.x-spot.tx)*Math.cos(spot.face)-(spot.z-spot.tz)*Math.sin(spot.face);
+  const side=old?.side || (Math.abs(lateral)>.065 ? Math.sign(lateral) : p.dominantFoot==='L'?1:-1);
   const pose=p.airPose=old || {weight:0,side};
   pose.hit=hit;pose.ready=true;pose.age=0;
+  pose.prepare=prepare;pose.give=give;
   pose.part=spot.part;pose.x=spot.x;pose.y=spot.y;pose.z=spot.z;
   pose.lead=spot.t||0;
   pose.exit=aim ? aim.x*sz-aim.z*sx : 0;
@@ -142,7 +168,7 @@ export function advanceReceive(p,dt) {
      p.steps?.volley || p.steps?.kick) {p.airPose=null;return;}
   if(!a.ready)a.age+=dt;
   const w=a.hit ? 1-smooth((a.age-.048)/T.follow) :
-    a.ready ? smooth((T.prepare-a.lead)/(T.prepare-.042)) : 0;
+    a.ready ? smooth((a.prepare-a.lead)/(a.prepare-.042)) : 0;
   a.weight+=clamp(w-a.weight,-dt*11,dt*12);
   a.ready=false;
   if(a.weight<=0 && a.age>0)p.airPose=null;

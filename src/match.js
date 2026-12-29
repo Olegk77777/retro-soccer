@@ -940,6 +940,13 @@ export class Match {
     }
     const aiBall = this.ball;
     if (this.state === 'play') {
+      // Фиксируем адресата на первом шаге после отпускания. Выбор
+      // не зависит от частоты отрисовки белой стрелки и радара.
+      const order=this.input.releasedCross;
+      if(order && !order.from && this.controlled) {
+        order.from=this.controlled;
+        order.mate=this.passPreview()?.mate;
+      }
       this.opening += dt;
       this.updateToucher(dt);
       if (this.advantage) this.updateAdvantage(dt);
@@ -1319,8 +1326,17 @@ export class Match {
 
   passPreview() {
     const p = this.controlled;
-    if (this.state !== 'play' || !p || p !== this.toucher || (p.isKeeper && !p.atFeet) || p.kickCooldown > 0) return null;
+    if (this.state !== 'play' || !p || (p.isKeeper && !p.atFeet) || p.kickCooldown > 0) return null;
     const input = this.input;
+    const cross=input.crossPreview;
+    // После длинного толчка на рывке мяч на миг свободен. Указатель
+    // не должен гаснуть, пока подающий ещё догоняет собственный мяч.
+    if(p!==this.toucher && !(cross && !this.toucher && p.ownEpisodeT>0 && this.lastTouch===p))return null;
+    if(cross) {
+      const C=CONFIG.cross;
+      const type=cross.taps===1 ? C.high : cross.taps===2 ? C.mid : C.low;
+      return p.crossPlan(type,cross.charge,cross.aim,this.ball,cross).pass;
+    }
     const type = input.pass.held ? 'pass' : 'through';
     const key = input[type];
     if (!key.held || key.defending || key.t < CONFIG.camera.glass.previewAfter) return null;
@@ -2000,8 +2016,7 @@ export class Match {
 
   // Угловой человека — обычная PES-машина навеса: полоска = адрес
   // (ближняя → центр → дальняя), тапы = тип дуги, стрелки уточняют точку.
-  // Корпус ставим строго поперёк поля: crossSolution сам возьмёт нужные
-  // ворота по позиции (взгляд с угла «в поле» сбивал бы ему сторону атаки)
+  // Корпус ставим поперёк поля. Сторону атаки берём у команды подающего.
   executeCorner(r, ev) {
     r.taker.rot = Math.atan2(0, -Math.sign(r.z || 1));
     r.taker.doCross(ev, this.input, this.ball);

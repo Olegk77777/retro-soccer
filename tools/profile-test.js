@@ -2,7 +2,7 @@
 import { matchRandom, sequence } from '../src/match-random.js';
 import { spotToWorld } from '../src/setpieces.js';
 import { repertoire, MOVES, standard } from '../src/moves.js';
-import { SKILLS, TRAITS, rate } from '../src/skills.js';
+import { SKILLS, TRAITS, rate, receiveRatings } from '../src/skills.js';
 import { formation, boardSlots } from '../src/lineup.js';
 
 const pick=s=>document.querySelector(s);
@@ -30,6 +30,10 @@ export async function checkProfiles({match}) {
     ok(Number(pick('#skill-rank b').textContent)===rate(p.skills,f.position),'Общая оценка '+p.name);
     ok(pick('#skill-style').textContent===f.style && pick('#skill-detail').textContent===f.detail,'Роль '+p.name);
     ok(list('#skill-traits span').every((s,i)=>s.textContent===TRAITS[f.traits[i]]),'Черты '+p.name);
+    const r=receiveRatings(p.skills);
+    const marks=list('#skill-grid .skill-receive b');
+    ok(marks.length===4 && marks.every(el=>Number(el.textContent)===r[el.dataset.part]),'Приём '+p.name);
+    fit('.skill-receive');
     const rows=list('#skill-grid [data-skill]');
     ok(rows.length===Object.keys(SKILLS).length,'Количество оценок');
     for(const row of rows) {
@@ -70,6 +74,24 @@ export async function checkProfiles({match}) {
           Math.abs(parseFloat(b.style.top)-slots[i].y)<.01,'Позиция '+p.name);
         b.click();
         verify(p);
+        if(i===0) {
+          const button=pick('#receive-toggle'), roster=[...squad,...(t.data.bench || [])];
+          const top=button.getBoundingClientRect().top;
+          button.click();
+          const table=pick('#receive-team'), players=list('#receive-team tr[data-number]');
+          ok(!table.hidden && getComputedStyle(pick('#skill-grid section')).visibility==='hidden' && button.getAttribute('aria-expanded')==='true' &&
+             players.length===roster.length && players.every((row,j)=>{
+               const player=roster[j], r=receiveRatings(player.skills);
+               return Number(row.dataset.number)===player.number && row.cells[0].textContent.includes(player.name) &&
+                 ['foot','thigh','chest','head'].every((part,k)=>Number(row.cells[k+1].textContent)===r[part]);
+             }),'Обработка мяча у основы и запасных');
+          ok(Math.abs(button.getBoundingClientRect().top-top)<1 && table.getBoundingClientRect().bottom<=top+.5,
+             'Кнопка сравнения остаётся под таблицей');
+          fit('#receive-team');fit('#skill-grid');fit('#skill-page');
+          button.click();
+          ok(table.hidden && getComputedStyle(pick('#skill-grid section')).visibility==='visible','Возврат к личным навыкам');
+          verify(p);
+        }
         pick('#book-moves').click();
         const rows=list('#move-list>div'),sets=repertoire(p);
         ok(!pick('#move-grid').hidden && pick('#skill-grid').hidden &&

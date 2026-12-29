@@ -2176,9 +2176,10 @@ export class Team {
     // пасов и НОЛЬ приёмов — мяч каждый раз садился мимо ожидающего
     const ball = this.match && this.match.ball;
     if (ball && (pass.lift || 0) > 2) {
-      const land = predictLanding(ball, CONFIG.player.aerial.contactY);
+      const land = predictLanding(ball, pass.height ?? CONFIG.player.aerial.contactY);
       if (land) {
         this.receiveTarget = { x: land.x, z: land.z };
+        if(pass.height)this.receiveTarget.height=pass.height;
         this.receiveTimer = Math.max(this.receiveTimer, land.t + 0.8);
       }
     }

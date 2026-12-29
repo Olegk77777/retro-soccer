@@ -42,6 +42,17 @@ export function rate(scores,position) {
 
 const clamp = (x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 
+// Производные оценки из карточки. Подъём требует подвижной стопы,
+// грудь — устойчивого корпуса. Для запасных действует та же шкала.
+export function receiveRatings(scores) {
+  const {reference}=CONFIG.player.skills;
+  const value=k=>Number.isFinite(scores[k]) ? clamp(scores[k],1,100) : reference;
+  const touch=value('control'),calm=value('composure');
+  const foot=Math.round(.7*touch+.15*value('agility')+.1*value('dribble')+.05*calm);
+  const chest=Math.round(.65*touch+.17*value('strength')+.1*calm+.08*value('heading'));
+  return {foot,chest,thigh:Math.round(.55*foot+.45*chest),head:Math.round(.6*value('heading')+.4*chest)};
+}
+
 function compile(scores,traits) {
   const c=CONFIG.player.skills;
   // Изменение плавное на всей шкале 1…100, с ограниченной прибавкой у лидеров.
@@ -51,12 +62,15 @@ function compile(scores,traits) {
     return Math.tanh((clamp(v,1,100)-c.reference)/c.span);
   };
   const gain=(key,k)=>1+delta(key)*k;
+  const receive=receiveRatings(scores);
+  for(const part of Object.keys(receive))
+    receive[part]=Math.tanh((receive[part]-c.reference)/c.span);
   return Object.freeze({
     traits:Object.freeze(Object.fromEntries(traits.filter(t=>Object.prototype.hasOwnProperty.call(TRAITS,t)).map(t=>[t,true]))),
     feint:.5+.5*delta('dribble'), trap:.5+.5*delta('control'), anticipate:.5+.5*delta('interception'),
     speed:gain('speed',c.pace), accel:gain('acceleration',c.acceleration),
     turn:gain('agility',c.agility), endurance:gain('stamina',c.stamina), mass:gain('strength',c.body),
-    spill:gain('control',-c.control), close:gain('dribble',-c.dribble),
+    receive:Object.freeze(receive), spill:1-receive.foot*c.control, close:gain('dribble',-c.dribble),
     shortPass:gain('shortPass',c.pass), longPass:gain('longPass',c.pass), cross:gain('crossing',c.pass),
     finish:gain('finishing',-c.shot), distance:gain('longShot',-c.shot), power:gain('power',c.power),
     header:gain('heading',-c.shot), jump:gain('aerial',c.aerial), deadBall:gain('setPiece',-c.setPiece),

@@ -16,7 +16,7 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
   function fly(){ball.update(dt);goals.update(dt,m.allPlayers)}
   const cases=[
     ['foot',.46,.52],['thigh',.96,.44],['chest',1.49,.34],['head',1.92,.28],
-    ['left',1.48,.34],['right',1.48,.34],['close',1.48,.34],
+    ['left',1.48,.34],['right',1.48,.34],['close',1.48,.34],['turn',1.48,.34],
     ['box',1.48,.34],['outside',1.48,.34],['high',2.85,.25],
     ['shot',1.48,.34],['pass',1.48,.34],
   ];
@@ -34,7 +34,7 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
       m.setControlled(p,4);m.possession=home;
       for(let n=0;n<14;n++)p._updateAnim(dt,0);
       const pos=p.group.position;
-      const assigned=['left','right','close','box'].includes(name);
+      const assigned=['left','right','close','turn','box'].includes(name);
       const side=name==='left'?-1:1;
       const t=name==='thigh'||name==='head'?14:15, speed=12;
       // Точка первого пересечения получается из реальной дуги с сопротивлением.
@@ -50,6 +50,7 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
       if(name==='pass')key('KeyS',true);
       let part=null, seen=0, prep=0, w=0, h=-1, drift=0, gap=Infinity, head=0, toes=0, floor=99;
       let out=null, arm=0,knee=0,travel=0,atBody=false,shot=false,replay=false, count=0;
+      let settled=-1, rebound=0, bootGap=null, separation=Infinity;
       const r=m.replay;
       for(let j=0;j<=Math.ceil(C.replay.minSeconds*r.rate);j++) {
         r.elapsed+=1/r.rate;
@@ -59,6 +60,7 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
       let neck=at(s.head), old=s.limbs.map(l=>at(l.toe));
       for(let n=0;n<54;n++) {
         if(n===9 && ['left','right'].includes(name))key(side>0?'ArrowDown':'ArrowUp',true);
+        if(n===9 && name==='turn')key('ArrowLeft',true);
         if(n===16 && name==='shot')key('KeyD',false);
         if(n===16 && name==='pass')key('KeyS',false);
         if(n===19 && name==='close')key('ShiftLeft',false);
@@ -66,7 +68,7 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
         step();
         const t0=m.replay.elapsed;
         const boots=s.limbs.map(l=>at(l.toe)), top=at(s.head);
-        if(n<=26) {
+        if(n<=42) {
           head=Math.max(head,top.distanceTo(neck));
           toes=Math.max(toes,...boots.map((v,i)=>v.distanceTo(old[i])));
           floor=Math.min(floor,...boots.map(v=>v.y));
@@ -78,7 +80,16 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
           }
         }
         if(p.aerialStrike || m.shotBy===p || m.kickedBy===p)shot=true;
-        if(p.airPose?.hit && s.receivedAt===t0 && m.lastTouch===p)count++;
+        if(s.receivedAt===t0 && m.lastTouch===p) {
+          // Отдельно считаем верховой приём и следующий контакт бутсы.
+          if(s.first?.taken && h>=0 && b.y<=C.ball.radius*2.2) {
+            if(settled<0 && Math.abs(ball.vel.y)<1) {
+              settled=n-h;
+              bootGap=Math.min(...s.limbs.flatMap(l=>[at(l.toe).distanceTo(b),at(l.foot).distanceTo(b)]));
+            }
+          } else if(p.airPose?.hit)count++;
+        }
+        if(h>=0 && n-h<=25 && ball.vel.y>0)rebound=Math.max(rebound,b.y);
         if(!atBody && m.lastTouch===p && !shot && p.lastTrapPart) {
           atBody=true;part=p.lastTrapPart;h=n;
           const limb=part==='head'?[s.head]:part==='chest'?[s.chest,s.mid]:
@@ -90,6 +101,8 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
           seen=b.y;w=p.airPose?.weight || 0;
         }
         if(h>=0 && n===h+12)travel=Math.hypot(b.x-pos.x,b.z-pos.z);
+        if(h>=0 && b.y>C.player.trap.minAir && n<=h+18)
+          separation=Math.min(separation,Math.hypot(b.x-pos.x,b.z-pos.z));
         fly();
       }
       if(recorded) {
@@ -102,12 +115,15 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
             ...s.limbs.map((l,i)=>at(l.toe).distanceTo(recorded.boots[i])));
         } finally {r.stop();}
       }
-      const row=results[name]={part,h,prep,seen,w,drift,gap,head,toes,floor,out,arm,knee,travel,replay,shot,count,replayError};
+      const row=results[name]={part,h,prep,seen,w,drift,gap,head,toes,floor,out,arm,knee,travel,replay,shot,count,replayError,settled,rebound,bootGap};
       const fail=msg=>errors.push(name+' '+msg+' '+JSON.stringify(row));
       if(name==='outside' || name==='high'){if(atBody || prep)fail('реакция на недосягаемую подачу');continue;}
       if(name==='shot' || name==='pass'){if(!shot || atBody)fail('потеря команды в касание');continue;}
-      if(part!==(['left','right','close','box'].includes(name)?'chest':name))fail('часть тела');
+      if(part!==(assigned?'chest':name))fail('часть тела');
+      if(part==='chest' && separation<.19)fail('мяч прошёл сквозь корпус '+separation);
       if(!replay || replayError>.001 || count!==1 || drift>.001 || h<12 || h>18 || prep<4)fail('такт встречи');
+      if((part==='chest'||part==='thigh') && (settled<1 || settled>20 || rebound>.34))fail('обработка отскока');
+      if(bootGap>.28)fail('бутса опоздала к отскоку');
       if(gap>(part==='foot' ? .225 : part==='thigh' ? .27 : .39) || floor<-.026 || toes>.36 || head>.19)fail('поза');
       if(name==='thigh' && knee<.74 || part==='chest' && arm<1.13)fail('нет амортизации');
       if((name==='left'||name==='right') && !(out?.[2]*side>1))fail('выход по стику');
@@ -115,5 +131,42 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
     }
   } finally { input.clear();input.suspended=suspended;matchRandom.next=before; }
   if(errors.length)throw Error(errors.join('\n'));
+  return results;
+}
+
+// Одинаковый мяч в ту же точку тела. Сравниваем реальный выход,
+// а не числа карточек. У обоих игроков один поток ошибок и та же опека.
+export function checkTouchProfiles({match:m,ball,CONFIG:C}) {
+  const old=matchRandom.next,t=m.teams[0];
+  const results=[];
+  try {
+    for(const [part,y] of [['foot',.45],['thigh',.96],['chest',1.47],['head',1.92]]) {
+      const players=t.fieldPlayers.slice().sort((a,b)=>a.ability.receive[part]-b.ability.receive[part]);
+      const sample=[];
+      for(const p of [players[0],players[players.length-1]]) {
+        m.kickoff(0);m.state='play';m.possession=t;
+        for(const o of t.opponents)o.reset(30,10,0);
+        let drift=0,wait=0,give=0;
+        matchRandom.next=sequence(98);
+        for(let n=0;n<48;n++) {
+          p.reset(0,0,Math.PI/2);
+          m.contact(t.players[1]);
+          const b=ball.mesh.position;
+          b.set(C.player.trap.parts[part].ahead*p.tall,y*p.tall,.03);
+          ball.vel.set(-15,-6,0);
+          const at=b.clone();
+          if(!p.trapBall(ball) || p.lastTrapPart!==part || b.distanceTo(at)>0)
+            throw Error('Нет контакта '+part+' '+p.look.name);
+          drift+=Math.hypot(ball.vel.x,ball.vel.z);
+          wait+=p.kickCooldown;give+=p.airPose.give;
+        }
+        sample.push({name:p.look.name,drift:drift/48,wait:wait/48,give:give/48});
+      }
+      const [low,high]=sample;
+      if(high.drift>=low.drift || high.wait>=low.wait || high.give<=low.give)
+        throw Error('Нет разницы в обработке '+part+' '+JSON.stringify(sample));
+      results.push({part,low,high});
+    }
+  } finally { matchRandom.next=old;m.kickoff(0); }
   return results;
 }

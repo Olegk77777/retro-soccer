@@ -24,6 +24,8 @@ function book(album,key,edge) {
   } else if((edge&4) && el('book-scheme').getAttribute('aria-pressed')==='true') {
     const modes=[...el('scheme-phases').children];
     cycle(modes,modes.findIndex(b=>b.getAttribute('aria-pressed')==='true'),1).click();
+  } else if((edge&4) && el('book-skills').getAttribute('aria-pressed')==='true') {
+    el('receive-toggle')?.click();
   } else if((edge&4) && el('book-moves').getAttribute('aria-pressed')==='true' && !el('move-toggle').hidden) {
     el('move-toggle').click();
   } else if(key) album.navigate(key);

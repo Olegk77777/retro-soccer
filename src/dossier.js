@@ -1,7 +1,7 @@
 // Разворот альбома читает те же профили, что и игроки на поле.
 // На нём нет собственного матча или рендера, только уже напечатанная наклейка.
 import { MOVES, repertoire, standard } from './moves.js';
-import { SKILLS, TRAITS, rate } from './skills.js';
+import { SKILLS, TRAITS, rate, receiveRatings } from './skills.js';
 import { boardSlots, formation } from './lineup.js';
 import { paintFlag } from './telecast.js';
 import { attackingPoint, defendingPoint } from './ai/patterns.js';
@@ -96,6 +96,54 @@ function showMoves(p,bench) {
   }
 }
 
+// В сводке используем те же оценки, что на поле. Для сравнения скамейки
+// достаточно данных заявки, запасным не нужны отдельные портреты.
+function showReception(grid,team,player,expanded) {
+  const parts={foot:'Стопой',thigh:'Бедром',chest:'Грудью',head:'Головой'};
+  const line=tag('button',null,'skill-receive'), title=tag('strong');
+  const table=tag('table'), r=receiveRatings(player.skills);
+  table.id='receive-team';
+  table.setAttribute('aria-label','Приём мяча · '+team.name);
+  line.id='receive-toggle';
+  line.type='button';
+  line.setAttribute('aria-controls',table.id);
+  line.append(title);
+  for(const [part,name] of Object.entries(parts)) {
+    const mark=tag('b',r[part],r[part]>=90?'exceptional':'');
+    mark.dataset.part=part;
+    const item=tag('span',name);
+    item.append(mark);
+    line.append(item);
+  }
+  function toggle(open) {
+    if(open && !table.rows.length) {
+      for(const [group,players] of [['Основа',team.squad],['Запасные',team.bench]]) {
+        if(!players?.length)continue;
+        const body=table.createTBody(), header=body.insertRow();
+        for(const name of [group,...Object.values(parts)])header.append(tag('th',name));
+        for(const mate of players) {
+          const row=body.insertRow(), marks=mate.skills && receiveRatings(mate.skills);
+          row.dataset.number=mate.number;
+          if(mate===player)row.setAttribute('aria-current','true');
+          row.append(tag('th',mate.number+'  '+mate.name));
+          for(const k of Object.keys(parts)) {
+            const cell=row.insertCell();
+            cell.append(tag('b',marks?.[k] ?? '—',marks?.[k]>=90?'exceptional':''));
+          }
+        }
+      }
+    }
+    grid.classList.toggle('comparing',open);
+    table.hidden=!open;
+    line.setAttribute('aria-expanded',String(open));
+    title.textContent=open?'◂ Навыки':'Приём ▸';
+    line.title=open?'Вернуться к навыкам':'Сравнить игроков команды';
+  }
+  grid.append(table,line);
+  line.onclick=()=>toggle(table.hidden);
+  toggle(expanded);
+}
+
 function showSkills(team,i,picture,moves) {
   const p=team.squad[i], f=p.profile;
   el('skill-picture').replaceChildren(picture);
@@ -103,6 +151,8 @@ function showSkills(team,i,picture,moves) {
   const rank=el('skill-rank');
   rank.replaceChildren();
   const grid=el('skill-grid');
+  const expanded=el('receive-toggle')?.getAttribute('aria-expanded')==='true';
+  grid.classList.remove('comparing');
   grid.replaceChildren();
   grid.hidden=moves;
   el('move-grid').hidden=!moves;
@@ -126,7 +176,7 @@ function showSkills(team,i,picture,moves) {
   for(const t of f.traits) traits.append(tag('span',TRAITS[t]));
   if(moves)return;
   grid.append(...groups.map(g=>section(g,p.skills)));
-  grid.lastElementChild.append(tag('small','Оценки от 1 до 100'));
+  showReception(grid,team,p,expanded);
 }
 
 // Один эпизод для обеих сборных. Подаём в общий расчёт только

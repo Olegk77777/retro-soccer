@@ -319,7 +319,6 @@ export class Footwork {
       match.state !== 'play' ||
       this.keeper ||
       this.kick ||
-      p.kickCooldown > 0 ||
       p.feint ||
       p.tackleT > 0 ||
       p.downT > 0 ||
@@ -328,7 +327,13 @@ export class Footwork {
       return;
     const b = match.ball,
       bp = b.mesh.position;
+    if(this.first && !this.first.taken && !p.keptTouch && !p.pendingStrike &&
+        match.lastTouch===p && (this.first.dropping || p.airPose?.hit && !p.airPose.run)) {
+      this.first.readDrop(p,this,b);
+      return;
+    }
     if (
+      p.kickCooldown > 0 ||
       bp.y > CONFIG.ball.radius * 2.2 ||
       (match.shotBy && Math.hypot(b.vel.x, b.vel.z) >= CONFIG.player.block.speed)
     )
@@ -818,7 +823,8 @@ export class Footwork {
     const touch =
       (1 - smooth(this.age / this.time)) *
       (this.cushion + (1 - this.cushion) * smooth(this.age / 0.043));
-    const first = !absorb && !kick && this.first?.ready ? this.first : null;
+    // После груди корпус ещё распрямляется, а бутса уже встречает мяч.
+    const first = !kick && this.first?.ready && (!absorb || this.first.dropping || this.first.taken) ? this.first : null;
     const dribble = first && this.age >= first.age ? 0 : touch;
     const reaching = this.meet > dribble;
     const brush = !absorb && !feint && !first && !kick && !spin && !loading &&
@@ -1067,6 +1073,11 @@ export class Footwork {
         pitch = brush.pitch;
         turn = brush.turn;
       }
+      if (absorb) {
+        absorb.foot(p,leg,ankle,pitch,turn,s,c);
+        pitch=absorb.pitch;
+        turn=absorb.turn;
+      }
       if (first?.w) {
         const catchBall = side === first.side;
         const w = catchBall ? first.w : first.support;
@@ -1074,11 +1085,6 @@ export class Footwork {
         pitch += ((catchBall ? first.pitch : 0) - pitch) * w;
         turn += ((catchBall ? first.turn : first.supportTurn) - turn) * w;
         first.clear(p, this, leg, ankle, pitch, turn);
-      }
-      if (absorb) {
-        absorb.foot(p,leg,ankle,pitch,turn,s,c);
-        pitch=absorb.pitch;
-        turn=absorb.turn;
       }
       if (feint) {
         feint.foot(p,leg,ankle,pitch,turn,s,c);

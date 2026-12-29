@@ -124,6 +124,15 @@ export function cutAround(p, velocity, rx, rz, dx, dz) {
   velocity.z = p.vel.z - approach * ez - side * ex;
 }
 
+// Короткое окно для подработки падающего мяча. Догоняние и касание
+// пользуются одной границей, чтобы бутса успела до отскока от газона.
+export function atBoot(p,ball,gap) {
+  // У вратаря выпуск из рук под ноги со своим отскоком.
+  const D=CONFIG.player.ground.drop;
+  return !p.isKeeper && !p.keptTouch && gap<D.reach && ball.mesh.position.y<=CONFIG.ball.radius*2.2 &&
+    Math.abs(ball.vel.y)>D.speed;
+}
+
 // Мяч свободно катится до следующего контакта. В расчёт входит затухание
 // скорости на траве. При развороте и остановке мяч остаётся у опорной ноги.
 export function playTouch(p, ball, dx, dz, close) {
@@ -163,14 +172,19 @@ export function playTouch(p, ball, dx, dz, close) {
   const turn = (ahead < 0 && fwd < 0.7) || (speed > 1 && fwd < 0.45);
   // Встречая передачу, подставляем внутреннюю сторону стопы, затем
   // выходим на рабочий шаг. Мяч за спиной нельзя протянуть сквозь себя.
-  const cushioning = first && rel > C.fast;
+  // На втором касании после груди или бедра мяч ещё падает либо
+  // только пошёл вверх от газона. Гасить его можно у самой ноги.
+  const vertical=atBoot(p,ball,gap);
+  const cushioning=first && (rel>C.fast || vertical);
   const R = C.carry;
   const human = p.team?.match?.controlled === p;
   const input = human && p.team.match.input;
   const stop = input && Math.hypot(input.move.x, input.move.z) < .25;
   const carry = !first && !close && !turn && !stop && speed >= R.speed &&
     fwd > .976 && ahead > .27 && hasRoom(p, dx, dz, R.space);
-  const period = close ? C.closeStep : turn ? C.turnStep : carry ? R.period : C.step;
+  const cadence = close ? C.closeStep : turn ? C.turnStep : carry ? R.period : C.step;
+  const foot = cushioning ? p.ability?.receive?.foot ?? 0 : 0;
+  const period = cadence * (1 - C.drop.step * foot);
   // Мяч, успевший уйти вперёд, встречаем мягче. При тесном шаге
   // толкаем чуть дальше. На прямой ведём с одной стороны от корпуса.
   const stride = R.far - (R.far - R.near) * Math.min(1, Math.max(0, (ahead - R.near) / .16));
@@ -195,22 +209,23 @@ export function playTouch(p, ball, dx, dz, close) {
   vx *= limit;
   vz *= limit;
   if (cushioning) {
-    const spill = Math.min(0.38, Math.max(0, rel - C.cleanSpeed) * (close ? 0.006 : 0.014) * (p.ability?.spill ?? 1));
+    const spill = Math.min(0.38, Math.max(0, rel - C.cleanSpeed - C.drop.clean*foot) * (close ? 0.006 : 0.014) * (p.ability?.spill ?? 1));
     vx += ball.vel.x * spill;
     vz += ball.vel.z * spill;
     // Полевой игрок гасит низовой пас ногой и подседом. Отклонение
     // всей фигуры вокруг пяток здесь сдвигало и бутсы, и голову за такт.
     if (!p.steps?.balance) p.trapCushion = Math.max(p.trapCushion || 0, C.trapTime);
   }
-  const oldX = ball.vel.x, oldZ = ball.vel.z;
+  const oldX=ball.vel.x,oldZ=ball.vel.z,oldY=ball.vel.y;
+  if(vertical)ball.vel.y=oldY*(close ? C.drop.close : C.drop.keep)*(1-C.drop.control*foot);
   ball.vel.x = vx;
   ball.vel.z = vz;
   if (!first && !stop && (turn || fwd < .91)) cutAround(p, ball.vel, rx, rz, dx, dz);
-  ball.onTouch?.(Math.hypot(ball.vel.x - oldX, ball.vel.z - oldZ), cushioning);
+  ball.onTouch?.(Math.hypot(ball.vel.x-oldX,ball.vel.z-oldZ,vertical ? ball.vel.y-oldY : 0),cushioning);
   ball.spin = 0;
   ball.afterTouch = 0;
   p.touchFoot = sideStep > 0 ? 1 : -1;
-  p.steps?.touch(p, ball, p.touchFoot, cushioning);
+  p.steps?.touch(p, ball, p.touchFoot, cushioning,vertical ? Math.hypot(rel,oldY) : null);
   p.touchSpeed = speed;
   p.touchCd = p.touchPeriod = period;
   p.keptTouch = true;

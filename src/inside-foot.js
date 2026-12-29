@@ -58,8 +58,34 @@ export class FirstTouch {
   }
 
   reset() {
-    this.ready = this.taken = this.fixed = false;
+    this.ready = this.taken = this.fixed = this.dropping = false;
     this.age = this.w = this.exit = this.side = 0;
+  }
+
+  // После груди или бедра стопа начинает выходить до отскока. Прогноз
+  // служит только позе. Когда подставлять ногу, решает playTouch.
+  readDrop(p,steps,ball) {
+    const b=ball.mesh.position, v=ball.vel, pos=p.group.position;
+    const g=-CONFIG.ball.gravity, h=CONFIG.ball.radius*2.2;
+    const t=Math.max(0,p.kickCooldown,b.y<=h ? 0 :
+      (v.y+Math.sqrt(v.y*v.y+2*g*(b.y-h)))/g);
+    const lead=CONFIG.player.stride.inside.plant;
+    if(t>=lead)return;
+    const dx=b.x-pos.x+(v.x-p.vel.x)*t, dz=b.z-pos.z+(v.z-p.vel.z)*t;
+    if(Math.hypot(dx,dz)>CONFIG.player.ground.drop.reach)return;
+    const c=Math.cos(p.rot),s=Math.sin(p.rot);
+    this.x=(dx*c-dz*s)/p.model.scale.x;
+    this.z=(dx*s+dz*c)/p.model.scale.z;
+    this.y=Math.min(b.y,h+v.y*(steps.dt || 1/60)*.5);
+    if(!this.dropping) {
+      this.reset();
+      this.ready=this.dropping=true;
+      this.side=Math.abs(this.x)>.09 ? Math.sign(this.x) : p.airPose.side;
+    }
+    this.time=t;
+    this.speed=Math.hypot(v.x-p.vel.x,v.z-p.vel.z,v.y);
+    steps.meetSide=this.side;
+    steps.meet=smooth(1-t/lead);
   }
 
   read(p, steps, t, x, z, s, c) {
@@ -134,7 +160,9 @@ export class FirstTouch {
   pose(p, steps, strength, root, body) {
     const C = CONFIG.player.stride.inside;
     const side = this.side, age = this.age;
-    const give = smooth(age / C.give);
+    // Сильная стопа чуть раньше уступает передаче и мягче провожает мяч.
+    const touch = p.ability?.receive?.foot ?? 0;
+    const give = smooth(age / (C.give * (1 - .17 * touch)));
     const w = this.w = strength * (this.taken ? (this.contact + (1 - this.contact) * smooth(age / .052)) *
       (1 - smooth((age - .025) / (C.release - .025))) : steps.meet);
     if (!w) return;
@@ -170,7 +198,7 @@ export class FirstTouch {
     const height = this.taken ? lerp(this.y, Math.min(this.y, b.y), give) : this.y;
     this.turn = insideFoot(this.boot, leg, scale, x, z, height,
       .31 * across, this.pitch, .95 + .11 * speed, true);
-    this.boot.z -= .045 * give * (1 - back);
+    this.boot.z -= (.045 + .027 * touch * speed) * give * (1 - back);
     this.boot.x += .077 * give * side * (1 - back);
     this.turn += give * (.19 * this.exit - .21 * side);
 

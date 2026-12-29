@@ -58,16 +58,17 @@
 }
 #skill-flip strong { font-size:1.23em; align-self:center; white-space:nowrap; }
 #match-book #skill-flip button { color:var(--tv-gold); padding:.55em .8em; }
-#skill-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.88em 5%; min-width:0; }
+#skill-grid { position:relative; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.64em 5%; min-width:0; }
 #skill-grid section { min-width:0; }
-#skill-grid h3, #scheme-notes h3, #move-grid h3 {
+#skill-grid.comparing section { visibility:hidden; }
+#skill-grid h3, #scheme-notes h3, #move-grid h3, #receive-toggle strong {
   color:var(--tv-white); background:var(--tv-head); padding:.2em .55em;
   font-size:.98em; letter-spacing:.045em; text-transform:uppercase; transform:skewX(var(--tv-skew));
   border-left:.46em solid var(--tv-red);
 }
 #skill-grid section>div, #scheme-notes>div {
   display:flex; gap:.48em; align-items:center; border-bottom:1px solid #16274f3b;
-  min-height:1.61em;
+  min-height:1.56em;
 }
 #skill-grid section>div>span { flex:1; }
 #skill-grid section>div>i {
@@ -109,7 +110,25 @@
 #move-common>div:last-child { grid-column:1/-1; }
 #move-common b { text-align:right; }
 #move-common span { font-size:.94em; }
-#skill-grid small { display:block; margin-top:.86em; font-size:.87em; color:#414662; }
+#match-book #receive-toggle {
+  grid-column:1/-1; display:flex; align-items:center; justify-content:space-between;
+  font-size:.94em; background:#16274f0d; border-bottom:1px solid #16274f3b;
+}
+.skill-receive span { white-space:nowrap; }
+.skill-receive b, #receive-team b { display:inline-block; min-width:1.85em; text-align:center; }
+.skill-receive b { margin-left:.26em; }
+/* Сводка занимает три ряда оценок. Кнопка и карточка остаются на месте. */
+#receive-team {
+  position:absolute; grid-area:1/1/4/3; inset:0; width:100%; height:100%;
+  border-collapse:collapse; line-height:1.18; font-size:.98em;
+}
+#receive-team :is(td,th) { text-align:center; padding:0 .28em; }
+#receive-team th:first-child { text-align:left; white-space:nowrap; padding-left:.7em; }
+#receive-team tbody tr:nth-child(even) { background:#16274f0d; }
+#receive-team tbody tr:first-child {
+  background:var(--tv-head); color:var(--tv-white); text-transform:uppercase; letter-spacing:.04em;
+}
+#receive-team tbody tr[aria-current] { background:#f7cf6145; box-shadow:inset .28em 0 var(--tv-red); }
 #scheme-page { grid-template-columns:60% 1fr; }
 #scheme-board {
   width:100%; aspect-ratio:1.36; position:relative; color:#e6f8d48a;
@@ -188,7 +207,6 @@
   #move-list strong { font-size:.85em; padding:0 .35em; }
   #move-common>div { gap:.25em; }
   #match-book .book-nav button { letter-spacing:.005em; padding-inline:.12em; }
-  #skill-grid section>div { min-height:1.56em; }
   #skill-grid section>div>i { width:19%; }
   #scheme-field { width:min(85cqw,58cqh); justify-self:center; }
   #scheme-hint { margin-top:.55em; }
@@ -206,7 +224,8 @@
   #scheme-board { aspect-ratio:1.7; }
   #scheme-board:not([data-phase=lineup]) button b { font-size:.95em; }
   #scheme-board strong { font-size:.88em; }
-  #scheme-notes>div, #skill-grid section>div { min-height:1.74em; }
+  #scheme-notes>div { min-height:1.74em; }
+  #skill-grid { row-gap:.6em; }
 }
 @container (max-height:490px) and (min-aspect-ratio:1/1) {
   #match-book .book-nav { width:min(91cqw,130cqh); font-size:min(2.14cqw,3.1cqh); }

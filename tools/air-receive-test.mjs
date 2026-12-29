@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {airPoint,approaching,airRead,shapeReceive,advanceReceive} from '../src/air-receive.js';
+import {airPoint,approaching,airRead,shapeReceive,advanceReceive,cushion} from '../src/air-receive.js';
 import {CONFIG} from '../src/config.js';
 const T=CONFIG.player.trap;
 
@@ -65,4 +65,22 @@ test('Верховой приём плавно угасает. Удар и от�
     }
     assert.equal(p.airPose,null);
   }
+});
+
+test('Техничный игрок раньше подстраивается под мяч и мягче гасит сложную подачу',()=>{
+  const {p,ball,b}=scene();
+  const point=airPoint(p,b);
+  const read=(skill,speed,press=0)=>{
+    p.ability={receive:{chest:skill}};
+    p.airPose=null;
+    shapeReceive(p,{...point,t:T.prepare+.015,margin:0});
+    ball.vel.x=-speed;
+    return {...cushion(p,ball,point,press,false),early:!!p.airPose};
+  };
+  const a=read(.8,16),z=read(-.4,16);
+  assert.ok(a.early && !z.early);
+  assert.ok(a.settle<z.settle && a.spill<z.spill && a.error<z.error);
+  assert.ok(read(0,8).error<read(0,22).error);
+  assert.ok(read(0,15).error<read(0,15,1).error);
+  assert.ok(read(.9,15,1).spill>0);
 });

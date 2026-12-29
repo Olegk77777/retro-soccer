@@ -59,7 +59,10 @@ export async function checkPadMenu({match:m,input}=window.DBG,frame=()=>new Prom
     ok(el('roster').contains(document.activeElement),'Стик выбирает футболиста');
     await press(0);
     ok(!el('album').hidden,'Карточка из списка');
-    await press(5);await press(5);
+    await press(5);
+    await press(2);ok(!el('receive-team').hidden,'Сравнение первого касания на X');
+    await press(2);ok(el('receive-team').hidden,'Возврат к навыкам на X');
+    await press(5);
     ok(!el('scheme-page').hidden && !el('dossier').hidden,'До тактики без мыши');
     const phase=()=>el('scheme-phases').querySelector('[aria-pressed=true]');
     const old=phase();

@@ -154,6 +154,10 @@ export class TouchPad {
     const s = this.stick;
     stickMotion(s, x, y, !this.layout.fixed);
     this.input._rememberAim(s.x, s.y);
+    if(this.action==='cross') {
+      const d=Math.hypot(s.x,s.y);
+      if(d>.3)this.hand.aim={x:s.x/d,z:s.y/d};
+    }
     this.base.style.transform = 'translate(' + (s.ox-s.cx) + 'px,' + (s.oy-s.cy) + 'px)';
     this.knob.style.transform = 'translate(' + (s.x*s.radius) + 'px,' + (s.y*s.radius) + 'px)';
   }
@@ -198,12 +202,12 @@ export class TouchPad {
         return;
       }
     }
-    const continued=h.rolled && this.action==='through';
+    const continued=h.rolled && (this.action==='through' || this.action==='pass');
     if (!h.alt && (!h.rolled || continued)) {
-      // С РЫВКА можно дойти до центра НА ХОД и продолжить вверх.
+      // С РЫВКА можно дойти до центра ПАС или НА ХОД и продолжить вверх.
       // Часть движения внутри круга не засчитывается как смахивание.
       let alt = continued
-        ? flickFor('through',e.clientX-h.button.x,e.clientY-Math.min(h.y,h.button.y),h.size)
+        ? flickFor(this.action,e.clientX-h.button.x,e.clientY-Math.min(h.y,h.button.y),h.size)
         : flickFor(this.action, dx, dy, h.size);
       if (this.action === 'shot' && dy > h.size * C.flick && dy > Math.abs(dx) * C.vertical) alt = 'fake';
       if (alt) {
@@ -244,10 +248,6 @@ export class TouchPad {
       this.hand.t += dt;
       this.hand.lifted = null;
     }
-    if (this.action === 'cross') {
-      const {x,y} = this.stick, d = Math.hypot(x,y);
-      if (d > .3) this.hand.aim = {x:x/d, z:y/d};
-    }
   }
 
   get crossPower() {
@@ -278,7 +278,7 @@ export class TouchPad {
     const i = this.input;
     switch (this.action) {
       case 'cross':
-        i._crossEvent = {charge:Math.max(.15, this.crossPower), taps:1, aim:h.aim};
+        i._crossEvent = {charge:Math.max(.15, this.crossPower), taps:1, aim:h.aim || {x:0,z:0}};
         break;
       case 'feint':
       case 'fake':

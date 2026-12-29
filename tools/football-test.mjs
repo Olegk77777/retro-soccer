@@ -486,3 +486,25 @@ test('При переводе мяча поперёк корпуса перво�
     assert.ok(b.vel.z * sign > .5);
   }
 });
+
+test('После сброса с груди низкий мяч гасит только реальное касание бутсы',()=>{
+  for(const y of [.24,.72])for(const vy of [-6,3]) {
+    const p=player(0,0);
+    const b={mesh:{position:{x:.46,y,z:.1}},vel:{x:.4,y:vy,z:0}};
+    const pos={...b.mesh.position};
+    p.team={match:{lastTouch:p,contact:()=>true},opponents:[]};
+    p.kickCooldown=.12;
+    assert.equal(playTouch(p,b,1,0,false),false);
+    assert.equal(b.vel.y,vy);
+    p.kickCooldown=0;
+    assert.equal(playTouch(p,b,1,0,false),y<.3);
+    if(y<.3)assert.ok(Math.abs(b.vel.y)<1);
+    else assert.equal(b.vel.y,vy);
+    assert.deepEqual(b.mesh.position,pos);
+    p.isKeeper=p.atFeet=true;
+    p.keptTouch=false;
+    b.vel.y=vy;
+    playTouch(p,b,1,0,false);
+    assert.equal(b.vel.y,vy);
+  }
+});

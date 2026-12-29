@@ -250,24 +250,35 @@ export function passTime(dist, v0) {
 export function loftPower(dist, theta, targetH, lo, hi, arc=null) {
   const B = CONFIG.ball;
   const fly = (power,trace=false) => {
-    let x = 0;
-    let y = B.radius;
+    let x = 0, z = 0;
+    let y = arc?.startY ?? B.radius;
     let vx = power;
+    let vz = 0, spin = arc?.spin ?? 0;
     let vy = power * Math.tan(theta);
     // При поиске заброса нужен тот же такт, что и в полёте матча.
     // Остальные навесы сохраняют прежнюю калибровку по высоте головы.
     const dt = arc ? 1/60 : 1/120;
     for (let t = 0; t < 6; t += dt) {
       vy += B.gravity * dt;
-      const sp = Math.hypot(vx, vy);
+      const sp = Math.hypot(vx, vy, vz);
       if (sp > 0.01) {
         const k = Math.min(B.dragK * sp * dt, 0.5);
         vx *= 1 - k;
         vy *= 1 - k;
+        vz *= 1 - k;
+      }
+      // Вращение за один шаг 1/60, как в Ball.update. Изгиб меняется
+      // по мере затухания крутки. Угол поправки даст сама точка прилёта.
+      if(Math.abs(spin)>.01) {
+        const k=spin*B.magnus*dt, side=vx*k;
+        vx-=vz*k;
+        vz+=side;
+        spin*=B.spinDecay;
       }
       const prev=y;
       x += vx * dt;
       y += vy * dt;
+      z += vz * dt;
       if(trace) {
         arc.peak=Math.max(arc.peak,y);
         // Проекция первой и последней доступных для перехвата точек.
@@ -280,8 +291,16 @@ export function loftPower(dist, theta, targetH, lo, hi, arc=null) {
         }
       }
       if (vy < 0 && y <= targetH) {
-        if(trace) arc.flight=t+dt-(y-targetH)/vy;
-        return arc ? x-(y-targetH)*vx/vy : x;
+        // Слабый удар мог вообще не подняться до груди. Нельзя
+        // продолжать нисходящую ветку назад за вершину дуги.
+        if(!arc)return x;
+        if(prev<targetH)return 0;
+        const back=(y-targetH)/vy, tx=x-back*vx, tz=z-back*vz;
+        if(trace) {
+          arc.flight=t+dt-back;
+          arc.turn=-Math.atan2(tz,tx);
+        }
+        return Math.hypot(tx,tz);
       }
       if (y < 0) return x;
     }

@@ -105,7 +105,7 @@ export class Input {
 
     // Навес (A / геймпад X) — своя стейт-машина, как в PES: полоска, затем
     // окно «замаха ноги», где доп. тапы меняют тип навеса (×1 / ×2 / ×3)
-    this._cross = { state: 'idle', charge: 0, taps: 0, timer: 0, prevHeld: false };
+    this._cross = { state:'idle', charge:0, timer:0, prevHeld:false, aim:null, order:null };
     this._crossEvent = null;
     this._crossPressEdge = false; // фронт нажатия: в обороне это ПОДКАТ
 
@@ -172,13 +172,13 @@ export class Input {
       // Тап может целиком поместиться между двумя кадрами.
       const action=({KeyS:this.pass,KeyW:this.through,KeyD:this.shot})[e.code];
       if (action) action.feed(0,true,this.comboHeld);
-      if (action || e.code.startsWith('Arrow')) {
+      if (e.code==='KeyA') this._feedCross(0,true);
+      if (action || e.code==='KeyA' || e.code.startsWith('Arrow')) {
         this._rememberAim(
           this.keys.has('ArrowRight') - this.keys.has('ArrowLeft'),
           this.keys.has('ArrowDown') - this.keys.has('ArrowUp')
         );
       }
-      if (e.code==='KeyA') this._feedCross(0,true);
       if (e.code === 'KeyQ') {
         // Заброс можно заказать в середине замаха, даже коротким Q
         // между двумя тактами. На отпускании не переключаем игрока.
@@ -200,6 +200,9 @@ export class Input {
         this._switchAim=null;
       }
       if (e.code==='KeyD' && this.keys.has(e.code) && this.shiftHeld) this._fakeRelease=true;
+      // Закрываем прицел до следующей стрелки, даже если между двумя
+      // событиями не было шага матча. Быстрые двойные нажатия тоже видны.
+      if(e.code==='KeyA' && !this._pad.cross)this._feedCross(0,false);
       // Успевший закончиться между тактами короткий перевод стрелок.
       if (e.code.startsWith('Arrow') && this.keys.has(e.code) && !this.turn.end) {
         const x=this.keys.has('ArrowRight')-this.keys.has('ArrowLeft');
@@ -217,6 +220,12 @@ export class Input {
     this.pass.remember(x, z);
     this.through.remember(x, z);
     this.shot.remember(x, z);
+    // За время окна дополнительных нажатий игрок уже может отпустить
+    // стик или указать направление первого касания партнёра.
+    if(this._cross.state==='charging') {
+      const d=Math.hypot(x,z);
+      if(d>.3)this._cross.aim={x:x/d,z:z/d};
+    }
   }
 
   releasedAim(pass, through, shot) {
@@ -418,8 +427,8 @@ export class Input {
       case 'idle':
         if (justPressed) {
           c.state = 'charging';
+          c.aim = null;
           c.charge = 0;
-          c.taps = 1;
         }
         break;
       case 'charging':
@@ -428,13 +437,15 @@ export class Input {
         } else {
           c.state = 'window';
           c.timer = CONFIG.cross.tapWindow;
+          c.order = {charge:Math.max(.15,c.charge),taps:1,aim:c.aim || {x:0,z:0}};
         }
         break;
       case 'window':
-        if (justPressed) c.taps = Math.min(c.taps + 1, 3);
+        if (justPressed) c.order.taps = Math.min(c.order.taps + 1, 3);
         c.timer -= dt;
         if (c.timer <= 0) {
-          this._crossEvent = { charge: Math.max(0.15, c.charge), taps: c.taps };
+          this._crossEvent = c.order;
+          c.order = null;
           c.state = heldNow ? 'blocked' : 'idle'; // дожатую A не считаем новой полоской
         }
         break;
@@ -442,6 +453,16 @@ export class Input {
         if (!heldNow) c.state = 'idle';
         break;
     }
+  }
+
+  get releasedCross() {return this._cross.order || this._crossEvent;}
+
+  get crossPreview() {
+    const c=this._cross;
+    if(this.touch.action==='cross')
+      return {charge:Math.max(.15,this.touch.crossPower),aim:this.touch.hand.aim,taps:1};
+    if(c.state==='charging')return {charge:Math.max(.15,c.charge),aim:c.aim,taps:1};
+    return this.releasedCross;
   }
 
   consumeCross() {
@@ -464,7 +485,8 @@ export class Input {
     const c = this._cross;
     c.state = c.prevHeld ? 'blocked' : 'idle';
     c.charge = 0;
-    c.taps = 0;
+    c.order = null;
+    c.aim = null;
     this._crossEvent = null;
   }
 

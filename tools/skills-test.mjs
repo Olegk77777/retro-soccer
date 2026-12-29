@@ -167,9 +167,13 @@ test('Каждый из 28 навыков меняет свой расчёт. А
     for(const pos of Object.keys(WEIGHTS)) assert.equal(rate(scores,pos),n);
   }
   const changed=new Set();
+  const factors=scores=>{
+    const {traits,receive,...scalar}=skillsFor({skills:scores});
+    return {...scalar,...receive};
+  };
   for(const skill of Object.keys(SKILLS)) {
-    const low=skillsFor({skills:{[skill]:1}}), high=skillsFor({skills:{[skill]:100}});
-    const keys=Object.keys(high).filter(k=>k!=='traits' && high[k]!==low[k]);
+    const low=factors({[skill]:1}), high=factors({[skill]:100});
+    const keys=Object.keys(high).filter(k=>high[k]!==low[k]);
     assert.ok(keys.length>=1,skill);
     assert.ok(keys.every(k=>Number.isFinite(high[k]) && Number.isFinite(low[k])));
     changed.add(keys.join(','));
@@ -187,4 +191,22 @@ test('Капитан подсказывает ближнему партнёру 
   assert.equal(at(48),0);
   captain.downT=.6;
   assert.equal(at(2),0);
+});
+
+test('У основы и скамейки своя техника приёма каждой частью тела, включая нейтральный режим',()=>{
+  for(const side of ['home','away']) {
+    const players=[...roster(side,'retro-legends'),...read('packs/retro-legends/reserves.json')[side]];
+    assert.equal(players.length,18);
+    const grades=players.map(p=>skillsFor(p).receive);
+    for(const part of ['foot','thigh','chest','head']) {
+      assert.equal(NEUTRAL.receive[part],0);
+      const values=grades.map(g=>g[part]);
+      assert.ok(values.every(n=>n>=-1 && n<=1));
+      assert.ok(Math.max(...values)-Math.min(...values)>.8);
+    }
+    assert.ok(grades.some(g=>g.foot>g.chest) && grades.some(g=>g.foot<g.chest));
+  }
+  const player=make(roster('home')[9]);
+  attachSkills(player,false);
+  assert.deepEqual(player.ability.receive,NEUTRAL.receive);
 });
