@@ -6,7 +6,7 @@ import { CONFIG } from '../config.js';
 export function shootingLanes(origin, goal, opponents) {
   const C = CONFIG.ai.finish;
   const dx = goal - origin.x;
-  const view = { left: Infinity, right: Infinity, keeper: 0, pressed: false, blocked: false };
+  const view = { left: Infinity, right: Infinity, keeper: 0, keeperOut: 0, pressed: false, blocked: false };
   const speed = Math.min(
     CONFIG.ai.shotPowerMax,
     CONFIG.ai.shotPowerBase + Math.hypot(dx, origin.z) * CONFIG.ai.shotPowerPerM
@@ -16,6 +16,7 @@ export function shootingLanes(origin, goal, opponents) {
     const p = o.group.position;
     if (o.isKeeper) {
       view.keeper = p.z + o.vel.z * C.keeperStep;
+      view.keeperOut = (goal - p.x) * Math.sign(dx);
       continue;
     }
     const rx = p.x - origin.x;
@@ -34,6 +35,19 @@ export function shootingLanes(origin, goal, opponents) {
   }
   view.blocked = Math.max(view.left, view.right) < CONFIG.ai.shotBlockWidth;
   return view;
+}
+
+// Форвард прошёл последнего полевого. Без помех можно подойти ещё
+// на пару шагов. Под давлением сзади пауза отдаст мяч защитнику,
+// а вышедшего вратаря проще перебросить издали.
+export function breakawayShot(distance,view,opponent) {
+  const C=CONFIG.ai.carry.clear;
+  const ramp=x=>Math.max(0,Math.min(1,x));
+  const chase=ramp((C.chase-opponent)/C.chaseSpan);
+  const close=ramp((view.keeperOut-C.out)/C.outSpan);
+  const room=C.patient+(C.early-C.patient)*Math.max(chase,close);
+  const t=ramp(1-(distance-C.clearTo)/room);
+  return C.shootK+(1-C.shootK)*t*t*(3-2*t);
 }
 
 export function aimSide(view, random = matchRandom.next) {

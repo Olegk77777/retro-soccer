@@ -7,7 +7,7 @@
 import { matchRandom } from '../match-random.js';
 import { shotError, guidance } from '../skills.js';
 import { coverPoint, markingPoint } from './cover.js';
-import { shootingLanes, aimSide, squareChance } from './finish.js';
+import { shootingLanes, aimSide, squareChance, breakawayShot } from './finish.js';
 import { launchHeight } from '../free-kick.js';
 import { chipArc, openChip } from '../chip.js';
 import { CONFIG } from '../config.js';
@@ -704,7 +704,7 @@ function withBall(p, ball) {
       quality*=1-C.angleCost*Math.min(1,Math.abs(pos.z)/AI.shootMaxZ);
       if (view.blocked) quality*=AI.shotBlockedK;
       if (distGoal<AI.shootBest) quality=Math.max(quality,view.blocked?AI.shootKillFloor:1);
-      if (clearRun) quality*=CR.shootK;
+      if (clearRun) quality*=breakawayShot(distGoal,view,oppD);
       if (distGoal<17) quality*=1+.19*p.ability.instinct;
       if (wide) quality*=C.wideK;
       layoff = (wide || view.blocked || view.pressed || distGoal>AI.shootBest) &&
@@ -803,7 +803,9 @@ function withBall(p, ball) {
     // в статистике, — последним доводом, когда ни бить, ни отдать некуда.
     // Решение узкое: защитник перекрыл курс, до своих ворот далеко (потеря
     // мяча в своей трети стоит гола), и передачи лучше passOver не нашлось.
-    if (aiFeint(p, ball, opp, oppD, pass)) {
+    // За спиной остался последний опекун. Разворот с мячом обратно
+    // к защитнику на открытом выходе только даст ему время вернуться.
+    if (!clearRun && aiFeint(p, ball, opp, oppD, pass)) {
       markDecision(p, team, 'feint');
       return { x: 0, z: 0 };
     }
