@@ -16,6 +16,7 @@ import { CornerFlags } from './corners.js';
 import { NearGrass } from './turf-blades.js';
 import { gradeTurf, mow } from './turf.js';
 import { terraceArtwork, buildTouchline } from './terraces.js';
+import { Supporters } from './supporters.js';
 import { buildCanopy } from './canopy.js';
 import { StadiumLight, pitchLight, apronLight, paintLight } from './stadium-light.js';
 import { initRim, addRim, rimRig } from './rimlight.js';
@@ -659,6 +660,7 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default) {
   scene.userData.flares = new Flares(scene, stands);
   scene.userData.midges = new Midges(scene);
   scene.userData.wave = new CrowdWave(stands);
+  scene.userData.supporters=new Supporters(scene,stands,PACK.teams);
   // Бумага берёт фанатские секторы у пиротехники — сектор у них общий
   scene.userData.confetti = new Confetti(scene, scene.userData.flares);
 
