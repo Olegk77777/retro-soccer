@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Футбол 98",
+  "short_name": "Футбол 98",
+  "lang": "ru",
+  "start_url": "./?home=1",
+  "scope": "./",
+  "display": "fullscreen",
+  "theme_color": "#0a1947",
+  "background_color": "#0a1947",
+  "icons": [
+    {"src": "./textures/tv/home-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "./textures/tv/home-512.png", "type": "image/png", "sizes": "512x512"},
+    {"src": "./textures/tv/home-mask.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable"}
+  ]
+}

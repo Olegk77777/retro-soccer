@@ -79,6 +79,7 @@ export function mountMenuPad(input,album,fixture) {
     let edge=now & ~prev;
     const move=now&0xf000;
     const root=reviewing || document.body.classList.contains('pad-edit') ? null :
+      !el('screen-help').hidden ? el('screen-help') :
       el('settings').classList.contains('show') ? el('settings') :
       album?.open ? el('match-book') :
       !el('sound-gate').classList.contains('hide') ? el('sound-gate') : fixture?.panel();
@@ -90,7 +91,9 @@ export function mountMenuPad(input,album,fixture) {
     const key=edge&2?'Escape':edge&1?'Enter':arrows.find((_,i)=>edge&(1<<(i+12)));
     document.body.classList.add('menu-pad');
     if(edge&3) input.menuButton=edge&2?1:0;
-    if(root.id==='match-book') book(album,key,edge);
+    if(root.id==='screen-help') {
+      if(edge&3) el('screen-dismiss').click();
+    } else if(root.id==='match-book') book(album,key,edge);
     else if(!key) return;
     else if(root.id==='sound-gate') cover(key);
     else if(root.id==='settings') settings(root,key);

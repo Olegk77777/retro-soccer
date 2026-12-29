@@ -43,7 +43,7 @@
 }
 #tv-screen :is(#sound-gate,#match-book,#pause-card,#settings) * { box-sizing: border-box; }
 #tv-screen:has(#sound-gate:not(.hide),#match-book:not([hidden]),#settings.show)
-:is(#scoreboard,#matchcard,#hint,#lineups,#nameplate,#pause-card,#radar,#power,#touch-pad,#touch-pause,#fs-exit,#goal-card,#goal-flash,#replay-tag,#stats-card),
+:is(#scoreboard,#matchcard,#hint,#lineups,#nameplate,#pause-card,#radar,#power,#touch-pad,#touch-pause,#goal-card,#goal-flash,#replay-tag,#stats-card),
 .paused :is(#hint,#matchcard,#lineups,#power,#nameplate,#goal-card,#goal-flash,#replay-tag,#scoreboard) { visibility: hidden; }
 #tv-screen:has(#sound-gate:not(.hide),#match-book:not([hidden]),#settings.show)
 :is(#lineups .team-sheet,#matchcard,#goal-card,#goal-flash,#replay-wipe,#stats-card),
@@ -287,7 +287,7 @@ body[data-match=intro] #tv-screen:has(#lineups.show) #channel-logo {
   height:min(3.07cqh,2.86cqw);
 }
 @container (aspect-ratio < 5/4) or ((width < 890px) and (aspect-ratio < 3/2)) or (width < 560px) {
-  .touch[data-match=intro] #tv-screen:has(#lineups.show) :is(#touch-pause,#fs-exit) {
+  .touch[data-match=intro] #tv-screen:has(#lineups.show) :is(#touch-pause) {
     top:max(env(safe-area-inset-top),6px);
   }
   .touch :is(#lineups,#channel-logo) {
@@ -381,7 +381,7 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
 .touch #stick-base { background-color:#12265c52; }
 .touch #stick-knob { background-color:#fff9e8a3; }
 .touch #stick-base.on #stick-knob { background:var(--tv-gold); }
-.touch #touch-pause,.touch #fs-exit { background-color:#0d2664aa; }
+.touch #touch-pause { background-color:#0d2664aa; }
 @container (max-width: 800px) {
   .touch #nameplate { left:2%; font-size:13px; }
   #stats-card { width:min(84cqw,74cqh); }
@@ -393,7 +393,7 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
   .sb-team { padding:0 .32em; }
   #sb-score { padding:0 .34em; }
   #sb-time { margin-left:.35em; min-width:3.48em; }
-  .touch #touch-pause, .touch #fs-exit { top:calc(var(--safe) + max(8.6cqw,46px)); }
+  .touch #touch-pause { top:calc(var(--safe) + max(8.6cqw,46px)); }
   .touch #hint:not(:empty) { top:calc(var(--safe) + max(8.6cqw,46px) + 49px); }
   #stats-card { font-size:3.72cqw; width:90%; }
   #stats-title { font-size:1.05em; }
@@ -430,7 +430,7 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
   .touch #matchcard { bottom:max(6cqh,var(--bottom)); }
 }
 @container (max-height: 505px) and (min-width: 430px) {
-  .touch #touch-pause,.touch #fs-exit { top:6px; }
+  .touch #touch-pause { top:6px; }
 }
 @media (prefers-reduced-motion:reduce) {
   #tv-screen *, #tv-screen ::before, #tv-screen ::after {

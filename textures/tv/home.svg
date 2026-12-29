@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="night" x2=".42" y2="1"><stop stop-color="#1c4396"/><stop offset="1" stop-color="#061944"/></linearGradient>
+    <linearGradient id="gold" x2=".16" y2="1"><stop stop-color="#ffec7d"/><stop offset="1" stop-color="#ffba18"/></linearGradient>
+    <g id="marks" fill-rule="evenodd" stroke-linejoin="round">
+      <path d="M231 245c-35 0-54-19-54-53v-41c0-41 25-63 67-63 43 0 67 20 67 63v113c0 54-24 80-71 80-39 0-61-20-61-59v-10h46v9c0 14 4 20 17 20 14 0 19-10 19-32v-40q-11 13-30 13Zm12-40c13 0 19-8 19-23v-31c0-13-5-21-18-21s-18 8-18 21v31c0 16 5 23 17 23Z"/>
+      <path d="M322 154q0-66 67-66t67 66q0 43-30 57 33 15 33 64 0 69-70 69t-70-69q0-49 33-64-30-14-30-57Zm46 115q0 35 21 35t21-35q0-36-21-36t-21 36Zm3-108q0 29 18 29t18-29q0-31-18-31t-18 31Z"/>
+    </g>
+  </defs>
+  <path fill="url(#night)" d="M-76 -76h664v664H-76z"/>
+  <path fill="#e53e29" d="M-76 387 588 310v27L-76 443Z"/>
+  <path fill="#fff5d6" d="M-76 448 588 345v6L-76 470Z"/>
+  <path fill="#ffcc33" d="M-76 476 588 357v6L-76 531Z"/>
+  <g transform="translate(58 27) skewX(-12) rotate(-5 256 256)">
+    <use href="#marks" fill="#031337" stroke="#031337" stroke-width="25" transform="translate(-1 9)"/>
+    <use href="#marks" fill="url(#gold)" stroke="#fff4d8" stroke-width="4"/>
+  </g>
+  <g transform="translate(116 271) rotate(-17)" stroke="#0b2048" stroke-width="6" stroke-linejoin="round">
+    <circle r="85" fill="#fff6dd" stroke="#071737" stroke-width="11"/>
+    <path d="M0-33 32-9 19 26H-19L-32-9ZM-23-78 23-78 13-60H-13ZM71-40 80 4 58 1 52-23ZM61 53 27 75 27 53 44 43ZM-61 53-27 75-27 53-44 43ZM-71-40-80 4-58 1-52-23Z" fill="#0b2048"/>
+    <path fill="none" stroke-width="4" d="M0-33V-60M-32-9-54-14M32-9 54-14M-19 26-35 49M19 26 35 49"/>
+  </g>
+</svg>

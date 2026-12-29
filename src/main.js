@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
 import { mountFixtureControls } from './match-report.js';
+import { mountDisplay } from './display.js';
 import { mountMenuPad } from './menu-pad.js';
 import { mountAlbum, stepFocus } from './album.js';
 import { Rain } from './rain.js';
@@ -41,7 +42,7 @@ renderer.setPixelRatio(1); // рендерим в маленькую текст�
 const viewOptions = new URLSearchParams(location.search);
 const requestedLight = viewOptions.get('light');
 const skySelect=document.getElementById('set-sky'), roofSelect=document.getElementById('set-roof');
-const roofs=await fetch('./data/stadiums.json?v=cup116')
+const roofs=await fetch('./data/stadiums.json?v=glass117')
   .then(r=>r.json()).catch(()=>({arc:{...CONFIG.atmosphere.roof,label:'АРКА'}}));
 for(const [id,profile] of Object.entries(roofs))roofSelect.add(new Option(profile.label,id));
 loadOption(roofSelect,'roof');
@@ -396,57 +397,16 @@ fetch('./data/tv-presets.json')
   })
   .catch((e) => console.error('Не удалось загрузить ТВ-пресеты:', e));
 
-// --- Клавиша ВО ВЕСЬ ЭКРАН ---
-// Панель ручек уезжает, рамка корпуса схлопывается, картинка занимает всё окно.
-// Стекло при этом МЕНЯЕТ РАЗМЕР без события resize у окна, поэтому кэш
-// прямоугольника надо сбросить руками — иначе управление и холст рендера
-// останутся жить по старым границам (src/tvset.js → invalidateScreenRect).
-// Настоящий полноэкранный режим браузера просим сверху, но лишь по
-// возможности: на iPad он для обычных элементов не работает, а прятать
-// панель это не мешает.
-const fsExit = document.getElementById('fs-exit');
-
-function setFullscreen(on, save = true) {
-  input.touch.clear();
-  document.body.classList.toggle('tv-full', on);
+// Браузер меняет размер не во всех режимах. После смены стекла
+// одним шагом обновляем кадр, границы касаний и положение кнопок.
+mountDisplay(input,()=>{
   invalidateScreenRect();
   resize();
   input.touch.layout.apply();
-  if (save) remember('f98.fullscreen', on ? '1' : '0');
-}
-
-function toggleFullscreen() {
-  const on = !document.body.classList.contains('tv-full');
-  setFullscreen(on);
-  if (on) document.documentElement.requestFullscreen?.().catch(() => {});
-  else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-}
-
-document.getElementById('key-full').addEventListener('click', (e) => {
-  e.stopPropagation();
-  toggleFullscreen();
+},()=>{
+  if(!paused && !review?.active && !gateOpen && !album?.open && !match?.interval &&
+      !match?.hud.statsCard.classList.contains('show')) togglePause('touch');
 });
-// Кнопка живёт на стекле, а слушатели управления — на window: без остановки
-// всплытия тап по ней заодно взводил бы игровой жест (та же грабля, что с ручками)
-fsExit.addEventListener('pointerdown', (e) => e.stopPropagation());
-fsExit.addEventListener('click', (e) => {
-  e.stopPropagation();
-  toggleFullscreen();
-});
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && document.body.classList.contains('tv-full')) toggleFullscreen();
-});
-// Браузер вышел из полноэкранного сам (Esc, свайп) — возвращаем корпус
-document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && document.body.classList.contains('tv-full')) setFullscreen(false);
-});
-// Режим переживает перезапуск: снимать ролики удобнее без лишнего клика.
-// Настоящий полноэкранный режим браузера при загрузке не попросишь — он
-// требует жеста пользователя, поэтому восстанавливаем только спрятанный корпус.
-// На планшете пульт уводил кнопки на ширину ладони вглубь экрана.
-// Без явного выбора сразу играем от края до края, сохраняя выход к пульту.
-const savedScreen = localStorage.getItem('f98.fullscreen');
-if (savedScreen === '1' || (savedScreen === null && input.touch.enabled)) setFullscreen(true, false);
 
 // --- Клавиша НАСТРОЙКИ: меню на стекле ---
 const settingsPanel = document.getElementById('settings');
@@ -529,7 +489,7 @@ for (const head of [...settingsPanel.querySelectorAll('h3')]) {
 function syncFoldBtn() {
   for (const {head} of sections) head.setAttribute('aria-expanded', !head.classList.contains('folded'));
   const anyOpen = sections.some((s) => !s.head.classList.contains('folded'));
-  foldBtn.textContent = anyOpen ? 'СВЕРНУТЬ ВСЁ' : 'РАЗВЕРНУТЬ ВСЁ';
+  foldBtn.textContent = anyOpen ? 'ЗАКРЫТЬ РАЗДЕЛЫ' : 'ОТКРЫТЬ РАЗДЕЛЫ';
 }
 
 foldBtn.addEventListener('click', (e) => {
@@ -646,7 +606,7 @@ if (soundGate) {
   },true);
   // Тап по плашке не должен взводить игровой жест: слушатели управления сидят
   // на window, и без остановки всплытия ответ на вопрос заодно копил бы замах
-  // (та же грабля, что с ручками телевизора и кнопкой ⤡).
+  // (то же относится к ручкам телевизора).
   for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) {
     for (const node of [soundGate,audioTap])
       node.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
@@ -854,6 +814,16 @@ function resize() {
 // resize; наш обработчик обязан идти ПОСЛЕ него, иначе прочитаем старый размер.
 window.addEventListener('resize', () => requestAnimationFrame(resize));
 window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+// У Safari в том числе при запуске с экрана «Домой» размеры CSS
+// и физического окна могут разойтись на несколько кадров при повороте.
+if(window.ResizeObserver) {
+  const screenObserver=new ResizeObserver(()=>{
+    invalidateScreenRect();
+    resize();
+    input.touch.layout.apply();
+  });
+  screenObserver.observe(document.getElementById('tv-screen'));
+}
 resize();
 
 // --- Потеря WebGL-контекста (грабля iOS — см. База-знаний) ---
@@ -1007,7 +977,7 @@ function frame() {
   review?.pad(pad,dt);
   menuPad(pad,dt,reviewing);
   const startDown=!!pad?.buttons?.[9]?.pressed;
-  if(startDown && !startWasDown) togglePause('pad');
+  if(startDown && !startWasDown && document.getElementById('screen-help').hidden) togglePause('pad');
   startWasDown=startDown;
   const stopped=gateOpen || paused || review?.active || settingsPanel.classList.contains('show');
   if(stopped!==input.suspended) { input.clear(); input.suspended=stopped; }

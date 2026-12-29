@@ -2,7 +2,14 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1947">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Футбол 98">
+  <link rel="manifest" href="./match.webmanifest?v=glass117">
+  <link rel="apple-touch-icon" sizes="180x180" href="./textures/tv/home-180.png?v=glass117">
   <title>Футбол 98</title>
   <link rel="icon" href="./textures/tv/leather.svg" type="image/svg+xml">
   <link rel="preload" href="./textures/type/match98-air-bold.woff2" as="font" type="font/woff2" crossorigin>
@@ -30,7 +37,7 @@
        Раньше «силуэт телевизора» рисовала только кривизна шейдера — чёрные
        углы внутри кадра. Теперь вокруг стекла стоит настоящий корпус:
        пластик, динамик, красный светодиод и панель аналоговых ручек.
-       Настройки картинки живут ТОЛЬКО здесь (в меню их больше нет) —
+       На полном экране ручки переходят в раздел «Изображение».
        канал, яркость, контраст, цвет крутятся ручками, чёткость и газон
        переключаются клавишами, как на телевизоре конца 90-х.
 
@@ -110,27 +117,11 @@
       box-shadow: 0 0 7px rgba(255,65,48,0.85), inset 0 0 2px rgba(255,220,210,0.9);
     }
 
-    /* ---- Во весь экран ----
-       Панель ручек уезжает, рамка и скругление корпуса схлопываются, картинка
-       занимает всё окно. Выход — маленькая кнопка в углу и Esc; состояние
-       запоминается, поэтому записывать ролики можно без лишнего клика. */
+    /* На телефоне и планшете стекло занимает всё окно и в Safari.
+       Наличие рамки не определяет режим браузера. */
     body.tv-full #tv { padding: 0; gap: 0; }
     body.tv-full #tv-panel { display: none; }
     body.tv-full #tv-screen { border-radius: 0; box-shadow: none; }
-
-    #fs-exit {
-      position: fixed; top: 10px; right: 12px;
-      width: 28px; height: 28px; display: none;
-      align-items: center; justify-content: center;
-      font-family: var(--tv-font); font-size: 16px; line-height: 1;
-      color: rgba(255,255,255,0.6);
-      background: rgba(0,0,0,0.42);
-      border: 1px solid rgba(255,255,255,0.22); cursor: pointer;
-      opacity: 0.6; transition: opacity 0.15s;
-      touch-action: manipulation; z-index: 12;
-    }
-    body.tv-full #fs-exit { display: flex; }
-    #fs-exit:hover, #fs-exit:active { opacity: 1; color: #fff; }
 
     /* ---- Аналоговая ручка ---- */
     .knob {
@@ -235,7 +226,7 @@
       touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
     }
     .touch #nameplate { bottom: 37px; font-size: clamp(14px, 2.25cqh, 18px); }
-    .touch #touch-pause, .touch #fs-exit {
+    .touch #touch-pause {
       width: 44px; height: 44px; top: max(9px, env(safe-area-inset-top));
       right: max(13px, env(safe-area-inset-right));
       border: 1px solid #ffffff6b; border-radius: 50%; color: white;
@@ -244,13 +235,12 @@
       font: 500 22px var(--tv-font); touch-action: manipulation;
     }
     .touch #touch-pause { display: flex; }
-    .touch.tv-full #fs-exit { right: calc(max(13px, env(safe-area-inset-right)) + 53px); }
     .touch #touch-pause::before {
       content: ''; width: 5px; height: 16px; border-inline: 4px solid currentColor;
     }
     .touch.paused #touch-pause, .touch[data-match="fulltime"] #touch-pause,
-    #tv-screen:has(#settings.show) :is(#touch-pause,#fs-exit,#pad-tools),
-    #tv-screen:has(#sound-gate:not(.hide)) :is(#touch-pad,#touch-pause,#fs-exit) { display: none; }
+    #tv-screen:has(#settings.show) :is(#touch-pause,#pad-tools),
+    #tv-screen:has(#sound-gate:not(.hide)) :is(#touch-pad,#touch-pause) { display: none; }
 
     #left-pad, #right-pad {
       position: absolute; width: calc(2 * var(--reach)); height: calc(2 * var(--reach));
@@ -339,7 +329,7 @@
     #pad-tools output { font-variant-numeric: tabular-nums; min-width: 3em; }
     .pad-edit :is(#left-pad, #right-pad) { pointer-events: auto; cursor: move; }
     .pad-edit .tbtn { pointer-events: none; }
-    .pad-edit :is(#pause-card,#scoreboard,#fs-exit,#channel-logo) { display: none !important; }
+    .pad-edit :is(#pause-card,#scoreboard,#channel-logo) { display: none !important; }
 
     @container (max-width: 680px) {
       .touch #touch-pad { --unit: clamp(50px, min(13.8cqw, 15cqh), 65px); }
@@ -347,24 +337,24 @@
     }
     @container (max-width: 555px) {
       .touch #touch-pad { --bottom: max(93px, 12cqh); }
-      .touch #touch-pause, .touch #fs-exit { top: 48px; }
+      .touch #touch-pause { top: 48px; }
     }
     @container (max-height: 505px) {
       .touch #touch-pad { --bottom: max(30px, 8cqh); }
-      .touch #touch-pause, .touch #fs-exit { top: 6px; width: 39px; height: 39px; }
-      .touch.tv-full #fs-exit { right: calc(max(13px, env(safe-area-inset-right)) + 46px); }
+      .touch #touch-pause { top: 6px; width: 39px; height: 39px; }
       #pad-tools strong { padding-bottom: 1px; }
       .pad-edit #pad-tools { padding: 4px 8px; }
     }
 
   </style>
-  <link rel="stylesheet" href="./styles/telecast.css?v=cup116">
-  <link rel="stylesheet" href="./styles/album.css?v=cup116">
-  <link rel="stylesheet" href="./styles/dossier.css?v=cup116">
-  <link rel="stylesheet" href="./styles/menu.css?v=cup116">
-  <link rel="stylesheet" href="./styles/match.css?v=cup116">
-  <link rel="stylesheet" href="./styles/review.css?v=cup116">
-  <link rel="stylesheet" href="./styles/shootout.css?v=cup116">
+  <link rel="stylesheet" href="./styles/telecast.css?v=glass117">
+  <link rel="stylesheet" href="./styles/album.css?v=glass117">
+  <link rel="stylesheet" href="./styles/dossier.css?v=glass117">
+  <link rel="stylesheet" href="./styles/menu.css?v=glass117">
+  <link rel="stylesheet" href="./styles/match.css?v=glass117">
+  <link rel="stylesheet" href="./styles/review.css?v=glass117">
+  <link rel="stylesheet" href="./styles/shootout.css?v=glass117">
+  <link rel="stylesheet" href="./styles/display.css?v=glass117">
 </head>
 <body>
 <script>
@@ -372,7 +362,8 @@
   // что и меню. Иначе у планшета на мгновение появляется пульт справа.
   try {
     const full = localStorage.getItem('f98.fullscreen');
-    if (full === '1' || (full === null && matchMedia('(pointer: coarse)').matches))
+    if (full === '1' || matchMedia('(pointer: coarse)').matches || navigator.standalone ||
+        matchMedia('(display-mode: standalone)').matches)
       document.body.classList.add('tv-full');
   } catch { /* В локальном просмотрщике хранилище может быть отключено. */ }
 </script>
@@ -382,7 +373,7 @@
   <img id="channel-logo" alt="">
   <button type="button" aria-label="Пауза или продолжение игры" title="Пауза (P)" id="scoreboard"><span class="sb-mark" id="sb-home-mark"></span><span class="sb-team" id="sb-home">КРА</span><span id="sb-score">0:0</span><span class="sb-team" id="sb-away">СИН</span><span class="sb-mark" id="sb-away-mark"></span><span id="sb-time">00:00</span><span id="sb-period" aria-label="Тайм">I</span><span id="sb-advantage" hidden>ПРЕИМУЩЕСТВО</span></button>
   <section role="dialog" aria-label="Пауза" hidden id="pause-card">
-    <header><strong>Пауза</strong><span id="pause-clock"></span></header>
+    <header><strong>Пауза</strong><span id="screen-pause"></span><span id="pause-clock"></span></header>
     <div id="pause-summary">
       <span id="ps-home-mark"></span><span id="ps-home"></span>
       <strong id="ps-score"></strong>
@@ -516,9 +507,14 @@
     <div class="settings-head">
       <button id="settings-close" aria-label="Закрыть">×</button>
       <h2 id="settings-title">Настройки</h2>
-      <button id="settings-fold">СВЕРНУТЬ ВСЁ</button>
+      <button id="settings-fold">ЗАКРЫТЬ РАЗДЕЛЫ</button>
     </div>
 
+    <div id="screen-row">
+      <div id="screen-settings"></div>
+      <p id="screen-app" hidden>Игра запущена без вкладок с экрана «Домой».</p>
+      <p id="screen-ios" hidden>Чтобы играть отдельно от Safari, нажми «Поделиться» → «На экран “Домой”» и открой игру со значка.</p>
+    </div>
     <h3 id="play-section" data-key="ГЕЙМПЛЕЙ" data-open="1">ИГРА</h3>
     <div class="adjust choice">
       <label for="set-difficulty">Уровень</label>
@@ -644,7 +640,8 @@
     <div class="row">Камера приближается, когда мяч уходит на дальнюю сторону — дальний игрок не мельчает.</div>
 
     <h3 data-open="0">ИЗОБРАЖЕНИЕ</h3>
-    <div class="row">Чтобы увидеть панель телевизора, выйди из полноэкранного режима кнопкой справа вверху или клавишей Esc. Поверни ручку мышью, пальцем или колёсиком. Двойной щелчок по ручке возвращает её в среднее положение.</div>
+    <div id="screen-dials"></div>
+    <div class="row">Поверни ручку мышью, пальцем или колёсиком. Двойной щелчок возвращает её в среднее положение.</div>
     <div class="row"><span class="key">Канал</span> — выбери телетрансляцию 98-го, тёплую антенну с помехами, запись на видеокассете или чистый RGB.</div>
     <div class="row"><span class="key">Яркость, контраст и цвет</span> регулируются от −10 до +10. При смене канала ручки сохраняют положение.</div>
     <div class="row"><span class="key">Чёткость</span> — от 240 до 1080 строк. Если игра замедляется, попробуй 480 строк.</div>
@@ -652,7 +649,7 @@
     <div class="row"><span class="key">Небо</span> меняет облачность. Чтобы сохранить начальный свет на весь матч, выбери «Свет без смены». В разделе «Крыша» можно открыть трибуны за воротами и впустить больше солнца.</div>
     <div class="row"><span class="key">Дождь</span> — кнопка рядом со светом на обложке или Пауза → Стадион → Погода. На мокром газоне мяч дольше скользит и ниже отскакивает. Громкость дождя меняется вместе со звуками поля.</div>
     <div class="row"><span class="key">Газон</span> — от свежей травы до вытоптанного поля. Рисунок покоса выбери в разделе «Стадион».</div>
-    <div class="row"><span class="key">Во весь экран</span> — скрыть корпус телевизора. Игра запомнит твой выбор.</div>
+    <div class="row">Кнопка полного экрана находится на паузе и в настройках. На компьютере можно выйти клавишей Esc.</div>
 
     <h3 data-open="0">ТЕЛЕГРАФИКА</h3>
     <div class="row"><span class="key">Табло</span> — счёт и время матча. Коснись табло, чтобы взять паузу.</div>
@@ -788,7 +785,19 @@
     <div class="team-sheet"></div>
     <button type="button" id="lineups-skip" aria-label="Пропустить заставку и разыграть мяч"></button>
   </div>
-  <button id="fs-exit" title="Свернуть (Esc)" aria-label="Свернуть">⤡</button>
+  <section id="screen-help" role="dialog" aria-modal="true" aria-labelledby="screen-caption" hidden>
+    <div>
+      <h2 id="screen-caption"></h2>
+      <p id="screen-why"></p>
+      <ol id="screen-steps">
+        <li>В Safari нажми <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8H4v13h16V8h-3M12 15V2M7 7l5-5 5 5"/></svg> <b>Поделиться</b>.</li>
+        <li>Выбери <b>На экран «Домой»</b>. При необходимости прокрути список.</li>
+        <li>Включи «Открыть как веб-приложение», если есть. Нажми <b>Добавить</b>.</li>
+        <li>Запусти <b>«Футбол 98»</b> со значка.</li>
+      </ol>
+      <button type="button" id="screen-dismiss">Понятно</button>
+    </div>
+  </section>
 
   <!-- Выбор звука остаётся первым жестом входа в матч для Safari. -->
   <section id="sound-gate" aria-label="Главное меню" aria-busy="true">
@@ -813,6 +822,7 @@
       </div>
     </div>
     <div id="cover-pair"></div>
+    <div id="screen-cover"></div>
     <nav id="cover-links" aria-label="Перед матчем">
       <button id="sg-roster">СОСТАВЫ</button>
       <button id="sg-album">АЛЬБОМ</button>
@@ -905,7 +915,13 @@
   <div class="knob" id="knob-color" data-name="Цвет"></div>
   <button class="tv-key" id="key-sharp">ЧЁТКОСТЬ<b>—</b></button>
   <button class="tv-key" id="key-pitch">ГАЗОН<b>—</b></button>
-  <button class="tv-key" id="key-full">ВО ВЕСЬ<b>ЭКРАН</b></button>
+  <button type="button" class="tv-key" id="key-full" aria-label="Во весь экран">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>
+      <path d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6"/>
+    </svg>
+    <b>Во весь экран</b>
+  </button>
   <button class="tv-key" id="key-menu">НАСТРОЙКИ</button>
   <div id="tv-grille"></div>
   <div id="tv-led"></div>
@@ -938,135 +954,136 @@
        вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
   <script type="importmap">
     { "imports": {
-      "./src/ai/tactics.js": "./src/ai/tactics.js?v=cup116",
-      "./src/game-plan.js": "./src/game-plan.js?v=cup116",
-      "./src/pass-call.js": "./src/pass-call.js?v=cup116",
-      "./src/gestures.js": "./src/gestures.js?v=cup116",
-      "./src/chip.js": "./src/chip.js?v=cup116",
-      "./src/instant-replay.js": "./src/instant-replay.js?v=cup116",
-      "./src/review-view.js": "./src/review-view.js?v=cup116",
-      "./src/rain.js": "./src/rain.js?v=cup116",
-      "./src/fixture.js": "./src/fixture.js?v=cup116",
-      "./src/highlights.js": "./src/highlights.js?v=cup116",
-      "./src/ai/loft.js": "./src/ai/loft.js?v=cup116",
-      "./src/challenge.js": "./src/challenge.js?v=cup116",
-      "./src/menu-pad.js": "./src/menu-pad.js?v=cup116",
-      "./src/match-report.js": "./src/match-report.js?v=cup116",
-      "./src/telecast.js": "./src/telecast.js?v=cup116",
-      "./src/album.js": "./src/album.js?v=cup116",
-      "./src/dossier.js": "./src/dossier.js?v=cup116",
-      "./src/lineup.js": "./src/lineup.js?v=cup116",
-      "./src/skills.js": "./src/skills.js?v=cup116",
-      "./src/ai/patterns.js": "./src/ai/patterns.js?v=cup116",
-      "./src/stickers.js": "./src/stickers.js?v=cup116",
-      "./src/pack.js": "./src/pack.js?v=cup116",
-      "./src/roles.js": "./src/roles.js?v=cup116",
-      "./src/config.js": "./src/config.js?v=cup116",
-      "./src/face.js": "./src/face.js?v=cup116",
-      "./src/gaze.js": "./src/gaze.js?v=cup116",
-      "./src/expression.js": "./src/expression.js?v=cup116",
-      "./src/celebration.js": "./src/celebration.js?v=cup116",
-      "./src/hair-motion.js": "./src/hair-motion.js?v=cup116",
-      "./src/hair-fibres.js": "./src/hair-fibres.js?v=cup116",
-      "./src/hair-groom.js": "./src/hair-groom.js?v=cup116",
-      "./src/hair-light.js": "./src/hair-light.js?v=cup116",
-      "./src/hair.js": "./src/hair.js?v=cup116",
-      "./src/cloth.js": "./src/cloth.js?v=cup116",
-      "./src/sleeves.js": "./src/sleeves.js?v=cup116",
-      "./src/player.js": "./src/player.js?v=cup116",
-      "./src/balance.js": "./src/balance.js?v=cup116",
-      "./src/dribble.js": "./src/dribble.js?v=cup116",
-      "./src/feint-motion.js": "./src/feint-motion.js?v=cup116",
-      "./src/volley-motion.js": "./src/volley-motion.js?v=cup116",
-      "./src/inside-foot.js": "./src/inside-foot.js?v=cup116",
-      "./src/strike-motion.js": "./src/strike-motion.js?v=cup116",
-      "./src/footwork.js": "./src/footwork.js?v=cup116",
-      "./src/fitness.js": "./src/fitness.js?v=cup116",
-      "./src/ground.js": "./src/ground.js?v=cup116",
-      "./src/match.js": "./src/match.js?v=cup116",
-      "./src/free-kick.js": "./src/free-kick.js?v=cup116",
-      "./src/input.js": "./src/input.js?v=cup116",
-      "./src/divots.js": "./src/divots.js?v=cup116",
-      "./src/replay.js": "./src/replay.js?v=cup116",
-      "./src/field-track.js": "./src/field-track.js?v=cup116",
-      "./src/field-sound.js": "./src/field-sound.js?v=cup116",
-      "./src/match-sound.js": "./src/match-sound.js?v=cup116",
-      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=cup116",
-      "./src/sfx.js": "./src/sfx.js?v=cup116",
-      "./src/audioctx.js": "./src/audioctx.js?v=cup116",
-      "./src/voice.js": "./src/voice.js?v=cup116",
-      "./src/commentary.js": "./src/commentary.js?v=cup116",
-      "./src/commentary-play.js": "./src/commentary-play.js?v=cup116",
-      "./src/crowd.js": "./src/crowd.js?v=cup116",
-      "./src/turf-blades.js": "./src/turf-blades.js?v=cup116",
-      "./src/turf.js": "./src/turf.js?v=cup116",
-      "./src/daylight.js": "./src/daylight.js?v=cup116",
-      "./src/supporters.js": "./src/supporters.js?v=cup116",
-      "./src/camera-crew.js": "./src/camera-crew.js?v=cup116",
-      "./src/discipline.js": "./src/discipline.js?v=cup116",
-      "./src/card-scene.js": "./src/card-scene.js?v=cup116",
-      "./src/terraces.js": "./src/terraces.js?v=cup116",
-      "./src/scene.js": "./src/scene.js?v=cup116",
-      "./src/canopy.js": "./src/canopy.js?v=cup116",
-      "./src/sun-shadows.js": "./src/sun-shadows.js?v=cup116",
-      "./src/stadium-light.js": "./src/stadium-light.js?v=cup116",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=cup116",
-      "./src/quadpool.js": "./src/quadpool.js?v=cup116",
-      "./src/rimlight.js": "./src/rimlight.js?v=cup116",
-      "./src/crt.js": "./src/crt.js?v=cup116",
-      "./src/broadcast.js": "./src/broadcast.js?v=cup116",
-      "./src/radar.js": "./src/radar.js?v=cup116",
-      "./src/ball.js": "./src/ball.js?v=cup116",
-      "./src/goal-net.js": "./src/goal-net.js?v=cup116",
-      "./src/goal-frame.js": "./src/goal-frame.js?v=cup116",
-      "./src/frame-blend.js": "./src/frame-blend.js?v=cup116",
-      "./src/goal.js": "./src/goal.js?v=cup116",
-      "./src/corners.js": "./src/corners.js?v=cup116",
-      "./src/kitnum.js": "./src/kitnum.js?v=cup116",
-      "./src/body-light.js": "./src/body-light.js?v=cup116",
-      "./src/fabric.js": "./src/fabric.js?v=cup116",
-      "./src/headshape.js": "./src/headshape.js?v=cup116",
-      "./src/line-flags.js": "./src/line-flags.js?v=cup116",
-      "./src/officials.js": "./src/officials.js?v=cup116",
-      "./src/advantage.js": "./src/advantage.js?v=cup116",
-      "./src/ai/cover.js": "./src/ai/cover.js?v=cup116",
-      "./src/ai/fieldplayer.js": "./src/ai/fieldplayer.js?v=cup116",
-      "./src/ai/finish.js": "./src/ai/finish.js?v=cup116",
-      "./src/ai/passing.js": "./src/ai/passing.js?v=cup116",
-      "./src/ai/save.js": "./src/ai/save.js?v=cup116",
-      "./src/ai/shape.js": "./src/ai/shape.js?v=cup116",
-      "./src/ai/steering.js": "./src/ai/steering.js?v=cup116",
-      "./src/ai/team.js": "./src/ai/team.js?v=cup116",
-      "./src/anim.js": "./src/anim.js?v=cup116",
-      "./src/confetti.js": "./src/confetti.js?v=cup116",
-      "./src/difficulty.js": "./src/difficulty.js?v=cup116",
-      "./src/flares.js": "./src/flares.js?v=cup116",
-      "./src/gloves.js": "./src/gloves.js?v=cup116",
-      "./src/keeper-pose.js": "./src/keeper-pose.js?v=cup116",
-      "./src/light-score.js": "./src/light-score.js?v=cup116",
-      "./src/line.js": "./src/line.js?v=cup116",
-      "./src/match-random.js": "./src/match-random.js?v=cup116",
-      "./src/mirror.js": "./src/mirror.js?v=cup116",
-      "./src/pose.js": "./src/pose.js?v=cup116",
-      "./src/setpieces.js": "./src/setpieces.js?v=cup116",
-      "./src/touch-pad.js": "./src/touch-pad.js?v=cup116",
-      "./src/touch.js": "./src/touch.js?v=cup116",
-      "./src/tvset.js": "./src/tvset.js?v=cup116",
-      "./src/penalties.js": "./src/penalties.js?v=cup116",
-      "./src/shootout-view.js": "./src/shootout-view.js?v=cup116",
-      "./src/shootout.js": "./src/shootout.js?v=cup116",
-      "./src/roof-mesh.js": "./src/roof-mesh.js?v=cup116",
-      "./src/solar-cycle.js": "./src/solar-cycle.js?v=cup116",
-      "./src/stadium-air.js": "./src/stadium-air.js?v=cup116",
-      "./src/wet-grass.js": "./src/wet-grass.js?v=cup116",
-      "./src/material-light.js": "./src/material-light.js?v=cup116",
-      "./src/pitch-relief.js": "./src/pitch-relief.js?v=cup116",
-      "./src/reflections.js": "./src/reflections.js?v=cup116",
-      "./src/ball-spin.js": "./src/ball-spin.js?v=cup116",
+      "./src/ai/tactics.js": "./src/ai/tactics.js?v=glass117",
+      "./src/game-plan.js": "./src/game-plan.js?v=glass117",
+      "./src/pass-call.js": "./src/pass-call.js?v=glass117",
+      "./src/gestures.js": "./src/gestures.js?v=glass117",
+      "./src/chip.js": "./src/chip.js?v=glass117",
+      "./src/instant-replay.js": "./src/instant-replay.js?v=glass117",
+      "./src/review-view.js": "./src/review-view.js?v=glass117",
+      "./src/rain.js": "./src/rain.js?v=glass117",
+      "./src/fixture.js": "./src/fixture.js?v=glass117",
+      "./src/highlights.js": "./src/highlights.js?v=glass117",
+      "./src/ai/loft.js": "./src/ai/loft.js?v=glass117",
+      "./src/challenge.js": "./src/challenge.js?v=glass117",
+      "./src/display.js": "./src/display.js?v=glass117",
+      "./src/menu-pad.js": "./src/menu-pad.js?v=glass117",
+      "./src/match-report.js": "./src/match-report.js?v=glass117",
+      "./src/telecast.js": "./src/telecast.js?v=glass117",
+      "./src/album.js": "./src/album.js?v=glass117",
+      "./src/dossier.js": "./src/dossier.js?v=glass117",
+      "./src/lineup.js": "./src/lineup.js?v=glass117",
+      "./src/skills.js": "./src/skills.js?v=glass117",
+      "./src/ai/patterns.js": "./src/ai/patterns.js?v=glass117",
+      "./src/stickers.js": "./src/stickers.js?v=glass117",
+      "./src/pack.js": "./src/pack.js?v=glass117",
+      "./src/roles.js": "./src/roles.js?v=glass117",
+      "./src/config.js": "./src/config.js?v=glass117",
+      "./src/face.js": "./src/face.js?v=glass117",
+      "./src/gaze.js": "./src/gaze.js?v=glass117",
+      "./src/expression.js": "./src/expression.js?v=glass117",
+      "./src/celebration.js": "./src/celebration.js?v=glass117",
+      "./src/hair-motion.js": "./src/hair-motion.js?v=glass117",
+      "./src/hair-fibres.js": "./src/hair-fibres.js?v=glass117",
+      "./src/hair-groom.js": "./src/hair-groom.js?v=glass117",
+      "./src/hair-light.js": "./src/hair-light.js?v=glass117",
+      "./src/hair.js": "./src/hair.js?v=glass117",
+      "./src/cloth.js": "./src/cloth.js?v=glass117",
+      "./src/sleeves.js": "./src/sleeves.js?v=glass117",
+      "./src/player.js": "./src/player.js?v=glass117",
+      "./src/balance.js": "./src/balance.js?v=glass117",
+      "./src/dribble.js": "./src/dribble.js?v=glass117",
+      "./src/feint-motion.js": "./src/feint-motion.js?v=glass117",
+      "./src/volley-motion.js": "./src/volley-motion.js?v=glass117",
+      "./src/inside-foot.js": "./src/inside-foot.js?v=glass117",
+      "./src/strike-motion.js": "./src/strike-motion.js?v=glass117",
+      "./src/footwork.js": "./src/footwork.js?v=glass117",
+      "./src/fitness.js": "./src/fitness.js?v=glass117",
+      "./src/ground.js": "./src/ground.js?v=glass117",
+      "./src/match.js": "./src/match.js?v=glass117",
+      "./src/free-kick.js": "./src/free-kick.js?v=glass117",
+      "./src/input.js": "./src/input.js?v=glass117",
+      "./src/divots.js": "./src/divots.js?v=glass117",
+      "./src/replay.js": "./src/replay.js?v=glass117",
+      "./src/field-track.js": "./src/field-track.js?v=glass117",
+      "./src/field-sound.js": "./src/field-sound.js?v=glass117",
+      "./src/match-sound.js": "./src/match-sound.js?v=glass117",
+      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=glass117",
+      "./src/sfx.js": "./src/sfx.js?v=glass117",
+      "./src/audioctx.js": "./src/audioctx.js?v=glass117",
+      "./src/voice.js": "./src/voice.js?v=glass117",
+      "./src/commentary.js": "./src/commentary.js?v=glass117",
+      "./src/commentary-play.js": "./src/commentary-play.js?v=glass117",
+      "./src/crowd.js": "./src/crowd.js?v=glass117",
+      "./src/turf-blades.js": "./src/turf-blades.js?v=glass117",
+      "./src/turf.js": "./src/turf.js?v=glass117",
+      "./src/daylight.js": "./src/daylight.js?v=glass117",
+      "./src/supporters.js": "./src/supporters.js?v=glass117",
+      "./src/camera-crew.js": "./src/camera-crew.js?v=glass117",
+      "./src/discipline.js": "./src/discipline.js?v=glass117",
+      "./src/card-scene.js": "./src/card-scene.js?v=glass117",
+      "./src/terraces.js": "./src/terraces.js?v=glass117",
+      "./src/scene.js": "./src/scene.js?v=glass117",
+      "./src/canopy.js": "./src/canopy.js?v=glass117",
+      "./src/sun-shadows.js": "./src/sun-shadows.js?v=glass117",
+      "./src/stadium-light.js": "./src/stadium-light.js?v=glass117",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=glass117",
+      "./src/quadpool.js": "./src/quadpool.js?v=glass117",
+      "./src/rimlight.js": "./src/rimlight.js?v=glass117",
+      "./src/crt.js": "./src/crt.js?v=glass117",
+      "./src/broadcast.js": "./src/broadcast.js?v=glass117",
+      "./src/radar.js": "./src/radar.js?v=glass117",
+      "./src/ball.js": "./src/ball.js?v=glass117",
+      "./src/goal-net.js": "./src/goal-net.js?v=glass117",
+      "./src/goal-frame.js": "./src/goal-frame.js?v=glass117",
+      "./src/frame-blend.js": "./src/frame-blend.js?v=glass117",
+      "./src/goal.js": "./src/goal.js?v=glass117",
+      "./src/corners.js": "./src/corners.js?v=glass117",
+      "./src/kitnum.js": "./src/kitnum.js?v=glass117",
+      "./src/body-light.js": "./src/body-light.js?v=glass117",
+      "./src/fabric.js": "./src/fabric.js?v=glass117",
+      "./src/headshape.js": "./src/headshape.js?v=glass117",
+      "./src/line-flags.js": "./src/line-flags.js?v=glass117",
+      "./src/officials.js": "./src/officials.js?v=glass117",
+      "./src/advantage.js": "./src/advantage.js?v=glass117",
+      "./src/ai/cover.js": "./src/ai/cover.js?v=glass117",
+      "./src/ai/fieldplayer.js": "./src/ai/fieldplayer.js?v=glass117",
+      "./src/ai/finish.js": "./src/ai/finish.js?v=glass117",
+      "./src/ai/passing.js": "./src/ai/passing.js?v=glass117",
+      "./src/ai/save.js": "./src/ai/save.js?v=glass117",
+      "./src/ai/shape.js": "./src/ai/shape.js?v=glass117",
+      "./src/ai/steering.js": "./src/ai/steering.js?v=glass117",
+      "./src/ai/team.js": "./src/ai/team.js?v=glass117",
+      "./src/anim.js": "./src/anim.js?v=glass117",
+      "./src/confetti.js": "./src/confetti.js?v=glass117",
+      "./src/difficulty.js": "./src/difficulty.js?v=glass117",
+      "./src/flares.js": "./src/flares.js?v=glass117",
+      "./src/gloves.js": "./src/gloves.js?v=glass117",
+      "./src/keeper-pose.js": "./src/keeper-pose.js?v=glass117",
+      "./src/light-score.js": "./src/light-score.js?v=glass117",
+      "./src/line.js": "./src/line.js?v=glass117",
+      "./src/match-random.js": "./src/match-random.js?v=glass117",
+      "./src/mirror.js": "./src/mirror.js?v=glass117",
+      "./src/pose.js": "./src/pose.js?v=glass117",
+      "./src/setpieces.js": "./src/setpieces.js?v=glass117",
+      "./src/touch-pad.js": "./src/touch-pad.js?v=glass117",
+      "./src/touch.js": "./src/touch.js?v=glass117",
+      "./src/tvset.js": "./src/tvset.js?v=glass117",
+      "./src/penalties.js": "./src/penalties.js?v=glass117",
+      "./src/shootout-view.js": "./src/shootout-view.js?v=glass117",
+      "./src/shootout.js": "./src/shootout.js?v=glass117",
+      "./src/roof-mesh.js": "./src/roof-mesh.js?v=glass117",
+      "./src/solar-cycle.js": "./src/solar-cycle.js?v=glass117",
+      "./src/stadium-air.js": "./src/stadium-air.js?v=glass117",
+      "./src/wet-grass.js": "./src/wet-grass.js?v=glass117",
+      "./src/material-light.js": "./src/material-light.js?v=glass117",
+      "./src/pitch-relief.js": "./src/pitch-relief.js?v=glass117",
+      "./src/reflections.js": "./src/reflections.js?v=glass117",
+      "./src/ball-spin.js": "./src/ball-spin.js?v=glass117",
       "three": "./vendor/three.module.js",
       "three/addons/": "./vendor/jsm/"
     } }
   </script>
-  <script type="module" src="./src/main.js?v=cup116"></script>
+  <script type="module" src="./src/main.js?v=glass117"></script>
 </body>
 </html>
