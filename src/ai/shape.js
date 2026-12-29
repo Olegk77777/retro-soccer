@@ -197,7 +197,7 @@ export function supportAngles(team, carrier, ball, target = null) {
 export function attackBase(team, p, b, base) {
   const C = CONFIG.ai.shape,
     s = team.side,
-    i = p.homeIdx,
+    i = p.duty??p.homeIdx,
     depth = b.x * s;
   const wing = i === 5 || i === 8,
     full = i === 1 || i === 4,

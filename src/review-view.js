@@ -27,11 +27,13 @@ function keepMotion(motion,key) {
 }
 
 function keepPlayer(p) {
+  const visible=p.group.visible;
   const group=p.group.position.clone(), rotation=p.group.rotation.clone(), shade=p.shadow.position.clone();
   const joints=p.poseBlend?.bones.map(b=>[b,b.position.clone(),b.quaternion.clone()]);
   const {cheer,replayEffort,replayFocus,replayReaction}=p;
   const cloth=keepMotion(p.cloth,'rewound'), hair=keepMotion(p.hair?.motion,'inReplay');
   return ()=>{
+    p.group.visible=visible;
     p.group.position.copy(group);
     p.group.rotation.copy(rotation);
     p.shadow.position.copy(shade);

@@ -26,7 +26,7 @@ export class Team {
     this.match = match;
     this.side = side;
     this.data = data;
-    this.players = players;
+    this.roster = this.players = players;
     // НАДБАВКА СОПЕРНИКУ ЧЕЛОВЕКА (31.07.2026, см. шапку src/difficulty.js).
     // Считается один раз здесь, как стиль и роли; ВЫБИРАЕТСЯ на лету геттером
     // `defence` ниже — потому что кто именно играет против человека, известно
@@ -1005,7 +1005,7 @@ export class Team {
     // или позднем рывке партнёры подберут мяч по месту.
     const r=this.match.restart;
     const near=r?.team===this && r.routine?.id==='near-flick'
-      ? this.players[this.style.tactics?.setPieces?.near] : null;
+      ? this.roster[this.style.tactics?.setPieces?.near] : null;
     const assigned=near && this.boxRuns.get(near);
     const toPost=assigned && Math.hypot(land.x-assigned.x,land.z-assigned.z)<4;
     const pool = [...this.boxRuns.keys(), ...this.attackers]
@@ -1394,7 +1394,7 @@ export class Team {
       const q=p.group.position;
       const late=(q.x-ball.mesh.position.x)*this.side>0;
       const d=Math.hypot(spot.x-q.x,spot.z-q.z) + (late?D.cover.late:0) -
-        (p===this.coverer?D.cover.stability:0) + (this.style.tactics?.shape?.[p.homeIdx]?.[2] ?? CONFIG.formation.roles[p.homeIdx].defOff) * D.coverRoleK -
+        (p===this.coverer?D.cover.stability:0) + (this.style.tactics?.shape?.[p.duty??p.homeIdx]?.[2] ?? CONFIG.formation.roles[p.duty??p.homeIdx].defOff) * D.coverRoleK -
         2*p.ability.position - (p.ability.traits.cover || p.ability.traits.screen ? 1.5 : 0);
       if (d < bestD) {
         bestD = d;
@@ -1500,7 +1500,7 @@ export class Team {
     const free = this.players.slice(1).filter((p) =>
       !this.marks.has(p) && p !== this.chaser && p !== this.coverer &&
       p !== this.match.controlled && p.downT <= 0 &&
-      (this.style.tactics?.shape?.[p.homeIdx]?.[2] ?? CONFIG.formation.roles[p.homeIdx].defOff) <= 12);
+      (this.style.tactics?.shape?.[p.duty??p.homeIdx]?.[2] ?? CONFIG.formation.roles[p.duty??p.homeIdx].defOff) <= 12);
 
     const prev = this._trackPrev || new Map();
     const next = new Map();
@@ -1623,7 +1623,7 @@ export class Team {
     const F = CONFIG.field;
     const AI = CONFIG.ai;
     const D = this.defence;
-    const base = CONFIG.formation.roles[p.homeIdx];
+    const base = CONFIG.formation.roles[p.duty??p.homeIdx];
     const bp = ball.mesh.position;
 
     if (p.isKeeper) {
@@ -1644,7 +1644,7 @@ export class Team {
     if (this.attacking) {
       ({ x, z } = attackingPoint(this,p,bp) ?? attackBase(this,p,bp,base));
       if (this.match.state==='play') x=this.side*Math.min(this.line-AI.shape.holdLine,x*this.side);
-    } else if (this.style.tactics?.shape?.[p.homeIdx]) {
+    } else if (this.style.tactics?.shape?.[p.duty??p.homeIdx]) {
       ({x,z}=defendingPoint(this,p,bp));
     } else {
       x = this.defLineX + this.side * (base.defOff + M.defOff) * (this.plan==='block' ? AI.plan.depth : 1);

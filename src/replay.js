@@ -309,6 +309,7 @@ export class Replay {
       const dx=station.cx-d[a],dz=station.cz-d[a+2];
       const r=Math.max(.01,Math.hypot(dx,dz));
       for(let n=0;n<this.players.length;n++) {
+        if(this.players[n].sentAt<=this.sampleTime[a/this.stride]) continue;
         const i=a+BALL_SLOTS+n*PER_PLAYER;
         const u=d[i]-d[a],v=d[i+2]-d[a+2];
         const along=(u*dx+v*dz)/r;
@@ -537,6 +538,7 @@ export class Replay {
     const names = this._names();
     for (let n = 0; n < this.players.length; n++) {
       const p = this.players[n];
+      if(p.sentOff) p.group.visible=this.playTime<p.sentAt;
       const o = BALL_SLOTS + n * PER_PLAYER;
       p.group.position.set(lerp(o, 0), lerp(o, 1), lerp(o, 2));
       p.group.rotation.y = lerpAng(o, 3);
@@ -696,6 +698,7 @@ export class Replay {
   stop() {
     this.highlights.flush(this);
     for (const p of this.players) {
+      if(p.sentOff) p.group.visible=false;
       p.hair?.motion?.resume();
       p.cloth?.resume();
     }

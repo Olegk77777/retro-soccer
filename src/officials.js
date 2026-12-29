@@ -10,7 +10,7 @@ import { Player } from './player.js';
 
 class Official {
   constructor(scene, color) {
-    this.body = new Player(scene, { kitColor: color });
+    this.body = new Player(scene, {kitColor:color,kitTexture:'./textures/kits/officials.png?v=ref115'});
     this.vel = new THREE.Vector3();
     this.target = new THREE.Vector3();
     this.face = 0;
@@ -71,7 +71,7 @@ class Official {
   // Раньше здесь лежала СВОЯ копия старой логики с делителем 4.0 — она жила
   // отдельной жизнью и повторяла все те же ошибки темпа. Теперь общий код:
   // достаточно синхронизировать скорость и разворот с телом.
-  _animate(dt) {
+  _animate(dt,booking=null) {
     const b = this.body;
     if (!b.mixer) return;
     b.vel.copy(this.vel);
@@ -80,7 +80,8 @@ class Official {
     b.updateLoco(dt, speed);
     b.mixer.update(dt);
     b.updatePose(dt, speed);
-    if (this.call && b.steps) this.signal(dt);
+    if (booking && b.steps) booking.raise(b);
+    else if (this.call && b.steps) this.signal(dt);
     if (b.hair) b.hair.update(dt);
     if (b.cloth) updateCloth(b,dt);
   }

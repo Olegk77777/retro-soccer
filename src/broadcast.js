@@ -9,7 +9,7 @@ const radians = Math.PI / 180;
 // У остальных камер угол обзора остаётся прежним.
 export function filmFov(shot,aspect) {
   if(!shot?.fov) return CONFIG.camera.fov;
-  const scale=Math.max(1,.61/aspect);
+  const scale=Math.max(1,(shot.minAspect??.61)/aspect);
   return 2*Math.atan(Math.tan(shot.fov*radians*.5)*scale)/radians;
 }
 
@@ -148,7 +148,7 @@ export class Broadcast {
       this.tele=clamp(demand+(diff+displacement)*decay,0,1);
       this.zoomSpeed=(this.zoomSpeed-rate*displacement)*decay;
     }
-    const film=match?.replay?.cam || match?.celebration?.cam || match?.introCam || match?.shootout?.view.cam;
+    const film=match?.replay?.cam || match?.celebration?.cam || match?.discipline?.cam || match?.introCam || match?.shootout?.view.cam;
     let fov = cutscene ? filmFov(film,camera.aspect) : this.fov;
     if(match?.shootout && film===match.shootout.view.cam) fov=film.fov;
     if (match?.introCam?.fading) {

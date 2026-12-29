@@ -142,7 +142,8 @@ export class FrameBlend {
       if (n.moving) n.start.set(n.panel.positions);
     }
     for (const p of this.players) p.capture();
-    this.cut = m.replay.cam || m.celebration.cam || m.introCam;
+    this.card=m.discipline?.cam;
+    this.cut = m.replay.cam || m.celebration.cam || this.card || m.introCam;
     if (this.cut) {
       this.eye.copy(this.cut.pos);
       this.look.copy(this.cut.look);
@@ -161,6 +162,7 @@ export class FrameBlend {
     const hit = save ? save.point : volley?.struck && volley.age === 0 && volley.ballAtHit;
     const at = save ? save.at : .5;
     this.active = this.state === m.state && this.segment === m.replay.seg &&
+      this.card===m.discipline?.cam &&
       (hit ? hit.distanceToSquared(this.ball) < 1 && b.position.distanceToSquared(hit) < 1
            : b.position.distanceToSquared(this.ball) < 1);
     if (!this.active) return;

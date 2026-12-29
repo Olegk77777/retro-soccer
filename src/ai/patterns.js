@@ -6,7 +6,7 @@ import {passFactor} from '../skills.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
 export function attackingPoint(team,p,b) {
-  const t=team.style.tactics,slot=t?.shape?.[p.homeIdx];
+  const t=team.style.tactics,slot=t?.shape?.[p.duty??p.homeIdx];
   if (!slot) return null;
   const a=p.ability.traits, s=team.side, u=b.x*s, v=b.z*s;
   const near=slot[1]*v>=0, width=team.style.widthK;
@@ -48,7 +48,7 @@ export function attackingPoint(team,p,b) {
 }
 
 export function defendingPoint(team,p,b) {
-  const t=team.style.tactics,slot=t?.shape?.[p.homeIdx];
+  const t=team.style.tactics,slot=t?.shape?.[p.duty??p.homeIdx];
   if (!slot) return null;
   const D=team.defence, low=team.plan==='block', s=team.side;
   let depth=slot[2]*(low ? CONFIG.ai.plan.depth : 1);
@@ -108,8 +108,8 @@ export function specialist(team,type,x,z) {
   else if(type==='penalty') key='penalty';
   else if(type==='free' && dist<36) key=dist>26?'distant':'free';
   else return null;
-  const p=team.players[d[key]];
-  return p && !p.isKeeper && !(p.downT>0) ? p : null;
+  const p=(team.roster||team.players)[d[key]];
+  return p && !p.sentOff && !p.isKeeper && !(p.downT>0) ? p : null;
 }
 
 export function cornerBias(p,spot) {

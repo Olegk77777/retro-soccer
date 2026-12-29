@@ -38,7 +38,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=pair114')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=ref115')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -2671,6 +2671,7 @@ export class Player {
       // Жест должен попасть в тот же шаг, что и натяжение рукавов.
       const cheering = opts?.celebrateAt > 0;
       if (opts?.centre!=null && this.steps?.balance) centreReady(this,opts.centre);
+      else if (opts?.booking && this.steps) opts.booking.react(this);
       else if (opts?.spot) spotReady(this,opts.spot);
       else if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide);
       else if(this.brace) shoulderPose(this,dt);
@@ -5889,6 +5890,8 @@ export class Player {
         const op = o.group.position;
         if (Math.hypot(op.x - pos.x, op.z - pos.z) > TK.bodyReach) continue;
         this._tackleVictim = o;
+        const speedX=o.vel.x, speedZ=o.vel.z;
+        const owned=m.toucher===o || o.keptTouch || m.lastTouch===o;
         o.vel.x += this.tackleDir.x * TK.victimPush;
         o.vel.z += this.tackleDir.z * TK.victimPush;
         const approach = (op.x-pos.x)*this.tackleDir.x + (op.z-pos.z)*this.tackleDir.z;
@@ -5924,7 +5927,12 @@ export class Player {
           o.startFall(TK.victimDown);
           this.tackleFoul = true;
           crowdJeer();
-          m.foul(this, o);
+          m.foul(this,o,{
+            speedX,speedZ,owned,back:fromBehind,played:this.tackleHit,
+            gap:opBall,height:bp.y,speed:Math.hypot(this.vel.x,this.vel.z),
+            angle:this.tackleDir.x*o.facing.x+this.tackleDir.z*o.facing.z,
+            straight:approach/Math.max(.01,Math.hypot(op.x-pos.x,op.z-pos.z)),
+          });
         }
         break;
       }

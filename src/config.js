@@ -2106,6 +2106,15 @@ export const CONFIG = {
         reaction:.68, approach:2.85, close:4.05, end:3.6},
       waitMotion:{rate:4.7,open:.48,relax:.44},
     },
+    // Контакт оценивается до импульса падения. Первый порог — подкат
+    // с риском, второй — опасная атака прямо в ноги сзади на скорости.
+    discipline:{
+      risk:5.65, late:3.15, lateSpeed:4.55, rear:4.45, hard:6.28,
+      backCos:.78, direct:.66, repeat:3, again:2, bookedRisk:.48,
+      chance:{depth:29,width:14.5,control:1.76,height:1.45,
+        progress:1.75,toward:.6,screen:3.9,cover:.16},
+      minimum:7, duration:2.24, second:1.4, skip:.55,
+    },
     // Судья ждёт приём передачи, если у сбитого был открытый адресат.
     advantage: {
       wait:1.65, look:1.28, steps:16, secured:.22, caption:1.55,
