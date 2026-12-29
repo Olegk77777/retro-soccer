@@ -134,7 +134,7 @@ export function checkPlayStyles({match:m,ball,goals,CONFIG:C}) {
   try {
     m.chooseTeam(-1);
     ok(home.leader.number===8 && away.leader.number===7,'Лидеры команд');
-    for(const [team,flank,server,runner] of [[away,1,17,10],[away,-1,6,10],[home,1,11,5],[home,-1,10,5]]) {
+    for(const [team,flank,server,runner] of [[away,1,17,10],[away,-1,6,10],[home,1,18,5],[home,-1,10,5]]) {
       const s=team.side;
       const r=start(team,'corner',s*(goal-.35),flank*s*(line-.35));
       ok(r.taker.number===server && r.routine.id==='near-flick','Подающий и схема '+server);

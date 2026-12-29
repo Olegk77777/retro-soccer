@@ -273,7 +273,7 @@
     },
     {
       "name": "КАРАНБЁ",
-      "number": 4,
+      "number": 19,
       "height": 174,
       "build": 1.02,
       "skin": "#6a4a33",
@@ -301,6 +301,7 @@
       "study": {
         "searchName": "Christian Karembeu",
         "sources": [
+          "numbers",
           "final",
           "semi",
           "foot"
@@ -342,6 +343,7 @@
           "final",
           "semi",
           "corners",
+          "italy",
           "youri"
         ],
         "confidence": "high",
@@ -431,7 +433,7 @@
     "period": "ЧМ-1998",
     "searchName": "France 1998 World Cup",
     "plan": {
-      "lines": [[3,8,5,15],[17,7,4],[10,6],[9]],
+      "lines": [[3,8,5,15],[17,7,19],[10,6],[9]],
       "route": "centre",
       "backs": "alternate",
       "press": "centre",
@@ -440,6 +442,8 @@
       "setPieces": {"right":17,"left":6,"near":10,"penalty":10,"free":10,"distant":17}
     },
     "sources": {
+      "numbers": "https://datencenter.dfb.de/en/data-center/fifa-world-cup/1998-in-france/semi-final/france-croatia-137354",
+      "italy": "https://www.sofoot.com/articles/0-memorables-2e-les-lecons-tactiques-de-france-italie-1998-top-qui-ont-marque-lhistoire",
       "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/zauhenrg5nnnhxeurhlh-compressed.pdf#page=21",
       "final": "https://www.fff.fr/selection/matchs/1411-france-bresil.html",
       "analysis": "https://spielverlagerung.com/2016/01/04/1998-world-cup-final-france-brazil-30/",

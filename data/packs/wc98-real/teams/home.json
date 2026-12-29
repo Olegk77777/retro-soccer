@@ -258,10 +258,11 @@
         "sources": [
           "report",
           "final",
-          "dunga"
+          "dunga",
+          "morocco"
         ],
         "confidence": "high",
-        "basis": "Работал перед парой центральных защитников и руководил партнёрами. Отсюда выбор позиции, подсказки и первый пас."
+        "basis": "В матче с Шотландией начинал атаки, с Марокко при Леонардо оставался перед двумя защитниками. Отсюда подсказки, глубокая страховка и первый пас."
       }
     },
     {
@@ -302,7 +303,7 @@
     },
     {
       "name": "ЛЕОНАРДО",
-      "number": 11,
+      "number": 18,
       "height": 177,
       "build": 0.98,
       "skin": "#c09070",
@@ -329,10 +330,12 @@
       "study": {
         "searchName": "Leonardo Araujo",
         "sources": [
+          "numbers",
           "report",
           "coach",
           "final",
-          "leonardo"
+          "leonardo",
+          "morocco"
         ],
         "confidence": "high",
         "basis": "В отчёте ФИФА дополняет Ривалдо справа. Игра левой оттуда даёт переводы и пас в коридор крайнего защитника."
@@ -380,7 +383,7 @@
     },
     {
       "name": "БЕБЕТО",
-      "number": 7,
+      "number": 20,
       "height": 176,
       "build": 0.95,
       "skin": "#9a6f4a",
@@ -406,12 +409,13 @@
       "study": {
         "searchName": "Bebeto",
         "sources": [
+          "numbers",
           "report",
           "coach",
           "foot"
         ],
         "confidence": "medium",
-        "basis": "Держался выше второго нападающего и ждал момента за спиной защиты. Номер в существующей игре сохранён."
+        "basis": "Держался выше второго нападающего и ждал момента за спиной защиты."
       }
     }
   ],
@@ -420,15 +424,16 @@
     "period": "ЧМ-1998",
     "searchName": "Brazil 1998 World Cup",
     "plan": {
-      "lines": [[6,3,4,2],[8,5],[10,11],[9,7]],
+      "lines": [[6,3,4,2],[8,5],[10,18],[9,20]],
       "route": "wide",
       "backs": "both",
       "press": "standard",
       "pace": "fast",
-      "kickoff": [9,7],
-      "setPieces": {"right":11,"left":10,"near":5,"penalty":9,"free":10,"distant":6}
+      "kickoff": [9,20],
+      "setPieces": {"right":18,"left":10,"near":5,"penalty":9,"free":10,"distant":6}
     },
     "sources": {
+      "numbers": "https://datencenter.dfb.de/en/data-center/fifa-world-cup/1998-in-france/final/brazil-france-137356",
       "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/zauhenrg5nnnhxeurhlh-compressed.pdf#page=11",
       "final": "https://www.fff.fr/selection/matchs/1411-france-bresil.html",
       "analysis": "https://spielverlagerung.com/2016/01/04/1998-world-cup-final-france-brazil-30/",
@@ -440,7 +445,8 @@
       "rivaldo": "https://www.fcbarcelona.com/en/news/648046/vitor-borba-ferreira-rivaldo/amp",
       "leonardo": "https://www.playmakerstats.com/player/leonardo/32288?epoca_id=114",
       "dunga": "https://www.playmakerstats.com/player/dunga?epoca_id=124",
-      "baiano": "https://www.zerozero.pt/jogador/junior-baiano/5275"
+      "baiano": "https://www.zerozero.pt/jogador/junior-baiano/5275",
+      "morocco": "https://www1.folha.uol.com.br/fsp/1998/6/18/esporte/25.html"
     },
     "note": "Ширину дают оба латераля. Один из пары нападающих опускается за мячом. Фланги при потере уязвимы."
   }

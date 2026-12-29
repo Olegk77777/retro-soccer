@@ -117,3 +117,19 @@ test('В одинаковой контратаке один тренер пре�
   const finish=z=>buildUp(br,br.players[4],br.players[9],{x:39,z},'feet',15);
   assert.ok(finish(3)>finish(25),'У ворот нужно найти адресата под удар');
 });
+
+test('Страховка двух подключений и помощь крайнему меняют глубину по ходу атаки',()=>{
+  for(const sign of [1,-1]) {
+    const br=fixture('home',sign),fr=fixture('away',sign);
+    const high={x:sign*24,z:-sign*20};
+    const zone=attackingPoint(br,br.players[6],high);
+    const cb=attackingPoint(br,br.players[2],high);
+    const advance=attackingPoint(br,br.players[7],high);
+    assert.ok(Math.abs(zone.x-cb.x)<12 && (zone.x-cb.x)*sign>3);
+    assert.ok((advance.x-zone.x)*sign>8);
+    const cover=z=>defendingPoint(fr,fr.players[7],{x:-sign*18,z:z*sign});
+    assert.ok((cover(-23).x-cover(23).x)*sign>3);
+    assert.ok(cover(23).z*sign>18);
+    assert.equal(cover(-23).x,cover(1).x);
+  }
+});

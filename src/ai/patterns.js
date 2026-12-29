@@ -25,7 +25,15 @@ export function attackingPoint(team,p,b) {
   } else {
     const run=team.phase==='COUNTER';
     z+=v*(a.screen ? .22 : .15);
-    if(a.screen) x=Math.min(x,u-5);
+    if(a.screen) {
+      x=Math.min(x,u-5);
+      // Когда уходят сразу оба крайних, не даём опорнику бросить
+      // центральных защитников даже при долгом владении на чужой половине.
+      if(t.farBack>.5 && team.plan!=='block') {
+        x=Math.min(x,rest+10);
+        z*=.68;
+      }
+    }
     if(a.late && u>10) x+=Math.min(6,(u-10)*.3);
     // В начале атаки предлагаем пас в ноги. Когда мяч проходит центр,
     // быстрый форвард разворачивается и возвращается за спину защитнику.
@@ -43,14 +51,22 @@ export function defendingPoint(team,p,b) {
   const t=team.style.tactics,slot=t?.shape?.[p.homeIdx];
   if (!slot) return null;
   const D=team.defence, low=team.plan==='block', s=team.side;
-  const depth=slot[2]*(low ? CONFIG.ai.plan.depth : 1);
+  let depth=slot[2]*(low ? CONFIG.ai.plan.depth : 1);
   const width=D.zCompact*team.style.compactK*(low ? CONFIG.ai.plan.width : 1);
   let z=slot[3]*width*s;
   if(!slot[2]) z=clamp(z,-D.defWidth*.5,D.defWidth*.5);
   // Пока соперник строит атаку, пара за форвардом держит коридоры
   // к его опорнику. В своей трети к защитникам сдвигается весь блок.
   const shade=t.pressCentre && slot[2]>14 && b.x*s>0 && !low;
-  return {x:team.defLineX+s*depth, z:z+(shade ? .19 : D.ballShiftZ)*b.z};
+  z+=(shade ? .19 : D.ballShiftZ)*b.z;
+  // Крайний центральный полузащитник отходит за спину партнёра
+  // на своём фланге. На противоположном остаётся в тройке.
+  if(p.ability.traits.cover && !p.inDefence && slot[3]*b.z*s>0) {
+    const help=clamp((Math.abs(b.z)-9)/13,0,1)*clamp((4-s*b.x)/16,0,1);
+    depth*=1-.48*help;
+    z+=(b.z-z)*.46*help;
+  }
+  return {x:team.defLineX+s*depth,z};
 }
 
 // Поправка к уже допустимому пасу. Она не отменяет линию офсайда,
