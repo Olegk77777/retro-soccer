@@ -1,22 +1,20 @@
 import * as THREE from 'three';
-import { CONFIG } from './config.js';
-import { pitchRelief } from './pitch-relief.js';
+import { pitchData } from './puddles.js';
+export { waterLevel } from './puddles.js';
 
 export const waterRig={
   uMirror:{value:null},
   uMirrorGain:{value:0},
   uWaves:{value:Array.from({length:8},()=>new THREE.Vector4())},
+  uWake:{value:Array.from({length:8},()=>new THREE.Vector3())},
   uWaveCount:{value:0},
   uRelief:{value:null},
   uLevel:{value:0},
 };
 
-// Единая отметка уровня воды для травы, плёнки, брызг и камеры.
-export const waterLevel=wear=>.755-.215*wear;
-
 export function loadRelief() {
   if(waterRig.uRelief.value)return;
-  const {data,width,height}=pitchRelief();
+  const {data,width,height}=pitchData();
   const tex=new THREE.DataTexture(data,width,height,THREE.RGBAFormat);
   tex.magFilter=THREE.LinearFilter;
   tex.minFilter=THREE.LinearMipmapLinearFilter;
@@ -25,28 +23,13 @@ export function loadRelief() {
   waterRig.uRelief.value=tex;
 }
 
-// Сила всплеска меняется вместе с видимой водой и положением ползунка
-// износа. Одна выборка из исходного массива, без чтения с видеокарты.
-export function surfaceAt(p,wear,out) {
-  loadRelief();
-  const {width,height,data}=waterRig.uRelief.value.image;
-  const x=Math.floor(width*(.5+p.x/CONFIG.field.length));
-  const z=Math.floor(height*(.5+p.z/CONFIG.field.width));
-  if(x<0 || z<0 || x>=width || z>=height)return out.set(.4,0);
-  const k=(z*width+x)*4;
-  const level=data[k]/255-waterLevel(wear);
-  const pool=THREE.MathUtils.smoothstep(level,-.063,.046);
-  const water=.31+.36*data[k+2]/255+.63*pool;
-  const soil=THREE.MathUtils.smoothstep(data[k+1]/255,.25,.87)*(.26+.74*wear);
-  return out.set(Math.min(1.12,water),soil*water);
-}
-
 // Дно, влажная кромка и зеркало берут уровень из одного рельефа.
 // В центре лужи отражение спокойнее. Возле травы оно разрывается.
 export const filmGLSL=/* glsl */`
   uniform sampler2D uRelief, uMirror;
   uniform float uWear,uMirrorGain,uLevel;
   uniform vec4 uWaves[8];
+  uniform vec3 uWake[8];
   uniform int uWaveCount;
   varying vec4 vWaterClip;
 
@@ -92,8 +75,15 @@ export const filmGLSL=/* glsl */`
         if(i>=uWaveCount)break;
         vec4 splash=uWaves[i];
         vec2 d=p-splash.xy;
-        float r=length(d), t=max(0.,splash.z);
-        float line=r-.067-t*(.68+.27*splash.w);
+        float t=max(0.,splash.z);
+        vec3 wake=uWake[i];
+        // Вдоль пути мяча отдельные круги соединяются в расходящийся след.
+        // Сохраняем дуги у наружного края и мелкую рябь на склоне.
+        float path=clamp(dot(d,wake.xy),0.,wake.z);
+        d-=wake.xy*path;
+        float r=length(d);
+        t=max(.0,t-path*.075);
+        float line=r-.067-t*(.68+.27*splash.w)+.004*rough+.068*r*tuft;
         float crest=sin(line*93.)*exp2(-line*line*139.);
         float ring=crest*(.42+splash.w)*smoothstep(.0,.031,t)*(1.-smoothstep(.10,.60,t));
         slope+=.048*close*d/max(.002,r)*ring;

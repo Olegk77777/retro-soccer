@@ -43,7 +43,7 @@ renderer.setPixelRatio(1); // рендерим в маленькую текст�
 const viewOptions = new URLSearchParams(location.search);
 const requestedLight = viewOptions.get('light');
 const skySelect=document.getElementById('set-sky'), roofSelect=document.getElementById('set-roof');
-const roofs=await fetch('./data/stadiums.json?v=bench122')
+const roofs=await fetch('./data/stadiums.json?v=mud123')
   .then(r=>r.json()).catch(()=>({arc:{...CONFIG.atmosphere.roof,label:'АРКА'}}));
 for(const [id,profile] of Object.entries(roofs))roofSelect.add(new Option(profile.label,id));
 loadOption(roofSelect,'roof');

@@ -8,9 +8,11 @@
 
 ## Свет и погода
 
-Кнопка [Случайно](https://olegk77777.github.io/retro-soccer/?v=sky121&pack=retro-legends&conditions=random) выбирает время суток и погоду на матч. На обложке подсвечены оба значения. Повторное нажатие закрепляет выпавшую пару. В паузе эти настройки находятся в разделе **Стадион**.
+Кнопка [Случайно](https://olegk77777.github.io/retro-soccer/?v=mud123&pack=retro-legends&conditions=random) выбирает время суток и погоду на матч. На обложке подсвечены оба значения. Повторное нажатие закрепляет выпавшую пару. В паузе эти настройки находятся в разделе **Стадион**.
 
-В [снегопад](https://olegk77777.github.io/retro-soccer/?v=sky121&pack=retro-legends&weather=snow&light=evening&sky=variable) мяч медленнее катится, под бутсами остаются следы. Форма «По погоде» добавляет полевым игрокам перчатки. В [ночном тумане](https://olegk77777.github.io/retro-soccer/?v=sky121&pack=retro-legends&weather=fog&light=night) свет прожекторов рассеивается над полем.
+В [дождь](https://olegk77777.github.io/retro-soccer/?v=mud123&pack=retro-legends&weather=rain&light=evening&sky=variable&roof=arc&shade=1) на пути к воротам мяч может замедлиться в луже. Низкий пас оставляет след на воде. На бегу бутсы поднимают мелкие брызги. К концу матча на шортах и подоле заметна земля, после падений пачкаются бок и рукав.
+
+В [снегопад](https://olegk77777.github.io/retro-soccer/?v=mud123&pack=retro-legends&weather=snow&light=evening&sky=variable) мяч медленнее катится, под бутсами остаются следы. Форма «По погоде» добавляет полевым игрокам перчатки. В [ночном тумане](https://olegk77777.github.io/retro-soccer/?v=mud123&pack=retro-legends&weather=fog&light=night) свет прожекторов рассеивается над полем.
 
 ## Составы, навыки и тактика
 

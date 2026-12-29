@@ -2,6 +2,7 @@
 // +X у футболиста слева, +Z впереди. Координаты ступней в метрах скелета.
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three';
 import { CONFIG } from './config.js';
+import { nextRoll } from './puddles.js';
 import { touchIn, sprintCut, sprintTouchIn } from './ground.js';
 
 const { clamp, lerp } = MathUtils;
@@ -13,13 +14,13 @@ const bootDistance = (f, b) => Math.hypot(f.pos.x - b.x + .23 * Math.sin(f.turn)
 
 // Мяч после проброса может уже выйти из радиуса владения. Подводим
 // ногу только к моменту, когда бегущий действительно успевает его догнать.
-function pursuit(p, b, rx, rz, dt) {
+function pursuit(p, b, rx, rz, dt, foot) {
   const P = CONFIG.player, A = P.approach;
   const a = p.ballApproach;
   const cut = sprintCut(p, p.team.match.input.move);
   const wait = sprintTouchIn(p, cut, dt);
   const damping = Math.pow(CONFIG.ball.rollFriction, 60 * dt);
-  let travel = 0, roll = 1, armed = a?.contactArmed;
+  let travel = 0, roll = 1, armed = a?.contactArmed, pooled = false;
   for (let i = 0; i * dt <= .54; i++) {
     const t = i * dt;
     const x = rx + b.vel.x * travel - p.vel.x * t;
@@ -29,9 +30,14 @@ function pursuit(p, b, rx, rz, dt) {
     const controlled = p.isToucher || Math.hypot(x + p.vel.x * dt, z + p.vel.z * dt) < P.controlRadius;
     if (controlled && t >= wait && d <= (cut && !a ? P.stickyRadius : A.contactRadius)) {
       const rate = x * (b.vel.x * roll - p.vel.x) + z * (b.vel.z * roll - p.vel.z);
-      if (!a || armed || (a.age + t >= A.settleTime && rate <= d * A.settleSpeed)) return t;
+      if (!a || armed || (a.age + t >= A.settleTime && rate <= d * A.settleSpeed)) {
+        if(pooled) foot.poolTravel=travel;
+        return t;
+      }
     }
-    roll *= damping;
+    const loss=nextRoll(b,travel,roll,dt,damping);
+    if(loss<damping)pooled=true;
+    roll *= loss;
     travel += roll * dt;
   }
   return Infinity;
@@ -101,11 +107,12 @@ export class Dribble {
     const m = p.team.match;
     const fast = m.controlled === p && m.input.sprint && !m.input.feintHeld &&
       steps.speed > P.sprintTouchMinSpeed;
-    const t = fast || p.ballApproach ? pursuit(p, b, rx, rz, dt) :
+    this.poolTravel=null;
+    const t = fast || p.ballApproach ? pursuit(p, b, rx, rz, dt, this) :
       touchIn(p, b, this.dx, this.dz);
     if (!Number.isFinite(t)) return;
     const loss = P.ground.drag;
-    const travel = -Math.expm1(-loss*t) / loss;
+    const travel = this.poolTravel ?? -Math.expm1(-loss*t) / loss;
     const x = rx + b.vel.x * travel - p.vel.x * t;
     const z = rz + b.vel.z * travel - p.vel.z * t;
     if (Math.hypot(x, z) > P.stickyRadius + .12) return;

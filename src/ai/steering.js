@@ -3,6 +3,7 @@
 // Никакого Three.js — чистая математика на плоскости XZ, легко тестировать.
 
 import { CONFIG } from '../config.js';
+import { rollingLoss, waterLanding } from '../puddles.js';
 
 // Полный ход к точке: единичный вектор на цель
 // Вид касания по выбору тренера: он уже различает пас в ноги и пас на ход
@@ -142,7 +143,7 @@ export function flightPath(ball, cb, maxT = 3, step = 1 / 30) {
   let vz = ball.vel.z;
   let spin = ball.spin;
   for (let t = 0; t < maxT; t += step) {
-    const airborne = y > B.radius + 0.001 || vy > 0;
+    const airborne = y > B.radius || vy > 0;
     if (airborne) {
       vy += B.gravity * step;
       const sp = Math.hypot(vx, vy, vz);
@@ -160,7 +161,7 @@ export function flightPath(ball, cb, maxT = 3, step = 1 / 30) {
         spin *= Math.pow(B.spinDecay, step * 60);
       }
     } else {
-      const roll = Math.pow(B.rollFriction, step * 60);
+      const roll = rollingLoss(ball,x,z,vx,vz,step,Math.pow(B.rollFriction, step * 60));
       vx *= roll;
       vz *= roll;
     }
@@ -169,8 +170,12 @@ export function flightPath(ball, cb, maxT = 3, step = 1 / 30) {
     z += vz * step;
     if (y < B.radius) {
       y = B.radius;
-      if (Math.abs(vy) > 1.2) vy = -vy * B.bounce;
-      else vy = 0;
+      if (Math.abs(vy) > 1.2) {
+        const k=waterLanding(ball,x,z,-vy),pool=CONFIG.weather.pool;
+        vy=-vy*B.bounce*(1-pool.bounce*k);
+        vx*=1-pool.impact*k;
+        vz*=1-pool.impact*k;
+      } else vy=0;
     }
     // Пятым аргументом идёт СКОРОСТЬ мяча в этой точке. Без неё «медленный мяч»
     // приходится определять по скорости СЕЙЧАС, а она ничего не говорит о
@@ -205,7 +210,7 @@ export function predictGoalPlane(ball, goalX, maxT = 2.0, dirX = Math.sign(goalX
   let spin = ball.spin;
   const dt = 1 / 60;
   for (let t = 0; t < maxT; t += dt) {
-    const airborne = y > B.radius + 0.001 || vy > 0;
+    const airborne = y > B.radius || vy > 0;
     if (airborne) {
       vy += B.gravity * dt;
       const sp = Math.hypot(vx, vy, vz);
@@ -223,7 +228,7 @@ export function predictGoalPlane(ball, goalX, maxT = 2.0, dirX = Math.sign(goalX
         spin *= Math.pow(B.spinDecay, dt * 60);
       }
     } else {
-      const roll = Math.pow(B.rollFriction, dt * 60);
+      const roll = rollingLoss(ball,x,z,vx,vz,dt,Math.pow(B.rollFriction, dt * 60));
       vx *= roll;
       vz *= roll;
     }
@@ -233,8 +238,12 @@ export function predictGoalPlane(ball, goalX, maxT = 2.0, dirX = Math.sign(goalX
     z += vz * dt;
     if (y < B.radius) {
       y = B.radius;
-      if (Math.abs(vy) > 1.2) vy = -vy * B.bounce;
-      else vy = 0;
+      if (Math.abs(vy) > 1.2) {
+        const k=waterLanding(ball,x,z,-vy),pool=CONFIG.weather.pool;
+        vy=-vy*B.bounce*(1-pool.bounce*k);
+        vx*=1-pool.impact*k;
+        vz*=1-pool.impact*k;
+      } else vy=0;
     }
     if ((x - goalX) * dirX >= 0) {
       // Линейная доводка внутри шага — точность до сантиметров
@@ -252,7 +261,7 @@ export function predictGoalPlane(ball, goalX, maxT = 2.0, dirX = Math.sign(goalX
 }
 
 // ===== Арифметика паса (ресёрч 15, раздел 1) =====
-// Качение мяча — экспоненциальное затухание: dv/dt = −λ·v, где λ выводится
+// Вне луж качение мяча — экспоненциальное затухание: dv/dt = −λ·v, где λ выводится
 // из CONFIG.ball.rollFriction («за кадр при 60 fps»). Отсюда ТОЧНЫЕ формулы:
 //   v(d) = v0 − λ·d          скорость мяча, прокатившегося d метров
 //   t(d) = −ln(1 − λd/v0)/λ  время прихода

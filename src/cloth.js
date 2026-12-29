@@ -141,12 +141,78 @@ const relief = /* glsl */`
   }
 `;
 
+// Брызги расходятся от низа штанин, шлейф за пяткой долетает до спины.
+// После подката остаётся широкий мазок на боку с узкими бороздами
+// по направлению скольжения. Координаты в крое, до движения ткани и костей.
+const earth=/* glsl */`
+  if(pCut.y>.60 && dot(uDirt[0]+uDirt[1]+uDirt[2],vec4(1.))>.0) {
+    float x=pCut.x,y=pCut.y,z=pCut.z;
+    float left=smoothstep(-.045,.045,x), front=smoothstep(-.078,.078,z);
+    float shirt=smoothstep(.973,1.01,y);
+    float seam=smoothstep(.076,.177,abs(x));
+    vec4 stains=mix(uDirt[1],uDirt[2],shirt);
+    float side=mix(stains.y,stains.x,left);
+    float face=mix(stains.w,stains.z,front);
+    // Ладонь ткани у подола, плечо и бедро прижимаются к земле сильнее.
+    // Середина спины и складки под мышкой защищены от прямого трения.
+    float hip=1.-smoothstep(.04,.16,abs(y-.841));
+    float rib=1.-smoothstep(.015,.147,abs(y-1.255));
+    float contact=mix(.56+.44*hip,1.-.63*rib,shirt);
+    float smear=side*(.036+.964*seam)*contact;
+    float badge=shirt*(1.-seam)*smoothstep(1.09,1.25,y);
+    smear=max(smear,face*(1.-.70*seam)*mix(.47,.81,front)*(1.-.42*badge));
+    smear*=1.-smoothstep(1.41,1.55,y)*.62;
+    float spray=mix(mix(uDirt[0].y,uDirt[0].x,left),mix(uDirt[0].w,uDirt[0].z,left),shirt);
+    float level=mix(1.-smoothstep(.66,.99,y),1.-smoothstep(1.00,1.31,y),shirt);
+    spray*=mix(1.1,.67,front)*(.051+.949*level);
+    float coat=clamp((.66*spray+smear)*2.2,0.,1.);
+    // При удалении камеры мелкая взвесь сливается в полутон.
+    float fine=1.-smoothstep(.002,.012,cut);
+    float nearKit=1.-smoothstep(.012,.058,cut);
+    float clay=.46, dirty=coat*(.026+.28*smear+.13*spray);
+    if(nearKit>0. && coat>.0) {
+      // Два разнесённых угла проекции. На краю штанин сохраняется
+      // поперечное зерно, даже где одна проекция видна с ребра.
+      vec2 uv=vec2(x+.34*z-.12*y,y-.26*z+.18*x);
+      vec2 crossUV=vec2(.86*z-.49*x+.27*y,y+.34*x-.054*z);
+      vec2 key=vec2(uMud.z,fract(uMud.z*.47));
+      float broad=texture2D(uCloudMap,uv*vec2(1.43,1.17)+key).r;
+      vec2 drag=vec2(.57*x+.76*z-.32*y,y+.19*z-.35*x);
+      float streak=texture2D(uCloudMap,drag*vec2(1.82,10.62)+key+.207*broad).r;
+      float broken=texture2D(uCloudMap,mat2(6.4,-3.3,2.6,5.1)*crossUV-key+.086*broad).r;
+      float grit=.51, crumbs=.5;
+      if(fine>0.) {
+        grit=mix(grit,texture2D(uCloudMap,uv*vec2(21.,17.)+.063*broken-key).r,fine);
+        crumbs=mix(crumbs,texture2D(uCloudMap,crossUV*vec2(26.,31.)+.13*streak+key).r,fine);
+      }
+      float smearField=.21*broad+.34*streak+.21*broken+.12*grit+.12*crumbs;
+      float rim=.28*broken+.17*broad+.28*grit+.27*crumbs;
+      float slide=smoothstep(.68,.815,smearField+.294*smear)*min(1.,smear*3.4);
+      float silt=smoothstep(.72,.815,rim+.127*spray)*min(1.,spray*3.1);
+      float drops=0.;
+      if(fine>0.) {
+        vec2 wind=uv+vec2(.005*broken,.003*streak);
+        drops=beads(wind*vec2(25.,22.)+key,cut*23.).z
+          +beads(mat2(37.,-24.,21.,45.)*crossUV-key,cut*44.).z;
+      }
+      float spots=drops*min(1.,(spray+.32*smear)*6.8)*smoothstep(.12,.5,rim);
+      float wash=(.04*coat+.43*smear+.14*spray)*smoothstep(.31,.67,smearField);
+      dirty=mix(dirty,clamp(wash+.74*slide+.69*silt+.93*spots,0.,.94),nearKit);
+      clay=mix(.5,clamp(.21*streak+.7*grit+.55*crumbs-.39*broken,0.,1.),nearKit);
+    }
+    vec3 soil=mix(vec3(.046,.026,.012),vec3(.211,.128,.064),clay*clay);
+    diffuseColor.rgb=mix(diffuseColor.rgb,soil,dirty);
+    dampCloth*=1.-.61*dirty;
+    scuff=max(scuff,dirty);
+  }
+`;
+
 function patchCloth(shader) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\n'+tailoring+vertex)
     .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n'+deform)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed+=delta; transformed.x+=fitBody(position);');
-  shader.fragmentShader='#define KIT_SURFACE\nuniform vec3 uMud; uniform float uSleeve; varying vec3 vCut; varying vec2 vFold;\n'+
+  shader.fragmentShader='#define KIT_SURFACE\nuniform vec3 uMud; uniform vec4 uDirt[3]; uniform float uSleeve; varying vec3 vCut; varying vec2 vFold;\n'+
     knit+shader.fragmentShader
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n'+relief)
     .replace('#include <color_fragment>', `
@@ -223,8 +289,10 @@ function patchCloth(shader) {
         }
         diffuseColor.rgb *= 1.+f*detail;
       }
+      ${earth}
     `);
   const c = this.userData.cloth;
+  shader.uniforms.uDirt = {value:this.userData.stains};
   shader.uniforms.uMud = {value:this.userData.mud};
   shader.uniforms.uFit = {value:this.userData.fit ?? 1};
   shader.uniforms.uSleeve = this.userData.sleeve || {value:0};
@@ -240,6 +308,7 @@ export function makeClothMaterial(mat) {
   mat.onBeforeCompile=patchCloth;
   // X и Y — недавние брызги на левой и правой ноге. Z сдвигает
   // рисунок ткани, чтобы на разных фигурах не совпадали пятна.
+  mat.userData.stains=new Float32Array(12);
   mat.userData.mud=new THREE.Vector3(0,0,17.83*(mat.userData.fit ?? 1));
   return mat.userData.cloth=new Fabric();
 }

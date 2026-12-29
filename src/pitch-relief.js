@@ -70,7 +70,13 @@ export function pitchRelief(scale=8) {
     // пласты нарушают контур воды, мелкие срывы возвращают траву у берега.
     const seam=noise(x*.51-low,1.63*z+.21*x+.43*mid);
     const roots=(seam*.13+.067*ridge+.089*fleck)*sat(run+channel+crease+rut+.39*flank);
-    const pit=.137+.313*damp+.126*mid+.10*ridge+.046*fleck+
+    // У центрального круга раскисают два вытоптанных пути разбега.
+    // У самой отметки остаётся небольшой гребень.
+    const basin=hollow((x+1.12+.43*mid+.23*ridge+.45*(z-1.22))/2.48,
+      (z-1.33+.20*ridge+.25*mid)/1.21);
+    const fork=hollow((x-1.71-.5*ridge+.54*z)/1.98,(z+.65-.19*mid-.26*ridge)/1.01);
+    const centre=(.28*basin+.32*fork)*sat((x*x+z*z)*1.85)*(.98+.24*seam+.13*fleck);
+    const pit=centre+.137+.313*damp+.126*mid+.10*ridge+.046*fleck+
       .354*crease+.231*run+.077*spot+.24*middle+.305*rut+.514*bank+roots+
       channel*(side>0 ? .347+.14*low : .21+.13*mid);
     data[k]=Math.round(255*sat(pit));

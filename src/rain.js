@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { sequence } from './match-random.js';
 import { sunRig } from './canopy.js';
-import { surfaceAt } from './wet-grass.js';
+import { KitDirt } from './kit-dirt.js';
+import { surfaceAt } from './puddles.js';
 import { splashSound } from './sfx.js';
 
 const W=CONFIG.weather, S=W.splash;
@@ -70,38 +71,110 @@ const sprayVertex=/* glsl */`
   attribute vec4 origin, motion;
   uniform float clock, height;
   varying vec2 vLocal;
-  varying float vAlpha;
+  varying float vAlpha, vGlint, vSheet;
   float rand(float a){return fract(sin(a*11.873)*1384.16);}
   void main(){
     vLocal=position.xy;
     float age=clock-origin.z;
-    vAlpha=0.;
-    if(age<0. || age>.61){gl_Position=vec4(2.,2.,2.,1.);return;}
-    float seed=dot(origin.xy,vec2(31.5,21.4))+position.z*12.23;
-    float k=origin.w, f=rand(seed), g=rand(seed+2.);
-    float t=age-f*.034;
+    vAlpha=0.;vGlint=0.;vSheet=0.;
+    gl_Position=vec4(2.,2.,2.,1.);
+    if(age<0. || age>.61)return;
+    float seed=dot(origin.xy,vec2(31.5,21.4))+position.z*12.23+fract(origin.z)*2.31;
+    float k=origin.w, f=rand(seed), g=rand(seed+2.), h=rand(seed+1.);
+    // У катящегося мяча в ширине записана скорость со знаком минус.
+    // На ходу вода выходит двумя усами. При падении — коротким венцом.
+    bool ball=motion.z<0., bow=motion.z<-1.;
+    float speed=bow ? -motion.z : 0.;
     vec2 dir=motion.xy, side=vec2(-dir.y,dir.x);
-    float up=(.32+rand(seed+1.)*2.48)*(.32+.68*k);
-    float y=.025+t*(up-4.905*t);
-    if(t<0.||y<0.||rand(seed+40.)>motion.w){gl_Position=vec4(2.,2.,2.,1.);return;}
-    vec2 v=(dir*(g*3.6-.63)+side*(f-.5)*4.6)*(.42+.68*k);
-    vec2 p=origin.xy+v*t+side*motion.z*(g-.5);
+    if(position.z<0.) {
+      if(age>.216 || motion.w<.45 || motion.z>.25 || distance(origin.xy,cameraPosition.xz)>10.)return;
+      float bank=position.z<-1. ? -1. : 1., a=position.x, top=position.y;
+      float noise=rand(dot(origin.xy,vec2(13.,7.21))+bank*51.+a*27.);
+      float launch=bow ? min(age,.056*a-.018) : .0;
+      float t=age-launch;
+      float power=k*(.56+.52*motion.w);
+      float slope=bow ? .44+.56*power : .57+.74*power;
+      float y=max(0.,.004+t*(slope-6.5*t))*(.78+.22*noise)*top;
+      vec2 p=origin.xy;
+      if(bow) {
+        p+=dir*(.068+speed*(launch+.41*t));
+        p+=side*bank*(.048+t*(.73+.51*k)+top*(.02+.43*t)*(.45+.82*noise));
+      } else {
+        float angle=a*(ball?3.14159:2.02)+.026*noise;
+        vec2 radial=dir*cos(angle)+side*bank*sin(angle);
+        p+=radial*((ball?.078:.047)+(.57+.45*power+.13*noise)*t+top*(.014+.49*t)*(.44+.91*noise));
+        p+=dir*t*(ball?.96:.67);
+      }
+      vLocal=vec2(a,top);
+      vSheet=1.+fract(dot(origin.xy,vec2(5.2,9.1))+.12*bank);
+      vGlint=noise;
+      vAlpha=power*(.49+.24*noise)*smoothstep(0.,.018,t)*
+        (1.-smoothstep(bow?.046:.058,bow?.139:.19,t));
+      gl_Position=projectionMatrix*viewMatrix*vec4(p.x,y+.004,p.y,1.);
+      return;
+    }
+    float delay=bow ? rand(seed+9.)*.046-.013 : f*.027;
+    float t=age-delay;
+    if(t<0. || rand(seed+40.)>motion.w)return;
+    float up=(.36+h*2.19)*(.36+.67*k);
+    if(bow)up=(.43+1.93*h)*(.37+.75*k);
+    float y=.012+t*(up-4.905*t);
+    if(y<0.)return;
+    vec2 start=side*motion.z*(g-.5);
+    vec2 v=(dir*(g*3.65-.81)+side*(f-.5)*4.8)*(.36+.67*k);
+    if(bow) {
+      vec2 jet=side*(mod(position.z,2.)<1. ? -1. : 1.);
+      start=jet*(.038+.05*f)+dir*(.064+speed*delay);
+      v=dir*(.25+.45*g)*speed+jet*(.53+f*2.29)*(.28+.9*k);
+    } else if(ball) {
+      vec2 radial=vec2(cos(6.2831853*f),sin(6.2831853*f));
+      start=.089*radial;
+      v=(radial*(.91+g*2.57)+dir*.67)*(.43+.66*k);
+    }
+    vec2 p=origin.xy+v*t*(1.-.74*t)+start;
     vec4 view=viewMatrix*vec4(p.x,y,p.y,1.);
-    float pixel=max(.0001,-2.*view.z/(height*projectionMatrix[1][1]));
-    float w=clamp(.004+.013*g*k,pixel*.71,.026);
+    float depth=-view.z;
+    if(position.z>16. && (depth>13. || motion.w<.34))return;
+    float pixel=max(.0001,2.*depth/(height*projectionMatrix[1][1]));
+    float grain=rand(seed+4.);
+    float width=(.001+.00314*grain*grain)*(.63+.67*k);
+    float w=min(.022,max(width,pixel*.73));
+    // Капли вытягиваются вдоль короткого пути за выдержку кадра.
     vec2 delta=(mat3(viewMatrix)*vec3(v.x,up-9.81*t,v.y)).xy;
-    vec2 axis=delta/max(.05,length(delta));
-    view.xy+=w*(vec2(-axis.y,axis.x)*vLocal.x+axis*vLocal.y*(1.+1.2*k));
-    vAlpha=(.28+.42*g)*(.46+.54*k)*(1.-smoothstep(.13,.53,age));
+    float len=max(.03,length(delta));
+    vec2 axis=delta/len;
+    float trail=min(.019,len*(.00083+.00124*grain));
+    view.xy+=w*vec2(-axis.y,axis.x)*vLocal.x+axis*vLocal.y*(w+trail);
+    vGlint=rand(seed+17.);
+    vAlpha=(.39+.45*grain)*(.63+.41*k)*(1.-smoothstep(.09,.48,age))*
+      min(1.,.46+width/pixel);
     gl_Position=projectionMatrix*view;
   }
 `;
 const sprayFragment=/* glsl */`
+  uniform sampler2D uCloudMap;
   varying vec2 vLocal;
-  varying float vAlpha;
+  varying float vAlpha, vGlint, vSheet;
   void main(){
-    float a=1.-smoothstep(.06,1.,dot(vLocal,vLocal));
-    gl_FragColor=vec4(.75,.87,.98,a*vAlpha);
+    if(vSheet>.5) {
+      // Разрывы между струйками, тёмное основание и редкие светлые блики.
+      vec2 p=vec2(vLocal.x*5.21,vLocal.y*.82)+vSheet;
+      float edge=texture2D(uCloudMap,p).r;
+      float fleck=texture2D(uCloudMap,p*vec2(2.83,2.28)+edge*.18).r;
+      float crest=texture2D(uCloudMap,vec2(vLocal.x*4.5+.16*edge,vSheet)).r;
+      float height=.13+.51*crest+.24*edge+.15*fleck;
+      float wash=1.-smoothstep(height-.095,height+.025,vLocal.y);
+      float film=smoothstep(.33,.72,.44*edge+.56*fleck+.11*vGlint-.19*vLocal.y);
+      float sun=smoothstep(.46,.87,.3*edge+.7*fleck+.24*vLocal.y);
+      vec3 water=mix(vec3(.039,.052,.061),vec3(.48,.62,.73),sun);
+      gl_FragColor=vec4(water,vAlpha*film*wash*(.29+.32*sun)*(.47+.49*vGlint));
+      return;
+    }
+    float r=dot(vLocal,vLocal);
+    float a=1.-smoothstep(.16,1.,r);
+    float flash=smoothstep(.36,.91,vGlint+.60*vLocal.y+.24*r);
+    vec3 water=mix(vec3(.052,.072,.09),vec3(.72,.85,.96),flash);
+    gl_FragColor=vec4(water,a*vAlpha);
   }
 `;
 
@@ -126,8 +199,11 @@ export class Rain {
     this.clock={value:0};
     this.forward=new THREE.Vector3();
     this.contact=new THREE.Vector3();
+    this.hipPoint=new THREE.Vector3();
     this.offset=0;
-    this.surface=new THREE.Vector2();
+    this.surface=new THREE.Vector3();
+    this.dirt=new KitDirt();
+    this.axis=new THREE.Vector3();
     this.kits=new Set();
     this.reset();
   }
@@ -150,6 +226,15 @@ export class Rain {
       const j=4*i;
       index.push(j,j+1,j+2,j,j+2,j+3);
     }
+    // Две ленты на передней кромке выбитой воды идут в том же вызове,
+    // что и капли. Отрицательный индекс отличает их от летящих частиц.
+    for(let side=1;side<=2;side++) {
+      for(let i=0;i<=34;i++) {
+        const j=positions.length/3;
+        positions.push(i/34,0,-side,i/34,1,-side);
+        if(i>0)index.push(j-2,j-1,j,j,j-1,j+1);
+      }
+    }
     geo.setIndex(index);
     geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     this.log=new Float32Array(S.capacity*8);
@@ -160,7 +245,7 @@ export class Rain {
     this.motion=attr();
     geo.setAttribute('origin',this.origin);
     geo.setAttribute('motion',this.motion);
-    this.spray=particles(this.scene,'Boot spray',geo,{clock:this.clock,height:this.height},sprayVertex,sprayFragment);
+    this.spray=particles(this.scene,'Boot spray',geo,{clock:this.clock,height:this.height,uCloudMap:sunRig.uCloudMap},sprayVertex,sprayFragment);
     this.reset();
   }
 
@@ -170,6 +255,10 @@ export class Rain {
     this.legs?.fill(null);
     this.steps=new WeakSet();
     this.slides=new WeakMap();
+    this.pressure=new WeakMap();
+    this.dirt.reset();
+    this.lastJet=-1;
+    this.jetX=this.jetZ=0;
     this.next=this.count=0;
     this.seq=0;
     this.lastActive=this.firstActive=-1;
@@ -203,7 +292,7 @@ export class Rain {
   // Сохранённый гол может быть старше кольца матча. Берём события
   // самого фрагмента и только те ранние следы, которые ещё не смыло.
   excerpt(first,last) {
-    if(!this.count)return;
+    const dirt=this.dirt.excerpt(first,last);
     let count=0, start=0;
     for(let i=0;i<this.count;i++) {
       const n=(this.next+S.capacity-1-i)%S.capacity;
@@ -213,7 +302,7 @@ export class Rain {
       start=n;
       count++;
     }
-    if(!count)return;
+    if(!count && !dirt)return;
     const log=new Float32Array(count*8), stains=new Float32Array(count), legs=[];
     for(let i=0;i<count;i++) {
       const n=(start+i)%S.capacity;
@@ -221,7 +310,7 @@ export class Rain {
       stains[i]=this.stains[n];
       legs.push(this.legs[n]);
     }
-    return {log,stains,legs,count,next:0,bytes:log.byteLength+stains.byteLength+8*count};
+    return {log,stains,legs,count,next:0,dirt,bytes:log.byteLength+stains.byteLength+8*count+(dirt?.bytes??0)};
   }
 
   // Тот же журнал касаний определяет мокрые следы на обеих ногах.
@@ -270,19 +359,65 @@ export class Rain {
     if(count) this.origin.needsUpdate=this.motion.needsUpdate=true;
   }
 
+  // При падении след остаётся на том боку, который действительно лежал
+  // на газоне. Считаем прирост прижима и путь скольжения по траве.
+  contactDirt(p,t,target,wear) {
+    const hips=p._hips, chest=p.steps.chest;
+    if(!target || !hips || !chest)return;
+    const hip=1-THREE.MathUtils.smoothstep(hips.getWorldPosition(this.hipPoint).y,.23,.55);
+    const torso=1-THREE.MathUtils.smoothstep(chest.getWorldPosition(this.contact).y,.32,.56);
+    if(hip+torso===0)return;
+    let state=this.pressure.get(p);
+    const {x,z}=p.group.position;
+    if(!state) {
+      state={hip:0,torso:0,x,z,splashed:false};
+      this.pressure.set(p,state);
+    }
+    const travel=Math.hypot(state.x-x,state.z-z);
+    const drag=travel>.28 ? Math.min(.4,.36*travel) : 0;
+    if(drag>0){state.x=x; state.z=z;}
+    const lower=Math.max(0,hip-state.hip)+drag*hip;
+    const upper=Math.max(0,torso-state.torso)+drag*torso;
+    if(!(lower>0 || upper>0))return;
+    state.hip=Math.max(state.hip,hip);
+    state.torso=Math.max(state.torso,torso);
+    const a=this.axis, ground=surfaceAt(this.hipPoint,wear,this.surface);
+    const hipDepth=ground.z*hip,soil=ground.y;
+    surfaceAt(this.contact,wear,this.surface);
+    const chestDepth=ground.z*torso, wetSoil=Math.max(soil,ground.y);
+    // У подката уже есть след вдоль пути. После броска выбираем одну
+    // точку входа в воду под корпусом, чтобы при подъёме не было второго удара.
+    if(!state.splashed && !p.slideRecover && !p.tackleT && Math.max(hipDepth,chestDepth)>.26) {
+      state.splashed=true;
+      const point=hipDepth>chestDepth?this.hipPoint:this.contact;
+      this.mark(t,point,p.vel.x,p.vel.z,.77,.24,.88,true);
+    }
+    this.dirt.slide(target,t,
+      -a.set(1,0,0).transformDirection(hips.matrixWorld).y,
+      -a.set(0,0,1).transformDirection(hips.matrixWorld).y,
+      -a.set(1,0,0).transformDirection(chest.matrixWorld).y,
+      -a.set(0,0,1).transformDirection(chest.matrixWorld).y,
+      wetSoil,lower,upper);
+  }
+
   step(m) {
-    if(m.state==='intro' && this.count) this.reset();
+    if(m.state==='intro' && (this.count || this.dirt.rows.size)) this.reset();
     if(!W.wet || !this.spray) return;
-    if(m.state!=='play' && m.state!=='restart') return;
-    const b=m.ball, t=m.replay.elapsed, q=b.mesh.position;
+    if(m.inCut || (m.state!=='play' && m.state!=='restart')) return;
+    const b=m.ball, t=m.replay.elapsed, q=b.mesh.position, wear=this.scene.userData.getPitchWear();
     if(b.seq && b.seq!==this.seq && q.y<=CONFIG.ball.radius+.07) {
       const v=b.vel, speed=Math.hypot(v.x,v.z);
-      if(speed>S.kickSpeed) this.mark(t,q,v.x,v.z,Math.min(1,speed/26),.13,1,true);
+      if(speed>S.kickSpeed && (v.y>0 || surfaceAt(q,wear,this.surface).z<.06)) this.mark(t,q,v.x,v.z,Math.min(1,speed/26),.13,1,true);
     }
     this.seq=b.seq;
     for(const p of m.allPlayers) {
       const v=p.vel, pos=p.group.position;
-      if(!p.steps || pos.y>.07) continue;
+      if(!p.steps)continue;
+      const kit=p.kitMesh?.material.userData;
+      if(p.tackleT>0 || p.downT>0 || p.diveT>0 || p.slideRecover)
+        this.contactDirt(p,t,kit?.stains,wear);
+      else this.pressure.delete(p);
+      if(pos.y>.07) continue;
       if(p.tackleT>0 && p.tackleDir) {
         if(t-(this.slides.get(p) ?? -1)>.055) {
           this.slides.set(p,t);
@@ -295,30 +430,55 @@ export class Rain {
       for(const leg of p.steps.limbs) {
         if(!leg.onGrass) { this.steps.delete(leg); continue; }
         if(this.steps.has(leg)) continue;
-        this.steps.add(leg);
         // Приставной шаг вратаря тоже поднимает воду. На обычной траве
         // прежний порог сохраняется, неподвижная опора повторно не срабатывает.
-        if(speed<.12)continue;
+        if(speed<.12){this.steps.add(leg);continue;}
         const slow=speed<S.stepSpeed*S.stepSpeed;
         const boot=leg.toe.getWorldPosition(this.contact);
         if(boot.y>.139) continue;
-        if(slow && surfaceAt(boot,this.scene.userData.getPitchWear(),this.surface).x<.84)continue;
-        const k=Math.min(.76,Math.sqrt(speed)*.089);
+        this.steps.add(leg);
+        const ground=surfaceAt(boot,wear,this.surface), run=Math.sqrt(speed);
+        this.dirt.step(kit?.stains,t,leg.side,run/7.6,ground.y);
+        if(slow && ground.x<.84)continue;
+        const k=Math.min(.78,run*(.071+.025*ground.z));
         const nearBall=(q.x-boot.x)**2+(q.z-boot.z)**2<12;
-        this.mark(t,boot,-v.x,-v.z,k,.14,slow ? .18 : .54,k>.49 && nearBall,
-          p.kitMesh?.material.userData.mud,leg.side);
+        this.mark(t,boot,-v.x,-v.z,k,.14,slow ? .18 : .36+.45*ground.z,
+          k>.49 && nearBall,kit?.mud,leg.side);
       }
     }
   }
 
   bounce(m) {
-    const b=m.ball;
-    if(W.wet && this.spray && b.landSpeed>S.bounceSpeed && m.state==='play')
-      this.mark(m.replay.elapsed,b.mesh.position,b.vel.x,b.vel.z,Math.min(.94,b.landSpeed*.11),.21,1,true);
+    if(!W.wet || !this.spray || m.state!=='play')return;
+    const b=m.ball, t=m.replay.elapsed, hit=b.waterHit, v=b.vel;
+    const depth=hit?.depth??0, speed=Math.hypot(v.x,v.z);
+    if(b.landSpeed>1.2 && depth>.04) {
+      this.mark(t,hit,v.x,v.z,Math.min(1,.18+depth*.44+b.landSpeed*.064),-.26,
+        .42+.65*depth,true);
+    } else if(depth>.04 && speed>1.4) {
+      const entry=this.lastJet<0;
+      // На малой скорости разводим импульсы по пройденному расстоянию.
+      // У быстрого мяча ограничиваем частоту, чтобы не делать белую полосу.
+      if(!entry && (t-this.lastJet<.036 ||
+        (hit.x-this.jetX)**2+(hit.z-this.jetZ)**2<.22**2))return;
+      const k=Math.min(1,.16+.039*speed)*(.38+.62*depth);
+      this.mark(t,hit,v.x,v.z,k,-speed,.19+.79*depth,entry && speed>5);
+    } else {
+      this.lastJet=-1;
+      if(b.landSpeed>S.bounceSpeed)
+        this.mark(t,b.mesh.position,v.x,v.z,Math.min(.94,b.landSpeed*.11),.21,1,true);
+      return;
+    }
+    this.jetX=hit.x;
+    this.jetZ=hit.z;
+    this.lastJet=t;
   }
 
   update(camera,height,clock,coverTime,source=this) {
-    if(!W.wet || !this.rain) return;
+    // После смены погоды в меню уже прилипший грунт остаётся на форме.
+    if(!this.rain)return;
+    this.dirt.show(clock,source===this?this.dirt:source.dirt??null);
+    if(!W.wet)return;
     if(coverTime!=null) this.offset=coverTime-clock;
     this.seconds.value=this.offset+clock;
     this.clock.value=clock;
