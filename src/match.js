@@ -2259,6 +2259,7 @@ export class Match {
     crowdCheer(1);
     const flashes = this.scene && this.scene.userData.flashes;
     if (flashes) flashes.cheer();
+    this.scene.userData.supporters?.cheer(scorerIdx,this.replay.elapsed);
     // И фанатский сектор забившей зажигает файеры. Сектор СВОЙ, то есть за
     // своими воротами: t.side — это сторона ЧУЖИХ ворот (куда команда атакует).
     this.litFlares('goal', scorerIdx);

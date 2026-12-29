@@ -4,22 +4,24 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { surfaceLight } from './stadium-light.js';
 
-function sequence(seed) {
+export function sequence(seed) {
   return () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 }
 
-const skin = ['#b57751','#e6b693','#87523a','#e2a372','#d4a67d','#e4c0a7','#82563d'];
-const shirts = ['#e5e0d1','#525868','#e6e7dc','#626c90','#9a3443','#2b3748',
+export const skin = ['#b57751','#e6b693','#87523a','#e2a372','#d4a67d','#e4c0a7','#82563d'];
+export const shirts = ['#e5e0d1','#525868','#e6e7dc','#626c90','#9a3443','#2b3748',
   '#efe6d6','#a89483','#94a5bb','#cfcecd','#393539','#879ab8','#4c695c','#2d3149'];
 
 export function terraceArtwork(teams) {
   const rand = sequence(1987), pick = a => a[Math.floor(rand()*a.length)];
   const c = document.createElement('canvas');
-  const w = c.width = 3072, h = c.height = 512;
+  const w=3072,h=512;
+  c.width=4096; c.height=684;
   const g = c.getContext('2d');
+  g.scale(c.width/w,c.height/h);
   const rect = (x,y,width,height,col) => {
     g.fillStyle = col;
     g.fillRect(x,y,width,height);
@@ -65,7 +67,7 @@ export function terraceArtwork(teams) {
         oval(x+2,cy+8,9,13,'rgba(10,12,18,.8)');
         rect(x-6,cy+11,5,10,'#2c3447');
         rect(x+1,cy+11,5,10,'#383d44');
-        oval(x,head+10,7.4*scale,tall ? 14:10,cloth);
+        oval(x,head+10,6.73*scale,tall ? 14:10,cloth);
         rect(x-5,head+4,11,tall?18:12,cloth);
         rect(x-5,head+6,3,10,'rgba(0,0,0,.23)');
         for(const side of [-1,1]) {
@@ -73,10 +75,15 @@ export function terraceArtwork(teams) {
           line(x+side*6,head+6,handX,handY,face,2.6);
           line(x+side*5,head+5,x+side*7,head+(tall?1:10),cloth,4.5);
         }
-        oval(x-.6,head+1,4.3*scale,5,face);
-        oval(x-.6,head-.9,4.25*scale,3.9,hair);
-        rect(x-2.9,head,5.3,4.6,face);
-        rect(x-2.9,head,1.4,4.8,'rgba(35,20,12,.44)');
+        oval(x,head+4.9,2.2,2.37,'rgba(33,21,21,.49)');
+        oval(x-.6,head+1,3.54*scale,4.1,face);
+        oval(x-.6,head-.87,3.65*scale,3.25,hair);
+        rect(x-2.9,head,5.26,3.5,face);
+        rect(x-2.96,head,1.35,4.06,'rgba(35,20,12,.37)');
+        rect(x-2.25,head+.59,1.36,1,'rgba(27,19,13,.68)');
+        rect(x+.43,head+.59,1.43,1,'rgba(27,19,13,.66)');
+        rect(x-1.52,head+2.97,2.21,tall?1.34:.66,'rgba(66,24,19,.75)');
+        if(i%3===0) rect(x-5,head+6,10,.89,'rgba(255,244,244,.51)');
         if (rand()<.14) rect(x-4.7,head-3,8.9,3.4,pick([shirt,'#ece6db','#dedbe0']));
         if (tall && rand()<.43) {
           rect(x-12,head-9,24,4,shirt);
@@ -244,6 +251,7 @@ export function buildTouchline(scene, stands, teams) {
     const len=width-CONFIG.atmosphere.stands.seamOverlap+.44;
     block(0,.63,0,len,1.32,.20,'#c4c3bf');
     block(0,1.27,.09,len,.085,.29,'#e1e1d9');
+    block(0,1.19,-.21,len,.58,.07,'#414853');
     block(0,.095,.107,len,.19,.04,'#727988');
     block(0,1.97,.04,len,.066,.065,'#a2a8af');
     block(0,1.61,.04,len,.047,.043,'#a2a8af');
