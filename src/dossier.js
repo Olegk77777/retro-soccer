@@ -166,8 +166,8 @@ function phaseSlots(team,phase) {
 
 function moveBoard(team,phase) {
   const field=el('scheme-board'), tabs=el('scheme-phases'), t=team.style.tactics;
-  if(!t) phase='lineup';
-  tabs.hidden=!t;
+  tabs.hidden=!t || !team.bench;
+  if(tabs.hidden)phase='lineup';
   for(const b of tabs.children) b.setAttribute('aria-pressed',String(phase===b.value));
   const {slots,ball}=phase==='lineup' ? {slots:boardSlots(t,[9,28,57,89],36)} : phaseSlots(team,phase);
   field.dataset.phase=phase;

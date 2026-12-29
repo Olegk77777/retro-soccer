@@ -340,6 +340,28 @@ export class Match {
     this.updateHUD();
   }
 
+  // Досрочный выход возможен даже в середине повтора или серии. Закрываем
+  // эти сцены без свистка и переносим на обложку только настройки команд.
+  returnToCover() {
+    this.shootout?.view.close();
+    this.shootout=null;
+    this.celebration.stop();
+    this._releaseKeeperHolds();
+    this.replayTag.classList.remove('show');
+    document.body.classList.remove('replaying');
+    for(const box of [this.hud.statsCard,this.hud.flash,this.hud.card])box.classList.remove('show');
+    this.flashTimer=this.goalCardTimer=this.hintTimer=this.switchCd=0;
+    this._gkOrderHintShown=false;
+    this.score=[0,0];
+    this.clock=0;
+    this._savesHeard.fill(0);
+    for(const pair of Object.values(this.stats))pair.fill(0);
+    this.goals.reset();
+    this.kickoff(0);
+    this.onRematch?.();
+    this.startIntro();
+  }
+
   kickoff(kickingIdx) {
     if (this.clock === 0) {
       this.changes.reset();
@@ -2616,9 +2638,13 @@ export class Match {
       ['НАРУШЕНИЯ', d('foul',0), d('foul',1)],
       ['ВНЕ ИГРЫ', d('offside',0), d('offside',1)],
     ];
-    body.innerHTML = rows.map(([label, a, b]) =>
-      `<div class="st-row"><span class="st-a">${a}</span>` +
-      `<span class="st-label">${label}</span><span class="st-b">${b}</span></div>`).join('');
+    body.innerHTML = rows.map(([label, a, b]) => {
+      // У процентов постоянная шкала. У счётчиков максимум задаёт лидер строки.
+      const left=parseInt(a,10),right=parseInt(b,10);
+      const max=String(a).endsWith('%')?100:Math.max(1,left,right);
+      return `<div class="st-row" style="--a:${left/max};--b:${right/max}"><span class="st-a">${a}</span>`+
+        `<span class="st-label">${label}</span><span class="st-b">${b}</span></div>`;
+    }).join('');
     const names = this._teamNames || ['', ''];
     document.getElementById('st-home').textContent = names[0];
     document.getElementById('st-away').textContent = names[1];

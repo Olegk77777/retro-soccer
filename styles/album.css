@@ -1,123 +1,29 @@
-/* Обложка летнего выпуска. Под вырубкой остаётся живое поле. */
-#sound-gate, #match-book {
+/* Развороты альбома и общая с титрами таблица составов. */
+#match-book {
   position:absolute; inset:0; z-index:21;
   font-family:var(--tv-font); color:var(--tv-ink);
   -webkit-tap-highlight-color:transparent; overflow:hidden;
 }
-#sound-gate { background:url(../textures/tv/cover.svg) center / 100% 100% no-repeat; }
-#sound-gate.hide { display:none; }
-#sound-gate::after, #album::after {
+#album::after {
   content:''; position:absolute; pointer-events:none; inset:0; z-index:10;
   background:var(--tv-print); opacity:.14; mix-blend-mode:multiply;
 }
-#sound-gate button, #match-book button {
+#match-book button {
   position:relative; appearance:none; font:inherit; color:inherit; border:0;
   padding:0; background:none; cursor:pointer; border-radius:0;
 }
-.cover {
-  position:absolute; width:36.8%; left:4.2%; top:51%; transform:translateY(-50%);
-  text-align:center; font-size:min(1.54cqw,2.65cqh);
-}
-.cover-title {
-  display:block; width:120%; margin:0 -10% -1.5%; height:auto;
-  transform:translateX(3%); pointer-events:none;
-}
-.match-bill { transform:skewX(var(--tv-skew)); }
-#sg-teams {
-  color:var(--tv-head); font-size:2.08em; font-weight:700; line-height:1.22;
-  letter-spacing:-.012em; white-space:nowrap;
-}
-#sg-venue {
-  font-size:.9em; letter-spacing:.035em; font-weight:700;
-  margin:.45em 0 0; padding-top:.32em;
-  border-top:.18em dotted currentColor; white-space:nowrap;
-}
-.cover-controls { margin:7.5% 2% 0 0; transform:skewX(var(--tv-skew)); }
-#weather-modes, #light-modes, #level-modes, .sg-row { display:flex; gap:3px; }
-.sky-controls, #level-modes { margin:.26em 0; }
-.sky-controls { display:grid; grid-template-columns:minmax(0,4fr) minmax(0,1.29fr); gap:3px 5px; }
-#weather-modes, #light-modes { grid-column:1; }
-#sound-gate #random-conditions { grid-area:1/2/3/3; flex-direction:column; gap:.43em; }
-#sound-gate #random-conditions::before { display:block; width:1.6em; height:1.5em; }
-#rain-toggle {
-  --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 15a5 5 0 0 1 0-10 7.5 7.5 0 0 1 14 1 4.5 4.5 0 0 1 0 9Z'/%3E%3Cpath stroke='black' stroke-width='2.5' stroke-linecap='round' d='M6 18l-2 4m8-4-2 4m8-4-2 4'/%3E%3C/svg%3E");
-}
-#sound-gate :is(.sky-controls,#level-modes) button,
-#sound-gate .sg-row button, #sound-gate #cover-links button, #match-book .book-nav button {
-  min-height:clamp(36px,6cqh,64px); font-weight:700; letter-spacing:.02em;
-  display:flex; align-items:center; justify-content:center; gap:.48em;
-  color:var(--tv-white); background:var(--tv-head); text-shadow:var(--tv-shade); flex:1;
-}
-#sound-gate :is(.sky-controls,#level-modes) button {
-  font-size:.96em; background:#ede3c8; color:var(--tv-head);
-  border:1px solid #172e6957; text-shadow:none;
-}
-#level-modes .short-level { display:none; }
-#sound-gate #level-modes button { font-size:max(10px,.82em); letter-spacing:.004em; }
-#sound-gate :is(.sky-controls,#level-modes) [aria-pressed=true] {
-  color:var(--tv-white); background:var(--tv-head); text-shadow:var(--tv-shade);
-  box-shadow:inset 0 -.2em #3058ad;
-}
-.sky-controls button::before {
-  display:block; content:''; width:1em; height:1em; background:currentColor;
-  transform:skewX(11deg);
-  -webkit-mask:center / contain no-repeat var(--icon); mask:center / contain no-repeat var(--icon);
-}
-.sky-controls [aria-pressed=true]::before { background:var(--tv-gold); }
-#light-modes [value=morning] {
-  --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 17a7 7 0 0 1 14 0zM0 19h24v2H0zM11 10V6H8l4-5 4 5h-3v4zM0 15h4v2H0zM20 15h4v2h-4z'/%3E%3C/svg%3E");
-}
-#light-modes [value=day] {
-  --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Cpath stroke='black' stroke-width='2.4' d='M12 0v4m0 16v4M0 12h4m16 0h4M3 3l3 3m12 12l3 3M3 21l3-3M18 6l3-3'/%3E%3C/svg%3E");
-}
-#light-modes [value=evening] {
-  --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 15a7 7 0 0 1 14 0zM0 17h24v2H0zM5 21h14v2H5z'/%3E%3Cpath stroke='black' stroke-width='2.2' d='M12 2v4M0 14h3m18 0h3M3 5l3 3m12 0 3-3'/%3E%3C/svg%3E");
-}
-#light-modes [value=night] {
-  --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14 1a11 11 0 1 0 9 15A10 10 0 0 1 14 1'/%3E%3C/svg%3E");
-}
-#sound-gate .sg-row { margin-top:.9em; }
-#sound-gate .sg-row button {
-  min-height:clamp(43px,7.9cqh,81px); font-size:.91em;
-  box-shadow:0 .22em 0 #04194d;
-}
-#sound-gate .sg-row #sg-yes {
-  flex:2.06; color:var(--tv-ink); background:#ffd321; text-shadow:none;
-  font-size:1.14em; box-shadow:0 .2em 0 #cb4a1f; letter-spacing:.008em;
-}
-#sg-yes i {
-  width:0; height:0; border-block:.38em solid transparent;
-  border-left:.65em solid var(--tv-red); transform:skewX(11deg);
-}
-#cover-pair {
-  position:absolute; left:73.5%; top:43.5%;
-  width:min(42cqw,67cqh); transform:translate(-50%,-50%);
-  display:flex; align-items:center; justify-content:center;
-}
-#cover-pair button {
-  flex:0 0 49.5%; transform:rotate(-5deg) translateY(-4%);
-  transition:transform .18s ease-out; z-index:2; text-align:center;
-}
-#cover-pair button+button { transform:rotate(5deg) translateY(5%); z-index:1; margin-left:2%; }
-#sound-gate #cover-pair button:focus-visible { z-index:5; }
-#cover-links, .book-nav {
+.book-nav {
   position:absolute; display:flex; gap:3px; align-items:stretch;
-  width:min(40cqw,67cqh); top:74%; left:73%;
-  transform:translateX(-50%) skewX(var(--tv-skew)); font-size:min(1.52cqw,2.52cqh);
+  transform:translateX(-50%) skewX(var(--tv-skew));
 }
-#sound-gate #cover-links button, #match-book .book-nav button {
-  box-shadow:0 .18em 0 #050c34; letter-spacing:.025em;
-}
-#sound-gate #cover-links button::before {
-  content:''; height:.33em; width:.33em; background:var(--tv-gold);
+#match-book .book-nav button {
+  display:flex; align-items:center; justify-content:center; gap:.48em; flex:1;
+  font-weight:700; letter-spacing:.025em; color:var(--tv-white);
+  background:var(--tv-head); text-shadow:var(--tv-shade); box-shadow:0 .18em 0 #050c34;
 }
 @media (hover:hover) {
-  #sound-gate #cover-pair button:is(:hover,:focus-visible) { z-index:4; transform:rotate(-3deg) translateY(-9%) scale(1.04); }
-  #sound-gate #cover-pair button+button:is(:hover,:focus-visible) { transform:rotate(3deg) translateY(-3%) scale(1.04); }
-  #sound-gate :is(.sky-controls,#level-modes,.sg-row,#cover-links) button:hover,
   #match-book :is(.book-nav,#album-switch) button:hover { filter:brightness(1.17); }
 }
-#sound-gate :is(.sky-controls,#level-modes,.sg-row,#cover-links) button:active,
 #match-book .book-nav button:active { top:2px; }
 
 /* Наклейка — белый высечной край, тонкая чёрная линейка, фото с трибуной
@@ -173,99 +79,17 @@
 .country::before,.country::after { content:''; flex:1; height:55%; background:var(--ink); }
 .country::after { background:linear-gradient(90deg,#173785 0 33%,#0e8751 33% 60%,#ffbd20 60% 80%,#e33129 80%); }
 
-/* Высокое стекло: афиша сверху, кнопки вокруг свободного края карточек. */
-@container (min-aspect-ratio: 19/10) {
-  .cover { top:49%; }
-  .cover-title { width:min(116%,87cqh); margin-inline:auto; transform:translateX(-2%); }
-  .cover-controls { margin-top:min(6%,4.6cqh); }
-  #cover-pair { top:43%; }
-}
-@container (min-aspect-ratio: 23/10) {
-  .cover-title { width:78cqh; transform:none; }
-  .cover-controls { margin-top:3.2cqh; }
-}
-@container (max-height: 490px) and (min-aspect-ratio: 1/1) {
-  .cover { font-size:clamp(11.5px,1.65cqw,3.2cqh); }
-  #sg-venue { font-size:.84em; }
-  #sg-teams { font-size:min(3.3cqw,6.2cqh); }
-  #sound-gate :is(.sky-controls,#level-modes) button { min-height:max(27px,8.6cqh); }
-  #sound-gate .sg-row button { min-height:max(30px,10cqh); }
-  #cover-links { font-size:min(1.65cqw,3.5cqh); width:40cqw; }
-  #sound-gate #cover-links button::before { display:none; }
-  #sound-gate .sg-row { margin-top:.6em; }
-}
-@container (max-aspect-ratio: 12/10) and (min-aspect-ratio: 1/1) {
-  .cover { font-size:1.69cqw; }
-  #cover-links { font-size:1.7cqw; top:68%; width:44%; }
-  #cover-pair { top:45%; }
-}
-@container (max-width: 730px) and (min-aspect-ratio: 1/1) {
-  .cover { font-size:clamp(11px,1.9cqw,14px); }
-  #sg-teams { font-size:3.5cqw; }
-  #sg-venue { font-size:clamp(9.5px,1.75cqw,11px); letter-spacing:.012em; white-space:normal; text-wrap:balance; }
-  #cover-links { font-size:clamp(10px,1.92cqw,14px); width:44%; }
-  #sound-gate #cover-links button { letter-spacing:.018em; }
-  #sound-gate #cover-links button::before { display:none; }
-  #sound-gate #level-modes button {
-    flex:1 0 auto; letter-spacing:0; font-size:clamp(10px,1.88cqw,12px);
-  }
-  #sound-gate .sg-row #sg-yes { line-height:1.12; font-size:clamp(10px,1.83cqw,14px); text-wrap:balance; }
-  #sound-gate .sg-row #sg-no { font-size:max(10px,.88em); white-space:nowrap; }
-}
-@container (max-width: 580px) and (min-aspect-ratio: 1/1) {
-  #level-modes .short-level { display:inline; }
-  #level-modes .long-level, #sg-yes i { display:none; }
-  #sound-gate .sg-row #sg-no { font-size:10px; }
-  #sound-gate .sky-controls button { gap:.24em; font-size:10px; }
-  #cover-links { font-size:clamp(10px,2.28cqw,12px); }
-}
-@container (aspect-ratio < 1/1) {
-  #sound-gate { background:none; }
-  #sound-gate::before {
-    content:''; position:absolute; inset:0;
-    background:url(../textures/tv/cover-portrait.svg) center / 100% 100% no-repeat;
-  }
-  .cover { position:static; transform:none; font-size:min(3.9cqw,2.24cqh); }
-  .cover-title, .match-bill, .cover-controls {
-    position:absolute; left:50%; margin:0; width:83%;
-    transform:translateX(-50%) skewX(var(--tv-skew));
-  }
-  .cover-title { top:2.6%; width:min(84cqw,51cqh); transform:translateX(-50%); }
-  .match-bill { top:20%; }
-  #sg-venue { border:0; font-size:.95em; margin:.22em 0 0; padding:0; }
-  .cover-controls { top:64%; width:84%; }
-  #sound-gate :is(.sky-controls,#level-modes) button {
-    min-height:clamp(36px,5.8cqh,76px); background:var(--tv-paper);
-  }
-  #sound-gate :is(.sky-controls,#level-modes) [aria-pressed=true] {
-    background:var(--tv-head); box-shadow:inset 0 -.23em #315fc4;
-  }
-  #cover-pair { top:46.5%; left:50%; width:min(72cqw,43cqh); }
-  #cover-links { left:50%; width:84%; font-size:min(3.4cqw,2.12cqh); top:88%; }
-  #sound-gate #cover-links button { min-height:clamp(36px,5.8cqh,78px); }
-}
-@container (max-aspect-ratio: 1/2) {
-  .cover-title { top:4%; width:90%; }
-  .match-bill { top:18%; }
-  #cover-pair { width:81%; top:44%; }
-  .cover-controls { top:63%; }
-}
-@container (height < 620px) and (aspect-ratio < 1/1) {
-  #sound-gate :is(.sky-controls,#level-modes) button, #sound-gate #cover-links button { min-height:5.8cqh; }
-  #sound-gate .sg-row { margin-top:1.2cqh; }
-  #sound-gate .sg-row button { min-height:7.5cqh; }
-}
-
 /* Два листа телевизионного титра. Сам фон прямой, как на видеомикшере.
    Буквы наклонены отдельно, чтобы первый и последний номера шли по отвесу. */
-#match-book { z-index:38; background:#06183b2b; }
+#match-book {
+  z-index:38;
+  background:linear-gradient(130deg,#030e29de,#0b2766b0),url(../textures/tv/arena.webp) center/cover;
+}
+#match-book button { touch-action:manipulation; transition:color .16s,background-color .16s,transform .18s var(--snap); }
 .team-sheet {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6%;
   position:absolute; left:50%; color:var(--tv-white);
   font:700 min(3.58cqh,3.46cqw)/normal var(--tv-font);
-}
-#roster {
-  top:46%; transform:translate(-50%, -50%); width:min(82%,117cqh);
 }
 .team-sheet section {
   background:var(--tv-slab); padding:.16em .64em .45em; box-shadow:.08em .12em .08em #07143d66;
@@ -286,12 +110,45 @@
   font-weight:700; font-size:1em; color:var(--tv-gold);
   font-variant-numeric:tabular-nums; text-align:right; padding-right:.81em;
 }
-#match-book #roster button:is(:focus-visible,:active),
-#match-book #roster button:is(:focus-visible,:active) .roster-num {
-  color:var(--tv-ink); background:var(--tv-gold); text-shadow:none;
+/* В составе видны расстановка, амплуа и тот же рейтинг, что на наклейке.
+   Во вступительных титрах остаются две короткие эфирные таблицы. */
+#roster {
+  top:45%; transform:translate(-50%, -50%);
+  width:min(91%,137cqh); height:80%; gap:2.6%; font-size:min(3.1cqh,2.54cqw);
+}
+#roster section {
+  display:grid; grid-template-rows:1.58fr repeat(11,minmax(0,1fr)); padding:0 .32em .32em;
+  background:linear-gradient(140deg,#132e58f7,#071531f7); border-radius:.55em;
+  border:1px solid var(--line); box-shadow:0 1em 2em #02123569;
+}
+#roster h2 {
+  gap:.49em; padding:.3em .55em; color:var(--ice); border:0; border-bottom:1px solid var(--line);
+  font:650 1.16em/1.2 var(--sport); text-transform:uppercase; text-shadow:none;
+}
+#roster .roster-formation {
+  margin-left:auto; font:600 .77em/1 var(--sport); color:var(--lemon); letter-spacing:.04em;
+}
+#match-book #roster button {
+  position:relative; grid-template-columns:1.89em 1fr auto 1.94em; gap:.44em;
+  padding:0 .48em 0 0; line-height:1.05; border-radius:.25em;
+  text-shadow:none; background:transparent; color:var(--ice);
+}
+#match-book #roster button:nth-child(odd) { background-color:#6d9aff13; }
+#roster .roster-row .tv-caption { font-size:1.02em; white-space:nowrap; }
+#roster .roster-num,#roster .roster-rate { font:600 .8em/1 var(--sport); padding:0; text-align:center; }
+#roster .roster-num { color:var(--lemon); }
+#roster .roster-rate { padding:.18em; background:#7cacf326; border-radius:.2em; }
+#roster .roster-role { color:var(--muted); font:500 .61em/1.12 var(--ui); }
+#match-book #roster button:is(:focus-visible,:active),body.menu-pad #match-book #roster button:focus {
+  color:var(--lemon); background-color:#2855a2; box-shadow:inset .15em 0 var(--lemon);
 }
 @media (hover:hover) {
-  #match-book #roster button:hover { background-color:#4162bf; }
+  #match-book #roster button:hover { background-color:#274e8f; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #roster section { animation:rise-in .26s var(--snap); }
+  #roster section+section { animation-duration:.34s; }
+  #match-book .book-nav button[aria-pressed=true] { transform:translateY(-.12em); }
 }
 #match-book .book-nav {
   top:auto; bottom:3.8%; left:50%; font-size:clamp(12px,min(2.8cqh,2.8cqw),25px);
@@ -304,7 +161,7 @@
 #book-back::before {
   content:''; width:0; border-block:.34em solid transparent; border-right:.54em solid var(--tv-gold);
 }
-#match-book .book-nav button { min-height:clamp(33px,6.6cqh,80px); }
+#match-book .book-nav button { min-height:clamp(42px,6.6cqh,80px); }
 
 /* Печатный разворот: 11 игроков и знак выпуска. Справа — выбранный крупно. */
 #album {
@@ -330,6 +187,14 @@
 #match-book #album-switch button {
   background:var(--tv-head); color:white; text-shadow:var(--tv-shade);
   font-size:.64em; padding:.42em 1.5em; letter-spacing:.09em;
+}
+@container (max-width:615px) and (aspect-ratio < 1/1) {
+  #roster { font-size:3.75cqw; }
+  #roster h2 { font-size:.91em; padding-inline:.28em; }
+  #roster .roster-role { font-size:.74em; }
+  #roster .roster-rate { font-size:.76em; }
+  #match-book .book-nav { width:94%; gap:1.5px; }
+  #match-book .book-nav #book-back { margin-right:.25em; }
 }
 @container (max-height: 485px) {
   #match-book #album-switch button { font-size:11px; padding:.31em 1em; }
@@ -380,8 +245,8 @@
 .album-data .selected-name { display:none; }
 .album-data .height { color:var(--tv-gold); }
 @container (max-aspect-ratio: 6/5) {
-  #roster { width:90%; font-size:min(3.42cqh,3.84cqw); gap:3%; }
-  #roster section { padding-inline:.4em; }
+  #roster { width:93%; font-size:2.62cqw; gap:2%; }
+  #roster section { padding-inline:.23em; }
   #match-book .book-nav { width:78%; }
 }
 @container (aspect-ratio < 1/1) {
@@ -399,11 +264,24 @@
   }
   .album-data .role { padding-inline:.5em; }
   #album-grid { order:2; gap:1.35cqh 3%; }
-  #roster { width:94%; font-size:min(3.45cqh,4.49cqw); top:47%; }
-  #roster h2 { font-size:1.28em; }
-  #match-book #roster button { line-height:min(5.78cqh,2.04em); }
-  #roster .roster-num { padding-right:.64em; }
+  #roster { width:94%; font-size:min(3.4cqw,2.76cqh); top:46%; height:min(79cqh,155cqw); }
+  #roster h2 { font-size:1.05em; }
+  #match-book #roster button {
+    grid-template-columns:1.65em 1fr 1.65em; grid-template-rows:auto auto; gap:0 .3em; padding:0 .25em 0 0;
+  }
+  #roster .roster-role { grid-column:2; align-self:start; font-size:.72em; }
+  #roster .roster-rate { grid-column:3; grid-row:1/3; }
+  #roster .roster-num { grid-row:1/3; }
+  #roster .roster-row .tv-caption { align-self:end; margin-bottom:.16em; }
   #match-book .book-nav { font-size:min(3.7cqw,2.42cqh); width:90%; }
+}
+@container (max-width:615px) and (aspect-ratio < 1/1) {
+  #roster { font-size:min(3.75cqw,2.8cqh); }
+  #roster h2 { font-size:.91em; padding-inline:.28em; }
+  #roster .roster-role { font-size:.74em; }
+  #roster .roster-rate { font-size:.76em; }
+  #match-book .book-nav { width:94%; gap:1.5px; }
+  #match-book .book-nav #book-back { margin-right:.25em; }
 }
 @container (max-height: 485px) {
   #roster { top:44%; }
@@ -412,36 +290,6 @@
   .album-page { top:44%; }
 }
 
-/* Пока на линии только заставка, у ещё не подключённых кнопок нет зоны
-   нажатия. Телевизионная таблица исчезает сразу по готовности управления. */
-#air-loading { display:none; }
-/* Настроечная таблица видна только пока браузер подключает игру. */
-#sound-gate[aria-busy] {
-  background:
-    repeating-linear-gradient(0deg,#0a143926 0 1px,transparent 1px 3px),
-    linear-gradient(90deg,#cac9c0 0 14.286%,#d3c428 14.286% 28.571%,
-      #23baba 28.571% 42.857%,#2fa453 42.857% 57.143%,#b13092 57.143% 71.429%,
-      #c23130 71.429% 85.714%,#293d96 85.714%);
-}
-#sound-gate[aria-busy]::before {
-  content:''; position:absolute; inset:81% 0 0;
-  background:linear-gradient(90deg,#131519 0 14.286%,#35363a 14.286% 28.571%,
-    #55565a 28.571% 42.857%,#78797c 42.857% 57.143%,#a2a1a2 57.143% 71.429%,
-    #bfbfbc 71.429% 85.714%,#e5e5dc 85.714%);
-  border-block:1.3cqh solid #10131a;
-}
-#sound-gate[aria-busy] > :not(#air-loading) { display:none; }
-#sound-gate[aria-busy] #air-loading {
-  display:block; position:absolute; z-index:2; top:44%; left:50%;
-  transform:translate(-50%,-50%); width:min(84cqw,83cqh);
-  color:var(--tv-white); background:var(--tv-head); text-align:center;
-  font:italic 600 min(4.5cqw,4cqh)/1.3 var(--tv-font); letter-spacing:.1em;
-  padding:.72em 1em; border-bottom:.14em solid var(--tv-gold);
-}
-#air-loading::before {
-  content:''; display:block; width:100%; aspect-ratio:3/1; margin:0 auto .35em;
-  background:url(../textures/tv/football98.svg?v=air86) center/contain no-repeat;
-}
 /* Майка вместо пустого портрета. Цвет, в том числе у вратаря, и номер
    берутся из состава. Первый готовый кадр заменяет её без таймера. */
 .photo:not(.has-photo)::before {
@@ -458,21 +306,4 @@
   content:attr(data-number); position:absolute; inset:0; display:grid; place-items:center;
   color:var(--number); font:700 30cqw/1 var(--tv-font);
   text-shadow:.045em .04em 0 #10204442;
-}
-
-#random-conditions { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M2%205%20H5%20Q8%205%2011.5%2012%20T18%2019%20H22%20M18%2015l4%204-4%204%20M2%2019%20H5%20Q7%2019%209%2015%20M14%208%20Q16%205%2018%205%20H22%20M18%201l4%204-4%204%22/%3E%3C/svg%3E"); }
-#weather-modes [value=dry] { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M4%2018Q5%2012%202%209%20M9%2018Q9%208%207%205%20M13%2018Q13%2010%2016%203%20M18%2018Q18%2013%2022%209%20M2%2021H22%22/%3E%3C/svg%3E"); }
-#weather-modes [value=fog] { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M4%205H18%20M2%2010H10%20M14%2010H22%20M5%2015H20%20M2%2020H8%20M12%2020H18%22/%3E%3C/svg%3E"); }
-#weather-modes [value=snow] { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20d%3D%22M12%201V23%20M9%203l3%203%203-3%20M9%2021l3-3%203%203%20M2.5%206.5l19%2011%20M3%2010l4-1-1-4%20M21%2014l-4%201%201%204%20M2.5%2017.5l19-11%20M6%2019l1-4-4-1%20M18%205l-1%204%204%201%22/%3E%3C/svg%3E"); }
-/* Время и погода занимают две строки. Общая жеребьёвка справа. */
-#sound-gate .sky-controls button { font-size:max(10px,.82em); gap:.27em; min-width:0; }
-@container (max-width: 970px) and (min-aspect-ratio: 1/1) {
-  .sky-controls button::before { display:none; }
-  #sound-gate .sky-controls button { font-size:max(8px,.81em); letter-spacing:0; }
-  #sound-gate #random-conditions { font-size:clamp(7.6px,1.19cqw,11.5px); }
-}
-@container (max-width: 480px) {
-  .sky-controls button::before { display:none; }
-  #sound-gate .sky-controls button { font-size:clamp(9px,3.1cqw,13px); letter-spacing:0; }
-  #sound-gate #random-conditions { font-size:clamp(8px,2.47cqw,13px); }
 }

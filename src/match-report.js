@@ -5,7 +5,6 @@ import { paintFlag } from './telecast.js';
 import { showSeries } from './shootout-view.js';
 
 const el = id => document.getElementById(id);
-const sides = ['home','away','watch'];
 
 function drawShots(canvas,match) {
   const c = canvas.getContext('2d');
@@ -97,50 +96,9 @@ export function presentReport(m) {
   drawShots(el('shot-map'),m);
 }
 
-export function mountFixtureControls(m,pauseCard,stepFocus,query,loadOption,saveOption) {
+export function mountFixtureControls(m,pauseCard,stepFocus,home) {
   const plan=mountPlan(m,pauseCard,stepFocus);
-  const group=el('side-modes');
-  function select(id) {
-    m.chooseTeam(sides.indexOf(id));
-    for (const b of group.children) b.setAttribute('aria-pressed',String(b.value===id));
-    el('sg-yes').lastChild.textContent=m.watching?'СМОТРЕТЬ СО ЗВУКОМ':'ИГРАТЬ СО ЗВУКОМ';
-  }
-  for(const i of [0,2,1]) {
-    const b=document.createElement('button');
-    b.type='button';
-    b.value=sides[i];
-    if(i===2) {
-      b.textContent='ЗРИТЕЛЬ';
-      b.setAttribute('aria-label','Смотреть игру двух команд');
-    } else {
-      const team=m.teams[i].data;
-      const flag=document.createElement('i');
-      paintFlag(flag,team);
-      b.append(flag,team.name);
-      b.setAttribute('aria-label','Играть за сборную '+team.name);
-    }
-    b.addEventListener('click',()=>select(b.value));
-    group.append(b);
-  }
-  const side=query.get('side');
-  select(sides.includes(side)?side:'home');
-  const toggle=el('sg-penalties'),venue=el('sg-venue'),label=venue.textContent;
-  function mode(active) {
-    toggle.setAttribute('aria-pressed',String(active));
-    toggle.textContent=active ? 'К МАТЧУ' : 'ПЕНАЛЬТИ';
-    venue.textContent=active ? 'СЕРИЯ ПЕНАЛЬТИ · ПО ПЯТЬ УДАРОВ' : label;
-  }
-  toggle.onclick=()=>mode(toggle.getAttribute('aria-pressed')!=='true');
-  mode(query.get('mode')==='pens');
   el('report-penalties').onclick=()=>m.startShootout();
-  const duration=el('set-duration');
-  loadOption(duration,'duration');
-  CONFIG.match.realMinutes=Number(duration.value);
-  duration.addEventListener('change',()=>{
-    CONFIG.match.realMinutes=Number(duration.value);
-    saveOption('duration',duration.value);
-  });
-
   const card=m.hud.statsCard;
   const opened=()=>card.classList.contains('show');
   el('pause-report').addEventListener('click',()=>{
@@ -157,7 +115,7 @@ export function mountFixtureControls(m,pauseCard,stepFocus,query,loadOption,save
       el('pause-report').focus({preventScroll:true});
     }
   });
-  el('report-menu').addEventListener('click',()=>location.reload());
+  el('report-menu').addEventListener('click',home);
   window.addEventListener('keydown',e=>{
     if (!opened()) return;
     e.stopImmediatePropagation();

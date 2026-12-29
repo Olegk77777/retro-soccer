@@ -1,3 +1,4 @@
+import { prepare } from './warmup.js';
 // Номера на груди, спине и шортах плюс фамилия поверх атласа формы.
 //
 // Зачем. На трансляции 98-го номер на спине виден почти в каждом крупном плане
@@ -275,10 +276,10 @@ export function kitTextureWithNumber(path, look) {
   texCache.set(key, tex);
 
   tex.userData.printed = Promise.all([loadImage(path), whenFonts()])
-    .then(([img]) => {
+    .then(([img]) => prepare(()=>{
       draw(canvas, img, look);
       tex.needsUpdate = true;
-    })
+    }))
     .catch((e) => console.error('Номер на форме не нарисовался:', e));
 
   return tex;

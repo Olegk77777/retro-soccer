@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="940" viewBox="0 0 1500 940" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="gold"><stop stop-color="#ff9f20"/><stop offset="1" stop-color="#fff367"/></linearGradient>
+    <linearGradient id="blue" x2="1" y2=".3"><stop stop-color="#395afe"/><stop offset="1" stop-color="#38d3ff"/></linearGradient>
+    <linearGradient id="red" x2="1" y2="0"><stop stop-color="#e12844"/><stop offset="1" stop-color="#ff5923"/></linearGradient>
+    <pattern id="print" patternUnits="userSpaceOnUse" width="8" height="8">
+      <circle fill="#7aaeff" cx="2" cy="2" r="1.75"/><circle fill="#7aaeff" cx="6" cy="6" r="1.75"/>
+    </pattern>
+  </defs>
+  <!-- Дуги повторяют движение нижнего штриха логотипа. -->
+  <path d="M360 990Q509 278 1433 86 576 317 478 990" fill="url(#print)" opacity=".46"/>
+  <path d="M490 960Q574 273 1580 65 640 330 565 960Z" fill="#2852c7"/>
+  <path d="M490 950Q593 282 1550 77 607 304 516 950Z" fill="url(#blue)"/>
+  <path d="M434 950Q587 239 1526 76" fill="none" stroke="#6090ff" stroke-width="2" opacity=".68"/>
+  <path d="M551 950Q605 316 1490 108 647 338 570 950Z" fill="url(#gold)"/>
+  <path d="M507 950Q655 334 1535 105 727 327 564 964Z" fill="url(#red)"/>
+  <path d="M19 866Q1018 851 1610 203 1100 910 19 866Z" fill="url(#gold)"/>
+  <path d="M30 867Q1068 947 1610 209 1116 1025 30 867Z" fill="url(#red)"/>
+  <path d="M40 881Q977 1018 1587 332" fill="none" stroke="#f2f2dc" stroke-width="3"/>
+  <path d="M457 938Q1237 900 1580 361V558Q1133 948 457 938" fill="url(#blue)"/>
+  <path d="M913 935Q1220 864 1540 580V781Q1304 937 913 935" fill="url(#print)" opacity=".46"/>
+</svg>

@@ -27,7 +27,8 @@ export function checkShootout({match:m,ball,goals,input,CONFIG:C}=window.DBG) {
   const stats=()=>JSON.stringify([m.stats,m.clock,m.stoppage,m.score,m.fixture.goals,m.fixture.shots,m._possFrames]);
   el('sg-penalties').click();
   el('side-modes').querySelector('[value="away"]').click();
-  el('sg-no').click();
+  if(el('sg-sound').getAttribute('aria-pressed')==='true')el('sg-sound').click();
+  el('sg-yes').click();
   const a=m.shootout;
   ok(a && a.practice && a.team===1 && a.taker===m.controlled && a.taker.team===m.teams[1] &&
     a.keeper===m.teams[0].keeper,'Вторая сборная начинает тренировку');

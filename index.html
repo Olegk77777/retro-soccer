@@ -3,17 +3,202 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0a1947">
+  <meta name="theme-color" content="#071229">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Футбол 98">
-  <link rel="manifest" href="./match.webmanifest?v=fall125">
-  <link rel="apple-touch-icon" sizes="180x180" href="./textures/tv/home-180.png?v=fall125">
+  <link rel="manifest" href="./match.webmanifest?v=match127">
+  <link rel="apple-touch-icon" sizes="180x180" href="./textures/tv/home-180.png?v=match127">
   <title>Футбол 98</title>
+  <link rel="preload" href="./textures/type/oswald-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="./textures/tv/leather.svg" type="image/svg+xml">
   <link rel="preload" href="./textures/type/match98-air-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./textures/type/match98-print-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Отдельные адреса изменённых модулей. После обновления на Pages
+       вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
+  <script type="importmap">
+    { "imports": {
+      "./src/main.js": "./src/main.js?v=match127",
+      "./src/warmup.js": "./src/warmup.js?v=match127",
+      "./src/picture.js": "./src/picture.js?v=match127",
+      "./src/guide.js": "./src/guide.js?v=match127",
+      "./src/preferences.js": "./src/preferences.js?v=match127",
+      "./src/settings.js": "./src/settings.js?v=match127",
+      "./src/menu-ui.js": "./src/menu-ui.js?v=match127",
+      "./src/lobby.js": "./src/lobby.js?v=match127",
+      "./src/moves.js": "./src/moves.js?v=match127",
+      "./src/air-receive.js": "./src/air-receive.js?v=match127",
+      "./src/receive-motion.js": "./src/receive-motion.js?v=match127",
+      "./src/ai/tactics.js": "./src/ai/tactics.js?v=match127",
+      "./src/game-plan.js": "./src/game-plan.js?v=match127",
+      "./src/pass-call.js": "./src/pass-call.js?v=match127",
+      "./src/gestures.js": "./src/gestures.js?v=match127",
+      "./src/chip.js": "./src/chip.js?v=match127",
+      "./src/instant-replay.js": "./src/instant-replay.js?v=match127",
+      "./src/review-view.js": "./src/review-view.js?v=match127",
+      "./src/rain.js": "./src/rain.js?v=match127",
+      "./src/fixture.js": "./src/fixture.js?v=match127",
+      "./src/highlights.js": "./src/highlights.js?v=match127",
+      "./src/ai/loft.js": "./src/ai/loft.js?v=match127",
+      "./src/challenge.js": "./src/challenge.js?v=match127",
+      "./src/display.js": "./src/display.js?v=match127",
+      "./src/menu-pad.js": "./src/menu-pad.js?v=match127",
+      "./src/match-report.js": "./src/match-report.js?v=match127",
+      "./src/telecast.js": "./src/telecast.js?v=match127",
+      "./src/album.js": "./src/album.js?v=match127",
+      "./src/dossier.js": "./src/dossier.js?v=match127",
+      "./src/lineup.js": "./src/lineup.js?v=match127",
+      "./src/skills.js": "./src/skills.js?v=match127",
+      "./src/ai/patterns.js": "./src/ai/patterns.js?v=match127",
+      "./src/stickers.js": "./src/stickers.js?v=match127",
+      "./src/pack.js": "./src/pack.js?v=match127",
+      "./src/roles.js": "./src/roles.js?v=match127",
+      "./src/config.js": "./src/config.js?v=match127",
+      "./src/face.js": "./src/face.js?v=match127",
+      "./src/gaze.js": "./src/gaze.js?v=match127",
+      "./src/expression.js": "./src/expression.js?v=match127",
+      "./src/celebration.js": "./src/celebration.js?v=match127",
+      "./src/hair-motion.js": "./src/hair-motion.js?v=match127",
+      "./src/hair-fibres.js": "./src/hair-fibres.js?v=match127",
+      "./src/hair-groom.js": "./src/hair-groom.js?v=match127",
+      "./src/hair-light.js": "./src/hair-light.js?v=match127",
+      "./src/hair.js": "./src/hair.js?v=match127",
+      "./src/cloth.js": "./src/cloth.js?v=match127",
+      "./src/sleeves.js": "./src/sleeves.js?v=match127",
+      "./src/player.js": "./src/player.js?v=match127",
+      "./src/balance.js": "./src/balance.js?v=match127",
+      "./src/dribble.js": "./src/dribble.js?v=match127",
+      "./src/feint-motion.js": "./src/feint-motion.js?v=match127",
+      "./src/volley-motion.js": "./src/volley-motion.js?v=match127",
+      "./src/inside-foot.js": "./src/inside-foot.js?v=match127",
+      "./src/strike-motion.js": "./src/strike-motion.js?v=match127",
+      "./src/footwork.js": "./src/footwork.js?v=match127",
+      "./src/fitness.js": "./src/fitness.js?v=match127",
+      "./src/ground.js": "./src/ground.js?v=match127",
+      "./src/match.js": "./src/match.js?v=match127",
+      "./src/free-kick.js": "./src/free-kick.js?v=match127",
+      "./src/input.js": "./src/input.js?v=match127",
+      "./src/divots.js": "./src/divots.js?v=match127",
+      "./src/pitch-damage.js": "./src/pitch-damage.js?v=match127",
+      "./src/ground-marks.js": "./src/ground-marks.js?v=match127",
+      "./src/turf-debris.js": "./src/turf-debris.js?v=match127",
+      "./src/fall.js": "./src/fall.js?v=match127",
+      "./src/fall-motion.js": "./src/fall-motion.js?v=match127",
+      "./src/foul-view.js": "./src/foul-view.js?v=match127",
+      "./src/replay-director.js": "./src/replay-director.js?v=match127",
+      "./src/resolution.js": "./src/resolution.js?v=match127",
+      "./src/replay.js": "./src/replay.js?v=match127",
+      "./src/field-track.js": "./src/field-track.js?v=match127",
+      "./src/field-sound.js": "./src/field-sound.js?v=match127",
+      "./src/match-sound.js": "./src/match-sound.js?v=match127",
+      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=match127",
+      "./src/sfx.js": "./src/sfx.js?v=match127",
+      "./src/audioctx.js": "./src/audioctx.js?v=match127",
+      "./src/voice.js": "./src/voice.js?v=match127",
+      "./src/commentary.js": "./src/commentary.js?v=match127",
+      "./src/commentary-play.js": "./src/commentary-play.js?v=match127",
+      "./src/crowd.js": "./src/crowd.js?v=match127",
+      "./src/turf-blades.js": "./src/turf-blades.js?v=match127",
+      "./src/turf.js": "./src/turf.js?v=match127",
+      "./src/daylight.js": "./src/daylight.js?v=match127",
+      "./src/supporters.js": "./src/supporters.js?v=match127",
+      "./src/camera-crew.js": "./src/camera-crew.js?v=match127",
+      "./src/discipline.js": "./src/discipline.js?v=match127",
+      "./src/card-scene.js": "./src/card-scene.js?v=match127",
+      "./src/terraces.js": "./src/terraces.js?v=match127",
+      "./src/scene.js": "./src/scene.js?v=match127",
+      "./src/canopy.js": "./src/canopy.js?v=match127",
+      "./src/sun-shadows.js": "./src/sun-shadows.js?v=match127",
+      "./src/stadium-light.js": "./src/stadium-light.js?v=match127",
+      "./src/atmosphere.js": "./src/atmosphere.js?v=match127",
+      "./src/quadpool.js": "./src/quadpool.js?v=match127",
+      "./src/rimlight.js": "./src/rimlight.js?v=match127",
+      "./src/crt.js": "./src/crt.js?v=match127",
+      "./src/broadcast.js": "./src/broadcast.js?v=match127",
+      "./src/radar.js": "./src/radar.js?v=match127",
+      "./src/ball.js": "./src/ball.js?v=match127",
+      "./src/goal-net.js": "./src/goal-net.js?v=match127",
+      "./src/goal-frame.js": "./src/goal-frame.js?v=match127",
+      "./src/frame-blend.js": "./src/frame-blend.js?v=match127",
+      "./src/goal.js": "./src/goal.js?v=match127",
+      "./src/corners.js": "./src/corners.js?v=match127",
+      "./src/kitnum.js": "./src/kitnum.js?v=match127",
+      "./src/body-light.js": "./src/body-light.js?v=match127",
+      "./src/fabric.js": "./src/fabric.js?v=match127",
+      "./src/headshape.js": "./src/headshape.js?v=match127",
+      "./src/line-flags.js": "./src/line-flags.js?v=match127",
+      "./src/officials.js": "./src/officials.js?v=match127",
+      "./src/advantage.js": "./src/advantage.js?v=match127",
+      "./src/ai/cover.js": "./src/ai/cover.js?v=match127",
+      "./src/ai/fieldplayer.js": "./src/ai/fieldplayer.js?v=match127",
+      "./src/ai/finish.js": "./src/ai/finish.js?v=match127",
+      "./src/ai/passing.js": "./src/ai/passing.js?v=match127",
+      "./src/ai/save.js": "./src/ai/save.js?v=match127",
+      "./src/ai/shape.js": "./src/ai/shape.js?v=match127",
+      "./src/ai/steering.js": "./src/ai/steering.js?v=match127",
+      "./src/ai/team.js": "./src/ai/team.js?v=match127",
+      "./src/anim.js": "./src/anim.js?v=match127",
+      "./src/confetti.js": "./src/confetti.js?v=match127",
+      "./src/difficulty.js": "./src/difficulty.js?v=match127",
+      "./src/flares.js": "./src/flares.js?v=match127",
+      "./src/gloves.js": "./src/gloves.js?v=match127",
+      "./src/keeper-pose.js": "./src/keeper-pose.js?v=match127",
+      "./src/light-score.js": "./src/light-score.js?v=match127",
+      "./src/line.js": "./src/line.js?v=match127",
+      "./src/match-random.js": "./src/match-random.js?v=match127",
+      "./src/mirror.js": "./src/mirror.js?v=match127",
+      "./src/pose.js": "./src/pose.js?v=match127",
+      "./src/setpieces.js": "./src/setpieces.js?v=match127",
+      "./src/touch-pad.js": "./src/touch-pad.js?v=match127",
+      "./src/touch.js": "./src/touch.js?v=match127",
+      "./src/tvset.js": "./src/tvset.js?v=match127",
+      "./src/penalties.js": "./src/penalties.js?v=match127",
+      "./src/shootout-view.js": "./src/shootout-view.js?v=match127",
+      "./src/shootout.js": "./src/shootout.js?v=match127",
+      "./src/roof-mesh.js": "./src/roof-mesh.js?v=match127",
+      "./src/solar-cycle.js": "./src/solar-cycle.js?v=match127",
+      "./src/stadium-air.js": "./src/stadium-air.js?v=match127",
+      "./src/puddles.js": "./src/puddles.js?v=match127",
+      "./src/kit-dirt.js": "./src/kit-dirt.js?v=match127",
+      "./src/wet-grass.js": "./src/wet-grass.js?v=match127",
+      "./src/conditions.js": "./src/conditions.js?v=match127",
+      "./src/winter.js": "./src/winter.js?v=match127",
+      "./src/snowfall.js": "./src/snowfall.js?v=match127",
+      "./src/material-light.js": "./src/material-light.js?v=match127",
+      "./src/pitch-relief.js": "./src/pitch-relief.js?v=match127",
+      "./src/reflections.js": "./src/reflections.js?v=match127",
+      "./src/ball-spin.js": "./src/ball-spin.js?v=match127",
+      "./src/bench.js": "./src/bench.js?v=match127",
+      "./src/bench-view.js": "./src/bench-view.js?v=match127",
+      "./src/change-scene.js": "./src/change-scene.js?v=match127",
+      "./src/changes.js": "./src/changes.js?v=match127",
+      "./vendor/three.core.js": "./vendor/three.core.js?v=match127",
+      "three": "./vendor/three.module.js",
+      "three/addons/": "./vendor/jsm/"
+    } }
+  </script>
+  <link rel="modulepreload" href="./src/lobby.js?v=match127">
+  <link rel="modulepreload" href="./src/menu-ui.js?v=match127">
+  <link rel="modulepreload" href="./src/menu-pad.js?v=match127">
+  <link rel="modulepreload" href="./src/settings.js?v=match127">
+  <link rel="modulepreload" href="./src/display.js?v=match127">
+  <link rel="modulepreload" href="./src/audioctx.js?v=match127">
+  <link rel="modulepreload" href="./src/guide.js?v=match127">
+  <link rel="modulepreload" href="./src/telecast.js?v=match127">
+  <link rel="modulepreload" href="./src/pack.js?v=match127">
+  <link rel="modulepreload" href="./src/preferences.js?v=match127">
+  <link rel="modulepreload" href="./src/picture.js?v=match127">
+  <link rel="modulepreload" href="./src/tvset.js?v=match127">
+  <link rel="modulepreload" href="./src/difficulty.js?v=match127">
+  <link rel="modulepreload" href="./src/conditions.js?v=match127">
+  <link rel="modulepreload" href="./src/solar-cycle.js?v=match127">
+  <link rel="modulepreload" href="./src/light-score.js?v=match127">
+  <link rel="preload" as="fetch" crossorigin href="./data/packs.json?v=match127">
+  <link rel="preload" as="fetch" crossorigin href="./data/stadiums.json?v=match127">
+  <link rel="preload" as="fetch" crossorigin href="./data/difficulty.json">
+  <link rel="preload" as="fetch" crossorigin href="./data/tv-presets.json">
+  <link rel="modulepreload" href="./src/config.js?v=match127">
   <style>
     :root {
       --tv-font: "Match 98 Air", "Arial Narrow", Arial, sans-serif;
@@ -216,7 +401,7 @@
 
     /* Два больших пальца. Круг стика и ромб не привязаны к экранным
        пикселям Retina. Общий масштаб берётся от видимого стекла. */
-    #touch-pad, #touch-pause, #touch-edit, #touch-guide, #pad-tools { display: none; }
+    #touch-pad, #touch-pause, #touch-edit, #pad-tools { display: none; }
     .touch #touch-pad {
       --unit: clamp(54px, min(15cqh, 10cqw), 92px);
       --key: clamp(46px, calc(var(--unit) * var(--pad-scale, 1)), min(17cqw, 23cqh));
@@ -347,19 +532,53 @@
     }
 
   </style>
-  <link rel="stylesheet" href="./styles/telecast.css?v=fall125">
-  <link rel="stylesheet" href="./styles/album.css?v=fall125">
-  <link rel="stylesheet" href="./styles/dossier.css?v=fall125">
-  <link rel="stylesheet" href="./styles/menu.css?v=fall125">
-  <link rel="stylesheet" href="./styles/match.css?v=fall125">
-  <link rel="stylesheet" href="./styles/review.css?v=fall125">
-  <link rel="stylesheet" href="./styles/shootout.css?v=fall125">
-  <link rel="stylesheet" href="./styles/display.css?v=fall125">
+  <link rel="stylesheet" href="./styles/telecast.css?v=match127">
+  <link rel="stylesheet" href="./styles/album.css?v=match127">
+  <link rel="stylesheet" href="./styles/dossier.css?v=match127">
+  <link rel="stylesheet" href="./styles/match.css?v=match127">
+  <link rel="stylesheet" href="./styles/review.css?v=match127">
+  <link rel="stylesheet" href="./styles/shootout.css?v=match127">
+  <link rel="stylesheet" href="./styles/display.css?v=match127">
+  <link rel="stylesheet" href="./styles/lobby.css?v=match127">
+  <link rel="stylesheet" href="./styles/menu.css?v=match127">
 </head>
-<body>
+<body class="front">
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13 1 5 5m0-5-5 5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="m10 2-1 2.6-2 .9-2.6-.8-2.1 3.6L4 10.4v3.2l-1.7 2.1 2.1 3.6 2.6-.8 2 .9 1 2.6h4l1-2.6 2-.9 2.6.8 2.1-3.6-1.7-2.1v-3.2l1.7-2.1-2.1-3.6-2.6.8-2-.9L14 2Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M17 12A5 5 0 1 1 7 12a5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4.3 4.3l1.4 1.4M18.3 18.3l1.4 1.4m0-15.4-1.4 1.4M5.7 18.3l-1.4 1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M10 3a9.2 9.2 0 1 0 11 11A8.4 8.4 0 0 1 10 3Z"/></symbol>
+  <symbol id="i-sunset" viewBox="0 0 24 24"><path d="M2 18h20M6 22h12M6 15a6 6 0 0 1 12 0M12 2v3M4 6l2 2m12 0 2-2M1 14h2m18 0h2"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24"><path d="M5 15a4.5 4.5 0 0 1 .9-8.8A6.8 6.8 0 0 1 18.8 8a3.7 3.7 0 0 1 .2 7M9 13l-3 7m8-7-4 9m9-9-3 7"/></symbol>
+  <symbol id="i-fog" viewBox="0 0 24 24"><path d="M2 7h14m3 0h3M2 12h4m3 0h13M2 17h12m3 0h4"/></symbol>
+  <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20m-3-18 3 3 3-3M9 20l3-3 3 3M3 7l18 10M3 11l4-2-1-4m15 8-4 2 1 4M3 17 21 7m-3-2-1 4 4 2M6 19l1-4-4-2"/></symbol>
+  <symbol id="i-random" viewBox="0 0 24 24"><path d="M3 6h2c6 0 8 12 13 12h3m-3 3 3-3-3-3M3 18h2q2 0 4-3m6-7q1-2 3-2h3m-3-3 3 3-3 3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M21.5 12A9.5 9.5 0 1 1 2.5 12a9.5 9.5 0 0 1 19 0M12 6v6l4 2.5"/></symbol>
+  <symbol id="i-level" viewBox="0 0 24 24"><path d="M3 19V14h3v5Zm7.5 0V9h3v10ZM18 19V4h3v15Z"/></symbol>
+  <symbol id="i-watch" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12 12 27 2 12ZM15.2 12a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 1 1 6.4 0"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><path d="M6 5h12q2.5 0 3 5l1.4 7q0 4-3.6 1L16 15H8l-3 3q-3.7 3-3.4-1L3 9q.5-4 3-4ZM6 10h4M8 8v4m7-1h.1M18 9h.1"/></symbol>
+  <symbol id="i-pitch" viewBox="0 0 24 24"><path d="M3 4h18v16H3Zm9 0v16M3 9h2v6H3m18-6h-2v6h2m-6-3a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></symbol>
+  <symbol id="i-stadium" viewBox="0 0 24 24"><path d="M2 10q10-5 20 0-10 6-20 0Zm0 0 2 8q8 5 16 0l2-8M8 13l.6 7m7.4-7-.6 7M6 8V3l3 1M16 8V3l3 1"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M2 6h13v13H2Zm13 5 7-4v11l-7-4"/></symbol>
+  <symbol id="i-tactics" viewBox="0 0 24 24"><path d="M3 20C5 12 9 9 17 9m-4-4 4 4-4 4M3 4l4 4m0-4L3 8m12 8 5 5m0-5-5 5M11 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></symbol>
+  <symbol id="i-players" viewBox="0 0 24 24"><path d="M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM3 20q0-6 7-6t7 6M17 5a3.5 3.5 0 0 1 0 6.8m1 3q4 .5 4 5.2"/></symbol>
+  <symbol id="i-cards" viewBox="0 0 24 24"><path d="M6 6 4 7 1 8l4 13 3-1m0-16 11-2 3 16-11 2Zm5 3 3-.5m-2 5 3-.5"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 .5 6M3 4v6h6m1-2 6 4-6 4Z"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M12 4H4v16h8m-2-8h11m-5-5 5 5-5 5"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 5 2l-2 2v.5m0 3h.01"/></symbol>
+  <symbol id="i-touch" viewBox="0 0 24 24"><path d="M9 12V5a1.5 1.5 0 0 1 3 0v6-2a1.5 1.5 0 0 1 3 0v2a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0v3l-3 6H10l-6-7q-1-3 2-2l3 2Zm-5-5a6 6 0 0 1 12-2"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h9m4 0h5M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m4 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></symbol>
+</defs></svg>
 <script>
-  // Пока грузятся модули, таблица настройки должна занимать то же стекло,
-  // что и меню. Иначе у планшета на мгновение появляется пульт справа.
+  // Заранее выбираем размер стекла, чтобы первый кадр не прыгал на планшете.
   try {
     const full = localStorage.getItem('f98.fullscreen');
     if (full === '1' || matchMedia('(pointer: coarse)').matches || navigator.standalone ||
@@ -372,39 +591,33 @@
   <canvas id="game"></canvas>
   <img id="channel-logo" alt="">
   <button type="button" aria-label="Пауза или продолжение игры" title="Пауза (P)" id="scoreboard"><span class="sb-mark" id="sb-home-mark"></span><span class="sb-team" id="sb-home">КРА</span><span id="sb-score">0:0</span><span class="sb-team" id="sb-away">СИН</span><span class="sb-mark" id="sb-away-mark"></span><span id="sb-time">00:00</span><span id="sb-period" aria-label="Тайм">I</span><span id="sb-advantage" hidden>ПРЕИМУЩЕСТВО</span></button>
-  <section role="dialog" aria-label="Пауза" hidden id="pause-card">
-    <header><strong>Пауза</strong><span id="screen-pause"></span><span id="pause-clock"></span></header>
-    <div id="pause-summary">
-      <span id="ps-home-mark"></span><span id="ps-home"></span>
-      <strong id="ps-score"></strong>
-      <span id="ps-away"></span><span id="ps-away-mark"></span>
+  <section role="dialog" aria-modal="true" aria-label="Пауза" hidden id="pause-card">
+    <div class="pause-sheet">
+      <header><strong>Пауза</strong><span id="screen-pause"></span><span id="pause-clock"></span></header>
+      <div id="pause-summary">
+        <span id="ps-home-mark"></span><span id="ps-home"></span><strong id="ps-score"></strong>
+        <span id="ps-away"></span><span id="ps-away-mark"></span>
+      </div>
+      <button type="button" id="pause-resume" class="primary"><svg class="glyph" aria-hidden="true"><use href="#i-play"/></svg>Продолжить<svg class="glyph" aria-hidden="true"><use href="#i-right"/></svg></button>
+      <div class="pause-nav">
+        <button type="button" id="pause-plan"><svg class="glyph" aria-hidden="true"><use href="#i-tactics"/></svg>Тактика и замены</button>
+        <button type="button" id="pause-report"><svg class="glyph" aria-hidden="true"><use href="#i-level"/></svg>Статистика</button>
+        <button type="button" id="pause-review" hidden><svg class="glyph" aria-hidden="true"><use href="#i-replay"/></svg>Повтор</button>
+        <button type="button" id="pause-roster"><svg class="glyph" aria-hidden="true"><use href="#i-players"/></svg>Составы</button>
+        <button type="button" id="pause-stadium"><svg class="glyph" aria-hidden="true"><use href="#i-stadium"/></svg>Стадион</button>
+        <button type="button" id="pause-sound"><svg class="glyph" aria-hidden="true"><use href="#i-sound"/></svg>Звук</button>
+        <button type="button" id="pause-guide"><svg class="glyph" aria-hidden="true"><use href="#i-pad"/></svg>Управление</button>
+        <button type="button" id="touch-edit"><svg class="glyph" aria-hidden="true"><use href="#i-touch"/></svg>Настроить кнопки</button>
+        <button type="button" id="pause-settings"><svg class="glyph" aria-hidden="true"><use href="#i-gear"/></svg>Настройки</button>
+      </div>
+      <button type="button" id="pause-exit"><svg class="glyph" aria-hidden="true"><use href="#i-exit"/></svg>В главное меню</button>
     </div>
-    <span id="pause-buttons">
-      <span class="side">С МЯЧОМ</span><b></b><span class="side">В ОБОРОНЕ</span>
-      <span>Пас в ноги</span><b></b><span>Сопровождение</span>
-      <span>Пас на ход</span><b></b><span>Выход вратаря</span>
-      <span>Удар</span><b></b><span>Отбор ногой</span>
-      <span>Навес</span><b></b><span>Подкат</span>
-    </span>
-    <span id="touch-guide">
-      <span class="side">С МЯЧОМ</span><b></b><span class="side">В ОБОРОНЕ</span>
-      <span>Пас</span><b>СНИЗУ</b><span>Смена игрока</span>
-      <span data-ipad="Пас на ход">Удар</span><b>СВЕРХУ</b><span>Отбор</span>
-      <span data-ipad="Рывок">Пас на ход</span><b>СЛЕВА</b><span>Подкат</span>
-      <span data-ipad="Удар">Рывок</span><b>СПРАВА</b><span>Прессинг</span>
-    </span>
-    <span id="pause-options"></span>
-    <div class="pause-nav">
-      <button type="button" id="pause-review" hidden>ПОВТОР</button>
-      <button type="button" id="pause-plan">ТАКТИКА</button>
-      <button type="button" id="pause-report">СТАТИСТИКА</button>
-      <button type="button" id="pause-roster">СОСТАВЫ</button>
-      <button type="button" id="pause-stadium">СТАДИОН</button>
-      <button type="button" id="pause-sound">ЗВУК</button>
-      <button type="button" id="touch-edit">КНОПКИ</button>
-      <button type="button" id="pause-settings">НАСТРОЙКИ</button>
+    <div id="leave-game" role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-note" hidden>
+      <h2 id="leave-title">Закончить матч?</h2>
+      <p id="leave-note">Счёт и повторы этого матча не сохранятся.</p>
+      <button type="button" id="leave-back" class="primary">Остаться</button>
+      <button type="button" id="leave-confirm">Выйти в меню</button>
     </div>
-    <button type="button" id="pause-resume">ПРОДОЛЖИТЬ</button>
   </section>
   <section id="review" role="dialog" aria-modal="true" aria-label="Повтор эпизода" hidden>
     <div id="review-lens"></div>
@@ -444,10 +657,10 @@
     </div>
   </section>
   <div id="goal-flash">ГОЛ!</div>
+  <button type="button" id="foul-call" hidden title="Пропустить"><span></span><b></b><small></small></button>
   <button type="button" id="switch-call" hidden title="Пропустить">
     <span></span><small></small><b class="leaves"></b><b class="enters"></b>
   </button>
-  <button type="button" id="foul-call" hidden title="Пропустить"><span></span><b></b><small></small></button>
   <button type="button" id="ref-call" hidden title="Пропустить"><span></span><b></b><i></i><span></span></button>
   <div id="goal-card"><span id="gc-num"></span><span class="gc-mark" id="gc-mark"></span><span class="gc-team" id="gc-team"></span><span class="gc-min" id="gc-min"></span></div>
   <div id="replay-tag">ПОВТОР</div>
@@ -523,296 +736,97 @@
     </div>
   </section>
 
-  <div id="settings" role="dialog" aria-labelledby="settings-title">
-    <div class="settings-head">
-      <button id="settings-close" aria-label="Закрыть">×</button>
-      <h2 id="settings-title">Настройки</h2>
-      <button id="settings-fold">ЗАКРЫТЬ РАЗДЕЛЫ</button>
+  <section id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="settings-window">
+      <header class="settings-head">
+        <button id="settings-close" aria-label="Назад"><svg class="glyph" aria-hidden="true"><use href="#i-left"/></svg><span>Назад</span></button>
+        <h2 id="settings-title">Настройки</h2>
+        <div id="screen-settings"></div>
+      </header>
+      <nav id="setting-pages" aria-label="Разделы настроек">
+        <button type="button" data-page="play" aria-controls="options-play"><svg class="glyph" aria-hidden="true"><use href="#i-pitch"/></svg>Матч</button>
+        <button type="button" data-page="assist" aria-controls="options-assist"><svg class="glyph" aria-hidden="true"><use href="#i-tune"/></svg>Помощь</button>
+        <button type="button" data-page="stadium" aria-controls="options-stadium"><svg class="glyph" aria-hidden="true"><use href="#i-stadium"/></svg>Стадион</button>
+        <button type="button" data-page="picture" aria-controls="options-picture"><svg class="glyph" aria-hidden="true"><use href="#i-camera"/></svg>Изображение</button>
+        <button type="button" data-page="sound" aria-controls="options-sound"><svg class="glyph" aria-hidden="true"><use href="#i-sound"/></svg>Звук</button>
+        <button type="button" data-page="guide" aria-controls="options-guide"><svg class="glyph" aria-hidden="true"><use href="#i-pad"/></svg>Управление</button>
+      </nav>
+      <div id="setting-body" tabindex="-1">
+      <section id="options-play" data-panel="play" aria-label="Матч" hidden>
+        <div class="option"><label for="set-difficulty">Сложность</label><select id="set-difficulty"></select></div>
+        <div class="option"><label for="set-duration">Длина тайма<small>Выбирается до начала игры</small></label><select id="set-duration"><option value="4">2 мин</option><option value="6" selected>3 мин</option><option value="10">5 мин</option><option value="16">8 мин</option></select></div>
+        <div class="option scale"><label for="set-tempo">Темп игры<small>Скорость движения игроков и мяча</small></label><div><input id="set-tempo" type="range" min="70" max="110" step="5"><output id="set-tempo-val" for="set-tempo"></output></div></div>
+        <div class="option"><label for="set-radar">Мини-карта<small>Показывает игроков за пределами кадра</small></label><select id="set-radar"><option value="1">Вкл</option><option value="0">Выкл</option></select></div>
+        <div class="option"><label for="set-kit">Форма<small>В снег игроки надевают перчатки</small></label><select id="set-kit"><option value="auto">По погоде</option><option value="short">Короткий рукав</option><option value="long">Длинный рукав</option><option value="winter">С перчатками</option></select></div>
+      </section>
+      <section id="options-assist" data-panel="assist" aria-label="Помощь" hidden>
+        <div class="option scale"><label for="set-assist">Удары<small>Поправка направления у ворот</small></label><div><input id="set-assist" type="range" min="10" max="30" step="5"><output id="set-assist-val" for="set-assist"></output></div></div>
+        <div class="option scale"><label for="set-pass-assist">Передачи<small>Выбор адресата и силы паса</small></label><div><input id="set-pass-assist" type="range" min="10" max="30" step="5"><output id="set-pass-assist-val" for="set-pass-assist"></output></div></div>
+        <div class="option"><label for="set-stick-moves">Финты на поворотах<small>Резко смени направление на ходу</small></label><select id="set-stick-moves"><option value="1">Вкл</option><option value="0">Выкл</option></select></div>
+        <div class="option"><label for="set-auto-moves">Автофинт<small>Обманное движение при сближении с защитником</small></label><select id="set-auto-moves"><option value="1">Вкл</option><option value="0">Выкл</option></select></div>
+        <p class="setting-note">При смене сложности помощь в ударах и передачах возвращается к значениям выбранного уровня.</p>
+      </section>
+      <section id="options-stadium" data-panel="stadium" aria-label="Стадион" hidden>
+        <div class="segments section-tabs" role="group" aria-label="Подраздел">
+          <button aria-controls="group-conditions" aria-pressed="true">Погода</button>
+          <button aria-controls="group-roof" aria-pressed="false">Поле и трибуны</button>
+        </div>
+        <div id="group-conditions">
+        <div class="option"><label for="set-conditions">Выбор условий</label><select id="set-conditions"><option value="manual">Вручную</option><option value="random">Случайно</option></select></div>
+        <div class="option"><label for="set-light">Время суток</label><select id="set-light"></select></div>
+        <div class="option"><label for="set-weather">Погода</label><select id="set-weather"><option value="dry">Сухо</option><option value="rain">Дождь</option><option value="snow">Снег</option><option value="fog">Туман</option></select></div>
+        <div class="option"><label for="set-sky">Небо</label><select id="set-sky"><option value="variable">Переменно</option><option value="clear">Ясно</option><option value="overcast">Пасмурно</option><option value="fixed">Свет без смены</option></select></div>
+        <div class="option"><label for="set-shade">Тень трибун</label><select id="set-shade"><option value="1">Полная</option><option value="0.5">Мягкая</option><option value="0">Выкл</option></select></div>
+        </div>
+        <div id="group-roof" hidden>
+        <div class="option"><label for="set-roof">Крыша</label><select id="set-roof"></select></div>
+        <div class="option"><label for="set-pitch-pattern">Рисунок газона</label><select id="set-pitch-pattern"></select></div>
+        <div class="option"><label for="set-wear">Износ газона</label><select id="set-wear"></select></div>
+        <div class="option scale"><label for="set-pyro">Файеры и серпантин</label><div><input id="set-pyro" type="range" min="0" max="150" step="50"><output id="set-pyro-val" for="set-pyro"></output></div></div>
+        </div>
+      </section>
+      <section id="options-picture" data-panel="picture" aria-label="Изображение" hidden>
+        <div class="segments section-tabs" role="group" aria-label="Подраздел">
+          <button aria-controls="group-angle" aria-pressed="true">Камера и ТВ</button>
+          <button aria-controls="group-gain" aria-pressed="false">Цвет и свет</button>
+        </div>
+        <div id="group-angle">
+        <div class="option"><label for="set-angle">Камера</label><select id="set-angle"><option value="tv">Эфир 98</option><option value="wide">Общий план</option><option value="aerial">Сверху</option></select></div>
+        <div class="option scale"><label for="set-far">Приближение<small>Когда мяч у дальней бровки</small></label><div><input id="set-far" type="range" min="0" max="30" step="1"><output id="set-far-val" for="set-far"></output></div></div>
+        <div class="option"><label for="set-sharp">Разрешение<small id="actual-pixels" aria-live="polite">Авто учитывает плотность экрана</small></label><select id="set-sharp" aria-describedby="actual-pixels"></select></div>
+        <div class="option"><label for="set-channel">ТВ-фильтр</label><select id="set-channel"></select></div>
+        </div>
+        <div id="group-gain" hidden>
+        <div class="option scale"><label for="set-gain">Яркость</label><div><input id="set-gain" type="range" min="70" max="135" step="1"><output id="set-gain-val" for="set-gain"></output></div></div>
+        <div class="option scale"><label for="set-contrast">Контраст</label><div><input id="set-contrast" type="range" min="72" max="132" step="1"><output id="set-contrast-val" for="set-contrast"></output></div></div>
+        <div class="option scale"><label for="set-color">Насыщенность</label><div><input id="set-color" type="range" min="0" max="170" step="1"><output id="set-color-val" for="set-color"></output></div></div>
+        <button type="button" id="picture-defaults" class="restore">Сбросить цвет и яркость</button>
+        <div id="screen-dials" hidden></div>
+        </div>
+      </section>
+      <section id="options-sound" data-panel="sound" aria-label="Звук" hidden>
+        <div class="sound-mix">
+        <div class="option scale"><label for="set-voice">Комментатор<small>На английском</small></label><div><input id="set-voice" type="range" min="0" max="100" step="5"><output id="set-voice-val" for="set-voice"></output></div></div>
+        <div class="option scale"><label for="set-crowd">Трибуны</label><div><input id="set-crowd" type="range" min="0" max="100" step="5"><output id="set-crowd-val" for="set-crowd"></output></div></div>
+        <div class="option scale"><label for="set-field">Звуки поля<small>Мяч, бутсы и ворота</small></label><div><input id="set-field" type="range" min="0" max="100" step="5"><output id="set-field-val" for="set-field"></output></div></div>
+        <div class="option scale"><label for="set-ref">Свисток судьи</label><div><input id="set-ref" type="range" min="0" max="100" step="5"><output id="set-ref-val" for="set-ref"></output></div></div>
+        </div>
+        <button type="button" id="sound-defaults" class="restore">Вернуть исходную громкость</button>
+      </section>
+      <section id="options-guide" data-panel="guide" aria-label="Управление" hidden>
+        <div id="guide-device" class="segments" role="group" aria-label="Устройство">
+          <button value="touch">Сенсор</button><button value="keys">Клавиатура</button><button value="pad">Геймпад</button>
+        </div>
+        <div id="guide-topic" class="segments" role="group" aria-label="Раздел справки">
+          <button value="attack">Атака</button><button value="defend">Защита</button><button value="moves">Приёмы</button><button value="set">Стандарты</button><button value="other">Меню</button>
+        </div>
+        <div id="guide-list" role="region" aria-label="Приёмы и кнопки" tabindex="0"></div>
+      </section>
+        <p id="settings-wait" role="status">Загружаем параметры…</p>
+      </div>
+      <footer><span id="screen-app" hidden>Игра со значка</span><span id="screen-ios" hidden></span><span id="save-note"><svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg>Сохраняется автоматически</span><button id="settings-done" class="primary">Готово<svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg></button></footer>
     </div>
-
-    <div id="screen-row">
-      <div id="screen-settings"></div>
-      <p id="screen-app" hidden>Игра запущена без вкладок с экрана «Домой».</p>
-      <p id="screen-ios" hidden>Чтобы играть отдельно от Safari, нажми «Поделиться» → «На экран “Домой”» и открой игру со значка.</p>
-    </div>
-    <h3 id="play-section" data-key="ГЕЙМПЛЕЙ" data-open="1">ИГРА</h3>
-    <div class="adjust choice">
-      <label for="set-difficulty">Уровень</label>
-      <select id="set-difficulty" aria-label="Уровень сложности"></select>
-    </div>
-    <div class="adjust choice">
-      <label for="set-duration">Длина тайма</label>
-      <select id="set-duration">
-        <option value="4">2 МИН</option>
-        <option value="6" selected>3 МИН</option>
-        <option value="10">5 МИН</option>
-        <option value="16">8 МИН</option>
-      </select>
-    </div>
-    <label class="adjust">Темп игры
-      <input id="set-tempo" type="range" min="70" max="110" step="5">
-      <output for="set-tempo" id="set-tempo-val"></output>
-    </label>
-    <div class="adjust choice">
-      <label for="set-radar">Радар</label>
-      <select id="set-radar" aria-label="Радар">
-        <option value="1">ВКЛ</option>
-        <option value="0">ВЫКЛ</option>
-      </select>
-    </div>
-    <label class="adjust">Помощь в ударах
-      <input id="set-assist" type="range" min="10" max="30" step="5">
-      <output for="set-assist" id="set-assist-val"></output>
-    </label>
-    <label class="adjust">Помощь в пасах
-      <input id="set-pass-assist" type="range" min="10" max="30" step="5">
-      <output for="set-pass-assist" id="set-pass-assist-val"></output>
-    </label>
-    <div class="adjust choice">
-      <label for="set-stick-moves">Финты на поворотах</label>
-      <select id="set-stick-moves">
-        <option value="1">ВКЛ</option>
-        <option value="0">ВЫКЛ</option>
-      </select>
-    </div>
-    <div class="adjust choice">
-      <label for="set-auto-moves">Автофинт</label>
-      <select id="set-auto-moves">
-        <option value="1">ВКЛ</option>
-        <option value="0">ВЫКЛ</option>
-      </select>
-    </div>
-    <details>
-      <summary>Об уровнях и помощи</summary>
-      <div class="row"><span class="key">Финты на поворотах</span> срабатывают от резкого перевода стика или стрелок на бегу с мячом. Личные приёмы смотри в разделе «Составы → Финты».</div>
-      <div class="row"><span class="key">Автофинт</span> помогает техничному игроку обойти одного набегающего защитника. Игрок делает его один раз за владение с перерывом минимум 16 секунд. Резкий поворот, пас или удар прервут движение.</div>
-      <div class="row"><span class="key">Новичок</span> — соперник осторожно пасует и даёт время на приём мяча. Удобно освоить управление.</div>
-      <div class="row"><span class="key">Любитель</span> — в ход идут стеночки и подключения защитников. Вратари быстрее реагируют, у чужих ворот приходится торопиться.</div>
-      <div class="row"><span class="key">Профессионал</span> — прессинг по всему полю. В штрафной сразу двое борются за верховой мяч. При смене уровня помощь в ударах и передачах меняется вместе с ним.</div>
-      <div class="row"><span class="key">Темп</span> — скорость матча. Сбавь её, если нужно больше времени на выбор паса.</div>
-      <div class="row"><span class="key">Радар</span> показывает открывания партнёров за краем кадра.</div>
-      <div class="row"><span class="key">Помощь в ударах</span> слегка поправляет направление у штанги. <span class="key">Помощь в пасах</span> расширяет поиск партнёра и подстраивает силу передачи.</div>
-    </details>
-
-    <h3 id="stadium-section" data-open="1">СТАДИОН</h3>
-    <div class="stadium-options">
-      <label>Свет
-        <select id="set-light"></select>
-      </label>
-      <label>Погода
-        <select id="set-weather">
-          <option value="dry">СУХО</option>
-          <option value="rain">ДОЖДЬ</option>
-          <option value="snow">СНЕГ</option>
-          <option value="fog">ГУСТОЙ ТУМАН</option>
-        </select>
-      </label>
-      <label>Свет и погода
-        <select id="set-conditions">
-          <option value="manual">ВРУЧНУЮ</option>
-          <option value="random">СЛУЧАЙНО</option>
-        </select>
-      </label>
-      <label>Небо
-        <select id="set-sky">
-          <option value="variable">ПЕРЕМЕННО</option>
-          <option value="clear">ЯСНО</option>
-          <option value="overcast">ПАСМУРНО</option>
-          <option value="fixed">СВЕТ БЕЗ СМЕНЫ</option>
-        </select>
-      </label>
-      <label>Крыша
-        <select id="set-roof"></select>
-      </label>
-      <label>Тень трибун
-        <select id="set-shade">
-          <option value="1">ПОЛНАЯ</option>
-          <option value="0.5">МЯГКАЯ</option>
-          <option value="0">ВЫКЛ</option>
-        </select>
-      </label>
-      <label>Покос
-        <select id="set-pitch-pattern" aria-label="Рисунок газона"></select>
-      </label>
-      <label>Износ
-        <select id="set-wear"></select>
-      </label>
-      <label>Камера
-        <select id="set-angle">
-          <option value="tv">ЭФИР 98</option>
-          <option value="wide">ОБЩИЙ ПЛАН</option>
-          <option value="aerial">СВЕРХУ</option>
-        </select>
-      </label>
-      <label>Форма
-        <select id="set-kit">
-          <option value="auto">ПО ПОГОДЕ</option>
-          <option value="short">КОРОТКИЙ РУКАВ</option>
-          <option value="long">ДЛИННЫЙ РУКАВ</option>
-          <option value="winter">С ПЕРЧАТКАМИ</option>
-        </select>
-      </label>
-    </div>
-    <button type="button" id="stadium-done">ГОТОВО</button>
-    <label class="adjust">Пиротехника
-      <input id="set-pyro" type="range" min="0" max="150" step="50">
-      <output for="set-pyro" id="set-pyro-val"></output>
-    </label>
-    <details>
-      <summary>О поле и трансляции</summary>
-      <div class="row">Днём облака проходят над полем. Вечером тень трибун растёт, во втором тайме зажигаются прожекторы. Чтобы играть весь матч при одном солнце, выбери «Небо → Свет без смены». «Крыша» меняет форму навесов и их тени.</div>
-      <div class="row"><span class="key">Покос</span> — частые или широкие полосы, а также полукруги, как в восьмидесятые. Износ травы меняется отдельно.</div>
-      <div class="row"><span class="key">Эфир 98</span> — камера отдаляется при длинных передачах. «Общий план» и «Сверху» дают другой обзор поля.</div>
-      <div class="row"><span class="key">Пиротехника</span> — сколько файеров и серпантина появится при выходе команд и после гола. Если игра замедляется, убавь дым.</div>
-    </details>
-
-    <h3 id="sound-section" data-open="1">ЗВУК МАТЧА</h3>
-    <div class="sound-mix">
-      <label>Комментатор <input id="set-voice" type="range" aria-label="Английский комментатор" min="0" max="100" step="5"><output id="set-voice-val" for="set-voice"></output></label>
-      <label>Трибуны <input id="set-crowd" type="range" min="0" max="100" step="5"><output id="set-crowd-val" for="set-crowd"></output></label>
-      <label>Поле <input id="set-field" type="range" min="0" max="100" step="5"><output id="set-field-val" for="set-field"></output></label>
-      <label>Свисток <input id="set-ref" type="range" min="0" max="100" step="5"><output id="set-ref-val" for="set-ref"></output></label>
-    </div>
-    <button type="button" id="sound-defaults">ВЕРНУТЬ ЗВУК ЭФИРА</button>
-    <button type="button" id="sound-done">ГОТОВО</button>
-    <div class="row">Комментатор ведёт матч на английском. Убавь его до нуля, чтобы оставить звуки стадиона. «Поле» меняет громкость мяча, бутс, перчаток и ворот. Арбитр и трибуны звучат отдельно. Чтобы включить звук после тихого старта, подними нужный ползунок или верни звук эфира.</div>
-
-    <h3 data-open="1">КАМЕРА</h3>
-    <label class="adjust">Подлёт к дальней бровке
-      <input id="set-far" type="range" min="0" max="30" step="1">
-      <output for="set-far" id="set-far-val"></output>
-    </label>
-    <div class="row">Камера приближается, когда мяч уходит на дальнюю сторону — дальний игрок не мельчает.</div>
-
-    <h3 data-open="0">ИЗОБРАЖЕНИЕ</h3>
-    <div class="adjust choice">
-      <label for="set-resolution">Разрешение</label>
-      <select id="set-resolution" aria-describedby="actual-pixels"></select>
-    </div>
-    <div class="row" id="actual-pixels" aria-live="polite"></div>
-    <div id="screen-dials"></div>
-    <div class="row">Поверни ручку мышью, пальцем или колёсиком. Двойной щелчок возвращает её в среднее положение.</div>
-    <div class="row"><span class="key">Канал</span> — выбери телетрансляцию 98-го, тёплую антенну с помехами, запись на видеокассете или чистый RGB.</div>
-    <div class="row"><span class="key">Яркость, контраст и цвет</span> регулируются от −10 до +10. При смене канала ручки сохраняют положение.</div>
-    <div class="row"><span class="key">Авто</span> учитывает плотность пикселей и смену монитора. Во весь экран доступны 3840 × 2160 и 3840 × 1600. В окне игра сохраняет пропорции поля. Для более плавной игры снизь разрешение.</div>
-    <div class="row"><span class="key">Свет</span> можно выбрать на обложке или в меню Пауза → Стадион. Утром солнце поднимается и рассеивает дымку. Вечером во втором тайме загораются прожекторы.</div>
-    <div class="row"><span class="key">Небо</span> меняет облачность. Чтобы сохранить начальный свет на весь матч, выбери «Свет без смены». В разделе «Крыша» можно открыть трибуны за воротами и впустить больше солнца.</div>
-    <div class="row"><span class="key">Случайно</span> выбирает время суток и погоду для этого матча и каждой новой игры. Выбор подсвечен на обложке. Нажми ещё раз, чтобы закрепить пару, или выбери условия вручную. В паузе открой Стадион → Свет и погода.</div>
-    <div class="row"><span class="key">Снег</span> засыпает траву. Линии расчищены, мяч красно-оранжевый и раньше останавливается. В густом тумане трибуны исчезают вдали, за мячом удобнее следить со средней высоты.</div>
-    <div class="row"><span class="key">Дождь</span> — кнопка рядом со светом на обложке или Пауза → Стадион → Погода. На мокром газоне мяч дольше скользит и ниже отскакивает. Громкость дождя меняется вместе со звуками поля.</div>
-    <div class="row"><span class="key">Газон</span> — от свежей травы до вытоптанного поля. Рисунок покоса выбери в разделе «Стадион».</div>
-    <div class="row">Кнопка полного экрана находится на паузе и в настройках. На компьютере можно выйти клавишей Esc.</div>
-
-    <h3 data-open="0">ЗАМЕНЫ</h3>
-    <div class="row">Открой «Тактика» на паузе или в перерыве, затем «Замены». Выбери игрока на поле и запасного. Подтверди заявку. До остановки её можно изменить, нажав на пару номеров.</div>
-    <div class="row">Можно заменить троих. Вратарь меняется на вратаря. Удалённого заменить нельзя. В перерыве новые игроки выйдут до розыгрыша второго тайма.</div>
-    <h3 data-open="0">ТЕЛЕГРАФИКА</h3>
-    <div class="row"><span class="key">Табло</span> — счёт и время матча. Коснись табло, чтобы взять паузу.</div>
-    <div class="row"><span class="key">Бегущая строка</span> представляет обе команды перед стартовым свистком. Полные списки и альбом открываются из меню или на паузе.</div>
-    <div class="row"><span class="key">Титр внизу</span> — твой футболист и две полоски под фамилией. Верхняя показывает силы на матч, нижняя — запас рывка. Отпусти рывок и сбавь темп, чтобы восстановить дыхание. В режиме зрителя титр следует за мячом.</div>
-
-    <h3 data-open="0">УПРАВЛЕНИЕ — КЛАВИАТУРА</h3>
-    <div class="row"><span class="key">Главное меню</span> — ← → меняют время матча, ↑ ↓ выбирают уровень. Enter или пробел запускают игру со звуком, Esc — без звука. Для выбора кнопки нажми Tab, затем Enter.</div>
-    <div class="row"><span class="key">Составы и альбом</span> — выбери фамилию в списке или портрет на обложке. В списках ↑ ↓ выбирают игрока, ← → меняют команду. В АЛЬБОМЕ и НАВЫКАХ ← → листают игроков, ↑ ↓ меняют команду. В ТАКТИКЕ открой номер стрелками и Enter. Под полем переключай СХЕМУ, С МЯЧОМ и БЕЗ МЯЧА через Tab и Enter. Esc возвращает в меню или на паузу.</div>
-    <div class="row"><span class="key">3D ↗</span> — на большой наклейке открывает игрока в новой вкладке. Потяни мышью для поворота, крути колёсико для приближения. Стрелки ← → поворачивают камеру, пробел ставит на паузу. В режиме «Лицо» щёлкни по кадру или нажми Shift со стрелкой, чтобы направить взгляд. На паузе можно сравнить текстуру лица и физику ткани в одной позе.</div>
-    <div class="row"><span class="key">3D · Волосы</span> — «Хвост» и «Распущенные» открывают двух игроков. Включи «Бег с поворотами» и нажми «Кадр +1», чтобы разобрать остановку. Галочка «Физика волос» меняет укладку в той же позе.</div>
-    <div class="row"><span class="key">P или нажатие на табло</span> — пауза и краткая памятка по кнопкам. На паузе доступны ПОВТОР, ТАКТИКА, СТАТИСТИКА, СОСТАВЫ, СТАДИОН, ЗВУК и НАСТРОЙКИ. Tab выбирает кнопку, Enter нажимает её. Esc закрывает открытое меню или снимает паузу.</div>
-    <div class="row"><span class="key">Тактика и статистика</span> — на паузе и в перерыве. Tab или стрелки листают кнопки, Enter выбирает, Esc возвращает. Длинный спринт утомляет, сила удара видна у ног. В перерыве S или Enter начинает второй тайм. В конце выбирай реванш или меню.</div>
-    <div class="row"><span class="key">В обороне</span> — держи S, чтобы закрыть путь к воротам, и подправляй позицию стрелками. Отпусти рядом с соперником для борьбы плечом. D — отбор ногой, когда мяч открыт. A — подкат.</div>
-    <div class="row"><span class="key">Штрафной</span> — S сыграть коротко, W дать на ход. Для удара выбери угол ↑ или ↓ и зажми D. Отпусти для разбега. Полная шкала повышает риск пробить выше.</div>
-    <div class="row"><span class="key">Серия пенальти</span> — выбери ПЕНАЛЬТИ на обложке и начни игру. После ничьей серия доступна на итоговом табло. Взгляд со спины. Бей с помощью ← → и D или зажми мышь в воротах. Сила поднимает прицел. В воротах держи ← или → до удара. Без стрелки вратарь остаётся в центре.</div>
-    <div class="row"><span class="key">Пенальти</span> — ↑ или ↓ задаёт угол, без стрелок удар по центру. Сила на D. Если бьёт соперник, держи ↑ или ↓ в момент удара для броска вратаря.</div>
-    <div class="row"><span class="key">Вне игры</span> — если в момент передачи партнёр за линией предпоследнего соперника и впереди мяча, на его касании арбитр остановит атаку. Свободный удар разыгрывается пасом.</div>
-    <div class="row"><span class="key">Стрелки</span> — движение. При замахе на D стрелки ↑ и ↓ выбирают верхний или нижний по экрану угол ворот</div>
-    <div class="row"><span class="key">Q → стрелка</span> — в защите зажми Q, потом укажи сторону от своего игрока. Белая стрелка покажет кандидата. Отпусти Q, чтобы взять его под контроль. Если ты уже бежал, обычная Q работает как прежде.</div>
-    <div class="row"><span class="key">Q</span> — смена игрока в обороне. Выбирается партнёр, который раньше успеет к мячу. После ручной смены у тебя есть 1,2 секунды на манёвр. Повторная Q и приём мяча партнёром срабатывают сразу.</div>
-    <div class="row"><span class="key">Q + S (с мячом)</span> — СТЕНОЧКА: отдал пас и сам рванул вперёд за спину опекуну; курсор переходит на принимающего — верни мяч на ход (<span class="key">W</span>), когда пасующий откроется</div>
-    <div class="row"><span class="key">E</span> — спринт (мяч ведётся толчками, хуже контроль)</div>
-    <div class="row"><span class="key">Резкий поворот</span> — веди мяч прямо, затем быстро смени стрелку на боковую или противоположную. С зажатой E боковой поворот даёт третий личный финт. Плавно меняй курс для обычного ведения. Приёмы каждого игрока указаны в «Составы → Финты».</div>
-    <div class="row"><span class="key">Shift</span> — нажми и отпусти. Без стрелок получится переступ, по ходу бега — проброс, вбок — крокета, назад — рулетка. Распоряжайся мячом сразу, пока он у ноги.</div>
-    <div class="row"><span class="key">Shift + D</span> — ЛОЖНЫЙ УДАР: полный замах, мяча нога не касается. Защитники покупают его охотнее всего — бросаются в блок</div>
-    <div class="row"><span class="key">Как защитник ведётся на финт</span> — не «выключается», а ПЕРЕНОСИТ ВЕС НЕ ТУДА: бежит в ложную сторону, теряет темп и не может подкатиться, пока не восстановится. Покупает только тот, кто с тобой играет и близко: вплотную почти всегда, с трёх метров изредка, дальше четырёх — никогда. СДЕРЖИВАЮЩИЙ (тот, что пятится и не выбрасывается) ведётся заметно реже — против него финт работает хуже, и это правильно</div>
-    <div class="row"><span class="key">Цена финта</span> — он может НЕ УДАТЬСЯ, и тогда мяч уходит сильнее и мимо: тем вероятнее, чем быстрее катится мяч, чем плотнее опека и чем слабее техника игрока. Плюс пауза между финтами и потеря темпа в самом движении. Разворот и обманное движение мяча почти не теряют, проброс мимо — самый рискованный</div>
-    <div class="row"><span class="key">Shift удерживать (мяч у ноги)</span> — БЛИЖНИЙ КОНТРОЛЬ: мяч держится вплотную к ноге, но бежишь медленнее. То же, что L2 в современных футсимах</div>
-    <div class="row"><span class="key">Shift удерживать (мяч летит)</span> — ТЕХНИЧНЫЙ ПРИЁМ: разброс первого касания вдвое меньше, мяч кладётся под ногу и почти останавливается. Платишь темпом — касание дольше, и проброс на ход в это время невозможен (спринт и техника — противоположные намерения)</div>
-    <div class="row"><span class="key">S</span> — пас низом. Пока держишь S или W, белая стрелка показывает адресата. Стрелками можно сменить направление до отпускания. Жёлтая стрелка остаётся над твоим игроком.</div>
-    <div class="row"><span class="key">S в обороне</span> — отпусти рядом с соперником. Защитник шагнёт к нему и при контакте плечом сможет оттеснить от мяча. Под навесом отвоюй позицию. Если толкать в спину, сам потеряешь ход. Потяни назад, чтобы прервать сближение.</div>
-    <div class="row"><span class="key">W</span> — ПАС В ЗОНУ (на ход). S кладёт мяч В НОГИ, W — В ТОЧКУ, куда партнёр добежит. Полоска здесь не только сила, а ДАЛЬНОСТЬ: тап — лёгкий накат рядом стоящему, полный замах — сильный пас на забег метров за пятнадцать вперёд. Стрелки задают сектор; помощь выбирает точку ВНУТРИ него и уводит её от ближайшего соперника — но если под стик никого разумного нет, мяч летит строго как нарисован. Курсор сразу переходит на бегущего под пас</div>
-    <div class="row"><span class="key">Q + W (с мячом)</span> — заброс на ход. Направь передачу в свободную зону, удерживай W для дальности и отпусти. Можно добавить Q, пока держишь W. Золотое кольцо на поле и радаре показывает цель. Высота дуги зависит от защитника на пути. Вратарь может сыграть на выходе.</div>
-    <div class="row"><span class="key">W в обороне (мяч не у нас)</span> — ВРАТАРЬ НА ВЫХОД: пока держишь, свой кипер идёт на мяч — забрать подачу, накрыть выход один на один, подчистить за спиной защиты. Расчёты при этом выключены: обычно вратарь выходит только там, где успевает наверняка, а по твоей команде — идёт всегда. Вышел не вовремя — пустые ворота за спиной, и это твоя ошибка, а не его</div>
-    <div class="row"><span class="key">Q + D</span> — перебрось вышедшего вратаря. Удерживай Q перед ударом и отпусти D у белой метки посередине голубой шкалы. При коротком нажатии мяч опустится раньше, на полной шкале легко перебросить ворота.</div>
-    <div class="row"><span class="key">D</span> — удар. Рядом с воротами нападающий разворачивается сам. ↑ и ↓ выбирают угол, удержание задаёт силу. Короткий тап — тычок носком</div>
-    <div class="row"><span class="key">A</span> — навес: тап ×1 свеча · ×2 настильный · ×3 низовой прострел</div>
-    <div class="row"><span class="key">A в обороне (мяч не у нас)</span> — ПОДКАТ: скольжение с вытянутой ногой по направлению стрелок; без стрелок целит САМ В МЯЧ — в точку, где мяч будет к приходу ноги. Выбивает именно вытянутая нога, поэтому подкат достаёт дальше, чем кажется по корпусу, и на бегущего соперника идёт чисто, а не в него. Чисто в мяч — тот отлетает в 50/50, подбирай. Промазал — лежишь и выключен из эпизода. Если опоздал и сбил соперника, арбитр назначит штрафной или пенальти.</div>
-    <div class="row"><span class="key">Навес с фланга</span> — сам наводится в штрафную (бежать можно не разворачиваясь!): сила замаха = адрес (короткий — ближняя штанга, средний — центр, полный — дальняя, передержка — мяч уйдёт за дальнюю)</div>
-    <div class="row"><span class="key">A вдали от штрафной</span> — АДРЕСНЫЙ верховой мяч: тап — короткая КРУТАЯ перекидка через соперника на ближнего, полный замах — дальний перевод на другой фланг. Адресат сам выйдет под мяч и примет его, как обычный пас</div>
-    <div class="row"><span class="key">Приём навеса</span> — игрок заранее подстраивает шаг и встречает мяч стопой, бедром, грудью или лбом по высоте подачи. В штрафной тоже можно принять под удар. Чтобы сыграть в касание, закажи пас или удар ещё в полёте.</div>
-    <div class="row"><span class="key">Первое касание</span> — без стрелок игрок гасит мяч перед собой. Укажи свободную сторону, чтобы уйти от опеки. На сложной подаче или под давлением мяч может отскочить дальше.</div>
-    <div class="row"><span class="key">Рывок на приёме</span> — беги по ходу мяча с зажатой E. Если впереди свободно, игрок отпустит мяч под следующий шаг. Для мягкой остановки удерживай Shift.</div>
-    <div class="row"><span class="key">S / W пока мяч ЛЕТИТ к тебе</span> — ПАС В КАСАНИЕ: игрок не принимает мяч, а сразу отдаёт его с лёта. Жать можно в любой момент полёта, заказ не сгорает. Цена — ТОЧНОСТЬ, а не сила: помощь прицела урезана вдвое, разброс растёт со скоростью мяча, крутизной разворота и опекой. Скорость мяча наоборот выше обычной — импульс приходящей передачи складывается с касанием</div>
-    <div class="row"><span class="key">Стрелки при навесе</span> — уточняют точку: к воротам = прижать к вратарской, от ворот = оттянуть под удар, поперёк = сдвиг между штангами</div>
-    <div class="row"><span class="key">D в полёте навеса</span> — ЗАМЫКАНИЕ в одно касание: с лёта (мяч ниже груди) или головой в прыжке (выше). Жать можно в ЛЮБОЙ момент полёта — заказ не сгорает. Пока D зажат, игрок НЕ вкапывается в прицельную стойку, а врывается к точке встречи и бьёт ровно в кадре контакта: удар, выпрыг и разворот корпуса приходят одним мигом</div>
-    <div class="row"><span class="key">ЗАЖАТЬ D (или ПАС), пока мяч летит</span> — ЗАЯВКА НА УДАР. Угадывать миг нажатия больше не нужно: держи кнопку, и футболист сам выйдет к точке встречи и сыграет по мячу. Тайминг теперь в ДЛИТЕЛЬНОСТИ удержания — чем дольше держишь, тем сильнее удар и тем хуже прицел, а на полном замахе легче и вовсе смазать по мячу. Отпустил раньше — сила зафиксирована на этом уровне. Если игрок к мячу физически не поспевает, заявка не принимается: это по-прежнему промах, а не гарантия</div>
-    <div class="row"><span class="key">Удар в падении (авто)</span> — не успеваешь на ноги, а мяч пролетает мимо — игрок бросается ласточкой: рывок ~2 м + вытянутый корпус, головой или ногой. Слабее и рискованнее обычного, после броска лежит секунду</div>
-    <div class="row"><span class="key">Кольцо на газоне</span> — золотое показывает цель заброса при замахе. В полёте белое указывает, куда опустится мяч.</div>
-    <div class="row"><span class="key">После подачи</span> — управление само переходит на врывающегося (как курсор в PES): веди его на мяч. Врывание на скорости бьёт мощнее и точнее; стоять и ждать под мячом — слабый шумный кивок</div>
-    <div class="row"><span class="key">После удара держать направление</span> — докрутка мяча в полёте</div>
-    <div class="row"><span class="key">Стандарты (авто-свисток)</span> — мяч полностью ушёл за линию: АУТ / УГЛОВОЙ / ОТ ВОРОТ. Свой аут: игрок сам подходит к бровке — S бросок ближнему (стрелки = направление), W или A — бросок сильнее. Свой угловой: обычная машина навеса — полоска A выбирает штангу, тапы — тип дуги, S — короткий розыгрыш, D — низовой прострел. Удар от ворот бьёт вратарь сам</div>
-    <div class="row"><span class="key">Ведение вратарём</span> — после ловли дождись, пока он встанет. Коротко нажми Shift или LT/L2, либо смахни от РЫВКА вверх. Вратарь отпустит мяч из рук и сможет финтить. После паса или потери он сам вернётся в ворота.</div>
-    <div class="row"><span class="key">Вратарь забрал мяч в руки</span> — управление сразу на вратаре: <span class="key">D</span> — выбить ногой (сильно; стрелки задают сторону), <span class="key">S</span> / <span class="key">W</span> — бросок рукой в ноги партнёру (точно, настильно). Не выбрал за 6 сек — вратарь выносит сам. Соперник вратаря с мячом в руках не отбирает — это свисток</div>
-    <div class="row"><span class="key">Начало матча</span> — ТВ-заставка: крупный план мяча, свисток, отлёт камеры. <span class="key">S</span> (или любая кнопка действия) — разыграть с центра</div>
-    <div class="row"><span class="key">Пауза → Повтор</span> — до 30 последних секунд. Пробел останавливает и запускает запись, ← и → идут по кадрам, C находит касание, V меняет скорость, ↑ и ↓ переключают камеры. Потяни за поле для поворота, крути колесо для приближения. H прячет пульт. Esc возвращает к паузе.</div>
-    <div class="row"><span class="key">Моменты матча</span> — в перерыве и после игры смотри серию лучших эпизодов. Клавиши [ и ] или стрелки вверху листают голы, сейвы и попадания в каркас ворот. Можно вернуться к текущей записи и досмотреть атаку. В реванше начинается новая подборка.</div>
-    <div class="row"><span class="key">После гола</span> — ПРАЗДНОВАНИЕ (автор бежит к бровке, партнёры догоняют), затем СЕРИЯ ПОВТОРОВ с разных камер: вся комбинация с момента отбора → завершение крупнее и медленнее → празднование крупным планом. Ракурсы каждый раз тасуются. Любая кнопка действия (<span class="key">S</span>, <span class="key">W</span>, <span class="key">A</span>, <span class="key">D</span>) — пропустить текущий ракурс, ещё нажатия — уйти в розыгрыш</div>
-    <div class="row"><span class="key">Стеночка (авто)</span> — короткий пас под прессингом: пасующий сам рвёт вперёд за спину опекуну — верни ему на ход (<span class="key">W</span>). Крайний защитник на фланге сам подключается по бровке — пас на ход накормит рывок</div>
-
-    <h3 data-open="0">УПРАВЛЕНИЕ — ГЕЙМПАД</h3>
-    <div class="row"><span class="key">Серия пенальти</span> — выбери сторону стиком и отпусти B. В защите держи стик в сторону броска до касания.</div>
-    <div class="row"><span class="key">Крестовина или левый стик</span> — выбор на обложке, паузе и в перерыве. A подтверждает, B возвращает. В настройках ↑ ↓ выбирают пункт, ← → меняют значение. Если браузер ждёт разрешения на звук, коснись экрана.</div>
-    <div class="row"><span class="key">Составы</span> — LB и RB листают разделы, X меняет фазу игры на доске или показывает финты запасных. Стрелки выбирают игрока и сборную.</div>
-    <div class="row"><span class="key">Start</span> — пауза. Кнопка ЗВУК на экране открывает громкость трибун, поля и свистка. В обороне держи A для сопровождения, отпусти для борьбы корпусом. B — отбор ногой.</div>
-    <div class="row"><span class="key">Штрафной или пенальти</span> — выбери угол стиком вверх или вниз. Удерживай B для силы, отпусти для удара. A разыгрывает штрафной. При чужом пенальти держи стик в сторону броска вратаря.</div>
-    <div class="row"><span class="key">Левый стик</span> — движение · <span class="key">RT/R2</span> (дальний правый курок) — спринт · <span class="key">LB/L1</span> — смена игрока (когда мяч не у тебя)</div>
-    <div class="row"><span class="key">Поворот левого стика</span> — на бегу с мячом резко переведи стик в сторону или назад. На рывке с RT/R2 боковой поворот вызывает третий личный финт. Раскладка есть у каждого игрока в «Составы → Финты».</div>
-    <div class="row"><span class="key">LT/L2</span> — стандартный финт при отпускании. Стик по ходу даёт проброс, вбок — крокету, назад — рулетку. По центру получится переступ. Удерживай курок для близкого контроля и мягкого приёма навеса. Короткое нажатие после ловли позволяет вратарю опустить мяч под ноги.</div>
-    <div class="row"><span class="key">В повторе</span> — A пауза, X следующее касание, B назад, LB и RB меняют ракурс, LT и RT листают моменты матча. Левый стик поворачивает камеру, правый приближает. Крестовина ← и → листает кадры, ↑ и ↓ меняет скорость. Y скрывает пульт.</div>
-    <div class="row"><span class="key">Правый стик в обороне</span> — резко отклони к игроку на экране. Для следующей смены верни стик в центр. Левым можно продолжать бежать.</div>
-    <div class="row"><span class="key">LB/L1 + B</span> — удар «парашютом» через вышедшего вратаря. Попробуй половину шкалы.</div>
-    <div class="row"><span class="key">LT/L2 + B</span> — ЛОЖНЫЙ УДАР: замах без касания мяча</div>
-    <div class="row"><span class="key">A</span> пас · <span class="key">Y</span> пас на ход · <span class="key">B</span> удар · <span class="key">X</span> навес (в обороне — ПОДКАТ)</div>
-    <div class="row"><span class="key">Y в обороне (мяч не у нас)</span> — ВРАТАРЬ НА ВЫХОД: держи — и свой кипер идёт на мяч (подача, выход один на один, мяч за спиной защиты). Расчёты выключены: решение и риск — твои</div>
-    <div class="row"><span class="key">LB/L1 + A (с мячом)</span> — СТЕНОЧКА: пас и рывок вперёд; курсор на принимающем, возврат — <span class="key">Y</span> (пас на ход)</div>
-    <div class="row"><span class="key">LB/L1 + Y (с мячом)</span> — заброс на ход. Удерживай Y для дальности, стиком направь золотую метку в зону рывка и отпусти кнопку. Можно добавить LB, пока держишь Y.</div>
-    <div class="row"><span class="key">Под подачей</span> — левым стиком задай выход после первого касания. Для мягкого приёма удерживай LT/L2. Если бежишь по ходу мяча и впереди есть место, RT/R2 поможет принять на скорости.</div>
-    <div class="row"><span class="key">A / Y пока мяч ЛЕТИТ к тебе</span> — пас в касание: игрок отдаёт с лёта, не принимая. Точность ниже, скорость мяча выше</div>
-    <div class="row"><span class="key">После удара наклонить левый стик вбок</span> — подкрутка мяча в полёте (тот же приём, что жест-докрутка на планшете)</div>
-
-    <h3 data-open="0">УПРАВЛЕНИЕ — ПЛАНШЕТ</h3>
-    <div class="row"><span class="key">Альбом</span> — коснись портрета в меню или фамилии в СОСТАВАХ, чтобы открыть наклейку. Внизу открой НАВЫКИ или ТАКТИКУ. Кнопки С МЯЧОМ и БЕЗ МЯЧА показывают перестроение. СХЕМА вернёт фамилии. Коснись номера на поле, чтобы увидеть оценки игрока. Стрелки у фамилии листают игроков, кнопки вверху меняют команду. Составы доступны и на паузе.</div>
-    <div class="row"><span class="key">3D ↗</span> — на большой наклейке открывает игрока в новой вкладке. Поворачивай его одним пальцем, меняй масштаб двумя. В режиме «Лицо» коснись кадра, и игрок посмотрит в эту сторону. Включи «По кругу», чтобы увидеть все выражения лица. На паузе можно переключать текстуру лица и физику ткани.</div>
-    <div class="row"><span class="key">3D · Волосы</span> — коснись «Хвост» или «Распущенные». Включи «Бег с поворотами». «Замедлить ×3» замедляет пробежку, «Кадр +1» останавливает её и показывает следующий кадр. На паузе можно сравнить позу с физикой волос и без неё.</div>
-    <div class="row"><span class="key">ПАС</span> — начать матч. Слева веди стик большим пальцем. Отклоняй чуть-чуть для шага или до края для бега. Чем дольше держишь кнопку передачи или удара, тем сильнее бьёшь.</div>
-    <div class="row"><span class="key">С мячом</span> — снизу ПАС в ноги, <span data-ipad="слева РЫВОК, сверху НА ХОД, справа УДАР">слева НА ХОД, сверху УДАР, справа РЫВОК</span>. Можно вести палец с РЫВКА на другую кнопку и отпускать там. Стиком выбирай направление, во время полёта мяча можно докрутить удар.</div>
-    <div class="row"><span class="key">Резкий перевод стика</span> — веди мяч и резко поверни в сторону или назад. Боковой поворот с зажатым РЫВКОМ даёт третий личный финт. Список смотри в «Составы → Финты». Плавно поворачивай для обычного ведения.</div>
-    <div class="row"><span class="key">НА ХОД вверх</span> — смахни от кнопки вверх для заброса в свободную зону. Можно начать с РЫВКА, перейти на НА ХОД и сразу потянуть вверх. Стик задаёт направление, время удержания — дальность. До отпускания золотая метка на поле и радаре показывает цель.</div>
-    <div class="row"><span class="key">ПАС вверх</span> — навес. На приёме стиком направь отскок, удерживай РЫВОК для продолжения бега или оставь стик в центре, чтобы погасить мяч перед собой. УДАР в полёте замыкает подачу, ПАС позволяет сыграть в касание.</div>
-    <div class="row"><span class="key">УДАР вверх</span> — коротко потяни палец от центра кнопки до её верхней кромки. Отпусти у белой метки на голубой шкале, чтобы перебросить вратаря. Длинная линия по-прежнему рисует удар вручную.</div>
-    <div class="row"><span class="key">РЫВОК вверх</span> — стандартный финт. Стик по ходу даёт проброс, в сторону — крокету, назад — рулетку, в центре — переступ. Удерживай палец после смахивания для близкого контроля и мягкого приёма навеса. Для ложного удара потяни УДАР вниз. Чтобы выйти с мячом из ворот после ловли, быстро смахни с РЫВКА вверх.</div>
-    <div class="row"><span class="key">Автофинт</span> — при прямом ведении техничный футболист иногда обманет плечом одного набегающего соперника. Автофинт и личные финты на поворотах можно отключить по отдельности в настройках игры.</div>
-    <div class="row"><span class="key">Без мяча</span> — внизу СМЕНА. Тап выбирает партнёра, который успеет к мячу первым. Проведи от кнопки в сторону нужного игрока и отпусти. Белая стрелка покажет, кого выберешь. Справа держи ПРЕСС, чтобы сблизиться с мячом и попытаться забрать его. Стиком можно сместиться в сторону или отступить.</div>
-    <div class="row"><span class="key">ОТБОР</span> — короткое нажатие для выпада ногой. Удерживай для сопровождения, отпусти для борьбы корпусом. Смахни вверх и держи для выхода вратаря. Слева ПОДКАТ — рискованный отбор в скольжении.</div>
-    <div class="row"><span class="key">Серия пенальти</span> — держи палец в воротах для силы и отпускай для удара. Когда защищаешься, коснись нужного угла. Работают также стик и УДАР.</div>
-    <div class="row"><span class="key">Стандарты</span> — ПАС разыгрывает аут, угловой и штрафной. На угловом смахни ПАС вверх для подачи. На штрафном и пенальти стиком выбери угол, держи УДАР для силы. На чужом пенальти держи стик в сторону броска. Вратарь с мячом бросает рукой по ПАСУ, выбивает ногой по УДАРУ.</div>
-    <div class="row"><span class="key">Повтор</span> — открой паузу после розыгрыша. Перематывай ползунком, крути камеру одним пальцем, меняй масштаб двумя. В режиме «Чистый кадр» коснись поля, чтобы вернуть пульт.</div>
-    <div class="row"><span class="key">Ручная траектория</span> — проведи длинную линию от УДАРА или по свободному полю справа для подачи. Направление, длина и изгиб задают полёт мяча. Касание пустого места в обороне безопасно.</div>
-    <div class="row"><span class="key">Пауза</span> — коснись табло или кнопки паузы. На паузе доступны ПОВТОР, ТАКТИКА, СТАТИСТИКА, СОСТАВЫ, СТАДИОН, ЗВУК и НАСТРОЙКИ. В разделе ЗВУК можно отдельно настроить трибуны, поле и свисток. Выбери КНОПКИ, чтобы двигать стик и кнопки, поменять размер или закрепить стик. СБРОС возвращает стандартное расположение. Коснись поля во время празднования или повтора, чтобы пропустить.</div>
-    <div class="row"><span class="key">Силы</span> — смотри две полоски под фамилией. Нижняя восстанавливается, когда сбавляешь темп. В перерыве выбери ТАКТИКУ и нажми ВТОРОЙ ТАЙМ.</div>
-    <h3 data-open="0">МЕХАНИКИ УДАРА (авто)</h3>
-    <div class="row">Тип выбирается сам: <span class="key">с места</span> — щёчка (точно) · <span class="key">на скорости/с хода</span> — подъём (мощно, ныряет) · <span class="key">тап</span> — носок (добивание)</div>
-    <div class="row">Бьющая нога — от положения корпуса к мячу: мяч слева → левая, справа → правая; крутка «наружу» = внешняя сторона стопы (шведка)</div>
-    <div class="row">Нога решает дугу навеса: правая с правого фланга — аутсвингер (от вратаря к набегающим), с левого — инсвингер (закручивается к воротам)</div>
-    <div class="row">Замыкание (авто по высоте мяча): ниже груди — удар с лёта (мощный, капризный, резкий щелчок) · выше — головой (кивок вниз в угол). Мяч всегда бьётся в ВЕРХНЕЙ точке выпрыга и ровно в кадре удара анимации. Прыгает игрок ровно настолько, чтобы достать мяч: низкий волей — почти без подскока, высокий навес — полный выпрыг. Сила и точность растут от скорости разбега; сила нажатия задаёт мощь и потолок выпрыга (тапом высокий мяч не достать). Мяч, до которого нога/лоб не дотянулись, — честный промах: замах доигрывает вхолостую</div>
-  </div>
+  </section>
 
   <!-- Строка внизу кадра. Постоянной шпаргалки управления тут БОЛЬШЕ НЕТ
        (фидбек Олега 27.07.2026: «мешает») — в эфире её и не бывает. Элемент
@@ -861,42 +875,79 @@
     </div>
   </section>
 
-  <!-- Выбор звука остаётся первым жестом входа в матч для Safari. -->
-  <section id="sound-gate" aria-label="Главное меню" aria-busy="true">
-    <div id="air-loading" role="status">ПОДГОТОВКА ЭФИРА</div>
-    <div class="cover">
-      <img class="cover-title" src="./textures/tv/football98.svg?v=air86" alt="Футбол 98">
-      <div class="match-bill">
-        <div id="sg-teams"></div>
-        <div id="sg-venue"></div>
+  <!-- Нажатие старта одновременно даёт Safari жест для звука. -->
+  <section id="sound-gate" aria-label="Главное меню" aria-busy="true" data-side="home">
+    <div class="cover-scene" aria-hidden="true">
+      <div class="arena"></div><div class="edition">98</div><div class="tracks"></div>
+      <div class="flood"></div><div class="paper"></div>
+      <div class="squad-art">
+        <img alt="" class="runner away" src="./textures/tv/away.webp" decoding="async">
+        <img alt="" class="runner home" src="./textures/tv/home.webp" decoding="async">
+        <img alt="" class="leather" src="./textures/tv/matchball.webp" decoding="async">
       </div>
-      <div class="cover-controls">
-        <div id="side-modes" role="group" aria-label="За кого играем"></div>
-        <div class="sky-controls">
-          <div id="light-modes" role="group" aria-label="Время матча"></div>
-          <div id="weather-modes" role="group" aria-label="Погода">
-            <button type="button" value="dry">СУХО</button>
-            <button type="button" value="rain" id="rain-toggle">ДОЖДЬ</button>
-            <button type="button" value="snow">СНЕГ</button>
-            <button type="button" value="fog" aria-label="Густой туман">ТУМАН</button>
-          </div>
-          <button type="button" id="random-conditions" aria-pressed="false" aria-label="Случайно выбрать время суток и погоду перед каждым матчем" title="Случайное время суток и погода на каждый матч">СЛУЧАЙНО</button>
-        </div>
-        <div id="level-modes" role="group" aria-label="Уровень сложности"></div>
-        <div class="sg-row">
-          <button id="sg-yes"><i aria-hidden="true"></i>ИГРАТЬ СО ЗВУКОМ</button>
-          <button id="sg-no">БЕЗ ЗВУКА</button>
-        </div>
-      </div>
+      <div class="air"></div><div class="veil"></div><div class="sparks"></div><div class="ribbon"></div>
     </div>
-    <div id="cover-pair"></div>
-    <div id="screen-cover"></div>
-    <nav id="cover-links" aria-label="Перед матчем">
-      <button id="sg-roster">СОСТАВЫ</button>
-      <button id="sg-album">АЛЬБОМ</button>
-      <button id="sg-penalties" type="button" aria-pressed="false">ПЕНАЛЬТИ</button>
-      <button id="sg-settings">НАСТРОЙКИ</button>
-    </nav>
+    <header class="cover-top">
+      <img class="cover-title" src="./textures/tv/football98.svg?v=air86" alt="Футбол 98">
+      <nav id="cover-links" aria-label="Меню игры">
+        <button id="sg-match" aria-pressed="true">Матч</button>
+        <button id="sg-penalties" aria-pressed="false">Пенальти</button>
+        <button id="sg-roster">Составы</button>
+        <button id="sg-album">Альбом</button>
+      </nav>
+      <div class="cover-tools">
+        <button id="sg-sound" aria-pressed="true" aria-label="Звук матча"><svg class="glyph" aria-hidden="true"><use href="#i-sound"/></svg><svg class="glyph" aria-hidden="true"><use href="#i-mute"/></svg></button>
+        <button id="sg-settings" aria-label="Настройки"><svg class="glyph" aria-hidden="true"><use href="#i-gear"/></svg><span>Настройки</span></button>
+        <div id="screen-cover"></div>
+      </div>
+    </header>
+    <div class="match-bill">
+      <div class="date-line"><i class="stripes"></i><span id="sg-venue">Подготовка матча</span></div>
+      <h1 id="sg-teams" class="sr-only"></h1>
+      <div id="side-modes" role="group" aria-label="За кого играть">
+        <button value="home" aria-pressed="true" aria-label="Играть за хозяев"><i></i><b>Хозяева</b><span><svg class="glyph" aria-hidden="true"><use href="#i-pad"/></svg>Вы</span></button>
+        <button value="away" aria-pressed="false" aria-label="Играть за гостей"><i></i><b>Гости</b><span><svg class="glyph" aria-hidden="true"><use href="#i-pad"/></svg>Вы</span></button>
+        <button value="watch" aria-pressed="false"><svg class="glyph" aria-hidden="true"><use href="#i-watch"/></svg>Режим зрителя</button>
+      </div>
+      <div class="match-options" aria-label="Условия матча">
+        <button id="sg-level" data-quick="level" aria-expanded="false" aria-controls="quick-menu"><svg class="glyph" aria-hidden="true"><use href="#i-level"/></svg><span>Сложность</span><strong>Уровень</strong><svg class="glyph" aria-hidden="true"><use href="#i-down"/></svg></button>
+        <button id="sg-duration" data-quick="duration" aria-expanded="false" aria-controls="quick-menu"><svg class="glyph" aria-hidden="true"><use href="#i-clock"/></svg><span>Длительность</span><strong>Таймы</strong><svg class="glyph" aria-hidden="true"><use href="#i-down"/></svg></button>
+        <button id="sg-weather" data-quick="weather" aria-expanded="false" aria-controls="quick-menu"><svg class="glyph" aria-hidden="true"><use href="#i-sun"/></svg><span>Условия</span><strong>Погода</strong><svg class="glyph" aria-hidden="true"><use href="#i-down"/></svg></button>
+        <div id="sg-series" hidden><svg class="glyph" aria-hidden="true"><use href="#i-pitch"/></svg>По 5 ударов</div>
+      </div>
+      <button id="sg-yes" class="primary"><span>Начать матч</span><svg class="glyph" aria-hidden="true"><use href="#i-right"/></svg></button>
+    </div>
+    <div id="cover-pair" aria-label="Игроки в альбоме"></div>
+    <div class="cover-bottom">
+      <div id="air-loading" role="status">Загружаем составы</div>
+      <button id="sg-guide"><svg class="glyph" aria-hidden="true"><use href="#i-pad"/></svg>Управление</button>
+    </div>
+    <div id="quick-menu" class="curtain" hidden>
+      <section class="quick-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
+        <header><h2 id="quick-title"></h2><button id="quick-close" aria-label="Закрыть"><svg class="glyph" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+        <div id="level-modes" role="group" aria-label="Сложность" hidden></div>
+        <div id="duration-modes" role="group" aria-label="Длительность матча" hidden></div>
+        <div id="conditions-modes" hidden>
+          <h3>Начало матча</h3>
+          <div id="light-modes" role="group" aria-label="Время суток"></div>
+          <h3>Погода</h3>
+          <div id="weather-modes" role="group" aria-label="Погода"></div>
+          <button id="random-conditions" aria-pressed="false"><svg class="glyph" aria-hidden="true"><use href="#i-random"/></svg>Случайно на каждый матч<svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg></button>
+          <button class="primary" id="quick-done">Готово<svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg></button>
+        </div>
+        <p id="quick-wait">Загружаем параметры…</p>
+      </section>
+    </div>
+    <div id="kick-wait" class="curtain" hidden>
+      <section role="dialog" aria-modal="true" aria-labelledby="kick-title">
+        <div class="kick-sides"><i class="stripes"></i><span id="kick-pair"></span></div>
+        <h2 id="kick-title">Выходим на поле</h2>
+        <p id="kick-stage" role="status"></p>
+        <div class="meter"><i></i></div>
+        <div id="kick-tip"></div>
+        <button id="kick-back"><svg class="glyph" aria-hidden="true"><use href="#i-left"/></svg>Назад</button>
+      </section>
+    </div>
   </section>
 
   <section id="match-book" role="dialog" aria-label="Составы и альбом" aria-modal="true" hidden>
@@ -1015,6 +1066,22 @@
 </div><!-- /#tv -->
 
   <script>
+    // На медленной сети первая отрисовка иногда опережает модули.
+    // Сохраняем только последний выбор. Лишние тапы не запустят матч дважды.
+    const gate=document.getElementById('sound-gate');
+    function rememberTap(event) {
+      const button=event.target.closest('button');
+      if(!button)return;
+      gate.querySelector('[data-first]')?.removeAttribute('data-first');
+      button.setAttribute('data-first','');
+    }
+    gate.addEventListener('click',rememberTap);
+    gate.addEventListener('menu-ready',()=>{
+      gate.removeEventListener('click',rememberTap);
+      const button=gate.querySelector('[data-first]');
+      if(button) {button.removeAttribute('data-first');button.click();}
+    },{once:true});
+
     // Ловушка ошибок: модульные скрипты падают молча, выводим сбой на экран
     window.addEventListener('error', (e) => {
       const h = document.getElementById('hint');
@@ -1036,168 +1103,18 @@
     ['gesturestart', 'gesturechange', 'gestureend'].forEach((g) =>
       document.addEventListener(g, (e) => e.preventDefault(), { passive: false }));
   </script>
-  <!-- Отдельные адреса изменённых модулей. После обновления на Pages
-       вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
-  <script type="importmap">
-    { "imports": {
-      "./src/moves.js": "./src/moves.js?v=fall125",
-      "./src/air-receive.js": "./src/air-receive.js?v=fall125",
-      "./src/receive-motion.js": "./src/receive-motion.js?v=fall125",
-      "./src/ai/tactics.js": "./src/ai/tactics.js?v=fall125",
-      "./src/game-plan.js": "./src/game-plan.js?v=fall125",
-      "./src/pass-call.js": "./src/pass-call.js?v=fall125",
-      "./src/gestures.js": "./src/gestures.js?v=fall125",
-      "./src/chip.js": "./src/chip.js?v=fall125",
-      "./src/instant-replay.js": "./src/instant-replay.js?v=fall125",
-      "./src/review-view.js": "./src/review-view.js?v=fall125",
-      "./src/replay-director.js": "./src/replay-director.js?v=fall125",
-      "./src/rain.js": "./src/rain.js?v=fall125",
-      "./src/fixture.js": "./src/fixture.js?v=fall125",
-      "./src/highlights.js": "./src/highlights.js?v=fall125",
-      "./src/ai/loft.js": "./src/ai/loft.js?v=fall125",
-      "./src/challenge.js": "./src/challenge.js?v=fall125",
-      "./src/display.js": "./src/display.js?v=fall125",
-      "./src/menu-pad.js": "./src/menu-pad.js?v=fall125",
-      "./src/match-report.js": "./src/match-report.js?v=fall125",
-      "./src/telecast.js": "./src/telecast.js?v=fall125",
-      "./src/album.js": "./src/album.js?v=fall125",
-      "./src/dossier.js": "./src/dossier.js?v=fall125",
-      "./src/lineup.js": "./src/lineup.js?v=fall125",
-      "./src/skills.js": "./src/skills.js?v=fall125",
-      "./src/ai/patterns.js": "./src/ai/patterns.js?v=fall125",
-      "./src/stickers.js": "./src/stickers.js?v=fall125",
-      "./src/pack.js": "./src/pack.js?v=fall125",
-      "./src/roles.js": "./src/roles.js?v=fall125",
-      "./src/config.js": "./src/config.js?v=fall125",
-      "./src/face.js": "./src/face.js?v=fall125",
-      "./src/gaze.js": "./src/gaze.js?v=fall125",
-      "./src/expression.js": "./src/expression.js?v=fall125",
-      "./src/celebration.js": "./src/celebration.js?v=fall125",
-      "./src/hair-motion.js": "./src/hair-motion.js?v=fall125",
-      "./src/hair-fibres.js": "./src/hair-fibres.js?v=fall125",
-      "./src/hair-groom.js": "./src/hair-groom.js?v=fall125",
-      "./src/hair-light.js": "./src/hair-light.js?v=fall125",
-      "./src/hair.js": "./src/hair.js?v=fall125",
-      "./src/cloth.js": "./src/cloth.js?v=fall125",
-      "./src/sleeves.js": "./src/sleeves.js?v=fall125",
-      "./src/player.js": "./src/player.js?v=fall125",
-      "./src/fall.js": "./src/fall.js?v=fall125",
-      "./src/foul-view.js": "./src/foul-view.js?v=fall125",
-      "./src/fall-motion.js": "./src/fall-motion.js?v=fall125",
-      "./src/balance.js": "./src/balance.js?v=fall125",
-      "./src/dribble.js": "./src/dribble.js?v=fall125",
-      "./src/feint-motion.js": "./src/feint-motion.js?v=fall125",
-      "./src/volley-motion.js": "./src/volley-motion.js?v=fall125",
-      "./src/inside-foot.js": "./src/inside-foot.js?v=fall125",
-      "./src/strike-motion.js": "./src/strike-motion.js?v=fall125",
-      "./src/footwork.js": "./src/footwork.js?v=fall125",
-      "./src/fitness.js": "./src/fitness.js?v=fall125",
-      "./src/ground.js": "./src/ground.js?v=fall125",
-      "./src/match.js": "./src/match.js?v=fall125",
-      "./src/free-kick.js": "./src/free-kick.js?v=fall125",
-      "./src/input.js": "./src/input.js?v=fall125",
-      "./src/divots.js": "./src/divots.js?v=fall125",
-      "./src/pitch-damage.js": "./src/pitch-damage.js?v=fall125",
-      "./src/ground-marks.js": "./src/ground-marks.js?v=fall125",
-      "./src/turf-debris.js": "./src/turf-debris.js?v=fall125",
-      "./src/replay.js": "./src/replay.js?v=fall125",
-      "./src/field-track.js": "./src/field-track.js?v=fall125",
-      "./src/field-sound.js": "./src/field-sound.js?v=fall125",
-      "./src/match-sound.js": "./src/match-sound.js?v=fall125",
-      "./src/ai/goalkeeper.js": "./src/ai/goalkeeper.js?v=fall125",
-      "./src/sfx.js": "./src/sfx.js?v=fall125",
-      "./src/audioctx.js": "./src/audioctx.js?v=fall125",
-      "./src/voice.js": "./src/voice.js?v=fall125",
-      "./src/commentary.js": "./src/commentary.js?v=fall125",
-      "./src/commentary-play.js": "./src/commentary-play.js?v=fall125",
-      "./src/crowd.js": "./src/crowd.js?v=fall125",
-      "./src/turf-blades.js": "./src/turf-blades.js?v=fall125",
-      "./src/turf.js": "./src/turf.js?v=fall125",
-      "./src/daylight.js": "./src/daylight.js?v=fall125",
-      "./src/supporters.js": "./src/supporters.js?v=fall125",
-      "./src/camera-crew.js": "./src/camera-crew.js?v=fall125",
-      "./src/discipline.js": "./src/discipline.js?v=fall125",
-      "./src/card-scene.js": "./src/card-scene.js?v=fall125",
-      "./src/terraces.js": "./src/terraces.js?v=fall125",
-      "./src/scene.js": "./src/scene.js?v=fall125",
-      "./src/canopy.js": "./src/canopy.js?v=fall125",
-      "./src/sun-shadows.js": "./src/sun-shadows.js?v=fall125",
-      "./src/stadium-light.js": "./src/stadium-light.js?v=fall125",
-      "./src/atmosphere.js": "./src/atmosphere.js?v=fall125",
-      "./src/quadpool.js": "./src/quadpool.js?v=fall125",
-      "./src/rimlight.js": "./src/rimlight.js?v=fall125",
-      "./src/resolution.js": "./src/resolution.js?v=fall125",
-      "./src/crt.js": "./src/crt.js?v=fall125",
-      "./src/broadcast.js": "./src/broadcast.js?v=fall125",
-      "./src/radar.js": "./src/radar.js?v=fall125",
-      "./src/ball.js": "./src/ball.js?v=fall125",
-      "./src/goal-net.js": "./src/goal-net.js?v=fall125",
-      "./src/goal-frame.js": "./src/goal-frame.js?v=fall125",
-      "./src/frame-blend.js": "./src/frame-blend.js?v=fall125",
-      "./src/goal.js": "./src/goal.js?v=fall125",
-      "./src/corners.js": "./src/corners.js?v=fall125",
-      "./src/kitnum.js": "./src/kitnum.js?v=fall125",
-      "./src/body-light.js": "./src/body-light.js?v=fall125",
-      "./src/fabric.js": "./src/fabric.js?v=fall125",
-      "./src/headshape.js": "./src/headshape.js?v=fall125",
-      "./src/line-flags.js": "./src/line-flags.js?v=fall125",
-      "./src/officials.js": "./src/officials.js?v=fall125",
-      "./src/advantage.js": "./src/advantage.js?v=fall125",
-      "./src/ai/cover.js": "./src/ai/cover.js?v=fall125",
-      "./src/ai/fieldplayer.js": "./src/ai/fieldplayer.js?v=fall125",
-      "./src/ai/finish.js": "./src/ai/finish.js?v=fall125",
-      "./src/ai/passing.js": "./src/ai/passing.js?v=fall125",
-      "./src/ai/save.js": "./src/ai/save.js?v=fall125",
-      "./src/ai/shape.js": "./src/ai/shape.js?v=fall125",
-      "./src/ai/steering.js": "./src/ai/steering.js?v=fall125",
-      "./src/ai/team.js": "./src/ai/team.js?v=fall125",
-      "./src/anim.js": "./src/anim.js?v=fall125",
-      "./src/confetti.js": "./src/confetti.js?v=fall125",
-      "./src/difficulty.js": "./src/difficulty.js?v=fall125",
-      "./src/flares.js": "./src/flares.js?v=fall125",
-      "./src/gloves.js": "./src/gloves.js?v=fall125",
-      "./src/keeper-pose.js": "./src/keeper-pose.js?v=fall125",
-      "./src/light-score.js": "./src/light-score.js?v=fall125",
-      "./src/line.js": "./src/line.js?v=fall125",
-      "./src/match-random.js": "./src/match-random.js?v=fall125",
-      "./src/mirror.js": "./src/mirror.js?v=fall125",
-      "./src/pose.js": "./src/pose.js?v=fall125",
-      "./src/setpieces.js": "./src/setpieces.js?v=fall125",
-      "./src/touch-pad.js": "./src/touch-pad.js?v=fall125",
-      "./src/touch.js": "./src/touch.js?v=fall125",
-      "./src/tvset.js": "./src/tvset.js?v=fall125",
-      "./src/penalties.js": "./src/penalties.js?v=fall125",
-      "./src/shootout-view.js": "./src/shootout-view.js?v=fall125",
-      "./src/shootout.js": "./src/shootout.js?v=fall125",
-      "./src/roof-mesh.js": "./src/roof-mesh.js?v=fall125",
-      "./src/solar-cycle.js": "./src/solar-cycle.js?v=fall125",
-      "./src/stadium-air.js": "./src/stadium-air.js?v=fall125",
-      "./src/puddles.js": "./src/puddles.js?v=fall125",
-      "./src/kit-dirt.js": "./src/kit-dirt.js?v=fall125",
-      "./src/wet-grass.js": "./src/wet-grass.js?v=fall125",
-      "./src/conditions.js": "./src/conditions.js?v=fall125",
-      "./src/winter.js": "./src/winter.js?v=fall125",
-      "./src/snowfall.js": "./src/snowfall.js?v=fall125",
-      "./src/material-light.js": "./src/material-light.js?v=fall125",
-      "./src/pitch-relief.js": "./src/pitch-relief.js?v=fall125",
-      "./src/reflections.js": "./src/reflections.js?v=fall125",
-      "./src/ball-spin.js": "./src/ball-spin.js?v=fall125",
-      "./src/bench.js": "./src/bench.js?v=fall125",
-      "./src/bench-view.js": "./src/bench-view.js?v=fall125",
-      "./src/change-scene.js": "./src/change-scene.js?v=fall125",
-      "./src/changes.js": "./src/changes.js?v=fall125",
-      "./vendor/three.core.js": "./vendor/three.core.js?v=fall125",
-      "three": "./vendor/three.module.js",
-      "three/addons/": "./vendor/jsm/"
-    } }
-  </script>
   <script type="module">
-    const entry='./src/main.js?v=fall125';
+    const entry='./src/lobby.js?v=match127';
     try {
       if (HTMLScriptElement.supports?.('importmap')) await import(new URL(entry,document.baseURI).href);
-      else await (await import(new URL('./src/compatibility.js?v=fall125',document.baseURI).href)).start(entry);
+      else await (await import(new URL('./src/compatibility.js?v=match127',document.baseURI).href)).start(entry);
     } catch (error) {
-      document.getElementById('air-loading').textContent='НЕ УДАЛОСЬ ЗАПУСТИТЬ ИГРУ · ОБНОВИ СТРАНИЦУ';
+      gate.removeEventListener('click',rememberTap);
+      gate.removeAttribute('aria-busy');
+      gate.classList.add('failed');
+      document.getElementById('sg-yes').onclick=()=>location.reload();
+      document.querySelector('#sg-yes span').textContent='Загрузить заново';
+      document.getElementById('air-loading').textContent='Не удалось открыть меню';
       throw error;
     }
   </script>

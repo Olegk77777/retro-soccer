@@ -56,14 +56,14 @@ test('трава воспроизводится без случайности м
   assert.ok(a.filter(x=>x<60).length>100);
 });
 
-test('оттенки зелени меняются участками, сохраняют средний тон и не зависят от запуска', () => {
-  const ground=()=>{
+test('оттенки зелени меняются участками, сохраняют средний тон и не зависят от запуска', async () => {
+  const ground=async ()=>{
     const canvas={width:336,height:224}, data=new Uint8ClampedArray(canvas.width*canvas.height*4).fill(128);
-    gradeTurf({canvas,getImageData:()=>({data}),putImageData(){}},'clean',8);
+    await gradeTurf({canvas,getImageData:()=>({data}),putImageData(){}},'clean',8);
     return data;
   };
-  const a=ground(), colors=new Set();
-  assert.deepEqual(a,ground());
+  const a=await ground(), colors=new Set();
+  assert.deepEqual(a,await ground());
   let green=0, slope=0;
   for (let i=0;i<a.length;i+=4) {
     colors.add(a[i]-a[i+2]);

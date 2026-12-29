@@ -1,3 +1,4 @@
+import { prepare } from './warmup.js';
 // Игрок: модель из Blender (models/player.glb, риг Mixamo, 34 клипа и процедурная работа суставов).
 // Пока glb грузится (или если не загрузился) — капсула-заглушка, геймплей тот же.
 
@@ -42,11 +43,12 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=fall125')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=match127')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
-      .then((gltf) => buildHeadMorphs(buildDerivedClips(gltf)));
+      .then((gltf) => prepare(()=>buildDerivedClips(gltf)))
+      .then((gltf) => prepare(()=>buildHeadMorphs(gltf)));
   }
   return modelPromise;
 }
@@ -310,7 +312,10 @@ export class Player {
     this._eatEdge = { shot: false, pass: false, through: false };
 
     this.modelReady = loadPlayerModel()
-      .then((gltf) => this.attachModel(gltf))
+      .then(async gltf=>{
+        const face=await prepare(()=>faceTexture(this.look || {}));
+        return prepare(()=>this.attachModel(gltf,face));
+      })
       .catch((e) => console.error('Модель игрока не загрузилась, остаёмся на капсуле:', e));
 
     scene.add(this.group);
@@ -319,7 +324,7 @@ export class Player {
     this.reset();
   }
 
-  attachModel(gltf) {
+  attachModel(gltf,faceTex=faceTexture(this.look || {})) {
     const P = CONFIG.player;
     this.model = cloneSkeleton(gltf.scene);
     // Рост и телосложение — из JSON состава. Модель одна на всех, разными
@@ -351,7 +356,6 @@ export class Player {
     const EM = CONFIG.player.emissive;
     const R = CONFIG.atmosphere.rim;
     const kitTex = getKitTexture(gltf, this.kitTexture, this.kitColor, L);
-    const faceTex = faceTexture(L || {});
     const contact = bodyLight();
     this.model.traverse((o) => {
       if (!o.isMesh) return;

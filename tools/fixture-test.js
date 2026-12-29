@@ -22,7 +22,8 @@ export function checkFixture({match:m,ball,goals,CONFIG:C}=window.DBG) {
   side('away');
   ok(m.controlled?.team===b && !a.players[9].passAssist && !!b.players[9].passAssist,
     'Передачи и управление перешли второй команде');
-  el('sg-no').click();
+  if(el('sg-sound').getAttribute('aria-pressed')==='true')el('sg-sound').click();
+  el('sg-yes').click();
   // Заставка может длиться дольше матча, пока человек выбирает момент паса.
   m.replay.elapsed+=C.match.realMinutes*60+1;
   step(1);

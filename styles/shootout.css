@@ -1,11 +1,5 @@
 /* Серия пенальти. В кадре остаются створ и исполнитель. */
-#sound-gate #cover-links button::before { display:none; }
-#sound-gate #cover-links button { padding:0 .26em; letter-spacing:.005em; }
-#sound-gate #cover-links button#sg-penalties[aria-pressed=true] {
-  color:var(--tv-ink); text-shadow:none; background:var(--tv-gold);
-}
-#sound-gate #cover-links #sg-settings { flex:1.16; }
-body.shootout :is(#scoreboard,#nameplate,#radar,#hint,#power,#pause-buttons,#touch-guide,#pause-plan,#pause-report),
+body.shootout :is(#scoreboard,#nameplate,#radar,#hint,#power,#pause-plan,#pause-report),
 body.shootout:not(.pad-edit) #right-pad .tbtn:not(#btn-shoot),
 body.shootout[data-try=save]:not(.pad-edit) #right-pad,
 body.shootout.paused #penalty-tv,
@@ -85,15 +79,12 @@ body[data-try=save] #penalty-dot { color:white; border-style:dashed; }
 body.touch #penalty-line { display:grid; grid-template-columns:auto auto; text-align:center; }
 body.touch #penalty-help { grid-column:1/-1; }
 @container (max-width:900px) {
-  #sound-gate #cover-links { width:47%; font-size:clamp(9px,1.74cqw,15px); }
-  #sound-gate #cover-links button { padding-inline:.15em; }
   #penalty-line { display:grid; grid-template-columns:auto auto; text-align:center; }
   #penalty-help { grid-column:1/-1; }
   .report-actions { flex-wrap:wrap; }
   .report-actions button { padding:.32em .45em; font-size:.92em; }
 }
 @container (aspect-ratio < 1/1) {
-  #sound-gate #cover-links { width:88%; font-size:clamp(10px,min(3.24cqw,1.92cqh),23px); }
   #penalty-line { display:grid; grid-template-columns:auto auto; text-align:center; font-size:3.3cqw; }
   #penalty-help { grid-column:1/-1; }
   .pens-log span { gap:.22em; }
@@ -103,5 +94,4 @@ body.touch #penalty-help { grid-column:1/-1; }
 @container (max-height:370px) and (aspect-ratio >= 1/1) {
   #penalty-line { font-size:10px; }
   #penalty-board { font-size:10px; }
-  #sound-gate #cover-links { width:48%; }
 }

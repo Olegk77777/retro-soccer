@@ -2,18 +2,18 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { displayChoice, pictureSize } from './resolution.js';
 import { PACK } from './pack.js';
 import { mountFixtureControls } from './match-report.js';
-import { mountDisplay } from './display.js';
-import { mountMenuPad } from './menu-pad.js';
-import { mountAlbum, stepFocus } from './album.js';
+import { lobby } from './lobby.js';
+import { el,spatialFocus,stepFocus } from './menu-ui.js';
+import { printPortrait } from './stickers.js';
+import { yieldUI } from './warmup.js';
+import { pitchData } from './puddles.js';
+import { paintFlag } from './telecast.js';
 import { Rain } from './rain.js';
 import { Winter } from './winter.js';
-import { chooseConditions, randomConditions } from './conditions.js';
 import { InstantReplay } from './instant-replay.js';
 import { Divots } from './divots.js';
-import { lightingChoice } from './daylight.js';
 import { buildStadium } from './scene.js';
 import { Ball } from './ball.js';
 import { Broadcast } from './broadcast.js';
@@ -21,7 +21,7 @@ import { FrameBlend } from './frame-blend.js';
 import { Match } from './match.js';
 import { Input } from './input.js';
 import { CRTPipeline } from './crt.js';
-import { Knob, screenRect, invalidateScreenRect } from './tvset.js';
+import { screenRect, invalidateScreenRect } from './tvset.js';
 import { updateRim } from './rimlight.js';
 import { updateEyes } from './gaze.js';
 import { updateRainSound, updateCrowd, trackFieldSounds, setFieldVolume, previewField } from './sfx.js';
@@ -29,76 +29,41 @@ import { Commentary } from './commentary.js';
 import { Voice } from './voice.js';
 import { loadCrowd, setCrowdVolume } from './crowd.js';
 import { Radar } from './radar.js';
+import { pictureSize } from './resolution.js';
 import { forceAudio, denyAudio, onAudioUnlock } from './audioctx.js';
-import {
-  LEVELS, DEFAULT_LEVEL, applyDifficulty, askedLevel, currentLevel,
-} from './difficulty.js';
 
-// Стенд модели тоже импортирует Player. Банк трибун нужен только матчу.
-loadCrowd();
-
+await yieldUI();
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil:true }); // ступеньки = стиль PS1
 renderer.setPixelRatio(1); // Физический размер буфера уже посчитан в pictureSize.
 
-const viewOptions = new URLSearchParams(location.search);
-const requestedLight = viewOptions.get('light');
-const skySelect=document.getElementById('set-sky'), roofSelect=document.getElementById('set-roof');
-const roofs=await fetch('./data/stadiums.json?v=fall125')
-  .then(r=>r.json()).catch(()=>({arc:{...CONFIG.atmosphere.roof,label:'АРКА'}}));
-for(const [id,profile] of Object.entries(roofs))roofSelect.add(new Option(profile.label,id));
-loadOption(roofSelect,'roof');
-loadOption(skySelect,'sky');
-const scene=buildStadium(lightingChoice(requestedLight,localStorage.getItem('f98.light')),roofs[roofSelect.value]);
-
-// Уровень пиротехники читаем ЗДЕСЬ, а не вместе с остальными настройками
-// ниже: заставка матча зажигает файеры прямо в конструкторе Match, который
-// создаётся через десяток строк. Прочитай позже — и «выкл» успеет только
-// погасить уже зажжённое, вместе с прозвучавшим шипением.
-// Number(null) === 0, а 0 — это законное значение «выкл», поэтому проверять
-// надо СЫРУЮ строку. Ровно на этом уже горел износ газона: пустой
-// localStorage читался как выбранный ноль.
-const savedPyroRaw = localStorage.getItem('f98.pyro');
-const savedPyro = Number(savedPyroRaw);
-const pyroLevel = (savedPyroRaw !== null && Number.isFinite(savedPyro)
-  && savedPyro >= 0 && savedPyro <= 150) ? savedPyro : 100;
-if (scene.userData.flares) scene.userData.flares.setLevel(pyroLevel / 100);
-if (scene.userData.confetti) scene.userData.confetti.setLevel(pyroLevel / 100);
-
-// УРОВЕНЬ СЛОЖНОСТИ читаем тоже ДО создания матча. Технически он мог бы
-// применяться и позже (CONFIG нигде не кэшируется — и AI, и вратарь, и физика
-// берут поля внутри методов на каждом кадре), но расстановка снимается в
-// конструкторе Match, а заставка идёт уже по выбранному уровню. Это бесплатно
-// и снимает целый класс будущих «а это поле, оказывается, читалось раньше».
-// Ключ хранит СТРОКОВЫЙ id, а не индекс: Number(null) === 0, и уровень с
-// индексом 0 был бы неотличим от «ключа нет» (эта грабля в проекте уже дважды
-// стреляла — износ газона и пиротехника).
-const savedLevel = localStorage.getItem('f98.difficulty');
-applyDifficulty(askedLevel() ||
-  (LEVELS.some((l) => l.id === savedLevel) ? savedLevel : DEFAULT_LEVEL));
+const roof=lobby.prefs.roof();
+const scene=await buildStadium(el('set-light').value,roof);
+const stadium=scene.userData.light;
+// Заставка зажигает файеры в конструкторе, поэтому проверяем уровень заранее.
+const pyro=+el('set-pyro').value/100;
+scene.userData.flares?.setLevel(pyro);
+scene.userData.confetti?.setLevel(pyro);
+lobby.progress('Готовим выход команд',35);
+await yieldUI();
 
 const goals = scene.userData.goals;
 const ball = new Ball(scene, goals);
+await yieldUI();
 const broadcast = new Broadcast(scene);
 const divots = scene.userData.divots = new Divots(scene,renderer);
 const rain = scene.userData.rain = new Rain(scene,divots.damage);
 const winter = scene.userData.winter = new Winter(scene,renderer);
 const input = new Input();
+input.suspended=true;
 const crt = new CRTPipeline(renderer);
 const voice = new Voice(PACK);
 const commentary = new Commentary(voice);
 
-// Матч 11×11: команды приходят из пака атрибутики (см. src/pack.js).
-// Пак уже загружен к этому моменту — модуль ждёт его на верхнем уровне.
-let match = null;
-if (PACK.teams) {
-  match = new Match(scene, ball, goals, input, PACK.teams);
-  match.replay.rain=rain;
-  match.replay.winter=winter;
-  trackFieldSounds(match.replay);
-} else {
-  console.error('Пак без составов: матч не запущен.');
-}
+const match=new Match(scene,ball,goals,input,PACK.teams);
+match.replay.rain=rain;
+match.replay.winter=winter;
+trackFieldSounds(match.replay);
 
 const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 16 / 9, 0.5, 400);
 // Сразу ставим камеру на позицию ТВ-оператора (lerp в цикле — только для слежения за мячом)
@@ -119,724 +84,44 @@ if (channelLogo && PACK.textures.channelLogo) {
   channelLogo.src = PACK.textures.channelLogo;
 }
 
-// ===== Панель телевизора =====
-// Настройки картинки живут на КОРПУСЕ, а не в меню: канал, яркость, контраст
-// и цвет — аналоговые ручки, чёткость и износ газона — клавиши. В меню
-// осталось только то, чего на телевизоре 98-го быть не могло (геймплей,
-// камера, справочник управления).
+const radar=new Radar(el('radar'));
+const settingsPanel=el('settings'),album=lobby.album;
+const audioTap=el('audio-tap');
+let gateOpen=true,audioTimer;
 
-const remember = (key, value) => {
-  try { localStorage.setItem(key, String(value)); } catch (e) { /* приватный режим */ }
-};
-
-// Разовая ссылка может показать другой ракурс и экипировку. Личный
-// выбор меняется только при ручном переключении в самой игре.
-function loadOption(select,name) {
-  const valid=value=>[...select.options].some(o=>o.value===value);
-  const id=[viewOptions.get(name),localStorage.getItem('f98.'+name)].find(valid);
-  if(id!=null) select.value=id;
-}
-function saveOption(name,value) {
-  remember('f98.'+name,value);
-  if (!viewOptions.has(name)) return;
-  viewOptions.delete(name);
-  const url=new URL(location.href);
-  url.searchParams.delete(name);
-  history.replaceState(history.state,'',url);
-}
-
-// В заставке сразу видны все варианты света. В настройках матч на паузе,
-// поэтому смена времени не съедает разбег и не прерывает передачу.
-const stadium=scene.userData.light;
-stadium.skyMode=skySelect.value;
-roofSelect.addEventListener('change',()=>{
-  scene.userData.setRoof(roofs[roofSelect.value]);
-  saveOption('roof',roofSelect.value);
+function closeGate(sound) {
+  if(!gateOpen)return;
+  lobby.prefs.mix(sound);
+  if(sound) {
+    // С геймпада браузер иногда ждёт касания. Подсказка гаснет,
+    // только когда ожил общий звуковой контекст.
+    audioTimer=setTimeout(()=>{audioTap.hidden=false;},950);
+    onAudioUnlock(()=>{clearTimeout(audioTimer);audioTap.hidden=true;});
+    forceAudio();
+  } else denyAudio();
+  gateOpen=false;
+  input.clear();
+  input.suspended=false;
+  el('sound-gate').classList.add('hide');
+  document.body.classList.remove('front');
+  document.activeElement?.blur();
+  el('set-duration').disabled=true;
+  if(lobby.series)match.startShootout(true);
+  lobby.relayout();
   crt.cut();
-});
-skySelect.addEventListener('change',()=>{
-  stadium.skyMode=skySelect.value;
-  saveOption('sky',skySelect.value);
-  crt.cut();
-});
-const selector=document.getElementById('set-light');
-const shade=document.getElementById('set-shade');
-const buttons=document.getElementById('light-modes');
-const weather=document.getElementById('set-weather'), weatherButtons=document.getElementById('weather-modes');
-const randomButton=document.getElementById('random-conditions'), conditions=document.getElementById('set-conditions');
-const currentPair=()=>({light:stadium.mode,weather:CONFIG.weather.mode});
-
-// Для поля и просмотра из альбома действует один комплект. Выбор
-// конкретного рукава сохраняет силу при жеребьёвке и смене погоды.
-const kitSelect=document.getElementById('set-kit');
-loadOption(kitSelect,'kit');
-function fieldKit() {
-  const kit=kitSelect.value==='auto' ? (CONFIG.weather.mode==='snow'?'winter':'short') : kitSelect.value;
-  match?.changes.dress(kit);
-}
-kitSelect.addEventListener('change',()=>{
-  fieldKit();
-  saveOption('kit',kitSelect.value);
-  crt.cut();
-});
-
-function presentConditions(pair,random) {
-  const W=CONFIG.weather;
-  W.mode=pair.weather;
-  rain.set(W.wet);
-  winter.set(pair.weather==='snow');
-  fieldKit();
-  stadium.select(pair.light);
-  selector.value=stadium.mode;
-  weather.value=W.mode;
-  for(const b of buttons.children)b.setAttribute('aria-pressed',String(b.value===stadium.mode));
-  for(const b of weatherButtons.children)b.setAttribute('aria-pressed',String(b.value===W.mode));
-  shade.disabled=skySelect.disabled=!stadium.profile.sun;
-  conditions.value=random?'random':'manual';
-  randomButton.setAttribute('aria-pressed',String(random));
-  const label=selector.selectedOptions[0].text+' · '+weather.selectedOptions[0].text;
-  randomButton.title=random ? label+' · Нажми, чтобы закрепить' : 'Случайное время суток и погода на каждый матч';
-  if(random)remember('f98.lastConditions',pair.light+' '+pair.weather);
-  crt.cut();
+  lastFrame=performance.now();
 }
 
-// Сохраняем личный выбор только по команде пользователя. Пара из ссылки
-// действует один раз. После отключения жеребьёвки остаётся видимая пара.
-function setConditions(pair,random=false) {
-  const wasRandom=randomButton.getAttribute('aria-pressed')==='true';
-  const previous=currentPair();
-  presentConditions(pair,random);
-  saveOption('conditions',conditions.value);
-  if(random||wasRandom||pair.light!==previous.light)saveOption('light',pair.light);
-  if(random||wasRandom||pair.weather!==previous.weather)saveOption('weather',pair.weather);
-}
-function shuffle(enabled) {
-  setConditions(enabled ? chooseConditions(currentPair()) : currentPair(),enabled);
-}
-for(const [id,mode] of Object.entries(CONFIG.atmosphere.lighting.modes)) {
-  selector.add(new Option(mode.label,id));
-  const b=document.createElement('button');
-  b.type='button';
-  b.value=id;
-  b.textContent=mode.label;
-  b.addEventListener('click',()=>setConditions({...currentPair(),light:id}));
-  buttons.appendChild(b);
-}
-for(const b of weatherButtons.children)b.addEventListener('click',()=>{
-  const id=b.value==='rain' && CONFIG.weather.wet && conditions.value==='manual' ? 'dry' : b.value;
-  setConditions({...currentPair(),weather:id});
-});
-randomButton.addEventListener('click',()=>shuffle(conditions.value!=='random'));
-conditions.addEventListener('change',()=>shuffle(conditions.value==='random'));
-weather.addEventListener('change',()=>setConditions({...currentPair(),weather:weather.value}));
-selector.addEventListener('change',()=>setConditions({...currentPair(),light:selector.value}));
-document.getElementById('sg-teams').textContent=PACK.teams?.map(t=>t.name).join(' — ') || PACK.title;
-document.getElementById('sg-venue').textContent=PACK.venue;
-loadOption(weather,'weather');
-if(randomConditions(viewOptions,localStorage.getItem('f98.conditions'))) {
-  const [light,sky]=(localStorage.getItem('f98.lastConditions')||'').split(' ');
-  presentConditions(chooseConditions({light,weather:sky}),true);
-} else presentConditions({light:stadium.mode,weather:weather.value},false);
-if(match)match.onRematch=()=>{
-  rain.reset();
-  winter.reset();
-  if(conditions.value==='random')presentConditions(chooseConditions(currentPair()),true);
-};
-loadOption(shade,'shade');
-stadium.setShade(Number(shade.value));
-shade.addEventListener('change',()=>{
-  stadium.setShade(Number(shade.value));
-  saveOption('shade',shade.value);
-  crt.cut();
-});
-
-// Размер сцены и выхода меняются одновременно. Настройка на корпусе
-// и выбор в меню управляют одним значением, в ссылке режим временный.
-let displayDensity;
-const keySharp=document.getElementById('key-sharp');
-const resolution=document.getElementById('set-resolution');
-const actualPixels=document.getElementById('actual-pixels');
-const gl=renderer.getContext();
-const pixelLimit=Math.min(renderer.capabilities.maxTextureSize,
-  gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
-for(const [value,title] of CONFIG.render.heights) resolution.add(new Option(title,String(value)));
-resolution.value=String(displayChoice(viewOptions.get('resolution'),localStorage.getItem('f98.renderHeight')));
-function applyQuality() {
-  remember('f98.renderHeight',resolution.value);
-  if(viewOptions.has('resolution')) {
-    viewOptions.delete('resolution');
-    const url=new URL(location.href);
-    url.searchParams.delete('resolution');
-    history.replaceState(history.state,'',url);
-  }
-  resize();
-}
-resolution.addEventListener('change',applyQuality);
-keySharp.addEventListener('click',()=>{
-  resolution.selectedIndex=(resolution.selectedIndex+1)%resolution.options.length;
-  applyQuality();
-});
-
-// --- Клавиша ГАЗОН. Износ поля пятью ступенями ---
-const keyPitch = document.getElementById('key-pitch');
-const WEARS = [0, 25, 50, 75, 100];
-let wearIdx = 2;
-const wearSelect = document.getElementById('set-wear');
-for(const n of WEARS) wearSelect.add(new Option(n+'%',String(n)));
-wearSelect.addEventListener('change',()=>applyPitchWear(Number(wearSelect.value),true));
-const angleSelect = document.getElementById('set-angle');
-loadOption(angleSelect,'angle');
-broadcast.setAngle(angleSelect.value);
-angleSelect.addEventListener('change',()=>{
-  broadcast.setAngle(angleSelect.value);
-  saveOption('angle',angleSelect.value);
-  crt.cut();
-});
-
-function wearLabel(v) {
-  if (v === 50) return 'середина';
-  if (v <= 15) return 'ухожен';
-  if (v <= 35) return 'лёгкий';
-  if (v <= 65) return 'умерен.';
-  if (v <= 85) return 'поношен';
-  return 'вытоптан';
-}
-
-function applyPitchWear(value, save = false) {
-  const v = WEARS.reduce((a, b) => (Math.abs(b - value) < Math.abs(a - value) ? b : a), WEARS[2]);
-  wearIdx = WEARS.indexOf(v);
-  wearSelect.value = String(v);
-  keyPitch.querySelector('b').textContent = `${v}% ${wearLabel(v)}`;
-  scene.userData.setPitchWear(v / 100);
-  if (save) remember('f98.pitchWear', v);
-}
-
-// Number(null) === 0, поэтому проверять надо СЫРУЮ строку: без этого пустой
-// localStorage читался как «износ 0%» и поле стартовало ухоженным.
-const savedWearRaw = localStorage.getItem('f98.pitchWear');
-const savedWear = Number(savedWearRaw);
-applyPitchWear(savedWearRaw !== null && Number.isFinite(savedWear) &&
-  savedWear >= 0 && savedWear <= 100
-  ? savedWear : CONFIG.atmosphere.pitchWear.default * 100);
-keyPitch.addEventListener('click', () => {
-  applyPitchWear(WEARS[(wearIdx + 1) % WEARS.length], true);
-});
-
-// --- Рисунок покоса: отдельная настройка, не связанная с износом ---
-// Варианты и подписи живут в CONFIG вместе с самим рисунком: добавить третий
-// можно без дублирования идентификаторов между сценой и меню.
-const pitchPatternSelect = document.getElementById('set-pitch-pattern');
-const PITCH_PATTERNS = CONFIG.atmosphere.pitchTexture.patterns;
-for (const pattern of PITCH_PATTERNS) {
-  const option = document.createElement('option');
-  option.value = pattern.id;
-  option.textContent = pattern.label;
-  pitchPatternSelect.appendChild(option);
-}
-
-function applyPitchPattern(value, save = false) {
-  const pattern = PITCH_PATTERNS.find((item) => item.id === value)
-    || PITCH_PATTERNS.find((item) => item.id === CONFIG.atmosphere.pitchTexture.defaultPattern)
-    || PITCH_PATTERNS[0];
-  pitchPatternSelect.value = pattern.id;
-  scene.userData.setPitchPattern(pattern.id);
-  if (save) remember('f98.pitchPattern', pattern.id);
-}
-
-applyPitchPattern(localStorage.getItem('f98.pitchPattern'));
-pitchPatternSelect.addEventListener('change', () => {
-  applyPitchPattern(pitchPatternSelect.value, true);
-});
-
-// --- Радар: мини-карта внизу кадра (src/radar.js) ---
-// Ключ читается через !== null, а не Number(getItem()): у отсутствующего
-// ключа getItem даёт null, и наивное чтение выключало бы радар на чистом
-// браузере — та самая грабля ползунка зала.
-const radar = new Radar(document.getElementById('radar'));
-const radarSelect = document.getElementById('set-radar');
-{
-  const saved = localStorage.getItem('f98.radar');
-  const on = saved !== null ? saved === '1' : true; // по умолчанию ВКЛ
-  radar.setEnabled(on);
-  radarSelect.value = on ? '1' : '0';
-}
-radarSelect.addEventListener('change', () => {
-  const on = radarSelect.value === '1';
-  radar.setEnabled(on);
-  remember('f98.radar', on ? '1' : '0');
-});
-
-for (const [name,key] of [['stick-moves','stickMoves'],['auto-moves','autoMoves']]) {
-  const select=document.getElementById('set-'+name);
-  input[key]=localStorage.getItem('f98.'+key)!=='0';
-  select.value=input[key]?'1':'0';
-  select.addEventListener('change',()=>{
-    input[key]=select.value==='1';
-    input.turn.reset();
-    remember('f98.'+key,select.value);
-  });
-}
-
-// --- Ручки картинки: множители ПОВЕРХ пресета ---
-// Пресет задаёт характер канала, ручка правит его под свою комнату — ровно
-// как на настоящем телевизоре. Смена канала ручки не сбрасывает.
-//
-// СБРОС ПРИ ПЕРЕБАЗИРОВКЕ ГРЕЙДИНГА. Когда положение ручек впечатывают в
-// каналы (28.07.2026: ЯРКОСТЬ −1, КОНТРАСТ −2, ЦВЕТ +1 стали нулём), у всех,
-// кто эти ручки уже покрутил, в localStorage лежит старая поправка — и она
-// НАЛОЖИТСЯ на новую базу, удвоив эффект. Поэтому у базы есть версия: сменилась
-// — ручки один раз возвращаются в ноль. Правишь brightness/contrast/saturation
-// пресетов вслед за ручками — обязательно меняй и эту строку.
-const GRADE_BASE = '2026-07-28';
-if (localStorage.getItem('f98.gradeBase') !== GRADE_BASE) {
-  for (const key of ['gain', 'contrast', 'color']) localStorage.removeItem(`f98.knob.${key}`);
-  remember('f98.gradeBase', GRADE_BASE);
-}
-
-const knobs = {};
-const KNOBS = [
-  ['gain', 'knob-gain', 0.70, 1.35],
-  ['contrast', 'knob-contrast', 0.72, 1.32],
-  ['color', 'knob-color', 0.00, 1.70],
-];
-for (const [key, id, min, max] of KNOBS) {
-  const saved = Number(localStorage.getItem(`f98.knob.${key}`));
-  knobs[key] = new Knob(document.getElementById(id), {
-    min, max, def: 1, value: Number.isFinite(saved) && saved > 0 ? saved : 1,
-    // На шкале телевизора не проценты, а отклонение от нуля-середины
-    format: (v) => {
-      const n = Math.round((v - 1) * 20);
-      return n === 0 ? '0' : (n > 0 ? `+${n}` : String(n));
-    },
-    onChange: (v) => {
-      crt.setKnobs({ [key]: v });
-      remember(`f98.knob.${key}`, v.toFixed(3));
-    },
-  });
-}
-crt.setKnobs({ gain: knobs.gain.value, contrast: knobs.contrast.value, color: knobs.color.value });
-
-// --- Ручка КАНАЛ: перебор ТВ-пресетов ---
-// Стартовая картинка — чистый RGB («оригинал»): пусть игрок сам решит, когда
-// накинуть эфирный шум или VHS. Какой пресет стартовый — решают ДАННЫЕ
-// (tv-presets.json → "default"), а выбор игрока переживает перезапуск.
-// Пресеты с "hidden": true остаются в файле, но в переборе не участвуют.
-let presets = [];
-let channelKnob = null;
-
-fetch('./data/tv-presets.json')
-  .then((r) => r.json())
-  .then((data) => {
-    presets = data.presets.filter((p) => !p.hidden);
-    if (!presets.length) throw new Error('в tv-presets.json не осталось видимых пресетов');
-    const saved = localStorage.getItem('f98.tvPreset');
-    const savedIdx = presets.findIndex((p) => p.id === saved);
-    const defIdx = presets.findIndex((p) => p.id === data.default);
-    const start = savedIdx >= 0 ? savedIdx : Math.max(0, defIdx);
-    channelKnob = new Knob(document.getElementById('knob-channel'), {
-      min: 0, max: presets.length - 1, step: 1, def: Math.max(0, defIdx), value: start,
-      format: (i) => presets[i].name,
-      onChange: (i) => {
-        crt.setPreset(presets[i]);
-        remember('f98.tvPreset', presets[i].id);
-      },
-    });
-    crt.setPreset(presets[start]);
-  })
-  .catch((e) => console.error('Не удалось загрузить ТВ-пресеты:', e));
-
-// Браузер меняет размер не во всех режимах. После смены стекла
-// одним шагом обновляем кадр, границы касаний и положение кнопок.
-mountDisplay(input,()=>{
-  invalidateScreenRect();
-  resize();
-  input.touch.layout.apply();
-},()=>{
-  if(!paused && !review?.active && !gateOpen && !album?.open && !match?.interval &&
-      !match?.hud.statsCard.classList.contains('show')) togglePause('touch');
-});
-
-// --- Клавиша НАСТРОЙКИ: меню на стекле ---
-const settingsPanel = document.getElementById('settings');
-const settingsKey = document.getElementById('key-menu');
-const settingsClose = document.getElementById('settings-close');
-let settingsReturn;
-function openSettings(e) {
-  e.stopPropagation();
-  if (album?.open || review?.active || document.body.classList.contains('pad-edit')) return;
-  commentary.quiet();
-  settingsReturn = e.currentTarget;
-  settingsPanel.classList.add('show');
-  settingsPanel.scrollTop = 0;
-  settingsClose.focus({preventScroll:true});
-}
-for (const id of ['sg-settings', 'pause-settings'])
-  document.getElementById(id).addEventListener('click',openSettings);
-settingsKey.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (settingsPanel.classList.contains('show')) settingsClose.click();
-  else openSettings(e);
-});
-settingsClose.addEventListener('click', (e) => {
-  e.stopPropagation();
-  voice.stop();
-  settingsPanel.classList.remove('show','quick','audio-only');
-  settingsPanel.querySelector('h2').textContent = 'Настройки';
-  settingsReturn?.focus({preventScroll:true});
-  settingsReturn = null;
-});
-for (const done of settingsPanel.querySelectorAll('#stadium-done,#sound-done'))
-  done.addEventListener('click',()=>settingsClose.click());
+audioTap.onclick=forceAudio;
+for(const name of ['pointerdown','pointerup','touchstart','touchend'])
+  audioTap.addEventListener(name,e=>e.stopPropagation(),{passive:true});
 window.addEventListener('keydown',e=>{
-  if (!settingsPanel.classList.contains('show')) return;
-  // У селекторов и ползунков остаются их родные стрелки и пробел.
-  e.stopImmediatePropagation();
-  if (e.key === 'Tab') {
+  if(e.code==='Space' && !audioTap.hidden && !paused && !lobby.settings.opened()){
+    e.stopImmediatePropagation();
     e.preventDefault();
-    stepFocus(settingsPanel, e.shiftKey);
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    settingsClose.click();
-  } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('h3')) {
-    e.preventDefault();
-    if (!e.repeat) e.target.click();
+    forceAudio();
   }
 },true);
-
-// --- Складные разделы меню ---
-// Разметку собираем КОДОМ: каждый <h3> забирает под себя всё до следующего
-// <h3>. Так новый раздел не требует ни строчки вёрстки — написал заголовок,
-// и он уже складывается. Стартовое состояние берётся из data-open (длинный
-// справочник управления свёрнут), выбор игрока переживает перезапуск.
-const foldBtn = document.getElementById('settings-fold');
-const sections = [];
-for (const head of [...settingsPanel.querySelectorAll('h3')]) {
-  const body = document.createElement('div');
-  body.className = 'sect';
-  let node = head.nextSibling;
-  while (node && !(node.nodeType === 1 && node.tagName === 'H3')) {
-    const next = node.nextSibling;
-    body.appendChild(node);
-    node = next;
-  }
-  head.after(body);
-  const key = `f98.fold.${head.dataset.key || head.textContent.trim()}`;
-  const saved = localStorage.getItem(key);
-  const open = saved !== null ? saved === '1' : head.dataset.open !== '0';
-  head.classList.toggle('folded', !open);
-  head.tabIndex = 0;
-  head.setAttribute('role','button');
-  head.addEventListener('click', () => {
-    head.classList.toggle('folded');
-    remember(key, head.classList.contains('folded') ? '0' : '1');
-    syncFoldBtn();
-  });
-  sections.push({ head, key });
-}
-
-function syncFoldBtn() {
-  for (const {head} of sections) head.setAttribute('aria-expanded', !head.classList.contains('folded'));
-  const anyOpen = sections.some((s) => !s.head.classList.contains('folded'));
-  foldBtn.textContent = anyOpen ? 'ЗАКРЫТЬ РАЗДЕЛЫ' : 'ОТКРЫТЬ РАЗДЕЛЫ';
-}
-
-foldBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const fold = sections.some((s) => !s.head.classList.contains('folded'));
-  for (const s of sections) {
-    s.head.classList.toggle('folded', fold);
-    remember(s.key, fold ? '0' : '1');
-  }
-  syncFoldBtn();
-  settingsPanel.scrollTop = 0;
-});
-syncFoldBtn();
-
-// Темп игры: множитель хода игрового времени (Game Speed из PES).
-// Пишем прямо в живой CONFIG — frame() читает его каждый кадр, поэтому
-// ползунок меняет темп на ходу, без перезапуска матча.
-const tempoSlider = document.getElementById('set-tempo');
-const tempoVal = document.getElementById('set-tempo-val');
-const TEMPO_LABEL = {
-  70: 'очень размеренный', 80: 'размеренный', 90: 'спокойный',
-  95: 'чуть спокойнее', 100: 'обычный', 110: 'быстрый',
-};
-// Ключ с индексом ПОКОЛЕНИЯ, как у GRADE_BASE в грейдинге. Первая редакция
-// ставила темп 80 %, и это оказалось слишком вязким; у того, кто уже трогал
-// ползунок, в localStorage осталось бы старое число и перекрыло новую базу.
-const savedTempo = Number(localStorage.getItem('f98.gameSpeed2'));
-if (savedTempo >= 70 && savedTempo <= 110) CONFIG.gameSpeed = savedTempo / 100;
-tempoSlider.value = Math.round(CONFIG.gameSpeed * 100);
-tempoVal.textContent = TEMPO_LABEL[tempoSlider.value] || `${tempoSlider.value}%`;
-tempoSlider.addEventListener('input', () => {
-  CONFIG.gameSpeed = Number(tempoSlider.value) / 100;
-  tempoVal.textContent = TEMPO_LABEL[tempoSlider.value] || `${tempoSlider.value}%`;
-  remember('f98.gameSpeed2', tempoSlider.value);
-});
-
-// Отдельные фейдеры пульта. «Без звука» действует на один запуск и не
-// стирает личный баланс. Настоящий ноль сохраняется как любой другой уровень.
-const soundMixer=document.querySelector('.sound-mix');
-const levels = [
-  ['voice', CONFIG.audio.commentary.volume, v=>voice.setVolume(v)],
-  ['crowd', CONFIG.audio.master, setCrowdVolume],
-  ['field', CONFIG.audio.field.volume, v=>setFieldVolume('volume',v)],
-  ['ref', CONFIG.audio.field.referee, v=>setFieldVolume('referee',v)],
-].map(([name,initial,set])=>{
-  const slider=document.getElementById('set-'+name);
-  const value=document.getElementById('set-'+name+'-val');
-  const key='f98.'+name+'Vol';
-  function apply(pct,save=false) {
-    slider.value=pct;
-    const n=Number(slider.value);
-    value.textContent=n ? n+'%' : 'выкл';
-    set(n/100);
-    if (save) remember(key,n);
-  }
-  const saved=localStorage.getItem(key);
-  apply(saved!==null && +saved>=0 && +saved<=100 ? +saved : initial*100);
-  let ready;
-  slider.addEventListener('keydown',e=>{
-    if (e.code.startsWith('Arrow')) e.stopPropagation();
-  });
-  slider.addEventListener('input',()=>{
-    apply(slider.value,true);
-    if (name==='voice' && +slider.value===0) commentary.quiet();
-    if (!gateOpen && +slider.value>0) ready=forceAudio();
-  });
-  // Один пример при отпускании, без вмешательства в матч и запись повтора.
-  slider.addEventListener('change',()=>{
-    if (name!=='crowd' && +slider.value>0) ready?.then(ok=>{
-      if (!ok || gateOpen || !settingsPanel.classList.contains('show')) return;
-      if (name==='voice') voice.preview();
-      else previewField(name);
-    });
-  });
-  return {slider,initial,apply};
-});
-function defaultMix() {
-  for (const {apply,initial} of levels) apply(initial*100,true);
-}
-document.getElementById('sound-defaults').addEventListener('click',()=>{
-  defaultMix();
-  if (!gateOpen) forceAudio();
-});
-
-// --- Стартовый вопрос про звук ---
-// Разрешение на звук живёт РОВНО ОДИН документ: после F5 браузер снова ждёт
-// жеста, и запомнить ответ в localStorage нельзя — жест нужен каждый запуск.
-// До этой плашки первым жестом оказывалось нажатие ПАС на розыгрыше, и всю
-// ТВ-заставку стадион молчал (фидбек Олега 30.07.2026). Пока вопрос висит,
-// ИГРОВОЕ время стоит (frame() отдаёт матчу нулевой dt), а стадион и стекло
-// кинескопа живут — то же деление кадра надвое, что у темпа игры.
-const soundGate = document.getElementById('sound-gate');
-let gateOpen = !!soundGate;
-
-function closeGate() {
-  if (!gateOpen) return;
-  gateOpen = false;
-  soundGate.classList.add('hide');
-  document.getElementById('set-duration').disabled = true;
-  if(document.getElementById('sg-penalties').getAttribute('aria-pressed')==='true')
-    match?.startShootout(true);
-  crt.cut();
-}
-
-if (soundGate) {
-  const audioTap=document.getElementById('audio-tap');
-  audioTap.addEventListener('click',forceAudio);
-  window.addEventListener('keydown',e=>{
-    if(e.code==='Space' && !audioTap.hidden && !paused && !settingsPanel.classList.contains('show')) {
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      forceAudio();
-    }
-  },true);
-  // Тап по плашке не должен взводить игровой жест: слушатели управления сидят
-  // на window, и без остановки всплытия ответ на вопрос заодно копил бы замах
-  // (то же относится к ручкам телевизора).
-  for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) {
-    for (const node of [soundGate,audioTap])
-      node.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
-  }
-  document.getElementById('sg-yes').addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (levels.every(({slider})=>+slider.value===0)) defaultMix();
-    // Зовём СИНХРОННО, прямо в обработчике нажатия: любой setTimeout между
-    // жестом и resume — и браузер считает жест просроченным
-    // При старте с геймпада браузер иногда оставляет resume в ожидании
-    // касания. Подсказка исчезает сразу, как только контекст оживает.
-    const timeout=setTimeout(()=>{audioTap.hidden=false;},950);
-    onAudioUnlock(()=>{clearTimeout(timeout);audioTap.hidden=true;});
-    forceAudio();
-    closeGate();
-  });
-  document.getElementById('sg-no').addEventListener('click', (e) => {
-    e.stopPropagation();
-    denyAudio();                      // глушим контекст целиком: и зал, и свисток
-    for (const {apply} of levels) apply(0);
-    closeGate();
-  });
-  // С клавиатуры: Enter/Пробел — со звуком, Esc — без. keydown тоже считается
-  // жестом пользователя, поэтому разблокировка отсюда работает так же.
-  //
-  // Слушатель в фазе ПЕРЕХВАТА и глушит клавишу целиком: слушатели управления
-  // (src/input.js) сидят на window и зарегистрированы раньше нашего, поэтому
-  // обычный слушатель их уже не остановит — нажатое во время вопроса копилось
-  // бы в буфере намерений и разыграло мяч сразу после ответа.
-  let tabNavigation=false;
-  soundGate.addEventListener('pointerdown',()=>{ tabNavigation=false; });
-  window.addEventListener('keydown', (e) => {
-    if (album?.open) { album.key(e); return; }
-    if (!gateOpen) return;
-    e.stopPropagation();
-    e.preventDefault();
-    if (e.key==='Tab') {
-      tabNavigation=true;
-      stepFocus(soundGate,e.shiftKey);
-    } else if (e.key==='ArrowUp'||e.key==='ArrowDown') {
-      album?.stepLevel(e.key==='ArrowDown'?1:-1);
-    } else if (e.key==='ArrowRight'||e.key==='ArrowLeft') {
-      const i=selector.selectedIndex+(e.key==='ArrowRight'?1:-1);
-      const next=buttons.children[(i+buttons.children.length)%buttons.children.length];
-      if(buttons.contains(document.activeElement)) next.focus();
-      next.click();
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      const focus=document.activeElement;
-      if (tabNavigation && soundGate.contains(focus) && focus.matches('button')) focus.click();
-      else document.getElementById('sg-yes').click();
-    }
-    else if (e.key === 'Escape') document.getElementById('sg-no').click();
-  }, true);
-}
-
-// Помощь в ударах и пасах: слайдеры 10–30%, живут в CONFIG.shot.assist.level
-// и CONFIG.ai.humanPass.assist.level.
-//
-// У ЭТИХ ДВУХ ПОЛЕЙ ДВА ПИСАТЕЛЯ — уровень сложности и ползунок, — и без
-// разведения владельца получается ровно та ловушка, что была с ручками
-// грейдинга: человек однажды поставил 30 %, и на «Профессионале» у него
-// молча стоит помощь «Новичка», то есть уровень наполовину не работает.
-// Разводим «поколением», как GRADE_BASE и f98.gameSpeed2, только поколение
-// здесь — ID УРОВНЯ: сохранённые проценты применяются, ТОЛЬКО если человек
-// крутил их на этом же уровне. Смена уровня возвращает помощь к уровневой.
-const assistSlider = document.getElementById('set-assist');
-const assistVal = document.getElementById('set-assist-val');
-const passSlider = document.getElementById('set-pass-assist');
-const passVal = document.getElementById('set-pass-assist-val');
-const assistOwner = localStorage.getItem('f98.assistOwner');
-const levelNow = currentLevel();
-const mineAssist = levelNow && assistOwner === levelNow.id;
-
-// Одна функция на все входы: у настройки с двумя
-// входами они иначе расходятся, и ползунок показывает одно, а игра играет другое
-function applyShotAssist(pct, save = false) {
-  const v = Math.max(10, Math.min(30, Math.round(pct)));
-  CONFIG.shot.assist.level = v / 100;
-  assistSlider.value = v;
-  assistVal.textContent = v;
-  if (save) remember('f98.shotAssist', v);
-}
-
-function applyPassAssist(pct, save = false) {
-  const v = Math.max(10, Math.min(30, Math.round(pct)));
-  CONFIG.ai.humanPass.assist.level = v / 100;
-  passSlider.value = v;
-  passVal.textContent = v;
-  if (save) remember('f98.passAssist', v);
-}
-
-const savedAssist = Number(localStorage.getItem('f98.shotAssist'));
-applyShotAssist(mineAssist && savedAssist >= 10 && savedAssist <= 30
-  ? savedAssist : CONFIG.shot.assist.level * 100);
-const savedPass = Number(localStorage.getItem('f98.passAssist'));
-applyPassAssist(mineAssist && savedPass >= 10 && savedPass <= 30
-  ? savedPass : CONFIG.ai.humanPass.assist.level * 100);
-
-// Тронул ползунок — с этого момента помощь принадлежит человеку, но только
-// на ТЕКУЩЕМ уровне: сменит уровень — вернётся уровневая
-const claimAssist = () => {
-  const l = currentLevel();
-  if (l) remember('f98.assistOwner', l.id);
-};
-assistSlider.addEventListener('input', () => {
-  applyShotAssist(Number(assistSlider.value), true);
-  claimAssist();
-});
-passSlider.addEventListener('input', () => {
-  applyPassAssist(Number(passSlider.value), true);
-  claimAssist();
-});
-
-// --- Уровень сложности ---
-// Сам уровень уже применён выше (до создания матча) — здесь только контрол.
-// Он идёт ПОСЛЕ ползунков помощи нарочно: уровень задаёт помощь в ударах и
-// пасах, а ползунки остаются ручной поправкой поверх. На загрузке порядок
-// такой: уровень → сохранённое значение ползунка (если человек его трогал);
-// при СМЕНЕ уровня ползунки возвращаются к уровневым и это запоминается.
-// Иначе получилась бы ровно та ловушка, что была с ручками грейдинга: два
-// писателя в одно поле и молча удвоенный эффект.
-const diffSelect = document.getElementById('set-difficulty');
-
-// Смена уровня возвращает помощь к уровневой и снимает «владение» человека:
-// иначе на новом уровне остались бы старые проценты (см. комментарий выше)
-function syncAssistUI() {
-  applyShotAssist(CONFIG.shot.assist.level * 100);
-  applyPassAssist(CONFIG.ai.humanPass.assist.level * 100);
-  try { localStorage.removeItem('f98.assistOwner'); } catch (e) { /* приватный режим */ }
-}
-
-if (diffSelect) {
-  for (const level of LEVELS) {
-    const opt = document.createElement('option');
-    opt.value = level.id;
-    opt.textContent = level.name;
-    diffSelect.appendChild(opt);
-  }
-  const showLevel = (level) => {
-    if (!level) return;
-    diffSelect.value = level.id;
-  };
-  showLevel(currentLevel());
-  diffSelect.addEventListener('change', () => {
-    const level = applyDifficulty(diffSelect.value);
-    remember('f98.difficulty', diffSelect.value);
-    showLevel(level);
-    syncAssistUI();
-  });
-}
-
-const album = match ? mountAlbum(renderer,match,LEVELS,diffSelect) : null;
-soundGate?.removeAttribute('aria-busy');
-
-// Пиротехника: множитель бюджета файеров. 0 — выкл (дым — самая дорогая
-// часть кадра на планшете), 100% — как задумано, 150% — вовсю.
-// Само значение уже прочитано и применено выше, до создания матча.
-const pyroSlider = document.getElementById('set-pyro');
-const pyroVal = document.getElementById('set-pyro-val');
-const PYRO_LABEL = { 0: 'выкл', 50: 'редко', 100: 'как в эфире', 150: 'вовсю' };
-
-function applyPyro(v, save = false) {
-  pyroSlider.value = v;
-  pyroVal.textContent = PYRO_LABEL[v] || `${v}%`;
-  if (scene.userData.flares) scene.userData.flares.setLevel(v / 100);
-  // Серпантин — часть того же зрелища, что и файеры: одна ручка на оба
-  if (scene.userData.confetti) scene.userData.confetti.setLevel(v / 100);
-  if (save) remember('f98.pyro', v);
-}
-
-applyPyro(pyroLevel);
-pyroSlider.addEventListener('input', () => applyPyro(Number(pyroSlider.value), true));
-
-// Настройка камеры: подлёт к дальней бровке (пишем прямо в живой CONFIG)
-const farSlider = document.getElementById('set-far');
-const farVal = document.getElementById('set-far-val');
-farSlider.value = CONFIG.camera.farApproach;
-farVal.textContent = CONFIG.camera.farApproach;
-farSlider.addEventListener('input', () => {
-  CONFIG.camera.farApproach = Number(farSlider.value);
-  farVal.textContent = farSlider.value;
-});
 
 // --- Шкала замаха ---
 const powerEl = document.getElementById('power');
@@ -844,10 +129,20 @@ const powerFill = document.getElementById('power-fill');
 powerEl.style.setProperty('--chip',CONFIG.shot.chip.sweet*100+'%');
 const powerPlace = new THREE.Vector3();
 
+// Рисуем фон паузы ещё раз при повороте, смене ракурса или выходе из повтора.
+let still=false;
 // --- Размер стекла ---
 // Считаем от ЭКРАНА ТЕЛЕВИЗОРА, а не от окна: вокруг него теперь корпус
 // с панелью ручек, и окно заметно шире кадра (src/tvset.js → screenRect).
+let displayDensity;
+const keySharp=el('key-sharp');
+const resolution=el('set-sharp');
+const actualPixels=el('actual-pixels');
+const gl=renderer.getContext();
+const pixelLimit=Math.min(renderer.capabilities.maxTextureSize,
+  gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
 function resize() {
+  still=false;
   displayDensity=window.devicePixelRatio||1;
   const r = screenRect();
   const w = Math.max(1, Math.round(r.width));
@@ -869,8 +164,8 @@ function resize() {
   keySharp.querySelector('b').textContent=height===2160?'4K':height?height+'p':'АВТО';
   const sceneSize=pixels.w+' × '+pixels.h;
   const output=gl.drawingBufferWidth+' × '+gl.drawingBufferHeight;
-  actualPixels.textContent=sceneSize===output?'Кадр '+sceneSize:'Сцена '+sceneSize+' · Вывод '+output;
-  keySharp.title=actualPixels.textContent;
+  actualPixels.textContent=sceneSize===output?'Кадр '+sceneSize:'Сцена '+sceneSize+'\nВывод '+output;
+  keySharp.title=actualPixels.textContent.replace('\n',' · ');
 }
 // screenRect кэширует прямоугольник и сбрасывает кэш по своему слушателю
 // resize; наш обработчик обязан идти ПОСЛЕ него, иначе прочитаем старый размер.
@@ -906,58 +201,73 @@ const pauseCard=document.getElementById('pause-card');
 const review=match ? new InstantReplay(match,crt,stepFocus) : null;
 let paused=false, startWasDown=false, lastInterval=false;
 // Под рукой именно те кнопки, с которых поставили матч на паузу.
-function pauseGuide(device) {
-  const touch=device==='touch', pad=device==='pad';
-  pauseCard.classList.toggle('touch-guide', touch);
-  const keys=pad ? ['', 'A','Y','B','X'] : ['', 'S','W','D','A'];
-  pauseCard.querySelectorAll('#pause-buttons b').forEach((el,i)=>{el.textContent=keys[i]});
-  document.getElementById('pause-options').textContent = pad
-    ? 'Резкий поворот стика — финт  ·  RT — рывок  ·  LB+Y — заброс'
-    : touch ? 'Резкий поворот стика — финт  ·  НА ХОД ↑ — заброс  ·  ПАС ↑ — навес'
-    : 'Резкая смена стрелки — финт  ·  E — рывок  ·  Q+W — заброс';
+const fixtureControls=mountFixtureControls(match,pauseCard,stepFocus,home);
+const menuPad=lobby.pad;
+const pauseSheet=pauseCard.querySelector('.pause-sheet'),leave=el('leave-game');
+for(const [i,id] of ['home','away'].entries()){
+  const team=match.teams[i].data;
+  paintFlag(el('ps-'+id+'-mark'),team);
+  el('ps-'+id).textContent=team.name;
 }
 
-function togglePause(device) {
-  if(review?.active) { review.close(); return; }
-  if (fixtureControls?.plan.opened()) {
-    fixtureControls.plan.close(true);
-    return;
-  }
-  if (gateOpen || album?.open || match?.interval || settingsPanel.classList.contains('show')) return;
-  if (match?.hud.statsCard.classList.contains('show')) {
-    document.getElementById('report-next').click();
-    return;
-  }
-  if (!paused) pauseGuide(typeof device==='string' ? device : input.touch.enabled ? 'touch' : 'keys');
+function confirmExit(show) {
+  pauseSheet.hidden=show;
+  leave.hidden=!show;
+  el(show?'leave-back':'pause-exit').focus({preventScroll:true});
+}
+el('pause-exit').onclick=()=>confirmExit(true);
+el('leave-back').onclick=()=>confirmExit(false);
+el('leave-confirm').onclick=home;
+
+function home() {
+  if(gateOpen)return;
+  gateOpen=true;
+  clearTimeout(audioTimer);
+  audioTap.hidden=true;
+  commentary.reset();
+  denyAudio();
+  input.clear();
+  input.suspended=true;
+  paused=false;
+  pauseCard.hidden=leave.hidden=true;
+  pauseSheet.hidden=false;
+  document.body.classList.remove('paused','pad-edit');
+  document.body.classList.add('front');
+  el('sound-gate').classList.remove('hide');
+  el('set-duration').disabled=false;
+  lobby.prefs.unmix();
+  match.returnToCover();
+  camInit=false;
+  accumulator=0;
+  lobby.guideTopic=lobby.series?'set':'attack';
+  lobby.relayout();
+  el('sg-yes').focus({preventScroll:true});
+}
+
+function togglePause() {
+  if(!leave.hidden)return confirmExit(false);
+  if(review.active)return review.close();
+  if(fixtureControls.plan.opened())return fixtureControls.plan.close(true);
+  if(gateOpen || album.open || match.interval || lobby.settings.opened())return;
+  if(match.hud.statsCard.classList.contains('show'))return el('report-next').click();
   document.body.classList.remove('pad-edit');
-  if (!paused && match) {
+  if(!paused) {
     review.button.hidden=!review.available;
-    document.getElementById('pause-clock').textContent = match.hud.time.textContent;
-    document.getElementById('ps-score').textContent = (match.shootout?.series.score || match.score).join(':');
-    if(match.shootout) {
-      match.shootout.view.cancel();
-      document.getElementById('pause-clock').textContent='СЕРИЯ';
-      document.getElementById('pause-options').textContent='Сторона — ← → или стик. Сила — D, B или касание ворот.';
-    }
+    el('pause-clock').textContent=match.shootout?'Серия пенальти':
+      match.fixture.period+'-й тайм  ·  '+match.hud.time.textContent;
+    el('ps-score').textContent=(match.shootout?.series.score || match.score).join(' : ');
+    match.shootout?.view.cancel();
+    lobby.guideTopic=match.shootout || match.restart ? 'set' :
+      match.possession && match.possession!==match.humanTeam ? 'defend' : 'attack';
   }
   commentary.quiet();
   paused=!paused;
+  input.suspended=paused;
   document.body.classList.toggle('paused',paused);
   pauseCard.hidden=!paused;
+  if(paused)el('pause-resume').focus({preventScroll:true});
+  else document.activeElement?.blur();
   input.clear();
-}
-const fixtureControls = match ? mountFixtureControls(match, pauseCard, stepFocus, viewOptions, loadOption, saveOption) : null;
-const menuPad=mountMenuPad(input,album,fixtureControls);
-for (const key of ['stadium','sound']) {
-  document.getElementById('pause-'+key).addEventListener('click',e=>{
-    e.stopPropagation();
-    settingsPanel.classList.toggle('audio-only',key==='sound');
-    settingsPanel.querySelector('h2').textContent = key === 'sound' ? 'Звук матча' : 'Стадион';
-    settingsReturn = e.currentTarget;
-    settingsPanel.classList.add('quick','show');
-    settingsClose.focus({preventScroll:true});
-    settingsPanel.scrollTop=0;
-  });
 }
 document.getElementById('touch-pause').addEventListener('click', () => togglePause('touch'));
 // Касание титра действует как первый ПАС. Оно не попадает в стик
@@ -979,25 +289,26 @@ board.addEventListener('click',togglePause);
 pauseCard.addEventListener('pointerdown',e=>e.stopPropagation());
 document.getElementById('pause-resume').addEventListener('click',togglePause);
 window.addEventListener('keydown',e=>{
-  if (!paused || document.body.classList.contains('pad-edit')) return;
-  if (e.key==='Tab' || e.key.startsWith('Arrow')) {
-    e.preventDefault();
-    stepFocus(pauseCard,e.shiftKey||e.key==='ArrowLeft'||e.key==='ArrowUp');
-  } else if (e.key==='Escape') {
-    e.preventDefault();
+  if(document.body.classList.contains('pad-edit')) {
+    if(e.key==='Escape'){e.preventDefault();el('pad-done').click();}
+    return;
+  }
+  if(e.key==='Escape'||e.code==='KeyP') {
     e.stopImmediatePropagation();
-    togglePause();
-  } else if (e.key==='Enter'||e.key===' ') {
     e.preventDefault();
-    if (!e.repeat) {
-      if (pauseCard.contains(document.activeElement)) document.activeElement.click();
-      else togglePause();
-    }
+    if(!e.repeat)togglePause();
+    return;
+  }
+  if(!paused || pauseCard.hidden || e.ctrlKey || e.metaKey || e.altKey)return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const back=el(leave.hidden?'pause-resume':'leave-back');
+  if(e.key==='Tab')stepFocus(pauseCard,e.shiftKey);
+  else if(e.key.startsWith('Arrow'))spatialFocus(pauseCard,e.key,back);
+  else if(!e.repeat && (e.key==='Enter'||e.key===' ')){
+    (pauseCard.contains(document.activeElement)?document.activeElement:back).click();
   }
 },true);
-window.addEventListener('keydown',e=>{
-  if (e.code==='KeyP' && !e.repeat) togglePause('keys');
-});
 document.addEventListener('visibilitychange',()=>{
   lastFrame=performance.now();
   if(document.hidden) commentary.quiet();
@@ -1046,6 +357,26 @@ function frame() {
   startWasDown=startDown;
   const stopped=gateOpen || paused || review?.active || settingsPanel.classList.contains('show');
   if(stopped!==input.suspended) { input.clear(); input.suspended=stopped; }
+  // За непрозрачной афишей не крутим стадион на каждом кадре.
+  const livePicture=previewing();
+  if(gateOpen && !livePicture) {
+    still=false;
+    requestAnimationFrame(frame);
+    return;
+  }
+  // Выход в меню не останавливает опрос геймпада. С тяжёлого кадра в паузе
+  // оставляем снимок, пока не нужен показ стадиона, картинки или повтора.
+  const freeze=stopped && !livePicture && !review?.active;
+  const monitoring=stopped && lobby.settings.opened() && settingsPanel.dataset.view==='sound';
+  if(freeze) {
+    updateCrowd(0,!monitoring);
+    updateRainSound(CONFIG.weather.wet,!monitoring);
+    if(still) {
+      requestAnimationFrame(frame);
+      return;
+    }
+  }
+  still=freeze;
   stadiumTime+=dt;
   const t=stadiumTime;
   // Матч всегда получает равные шаги, в точности как автосимуляция.
@@ -1086,10 +417,10 @@ function frame() {
   // отношения не имеет — это та же трибуна, что и волна с дымом
   // Пока настраиваем баланс, нужен тот же уровень трибун, что в игре.
   // Часы фанатского сектора при этом остаются на паузе.
-  const monitoring=stopped && settingsPanel.classList.contains('show') &&
-    (settingsPanel.classList.contains('audio-only') || soundMixer.contains(document.activeElement));
-  updateCrowd(stopped ? 0 : dt,stopped && !monitoring);
-  updateRainSound(CONFIG.weather.wet,stopped && !monitoring);
+  if(!freeze) {
+    updateCrowd(stopped ? 0 : dt,stopped);
+    updateRainSound(CONFIG.weather.wet,stopped);
+  }
   // Адрес передачи выбираем по текущему состоянию игры до подмены поз.
   const preview=match?.passPreview();
   const receiver=preview?.mate || match?.switchTarget(input.switchPreview);
@@ -1269,6 +600,72 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
 
 // Отладка: ?nocrt в адресе — рендер без CRT-прохода
 const NO_CRT = location.search.includes('nocrt');
-window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK, radar, broadcast, commentary, review };
 
+function previewing() {
+  return lobby.settings.opened() && ['stadium','picture'].includes(settingsPanel.dataset.view);
+}
+lobby.relayout=()=>{
+  invalidateScreenRect();
+  resize();
+  input.touch.layout.apply();
+};
+lobby.lost=()=>{
+  if(!paused && !review.active && !gateOpen && !album.open && !match.interval &&
+    !match.hud.statsCard.classList.contains('show'))togglePause();
+};
+lobby.quiet=()=>commentary.quiet();
+lobby.fixture=fixtureControls;
+lobby.review=review;
+lobby.input=input;
+input.menuButton=lobby.button;
+lobby.game={
+  input,renderer,match,scene,roof,radar,broadcast,crt,
+  volume(name,v){
+    if(name==='voice') {
+      voice.setVolume(v);
+      if(!v)commentary.quiet();
+    } else if(name==='crowd')setCrowdVolume(v);
+    else setFieldVolume(name==='ref'?'referee':'volume',v);
+  },
+  preview(name){
+    if(name==='voice')voice.preview();
+    else if(name!=='crowd')previewField(name);
+  },
+};
+lobby.prefs.connect();
+match.chooseTeam(lobby.side);
+album.attach(lobby.game,printPortrait);
+
+const refs=[match.officials.referee,...match.officials.lines].map(ref=>ref.body);
+const squad=match.allPlayers;
+let done=0;
+lobby.progress('Готовим игроков',40);
+await yieldUI();
+pitchData();
+await Promise.all([...squad,...refs].map(async p=>{
+  await p.modelReady;
+  if(!p.steps)throw Error('Не удалось собрать модель игрока');
+  await p.kitMesh?.material.map.userData.printed;
+  if(squad.includes(p)){
+    done++;
+    if(done%2===0)lobby.progress('Игроки  ·  '+done+' из '+squad.length,40+50*done/squad.length);
+  }
+}));
+loadCrowd();
+lobby.progress('Включаем трансляцию',92);
+await yieldUI();
+// Первый настоящий кадр и подготовка шейдеров до перехода с обложки.
+stadium.update(0,match);
+renderer.setRenderTarget(crt.target);
+const shaders=renderer.compileAsync(scene,camera);
+renderer.setRenderTarget(null);
+await shaders;
+await yieldUI();
+drawFrame(0,0,null,null);
+broadcast.restoreVisibility();
+document.body.classList.add('stadium-ready');
+await yieldUI();
+window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK, radar, broadcast, commentary, review };
+lobby.ready(closeGate);
+lastFrame=performance.now();
 frame();
