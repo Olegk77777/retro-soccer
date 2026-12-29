@@ -725,7 +725,9 @@ export class GroundShadows {
     // На ближнем плане у каждой мачты к полутени добавляются проекции
     // 12 участков скелета. По-прежнему одна отрисовка на все фигуры.
     const contacts=scene.userData.press.flatMap(p=>p.sole);
-    const capacity = maxCasters * (13*this.masts.length + 3)+contacts.length;
+    // 12 участков фигуры и общая тень на каждую мачту. Под игроком
+    // ещё 12 контактов, две подошвы и мягкое пятно между ними.
+    const capacity = maxCasters * (13*this.masts.length + 15)+contacts.length;
     this.strength=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
     this.strength.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aShadow',this.strength);
@@ -794,12 +796,14 @@ export class GroundShadows {
     return parts;
   }
 
-  project(parts,index,dx,dz,power) {
+  project(parts,index,dx,dz,power,contact=false) {
     const a=this._from, b=this._to, d=this._dummy;
     for(const [from,to,width,density] of parts) {
       a.setFromMatrixPosition(from.matrixWorld);
       b.setFromMatrixPosition(to.matrixWorld);
       const height=Math.max(0,(a.y+b.y)*.5);
+      const weight=contact ? 1-THREE.MathUtils.smoothstep(height,.12,.49) : 1;
+      if(!weight) continue;
       const x=b.x-a.x+(b.y-a.y)*dx, z=b.z-a.z+(b.y-a.y)*dz;
       const angle=Math.atan2(x,z);
       const blur=this.cfg.penumbra*height;
@@ -809,7 +813,7 @@ export class GroundShadows {
       d.rotation.set(0,angle,0);
       d.scale.set(w,1,len);
       d.updateMatrix();
-      this.strength.setX(index,-power*density*width/w);
+      this.strength.setX(index,-weight*power*density*width/w);
       this.mesh.setMatrixAt(index++,d.matrix);
     }
     return index;
@@ -837,7 +841,7 @@ export class GroundShadows {
       // Остальные три только подсвечивают края. Один буфер, одна отрисовка.
       const key=Math.max(close,S.keyWeight*(1-THREE.MathUtils.smoothstep(cameraDist,S.keyNear,S.keyFar)));
       if(key) pose.group.updateWorldMatrix(true,true);
-      const flat=pose?.downT>0 || pose?.tackleT>0 || pose?.diveT>0;
+      let low=0;
       // В отрицательной половине aShadow — контактная тень. Обе стопы
       // и все четыре луча рисуются одной командой. В полёте ядро тает.
       if (pose?.steps && air<S.contactHeight) {
@@ -857,6 +861,17 @@ export class GroundShadows {
           d.updateMatrix();
           this.strength.setX(i,-S.contact*(1.-raised));
           this.mesh.setMatrixAt(i++,d.matrix);
+        }
+        // Носок уже обновил мировые матрицы до самого таза. Живые
+        // таймеры подката к позе в записанном повторе отношения не имеют.
+        const hips=pose.steps.hips.matrixWorld.elements[13];
+        low=1-THREE.MathUtils.smoothstep(hips,.35,.81);
+        // При подъёме таз уже высоко, а игрок ещё стоит на руках.
+        const chest=hips<1.08 && low<1 ? pose.steps.chest.getWorldPosition(this._from).y : Infinity;
+        const prone=Math.max(low,1-THREE.MathUtils.smoothstep(chest,.84,1.16));
+        if(prone>0) {
+          if(!key) pose.group.updateWorldMatrix(true,true);
+          i=this.project(this.silhouette(pose.steps),i,0,0,S.bodyContact*prone,true);
         }
       }
       // В тени трибуны обе ноги всё равно перекрывают часть небосвода.
@@ -889,7 +904,7 @@ export class GroundShadows {
         const strength=Math.min(1.17*flood,.17*flood+weights[mast++]);
         this.strength.setX(i,strength*(1-.73*shape)/(1+air*1.7));
         d.rotation.set(0, Math.atan2(dx / dist, dz / dist), 0);
-        d.scale.set(S.width + S.widthGrow * len, 1, flat?len*.55:len);
+        d.scale.set(S.width + S.widthGrow * len, 1, len*(1-.45*low));
         d.updateMatrix();
         this.mesh.setMatrixAt(i++, d.matrix);
         if(shape) {

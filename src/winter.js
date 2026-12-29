@@ -137,6 +137,33 @@ export class Winter {
     this.revision++;
   }
 
+  // Прижим в трёх разных местах. Запоминаем касания для этого
+  // падения, чтобы покачивание плеч не оставляло новые следы каждый такт.
+  landing(p,t) {
+    const rig=p.steps, state=this.slides.get(p.fall)??0;
+    if(state===7)return;
+    let printed=state;
+    const hip=rig.hips.getWorldPosition(this.heel), chest=rig.chest.getWorldPosition(this.toe);
+    const dx=chest.x-hip.x,dz=chest.z-hip.z;
+    if(!(state&1) && hip.y<.29) {
+      this.stamp(t,hip.x,hip.z,dx,dz,.32,.242,.94);
+      printed|=1;
+    }
+    if(!(state&2) && chest.y<.31) {
+      this.stamp(t,chest.x,chest.z,dx,dz,.34,.282,.88);
+      printed|=2;
+    }
+    if(!(state&4) && p._fallPhase==='rise') {
+      for(const leg of rig.limbs) {
+        const knee=leg.lower.getWorldPosition(this.toe);
+        if(knee.y>.147)continue;
+        this.stamp(t,knee.x,knee.z,dx,dz,.189,.14,.83);
+        printed|=4;
+      }
+    }
+    if(printed!==state)this.slides.set(p.fall,printed);
+  }
+
   step(m) {
     if(!this.active || m.replay.playing)return;
     if(m.state!=='play'&&m.state!=='restart') {this.rolling=false;return;}
@@ -144,6 +171,10 @@ export class Winter {
     // В протокол повтора входят и судьи, их бутсы касаются того же газона.
     for(const p of m.replay.players || m.allPlayers) {
       if(!p.steps||!p.group.visible||p.sentOff)continue;
+      if(p.fall) {
+        this.landing(p,t);
+        continue;
+      }
       const pos=p.group.position;
       if(p.tackleT>0||p.diveT>0 && pos.y<.12) {
         if(t-(this.slides.get(p)??-1)>.046) {

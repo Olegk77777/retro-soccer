@@ -1,5 +1,6 @@
 // В отдельной вкладке на обложке после загрузки игроков.
 // Подкат с двух сторон, немедленный свисток, борьба за свободный мяч.
+import {Winter} from '../src/winter.js';
 import {ReviewView} from '../src/review-view.js';
 import {matchRandom,sequence} from '../src/match-random.js';
 const dt=1/60;
@@ -101,12 +102,29 @@ export function checkFalls(game=window.DBG) {
       const q=foul.victim,expected=side===1?'free':'penalty';
       ok(m.restart?.type===expected && q.fall?.rough,'Нарушение и продолжение падения'+title);
       let pause=0,stamp,film=0,checked=false;
+      // Отдельный журнал снега, чтобы не менять условия матча на обложке.
+      const winter=new Winter(game.scene,game.renderer);
+      winter.centers=new Float32Array(128);
+      winter.shapes=new Float32Array(128);
+      winter.active=true;
+      const field={state:'restart',ball:{mesh:{position:{y:1}}},replay:{players:[q]}};
+      const ground=game.scene.userData,shadows=ground.shadows;
+      const photo=()=>{
+        shadows.update(ground.light.weights,camera,null,b);
+        const n=shadows.mesh.count;
+        return shadows.mesh.instanceMatrix.array.slice(0,n*16);
+      };
+      let lying=0;
       const whistle=m.restart;
       const distance=()=>Math.hypot(b.mesh.position.x-q.group.position.x,b.mesh.position.z-q.group.position.z);
       const start=distance();
       ok(start>.56 && start<.58 && b.vel.length()>0,'Мяч остался там, где закончился отбор'+title,[start,b.vel.length()]);
       for(let j=0;j<550 && m.restart?.phase!=='ready';j++) {
         step();
+        if(q.fall) {
+          field.replay.elapsed=m.replay.elapsed;
+          winter.step(field);
+        }
         if(q._fallPhase==='down')pause+=dt;
         if(m.restart?.recovery) {
           stamp??=m.clock;
@@ -114,6 +132,20 @@ export function checkFalls(game=window.DBG) {
           film+=dt;
           if(!checked && q._fallPhase==='down' && pause>.55) {
             checked=true;
+            const time=q.downT,limit=shadows.mesh.instanceMatrix.count;
+            const normal=photo();
+            try {
+              q.downT=0;
+              const replay=photo();
+              ok(normal.length/16<=limit && replay.length===normal.length && normal.every((n,j)=>n===replay[j]),
+                'Тень определяется позой, включая перемотку'+title);
+            } finally {q.downT=time;}
+            const records=winter.excerpt(0,field.replay.elapsed);
+            const body=records?.shapes?.some((n,j)=>j%4===3 && n>.20);
+            ok(body,'След корпуса в снегу'+title);
+            lying=winter.count;
+            field.replay.playing=true;winter.step(field);field.replay.playing=false;
+            ok(winter.count===lying,'Повтор не добавляет следов'+title);
             ok(distance()>1.22,'Мяч откатился от падающего'+title,distance());
             const sample=()=>JSON.stringify([q.downT,q.fall,q._fallPhase,b.mesh.position,b.vel,q.group.position,
               m.clock,m.restart.recovery.t,q.poseBlend.bones.map(n=>[n.position,n.quaternion])]);
@@ -128,6 +160,8 @@ export function checkFalls(game=window.DBG) {
           }
         }
       }
+      ok(winter.shapes.some((n,j)=>j%4===3 && n>.134 && n<.18),
+        'При опоре на колено остаётся узкий след'+title);
       ok(checked && b.mesh.position.x===whistle.x && b.mesh.position.z===whistle.z && !b.vel.length(),
         'Мяч на точке только при расстановке'+title);
       ok(pause>=1 && film>2.6,'После свистка остаётся на газоне'+title,[pause,film]);

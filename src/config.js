@@ -4199,6 +4199,7 @@ export const CONFIG = {
       // Развёртка по непрозрачности вернула 1.30 ровно на 0.78.
       opacity: 0.48,       // полутень, к ней добавляем силуэт и опорную стопу
       contact: 1.42,        // отдельное ядро под каждой опорной стопой
+      bodyContact: .94,    // тень в местах, где игрок опирается на газон
       contactHeight: .23,
       contactWidth: .37, contactLength: .59,
       detailNear: 15, detailFar: 27, silhouette: .48, penumbra: .23,
