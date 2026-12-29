@@ -131,14 +131,14 @@ export function positionsForKick(r, defending) {
 
 // Высота подставляется в ту же дискретную баллистику, что у Ball.
 // Прицел учитывает сопротивление воздуха, но полёт после удара совершенно свободный.
-export function launchHeight(dist, speed, target) {
+export function launchHeight(dist, speed, target, start=CONFIG.ball.radius) {
   const B = CONFIG.ball,
     dt = 1 / 60;
   let a = 0,
     b = 17;
   for (let i = 0; i < 12; i++) {
     let x = 0,
-      y = B.radius,
+      y = start,
       vx = speed,
       vy = (a + b) * 0.5;
     for (let f = 0; f < 240 && x < dist; f++) {

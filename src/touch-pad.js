@@ -8,13 +8,13 @@ const C = CONFIG.touch;
 const names = {
   pass: 'ПАС', through: 'НА ХОД', shot: 'УДАР', sprint: 'РЫВОК',
   switch: 'СМЕНА', slide: 'ПОДКАТ', mark: 'ОТБОР', press: 'ПРЕСС',
-  cross: 'НАВЕС', lob: 'ЗАБРОС', feint: 'ФИНТ', keeper: 'ВЫХОД', fake: 'ЛОЖНЫЙ',
+  cross: 'НАВЕС', lob: 'ЗАБРОС', chip:'ПАРАШЮТ', feint: 'ФИНТ', keeper: 'ВЫХОД', fake: 'ЛОЖНЫЙ',
 };
 const charged = action => action === 'pass' || action === 'shot' || action === 'through';
 const byId = id => document.getElementById(id);
 
 function label(el, action) {
-  const alt = flickFor(action, 0, -1, 1);
+  const alt = flickFor(action, 0, -C.flick*1.1, 1);
   el.textContent = names[action];
   if (alt) {
     const sub = document.createElement('i');
@@ -196,7 +196,10 @@ export class TouchPad {
         h.alt = alt;
         label(h.button.el, alt);
         h.button.el.classList.add('alt');
-        if (alt === 'lob') this.input.through.mod = true;
+        if (alt === 'chip') {
+          this.input.shot.mod=true;
+          h.points.push({...toScreen(e),t:e.timeStamp});
+        } else if (alt === 'lob') this.input.through.mod = true;
         else {
           if (alt === 'cross') h.aim = this.input.pass.aim;
           if (charged(this.action)) this.input[this.action].cancel();

@@ -8,6 +8,7 @@ import { matchRandom } from '../match-random.js';
 import { coverPoint, markingPoint } from './cover.js';
 import { shootingLanes, aimSide, squareChance } from './finish.js';
 import { launchHeight } from '../free-kick.js';
+import { chipArc, openChip } from '../chip.js';
 import { CONFIG } from '../config.js';
 import { meetGround, arrive, seek, pursuitBall, separation, distToBall, freeSpace, predictLanding, passStrikeKind } from './steering.js';
 
@@ -1192,9 +1193,17 @@ function aiShoot(p,ball,goalX,distGoal,view=null) {
   const long=Math.min(1,Math.max(0,(distGoal-C.nearAim)/(C.farAim-C.nearAim)));
   const noise=AI.shotNoise*(C.baseNoise+distGoal/AI.shootRange)+long*AI.shotFarError+
     (view.pressed?AI.shotPressNoise:0);
-  const targetZ=side*aim+(matchRandom.next()*2-1)*noise;
+  const keeper=p.team.opponents.find(o=>o.isKeeper);
+  const chipped=keeper && !keeper.downT && p.team.side*p.facing.x>0 &&
+    openChip(pos,goalX,keeper.group.position,view.pressed || view.blocked) && matchRandom.next()<C.chipChance;
+  const targetZ=side*aim*(chipped?C.chipAim:1)+(matchRandom.next()*2-1)*noise;
   const dx=goalX-pos.x, dz=targetZ-pos.z;
   const d=Math.hypot(dx,dz)||1;
+  if(chipped) {
+    const arc=chipArc(d,CONFIG.shot.chip.sweet+C.chipError*(matchRandom.next()*2-1),pos.y);
+    if(p.aiKick(ball,{x:dx/d,z:dz/d},arc.power,arc.lift,0,'chip')) p.recordShot();
+    return;
+  }
   const power=Math.min(AI.shotPowerMax,AI.shotPowerBase+distGoal*AI.shotPowerPerM);
   const high=matchRandom.next()<AI.shotHighChance+(view.blocked?C.overBlock:0);
   const lift=high

@@ -809,6 +809,7 @@ farSlider.addEventListener('input', () => {
 // --- Шкала замаха ---
 const powerEl = document.getElementById('power');
 const powerFill = document.getElementById('power-fill');
+powerEl.style.setProperty('--chip',CONFIG.shot.chip.sweet*100+'%');
 const powerPlace = new THREE.Vector3();
 
 // --- Размер стекла ---
@@ -1051,6 +1052,8 @@ function drawFrame(dt, t, receiver) {
     powerEl.style.display = 'block';
     powerFill.style.width = `${Math.min(input.chargeLevel, 1) * 100}%`;
     powerFill.classList.toggle('over', input.chargeLevel > 1);
+    powerEl.classList.toggle('chip',!!(input.shot.held && input.shot.mod && match?.state==='play' &&
+      !match.controlled?.isKeeper && !match.controlled?.aerialStrike));
   } else {
     powerEl.style.display = 'none';
   }

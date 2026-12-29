@@ -1956,6 +1956,11 @@ export const CONFIG = {
     maxLift: 14,            // предел вертикальной скорости
     noiseZ: 0.35,           // разброс прицела по горизонтали (м) — рычаг баланса
     noiseY: 0.25,           // и по вертикали
+    // Короткая подсечка под мяч. Сила меняет длину до первого отскока.
+    chip: {
+      near:7.5, limit:24, min:5, max:31, sweet:.5, long:1.25,
+      weight:.87, flight:1.245, hang:.0165, error:.76,
+    },
     swipeCurl: 4,           // максимум подкрутки от изгиба свайпа (тач)
 
     // Помощь в ударах (слайдер в НАСТРОЙКАХ, 10–30%; решение Олега, 18.07.2026).
@@ -2310,6 +2315,8 @@ export const CONFIG = {
     // это ДАВЛЕНИЕ (режет точность), а не блок (запрещает удар): принцип
     // Physical Pressure из PES, ресёрч 09
     finish: {
+      chipMin:8, chipMax:23, chipAngle:.70, chipOut:4.35, chipGap:3.2,
+      chipWidth:2.8, chipChance:.52, chipAim:.53, chipError:.145,
       // Обзор створа, опережение защитника и передача под удар.
       observe:.24, keeperStep:.11, aimZ:2.7, gap:.34, center:.38,
       box:16.5, channel:8, route:.5, wait:1.35, gain:4.5, cutback:6.2,

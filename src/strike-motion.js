@@ -12,7 +12,7 @@ const rotate = (bone, x, y, z) => bone.multiply(Q.setFromEuler(E.set(x, y, z, 'Y
 const foot = () => ({ pos: new Vector3(), pitch: 0, turn: 0, valid: false });
 
 export function groundShot(p, kind) {
-  return kind === 'instep' || kind === 'shot' || kind === 'side' ||
+  return kind === 'instep' || kind === 'shot' || kind === 'side' || kind === 'chip' ||
     (kind === 'setpiece' && p.team.match.restart?.direct) ||
     (kind === 'toe' && p.team.match.shotBy === p);
 }
@@ -101,7 +101,8 @@ export class StrikeMotion {
     this.weight = smooth(u);
     const whip = direct ? smooth(1 - left / C.whip) : smooth((this.time - .215) / .31);
     const load = smooth((this.time - .086) / .159);
-    const pull = direct ? 1 - whip : .54 + .34 * load - .41 * whip;
+    const chip = !direct && m.input.shot.mod;
+    const pull = direct ? 1 - whip : (.54 + .34 * load - .41 * whip)*(chip ? .64 : 1);
     this.coil = pull * (1 - .47 * run);
     this.arm = direct ? 1 : .49 + .43 * smooth(this.time / .455);
     this.lunge = direct ? smooth((C.runUp - left) / .16) : 0;
@@ -304,16 +305,20 @@ export class StrikeMotion {
     if (this.run && this.inAir) this.fromY = Math.min(this.fromY, .128 + .04 * this.fromPitch);
     const reach = smooth((dist - .38) / .32);
     const toward = Math.atan2(atX, atZ);
-    this.pitchAt = quick ? .085 : inside ? .10 : .165;
+    this.pitchAt = kick.chip ? .028 : quick ? .085 : inside ? .10 : .165;
+    if(kick.chip) {
+      kick.life=C.jab+.055;
+      this.force=.32;
+    }
     this.turnAt = clamp(lerp(this.angle + side * (inside ? .44 : .075),
       clamp(toward, -1.1, 1.1), reach * smooth((atZ + .38) / .4)), -.94, .94);
     // Сначала находим носок в точке касания сферы, затем голеностоп.
     Q.setFromEuler(E.set(this.pitchAt, this.turnAt, 0, 'YXZ')).multiply(leg.flat);
     V.copy(leg.toe.position).multiplyScalar(.01).applyQuaternion(Q);
-    const rim = CONFIG.ball.radius * .82;
+    const rim = CONFIG.ball.radius * (kick.chip ? .68 : .82);
     this.impact.set(
       atX - lerp(Math.sin(this.angle), Math.sin(toward), reach) * rim / p.model.scale.x,
-      (kick.y - (quick ? .062 : .055)) / p.model.scale.y,
+      (kick.y - (kick.chip ? .098 : quick ? .062 : .055)) / p.model.scale.y,
       atZ - lerp(Math.cos(this.angle), Math.cos(toward), reach) * rim / p.model.scale.z
     ).sub(V);
     this.weight = this.time = this.side = 0;
@@ -410,6 +415,21 @@ export class StrikeMotion {
       return;
     }
 
+    // Подсечка. Движение короче силового, колено остаётся согнутым,
+    // носок идёт под кожей снизу вверх и тянется к голени.
+    if(kick.chip) {
+      const tip=1-(1-clamp(t/.117,0,1))**2;
+      const path=tip*(.213-.074*this.run);
+      this.boot.copy(this.impact);
+      this.boot.y+=tip*(.265+.057*kick.pace);
+      this.boot.x+=Math.sin(this.angle)*path;
+      this.boot.z+=Math.cos(this.angle)*path;
+      this.boot.applyQuaternion(Q.setFromEuler(E.set(0,correction,0)));
+      this.boot.lerp(V.set(.144*side,.094,.15-.17*this.run),down);
+      this.pitch=lerp(this.pitchAt,-.39,tip)*(1-down);
+      this.turn=(lerp(this.turnAt,this.angle+.14*side,tip)+correction)*(1-down);
+      return;
+    }
     // Длину выноса определяет бедро. Если просто поднимать стопу перед
     // корпусом, колено складывается к животу, как при беге на месте.
     const leg = steps.limbs[side === 1 ? 0 : 1];

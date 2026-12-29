@@ -314,6 +314,12 @@ body[data-match=intro] #tv-screen:has(#lineups.show) #channel-logo {
 }
 #power-fill { height:100%; width:0; background:var(--tv-gold); }
 #power-fill.over { background:#ff3829; }
+#power.chip::before {
+  content:''; position:absolute; left:var(--chip); z-index:1;
+  top:-45%; bottom:-45%; width:3px; transform:translateX(-50%);
+  background:var(--tv-white); box-shadow:0 0 0 1px #071536;
+}
+#power.chip #power-fill:not(.over) { background:#70e3ff; }
 body:is([data-match=intro],[data-match=fulltime],[data-match=replay]) #scoreboard,
 body[data-match=fulltime] :is(#goal-flash,#goal-card,#nameplate,#power,#hint,#lineups),
 body:is([data-match=goalpause],[data-match=celebration],[data-match=replay]) :is(#nameplate,#power,#hint,#lineups),
