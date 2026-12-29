@@ -770,6 +770,9 @@ export class Match {
       if (this.introCam.mix <= 0) this.introCam = null;
     }
     if (this.state === 'intro') {
+      // Запись уже отсчитывает шаги, пока команды выходят и ждут паса.
+      // Оставим всё выбранное время суток на сам матч, включая реванш.
+      this.fixture.started = this.replay.elapsed;
       this.updateIntro(dt);
       this.updateHUD();
       return;

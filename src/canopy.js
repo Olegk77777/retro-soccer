@@ -53,12 +53,18 @@ export const roofGLSL=/* glsl */`
            texture(uBowl,vec3(uv+b,depth))+texture(uBowl,vec3(uv-b,depth)));
     return mix(1.,open,uRoof.w);
   }
+  // Один и тот же просвет виден и на небе, и по движению границы на газоне.
+  // Выше кровли ветер на треть быстрее. Проекция облаков не привязана к камере.
+  vec2 cloudUV(vec2 p) {
+    return (p-uFront.xy*1.3)*vec2(.0052,.0058)+vec2(.737,.188);
+  }
+  float cloudShade(float density) {
+    return smoothstep(.40,.678,density+uFront.z*.45-.255);
+  }
   float sunlight(vec3 p) {
     if(uFront.z<=0.)return uFront.w;
-    vec2 uv=(p.xz-uRoof.xy*p.y-uFront.xy)*vec2(.0028,.0036);
-    float cloud=texture2D(uCloudMap,uv+vec2(.285,.56)).r;
-    float shadow=smoothstep(.38,.72,cloud+uFront.z*.67-.265);
-    return uFront.w*(1.-.87*shadow*smoothstep(.0,.39,uFront.z));
+    float cloud=texture2D(uCloudMap,cloudUV(p.xz-uRoof.xy*p.y)).r;
+    return uFront.w*(1.-.755*cloudShade(cloud)*smoothstep(.0,.495,uFront.z));
   }
   float daylight(vec3 p) {
     if(uFront.w<=0.)return 0.;

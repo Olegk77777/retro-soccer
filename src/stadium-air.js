@@ -37,20 +37,39 @@ export function skyDome(scene) {
         sky=mix(sky,uSky[0],smoothstep(.35,.93,h));
         // Облачный слой на высоте 182 м. Широко размытый рисунок на траве
         // совпадает с направлением просвета, если смотреть на солнце.
-        vec2 pos=(cameraPosition.xz+ray.xz*((182.-cameraPosition.y)/max(.08,h))-182.*uRoof.xy-uFront.xy)
-          *vec2(.0028,.0036)+vec2(.285,.56);
-        float density=texture2D(uCloudMap,pos).r;
-        float small=texture2D(uCloudMap,pos*3.3+.36).r;
+        vec2 foot=cameraPosition.xz+ray.xz*((182.-cameraPosition.y)/max(.08,h))-182.*uRoof.xy;
+        vec2 pos=cloudUV(foot);
+        // У солнца оставляем точный рисунок над полем. Дальше проходят
+        // широкие полосы, высотный ветер вытягивает их вдоль горизонта.
+        float outside=smoothstep(64.,174.,length(foot));
+        float field=texture2D(uCloudMap,pos).r;
+        vec2 high=mat2(.117,-.049,.058,.146)*pos;
+        vec2 shear=vec2(texture2D(uCloudMap,high*.61+.84).r,
+                        texture2D(uCloudMap,high*.442-.18).r)-.5;
+        vec2 bank=high+shear*.195;
+        float sheet=texture2D(uCloudMap,bank).r;
+        float small=texture2D(uCloudMap,bank*3.517+.473).r;
+        float fleck=texture2D(uCloudMap,bank*9.7-.22).r;
+        float density=mix(field,sheet*.84+.16*small+.075*(fleck-.5),outside);
         float storm=max(uFront.z,uAir.z);
-        float cloud=smoothstep(.45,.79,density+storm*.48+(small-.5)*.23);
-        cloud*=.21+.79*smoothstep(.0,.19,storm+uFlood*.18);
+        float cloud=smoothstep(.416,.87,density+storm*.408+(small-.5)*.085);
+        cloud=mix(cloud,cloudShade(field), (1.-outside)*(1.-uAir.z));
+        cloud*=.18+.82*smoothstep(.0,.20,storm+uFlood*.19);
         float peak=pow(facing,9.);
-        vec3 vapor=mix(vec3(.73,.81,.9),vec3(1.32,.91,.64),uAir.y);
-        vapor=mix(vapor,vec3(.55,.70,.81),smoothstep(.22,.71,h)*.64);
-        vapor*=1.52-.78*density-.28*small;
-        vapor=mix(vapor,vec3(.39,.45,.52)*(.95-.51*small),uAir.z);
-        vapor=mix(vapor,vec3(.026,.035,.073),uFlood);
-        sky=mix(sky,vapor,cloud*.7*smoothstep(.01,.19,h));
+        // Солнце обрисовывает обращённую к нему кромку. У плотной
+        // середины остаётся холодное основание, в сумерках сиреневое.
+        vec2 toward=mat2(.117,-.049,.058,.146)*(sun.xz-ray.xz*.6);
+        float fringe=texture2D(uCloudMap,bank+toward*.32).r;
+        float edge=clamp(.42+1.65*(sheet-fringe)+.43*small-density*.69,.0,1.);
+        float gap=smoothstep(.17,.9,1.-density);
+        vec3 base=mix(vec3(.29,.39,.54),vec3(.46,.36,.355),uAir.y);
+        vec3 tint=mix(vec3(.89,.92,1.),vec3(1.28,.78,.49),uAir.y);
+        base=mix(base,vec3(.125,.109,.228),uAir.w);
+        tint=mix(tint,vec3(1.,.38,.31),uAir.w);
+        vec3 vapor=mix(base,tint,clamp(.07+.62*gap+edge*(.72+peak*.68),.0,1.));
+        vapor=mix(vapor,vec3(.39,.45,.52)*(1.03-.56*sheet),uAir.z);
+        vapor=mix(vapor,vec3(.026,.035,.073)*(.63+.7*sheet),uFlood*(1.-uAir.w*.4));
+        sky=mix(sky,vapor,cloud*.80*smoothstep(.035,.23,h));
         vec3 warmth=mix(vec3(1.,.89,.67),vec3(1.,.54,.26),uAir.y);
         // Яркая сердцевина проявляется только в просвете и даёт ореол
         // через существующую оптику телевизора, когда солнце в кадре.
@@ -113,13 +132,19 @@ export const mistGLSL=roofGLSL+/* glsl */`
       // В каждой пробе сравнение по глубине, сглаженное четырьмя
       // соседними текселями. Шум неподвижный, повтор не «кипит».
       float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+      // Солнечный диск имеет ширину. Распределяем восемь лучей
+      // по его площади, чтобы от узкой балки не тянулась чёрная полоса.
+      vec2 penumbra=vec2(.59,.57);
       for(int i=0;i<8;i++) {
         vec3 p=mix(a,b,(float(i)+jitter)*.125);
         vec2 q=.5+(p.xz+uRoof.xy*(uRoof.z-p.y)+uShift)*uCanopyScale;
+        vec2 offset=penumbra+.19*uRoof.xy*dot(uRoof.xy,penumbra);
+        q+=uCanopyScale*offset*max(.0,uRoof.z-p.y)*.006;
+        penumbra=mat2(-.73737,.67549,-.67549,-.73737)*penumbra;
         float lit=texture(uBowl,vec3(q,1.-p.y/48.));
         light+=mix(1.,lit,uRoof.w)*exp2(-max(0.,p.y)*.46);
       }
-      light*=.125;
+      light=mix(light*.125,.34,.16*forward);
     } else light=.52;
     float fog=1.-exp2(-.012*span*uAir.x);
     float density=texture2D(uCloudMap,((a.xz+b.xz)*.5-uFront.xy*.23)*.0104).r;
