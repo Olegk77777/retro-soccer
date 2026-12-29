@@ -50,6 +50,16 @@ test('Два длинных силуэта выбираются из соста�
   }
 });
 
+test('№6 · короткая стрижка под машинку остаётся на портрете и в повторе',()=>{
+  for (const pack of ['wc98-real','retro-legends']){
+    const team=JSON.parse(readFileSync(new URL('../data/packs/'+pack+'/teams/home.json',import.meta.url)));
+    const p=team.squad.find(p=>p.number===6);
+    assert.equal(groomKind(p),'buzz');
+    assert.equal(hairSize(p),new HairMotion('buzz').pose.length);
+    assert.ok(hairSize(p)>0 && parseInt(p.skin.slice(1,3),16)>130);
+  }
+});
+
 for(const kind of ['tied','loose']){
   test(kind+' · в разгоне концы отстают, изгиб меняется по длине, корни остаются на месте',()=>{
     const {poses,err,m}=run(kind);

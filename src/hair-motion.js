@@ -7,7 +7,7 @@ const CACHE=new Map(), clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const TAU=Math.PI*2;
 const ZERO_WIND={x:0,z:0};
 const FIXED=50000; // в записи шага 20 мкм достаточно для близкой камеры
-const CROWN={thin:.00165,short:.005,afro:.0074,tied:.0042,loose:.0085};
+const CROWN={buzz:.00045,thin:.00165,short:.005,afro:.0074,tied:.0042,loose:.0085};
 export function groomKind(look){
   const type=look?.hair||'short';
   return type==='long' ? (look.groom==='loose'?'loose':'tied') : type;

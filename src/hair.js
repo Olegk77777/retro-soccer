@@ -44,6 +44,7 @@ const HEAD_BONE_Z = 1.6209;   // высота кости mixamorig:Head в ре�
 const HAIR={segments:88};
 const STYLES={
   none:null,
+  buzz:{lowFront:1.751,lowBack:1.651,grow:.0019,lift:.0014},
   thin:{lowFront:1.756,lowBack:1.650,grow:.007,lift:.001},
   short:{lowFront:1.739,lowBack:1.639,grow:.014,lift:.011},
   afro:{lowFront:1.733,lowBack:1.638,grow:.036,lift:.030},
@@ -128,10 +129,10 @@ export function hairline(style,variant,angle) {
   // Развёртка идёт от −π до π, а секции купола от 0 до 2π.
   // Приводим угол к одной стороне пробора, включая отдельные пряди.
   angle=Math.atan2(Math.sin(angle),Math.cos(angle));
-  const a=Math.abs(angle), tight=style==='thin', cut=style==='short';
+  const a=Math.abs(angle), tight=style==='thin'||style==='buzz', cut=style==='short';
   const height=cut ? [.012,-.002,.008,.002,.004,-.005,.014,.006][variant] :
     style==='afro' ? (variant%2 ? .008:.004) : style==='long' ? (variant===1?.018:.009) : .009;
-  const corner=(tight ? .007 : cut ? .003+.002*Math.sin(variant) : .004)
+  const corner=(style==='buzz' ? .003 : tight ? .007 : cut ? .003+.002*Math.sin(variant) : .004)
     * Math.exp(-((a-.67-.043*Math.sin(variant+2*angle))**2)/.054);
   const part=cut && [1,3,5].includes(variant);
   // Небольшое скругление перед виском. У основания волос
@@ -151,7 +152,7 @@ export function hairline(style,variant,angle) {
   const fall=part ? ease(-.33,.55,sweep)*[0,.009,0,.005,0,.015][variant] : 0;
   const recede=(tight ? .005 : cut && variant===6 ? .008 : .003)
     *ease(.24,.72,a)*(.97+.29*Math.sin(variant+angle*2.));
-  const brow=st.lowFront+height+corner+recede-(tight ? .37:.71)*fringe-fall
+  const brow=st.lowFront+height+corner+recede-(style==='buzz' ? .13:tight ? .37:.71)*fringe-fall
     +(part?.007+.003*Math.cos(5*fore):cut?.001:0);
   const front=THREE.MathUtils.lerp(brow,temple,ease(.46+(tight ? .084:0),1.13,a));
   const cropped=style!=='long';
@@ -160,7 +161,7 @@ export function hairline(style,variant,angle) {
     +blend*(.019+.004*Math.cos(variant))-(cropped?.004*Math.cos(variant*3):0);
   // За виском волосы заходят под верх уха, к затылку сбегают ниже.
   return THREE.MathUtils.lerp(front,neck,ease(1.70,cropped?2.29:2.08,a))
-    +.00106*Math.sin(17*angle+variant)+.00079*Math.cos(37*angle-variant);
+    +(style==='buzz'?.38:1)*(.00106*Math.sin(17*angle+variant)+.00079*Math.cos(37*angle-variant));
 }
 
 // Одна карта направления прядей на все цвета и стрижки. Макушка в центре
@@ -252,7 +253,7 @@ function strandTexture() {
 
 function capGeometry(style,variant,kind) {
   const st=STYLES[style], n=HAIR.segments;
-  const tight=style==='thin', curly=style==='afro', long=style==='long';
+  const tight=style==='thin'||style==='buzz', curly=style==='afro', long=style==='long';
   const volume=style==='short' ? [.29,.79,.47,.57,.65,.81,.24,.62][variant]
     : curly ? (variant%2 ? .33 : .66) : long ? .30:1;
   const swept=long ? .14 : tight || curly ? 0 : [.0,-1,.29,.89,.18,-.94,0,.16][variant];
@@ -265,7 +266,7 @@ function capGeometry(style,variant,kind) {
   function thinning(a,t){
     if(long)return 0;
     const side=ease(.73,1.61,Math.acos(Math.cos(a)));
-    const fall=tight?.239:.178-.032*volume;
+    const fall=style==='buzz'?.35:tight?.239:.178-.032*volume;
     const end=.111+side*(fall-.111+.019*Math.cos(21*a+variant));
     return (.47+.53*side)*(1-ease(-.008,end,t));
   }
@@ -282,7 +283,8 @@ function capGeometry(style,variant,kind) {
     // Одновременно на коже прорисованы отдельные короткие волосы.
     const side=ease(.71,1.15,Math.acos(cos));
     const startSide=(long ? .0011 : tight ? .0025 : .0021)*side;
-    const root=t<0 ? -.005 : -.0006-startSide+(.0038+startSide)*ease(0,.081,t);
+    const root=t<0 ? -.005 : -.0006-startSide+
+      ((style==='buzz'?.0018:.0038)+startSide)*ease(0,.081,t);
     const band=top*.69+.31*layer;
     const contour=1+.51*swept*sin+.17*Math.cos(2*a+variant)*crown;
     const wave=.44*Math.sin(11*a+layer*7+variant)+.38*Math.cos(19*a-12*layer)
@@ -316,7 +318,7 @@ function capGeometry(style,variant,kind) {
     const roots=(.35+.65*shade)*(1.-.29*part*Math.abs(swept));
     const ribbon=.81+.155*Math.sin(39*tilt+1.4*wave);
     const value=Math.max(.128,(.84+.81*band+.21*wave+.13*curl)*roots*ribbon);
-    const base=long ? .57*value+.29*roots:value*1.05+.23*trim*(1.-shade);
+    const base=style==='buzz' ? .52*value+.63*roots+.55*(1.-shade) : long ? .57*value+.29*roots:value*1.05+.23*trim*(1.-shade);
     tones.push(base*1.002,base,base*(.955+.12*(1.-shade)));
   }
   for (let row=0;row<rows.length;row++) {

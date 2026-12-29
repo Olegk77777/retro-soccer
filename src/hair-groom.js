@@ -24,7 +24,7 @@ export function combGeometry(g,kind,variant,surface){
   const {verts,idx,tones,uv,bind,fibre,field}=g;
   const normals=[];
   const capSize=verts.length/3;
-  const loose=kind==='loose',tied=kind==='tied',curly=kind==='afro',thin=kind==='thin';
+  const loose=kind==='loose',tied=kind==='tied',curly=kind==='afro',buzz=kind==='buzz',thin=kind==='thin'||buzz;
   const guides=guidesFor(kind);
   const silk=filamentLayer(kind,variant);
   let seed=0x630419+variant*1469+kind.length*383;
@@ -453,8 +453,8 @@ export function combGeometry(g,kind,variant,surface){
       const far=i<38;
       const phase=span(0,TAU);
       const drift=(curly?span(-.069,.069):.173*sweep+span(-.052,.059))*fade(0,.31,f+.061);
-      const len=(thin?.146:curly?.121:.259)*span(.67,1.41);
-      const lift=(thin?.0017:curly?.0047:.0038)*span(.63,1.31)*(1+.39*front);
+      const len=(buzz?.05:thin?.146:curly?.121:.259)*span(.67,1.41);
+      const lift=(buzz?.00079:thin?.0017:curly?.0047:.0038)*span(.63,1.31)*(1+.39*front);
       const width=(thin?.00085:curly?.00139:.00132)*span(.4,1.42);
       const strand=[];
       const scale=curly?span(.00175,.0044):thin?.00055:.00094;
@@ -533,12 +533,12 @@ export function combGeometry(g,kind,variant,surface){
     const back=fade(.36,-.64,Math.cos(a));
     const lean=span(-.035,.035)+Math.sin(a)*(tied?.141:.032);
     const strand=[];
-    const shift=span(.00032,.00185)*(1+.32*back);
+    const shift=span(.00032,.00185)*(1+.32*back)*(buzz?.34:1);
     const trim=loose||tied?0:fade(.77,-.085,Math.cos(a));
     for(let k=0;k<=4;k++){
       const t=k/4;
       const p=point(a+lean*t,.008+.052*trim+(tied?.192:.122)*t);
-      p.addScaledVector(scalp(p),.0022*Math.sin(.26+t*pi));
+      p.addScaledVector(scalp(p),(buzz?.00052:.0022)*Math.sin(.26+t*pi));
       p.y-=shift*(1-t);
       strand.push(p);
     }
@@ -546,7 +546,7 @@ export function combGeometry(g,kind,variant,surface){
       tile:9+j%6,flip:j%2,sway:.13});
   }
   if(!tied&&!loose){
-    fringe();
+    if(!buzz)fringe();
     // Тонкий край на затылке. Начало в тени верхнего слоя, конец
     // касается короткой щетины и не выступает за профиль шеи.
     for(let i=0;i<124;i++){

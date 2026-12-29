@@ -442,7 +442,7 @@ export function faceTexture(look = {}, shout = false) {
       const temple=smooth(.74,1.18,Math.abs(angle));
       const fringe=roll(seed,3200+k);
       const trim=style==='long'?0:smooth(.87,1.87,Math.abs(angle));
-      const fade=.79+temple*.65;
+      const fade=style==='buzz'?.42+temple*.47:.79+temple*.65;
       const depth=(2.8+3.4*fringe)*fade;
       const stop=edge+depth*(.34+.52*roll(seed,6900+k));
       const grad=g.createLinearGradient(0,edge-(11+14*trim)*fade,0,stop+2*fade);
