@@ -2,6 +2,7 @@
 // Передача и встреча мяча используют одну и ту же колодку бутсы.
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three';
 import { CONFIG } from './config.js';
+import { nextRoll } from './puddles.js';
 import { reachFor } from './ground.js';
 
 const { clamp, lerp } = MathUtils;
@@ -87,7 +88,7 @@ export class FirstTouch {
       const loss = CONFIG.ball.rollFriction;
       let roll = 1, d = 0;
       for (let n = 1; n * dt < t + .07; n++) {
-        roll *= loss;
+        roll *= nextRoll(ball,d,roll,dt,loss);
         d += roll * dt;
         const rx = b.x - pos.x + ball.vel.x * d - p.vel.x * n * dt;
         const rz = b.z - pos.z + ball.vel.z * d - p.vel.z * n * dt;

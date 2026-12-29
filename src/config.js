@@ -182,8 +182,11 @@ export const CONFIG = {
     get surface() { return this.mode==='snow' ? this.snow : this.wet ? this.rain : this.dry; },
     dry: { roll: .988, bounce: .55 },
     rain: { roll: .98935, bounce: .432 },
+    // В лужах есть сопротивление за секунду и за метр пути. При падении
+    // вода гасит вертикальную скорость заметнее горизонтальной.
+    pool: { drag: .18, perMetre: .015, impact: .047, bounce: .26 },
     drops: 12500, lightDrops: 7600, close: 1450, span: 56, depth: 38, wind: [3.3,-.92],
-    splash: { capacity: 4096, visible: 144, count: 17, stepSpeed: 2.85, kickSpeed: 8.2, bounceSpeed: 2.5 },
+    splash: { capacity: 4096, visible: 144, count: 48, stepSpeed: 2.85, kickSpeed: 8.2, bounceSpeed: 2.5 },
     sky: ['#3c556d','#72889d','#b9c4c7','#d2d9d5'],
     night: ['#030916','#091729','#1b2b43','#33465c'],
   },

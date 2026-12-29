@@ -157,7 +157,10 @@ function impacts(rain,camera) {
     for(let i=rain.spray.geometry.instanceCount-1;i>=0 && n<waves.length;i--) {
       const j=i*4, x=points[j], z=points[j+1];
       if((camera.position.x-x)**2+(camera.position.z-z)**2>24*24)continue;
-      waves[n++].set(x,z,rain.clock.value-points[j+2],points[j+3]);
+      const speed=-rain.motion.getZ(i),age=rain.clock.value-points[j+2];
+      const span=speed>1 ? Math.min(.05,Math.max(0,age))*speed : 0;
+      waterRig.uWake.value[n].set(rain.motion.getX(i),rain.motion.getY(i),span);
+      waves[n++].set(x,z,age,points[j+3]);
     }
   }
   waterRig.uWaveCount.value=n;

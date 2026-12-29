@@ -40,7 +40,7 @@ import { crowdJeer, ballKick, ballTouch } from './sfx.js';
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=bench122')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=cinema124')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -409,6 +409,10 @@ export class Player {
         mat.userData.contact=contact;
         mat.userData.sleeve=this.sleeve;
         this.cloth = makeClothMaterial(mat);
+        // Запасной выходит к бровке до назначения игрового места.
+        // Рисунок принадлежит его футболке и не зависит от смены ворот.
+        const club=this.team && this.team.match?.teams?.[1]===this.team ? 29 : 0;
+        mat.userData.mud.z+=(club+(Number(L?.number)||0))*.17319;
         this.kitMesh = o;
         o.geometry=kitGeometry(o.geometry,this.sleeve.value);
       } else {
