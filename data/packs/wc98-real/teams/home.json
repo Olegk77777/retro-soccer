@@ -12,19 +12,37 @@
     "goalkeeper": "./textures/kits/brazil-1998-gk.png"
   },
   "_комментарий": "Домашняя форма сборной Бразилии на ЧМ-98: жёлтая футболка с зелёной отделкой, синие шорты, белые гетры; у вратаря тёмно-зелёный комплект.",
-  "_состав": "Стартовые 11 финала ЧМ-98 (12.07.1998), расставленные по схеме Загалло 4-2-2-2. Порядок жёсткий: 0 — вратарь, 1–4 защита, 5–8 полузащита, 9–10 нападение. Ривалдо и Леонардо стоят в слотах флангов, но ролевая ширина уводит их в полупространства — вингеров у Бразилии-98 не было вовсе, всю ширину давали Кафу и Роберто Карлос. Рост и внешность — по духу эпохи.",
+  "_состав": "Основной состав Бразилии на решающих стадиях ЧМ-98. Расстановка 4-2-2-2.",
   "squad": [
     {
       "name": "ТАФФАРЕЛ",
       "number": 1,
       "height": 186,
-      "build": 1.0,
+      "build": 1,
       "skin": "#b98a63",
       "face": "p01",
       "head": {"wide":0.49,"long":-0.86,"jaw":0.42,"profile":0.04,"cheek":0.33,"wing":0,"orbit":-0.39,"lips":-0.62,"chin":0.22,"mouth":-0.13,"asymmetry":-0.28,"lids":[0.215,0.221]},
       "iris": "#614128",
       "hair": "thin",
-      "hairColor": "#2a1c14"
+      "hairColor": "#2a1c14",
+      "profile": {
+        "position": "GK",
+        "style": "Спокойный первый пас",
+        "detail": "Начинает от защитников. Под прессингом ищет свободного игрока дальше по полю. При ударе держит линию.",
+        "traits": [
+          "launch",
+          "line"
+        ]
+      },
+      "skills": {"speed":63,"acceleration":74,"agility":82,"strength":80,"stamina":77,"control":74,"dribble":51,"shortPass":78,"longPass":86,"crossing":51,"finishing":23,"longShot":25,"power":76,"heading":32,"setPiece":48,"tackle":38,"marking":46,"interception":67,"positioning":94,"aerial":88,"vision":83,"movement":53,"instinct":19,"composure":95,"leadership":86,"reflexes":95,"handling":91,"rushing":78},
+      "study": {
+        "sources": [
+          "report",
+          "coach",
+          "semi"
+        ],
+        "confidence": "high"
+      }
     },
     {
       "name": "Р. КАРЛОС",
@@ -40,9 +58,24 @@
       "role": "wingback",
       "shoot": 1.35,
       "risk": 0.75,
-      "touch": 0.6,
-      "work": 0.8,
-      "crossBias": 0.8
+      "crossBias": 0.8,
+      "profile": {
+        "position": "FB",
+        "style": "Рывок и удар слева",
+        "detail": "Набирает скорость у бровки, у штрафной срезает угол под мощный удар. Берёт дальние штрафные.",
+        "traits": [
+          "overlap",
+          "cutIn"
+        ]
+      },
+      "skills": {"speed":98,"acceleration":99,"agility":91,"strength":88,"stamina":96,"control":87,"dribble":88,"shortPass":84,"longPass":90,"crossing":93,"finishing":73,"longShot":97,"power":100,"heading":63,"setPiece":95,"tackle":83,"marking":76,"interception":81,"positioning":79,"aerial":91,"vision":82,"movement":91,"instinct":73,"composure":80,"leadership":76,"reflexes":16,"handling":12,"rushing":18},
+      "study": {
+        "sources": [
+          "report",
+          "coach"
+        ],
+        "confidence": "high"
+      }
     },
     {
       "name": "АЛДАИР",
@@ -56,8 +89,23 @@
       "hair": "afro",
       "hairColor": "#160f0c",
       "role": "cover",
-      "vision": 0.65,
-      "composure": 0.75
+      "profile": {
+        "position": "CB",
+        "style": "Чтение за спиной",
+        "detail": "Ждёт выхода напарника, перекрывает передачу за спину и начинает атаку спокойным пасом.",
+        "traits": [
+          "cover",
+          "switch"
+        ]
+      },
+      "skills": {"speed":78,"acceleration":76,"agility":78,"strength":87,"stamina":83,"control":82,"dribble":74,"shortPass":86,"longPass":85,"crossing":63,"finishing":48,"longShot":55,"power":77,"heading":88,"setPiece":58,"tackle":92,"marking":94,"interception":95,"positioning":96,"aerial":88,"vision":84,"movement":72,"instinct":55,"composure":95,"leadership":88,"reflexes":14,"handling":11,"rushing":17},
+      "study": {
+        "sources": [
+          "report",
+          "coach"
+        ],
+        "confidence": "medium"
+      }
     },
     {
       "name": "Ж. БАЯНО",
@@ -71,13 +119,29 @@
       "hair": "afro",
       "hairColor": "#160f0c",
       "role": "stopper",
-      "composure": 0.35
+      "profile": {
+        "position": "CB",
+        "style": "Жёсткая встреча",
+        "detail": "Идёт навстречу нападающему и давит корпусом. При стандарте поднимается на дальнюю штангу.",
+        "traits": [
+          "stop",
+          "late"
+        ]
+      },
+      "skills": {"speed":75,"acceleration":73,"agility":70,"strength":95,"stamina":84,"control":72,"dribble":60,"shortPass":76,"longPass":72,"crossing":54,"finishing":52,"longShot":63,"power":88,"heading":91,"setPiece":53,"tackle":88,"marking":85,"interception":83,"positioning":81,"aerial":93,"vision":68,"movement":68,"instinct":61,"composure":68,"leadership":74,"reflexes":14,"handling":12,"rushing":13},
+      "study": {
+        "sources": [
+          "report",
+          "coach"
+        ],
+        "confidence": "medium"
+      }
     },
     {
       "name": "КАФУ",
       "number": 2,
       "height": 176,
-      "build": 1.0,
+      "build": 1,
       "skin": "#6b4b34",
       "face": "p05",
       "head": {"wide":0.12,"long":-0.73,"jaw":-0.06,"profile":-0.31,"cheek":-0.31,"wing":0.24,"orbit":-0.02,"lips":0.91,"chin":0.32,"mouth":0.13,"asymmetry":-0.65,"lids":[0.128,0.078]},
@@ -86,8 +150,25 @@
       "hairColor": "#160f0c",
       "role": "wingback",
       "crossBias": 1.25,
-      "work": 0.9,
-      "shoot": 0.75
+      "shoot": 0.75,
+      "profile": {
+        "position": "FB",
+        "style": "Челнок по бровке",
+        "detail": "Уходит за спину партнёру справа. На скорости подаёт или играет в стенку и снова открывается.",
+        "traits": [
+          "overlap",
+          "cross",
+          "link"
+        ]
+      },
+      "skills": {"speed":95,"acceleration":94,"agility":93,"strength":79,"stamina":99,"control":91,"dribble":92,"shortPass":88,"longPass":85,"crossing":96,"finishing":68,"longShot":77,"power":84,"heading":68,"setPiece":74,"tackle":87,"marking":83,"interception":85,"positioning":84,"aerial":86,"vision":85,"movement":95,"instinct":71,"composure":88,"leadership":84,"reflexes":15,"handling":11,"rushing":14},
+      "study": {
+        "sources": [
+          "report",
+          "coach"
+        ],
+        "confidence": "high"
+      }
     },
     {
       "name": "РИВАЛДО",
@@ -103,15 +184,31 @@
       "role": "insideFwd",
       "width": -0.6,
       "shoot": 1.3,
-      "touch": 0.9,
-      "vision": 0.75,
-      "risk": 0.75
+      "risk": 0.75,
+      "profile": {
+        "position": "AM",
+        "style": "Удар из полуфланга",
+        "detail": "Сдвигается с края к центру. Если защитник выходит под удар, отдаёт разрезающий пас за его спину.",
+        "traits": [
+          "cutIn",
+          "creator"
+        ]
+      },
+      "skills": {"speed":86,"acceleration":88,"agility":91,"strength":82,"stamina":88,"control":97,"dribble":96,"shortPass":92,"longPass":93,"crossing":87,"finishing":94,"longShot":98,"power":96,"heading":84,"setPiece":96,"tackle":48,"marking":43,"interception":61,"positioning":68,"aerial":83,"vision":95,"movement":94,"instinct":94,"composure":93,"leadership":78,"reflexes":14,"handling":12,"rushing":13},
+      "study": {
+        "sources": [
+          "report",
+          "final",
+          "coach"
+        ],
+        "confidence": "high"
+      }
     },
     {
       "name": "ДУНГА",
       "number": 8,
       "height": 176,
-      "build": 1.0,
+      "build": 1,
       "skin": "#c49b7c",
       "face": "p07",
       "head": {"wide":0.42,"long":-0.55,"jaw":0.48,"profile":0.76,"cheek":-0.54,"wing":-0.18,"orbit":0.13,"lips":-0.56,"chin":0.63,"mouth":-0.36,"asymmetry":-0.44,"lids":[0.123,0.125]},
@@ -119,10 +216,24 @@
       "hair": "short",
       "hairColor": "#3a2a1c",
       "role": "destroyer",
-      "vision": 0.8,
       "risk": 0.2,
-      "composure": 0.85,
-      "work": 0.85
+      "profile": {
+        "position": "DM",
+        "style": "Капитан из глубины",
+        "detail": "Страхует центр перед защитой. После отбора поднимает голову и переводит мяч на свободный край.",
+        "traits": [
+          "screen",
+          "switch"
+        ]
+      },
+      "skills": {"speed":73,"acceleration":78,"agility":78,"strength":88,"stamina":92,"control":88,"dribble":77,"shortPass":94,"longPass":95,"crossing":76,"finishing":63,"longShot":83,"power":88,"heading":76,"setPiece":84,"tackle":94,"marking":91,"interception":96,"positioning":97,"aerial":77,"vision":95,"movement":81,"instinct":60,"composure":96,"leadership":99,"reflexes":16,"handling":13,"rushing":16},
+      "study": {
+        "sources": [
+          "report",
+          "final"
+        ],
+        "confidence": "high"
+      }
     },
     {
       "name": "САМПАЙО",
@@ -138,7 +249,23 @@
       "role": "box2box",
       "width": -0.75,
       "runBox": 0.75,
-      "work": 0.9
+      "profile": {
+        "position": "DM",
+        "style": "Рывок из опорной зоны",
+        "detail": "Разыгрывает в одно касание. Врывается под скидку из глубины и атакует первый мяч на угловом.",
+        "traits": [
+          "late",
+          "post"
+        ]
+      },
+      "skills": {"speed":79,"acceleration":81,"agility":81,"strength":87,"stamina":93,"control":84,"dribble":78,"shortPass":86,"longPass":79,"crossing":72,"finishing":79,"longShot":77,"power":84,"heading":94,"setPiece":71,"tackle":89,"marking":86,"interception":92,"positioning":90,"aerial":92,"vision":80,"movement":88,"instinct":91,"composure":85,"leadership":79,"reflexes":14,"handling":12,"rushing":13},
+      "study": {
+        "sources": [
+          "report",
+          "coach"
+        ],
+        "confidence": "medium"
+      }
     },
     {
       "name": "ЛЕОНАРДО",
@@ -154,8 +281,25 @@
       "role": "playmaker10",
       "width": -0.55,
       "trackBack": 0.8,
-      "vision": 0.8,
-      "touch": 0.8
+      "profile": {
+        "position": "AM",
+        "style": "Связующий справа",
+        "detail": "Встречает мяч между линиями и освобождает бровку для защитника. Возвращает пас ему на ход.",
+        "traits": [
+          "link",
+          "drop",
+          "creator"
+        ]
+      },
+      "skills": {"speed":81,"acceleration":84,"agility":89,"strength":74,"stamina":89,"control":94,"dribble":90,"shortPass":95,"longPass":92,"crossing":92,"finishing":79,"longShot":88,"power":85,"heading":63,"setPiece":90,"tackle":74,"marking":72,"interception":80,"positioning":81,"aerial":71,"vision":95,"movement":92,"instinct":78,"composure":92,"leadership":83,"reflexes":13,"handling":11,"rushing":13},
+      "study": {
+        "sources": [
+          "report",
+          "coach",
+          "final"
+        ],
+        "confidence": "high"
+      }
     },
     {
       "name": "РОНАЛДО",
@@ -171,10 +315,27 @@
       "hairColor": "#160f0c",
       "role": "false9",
       "depth": -4,
-      "runBehind": 1.0,
-      "touch": 0.95,
+      "runBehind": 1,
       "shoot": 1.2,
-      "risk": 0.7
+      "risk": 0.7,
+      "profile": {
+        "position": "ST",
+        "style": "Взрыв с разворота",
+        "detail": "Отходит за мячом, увлекает защитника и резко ускоряется в свободный коридор. Ищет обводку один в один.",
+        "traits": [
+          "drop",
+          "burst"
+        ]
+      },
+      "skills": {"speed":99,"acceleration":100,"agility":98,"strength":93,"stamina":84,"control":98,"dribble":100,"shortPass":87,"longPass":77,"crossing":72,"finishing":99,"longShot":89,"power":95,"heading":82,"setPiece":85,"tackle":44,"marking":36,"interception":53,"positioning":58,"aerial":86,"vision":90,"movement":98,"instinct":99,"composure":96,"leadership":80,"reflexes":14,"handling":11,"rushing":12},
+      "study": {
+        "sources": [
+          "report",
+          "coach",
+          "semi"
+        ],
+        "confidence": "high"
+      }
     },
     {
       "name": "БЕБЕТО",
@@ -190,8 +351,35 @@
       "role": "insideFwd",
       "depth": 2,
       "runShort": 0.7,
-      "touch": 0.8
+      "profile": {
+        "position": "ST",
+        "style": "За плечом защитника",
+        "detail": "Остаётся высоко на линии обороны. Резко меняет направление под последнюю передачу и добивание.",
+        "traits": [
+          "poach",
+          "post"
+        ]
+      },
+      "skills": {"speed":87,"acceleration":95,"agility":95,"strength":72,"stamina":83,"control":94,"dribble":91,"shortPass":87,"longPass":77,"crossing":78,"finishing":96,"longShot":86,"power":82,"heading":83,"setPiece":85,"tackle":36,"marking":34,"interception":50,"positioning":56,"aerial":85,"vision":89,"movement":99,"instinct":99,"composure":96,"leadership":85,"reflexes":13,"handling":12,"rushing":12},
+      "study": {
+        "sources": [
+          "report",
+          "coach"
+        ],
+        "confidence": "medium"
+      }
     }
   ],
-  "style": "brazil98"
+  "style": "brazil98",
+  "study": {
+    "period": "ЧМ-1998",
+    "sources": {
+      "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/zauhenrg5nnnhxeurhlh-compressed.pdf#page=11",
+      "final": "https://www.fff.fr/selection/matchs/1411-france-bresil.html",
+      "analysis": "https://spielverlagerung.com/2016/01/04/1998-world-cup-final-france-brazil-30/",
+      "coach": "https://learning.coachesvoice.com/cv/mario-zagallo-brazil-tactics-pele-ronaldo-world-cup/",
+      "semi": "https://www.fifa.com/pt/articles/copa-mundo-1998-brasil-holanda-semifinal"
+    },
+    "note": "Ширину дают оба латераля. Один из пары нападающих опускается за мячом. Фланги при потере уязвимы."
+  }
 }

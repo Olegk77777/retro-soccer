@@ -309,6 +309,15 @@ export const CONFIG = {
     accel: 10,              // отзывчивость разгона (1/с)
     turnRate: 14,           // скорость разворота
     // Спринт (E / ⚡ / RB): быстрее, но мяч хуже контролируется — как R1 в PES
+    // Размах относительно среднего уровня основы сильной сборной.
+    // Скорость участвует и в движении, и в прогнозах перехвата.
+    skills: {
+      enabled:true, reference:80, span:24, pace:.045, acceleration:.08,
+      stamina:.21, agility:.12, body:.18, control:.32, dribble:.065,
+      tackle:.105, marking:.19, anticipation:.18, aerial:.13, opening:2.4,
+      vision:.19, pass:.13, shot:.29, power:.085, composure:.22, setPiece:.24,
+      keeper:.16, rush:.20, command:18, leader:.12,
+    },
     fitness: {
       seconds: 7.5, recharge: 7, jog: .42, cruise: .82,
       distance: .62, sprints: .94, starts: .29, halfRecovery: .075,
@@ -1660,7 +1669,7 @@ export const CONFIG = {
         closingK: 0.35,     // + за то, что он БЕЖИТ на меня, а не пятится
         jockeyK: 0.6,       // СДЕРЖИВАЮЩИЙ клюёт заметно реже — не выбрасывается
                             // на финт. Это и делает сдерживание осмысленным
-        skillK: 0.5,        // − за мастерство защитника (look.touch)
+        skillK: 0.5,        // разница обводки и чтения игры защитником
         recover: 0.7,       // сек, пока он обыгран. Меньше 0.6 обесценивает
                             // проброс мимо: мяч не успевает уйти за защитника
                             // раньше, чем тот приходит в себя (замер трассы)

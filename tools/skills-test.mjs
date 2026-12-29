@@ -1,0 +1,112 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {skillsFor, rate, attachSkills, shotError, passFactor, SKILLS, TRAITS, NEUTRAL} from '../src/skills.js';
+import {Fitness} from '../src/fitness.js';
+import {separateBodies} from '../src/ground.js';
+import {leadForRun} from '../src/ai/shape.js';
+import {markingPoint} from '../src/ai/cover.js';
+import {CONFIG} from '../src/config.js';
+
+const read = file => JSON.parse(readFileSync(new URL('../data/'+file,import.meta.url)));
+const roster=(side,pack='wc98-real')=>read('packs/'+pack+'/teams/'+side+'.json').squad;
+const make=look=>{
+  const p={look,fitness:new Fitness(),vel:{x:0,z:0},group:{position:{x:0,z:0}}};
+  attachSkills(p,true);
+  return p;
+};
+
+test('Обе заявки • каждый футболист исследован и имеет индивидуальные оценки и игровую роль',()=>{
+  const titles=new Set(),cards=new Set();
+  for(const side of ['home','away']){
+    const anon=roster(side,'retro-legends');
+    for(const [i,p] of roster(side).entries()){
+      const {profile:f,skills:s}=p;
+      assert.deepEqual(anon[i].profile,f);
+      assert.deepEqual(anon[i].skills,s);
+      assert.ok(f.detail && f.style && f.traits.length);
+      assert.ok(f.traits.every(t=>Object.hasOwn(TRAITS,t)));
+      assert.equal(i===0,f.position==='GK');
+      assert.deepEqual(Object.keys(s),Object.keys(SKILLS));
+      for (const n of Object.values(s)) assert.ok(Number.isInteger(n) && n>=1 && n<=100,p.name);
+      titles.add(f.style);
+      cards.add(JSON.stringify(s));
+      assert.ok(rate(s,f.position)>=70 && rate(s,f.position)<100);
+    }
+  }
+  assert.equal(titles.size,22);
+  assert.equal(cards.size,22);
+});
+test('Нейтраль, границы и выключение навыков не меняют сохранённый состав',()=>{
+  assert.equal(skillsFor({}),NEUTRAL);
+  const p=make(roster('home')[9]);
+  assert.ok(p.fitness.pace(1)>1);
+  attachSkills(p,false);
+  assert.equal(p.ability,NEUTRAL);
+  assert.equal(p.fitness.pace(1),1);
+  assert.equal(p.fitness.acceleration,1);
+  assert.equal(p.look.skills.speed,roster('home')[9].skills.speed);
+  for(const n of [1,100]) {
+    const a=make({skills:{speed:n,acceleration:n}});
+    assert.ok(Math.abs(a.fitness.pace(1)-1)<=.06001);
+  }
+});
+test('Опережение, запас рывка и борьба за мяч используют силу именно этого игрока',()=>{
+  const a=make({skills:{strength:99,speed:96,acceleration:98,stamina:95}});
+  const b=make({skills:{strength:48,speed:62,acceleration:61,stamina:48}});
+  assert.ok(leadForRun(a,1,0,1.1)>leadForRun(b,1,0,1.1));
+  for(const p of [a,b]) for(let i=0;i<180;i++) p.fitness.step(1/60,8.5,1);
+  assert.ok(a.fitness.reserve>b.fitness.reserve);
+  b.group.position.x=.1;
+  separateBodies([a,b]);
+  assert.ok(Math.abs(a.group.position.x)<b.group.position.x-.1);
+});
+test('Ошибки удара, выбор дистанции опеки и склонность к передачам зависят от разных навыков',()=>{
+  const strong=make({skills:{finishing:97,longShot:41,heading:97,marking:97,shortPass:92,longPass:51}});
+  const weak=make({skills:{finishing:43,longShot:97,heading:49,marking:39,shortPass:54,longPass:99}});
+  assert.ok(shotError(strong,9)<shotError(weak,9));
+  assert.ok(shotError(strong,29)>shotError(weak,29));
+  assert.ok(shotError(strong,8,true)<shotError(weak,8,true));
+  assert.ok(passFactor(strong,8)>passFactor(weak,8));
+  assert.ok(passFactor(strong,34)<passFactor(weak,34));
+  const team={defence:CONFIG.ai.defence,side:1,ownGoalX:-52.5};
+  const target=make({}), ball={mesh:{position:{x:0,z:8}}};
+  const mark=p=>markingPoint(team,p,target,ball);
+  assert.ok(mark(strong).x>mark(weak).x);
+});
+
+import { attackingPoint, defendingPoint, buildUp, specialist, cornerBias } from '../src/ai/patterns.js';
+const tactics=read('styles.json').styles;
+function fixture(side,sign=1){
+  const data=read('packs/wc98-real/teams/'+side+'.json');
+  const players=data.squad.map((look,i)=>({...make(look),number:look.number,homeIdx:i,mods:{depth:0,width:0}}));
+  return {players,side:sign,defence:CONFIG.ai.defence,plan:'auto',defLineX:-25*sign,
+    style:{tactics:tactics.find(s=>s.id===data.style).tactics,widthK:1,compactK:1}};
+}
+test('Подвижные линии команд и выбор стороны не зависят от смены ворот',()=>{
+  for(const sign of [-1,1]){
+    const br=fixture('home',sign),fr=fixture('away',sign);
+    const b={x:sign*9,z:sign*-7};
+    const pos=(t,i)=>attackingPoint(t,t.players[i],b);
+    assert.ok(pos(br,1).z*sign<-23 && pos(br,4).z*sign>20);
+    assert.ok(pos(br,10).x*sign>pos(br,9).x*sign+4);
+    assert.ok(pos(fr,5).x*sign < pos(fr,9).x*sign);
+    assert.ok(Math.abs(pos(fr,10).z)<6);
+    assert.ok(Math.abs(defendingPoint(fr,fr.players[6],b).z)<5);
+    assert.ok(defendingPoint(fr,fr.players[8],b).z*sign>0);
+    assert.equal(specialist(fr,'corner',sign*52,sign*34).number,17);
+    assert.equal(specialist(fr,'corner',sign*52,-sign*34).number,6);
+    assert.equal(specialist(br,'free',sign*23,2).number,6);
+    assert.equal(specialist(br,'penalty',sign*41.5,0).number,9);
+    assert.ok(cornerBias(fr.players[9],{role:'flick'})>cornerBias(fr.players[6],{role:'flick'}));
+    br.plan='block';
+    assert.ok(pos(br,1).x*sign<0);
+  }
+});
+test('В одинаковой контратаке один тренер предпочитает край, второй — центр',()=>{
+  const k=(t,z)=>buildUp(t,t.players[6],t.players[4],{x:10,z},'feet',18);
+  const br=fixture('home'),fr=fixture('away');
+  br.phase=fr.phase='COUNTER';
+  assert.ok(k(br,25)>k(br,6));
+  assert.ok(k(fr,25)<k(fr,6));
+});

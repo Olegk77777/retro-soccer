@@ -10,7 +10,7 @@ export function drive(p, vx, vz, dt, urgent) {
     dz = vz - v.z;
   const s = Math.hypot(v.x, v.z);
   const braking = v.x * dx + v.z * dz < 0;
-  const accel = braking ? C.brake :
+  const accel = braking ? C.brake * (p.ability?.turn ?? 1) :
     (C.accel - Math.min(1, s / C.top) * C.cost) * (p.fitness?.acceleration ?? 1);
   const k = Math.min(
     1 - Math.exp(-(urgent ? CONFIG.player.approach.accel : CONFIG.player.accel) * dt),
@@ -175,7 +175,7 @@ export function playTouch(p, ball, dx, dz, close) {
   const usual = close ? P.feint.close.ahead
     : C.stop + (P.dribbleAhead - C.stop) * Math.min(1, speed / P.speed);
   const vary = !first && !turn && !stop && speed > 1.2 ? Math.min(.056, Math.max(-.056, usual - ahead)) : 0;
-  const lead = carry ? stride : usual + vary;
+  const lead = carry ? stride : (usual + vary) * (turn || close ? (p.ability?.close ?? 1) : 1);
   const side = ahead < -0.12 ? Math.sign(rx * dz - rz * dx || 1) * C.hook : 0;
   const lateral = rx * dz - rz * dx;
   const preferred = Math.abs(lateral) > .045 ? Math.sign(lateral) : p.touchFoot || 1;
@@ -193,7 +193,7 @@ export function playTouch(p, ball, dx, dz, close) {
   vx *= limit;
   vz *= limit;
   if (cushioning) {
-    const spill = Math.min(0.38, Math.max(0, rel - C.cleanSpeed) * (close ? 0.006 : 0.014));
+    const spill = Math.min(0.38, Math.max(0, rel - C.cleanSpeed) * (close ? 0.006 : 0.014) * (p.ability?.spill ?? 1));
     vx += ball.vel.x * spill;
     vz += ball.vel.z * spill;
     // Полевой игрок гасит низовой пас ногой и подседом. Отклонение
@@ -276,7 +276,9 @@ export function separateBodies(players) {
       if (d >= gap) continue;
       const x = d ? (u.x - v.x) / d : 1,
         z = d ? (u.z - v.z) / d : 0;
-      const k = a.keptTouch ? 0.42 : b.keptTouch ? 0.58 : 0.5;
+      const share = a.keptTouch ? 0.42 : b.keptTouch ? 0.58 : 0.5;
+      const am=a.ability?.mass ?? 1, bm=b.ability?.mass ?? 1;
+      const k = share*bm / (share*bm + (1-share)*am);
       const push = Math.min(0.1, (gap - d) * 0.68);
       u.x += x * push * k;
       u.z += z * push * k;

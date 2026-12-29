@@ -776,6 +776,16 @@ export function runMatchTests(game = window.DBG) {
           // В середине интервала значение проходит точно через позу удара.
           expected += (hitY - (a + b) / 2) * (1 - Math.abs(2 * fraction - 1));
           hitSamples++;
+        } else {
+          // У быстрого игрока между соседними записями бывает ещё и
+          // первое касание на разбеге. Его поза тоже должна попасть в повтор.
+          const extra=r.contacts[r._at(next)/r.stride];
+          const elapsed=r.sampleTime[r._at(next)/r.stride]-r.sampleTime[r._at(idx)/r.stride];
+          if(extra && idx!==next && elapsed<=2/r.rate) {
+            const impact=extra.joints[r.players.indexOf(scorer)*25*7+5];
+            const w=Math.min(fraction/extra.fraction,(1-fraction)/(1-extra.fraction));
+            expected+=w*(impact-a-(b-a)*extra.fraction);
+          }
         }
         posError = Math.max(posError, Math.abs(bone.position.y - 0.01 * expected));
         for (const j of scorer.poseBlend.bones)

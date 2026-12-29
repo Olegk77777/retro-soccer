@@ -30,9 +30,10 @@ const missing = [];
 function anonTeam(side) {
   const team = readJSON(resolve(srcDir, srcPack.teams[side]));
   const swap = aliases.teams[side];
+  const {study, _состав, ...publicData}=team;
 
   return {
-    ...team,
+    ...publicData,
     name: swap.name,
     short: swap.short,
     kits: swap.kits,
@@ -40,7 +41,8 @@ function anonTeam(side) {
     squad: team.squad.map((p) => {
       const alias = aliases.players[p.name];
       if (!alias) missing.push(`${swap.name}: ${p.name}`);
-      return { ...p, name: alias || p.name };
+      const {study, ...publicPlayer}=p;
+      return { ...publicPlayer, name: alias || p.name };
     }),
   };
 }

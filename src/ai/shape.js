@@ -63,7 +63,8 @@ export function supportAngles(team, carrier, ball, target = null) {
     for (const sign of [-1, 1]) {
       for (const angle of [-0.85, -0.48, 0.12, 0.65, 0.9]) {
         if (back && (angle > 0 || b.x * s > 8)) continue;
-        if (p.homeIdx >= 9 && angle < 0 && b.x * s < 14) continue;
+        if (p.homeIdx >= 9 && angle < 0 && b.x * s < 14 && !p.ability?.traits.drop) continue;
+        if (p.ability?.traits.screen && angle>.12 && b.x*s>0) continue;
         const radius = angle > 0 ? C.supportFar : C.supportNear;
         const u = angle * radius,
           v = sign * Math.sqrt(radius * radius - u * u);
@@ -85,7 +86,7 @@ export function supportAngles(team, carrier, ball, target = null) {
         const score =
           Math.min(C.crowd, space) * 0.59 +
           Math.min(lane, 4) * 0.91 -
-          run * 0.54 +
+          run * 0.54 + (p.ability?.move ?? 0)*.56 +
           (existing ? Math.max(0, 1.8 - distance(existing, { x, z }) * 0.27) : 0);
         candidates.push({ p, x, z, score, u: u / radius, v: v / radius });
       }

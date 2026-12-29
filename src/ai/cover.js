@@ -48,7 +48,8 @@ export function markingPoint(team, guard, attacker, ball) {
   const depth = (a.x - team.ownGoalX) * team.side;
   const gap = Math.hypot(a.x - p.x, a.z - p.z);
   // Если защитник уже у плеча, упреждение сокращается.
-  const lead = Math.min(R.lead, ((gap + D.markDist) / CONFIG.player.speed) * R.read);
+  const space = D.markDist * (guard.ability?.gap ?? 1);
+  const lead = Math.min(R.lead, ((gap + space) / CONFIG.player.speed) * R.read * (guard.ability?.read ?? 1));
   const gx = team.ownGoalX - a.x,
     gz = -a.z;
   const gl = Math.hypot(gx, gz) || 1;
@@ -57,9 +58,9 @@ export function markingPoint(team, guard, attacker, ball) {
   const bl = Math.hypot(bx, bz) || 1;
   const x = legalX(
     team,
-    a.x + attacker.vel.x * lead + (gx / gl) * D.markDist + (bx / bl) * D.markBallSide
+    a.x + attacker.vel.x * lead + (gx / gl) * space + (bx / bl) * D.markBallSide
   );
-  const z = a.z + attacker.vel.z * lead + (gz / gl) * D.markDist + (bz / bl) * D.markBallSide;
+  const z = a.z + attacker.vel.z * lead + (gz / gl) * space + (bz / bl) * D.markBallSide;
   const closing = -attacker.vel.x * team.side > D.track.speed && depth < D.track.range;
   const sprint = Math.hypot(x - p.x, z - p.z) > (closing ? R.sprintGap : R.far);
   return { x, z, sprint };

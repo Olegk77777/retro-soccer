@@ -9,6 +9,7 @@ import { drive, cutAround, playTouch, pressMove, setForTurn, sprintCut, sprintTo
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs } from './headshape.js';
+import { NEUTRAL, shotError, passFactor } from './skills.js';
 import { Fitness } from './fitness.js';
 import { Footwork } from './footwork.js';
 import { raiseArms } from './celebration.js';
@@ -241,6 +242,7 @@ export class Player {
 
     this.vel = new THREE.Vector3();
     this.fitness = new Fitness();
+    this.ability = NEUTRAL;
     this.rot = 0;            // угол поворота (0 = смотрит в +Z)
     this.hasBall = false;
     this.controlling = false; // гистерезис дриблинга: подобрал вплотную — ведёт до keepRadius
@@ -1830,7 +1832,7 @@ export class Player {
     const FA = F.fail;
     const rel = Math.hypot(ball.vel.x - this.vel.x, ball.vel.z - this.vel.z);
     const press = near ? Math.max(0, 1 - near.d / FA.pressRange) : 0;
-    const skill = this.look && this.look.touch != null ? this.look.touch : 0.5;
+    const skill = this.ability!==NEUTRAL ? this.ability.feint : (this.look?.touch ?? .5);
     let risk = FA.base + FA.relAdd * Math.min(1, rel / FA.relRef) + FA.pressAdd * press;
     risk *= Math.max(0.25, 1 - FA.skillK * (skill - 0.5) * 2);
     const failed = matchRandom.next() < Math.min(FA.maxOut, risk);
@@ -1962,12 +1964,16 @@ export class Player {
       const engaged = o.team &&
         (o.team.chaser === o || (o.team.marks && o.team.marks.get(o) === this));
       if (!engaged && o.facing.x * ux + o.facing.z * uz < R.faceCos) continue;
-      const closing = o.vel.x * ux + o.vel.z * uz;                 // бежит на меня
-      const skill = o.look && o.look.touch != null ? o.look.touch : 0.5;
+      const rated = o.ability && o.ability!==NEUTRAL;
+      // При отступлении важна скорость сближения. Если защитник бежит
+      // назад медленнее форварда, времени на чтение движения всё меньше.
+      const closing = (o.vel.x - (rated ? this.vel.x : 0))*ux + (o.vel.z - (rated ? this.vel.z : 0))*uz;
+      const skill = rated ? o.ability.anticipate : (o.look?.touch ?? .5);
+      const dribble = this.ability?.feint ?? .5;
       let p = R.base * strength *
         Math.pow(Math.max(0, 1 - d / R.range), R.falloff) *
         (1 + R.closingK * Math.max(0, closing)) *
-        Math.max(0.2, 1 - R.skillK * (skill - 0.5) * 2);
+        Math.max(0.2, 1 + R.skillK * (dribble - skill) * 2);
       if (o.ai && o.ai.jockey) p *= R.jockeyK;
       if (matchRandom.next() >= p) continue;
       if (!o.ai) o.ai = { decideCd: 0, dribDir: null };
@@ -2224,7 +2230,7 @@ export class Player {
           : sciss
             ? Math.min(y, SY.scissorHitY)
             : head
-              ? Math.min(y, SY.headHitY + A.jumpHeight)
+              ? Math.min(y, SY.headHitY + A.jumpHeight * this.ability.jump)
               : Math.min(y, this.volleyHitY(y) + SY.volleyHopMax);
         const d3 = Math.hypot(x - sxp, y - syp, z - szp);
         // mx/mz — направление, В КОТОРОМ вынесена точка удара. Его обязан
@@ -2273,7 +2279,7 @@ export class Player {
     // второй, искусственный выпрыг сложился бы с ним и унёс фигуру в небо
     if (styleName === 'bicycle' || styleName === 'scissor') return 0;
     if (styleName === 'header') {
-      const cap = A.jumpHeight *
+      const cap = A.jumpHeight * this.ability.jump *
         (1 - A.jumpChargeH + A.jumpChargeH * Math.min(1, charge));
       return Math.min(cap, contactY - SY.headHitY);
     }
@@ -2797,9 +2803,19 @@ export class Player {
     if (this.team.seqPasses >= 3) this.team.bump('shotAfter3');
   }
 
-  sendBall(ball,...args) {
+  sendBall(ball,dir,power,lift,curl=0,sound) {
     if (this.team?.match.onDelivery?.(this)===false) return false;
-    ball.strike(...args);
+    // Погрешность только при реальном касании. Предпросмотр паса и
+    // поиск адресата не меняют генератор и не поворачивают прицел.
+    const cross=sound==='cross';
+    if ((cross || sound==='pass') && this.ability!==NEUTRAL) {
+      const a=this.ability, distance=Math.max(0,(power-10)*1.75);
+      const technique=cross ? a.cross : passFactor(this,distance);
+      const noise=(cross?.021:.004+Math.min(.012,distance*.00042)) *
+        (1+this.sprintBoost*.52) * Math.max(.25,1-5*(technique-1));
+      dir=this._scatter(dir,noise);
+    }
+    ball.strike(dir,power,lift,curl,cross?'pass':sound);
     return true;
   }
 
@@ -2811,7 +2827,7 @@ export class Player {
     // вперёд, а корпус потом доворачивался — до 180° за считаные кадры. Замер
     // по двум матчам: 42 % касаний AI шли под углом больше 100° к взгляду.
     const trick = this.trickTouch(ndir.x, ndir.z, ball);
-    const contactSound=anim==='instep'||anim==='side' ? 'kick' : 'pass';
+    const contactSound=anim==='instep'||anim==='side' ? 'kick' : anim==='cross'?'cross':'pass';
     if (trick) {
       return this.playTrick(trick, ball, ndir, power, lift, curl, contactSound);
     }
@@ -3922,7 +3938,7 @@ export class Player {
 
     const sol = this.crossSolution(t, ev.charge, input, ball);
     if (sol) {
-      this.sendBall(ball, sol.dir, sol.power, sol.lift, sol.spin);
+      this.sendBall(ball, sol.dir, sol.power, sol.lift, sol.spin,'cross');
       this.lastKick = { foot: sol.foot, contact: 'inside' };
       this.kickCooldown = CONFIG.player.kickCooldown;
       this.playStrike('cross'); // навес — широкий мах под мяч
@@ -4153,7 +4169,7 @@ export class Player {
       // изгиб пальца добавляется к природной крутке ноги
       const sol = this.crossSolution(type, charge, input, ball, curl * 0.5);
       if (sol && sol.dir.dot(dir) > 0.25) {
-        this.sendBall(ball, sol.dir, sol.power, sol.lift, sol.spin);
+        this.sendBall(ball, sol.dir, sol.power, sol.lift, sol.spin,'cross');
         this.lastKick = { foot: sol.foot, contact: 'inside' };
         this.faceStrike(Math.atan2(sol.dir.x, sol.dir.z));
         this.kickCooldown = P.kickCooldown;
@@ -4256,7 +4272,8 @@ export class Player {
     this.lastStrikeStyle = styleName;
     // У тычка сила почти не зависит от замаха — он всегда «средний, но мгновенный»
     const effCharge = styleName === 'toe' ? st.effCharge : charge;
-    let power = (S.powerMin + (S.powerMax - S.powerMin) * effCharge) * st.powerFactor;
+    let power = (S.powerMin + (S.powerMax - S.powerMin) * effCharge) * st.powerFactor *
+      (styleName==='header' ? 1 : this.ability.power);
     // Помощь в ударах глушит часть шума исполнения (слайдер в НАСТРОЙКАХ).
     // АКРОБАТИКА — исключение: «такой удар менее точен, помощь в направлении
     // слабее, чем обычная» (просьба Олега). Бьёшь через себя, в падении, не
@@ -4371,7 +4388,7 @@ export class Player {
         // Прыжок под голову ставит beginAerialStrike (замах уже идёт); в режиме
         // compute (пересчёт удара в момент контакта) прыжок не трогаем
         this.startJump(A.jumpRise,
-          A.jumpHeight * (1 - A.jumpChargeH + A.jumpChargeH * Math.min(1, charge)));
+          A.jumpHeight * this.ability.jump * (1 - A.jumpChargeH + A.jumpChargeH * Math.min(1, charge)));
       }
     }
     // Для замыкания и удара с разворота берём ворота атаковавшей команды.
@@ -4421,7 +4438,7 @@ export class Player {
           const d=Math.hypot(op.x-bp.x,op.z-bp.z);
           pressure=Math.max(pressure,1-d/S.space);
         }
-        const rushed=pressure*S.pressureError+this.sprintBoost*S.sprintError;
+        const rushed=pressure*S.pressureError*this.ability.pressure+this.sprintBoost*S.sprintError;
         const distance=Math.max(0,dist-S.settledRange)*S.shotError;
         const force=Math.max(0,effCharge-S.riskFrom)*S.powerError;
         const error=(rushed+distance+angle/S.assistAngle*S.angleError+force)*noiseK;
@@ -4431,6 +4448,9 @@ export class Player {
       let targetY = (S.heightMin + (S.heightMax - S.heightMin) *
         Math.min(effCharge / S.overchargeFrom, 1)) * (st.heightFactor || 1);
       if (effCharge > S.overchargeFrom) targetY += matchRandom.next() * S.overchargeRise; // перезаряд — риск выше ворот
+      const precision=shotError(this,dist,styleName==='header');
+      nz*=precision;
+      ny*=precision;
       targetZ += (matchRandom.next() - 0.5) * 2 * nz;
       targetY += (matchRandom.next() - 0.5) * 2 * ny;
       // ЦЕНА ТАЙМИНГА ЗАМЫКАНИЯ. По створу — просто добавка к разбросу.
@@ -4578,7 +4598,7 @@ export class Player {
     // Навык игрока: «один и тот же инпут в ногах плеймейкера и в ногах
     // центрального защитника даёт разный результат» — это и есть характер
     // состава, и стоит он одну строчку в JSON
-    const skill = this.look && this.look.touch != null ? this.look.touch : 0.5;
+    const skill = this.ability!==NEUTRAL ? this.ability.trap : (this.look?.touch ?? .5);
     deg *= Math.max(0.4, 1 - 0.7 * (skill - 0.5) * 2);
     return { assistK: FT.assistK, noise: (deg * Math.PI) / 180, powerK: FT.powerK };
   }
@@ -5890,13 +5910,13 @@ export class Player {
     const pos=this.group.position, b=ball.mesh.position, o=owner.group.position;
     const d=Math.hypot(b.x-pos.x,b.z-pos.z);
     if (d>C.poke+.7 || b.y>CONFIG.player.kickMaxBallY) return false;
-    this.challengeCd=C.pokeWait;
+    this.challengeCd=C.pokeWait/this.ability.tackle;
     const x=(b.x-pos.x)/(d||1), z=(b.z-pos.z)/(d||1);
     this.faceStrike(Math.atan2(x,z));
     this.lastKick = {foot:this.kickFoot(ball),contact:'toe'};
     this.playStrike('toe');
     // Мяч закрыт спиной соперника или нога промахнулась.
-    if (d>C.poke || (b.x-o.x)*x+(b.z-o.z)*z>.24) {
+    if (d>C.poke*this.ability.tackle || (b.x-o.x)*x+(b.z-o.z)*z>.24) {
       this.vel.multiplyScalar(.48);
       return false;
     }
@@ -5960,8 +5980,9 @@ export class Player {
     }
 
     // Честный навал: оттесняем цель, вкладываясь корпусом
-    target.vel.x += nx * CH.pushTarget;
-    target.vel.z += nz * CH.pushTarget;
+    const leverage=this.ability.mass/(target.ability?.mass ?? 1);
+    target.vel.x += nx * CH.pushTarget * leverage;
+    target.vel.z += nz * CH.pushTarget * leverage;
     this.vel.x += nx * CH.pushSelf;
     this.vel.z += nz * CH.pushSelf;
     if (target.isToucher) {
@@ -5971,7 +5992,7 @@ export class Player {
         // Сбитое касание: мяч отскакивает — ничей, окно отбора
         ball.vel.x = nx * CH.looseBall + target.vel.x * 0.4 + (matchRandom.next() - 0.5) * 2;
         ball.vel.z = nz * CH.looseBall + target.vel.z * 0.4 + (matchRandom.next() - 0.5) * 2;
-        target.kickCooldown = Math.max(target.kickCooldown, CH.targetLock);
+        target.kickCooldown = Math.max(target.kickCooldown, CH.targetLock*leverage);
         target.controlling = false;
         target.playOneShot('trip', 1.4, 0.12); // сбитый спотыкается
       }
@@ -6141,7 +6162,7 @@ export class Player {
       }
       press = Math.max(0, 1 - dOpp / E.pressRange);
     }
-    const skill = this.look && this.look.touch != null ? this.look.touch : 0.5;
+    const skill = this.ability!==NEUTRAL ? this.ability.trap : (this.look?.touch ?? .5);
     let err = (E.base +
       E.relAdd * Math.min(1, rel / E.relRef) +
       E.turnAdd * k +

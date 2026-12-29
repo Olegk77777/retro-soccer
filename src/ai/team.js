@@ -6,6 +6,8 @@
 import { matchRandom } from '../match-random.js';
 import { attackBase, chaseCost, supportAngles, routeValue, leadForRun, leadChannel } from './shape.js';
 import { intent, trapOutlet } from './tactics.js';
+import { attackingPoint, defendingPoint, cornerBias, buildUp } from './patterns.js';
+import { guidance } from '../skills.js';
 import { coverPoint } from './cover.js';
 import { legalDepth } from '../line.js';
 import { CONFIG } from '../config.js';
@@ -14,7 +16,7 @@ import {
   xThreat, passPower, passTime, rollLambda,
 } from './steering.js';
 import { setPieces, spotToWorld } from '../setpieces.js';
-import { buildMods, buildStyle, NEUTRAL_MODS } from '../roles.js';
+import { rebuildTeam, NEUTRAL_MODS } from '../roles.js';
 import { buildFoeDefence, currentLevel } from '../difficulty.js';
 
 export class Team {
@@ -34,16 +36,14 @@ export class Team {
     // СТИЛЬ КОМАНДЫ и РОЛИ ИГРОКОВ (ресёрч 21 §8). Считаются ОДИН раз здесь:
     // в кадре это чтение готовых множителей из p.mods, без единой аллокации.
     // В глобальный CONFIG не пишет ничего — он один на игру, а роли поигроцкие
-    this.style = buildStyle(data.style);
+
     players.forEach((p, i) => {
       p.team = this;
       p.homeIdx = i;
       p.role = CONFIG.formation.roles[i].id;
       p.isKeeper = i === 0;
-      // Вратарю роли не назначаем: его поведение целиком в goalkeeper.js и
-      // ролевых рычагов там нет ни одного
-      p.mods = p.isKeeper ? NEUTRAL_MODS : buildMods(p, p.role, this.style);
     });
+    rebuildTeam(this);
 
     this.angles = new Map();
     this.passAge = 0;
@@ -603,7 +603,8 @@ export class Team {
         // Нападающие идут в штрафную, защитники остаются сзади: без этого
         // на дальнюю штангу приезжал центральный защитник, а форвард шёл
         // сторожить свою половину — розыгрыш выглядел бы случайным
-        d += (p.homeIdx <= 4 ? 22 : 0);
+        d += (p.homeIdx <= 4 ? 22 : 0) - cornerBias(p,spot);
+        if (this.style.tactics && p.homeIdx<=4 && p.ability.traits.late && spot.role==='far') d-=20;
         if (d < bd) { bd = d; bi = i; }
       });
       this.boxRuns.set(pool[bi], w);
@@ -774,7 +775,7 @@ export class Team {
         // подачу даёт 7 голов на 100 обслуженных, вдвое больше рывка за спину,
         // поэтому столб и поачер обязаны выигрывать конкурс за точку у опорного
         const d = Math.hypot(pp.x - t.x, pp.z - t.z)
-          - p.mods.bBox - (same ? B.stickBonus : 0);
+          - p.mods.bBox - (p.ability.traits.post && Math.abs(t.z)===B.nearPost.z ? 4 : 0) - (same ? B.stickBonus : 0);
         if (d < bd) {
           bd = d;
           bi = i;
@@ -1012,7 +1013,8 @@ export class Team {
       const need = Math.hypot(land.x - pp.x, land.z - pp.z) / (spd * (p.fitness?.pace(1) ?? 1));
       const slack = land.t - need;
       // Опоздание штрафуем жёстко: лучше тот, кто успевает с небольшим запасом
-      const cost = slack >= 0 ? slack : 3 - slack * 6;
+      const cost = slack >= 0 ? slack - .18*p.ability.instinct -
+        (this._setPieceT>0 && p.ability.traits.post ? .28 : 0) : 3 - slack * 6;
       if (cost < bestCost) {
         bestCost = cost;
         best = p;
@@ -1295,14 +1297,15 @@ export class Team {
     const op = owner.group.position;
     if (Math.abs(op.z) < C.flankZ) return;      // мяч не на фланге
     if (this.side * op.x < C.minX) return;      // рано подключаться
-    const fb = this.players[op.z < 0 ? 1 : 4];  // LB на левом (−z), RB на правом
+    const relativeZ = this.style.tactics ? this.side*op.z : op.z;
+    const fb = this.players[relativeZ < 0 ? 1 : 4];
     if (!fb || fb === owner || fb === this.match.controlled ||
         fb === this.runner || fb === this.receiver) return;
     const fp = fb.group.position;
     // Ролевой вес забегания И командный fullbackPush — оба сидят в gOverlap.
     // У Бразилии-98 ширину атаки давали ИМЕННО фулбеки (вингеров в схеме нет),
     // у Италии-98 они почти не подключались. При нейтрали множитель ровно 1.0
-    if (fb.fitness?.reserve < CONFIG.player.fitness.freshRun) return;
+    if ((this.style.tactics && fb.runCd>0) || fb.fitness?.reserve < CONFIG.player.fitness.freshRun) return;
     const okv = fb.mods.gOverlap;
     if (Math.hypot(fp.x - op.x, fp.z - op.z) > C.triggerDist * okv) return;
     if (this.side * (fp.x - op.x) > 2) return;  // фулбек уже глубже владельца
@@ -1318,7 +1321,8 @@ export class Team {
     // и именно оно работает против низкого блока
     const wideZ = Math.sign(op.z) * (F.width / 2 - C.wideZ);
     const innerZ = Math.sign(op.z) * C.underlapZ;
-    const tz = freeSpace(tx, innerZ, this.opponents) + C.underlapBias >=
+    const preference=fb.ability.traits.cutIn ? 2 : fb.ability.traits.cross ? -2 : 0;
+    const tz = freeSpace(tx, innerZ, this.opponents) + C.underlapBias + preference >=
       freeSpace(tx, wideZ, this.opponents) ? innerZ : wideZ;
     this.overlapper = fb;
     this.overlapTarget = { x: tx, z: tz };
@@ -1376,7 +1380,8 @@ export class Team {
       const q=p.group.position;
       const late=(q.x-ball.mesh.position.x)*this.side>0;
       const d=Math.hypot(spot.x-q.x,spot.z-q.z) + (late?D.cover.late:0) -
-        (p===this.coverer?D.cover.stability:0) + CONFIG.formation.roles[p.homeIdx].defOff * D.coverRoleK;
+        (p===this.coverer?D.cover.stability:0) + (this.style.tactics?.shape?.[p.homeIdx]?.[2] ?? CONFIG.formation.roles[p.homeIdx].defOff) * D.coverRoleK -
+        2*p.ability.position - (p.ability.traits.cover || p.ability.traits.screen ? 1.5 : 0);
       if (d < bestD) {
         bestD = d;
         best = p;
@@ -1429,7 +1434,8 @@ export class Team {
       let bd = Infinity;
       free.forEach((d, i) => {
         const dp = d.group.position;
-        let dd = Math.hypot(dp.x - tp.x, dp.z - tp.z);
+        let dd = Math.hypot(dp.x - tp.x, dp.z - tp.z) *
+          d.ability.gap / (1+guidance(d));
         if (prev.get(d) === t) dd -= D.markHold;
         if (dd < bd) {
           bd = dd;
@@ -1480,7 +1486,7 @@ export class Team {
     const free = this.players.slice(1).filter((p) =>
       !this.marks.has(p) && p !== this.chaser && p !== this.coverer &&
       p !== this.match.controlled && p.downT <= 0 &&
-      CONFIG.formation.roles[p.homeIdx].defOff <= 12);
+      (this.style.tactics?.shape?.[p.homeIdx]?.[2] ?? CONFIG.formation.roles[p.homeIdx].defOff) <= 12);
 
     const prev = this._trackPrev || new Map();
     const next = new Map();
@@ -1493,7 +1499,7 @@ export class Team {
         const dp = d.group.position;
         // Фора прежнему опекуну: без гистерезиса защитники меняются
         // подопечными каждые coachTick прямо на бегу
-        const cost = Math.hypot(dp.x - tp.x, dp.z - tp.z) -
+        const cost = Math.hypot(dp.x - tp.x, dp.z - tp.z)*d.ability.gap -
           (prev.get(d) === t.o ? T.hold : 0);
         if (cost < bd) {
           bd = cost;
@@ -1622,8 +1628,10 @@ export class Team {
     let x;
     let z;
     if (this.attacking) {
-      ({ x, z } = attackBase(this,p,bp,base));
+      ({ x, z } = attackingPoint(this,p,bp) ?? attackBase(this,p,bp,base));
       if (this.match.state==='play') x=this.side*Math.min(this.line-AI.shape.holdLine,x*this.side);
+    } else if (this.style.tactics?.shape?.[p.homeIdx]) {
+      ({x,z}=defendingPoint(this,p,bp));
     } else {
       x = this.defLineX + this.side * (base.defOff + M.defOff) * (this.plan==='block' ? AI.plan.depth : 1);
       // Узость блока — командный рычаг: Франция-98 держала центральный коридор
@@ -1910,7 +1918,7 @@ export class Team {
         // наоборот, риск и есть смысл момента. Уровень сложности при этом
         // остаётся единственным писателем самого PM.safety
         let score = Math.pow(p, PM.safety * cfg.safetyK * style.patience * mods.riskK * urgK)
-          * q * Math.sqrt(v * f) * route;
+          * q * Math.sqrt(v * f) * route * buildUp(this,from,mate,{x:tx,z:tz},c.kind,dist);
         // ИНЕРЦИЯ АДРЕСАТА (31.07.2026). Softmax честно отдаёт лучшему варианту
         // около двух третей случаев — но два-три близких по счёту адресата на
         // пяти тактах подряд дают почти гарантированную чехарду: «смотрю на
@@ -2073,23 +2081,24 @@ export class Team {
       // Это и был главный кран воронки: пас в штрафную отвергался всегда
       if (a > D - PM.receiverOwn) continue;
       if (b < PM.onLine) return 0;                 // физически стоит на линии
-      near.push({ a, b, sprint: top * (o.fitness?.pace(1) ?? 1) });
+      near.push({ a, b, sprint: top * (o.fitness?.pace(1) ?? 1), o });
     }
     near.sort((p1, p2) => p1.b - p2.b);
 
     let pass = 1;
     for (let i = 0; i < Math.min(PM.maxCheck, near.length); i++) {
-      const { a, b, sprint } = near[i];
+      const { a, b, sprint, o } = near[i];
       const tBall = passTime(a, power);
       if (!isFinite(tBall)) continue;
       const s = Math.max(0, b - PM.bodyWidth);
       // Разгон из покоя, потом крейсерская скорость
-      const tAccel = Math.sqrt((2 * s) / PM.oppAccel);
-      const vEnd = PM.oppAccel * tAccel;
+      const accel=PM.oppAccel*(o.fitness?.acceleration ?? 1);
+      const tAccel = Math.sqrt((2 * s) / accel);
+      const vEnd = accel * tAccel;
       const tMove = vEnd <= sprint
         ? tAccel
-        : sprint / PM.oppAccel + (s - (sprint * sprint) / (2 * PM.oppAccel)) / sprint;
-      const margin = PM.oppReact + tMove - tBall + forgive;
+        : sprint / accel + (s - (sprint * sprint) / (2 * accel)) / sprint;
+      const margin = PM.oppReact/(o.ability?.read ?? 1) + tMove - tBall + forgive;
       pass *= 1 - 1 / (1 + Math.exp(PM.interceptK * margin));
     }
     return pass;

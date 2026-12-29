@@ -40,7 +40,12 @@ function gauss() {
 function gkSkill(p, key, def = null) {
   const v = p.look && p.look.gk ? p.look.gk[key] : undefined;
   if (typeof v === 'number') return Math.max(0, Math.min(1, v));
-  return def != null ? def : CONFIG.ai.keeper.skill;
+  const base=def ?? CONFIG.ai.keeper.skill;
+  const a=p.ability;
+  if (!a) return base;
+  const adj=key==='positioning' ? a.position*CONFIG.player.skills.keeper :
+    key==='vision' ? a.vision-1 : a[key] ?? 0;
+  return Math.max(0,Math.min(1,base+adj));
 }
 
 function gkState(p) {
@@ -630,7 +635,8 @@ function readShot(p, ball, gk, dt, match, K, G) {
     const bp = ball.mesh.position;
     const dist = Math.hypot(bp.x - p.team.ownGoalX, bp.z);
     const closeK = 1 + Math.max(0, K.readNoiseClose - dist) / K.readNoiseClose;
-    const sigma = (K.readNoise + K.readNoiseSpeed * cross.speed) * closeK;
+    const sigma = (K.readNoise + K.readNoiseSpeed * cross.speed) * closeK *
+      (1-.12*p.ability.position) * (p.ability.traits.line?.9:1);
     gk.readErrZ = gauss() * sigma;
     gk.readErrY = gauss() * sigma * 0.45;
   }
@@ -1150,7 +1156,7 @@ function sideReach(players, x, z, skip = null) {
     if (o.downT > 0 || o.tackleT > 0) continue;   // лежащий в гонке не участвует
     const op = o.group.position;
     best = Math.min(best,
-      reachTime(op.x, op.z, o.vel.x, o.vel.z, x, z, sprint, P.controlRadius, react));
+      reachTime(op.x, op.z, o.vel.x, o.vel.z, x, z, sprint*(o.fitness?.pace(1) ?? 1), P.controlRadius, react));
   }
   return best;
 }
@@ -1202,7 +1208,7 @@ function tryRush(p, dt, ball, match, gk, K, faceBall) {
   // сам tryClaim). Свипер бежал в `bp.x, bp.z`, то есть туда, где мяч СЕЙЧАС;
   // на катящемся мяче это погоня за хвостом, и гонку он вдобавок считал по той
   // же уходящей точке. Обе стороны теперь считаются моделью reachTime.
-  if ((!owner || owner === p) && dGoal < K.sweepRange && bp.y < 1.2) {
+  if ((!owner || owner === p) && dGoal < K.sweepRange * p.ability.rush * (p.ability.traits.sweep ? 1.12:1) && bp.y < 1.2) {
     const aim = interceptPoint(pos, ball, K.lungeSpeed, K.readHorizon, {
       vel: p.vel,
       reach: K.handReach,
@@ -1225,7 +1231,7 @@ function tryRush(p, dt, ball, match, gk, K, faceBall) {
   }
 
   // (2) 1в1: соперник ведёт мяч на нас, защитники не успевают
-  if (owner && owner.team !== team && dGoal < K.rushRange &&
+  if (owner && owner.team !== team && dGoal < K.rushRange * p.ability.rush &&
       Math.abs(bp.z) < K.rushMaxZ) {
     let cover = Infinity;
     for (const d of team.players) {

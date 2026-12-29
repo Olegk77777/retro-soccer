@@ -1058,7 +1058,7 @@ export class Footwork {
       if (loading) {
         const foot = side === this.windSide;
         // Долгое удержание на рывке не должно заморозить цикл бега.
-        const stay = this.motion.passing ? (foot ? .21 : .54) : (foot ? .62 : .87);
+        const stay = this.motion.passing ? (foot ? .085 : .54) : (foot ? .62 : .87);
         const w = wind * (1 - this.motion.run * stay);
         ankle.lerp(foot ? this.motion.boot : this.motion.plant, w);
         pitch += ((foot ? this.motion.pitch : 0) - pitch) * w;

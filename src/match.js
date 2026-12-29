@@ -21,6 +21,7 @@ import { updateFieldPlayer } from './ai/fieldplayer.js';
 import { updateKeeper } from './ai/goalkeeper.js';
 import { distToBall, freeSpace, passPower, passStrikeKind, passTime } from './ai/steering.js';
 import { solveSpacePass } from './ai/passing.js';
+import { specialist } from './ai/patterns.js';
 import { pickCornerRoutine, spotToWorld } from './setpieces.js';
 import {
   playWhistle, setCrowdIntensity, crowdCheer, flareHiss,
@@ -1347,8 +1348,8 @@ export class Match {
     this.stoppage += CONFIG.match.stoppage.restart; // пауза стандарта — в добавку
     const direct = type === 'free' || type === 'penalty';
     playWhistle(direct ? 'foul' : type==='offside' ? 'offside' : 'out');
-    const taker = type === 'goalkick' ? team.keeper
-      : type === 'penalty' ? team.players[9] : this.nearestToPoint(team.fieldPlayers,x,z);
+    const taker = specialist(team,type,x,z) ?? (type === 'goalkick' ? team.keeper
+      : type === 'penalty' ? team.players[9] : this.nearestToPoint(team.fieldPlayers,x,z));
     this.restart = { type, team, x, z, taker, phase: 'dead', t: 0, direct };
     this._releaseKeeperHolds();
     this._penaltyFlight = 0;
@@ -1399,7 +1400,7 @@ export class Match {
     // Схему помним в самом стандарте: подающий возьмёт из неё адрес, чтобы
     // мяч летел туда, куда команда встала, а не в самую свободную точку
     if (type === 'corner') {
-      const routine = pickCornerRoutine();
+      const routine = pickCornerRoutine(team.style.tactics?.nearPost);
       this.restart.routine = routine;
       team.armCornerAttack(this.restart, routine);
       this.otherTeam(team).armCornerDefend(this.restart);

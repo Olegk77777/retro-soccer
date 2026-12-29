@@ -24,9 +24,11 @@
 // автосимуляции без единой правки кода.
 
 import { CONFIG } from './config.js';
+import { attachSkills, NEUTRAL } from './skills.js';
 
-const ROLES_URL = './data/roles.json';
-const STYLES_URL = './data/styles.json';
+const revision=new URL(import.meta.url).search;
+const ROLES_URL = './data/roles.json'+revision;
+const STYLES_URL = './data/styles.json'+revision;
 
 // Нейтраль. Всё, чего нет в роли, берётся отсюда — и при этих значениях
 // КАЖДЫЙ рычаг ниже вырождается в тождество
@@ -49,14 +51,6 @@ const NEUTRAL_ROLE = Object.freeze({
   work: 0.5,
   composure: 0.5,
 });
-// СКОРОСТИ (`pace`) в наборе НЕТ, и это осознанно. Ресёрч разрешает ей ±6 % и
-// не больше (на скорости висят шесть моделей времени — проходимость паса,
-// гонки вратаря, перехват), а ±6 % — это 0.9 м на десятиметровом рывке, то
-// есть 18 пикселей: НИЖЕ порога различимости с телекамеры по собственному
-// критерию проекта (меньше метра не видно). Поле, которое работает только на
-// счёт и рискует шестью моделями времени, — это мёртвый рычаг с побочкой,
-// и заводить его до отдельного замера нельзя.
-
 const NEUTRAL_STYLE = Object.freeze({
   lineHeight: 32,    // м: высота линии обороны. 32 = сегодняшняя
   press: 1,          // множитель зоны разбора и охоты идти в отбор
@@ -148,7 +142,7 @@ const FULLBACK = new Set(['LB', 'RB']);
 // нельзя: «покрутил, а эффекта нет» — самая дорогая ошибка в таких таблицах,
 // и в проекте она уже стоила дня на мёртвых полях конфига
 const LOOK_KEYS = new Set(['name', 'number', 'height', 'build', 'skin', 'hair',
-  'hairColor', 'groom', 'beard', 'face', 'iris', 'gloves', 'glovesCuff', 'gk', 'role', 'head']);
+  'hairColor', 'groom', 'beard', 'face', 'iris', 'gloves', 'glovesCuff', 'gk', 'role', 'head', 'skills', 'profile', 'study']);
 
 // Вес рывка (0…1) → МЕТРОВАЯ фора в конкурсе исполнителей. Метры выбраны
 // нарочно: рядом уже живут метровые гистерезисы (stickBonus 5 м, chaseHold
@@ -169,6 +163,7 @@ export function buildMods(player, slotId, style) {
   const look = player.look || {};
   // Личные поля перекрывают роль ПОВЕРХ — это Role+/Role++ у EA: роль задаёт
   // архетип, а конкретный человек может отличаться от него одним числом
+  const a = attachSkills(player,R.enabled);
   const base = roleSet(look.role);
   const s = {};
   for (const key of Object.keys(NEUTRAL_ROLE)) {
@@ -191,6 +186,8 @@ export function buildMods(player, slotId, style) {
   // в множитель так, чтобы 0.5 дало ровно 1.0
   const fbK = FULLBACK.has(slotId) ? 0.4 + 1.2 * style.src.fullbackPush : 1;
 
+  const t=a.traits;
+  const rated=a!==NEUTRAL;
   player.mods = Object.freeze({
     // --- позиция (метры, 0 = как было) ---
     // Командный рычаг ЗАЖИМАЕТ роль, а не разгоняет её: и роль «латераль»
@@ -206,37 +203,37 @@ export function buildMods(player, slotId, style) {
     defOff: (1 - s.trackBack) * R.trackM,
 
     // --- конкурс исполнителей: метровая фора (0 при весе 0.5) ---
-    bBehind: bias(s.runBehind, R.runBias),
-    bAhead: bias(s.runAhead, R.runBias),
-    bShort: bias(s.runShort, R.runBias),
-    bBox: bias(s.runBox, R.runBias),
+    bBehind: bias(s.runBehind, R.runBias) + a.move + (t.poach ? 3 : 0),
+    bAhead: bias(s.runAhead, R.runBias) + a.move + (t.late ? 2 : 0),
+    bShort: bias(s.runShort, R.runBias) + (t.drop || t.target ? 4 : 0),
+    bBox: bias(s.runBox, R.runBias) + 3*a.instinct + (t.late ? 3 : 0),
     // Первый защитник выбирается по МЕТРАМ, и ролевая фора обязана быть в той
     // же шкале, что соседние поправки (chaseBehindPen 4 м, chaseHold 1.5 м).
     // Множитель здесь был бы вдвое сильнее любой из них и ломал бы структуру
-    bPress: bias(s.press, R.pressBias),
+    bPress: bias(s.press, R.pressBias) + (t.stop ? 1.1 : t.cover || t.screen ? -1 : 0),
     // --- пороги запуска (1.0 при весе 0.5) ---
     gBehind: gate(s.runBehind),
-    gOverlap: gate(s.runOverlap) * fbK,
+    gOverlap: gate(s.runOverlap) * fbK * (t.overlap ? 1.13 : 1),
     gPress: gate(s.press),
 
     // --- прямые множители ---
     shoot: s.shoot,
-    crossBias: s.crossBias * style.crossBias,
+    crossBias: s.crossBias * style.crossBias * (t.cross ? 1.18 : 1),
 
     // --- личные атрибуты, уже переведённые в множители ---
     // Видение поля: дальность списка кандидатов на пас. Это самая заметная
     // ролевая правка вообще — сейчас длинного паса не существует как явления
     // не потому, что он плохо оценивается, а потому что он не попадает в список
-    visionK: attr(s.vision, R.visionK),
+    visionK: rated ? a.vision * (t.switch || t.creator || t.launch ? 1.2 : 1) : attr(s.vision, R.visionK),
     // Смелость: степень при вероятности доставки. Меньше степень — рискованнее
     riskK: 1 / attr(s.risk, R.riskK),
     // Хладнокровие: терпит соперника ближе и дольше держит своё решение
-    pressureK: attr(s.composure, -R.composureK),
-    carryK: attr(s.composure, R.composureK),
+    pressureK: rated ? a.pressure : attr(s.composure, -R.composureK),
+    carryK: rated ? (t.burst ? 1.35 : t.link ? .78 : 1) / a.pressure : attr(s.composure, R.composureK),
     // Техника: охота обыгрывать
-    touchK: attr(s.touch, R.touchK),
+    touchK: rated ? (1 + (1-a.close)*7) * (t.burst ? 1.18 : 1) : attr(s.touch, R.touchK),
     // Характер: как часто игрок вообще готов рвануть
-    runCdK: attr(s.work, -R.workK),
+    runCdK: rated ? 1/a.endurance : attr(s.work, -R.workK),
     // Сырые значения — на случай формул, которым нужен сам атрибут
     raw: s,
   });
@@ -250,9 +247,11 @@ export function buildMods(player, slotId, style) {
 // только после перезагрузки страницы
 export function rebuildTeam(team) {
   team.style = buildStyle(team.data && team.data.style);
-  team.players.forEach((p) => {
-    p.mods = p.isKeeper ? NEUTRAL_MODS : buildMods(p, p.role, team.style);
-  });
+  team.leader=null;
+  for (const p of team.players) {
+    buildMods(p,p.role,team.style);
+    if (p.ability.command > (team.leader?.ability.command ?? 0)) team.leader=p;
+  }
 }
 
 function neutralMods() {
@@ -285,6 +284,7 @@ export function buildStyle(id) {
   return Object.freeze({
     id: STYLES.has(id) ? id : 'neutral',
     name: meta.name || 'НЕЙТРАЛЬНЫЙ',
+    tactics: meta.tactics,
     src: s,
     // Высота линии задана В МЕТРАХ, чтобы таблицу стилей можно было сверять с
     // ресёрчем напрямую; в код она приходит множителем к mentality

@@ -51,14 +51,15 @@ export function setPieces() {
 // коротких углових в АПЛ 11–18 %, и именно столько их должно быть у нас.
 // Строгий максимум здесь не годится по той же причине, что и в выборе паса:
 // предсказуемый угловой читается соперником с первого раза
-export function pickCornerRoutine() {
+export function pickCornerRoutine(nearPost=1) {
+  const weight=r=>(r.weight || 0)*(r.id==='near-flick' ? nearPost:1);
   const list = DATA.corner.routines;
   let sum = 0;
-  for (const r of list) sum += (r.weight || 0);
+  for (const r of list) sum += weight(r);
   if (sum <= 0) return list[0];
   let x = matchRandom.next() * sum;
   for (const r of list) {
-    x -= (r.weight || 0);
+    x -= weight(r);
     if (x <= 0) return r;
   }
   return list[list.length - 1];

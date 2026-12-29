@@ -37,7 +37,9 @@ export function insideFoot(out, leg, scale, x, z, y, aim, pitch, open, receiving
     const heel = lerp((CONFIG.ball.radius + .063) / scale.z, .11, reach);
     out.x = lerp(out.x, .82 * x, back);
     out.z = lerp(out.z, z + heel, back);
-    return lerp(turn, side * lerp(.29, .68, reach), back);
+    // Далёкий мяч за спиной принимаем боком, носок разворачивается
+    // наружу, пока пятка гасит скорость передачи.
+    return lerp(turn, side * lerp(.29, receiving ? 1.03 : .68, reach), back);
   }
   return turn;
 }

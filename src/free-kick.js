@@ -161,11 +161,11 @@ export function aimKick(r, sideAim, charge, random = matchRandom.next) {
   const pen = r.type === 'penalty';
   const strength = clamp(charge, 0, 1);
   const over = Math.max(0, strength - K.overhit) / (1 - K.overhit);
-  const spread = (pen ? K.penaltyError : K.freeError) * (1 + over * 2.5);
+  const spread = (pen ? K.penaltyError : K.freeError) * (1 + over * 2.5) * (r.taker?.ability?.deadBall ?? 1);
   const dx = (r.team.side * CONFIG.field.length) / 2 - r.x;
   const dz = clamp(sideAim, -1, 1) * K.cornerAim + (random() + random() - 1) * spread - r.z;
   const dist = Math.hypot(dx, dz);
-  const power = lerp(pen ? K.penaltyPower : K.freePower, strength);
+  const power = lerp(pen ? K.penaltyPower : K.freePower, strength)*(r.taker?.ability?.power ?? 1);
   const target = lerp(K.height, strength) + over * 1.05 + (random() - 0.5) * spread;
   const lift = launchHeight(dist, power, target);
   return { dir: { x: dx / dist, z: dz / dist }, power, lift };

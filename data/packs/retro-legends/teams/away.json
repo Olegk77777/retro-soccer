@@ -12,7 +12,6 @@
     "goalkeeper": "./textures/kits/legends-blue-gk.png"
   },
   "_комментарий": "Публичная версия: цвета и силуэт эпохи без эмблем, спонсоров и знаков производителя. Собрано автоматически из wc98-real — руками не править, правь исходный пак и aliases.json.",
-  "_состав": "Сборная Франции ЧМ-98 в схеме Жаке 4-3-2-1 «ёлочка». Порядок жёсткий: 0 — вратарь, 1–4 защита, 5–8 полузащита, 9–10 нападение. Пети, Дешам и Карамбё занимают слоты полузащиты и ролевой шириной сведены в узкий центр; Зидан стоит в слоте нападающего, но его роль опускает его между линиями — это и есть «десятка». В финале Блан отбывал дисквалификацию (его заменял Лебёф), мы оставляем Блана: он и есть узнаваемый защитник, начинавший атаки длинной диагональю.",
   "squad": [
     {
       "name": "БАРТЕЛЬ",
@@ -40,7 +39,46 @@
       },
       "iris": "#655029",
       "hair": "none",
-      "hairColor": "#3a2a1c"
+      "hairColor": "#3a2a1c",
+      "profile": {
+        "position": "GK",
+        "style": "Вратарь на опережение",
+        "detail": "Читает передачу за спину защитникам. Быстро выходит навстречу и сразу ищет начало контратаки.",
+        "traits": [
+          "sweep",
+          "launch"
+        ]
+      },
+      "skills": {
+        "speed": 78,
+        "acceleration": 88,
+        "agility": 96,
+        "strength": 78,
+        "stamina": 82,
+        "control": 82,
+        "dribble": 71,
+        "shortPass": 83,
+        "longPass": 87,
+        "crossing": 56,
+        "finishing": 25,
+        "longShot": 35,
+        "power": 81,
+        "heading": 44,
+        "setPiece": 50,
+        "tackle": 52,
+        "marking": 46,
+        "interception": 77,
+        "positioning": 92,
+        "aerial": 94,
+        "vision": 87,
+        "movement": 69,
+        "instinct": 26,
+        "composure": 91,
+        "leadership": 89,
+        "reflexes": 97,
+        "handling": 89,
+        "rushing": 98
+      }
     },
     {
       "name": "ЛИЗАРАНЮ",
@@ -72,7 +110,45 @@
       "role": "fullback",
       "depth": 6,
       "runOverlap": 0.7,
-      "work": 0.85
+      "profile": {
+        "position": "FB",
+        "style": "Поддержка слева",
+        "detail": "Встречает соперника на краю, отдаёт ближнему и идёт за ответным пасом по линии.",
+        "traits": [
+          "overlap",
+          "link"
+        ]
+      },
+      "skills": {
+        "speed": 92,
+        "acceleration": 94,
+        "agility": 94,
+        "strength": 78,
+        "stamina": 96,
+        "control": 90,
+        "dribble": 88,
+        "shortPass": 90,
+        "longPass": 85,
+        "crossing": 90,
+        "finishing": 67,
+        "longShot": 78,
+        "power": 81,
+        "heading": 69,
+        "setPiece": 78,
+        "tackle": 93,
+        "marking": 91,
+        "interception": 94,
+        "positioning": 93,
+        "aerial": 83,
+        "vision": 86,
+        "movement": 91,
+        "instinct": 70,
+        "composure": 92,
+        "leadership": 82,
+        "reflexes": 14,
+        "handling": 12,
+        "rushing": 13
+      }
     },
     {
       "name": "ДЕССАЙ",
@@ -103,7 +179,45 @@
       "hairColor": "#160f0c",
       "role": "stopper",
       "press": 1,
-      "composure": 0.6
+      "profile": {
+        "position": "CB",
+        "style": "Силовой стоппер",
+        "detail": "Выходит из линии в борьбу, оттесняет нападающего и первым играет на верховых передачах.",
+        "traits": [
+          "stop",
+          "screen"
+        ]
+      },
+      "skills": {
+        "speed": 85,
+        "acceleration": 84,
+        "agility": 79,
+        "strength": 99,
+        "stamina": 92,
+        "control": 80,
+        "dribble": 71,
+        "shortPass": 85,
+        "longPass": 79,
+        "crossing": 61,
+        "finishing": 56,
+        "longShot": 71,
+        "power": 89,
+        "heading": 95,
+        "setPiece": 61,
+        "tackle": 98,
+        "marking": 97,
+        "interception": 96,
+        "positioning": 96,
+        "aerial": 96,
+        "vision": 80,
+        "movement": 75,
+        "instinct": 67,
+        "composure": 88,
+        "leadership": 92,
+        "reflexes": 16,
+        "handling": 13,
+        "rushing": 16
+      }
     },
     {
       "name": "БЛОН",
@@ -133,9 +247,47 @@
       "hair": "thin",
       "hairColor": "#6b5136",
       "role": "cover",
-      "vision": 0.9,
-      "composure": 0.85,
-      "runBox": 0.35
+      "runBox": 0.35,
+      "profile": {
+        "position": "CB",
+        "style": "Свободный защитник",
+        "detail": "Страхует партнёра. Выводит мяч из обороны диагональю, на стандартах подключается вторым темпом.",
+        "traits": [
+          "cover",
+          "switch",
+          "late"
+        ]
+      },
+      "skills": {
+        "speed": 69,
+        "acceleration": 71,
+        "agility": 74,
+        "strength": 88,
+        "stamina": 83,
+        "control": 90,
+        "dribble": 81,
+        "shortPass": 94,
+        "longPass": 96,
+        "crossing": 72,
+        "finishing": 80,
+        "longShot": 83,
+        "power": 87,
+        "heading": 96,
+        "setPiece": 90,
+        "tackle": 92,
+        "marking": 96,
+        "interception": 98,
+        "positioning": 99,
+        "aerial": 86,
+        "vision": 95,
+        "movement": 85,
+        "instinct": 84,
+        "composure": 98,
+        "leadership": 97,
+        "reflexes": 15,
+        "handling": 14,
+        "rushing": 13
+      }
     },
     {
       "name": "ТЮРЕН",
@@ -168,7 +320,47 @@
       "depth": 1,
       "runOverlap": 0.3,
       "trackBack": 1,
-      "shoot": 0.9
+      "shoot": 0.9,
+      "profile": {
+        "position": "FB",
+        "style": "Отбор и прорыв",
+        "detail": "Перекрывает правый фланг. После отбора может внезапно уйти вперёд через стенку и пробить.",
+        "traits": [
+          "stop",
+          "link",
+          "burst"
+        ]
+      },
+      "skills": {
+        "speed": 95,
+        "acceleration": 94,
+        "agility": 86,
+        "strength": 97,
+        "stamina": 96,
+        "control": 87,
+        "dribble": 84,
+        "shortPass": 87,
+        "longPass": 82,
+        "crossing": 85,
+        "finishing": 68,
+        "longShot": 78,
+        "power": 87,
+        "heading": 86,
+        "setPiece": 65,
+        "tackle": 98,
+        "marking": 98,
+        "interception": 97,
+        "positioning": 97,
+        "aerial": 91,
+        "vision": 84,
+        "movement": 82,
+        "instinct": 70,
+        "composure": 91,
+        "leadership": 88,
+        "reflexes": 16,
+        "handling": 14,
+        "rushing": 16
+      }
     },
     {
       "name": "ПЕТИЛЬ",
@@ -202,7 +394,45 @@
       "width": -0.45,
       "runBox": 0.7,
       "shoot": 1.1,
-      "vision": 0.7
+      "profile": {
+        "position": "CM",
+        "style": "Левая диагональ",
+        "detail": "Помогает защитнику слева, переводит мяч через поле и догоняет контратаку. Подаёт справа.",
+        "traits": [
+          "switch",
+          "late"
+        ]
+      },
+      "skills": {
+        "speed": 83,
+        "acceleration": 84,
+        "agility": 82,
+        "strength": 89,
+        "stamina": 97,
+        "control": 89,
+        "dribble": 82,
+        "shortPass": 92,
+        "longPass": 96,
+        "crossing": 94,
+        "finishing": 82,
+        "longShot": 89,
+        "power": 92,
+        "heading": 88,
+        "setPiece": 92,
+        "tackle": 92,
+        "marking": 90,
+        "interception": 96,
+        "positioning": 93,
+        "aerial": 86,
+        "vision": 93,
+        "movement": 90,
+        "instinct": 86,
+        "composure": 91,
+        "leadership": 86,
+        "reflexes": 15,
+        "handling": 13,
+        "rushing": 15
+      }
     },
     {
       "name": "ДЮШАМ",
@@ -233,9 +463,46 @@
       "hairColor": "#2e2118",
       "role": "destroyer",
       "width": -0.2,
-      "vision": 0.55,
       "risk": 0.15,
-      "composure": 0.9
+      "profile": {
+        "position": "DM",
+        "style": "Дирижёр обороны",
+        "detail": "Охраняет центр перед парой защитников. Подсказывает партнёрам и первым пасом находит игрока между линиями.",
+        "traits": [
+          "screen",
+          "link"
+        ]
+      },
+      "skills": {
+        "speed": 73,
+        "acceleration": 79,
+        "agility": 85,
+        "strength": 81,
+        "stamina": 97,
+        "control": 87,
+        "dribble": 79,
+        "shortPass": 95,
+        "longPass": 88,
+        "crossing": 69,
+        "finishing": 52,
+        "longShot": 65,
+        "power": 76,
+        "heading": 70,
+        "setPiece": 71,
+        "tackle": 95,
+        "marking": 94,
+        "interception": 99,
+        "positioning": 99,
+        "aerial": 73,
+        "vision": 94,
+        "movement": 86,
+        "instinct": 56,
+        "composure": 99,
+        "leadership": 100,
+        "reflexes": 15,
+        "handling": 13,
+        "rushing": 14
+      }
     },
     {
       "name": "КАРАМБО",
@@ -268,8 +535,46 @@
       "role": "destroyer",
       "width": -0.35,
       "press": 1,
-      "work": 0.9,
-      "runShort": 0.7
+      "runShort": 0.7,
+      "profile": {
+        "position": "CM",
+        "style": "Подстраховка фланга",
+        "detail": "Смещается вправо на помощь защитнику. Подбирает отскоки, затем отдаёт ближнему и снова закрывает зону.",
+        "traits": [
+          "cover",
+          "stop"
+        ]
+      },
+      "skills": {
+        "speed": 87,
+        "acceleration": 89,
+        "agility": 87,
+        "strength": 89,
+        "stamina": 98,
+        "control": 85,
+        "dribble": 80,
+        "shortPass": 86,
+        "longPass": 78,
+        "crossing": 76,
+        "finishing": 64,
+        "longShot": 78,
+        "power": 86,
+        "heading": 80,
+        "setPiece": 66,
+        "tackle": 94,
+        "marking": 94,
+        "interception": 95,
+        "positioning": 94,
+        "aerial": 88,
+        "vision": 82,
+        "movement": 87,
+        "instinct": 69,
+        "composure": 86,
+        "leadership": 79,
+        "reflexes": 15,
+        "handling": 13,
+        "rushing": 15
+      }
     },
     {
       "name": "ДЖОРКАЕВ",
@@ -301,8 +606,47 @@
       "role": "insideFwd",
       "width": -0.5,
       "depth": 4,
-      "touch": 0.8,
-      "shoot": 1.15
+      "shoot": 1.15,
+      "profile": {
+        "position": "AM",
+        "style": "Второй нападающий",
+        "detail": "Прячется справа между линиями. Открывается под скидку, играет в стенку и врывается в штрафную. Подаёт слева.",
+        "traits": [
+          "poach",
+          "link",
+          "creator"
+        ]
+      },
+      "skills": {
+        "speed": 87,
+        "acceleration": 92,
+        "agility": 95,
+        "strength": 74,
+        "stamina": 86,
+        "control": 95,
+        "dribble": 94,
+        "shortPass": 93,
+        "longPass": 90,
+        "crossing": 94,
+        "finishing": 92,
+        "longShot": 93,
+        "power": 87,
+        "heading": 79,
+        "setPiece": 95,
+        "tackle": 55,
+        "marking": 58,
+        "interception": 72,
+        "positioning": 74,
+        "aerial": 81,
+        "vision": 96,
+        "movement": 97,
+        "instinct": 95,
+        "composure": 94,
+        "leadership": 82,
+        "reflexes": 14,
+        "handling": 11,
+        "rushing": 13
+      }
     },
     {
       "name": "ЗИДАЛЬ",
@@ -333,11 +677,49 @@
       "hairColor": "#241812",
       "role": "playmaker10",
       "depth": -7,
-      "vision": 0.95,
-      "touch": 0.95,
       "risk": 0.7,
       "runShort": 0.9,
-      "runBox": 0.55
+      "runBox": 0.55,
+      "profile": {
+        "position": "AM",
+        "style": "Свободная десятка",
+        "detail": "Встречает мяч в левом полуфланге, укрывает корпусом и выводит партнёра на удар. На угловых атакует ближнюю.",
+        "traits": [
+          "drop",
+          "creator",
+          "post"
+        ]
+      },
+      "skills": {
+        "speed": 80,
+        "acceleration": 86,
+        "agility": 95,
+        "strength": 90,
+        "stamina": 86,
+        "control": 100,
+        "dribble": 98,
+        "shortPass": 100,
+        "longPass": 99,
+        "crossing": 93,
+        "finishing": 90,
+        "longShot": 95,
+        "power": 91,
+        "heading": 94,
+        "setPiece": 97,
+        "tackle": 58,
+        "marking": 54,
+        "interception": 68,
+        "positioning": 77,
+        "aerial": 88,
+        "vision": 100,
+        "movement": 95,
+        "instinct": 88,
+        "composure": 97,
+        "leadership": 91,
+        "reflexes": 15,
+        "handling": 13,
+        "rushing": 14
+      }
     },
     {
       "name": "ГИВАРД",
@@ -369,7 +751,45 @@
       "role": "target",
       "shoot": 0.7,
       "runShort": 0.7,
-      "touch": 0.4
+      "profile": {
+        "position": "ST",
+        "style": "Опора атаки",
+        "detail": "Связывает центральных защитников, принимает спиной к воротам и сбрасывает под удар набегающему партнёру.",
+        "traits": [
+          "target",
+          "link"
+        ]
+      },
+      "skills": {
+        "speed": 81,
+        "acceleration": 83,
+        "agility": 79,
+        "strength": 90,
+        "stamina": 88,
+        "control": 83,
+        "dribble": 76,
+        "shortPass": 83,
+        "longPass": 69,
+        "crossing": 65,
+        "finishing": 76,
+        "longShot": 77,
+        "power": 89,
+        "heading": 88,
+        "setPiece": 72,
+        "tackle": 49,
+        "marking": 45,
+        "interception": 58,
+        "positioning": 63,
+        "aerial": 89,
+        "vision": 77,
+        "movement": 91,
+        "instinct": 84,
+        "composure": 78,
+        "leadership": 72,
+        "reflexes": 13,
+        "handling": 12,
+        "rushing": 12
+      }
     }
   ],
   "style": "france98"

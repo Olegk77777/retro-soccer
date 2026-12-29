@@ -5,6 +5,7 @@
 // Решения — здесь, само движение исполняет player.aiUpdate («ноги»).
 
 import { matchRandom } from '../match-random.js';
+import { shotError, guidance } from '../skills.js';
 import { coverPoint, markingPoint } from './cover.js';
 import { shootingLanes, aimSide, squareChance } from './finish.js';
 import { launchHeight } from '../free-kick.js';
@@ -322,7 +323,7 @@ export function updateFieldPlayer(p, dt, ball) {
       move = arrive(pos.x, pos.z, t.x, t.z, 1.6);
       sprint = Math.hypot(t.x - pos.x, t.z - pos.z) > 2;
       if (!sprint) face = Math.atan2(bp.x - pos.x, bp.z - pos.z);
-    } else if (team.trap?.p===p && !team.attacking && team.recovery>0 &&
+    } else if (team.trap?.p===p && !team.attacking && (team.recovery>0 || team.trap.centre) &&
                match.toucher && match.toucher.team!==team && !team.marks.has(p)) {
       const {x,z}=team.trap;
       move=arrive(pos.x,pos.z,x,z,1.65);
@@ -529,8 +530,8 @@ function pressBall(p, dt, ball, match) {
   // кадр падал бы в слайд сквозь только что купленный финт, и покупать его
   // было бы нечем — вся система свелась бы к «финт = бесплатный подкат»
   const closing = (bp.x-pos.x) * owner.vel.x + (bp.z-pos.z) * owner.vel.z < 0;
-  const ready = team.pressTime >= D.readTime / p.mods.gPress || badTouch;
-  if (ready && myBallDist<CONFIG.player.ground.poke && !owner.isKeeper && !p.ai.feint &&
+  const ready = team.pressTime >= D.readTime / (p.mods.gPress * p.ability.read * (1+guidance(p))) || badTouch;
+  if (ready && myBallDist<CONFIG.player.ground.poke*p.ability.tackle && !owner.isKeeper && !p.ai.feint &&
       p.challengeCd <= 0 && (badTouch || closing)) {
     p.poke(ball,owner);
     return { move:{x:0,z:0}, sprint:false, face:null, speedCap:null };
@@ -703,6 +704,7 @@ function withBall(p, ball) {
       if (view.blocked) quality*=AI.shotBlockedK;
       if (distGoal<AI.shootBest) quality=Math.max(quality,view.blocked?AI.shootKillFloor:1);
       if (clearRun) quality*=CR.shootK;
+      if (distGoal<17) quality*=1+.19*p.ability.instinct;
       if (wide) quality*=C.wideK;
       layoff = (wide || view.blocked || view.pressed || distGoal>AI.shootBest) &&
         squareChance(pass,bp,goalX) && matchRandom.next()<C.passChance;
@@ -775,6 +777,8 @@ function withBall(p, ball) {
     // но выход один на один — ровно тот случай, когда отдавать НЕ НАДО: это
     // самый ценный момент в футболе, и пас назад из него выбрасывает его
     // целиком. Прижали (`boxedIn`) — по-прежнему отдаём, это выше по коду
+    if (p.ability.traits.link || p.ability.traits.target) urge*=1.25;
+    if (p.ability.traits.burst && lane.free>4) urge*=.67;
     if (clearRun) urge = Math.min(urge, CR.urge);
     // Риск передачи сравниваем с доступным коридором, временем до
     // встречи с опекуном и ценностью продвижения. Открытый партнёр
@@ -1158,7 +1162,7 @@ function aerialPlay(p, ball, diving = false) {
     // врёт (голы головой и с лёта в счётчик ударов не попадали вовсе)
     const G = CONFIG.goal;
     const spd = Math.hypot(p.vel.x, p.vel.z);
-    const noise = AIR.headerNoise * (0.6 + distGoal / AIR.headerRange) * DN;
+    const noise = AIR.headerNoise * (0.6 + distGoal / AIR.headerRange) * DN * shotError(p,distGoal,contactY>=CONFIG.player.aerial.headerY);
     const tz = (matchRandom.next() * 2 - 1) * (G.width / 2 - 0.5) +
       (matchRandom.next() * 2 - 1) * noise;
     const dx = goalX - pos.x;
@@ -1191,14 +1195,15 @@ function aiShoot(p,ball,goalX,distGoal,view=null) {
   const aim=inner*(AI.shotCornerMin+(1-AI.shotCornerMin)*matchRandom.next());
   const long=Math.min(1,Math.max(0,(distGoal-C.nearAim)/(C.farAim-C.nearAim)));
   const noise=AI.shotNoise*(C.baseNoise+distGoal/AI.shootRange)+long*AI.shotFarError+
-    (view.pressed?AI.shotPressNoise:0);
-  const targetZ=side*aim+(matchRandom.next()*2-1)*noise;
+    (view.pressed?AI.shotPressNoise*p.ability.pressure:0);
+  const precision=shotError(p,distGoal);
+  const targetZ=side*aim+(matchRandom.next()*2-1)*noise*precision;
   const dx=goalX-pos.x, dz=targetZ-pos.z;
   const d=Math.hypot(dx,dz)||1;
-  const power=Math.min(AI.shotPowerMax,AI.shotPowerBase+distGoal*AI.shotPowerPerM);
+  const power=Math.min(AI.shotPowerMax,AI.shotPowerBase+distGoal*AI.shotPowerPerM)*p.ability.power;
   const high=matchRandom.next()<AI.shotHighChance+(view.blocked?C.overBlock:0);
   const lift=high
-    ? launchHeight(d,power,C.height+(matchRandom.next()*2-1)*AI.shotHeightError*(1+long+Number(view.pressed)))
+    ? launchHeight(d,power,C.height+(matchRandom.next()*2-1)*AI.shotHeightError*precision*(1+long+Number(view.pressed)))
     : Math.min(C.maxLow,C.lowBase+distGoal*C.lowSlope);
   // Клип по манере удара: на разбеге — полный мах подъёмом, с места — щёчка
   const running = Math.hypot(p.vel.x, p.vel.z) > CONFIG.shot.styles.instep.minRunSpeed;
