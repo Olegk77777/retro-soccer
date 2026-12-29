@@ -41,6 +41,10 @@ export async function checkPadMenu({match:m,input}=window.DBG,frame=()=>new Prom
     await press(2);await press(2);
     await press(5);
     ok(!el('move-grid').hidden && el('move-list').children.length===3,'Личные приёмы в альбоме');
+    if(!el('move-toggle').hidden) {
+      await press(2);ok(!el('move-bench').hidden,'Запасные на X');
+      await press(2);ok(!el('move-standards').hidden,'Общие приёмы на X');
+    }
     const player=el('skill-name').textContent;
     await press(15);
     ok(!el('move-grid').hidden && el('skill-name').textContent!==player,'Следующий игрок со стика');

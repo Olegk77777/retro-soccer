@@ -67,6 +67,22 @@ test('У всех 22 футболистов и их псевдонимов ес�
   assert.ok(standard.every(k=>CONFIG.player.feint[k]));
   assert.ok(suggestMoves({profile:{position:'CB'},skills:{dribble:70}}).back);
 });
+test('У запасных обеих сборных свои сочетания, отличные от первой одиннадцатки',()=>{
+  const read=file=>JSON.parse(readFileSync(new URL('../data/packs/retro-legends/'+file+'.json',import.meta.url)));
+  const bench=read('reserves'), sets=new Set();
+  for(const side of ['home','away']) {
+    assert.equal(bench[side].length,7);
+    for(const p of [...read('teams/'+side).squad,...bench[side]]) {
+      const moves=p.profile.moves;
+      assert.ok(validMoves(moves),p.name);
+      assert.equal(new Set([...standard,...Object.values(moves)]).size,8);
+      const key=Object.keys(choices).map(k=>moves[k]).join();
+      assert.ok(!sets.has(key),p.name);
+      sets.add(key);
+    }
+  }
+  assert.equal(sets.size,36);
+});
 test('Автофинт возможен только при видимой угрозе и свободном выходе. Не вмешивается у бровки и в своей трети',()=>{
   const defender=(x,z,vx=-2,vz=0)=>({group:{position:{x,z}},vel:{x:vx,z:vz}});
   const player=()=>({group:{position:{x:7,z:0}},team:{side:1,opponents:[defender(9.1,.32)]},vel:{x:5,z:0},

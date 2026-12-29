@@ -81,7 +81,16 @@
 #skill-grid .exceptional { background:var(--tv-gold); transform:skewX(var(--tv-skew)); }
 #move-grid { min-width:0; font-size:1.05em; }
 #move-grid section+section { margin-top:1.32em; }
-#move-grid section>p { margin:.57em 0 .67em; }
+#move-grid section>p, #move-standards>p { margin:.57em 0 .67em; }
+#move-grid #move-head { display:flex; align-items:center; justify-content:space-between; padding-right:0; }
+#match-book #move-toggle {
+  margin:-.2em 0; padding:.29em .82em; font:inherit; text-transform:uppercase;
+  color:var(--tv-ink); background:var(--tv-gold); letter-spacing:.02em;
+}
+#move-bench { width:100%; border-collapse:collapse; font-size:.94em; line-height:1.43; }
+#move-bench :is(th,td) { text-align:left; white-space:nowrap; border-bottom:1px solid #16274f3b; padding:0 .18em; }
+#move-bench thead { color:var(--tv-head); }
+#move-bench tbody tr:nth-child(odd) { background:#16274f0d; }
 #move-list { display:grid; grid-template-columns:repeat(3,1fr); }
 #move-list>div { padding:0 8%; border-left:1px solid #1527564b; }
 #move-list>div:first-child { padding-left:0; border:0; }
@@ -173,6 +182,7 @@
   #skill-flip { margin:0 0 .2em; }
   #skill-style { margin:.29em 0 .15em; }
   #skill-grid { gap:.8em 4.3%; }
+  #move-bench { font-size:.79em; }
   #move-list>div { padding:0 5%; }
   #move-list b { font-size:1.1em; }
   #move-list strong { font-size:.85em; padding:0 .35em; }

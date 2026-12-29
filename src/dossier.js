@@ -49,11 +49,38 @@ function section([title,...keys], scores) {
 const directions={side:'Вбок',back:'Назад',sprint:'Вбок на рывке'};
 const common={step:'Без направления',past:'По ходу бега',croq:'Вбок',roul:'Назад',
   fake:'Shift + D  ·  LT + B  ·  УДАР вниз'};
-function showMoves(p) {
+function showBench(open) {
+  el('move-standards').hidden=open;
+  el('move-bench').hidden=!open;
+  el('move-caption').textContent=open?'Запасные':'У всех игроков';
+  el('move-toggle').textContent=open?'◂ Общие финты':'Запасные ▸';
+  el('move-toggle').setAttribute('aria-expanded',String(open));
+}
+function benchMoves(bench) {
+  const table=el('move-bench');
+  table.replaceChildren();
+  el('move-toggle').hidden=!bench?.length;
+  if(!bench?.length)return showBench(false);
+  const head=table.createTHead().insertRow();
+  for(const name of ['Игрок',...Object.values(directions)])head.append(tag('th',name));
+  const body=table.createTBody();
+  for(const sub of bench) {
+    const row=body.insertRow(), moves=repertoire(sub);
+    row.append(tag('th',sub.number+' '+sub.name));
+    for(const slot of Object.keys(directions))row.insertCell().textContent=MOVES[moves[slot]][0];
+  }
+}
+function showMoves(p,bench) {
+  el('move-tip').textContent=p.profile?.position==='GK'
+    ? 'С мячом в руках нажми Shift / LT или смахни с РЫВКА вверх. Положи мяч на газон и меняй курс.'
+    : 'Разгонись с мячом и резко смени направление стиком или стрелками.';
+  benchMoves(bench);
   const list=el('move-list');
   const old=el('move-common');
   list.replaceChildren();
-  for (const [slot,key] of Object.entries(repertoire(p))) {
+  const moves=repertoire(p);
+  for(const slot of Object.keys(directions)) {
+    const key=moves[slot];
     const row=tag('div');
     row.dataset.slot=slot;
     row.dataset.move=key;
@@ -79,7 +106,7 @@ function showSkills(team,i,picture,moves) {
   grid.replaceChildren();
   grid.hidden=moves;
   el('move-grid').hidden=!moves;
-  if(moves)showMoves(p);
+  if(moves)showMoves(p,team.bench);
   const traits=el('skill-traits');
   traits.replaceChildren();
   if (!p.skills || !f) {
@@ -192,6 +219,7 @@ function showScheme(team,tactics,chosen,open) {
 
 export function mountDossier(teams, switchTeam, flip, open) {
   const tabs=el('dossier-switch');
+  el('move-toggle').addEventListener('click',()=>showBench(el('move-bench').hidden));
   let active=teams[0], phase='lineup';
   for(const b of el('scheme-phases').children) b.addEventListener('click',()=>{
     phase=b.value;

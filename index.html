@@ -733,7 +733,7 @@
     <h3 data-open="0">УПРАВЛЕНИЕ — ГЕЙМПАД</h3>
     <div class="row"><span class="key">Серия пенальти</span> — выбери сторону стиком и отпусти B. В защите держи стик в сторону броска до касания.</div>
     <div class="row"><span class="key">Крестовина или левый стик</span> — выбор на обложке, паузе и в перерыве. A подтверждает, B возвращает. В настройках ↑ ↓ выбирают пункт, ← → меняют значение. Если браузер ждёт разрешения на звук, коснись экрана.</div>
-    <div class="row"><span class="key">Составы</span> — LB и RB листают разделы, на доске X меняет фазу игры. Стрелки выбирают игрока и сборную.</div>
+    <div class="row"><span class="key">Составы</span> — LB и RB листают разделы, X меняет фазу игры на доске или показывает финты запасных. Стрелки выбирают игрока и сборную.</div>
     <div class="row"><span class="key">Start</span> — пауза. Кнопка ЗВУК на экране открывает громкость трибун, поля и свистка. В обороне держи A для сопровождения, отпусти для борьбы корпусом. B — отбор ногой.</div>
     <div class="row"><span class="key">Штрафной или пенальти</span> — выбери угол стиком вверх или вниз. Удерживай B для силы, отпусти для удара. A разыгрывает штрафной. При чужом пенальти держи стик в сторону броска вратаря.</div>
     <div class="row"><span class="key">Левый стик</span> — движение · <span class="key">RT/R2</span> (дальний правый курок) — спринт · <span class="key">LB/L1</span> — смена игрока (когда мяч не у тебя)</div>
@@ -885,9 +885,14 @@
               <div id="move-list" aria-live="polite"></div>
             </section>
             <section>
-              <h3>У всех игроков</h3>
-              <p>Коротко нажми Shift или LT / L2. На экране смахни с РЫВКА вверх.</p>
-              <div id="move-common"></div>
+              <h3 id="move-head"><span id="move-caption">У всех игроков</span>
+                <button id="move-toggle" type="button" aria-controls="move-bench" aria-expanded="false" hidden>Запасные ▸</button>
+              </h3>
+              <div id="move-standards">
+                <p>Коротко нажми Shift или LT / L2. На экране смахни с РЫВКА вверх.</p>
+                <div id="move-common"></div>
+              </div>
+              <table id="move-bench" aria-labelledby="move-caption" hidden></table>
             </section>
           </div>
         </div>

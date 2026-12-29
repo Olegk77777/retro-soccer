@@ -80,6 +80,22 @@ export async function checkProfiles({match}) {
            list('#move-common b').length===5,'Базовые финты '+p.name);
         fit('#move-grid');
         fit('#skill-page');
+        if(i===0 && t.data.bench?.length) {
+          const button=pick('#move-toggle');
+          ok(!button.hidden,'Доступны запасные');
+          button.click();
+          const subs=list('#move-bench tbody tr');
+          ok(!pick('#move-bench').hidden && pick('#move-standards').hidden &&
+             subs.length===t.data.bench.length && t.data.bench.every((sub,j)=>{
+               const sets=repertoire(sub), cells=subs[j].cells;
+               return cells[0].textContent===sub.number+' '+sub.name &&
+                  ['side','back','sprint'].every((slot,k)=>cells[k+1].textContent===MOVES[sets[slot]][0]);
+             }),'Личные приёмы запасных');
+          fit('#move-bench');
+          fit('#skill-page');
+          button.click();
+          ok(pick('#move-bench').hidden && !pick('#move-standards').hidden,'Возврат к общим финтам');
+        }
         if(i===1) {
           key('ArrowRight');
           ok(!pick('#move-grid').hidden && pick('#skill-name').textContent===squad[2].name,'Листание финтов');
