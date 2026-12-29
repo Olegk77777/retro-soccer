@@ -323,6 +323,12 @@ body[data-match=intro] #tv-screen:has(#lineups.show) #channel-logo {
 }
 #power-fill { height:100%; width:0; background:var(--tv-gold); }
 #power-fill.over { background:#ff3829; }
+#power.lob::before {
+  content:'ЗАБРОС'; position:absolute; left:50%; top:calc(100% + 4px);
+  transform:translateX(-50%) skewX(var(--tv-skew));
+  background:#091b47ed; color:var(--tv-gold); padding:.13em .5em;
+  font:700 clamp(9px,1.56cqh,18px)/1.14 'Match 98 Air',sans-serif; letter-spacing:.05em;
+}
 #power.chip::before {
   content:''; position:absolute; left:var(--chip); z-index:1;
   top:-45%; bottom:-45%; width:3px; transform:translateX(-50%);

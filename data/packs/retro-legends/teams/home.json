@@ -347,7 +347,7 @@
         "foot": "R",
         "style": "Челнок по бровке",
         "moves": {
-          "side": "croq",
+          "side": "vcut",
           "back": "hook",
           "sprint": "double"
         },
@@ -654,7 +654,7 @@
         "moves": {
           "side": "sole",
           "back": "drag",
-          "sprint": "croq"
+          "sprint": "vcut"
         },
         "detail": "Встречает мяч между линиями и освобождает бровку для защитника. Возвращает пас ему на ход.",
         "traits": [
@@ -733,7 +733,7 @@
         "style": "Взрыв с разворота",
         "moves": {
           "side": "elastic",
-          "back": "roul",
+          "back": "half",
           "sprint": "double"
         },
         "detail": "Отходит за мячом, увлекает защитника и резко ускоряется в свободный коридор. Ищет обводку один в один.",

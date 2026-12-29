@@ -60,7 +60,7 @@
 #match-book #skill-flip button { color:var(--tv-gold); padding:.55em .8em; }
 #skill-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.88em 5%; min-width:0; }
 #skill-grid section { min-width:0; }
-#skill-grid h3, #scheme-notes h3 {
+#skill-grid h3, #scheme-notes h3, #move-grid h3 {
   color:var(--tv-white); background:var(--tv-head); padding:.2em .55em;
   font-size:.98em; letter-spacing:.045em; text-transform:uppercase; transform:skewX(var(--tv-skew));
   border-left:.46em solid var(--tv-red);
@@ -79,6 +79,27 @@
 }
 #skill-grid section>div>b { font-size:1.05em; text-align:center; min-width:2.1em; }
 #skill-grid .exceptional { background:var(--tv-gold); transform:skewX(var(--tv-skew)); }
+#move-grid { min-width:0; font-size:1.05em; }
+#move-grid section+section { margin-top:1.32em; }
+#move-grid section>p { margin:.57em 0 .67em; }
+#move-list { display:grid; grid-template-columns:repeat(3,1fr); }
+#move-list>div { padding:0 8%; border-left:1px solid #1527564b; }
+#move-list>div:first-child { padding-left:0; border:0; }
+#move-list>div:last-child { padding-right:0; }
+#move-list strong {
+  display:inline-block; background:var(--tv-gold); font-size:.92em; line-height:1.4;
+  text-transform:uppercase; padding:0 .52em; transform:skewX(var(--tv-skew));
+}
+#move-list b { display:block; margin:.48em 0 .27em; font-size:1.18em; line-height:1.05; }
+#move-list p { font-size:.94em; line-height:1.25; }
+#move-common { display:grid; grid-template-columns:1fr 1fr; column-gap:4%; }
+#move-common>div {
+  display:flex; justify-content:space-between; align-items:center; padding:.38em 0;
+  border-bottom:1px solid #1527564b; gap:.34em;
+}
+#move-common>div:last-child { grid-column:1/-1; }
+#move-common b { text-align:right; }
+#move-common span { font-size:.94em; }
 #skill-grid small { display:block; margin-top:.86em; font-size:.87em; color:#414662; }
 #scheme-page { grid-template-columns:60% 1fr; }
 #scheme-board {
@@ -152,6 +173,11 @@
   #skill-flip { margin:0 0 .2em; }
   #skill-style { margin:.29em 0 .15em; }
   #skill-grid { gap:.8em 4.3%; }
+  #move-list>div { padding:0 5%; }
+  #move-list b { font-size:1.1em; }
+  #move-list strong { font-size:.85em; padding:0 .35em; }
+  #move-common>div { gap:.25em; }
+  #match-book .book-nav button { letter-spacing:.005em; padding-inline:.12em; }
   #skill-grid section>div { min-height:1.56em; }
   #skill-grid section>div>i { width:19%; }
   #scheme-field { width:min(85cqw,58cqh); justify-self:center; }

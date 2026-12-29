@@ -42,7 +42,7 @@ import { CONFIG } from '../config.js';
 import {
   passPower, passTime, rollLambda, xThreat, freeSpace,
 } from './steering.js';
-import {airRoute,spaceArc} from './loft.js';
+import {lobRoute} from './loft.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -222,10 +222,8 @@ export function solveSpacePass(passer, opts = {}) {
           const clear = laneClear(pos.x, pos.z, tx, tz, opponents, L.clearLane);
           const near = clamp((dist - 10) / 22, 0, 1);
           const deg = clear ? L.angleClear : lerp(L.angleNear, L.angleFar, near);
-          arc=spaceArc(dist,deg,powerCap);
-          // Длинная настильная дуга может требовать скорости выше
-          // физического потолка. Сохраняем выбранное направление и силу.
-          if(!arc && clear && dist>22) arc=spaceArc(dist,L.angleFar,powerCap);
+          const dir={x:(tx-pos.x)/dist,z:(tz-pos.z)/dist};
+          arc=lobRoute(pos,dir,dist,deg,powerCap,opponents,clear);
           if(!arc) continue;
           ({power,lift,flight}=arc);
         } else {
@@ -256,14 +254,15 @@ export function solveSpacePass(passer, opts = {}) {
         // Вратарь считается отдельно и только для заброса: низовой пас он
         // подбирает лишь у самой штрафной, а верховой забирает с выхода
         if (lob && keeper) {
-          const tk = timeTo(keeper, tx, tz, SP.reactTime);
-          if (tk < tMate + P.lob.keeperLead) continue;
+          const k=arc.meet/dist;
+          const tk=timeTo(keeper,pos.x+(tx-pos.x)*k,pos.z+(tz-pos.z)*k,SP.reactTime);
+          if (tk < Math.max(arc.at,tMate)+P.lob.keeperLead) continue;
         }
         const race = logistic(tOpp - tMate - SP.leadMargin, PM.interceptK * 0.5);
         if (race < 0.05) continue;
 
         // --- Общая модель ценности (та же, что у тренера): S = P^safety·Q·V·F ---
-        const pc = arc ? airRoute(pos,{x:(tx-pos.x)/dist,z:(tz-pos.z)/dist},arc,opponents).safe :
+        const pc = arc ? arc.safety :
           team.passComplete(pos.x, pos.z, tx, tz, power, opponents, PM.pressBonus);
         if (pc <= 0.01) continue;
         const spaceQ = 0.55 + 0.45 * freeSpace(tx, tz, opponents);

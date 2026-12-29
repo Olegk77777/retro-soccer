@@ -327,6 +327,17 @@ radarSelect.addEventListener('change', () => {
   remember('f98.radar', on ? '1' : '0');
 });
 
+for (const [name,key] of [['stick-moves','stickMoves'],['auto-moves','autoMoves']]) {
+  const select=document.getElementById('set-'+name);
+  input[key]=localStorage.getItem('f98.'+key)!=='0';
+  select.value=input[key]?'1':'0';
+  select.addEventListener('change',()=>{
+    input[key]=select.value==='1';
+    input.turn.reset();
+    remember('f98.'+key,select.value);
+  });
+}
+
 // --- Ручки картинки: множители ПОВЕРХ пресета ---
 // Пресет задаёт характер канала, ручка правит его под свою комнату — ровно
 // как на настоящем телевизоре. Смена канала ручки не сбрасывает.
@@ -1052,7 +1063,9 @@ function frame() {
   updateCrowd(stopped ? 0 : dt,stopped && !monitoring);
   updateRainSound(CONFIG.weather.wet,stopped && !monitoring);
   // Адрес передачи выбираем по текущему состоянию игры до подмены поз.
-  const receiver = match?.passTarget() || match?.switchTarget(input.switchPreview);
+  const preview=match?.passPreview();
+  const receiver=preview?.mate || match?.switchTarget(input.switchPreview);
+  broadcast.aimPass(stopped || review?.active ? null : preview);
   if (stopped && motion) motion.state = null;
   try {
     if(review?.active) {
@@ -1083,6 +1096,8 @@ function drawFrame(dt, t, receiver) {
     powerEl.style.display = 'block';
     powerFill.style.width = `${Math.min(input.chargeLevel, 1) * 100}%`;
     powerFill.classList.toggle('over', input.chargeLevel > 1);
+    powerEl.classList.toggle('lob',!!(input.through.held && input.through.mod && !input.pass.held &&
+      match?.state==='play' && !match.controlled?.isKeeper && !match.controlled?.aerialStrike));
     powerEl.classList.toggle('chip',!!(input.shot.held && input.shot.mod && match?.state==='play' &&
       !match.controlled?.isKeeper && !match.controlled?.aerialStrike));
   } else {

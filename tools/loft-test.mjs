@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {CONFIG} from '../src/config.js';
-import {spaceArc,airRoute,loftForRunner} from '../src/ai/loft.js';
+import {spaceArc,airRoute,loftForRunner,lobRoute} from '../src/ai/loft.js';
 
 function player(x,z,speed=0) {
   return {group:{position:{x,z}},vel:{x:speed,z:0},facing:{x:Math.sign(speed)||1,z:0},ability:{traits:{},cross:1}};
@@ -55,4 +55,16 @@ for(const s of [-1,1]) test('Открытый рывок за линию и ра
   runner.vel.x=6.2*s;runner.group.position.x=s*25;assert.equal(lob(),null,'Вне игры');
   runner.group.position.x=s*23;gk.group.position.x=s*32;assert.equal(lob(),null,'Кипер успевает');
   gk.group.position.x=s*49;stop.group.position.x=s*10;assert.equal(lob(),null,'Не перекинуть в упор');
+});
+
+test('Короткий заброс перебрасывает одного защитника, с прежней дальностью и пределом силы',()=>{
+  const b={x:0,z:0},dir={x:1,z:0};
+  const route=(list,clear=false)=>lobRoute(b,dir,11,clear?L.angleClear:L.angleNear,L.powerNear,list,clear);
+  const pop=route([player(5.5,0)]);
+  assert.ok(pop && pop.peak>L.clear && pop.safety>.6 && pop.power<=L.powerNear);
+  assert.ok(Math.abs(pop.distance-11)<.01);
+  assert.ok(route([player(.35,0)]).safety<.12);
+  assert.equal(lobRoute(b,dir,28,L.angleNear,L.powerNear,[],false),null);
+  const flat=lobRoute(b,dir,14,L.angleClear,L.powerMax,[],true);
+  assert.ok(flat.peak<L.clear && flat.safety===1);
 });

@@ -176,7 +176,7 @@
         "position": "FB",
         "foot": "R",
         "style": "Челнок по бровке",
-        "moves": {"side":"croq","back":"hook","sprint":"double"},
+        "moves": {"side":"vcut","back":"hook","sprint":"double"},
         "detail": "Уходит за спину партнёру справа. На скорости подаёт или играет в стенку и снова открывается.",
         "traits": [
           "overlap",
@@ -328,7 +328,7 @@
         "position": "AM",
         "foot": "L",
         "style": "Связующий справа",
-        "moves": {"side":"sole","back":"drag","sprint":"croq"},
+        "moves": {"side":"sole","back":"drag","sprint":"vcut"},
         "detail": "Встречает мяч между линиями и освобождает бровку для защитника. Возвращает пас ему на ход.",
         "traits": [
           "link",
@@ -372,7 +372,7 @@
         "position": "ST",
         "foot": "R",
         "style": "Взрыв с разворота",
-        "moves": {"side":"elastic","back":"roul","sprint":"double"},
+        "moves": {"side":"elastic","back":"half","sprint":"double"},
         "detail": "Отходит за мячом, увлекает защитника и резко ускоряется в свободный коридор. Ищет обводку один в один.",
         "traits": [
           "drop",

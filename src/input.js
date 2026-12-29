@@ -180,7 +180,10 @@ export class Input {
       }
       if (e.code==='KeyA') this._feedCross(0,true);
       if (e.code === 'KeyQ') {
-        this._comboUsed=false;
+        // Заброс можно заказать в середине замаха, даже коротким Q
+        // между двумя тактами. На отпускании не переключаем игрока.
+        this._comboUsed=this.keys.has('KeyW') && this.through.held;
+        if(this._comboUsed)this.through.mod=true;
         this._switchAim=null;
       } else if(this.keys.has('KeyQ') && e.code.startsWith('Arrow')) {
         // Стрелка, зажатая ещё до Q для бега, не меняет обычную смену.
@@ -242,6 +245,11 @@ export class Input {
     this._rightHeld=true;
     this.cancelCross();
     this.feintHeld=this.sprint=false;
+  }
+
+  markControl() {
+    this._feintUsed=true;
+    if(this.touch.hand && this.touch.action==='feint')this.touch.hand.control=true;
   }
 
   get hasSwipe() { return !!this._swipeEvent; }
@@ -358,6 +366,10 @@ export class Input {
     const mod = this.comboHeld;
     this.pass.feed(dt, this.keys.has('KeyS') || this._pad.pass || action === 'pass', mod);
     this.through.feed(dt, this.keys.has('KeyW') || this._pad.through || action === 'through', mod);
+    if(mod && this.through.held) {
+      this.through.mod=true;
+      this._comboUsed=true;
+    }
     this.shot.feed(dt, this.keys.has('KeyD') || this._pad.shot || action === 'shot', mod);
 
     // Навес: полоска → окно тапов → событие {charge, taps}

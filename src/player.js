@@ -11,6 +11,7 @@ import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs } from './headshape.js';
 import { NEUTRAL, shotError, passFactor } from './skills.js';
 import { Fitness } from './fitness.js';
+import { airPoint, airRead, approaching, shapeReceive, advanceReceive } from './air-receive.js';
 import { gatherBall, guideMove } from './moves.js';
 import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
@@ -1420,6 +1421,7 @@ export class Player {
     this.jumpHeight = null;
     this.oneShotUntil = null;
     this.trapCushion = 0;
+    this.lastTrapPart = this.airPose = null;
     this.diveT = 0;
     this.diveDir = null;
     this.diveFace = null;
@@ -1777,6 +1779,7 @@ export class Player {
     if (cfg.travel) {
       go=sl>F.stickDead ? {x:sx,z:sz} : {x:c.x,z:c.z};
       fx=-rx*side;fz=-rz*side;
+      if(kind==='half')spin=Math.acos(THREE.MathUtils.clamp(c.x*go.x+c.z*go.z,-1,1));
       ballVel=gatherBall(this,ball,kind,c,side,auto);
     } else if (kind === 'croq') {
       // Уходим В сторону стика, продаём ПРОТИВОПОЛОЖНУЮ
@@ -1908,10 +1911,10 @@ export class Player {
     // Переступание продолжает текущий шаг. Ничего не перематываем в кадр пенальти.
     if (this.steps?.balance) {
       this.endOneShot();
-      if (cfg.travel || spin || opts.source==='stick') {
+      if(cfg.travel || spin || kind==='croq') {
         this.poseBlend?.begin(0);
         this.steps.feint.start(this,this.steps);
-      } else this.poseBlend?.begin(kind==='fake' ? .116 : .066);
+      } else this.poseBlend?.begin(kind==='fake'?.116:.066);
       this.steps.kick = null;
       this.steps.first.reset();
       this.steps.dribble.reset();
@@ -2136,14 +2139,14 @@ export class Player {
     const f = this.feint;
     // Первую перестановку делаем лицом к защитнику. Стик и мяч уже
     // ушли вбок, таз довернётся за ними на следующем шаге.
-    if (f && (f.kind==='croq' || f.kind==='step' || f.cfg.travel) && f.dur-f.t<=(f.cfg.push || .108)) {
+    if (f && !f.spin && (f.kind==='croq' || f.kind==='step' || f.cfg.travel) && f.dur-f.t<=(f.cfg.push || .108)) {
       const angle=Math.atan2(f.course.x,f.course.z)-this.rot;
       const limit=dt*CONFIG.player.turnRate;
       this.rot+=THREE.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-limit,limit);
       return true;
     }
     if (!f?.spinLeft) return false;
-    const rate = f.spin / f.dur;            // рад/с — ровно оборот за движение
+    const rate = f.spin / (f.dur*(f.kind==='half'?.81:1));
     const step = Math.min(f.spinLeft, rate * dt);
     f.spinLeft -= step;
     // Вправо от курса — это уменьшение rot (rot = atan2(x, z), +X это ВЛЕВО)
@@ -2583,6 +2586,7 @@ export class Player {
     // Приём: короткий подсед-отклон корпуса — «мягкие ноги» гасят мяч.
     // Клипа у приёма нет (просьба Олега 23.07), но без единого движения
     // корпуса приём читался как удар мяча о столб
+    advanceReceive(this,dt);
     if (this.trapCushion > 0) {
       this.trapCushion -= dt;
       const T = P.trap;
@@ -3096,6 +3100,14 @@ export class Player {
     // Нажатый удар (pendingStrike) ведёт своей веткой ниже — цель та же.
     let receiverMove = null;
     const rcvTeam = this.team;
+    // Приём и скидка в касание — разные намерения. В штрафной действуют
+    // те же правила. Удержание или очередь удара забирают приоритет сразу.
+    const assigned=rcvTeam?.receiver===this && rcvTeam.receiveTimer>0;
+    const receiveFree=!input.strikeCommitted && !input.hasSwipe && !this.pendingStrike &&
+      !this.aerialStrike && !aerialIntent && !downed && this.diveT<=0 &&
+      rcvTeam?.match?.possession===rcvTeam && rcvTeam?.match?.lastTouch!==this;
+    const air=receiveFree ? airRead(this,ball,assigned) : null;
+    shapeReceive(this,air,false,input.move);
     if (rcvTeam && rcvTeam.receiver === this && rcvTeam.receiveTimer > 0 &&
         !this.hasBall && !downed && this.diveT <= 0 && !brake &&
         this.kickCooldown <= 0) {
@@ -3115,7 +3127,11 @@ export class Player {
         // …но у самой точки мяч уже там, и гнаться надо за мячом
         if (dLeft > APP.strikeHoldRadius) tgt = rt;
       }
-      if (bpEarly.y<=P.kickMaxBallY && rcvTeam.receiveTarget) {
+      if (air) {
+        receiverMove=air.move;
+        approachMove=null;
+        sprinting=input.sprint || Math.hypot(air.move.x,air.move.z)>.62;
+      } else if (bpEarly.y<=P.kickMaxBallY && rcvTeam.receiveTarget) {
         receiverMove=meetGround(this,ball,rcvTeam.receiveTarget,rcvTeam.receiveSpace);
         approachMove=null;
         sprinting=input.sprint || (rcvTeam.receiveSpace &&
@@ -3359,6 +3375,9 @@ export class Player {
       // Замах замыкания: корпус доворачивается в удар РОВНО к мигу контакта —
       // не раньше (иначе игрок бежит боком) и не позже (иначе бьёт мимо кадра)
       this._turnIntoStrike(dt);
+    } else if (air && air.t<.32 && air.margin<.48) {
+      const d=air.face-this.rot, limit=P.turnMax*dt;
+      this.rot+=THREE.MathUtils.clamp(Math.atan2(Math.sin(d),Math.cos(d))*dt*P.turnRate,-limit,limit);
     } else if (!brake && speed > 0.5) {
       let want;
       const bpp = ball.mesh.position; // bp определяется ниже — берём позицию напрямую
@@ -3389,6 +3408,16 @@ export class Player {
     }
     this.group.rotation.y = this.rot;
 
+    // В этом же такте ставим позу, записываем её в повтор и только затем
+    // интегрируем мяч. Положение мяча в момент удара остаётся неизменным.
+    if(receiveFree && this.kickCooldown<=0 && !this.feint && this.tackleT<=0 &&
+        !this.slideRecover && this.jumpT<=0 && bpEarly.y>=P.trap.minAir) {
+      const c=this.bodyContactPoint(bpEarly);
+      if(approaching(this,ball,c)) {
+        const got=this.trapBall(ball,c,input.move,{technical:!!input.feintHeld,sprint:input.sprint});
+        if(got && input.feintHeld)input.markControl?.();
+      }
+    }
     this._updateAnim(dt, speed);
 
     this.shadow.position.x = pos.x;
@@ -3851,44 +3880,6 @@ export class Player {
         if (closest > A.reach * 0.75) {
           this.startDive(relX / dist, relZ / dist, bp.y);
         }
-      }
-    }
-
-    // Приём верхового мяча (фидбек Олега 22–23.07.2026): наш пас или перевод
-    // опускается на игрока, удар не заказан — мяч гасится в ноги на ЛЮБОЙ
-    // досягаемой высоте (грудь, голова — без прыжков и клипов), как обычный
-    // приём паса. В финишной зоне у чужих ворот авто-приём молчит: там
-    // подачу замыкают (D).
-    // ВАЖНО (фидбек Олега 24.07): приём НЕ срабатывает, пока игрок ЗАКАЗАЛ
-    // удар — держит D для замаха волея (событие удара выходит только на
-    // отпускании, wantShot тогда ещё false). Иначе приём «съедал» мяч грудью
-    // до волея. input.strikeCommitted = любая боевая кнопка нажата/ждёт.
-    const TR = P.trap;
-    // Приём — по РЕАЛЬНОМУ касанию корпуса, а не по влёту в радиус 1.5 м
-    const trapC = this.bodyContactPoint(bp);
-    // ЗАКАЗАННЫЙ ПАС ТОЖЕ ЗАПРЕЩАЕТ ПРИЁМ. Раньше приём молчал только пока
-    // кнопка ЗАЖАТА (strikeCommitted): стоило её отпустить, событие уходило в
-    // pendingStrike — и в том же кадре trapBall съедал мяч грудью, ставя
-    // kickCooldown 0.28. То есть намерение «отдать в касание» гарантированно
-    // проигрывало гонку приёму (главная жалоба обеих серий: «нападающий берёт
-    // лишнее касание вместо удара»)
-    if (!downed && !diving && this.tackleT <= 0 && this.kickCooldown <= 0 &&
-        !wantShot && !wantPass && !input.strikeCommitted && !this.aerialStrike &&
-        bp.y > P.kickMaxBallY && bp.y <= A.maxY &&
-        trapC.reachable && ball.vel.y < 1 &&
-        ball.vel.length() >= TR.minSpeed) { // полная скорость: крутая перекидка
-                                            // почти без горизонтали, но падает быстро
-      const mt = this.team ? this.team.match : null;
-      const oursIncoming = !mt || mt.possession === this.team;
-      let inFinish = false;
-      if (this.team) {
-        const dg = Math.hypot(this.team.attackGoalX - pos.x, pos.z);
-        inFinish = dg < CONFIG.ai.aerial.headerRange;
-      }
-      // Стик В МОМЕНТ КАСАНИЯ — это и есть направление первого касания.
-      // Резко потянул в сторону под навесом — мяч уйдёт грудью туда
-      if (oursIncoming && !inFinish) {
-        this.trapBall(ball, trapC, input.move, { technical: !!input.feintHeld });
       }
     }
 
@@ -6018,39 +6009,9 @@ export class Player {
   // сдвинутый чуть вперёд по взгляду. Возвращает { x, y, z, dist } — это и
   // есть «мяч коснулся игрока», а не «мяч влетел в радиус полтора метра».
   bodyContactPoint(bp) {
-    const T = CONFIG.player.trap;
-    const pos = this.group.position;
-    const f = this.facing;
-    const cx = pos.x + f.x * T.bodyAhead;
-    const cz = pos.z + f.z * T.bodyAhead;
-    const cy = Math.max(T.bodyLowY, Math.min(T.bodyTopY, bp.y));
-    const horiz = Math.hypot(bp.x - cx, bp.z - cz);
-    // ЧАСТЬ ТЕЛА — по высоте контакта. До 28.07.2026 её здесь не было вовсе:
-    // точка возвращалась безымянной, и потребитель физически не мог отличить
-    // приём грудью от приёма стопой. Пороги масштабируются ростом фигуры
-    // (у нас 1.07…1.24 от базовых 1.80), иначе у высокого игрока грудь
-    // оказывалась бы там, где у низкого голова
-    const k = this.model ? Math.max(0.8, Math.min(1.3, this.tall || 1)) : 1;
-    const parts = T.parts;
-    const part = cy <= parts.foot.maxY * k ? 'foot'
-      : cy <= parts.thigh.maxY * k ? 'thigh'
-        : cy <= parts.chest.maxY * k ? 'chest' : 'head';
-    // Касание = мяч над корпусом по горизонтали И в пределах роста. Мерить
-    // одним 3D-радиусом нельзя: мяч в 40 см НАД ГОЛОВОЙ попадал в сферу и
-    // «принимался» (замер 24.07) — рост считаем отдельной проверкой
-    return {
-      x: cx, y: cy, z: cz, horiz, part,
-      dist: Math.hypot(bp.x - cx, bp.y - cy, bp.z - cz),
-      reachable: horiz < T.contactRadius &&
-        bp.y <= T.bodyTopY && bp.y >= T.bodyLowY - T.underFoot,
-    };
+    return airPoint(this,bp);
   }
 
-  // Приём верхового мяча: мяч ГАСИТСЯ О КОРПУС в точке касания и сходит под
-  // ноги ПО СВОЕМУ ходу. Клипа и прыжков по-прежнему нет (просьба Олега
-  // 23.07) — вместо них короткий подсед корпуса: видно, что мяч приняли.
-  // Раньше мяч менял направление в метре от груди и мог улететь назад в
-  // пасующего на 3.4 м/с — это и читалось как «отскок от дерева».
   // НАПРАВЛЕННОЕ ПЕРВОЕ КАСАНИЕ (правило с 28.07.2026).
   // Просьба Олега: «прокачать приём мяча — на грудь, на ногу; если при навесе
   // резко менять сторону, игрок пробрасывает в эту сторону грудью мяч, когда
@@ -6076,24 +6037,10 @@ export class Player {
     const T = CONFIG.player.trap;
     const TC = CONFIG.player.feint.trap;
     const tech = !!opts.technical;
-    const bp = ball.mesh.position;
-    const c = contact || this.bodyContactPoint(bp);
+    const c = contact || this.bodyContactPoint(ball.mesh.position);
+    if(!c.reachable || this.team?.match.contact?.(this)===false)return false;
     const part = T.parts[c.part] || T.parts.chest;
 
-    // Мяч встаёт на точку касания (сдвиг ограничен — телепорта не видно)
-    const dx = c.x - bp.x;
-    const dy = c.y - bp.y;
-    const dz = c.z - bp.z;
-    const d = Math.hypot(dx, dy, dz);
-    if (d > 0.001) {
-      const k = Math.min(1, T.snap / d);
-      bp.x += dx * k;
-      bp.y = Math.max(CONFIG.ball.radius, bp.y + dy * k);
-      bp.z += dz * k;
-    }
-
-    // Гашение: мяч НЕ разворачивается назад — он сходит с корпуса по своему
-    // ходу плюс доля бега игрока. Стоящий игрок просто роняет мяч себе в ноги.
     const insp = Math.hypot(ball.vel.x, ball.vel.z);
     const ux = insp > 0.1 ? ball.vel.x / insp : this.facing.x;
     const uz = insp > 0.1 ? ball.vel.z / insp : this.facing.z;
@@ -6121,7 +6068,7 @@ export class Player {
     const K = T.knock;
     const runSp = Math.hypot(this.vel.x, this.vel.z);
     let knock = null;
-    if (K && !tech && runSp >= K.fromSpeed) {
+    if (K && !tech && opts.sprint!==false && runSp >= K.fromSpeed) {
       const rx = this.vel.x / runSp;
       const rz = this.vel.z / runSp;
       // Бег должен совпадать и с ходом мяча, и с намерением игрока: проброс
@@ -6203,6 +6150,13 @@ export class Player {
     const along = vx * bx + vz * bz;
     if (along < 0) { vx -= bx * along; vz -= bz * along; } // назад — не приём, а отскок
 
+    // Встречная подача без команды опускается перед игроком.
+    // Убираем лишь компоненту, которая направила бы мяч сквозь туловище.
+    if(!knock && al<=A.dead) {
+      const nx=Math.sin(this.rot),nz=Math.cos(this.rot);
+      const add=Math.max(0,(tech?.17:.39)-(nx*vx+nz*vz));
+      vx+=nx*add;vz+=nz*add;
+    }
     const cap = knock ? K.out : part.out * (tech ? TC.outK : 1);
     const sp = Math.hypot(vx, vz);
     if (sp > cap) {
@@ -6212,30 +6166,25 @@ export class Player {
     // Вниз — тем сильнее, чем выше приняли: мяч у самой земли не вколачиваем
     const drop = T.dropSpeed * part.drop *
       Math.max(0.2, Math.min(1, (c.y - T.bodyLowY) / (T.dropRefY - T.bodyLowY)));
-    if (this.team?.match.contact?.(this)===false) return;
     ballTouch(Math.hypot(vx-ball.vel.x,drop+ball.vel.y,vz-ball.vel.z),true,c.part);
     ball.vel.set(vx, -drop, vz);
     ball.spin = 0;
     ball.afterTouch = 0;
-    // ПРОБРОС НЕ ВЫКЛЮЧАЕТ ИГРОКА. Обычный приём ставит паузу 0.28 с — мяч
-    // опускается, нога ждёт; на забеге эти 17 кадров и есть «сбитый темп»
-    this.kickCooldown = knock ? K.settle : T.settle * (tech ? TC.settleK : 1);
-    this.trapCushion = T.cushionTime; // корпус «мягкий»: видно, что приняли
-    this.trapTilt = knock ? K.tilt : part.tilt; // на пробросе фигура не тормозит
-    this.lastTrapPart = c.part;
-    this.ownEpisodeT = CONFIG.player.approach.episodeGrace;
+    // До земли остаётся меньше времени при приёме стопой.
+    const release=Math.min(1,.32+.49*c.y);
+    this.kickCooldown=knock ? K.settle : T.settle*release*(tech?TC.settleK:1);
+    this.trapCushion=0;
+    this.lastTrapPart=c.part;
+    this.team?.bump?.('air'+c.part[0].toUpperCase()+c.part.slice(1));
+    this.ownEpisodeT=CONFIG.player.approach.episodeGrace;
     this.cancelBallApproach();
-    // ПРОБРОС ЧИТАЕТСЯ КОРПУСОМ. Мяч уходит в сторону — туда же доезжает и
-    // фигура: без этого проброс выглядел бы отскоком мяча от неподвижной
-    // спины, а не решением игрока
-    if (k > 0.25 && !knock) this.faceStrike(Math.atan2(ax, az));
-    // Низкий отскок может попасть в эту ветку даже после паса по газону.
-    // В клипе receive остался разбег, таз уезжал от мяча на 1,5 м.
-    // На приёме стопой используем ту же опору, что и для катящегося мяча.
-    if (!knock && c.part === 'foot' && !this.oneShot && this.steps?.first) {
-      this.trapCushion = 0;
-      this.steps.touch(this, ball, this.kickFoot(ball) === 'L' ? 1 : -1, true, rel);
+    shapeReceive(this,c,true,aim);
+    if (k>.25 && !knock)this.faceStrike(Math.atan2(ax,az));
+    if(this.team?.receiver===this) {
+      this.team.receiver=this.team.receiveTarget=null;
+      this.team.receiveSpace=false;
     }
+    return true;
   }
 
   // Верховой мяч у AI: сыграть в ОДНО КАСАНИЕ — вынос, скидка или кивок в

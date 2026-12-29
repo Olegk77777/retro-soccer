@@ -16,22 +16,24 @@ export const MOVES = {
   drag:['Оттяжка','Ставит подошву на мяч и тянет его назад перед сменой курса.'],
   shield:['Укрытие корпусом','Разворачивается на опоре, пряча мяч за дальней ногой.'],
   double:['Двойной переступ','Две ноги поочерёдно обводят мяч, затем следует рывок.'],
+  vcut:['Уход буквой V','Тянет мяч к себе и второй ногой выводит его по диагонали.'],
+  half:['Полурулетка','В развороте на пол-оборота подхватывает мяч второй подошвой.'],
   stop:['Стоп и рывок','Гасит мяч подошвой и тут же пробрасывает в свободное место.'],
 };
 export const standard=['step','croq','past','roul','fake'];
 export const choices={
-  side:['body','sole','hook','elastic','croq','outside'],
-  back:['drag','shield','roul','hook'],
-  sprint:['outside','double','stop','hook','body','croq','elastic'],
+  side:['body','sole','hook','elastic','vcut','outside'],
+  back:['drag','shield','half','hook'],
+  sprint:['outside','double','stop','hook','body','vcut','elastic'],
 };
 
 export function suggestMoves(look) {
   const f=look?.profile, s=look?.skills;
   if(f?.position==='GK') return {side:'body',back:'drag',sprint:'outside'};
-  if(s?.dribble>=94) return {side:'elastic',back:'roul',sprint:'double'};
+  if(s?.dribble>=94) return {side:'elastic',back:'half',sprint:'double'};
   if(f?.traits?.includes('overlap')) return {side:'hook',back:'drag',sprint:'outside'};
   if(f?.position==='CB' || f?.position==='DM') return {side:'body',back:'shield',sprint:'stop'};
-  return {side:'croq',back:'drag',sprint:'outside'};
+  return {side:'vcut',back:'drag',sprint:'outside'};
 }
 export function validMoves(moves) {
   return !!moves && Object.keys(moves).length===3 && new Set(Object.values(moves)).size===3 &&
@@ -117,7 +119,9 @@ export function gatherBall(p,ball,kind,c,side,auto) {
     case 'hook': front=.29; lateral=-.10; break;
     case 'outside': front=.43; lateral=.22; break;
     case 'elastic': front=.38; lateral=-.29; break;
-    case 'drag': front=.01; lateral=.19; break;
+    case 'vcut': front=.136; lateral=.256; break;
+    case 'half': front=-.055; lateral=.39; break;
+    case 'drag': front=.02; lateral=.28; break;
     case 'shield': front=.07; lateral=.32; break;
     case 'double': front=.47; lateral=.29; break;
     case 'stop': front=.27; lateral=.04; break;
@@ -197,7 +201,7 @@ export class MoveInput extends StickTurn {
     }
     if(!ready || p.isKeeper || !h.enabled || input.autoMoves===false || this.steady<h.ready ||
        this.age>0 || p.team.autoDone || p.team.autoDelay>0 || !p.keptTouch ||
-       gap>.83 || m.possession!==p.team || p.team.receiver || m.shootout) return null;
+       gap>h.reach || m.possession!==p.team || p.team.receiver || m.shootout) return null;
     const course={x:this.x,z:this.z}, side=autoLane(p,course);
     if(!side) return null;
     return {aim:course,course,kind:'body',side,source:'auto'};

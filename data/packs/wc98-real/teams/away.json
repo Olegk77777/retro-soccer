@@ -67,7 +67,7 @@
         "position": "FB",
         "foot": "L",
         "style": "Поддержка слева",
-        "moves": {"side":"croq","back":"drag","sprint":"outside"},
+        "moves": {"side":"vcut","back":"drag","sprint":"outside"},
         "detail": "Встречает соперника на краю, отдаёт ближнему и идёт за ответным пасом по линии.",
         "traits": [
           "overlap",
@@ -298,7 +298,7 @@
         "position": "CM",
         "foot": "R",
         "style": "Подстраховка фланга",
-        "moves": {"side":"croq","back":"shield","sprint":"body"},
+        "moves": {"side":"vcut","back":"shield","sprint":"body"},
         "detail": "Смещается вправо на помощь защитнику. Подбирает отскоки, затем отдаёт ближнему и снова закрывает зону.",
         "traits": [
           "cover",
@@ -337,7 +337,7 @@
         "position": "AM",
         "foot": "R",
         "style": "Второй нападающий",
-        "moves": {"side":"hook","back":"roul","sprint":"elastic"},
+        "moves": {"side":"hook","back":"half","sprint":"elastic"},
         "detail": "Прячется справа между линиями. Открывается под скидку, играет в стенку и врывается в штрафную. Подаёт слева.",
         "traits": [
           "poach",
@@ -379,7 +379,7 @@
         "position": "AM",
         "foot": "B",
         "style": "Свободная десятка",
-        "moves": {"side":"sole","back":"roul","sprint":"stop"},
+        "moves": {"side":"sole","back":"half","sprint":"stop"},
         "detail": "Встречает мяч в левом полуфланге, укрывает корпусом и выводит партнёра на удар. На угловых идёт на ближнюю штангу.",
         "traits": [
           "drop",
@@ -418,7 +418,7 @@
         "position": "ST",
         "foot": "R",
         "style": "Опора атаки",
-        "moves": {"side":"body","back":"shield","sprint":"croq"},
+        "moves": {"side":"body","back":"shield","sprint":"vcut"},
         "detail": "Связывает центральных защитников, принимает спиной к воротам и сбрасывает под удар набегающему партнёру.",
         "traits": [
           "target",

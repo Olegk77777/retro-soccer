@@ -1,0 +1,128 @@
+// Прогноз отвечает за подстройку шага. Решение о касании принимает
+// отдельная проверка текущего мяча после перемещения игрока.
+import { CONFIG } from './config.js';
+import { flightPath } from './ai/steering.js';
+
+const P=CONFIG.player, T=P.trap;
+const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+const smooth=x=>{const v=clamp(x,0,1);return v*v*(3-2*v)};
+const partAt=(y,h)=>y<=T.parts.foot.maxY*h?'foot':y<=T.parts.thigh.maxY*h?'thigh':
+  y<=T.parts.chest.maxY*h?'chest':'head';
+
+// Границы считаются от плоскости груди и поднятой ноги, с запасом
+// в один шаг полёта. Внутрь этой области мяч не переставляем.
+export function airPoint(p,b) {
+  const h=p.tall||1, part=partAt(b.y,h), section=T.parts[part];
+  const pos=p.group.position, fx=Math.sin(p.rot), fz=Math.cos(p.rot);
+  const dx=b.x-pos.x, dz=b.z-pos.z;
+  const along=dx*fx+dz*fz, across=dx*fz-dz*fx;
+  const reach=section.ahead*h, foot=part==='foot'||part==='thigh';
+  const width=section.span*h;
+  const gap=along-reach, lateral=Math.max(0,Math.abs(across)-(foot?.20:.06)*h);
+  const reachable=b.y<=T.bodyTopY*h && b.y>=T.bodyLowY &&
+    along>=(foot?-.022:-.13) && Math.abs(across)<=width &&
+    Math.hypot(Math.max(0,gap),lateral)<=T.edge &&
+    Math.hypot(dx,dz)<=Math.hypot(width,reach+T.edge);
+  return {part,reachable,x:b.x,y:b.y,z:b.z,along,across,
+    horiz:Math.hypot(gap,across),dist:Math.hypot(gap,lateral)};
+}
+
+export function approaching(p,ball,c) {
+  if(!c.reachable || ball.vel.y>1 || ball.mesh.position.y<T.minAir ||
+     ball.vel.length()<T.minSpeed) return false;
+  const pos=p.group.position;
+  // Уже прошедший мимо мяч не тянем обратно за спиной.
+  const receding=(c.x-pos.x)*(ball.vel.x-p.vel.x)+(c.z-pos.z)*(ball.vel.z-p.vel.z);
+  return receding<1.05 || c.along>.24 && p.team?.receiveSpace && receding<4;
+}
+
+// Сначала строим дугу с трением и вращением. Перебираем только нисходящий
+// отрезок. Важнее успеть к мячу, чем попасть в любимую высоту приёма.
+export function airRead(p,ball,assigned) {
+  const b=ball.mesh.position, v=ball.vel, pos=p.group.position;
+  if(p.kickCooldown>0 || p.feint || p.aerialStrike || p.tackleT>0 || p.downT>0 ||
+     p.slideRecover || p.diveT>0 || p.jumpT>0 || p.isKeeper || p.team?.match?.lastTouch===p ||
+     (b.y<T.minAir && v.y<2.6) || (v.y<=0 && b.y<T.minAir)) return null;
+  const dx=b.x-pos.x,dz=b.z-pos.z;
+  const horizontal=Math.hypot(v.x,v.z);
+  if(!assigned && (v.y>1 || Math.hypot(dx,dz)>1.3+horizontal*T.prepare))return null;
+  const h=p.tall||1, speed=P.speed*P.sprintFactor*(p.fitness?.pace(1) || 1);
+  const rolling=assigned && p.team?.receiveSpace && horizontal>1 && v.x*p.team.side>0;
+  const ux=horizontal>1?v.x/horizontal:0, uz=horizontal>1?v.z/horizontal:0;
+  const targetY=(rolling?T.runHeight:T.catchHeight)*h;
+  let best=null,cost=Infinity,prevY=b.y;
+  function see(x,y,z,t) {
+    const down=y<=prevY+.002;
+    prevY=y;
+    if(!down || y>T.bodyTopY*h)return false;
+    if(y<T.minAir)return true;
+    const part=partAt(y,h), foot=part==='foot'||part==='thigh';
+    const vx=x-pos.x,vz=z-pos.z, gap=Math.hypot(vx,vz);
+    // На забросе принимаем вполоборота по ходу. На встречной подаче
+    // раскрываем грудь к подающему, пока ноги ещё гасят скорость.
+    let fx=-ux,fz=-uz;
+    if(horizontal<=1) {fx=Math.sin(p.rot);fz=Math.cos(p.rot);}
+    else if(rolling) {
+      const side=uz*(pos.x-b.x)-ux*(pos.z-b.z);
+      const k=Math.sign(Math.abs(side)>.08 ? side : p.look?.profile?.foot==='L'?1:-1);
+      fx=.46*ux-.888*k*uz; fz=.46*uz+.888*k*ux;
+    }
+    const reach=T.parts[part].ahead*h;
+    const side=foot ? clamp((vx*fz-vz*fx)*.77,-.21,.21) : 0;
+    const tx=x-reach*fx-side*fz, tz=z-reach*fz+side*fx;
+    const ahead=Math.min(t,.082);
+    const ax=tx-pos.x-p.vel.x*ahead, az=tz-pos.z-p.vel.z*ahead;
+    const need=Math.hypot(ax,az);
+    const margin=need-speed*Math.max(0,t-ahead*.51);
+    const price=assigned ? Math.max(0,margin-.064)*3.2+.10*need+Math.abs(y-targetY)*.37 :
+      need+.09*gap;
+    if(price<cost) {
+      cost=price;
+      const k=1/Math.max(need,.001,Math.max(.082,t-ahead)*speed);
+      best={x,y,z,part,t,tx,tz,face:Math.atan2(fx,fz),
+        move:{x:ax*k,z:az*k},margin,rolling};
+    }
+    return false;
+  }
+  if(v.y<=0)see(b.x,b.y,b.z,0);
+  flightPath(ball,see,assigned?T.horizon:T.prepare,1/60);
+  if(!best || (!assigned && best.margin>.41))return null;
+  return best;
+}
+
+// Время до касания берём с траектории. Время уступающего движения
+// отсчитываем от реального удара, даже при поздней смене игрока.
+export function shapeReceive(p,spot,hit=false,aim=null) {
+  if(!spot || (!hit && (spot.t>T.prepare || spot.margin>.48)))return;
+  const old=p.airPose;
+  if(!hit && old?.hit)return;
+  const pos=p.group.position, sx=Math.sin(p.rot),sz=Math.cos(p.rot);
+  const cross=(spot.x-pos.x)*sz-(spot.z-pos.z)*sx;
+  const side=old?.side || (Math.abs(cross)>.065 ? Math.sign(cross) : p.dominantFoot==='L'?1:-1);
+  const pose=p.airPose=old || {weight:0,side};
+  pose.hit=hit;pose.ready=true;pose.age=0;
+  pose.part=spot.part;pose.x=spot.x;pose.y=spot.y;pose.z=spot.z;
+  pose.lead=spot.t||0;
+  pose.exit=aim ? aim.x*sz-aim.z*sx : 0;
+  if(hit) {
+    pose.weight=Math.max(.52,pose.weight);
+    if(p.steps) {
+      p.steps.receivedAt=p.team?.match.replay?.elapsed;
+      p.steps.first?.reset();
+      p.steps.dribble?.reset();
+    }
+  }
+}
+
+export function advanceReceive(p,dt) {
+  const a=p.airPose;
+  if(!a)return;
+  if(p.downT>0 || p.diveT>0 || p.tackleT>0 || p.feint || p.aerialStrike ||
+     p.steps?.volley || p.steps?.kick) {p.airPose=null;return;}
+  if(!a.ready)a.age+=dt;
+  const w=a.hit ? 1-smooth((a.age-.048)/T.follow) :
+    a.ready ? smooth((T.prepare-a.lead)/(T.prepare-.042)) : 0;
+  a.weight+=clamp(w-a.weight,-dt*11,dt*12);
+  a.ready=false;
+  if(a.weight<=0 && a.age>0)p.airPose=null;
+}

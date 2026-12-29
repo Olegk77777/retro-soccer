@@ -160,6 +160,7 @@ export class Match {
       offside: [0,0], block: [0,0], foul: [0,0], penalty: [0,0],
       pass: [0, 0], passOk: [0, 0], shot: [0, 0], cross: [0, 0],
       lob:[0,0], lobOk:[0,0],
+      airFoot:[0,0], airThigh:[0,0], airChest:[0,0], airHead:[0,0],
       save: [0, 0], hold: [0, 0], parry: [0, 0], loose: [0, 0],
       // Финты: сколько исполнено и сколько провалено. Без этих двух чисел
       // разговор «не слишком ли дёшево даётся обыгрыш» снова превратился бы
@@ -1251,6 +1252,10 @@ export class Match {
   // Белый указатель пользуется тем же расчётом, что и передача при отпускании.
   // Он не назначает получателя и не меняет ни тактику, ни статистику.
   passTarget() {
+    return this.passPreview()?.mate ?? null;
+  }
+
+  passPreview() {
     const p = this.controlled;
     if (this.state !== 'play' || !p || p !== this.toucher || p.isKeeper || p.kickCooldown > 0) return null;
     const input = this.input;
@@ -1261,7 +1266,7 @@ export class Match {
     const kind = type === 'through' && (key.mod || input.comboHeld) ? 'lob' : type;
     const { powerMin, powerMax } = CONFIG.player[type];
     const power = powerMin + (powerMax - powerMin)*charge;
-    return this.resolvePass(p, kind, power, key.aim, {charge})?.pass?.mate ?? null;
+    return this.resolvePass(p, kind, power, key.aim, {charge})?.pass ?? null;
   }
 
   resolvePass(player, type, power, aimDir = null, opts = {}) {
@@ -1281,7 +1286,7 @@ export class Match {
       });
       if (sp) {
         return {
-          pass: { ...sp, kind:'through', space:true },
+          pass: { ...sp, kind:type, space:true },
           dir: new THREE.Vector3(sp.dir.x, 0, sp.dir.z),
           power: sp.power,
           lift: sp.lift,

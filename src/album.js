@@ -109,7 +109,7 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     card.append(link);
     if (player.skills && player.profile) {
       const score=rate(player.skills,player.profile.position);
-      const badge=button(score,()=>showDossier(false,side,index),'Навыки · '+player.name+' · '+score+' из 100');
+      const badge=button(score,()=>showDossier('skills',side,index),'Навыки · '+player.name+' · '+score+' из 100');
       badge.title='Открыть навыки';
       badge.className='album-rank';
       card.append(badge);
@@ -128,12 +128,12 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
   }
 
   const dossier=el('dossier');
-  const isScheme=()=>!el('scheme-page').hidden;
+  let pageKey='skills';
   const turn=step=>(chosen+step+teams[side].squad.length) % teams[side].squad.length;
   const display=mountDossier(match.teams,
-    t=>showDossier(isScheme(),t,t===side ? chosen : featured[t],false),
-    step=>showDossier(false,side,turn(step),false),
-    i=>showDossier(false,side,i));
+    t=>showDossier(pageKey,t,t===side ? chosen : featured[t],false),
+    step=>showDossier(pageKey,side,turn(step),false),
+    i=>showDossier('skills',side,i));
 
   function tab(key) {
     if (book.hidden) returnTo = document.activeElement;
@@ -141,16 +141,18 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     sheet.hidden = key!=='sheets';
     album.hidden = key!=='cards';
     dossier.hidden = !sheet.hidden || !album.hidden;
-    for (const name of ['cards','sheets','skills','scheme'])
+    for (const name of ['cards','sheets','skills','scheme','moves'])
       el('book-'+name).setAttribute('aria-pressed',String(key===name));
   }
 
-  function showDossier(scheme,t=side,i=chosen<0 ? featured[t] : chosen,focus=true) {
+  function showDossier(page,t=side,i=chosen<0 ? featured[t] : chosen,focus=true) {
+    pageKey=page;
+    const scheme=page==='scheme';
     side=t;
     chosen=i;
-    tab(scheme ? 'scheme' : 'skills');
+    tab(page);
     const card=scheme ? null : sticker(side,chosen);
-    display(side,chosen,scheme,card);
+    display(side,chosen,scheme,card,page==='moves');
     if(card) print(card,side,chosen);
     if(focus) (scheme ? el('scheme-board').querySelector('[aria-current=true]') : el('skill-next'))
       .focus({preventScroll:true});
@@ -208,8 +210,8 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
   });
   el('book-sheets').addEventListener('click', showRoster);
   el('book-cards').addEventListener('click', () => showAlbum(side,chosen < 0 ? featured[side] : chosen));
-  el('book-skills').addEventListener('click', () => showDossier(false));
-  el('book-scheme').addEventListener('click', () => showDossier(true));
+  for(const page of ['skills','scheme','moves'])
+    el('book-'+page).addEventListener('click',()=>showDossier(page));
   el('book-back').addEventListener('click', close);
 
   // В разных меню один источник истины. Смена уровня проходит через тот же
@@ -244,10 +246,10 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
         if (!repeat && book.contains(document.activeElement)) document.activeElement.click();
       } else if (!dossier.hidden && key.startsWith('Arrow')) {
         if (key==='ArrowUp' || key==='ArrowDown') {
-          showDossier(isScheme(),1-side,featured[1-side]);
+          showDossier(pageKey,1-side,featured[1-side]);
         } else {
           const i=turn(key==='ArrowRight' ? 1 : -1);
-          if (!isScheme()) showDossier(false,side,i);
+          if (pageKey!=='scheme') showDossier(pageKey,side,i);
           else {
             chosen=i;
             const list=el('scheme-board').querySelectorAll('button');

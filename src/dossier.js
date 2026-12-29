@@ -1,5 +1,6 @@
 // Разворот альбома читает те же профили, что и игроки на поле.
 // На нём нет собственного матча или рендера, только уже напечатанная наклейка.
+import { MOVES, repertoire, standard } from './moves.js';
 import { SKILLS, TRAITS, rate } from './skills.js';
 import { boardSlots, formation } from './lineup.js';
 import { paintFlag } from './telecast.js';
@@ -45,7 +46,30 @@ function section([title,...keys], scores) {
   return box;
 }
 
-function showSkills(team,i,picture) {
+const directions={side:'Вбок',back:'Назад',sprint:'Вбок на рывке'};
+const common={step:'Без направления',past:'По ходу бега',croq:'Вбок',roul:'Назад',
+  fake:'Shift + D  ·  LT + B  ·  УДАР вниз'};
+function showMoves(p) {
+  const list=el('move-list');
+  const old=el('move-common');
+  list.replaceChildren();
+  for (const [slot,key] of Object.entries(repertoire(p))) {
+    const row=tag('div');
+    row.dataset.slot=slot;
+    row.dataset.move=key;
+    const [name,detail]=MOVES[key];
+    row.append(tag('strong',directions[slot]),tag('b',name),tag('p',detail));
+    list.append(row);
+  }
+  if(old.childElementCount)return;
+  for(const key of standard) {
+    const row=tag('div');
+    row.append(tag('span',common[key]),tag('b',MOVES[key][0]));
+    old.append(row);
+  }
+}
+
+function showSkills(team,i,picture,moves) {
   const p=team.squad[i], f=p.profile;
   el('skill-picture').replaceChildren(picture);
   el('skill-name').textContent=p.name;
@@ -53,6 +77,9 @@ function showSkills(team,i,picture) {
   rank.replaceChildren();
   const grid=el('skill-grid');
   grid.replaceChildren();
+  grid.hidden=moves;
+  el('move-grid').hidden=!moves;
+  if(moves)showMoves(p);
   const traits=el('skill-traits');
   traits.replaceChildren();
   if (!p.skills || !f) {
@@ -70,6 +97,7 @@ function showSkills(team,i,picture) {
   el('skill-style').textContent=f.style;
   el('skill-detail').textContent=f.detail;
   for(const t of f.traits) traits.append(tag('span',TRAITS[t]));
+  if(moves)return;
   grid.append(...groups.map(g=>section(g,p.skills)));
   grid.lastElementChild.append(tag('small','Оценки от 1 до 100'));
 }
@@ -172,7 +200,7 @@ export function mountDossier(teams, switchTeam, flip, open) {
   });
   el('skill-prev').addEventListener('click',()=>flip(-1));
   el('skill-next').addEventListener('click',()=>flip(1));
-  return (side,i,scheme,picture)=>{
+  return (side,i,scheme,picture,moves=false)=>{
     const {data,style}=teams[side];
     const mark=tag('span','','flag');
     paintFlag(mark,data);
@@ -184,7 +212,7 @@ export function mountDossier(teams, switchTeam, flip, open) {
       active=teams[side];
       showScheme(data,style.tactics,i,open);
       moveBoard(active,phase);
-    } else showSkills(data,i,picture);
+    } else showSkills(data,i,picture,moves);
     el('dossier').scrollTop=0;
   };
 }

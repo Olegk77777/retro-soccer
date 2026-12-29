@@ -551,8 +551,24 @@
       <input id="set-pass-assist" type="range" min="10" max="30" step="5">
       <output for="set-pass-assist" id="set-pass-assist-val"></output>
     </label>
+    <div class="adjust choice">
+      <label for="set-stick-moves">Финты на поворотах</label>
+      <select id="set-stick-moves">
+        <option value="1">ВКЛ</option>
+        <option value="0">ВЫКЛ</option>
+      </select>
+    </div>
+    <div class="adjust choice">
+      <label for="set-auto-moves">Автофинт</label>
+      <select id="set-auto-moves">
+        <option value="1">ВКЛ</option>
+        <option value="0">ВЫКЛ</option>
+      </select>
+    </div>
     <details>
       <summary>Об уровнях и помощи</summary>
+      <div class="row"><span class="key">Финты на поворотах</span> срабатывают от резкого перевода стика или стрелок на бегу с мячом. Личные приёмы смотри в разделе «Составы → Финты».</div>
+      <div class="row"><span class="key">Автофинт</span> помогает техничному игроку обойти одного набегающего защитника. За одно владение возможна только одна подсказка движением. Поворот или удар прерывает её.</div>
       <div class="row"><span class="key">Новичок</span> — соперник осторожно пасует и даёт время на приём мяча. Удобно освоить управление.</div>
       <div class="row"><span class="key">Любитель</span> — в ход идут стеночки и подключения защитников. Вратари быстрее реагируют, у чужих ворот приходится торопиться.</div>
       <div class="row"><span class="key">Профессионал</span> — прессинг по всему полю. В штрафной сразу двое борются за верховой мяч. При смене уровня помощь в ударах и передачах меняется вместе с ним.</div>
@@ -832,7 +848,7 @@
         <aside id="album-detail" aria-live="polite"></aside>
       </div>
     </div>
-    <section id="dossier" aria-label="Навыки и тактика" hidden>
+    <section id="dossier" aria-label="Навыки, тактика и финты" hidden>
       <div class="dossier-page">
         <header>
           <div id="dossier-team"></div>
@@ -854,6 +870,18 @@
             </div>
           </div>
           <div id="skill-grid" aria-label="Игровые оценки от 1 до 100"></div>
+          <div id="move-grid" hidden>
+            <section>
+              <h3>Личные финты</h3>
+              <p id="move-tip">Разгонись с мячом и резко смени направление стиком или стрелками.</p>
+              <div id="move-list" aria-live="polite"></div>
+            </section>
+            <section>
+              <h3>У всех игроков</h3>
+              <p>Коротко нажми Shift или LT / L2. На экране смахни с РЫВКА вверх.</p>
+              <div id="move-common"></div>
+            </section>
+          </div>
         </div>
         <div id="scheme-page" hidden>
           <div id="scheme-field">
@@ -877,6 +905,7 @@
       <button id="book-cards">АЛЬБОМ</button>
       <button id="book-skills">НАВЫКИ</button>
       <button id="book-scheme">ТАКТИКА</button>
+      <button id="book-moves">ФИНТЫ</button>
     </nav>
   </section>
 
@@ -1057,6 +1086,8 @@
       "./src/wet-grass.js": "./src/wet-grass.js?v=pair114",
       "./src/ball-spin.js": "./src/ball-spin.js?v=pair114",
       "./src/moves.js": "./src/moves.js?v=pair114",
+      "./src/air-receive.js": "./src/air-receive.js?v=pair114",
+      "./src/receive-motion.js": "./src/receive-motion.js?v=pair114",
       "three": "./vendor/three.module.js",
       "three/addons/": "./vendor/jsm/"
     } }

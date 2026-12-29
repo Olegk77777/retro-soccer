@@ -9,6 +9,7 @@ import { FieldBalance, Support } from './balance.js';
 import { StrikeMotion, groundShot } from './strike-motion.js';
 import { FirstTouch } from './inside-foot.js';
 import { Dribble } from './dribble.js';
+import { ReceiveMotion } from './receive-motion.js';
 import { FeintMotion, wrongFoot } from './feint-motion.js';
 import { VolleyMotion } from './volley-motion.js';
 
@@ -204,6 +205,7 @@ export class Footwork {
     this.balance = !p.isKeeper && p.team ? new FieldBalance() : null;
     this.motion = this.balance ? new StrikeMotion() : null;
     this.feint = this.balance ? new FeintMotion() : null;
+    this.receive = this.balance ? new ReceiveMotion() : null;
     this.dribble = this.balance ? new Dribble() : null;
     this.first = this.balance ? new FirstTouch() : null;
     const bone = (n) => p.model.getObjectByName('mixamorig' + n);
@@ -729,7 +731,8 @@ export class Footwork {
     // В развороте с мячом нет отдельного клипа. Продолжаем тот же шаг,
     // разгружаем внутреннюю ногу и вытягиваем руки для равновесия.
     const feint = p.feint && !kick ? this.feint : null;
-    const spin = feint && p.feint.kind==='roul' ? Math.sin(Math.PI*p.feint.t/p.feint.dur)**2 : 0;
+    const absorb = p.airPose?.weight && !kick && !feint && !this.volley ? this.receive : null;
+    const spin = feint && p.feint.spin ? Math.sin(Math.PI*p.feint.t/p.feint.dur)**2 : 0;
     const moving = this.move;
     const standing = kick ? 0 : this.atCenter*(1-moving);
     // В свободной стойке вес опирается преимущественно на одну ногу.
@@ -804,23 +807,23 @@ export class Footwork {
     // Во время замаха таз разворачивается, затем плечи гасят вращение.
     // Переход к бегу идёт по той же фазе шага, которая шла до удара.
     const guided = kick?.shot || kick?.pass;
-    const loading = !feint && !kick && this.motion?.weight > 0;
+    const loading = !absorb && !feint && !kick && this.motion?.weight > 0;
     const elapsed = kick ? Math.max(0, kick.t - (guided && !kick.preStep ? 0 : 1 / 60)) : 0;
     const progress = kick ? clamp(elapsed / kick.life, 0, 1) : 0;
     const power = kick ? 1 - smooth((progress - 0.3) / 0.7) : 0;
     const follow = kick
       ? Math.sin(Math.min(1, elapsed / Math.min(C.swing, kick.life * 0.64)) * Math.PI * 0.5)
       : 0;
-    const wind = feint ? 0 : loading ? this.motion.weight : this.wind * (1 - 0.45 * rush * (1 - this.prepared));
+    const wind = feint || absorb ? 0 : loading ? this.motion.weight : this.wind * (1 - 0.45 * rush * (1 - this.prepared));
     const touch =
       (1 - smooth(this.age / this.time)) *
       (this.cushion + (1 - this.cushion) * smooth(this.age / 0.043));
-    const first = !kick && this.first?.ready ? this.first : null;
+    const first = !absorb && !kick && this.first?.ready ? this.first : null;
     const dribble = first && this.age >= first.age ? 0 : touch;
     const reaching = this.meet > dribble;
-    const brush = !feint && !first && !kick && !spin && !loading &&
+    const brush = !absorb && !feint && !first && !kick && !spin && !loading &&
       (this.dribble?.active || this.dribble?.brushed || this.dribble?.load > .01) ? this.dribble : null;
-    const grip = feint || brush || (first && !first.taken) ? 0 : (1 - power) * (1 - wind * 0.8) * Math.max(this.meet, dribble);
+    const grip = absorb || feint || brush || (first && !first.taken) ? 0 : (1 - power) * (1 - wind * 0.8) * Math.max(this.meet, dribble);
     const working = reaching ? this.meetSide : this.side;
     // Одна и та же бутса часто сразу подталкивает принятый мяч.
     // В перекрытии движений переносим цель плавно между двумя точками.
@@ -920,6 +923,7 @@ export class Footwork {
     }
     if (first) first.pose(p, this, 1 - wind, root, body);
     if (brush) brush.pose(p, this, root, body, 1 - wind);
+    if (absorb) absorb.body(p,this,root,body,s,c);
     if (feint) feint.body(p,this,root,body,s,c);
     const bite = balance && !feint && !kick && !p.isToucher && p.ai?.feint && p.team.match.controlled!==p
       ? wrongFoot(p.ai.feint,s,c,this,root) : 0;
@@ -984,7 +988,7 @@ export class Footwork {
         // Вода из-под шипов летит только при постановке стопы.
         leg.onGrass = grounded && air===0;
         if (loading) ankle.z -= this.motion.trail * wind * this.motion.run;
-        if (kick || this.goalLift || feint || (wind > .95 && (!loading || this.motion.run < .35)) ||
+        if (kick || this.goalLift || feint || absorb || (wind > .95 && (!loading || this.motion.run < .35)) ||
             (working === side && (brush ? brush.w : grip) > .87))
           leg.support.reset();
         else turn = leg.support.place(p, ankle, s, c, turn, grounded ? 0 : u, side*mark);
@@ -1039,6 +1043,11 @@ export class Footwork {
         pitch += ((catchBall ? first.pitch : 0) - pitch) * w;
         turn += ((catchBall ? first.turn : first.supportTurn) - turn) * w;
         first.clear(p, this, leg, ankle, pitch, turn);
+      }
+      if (absorb) {
+        absorb.foot(p,leg,ankle,pitch,turn,s,c);
+        pitch=absorb.pitch;
+        turn=absorb.turn;
       }
       if (feint) {
         feint.foot(p,leg,ankle,pitch,turn,s,c);
@@ -1124,7 +1133,7 @@ export class Footwork {
       const flex = balance ? .58 + .65 * run - free*(.33+.18*run) : .34 + .66 * run;
       const fix = loading && side !== this.windSide ? wind : guided && side !== kick.side ? power : 0;
       const plantedForPass=first?.w ? (side===first.side ? first.w : first.support) : 0;
-      const held = Math.max(power,wind,feint?.hold || 0,this.goalLift,plantedForPass,brush?.open || 0,working===side ? grip : 0);
+      const held = Math.max(power,wind,absorb?.hold || 0,feint?.hold || 0,this.goalLift,plantedForPass,brush?.open || 0,working===side ? grip : 0);
       const relax = air>0 && leg.support
         ? straight*moving*(.26+.64*run)*(1-held)*(brush ? .68 : 1)*(1-spin)*smooth(u/.235)*(1-smooth((u-.504)/.22))
         : 0;
@@ -1189,6 +1198,13 @@ export class Footwork {
           stroke+=feint.w*(strokeTo-stroke);
           counter+=feint.w*(.31+.38*feint.open+.68*lift);
           extend+=feint.w*(.15+.42*lift+(lead ? .45*feint.swing : 0));
+        }
+        if (absorb) {
+          const {w,spread,turnOut,sink}=absorb;
+          const opposite=absorb.leg && side!==absorb.side;
+          stroke=THREE.MathUtils.lerp(stroke,(opposite?.31:-.084)+sink*.29-side*turnOut*.34,w);
+          counter+=w*(spread+.21*sink);
+          extend+=w*(spread+.24*(opposite?1:0)-.16*sink);
         }
         const brace = Math.max(0, -side * counterweight);
         armPose(

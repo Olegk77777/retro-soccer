@@ -27,6 +27,7 @@ const DEFAULT_FRAME = 1 / 60;
 // ВНИМАНИЕ: новый ключ обязан появляться в match.stats и здесь СИНХРОННО —
 // иначе агрегация падает на undefined[0] (записанная грабля проекта)
 const STAT_KEYS = ['foul','penalty','offside','block','pass', 'passOk', 'lob', 'lobOk', 'shot', 'cross', 'save', 'hold', 'parry', 'loose',
+  'stickFeint','autoFeint','airFoot','airThigh','airChest','airHead',
   'feint', 'feintFail', 'run', 'third', 'overlap', 'short',
   // Осмысленность атаки: серии владения и метание (31.07.2026)
   'seq', 'seqPass', 'seqTime', 'seqProg', 'seqLong', 'shotAfter3', 'switchPass', 'flips',
@@ -379,6 +380,8 @@ function summarize(perMatch, probe, ms) {
     // делается числом в конфиге (CONFIG.ai.feint.rate = 0), без правки кода
     feints: st('feint'),
     feintFails: st('feintFail'),
+    stickFeints: st('stickFeint'), autoFeints: st('autoFeint'),
+    airControl:{foot:st('airFoot'),thigh:st('airThigh'),chest:st('airChest'),head:st('airHead')},
     // Комбинации «тренера»: забеги за спину и стеночки, игра третьего,
     // подключения фулбека, приходы в ноги. Без этих чисел жалоба «у AI нет
     // комбинаций» неизмерима — связки взводились, но не считались нигде

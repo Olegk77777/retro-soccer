@@ -39,6 +39,11 @@ export async function checkPadMenu({match:m,input}=window.DBG,frame=()=>new Prom
     const old=phase();
     await press(2);ok(phase() && phase()!==old,'Смена фазы');
     await press(2);await press(2);
+    await press(5);
+    ok(!el('move-grid').hidden && el('move-list').children.length===3,'Личные приёмы в альбоме');
+    const player=el('skill-name').textContent;
+    await press(15);
+    ok(!el('move-grid').hidden && el('skill-name').textContent!==player,'Следующий игрок со стика');
     await press(1,3);ok(focus('sg-roster')&&el('match-book').hidden,'Возврат ровно на один экран');
     await press(14);await press(0);
     ok(el('settings').classList.contains('show'),'Настройки');

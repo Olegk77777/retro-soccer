@@ -5,6 +5,7 @@
 // Решения — здесь, само движение исполняет player.aiUpdate («ноги»).
 
 import { matchRandom } from '../match-random.js';
+import { airRead, approaching, shapeReceive } from '../air-receive.js';
 import { repertoire } from '../moves.js';
 import { shotError, guidance } from '../skills.js';
 import { coverPoint, markingPoint } from './cover.js';
@@ -137,11 +138,13 @@ export function updateFieldPlayer(p, dt, ball) {
   // ждёт настоящего касания корпусом и до этого продолжает бежать к точке
   const isTrapper = !diving && team.receiver === p &&
     Math.hypot(team.attackGoalX - pos.x, pos.z) >= AI.aerial.headerRange;
+  const read=isTrapper && match.possession===team && match.state==='play' ? airRead(p,ball,true) : null;
+  shapeReceive(p,read);
   const aerialOk = diving
     ? (myBallDist < AP.reach + AP.dive.stretch &&
         bp.y >= AP.dive.minY && bp.y <= AP.dive.maxY)
     : isTrapper
-      ? p.bodyContactPoint(bp).reachable
+      ? read && approaching(p,ball,p.bodyContactPoint(bp))
       : (() => {
         // Замах только если прогноз нашёл НАСТОЯЩИЙ контакт: мяч действительно
         // придёт на бутсу/лоб. Без этой проверки AI начинал замах под любой
@@ -265,7 +268,11 @@ export function updateFieldPlayer(p, dt, ball) {
     p.ai.kindT = 0;
     p.ai.intent = null;
     p.ai.carryT = 0;
-    if (team.receiver === p && team.receiveTarget) {
+    if(read) {
+      move=read.move;
+      sprint=Math.hypot(move.x,move.z)>.62;
+      if(read.t<.32 && read.margin<.48) { face=read.face;openBody=true; }
+    } else if (team.receiver === p && team.receiveTarget) {
       // Приём паса: бегу к точке адреса, у самой точки — навстречу мячу.
       // Верховой мяч (навес) — строго к точке прилёта: врывание на прилёт,
       // погоня за тенью мяча увела бы с траектории.

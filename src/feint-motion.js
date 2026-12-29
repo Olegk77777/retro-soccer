@@ -35,7 +35,7 @@ export class FeintMotion {
   // Бег под движением идёт непрерывно, в том числе при смене решения.
   body(p,steps,root,body,s,c) {
     const f=p.feint, u=(f.dur-f.t)/f.dur;
-    const cut=f.kind==='croq', spin=f.kind==='roul', dummy=f.kind==='fake';
+    const cut=f.kind==='croq', spin=!!f.spin, dummy=f.kind==='fake';
     const past=f.kind==='past', step=f.kind==='step';
     const side=cut ? f.side : dummy ? -f.foot : spin ? -f.side :
       Math.sign(f.fake.x*f.course.z-f.fake.z*f.course.x) || -f.side;
@@ -50,7 +50,7 @@ export class FeintMotion {
     // догоняют его за несколько кадров без скачка через всю стойку.
     this.exit=this.move===f ? lerp(this.exit,send,.33) : send;
     this.move=f;
-    const special=f.cfg.travel>0, release=f.cfg.push/f.dur;
+    const special=f.cfg.travel>0 && !spin, release=f.cfg.push/f.dur;
     let shift=lerp(side,this.exit,change)*(spin ? .58 : dummy ? .76 : cut ? .81 : 1);
     let twistExtra=0, lean=0;
     // Отдельный ритм плеч и таза. У двух переступов вес переносится
@@ -136,14 +136,27 @@ export class FeintMotion {
         down=1.16*this.swing+.14*stop;
         aim+=side*.51*stop;
       }
-    } else if (f.kind==='roul') {
-      const sole=plant ? pulse(u,0,.14,.27,.51) : pulse(u,.36,.56,.7,.94);
+    } else if (f.spin) {
+      const sole=f.kind==='half'
+        ? (plant ? pulse(u,0,.135,.245,.432) : pulse(u,.231,.401,.505,.727))
+        : (plant ? pulse(u,0,.14,.27,.51) : pulse(u,.36,.56,.7,.94));
       x=side*.187+clamp(this.bx-side*.18,-.135,.135)*sole;
       z=lerp(-.073,clamp(this.bz-.11,-.24,.29),sole);
       y+=.234*sole;
       down=-.077*sole;
       aim+=side*.41*sole;
       fix=plant ? pulse(u,.46,.54,.6,.69) : pulse(u,.05,.12,.19,.28);
+    } else if (f.kind==='vcut') {
+      // Ближняя нога тянет подошвой к опоре, вторая раскрывается наружу.
+      const back=plant ? pulse(u,0,.135,.249,.443) : 0;
+      const out=plant ? 0 : pulse(u,.227,.386,.447,.687);
+      const touch=back+out;
+      x=lerp(side*.238,this.bx+side*(.024*back-.091*out),touch);
+      z=lerp(-.035,this.bz-.127,touch);
+      y+=.23*back+.074*out;
+      down=-.081*back+.16*out;
+      aim+=side*(.37*back-.39*out);
+      fix=plant ? pulse(u,.42,.49,.53,.68) : pulse(u,0,.13,.22,.345);
     } else if (f.kind==='double') {
       // Первая стопа уходит наружу, вторая проходит по своей дуге
       // после постановки первой. Обе считают расстояние от живого мяча.
@@ -230,7 +243,7 @@ export class FeintMotion {
     const dx=gapX+sx*a,dz=gapZ+sz*a;
     const space=r*r-dx*dx-dz*dz;
     if (space>dy*dy) {
-      if (dy>0 || f.kind==='roul' || f.kind==='step' || f.kind==='double') ankle.y+=Math.sqrt(space)-dy;
+      if (dy>0 || f.spin || f.kind==='step' || f.kind==='double') ankle.y+=Math.sqrt(space)-dy;
       else {
         const k=Math.min(1,Math.sqrt(r*r-dy*dy)/Math.max(.03,Math.hypot(dx,dz))-1);
         ankle.x+=dx*k;

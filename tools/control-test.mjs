@@ -54,7 +54,7 @@ test('У всех 22 футболистов и их псевдонимов ес�
       assert.deepEqual(m,p.profile.moves);
       assert.deepEqual(m,repertoire(aliases[i]));
       assert.deepEqual(Object.keys(m),['side','back','sprint']);
-      assert.equal(new Set(Object.values(m)).size,3);
+      assert.equal(new Set([...standard,...Object.values(m)]).size,8);
       for (const [k,move] of Object.entries(m)) {
         assert.ok(choices[k].includes(move) && MOVES[move] && CONFIG.player.feint[move]);
         all.add(move);

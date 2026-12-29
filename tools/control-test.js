@@ -33,11 +33,11 @@ export function checkControls({match:m,input,ball,goals,CONFIG:C}) {
     const cases=[
       ['hook',1,'side','keys'],['drag',1,'back','touch'],['outside',1,'sprint','pad'],
       ['sole',2,'side','pad'],['shield',2,'back','keys'],['body',3,'side','touch'],
-      ['stop',3,'sprint','pad'],['croq',4,'side','keys'],['elastic',9,'side','touch'],
-      ['double',9,'sprint','pad'],['roul',9,'back','keys'],
+      ['stop',3,'sprint','pad'],['vcut',4,'side','keys'],['elastic',9,'side','touch'],
+      ['double',9,'sprint','pad'],['half',9,'back','keys'],
       ['trigger',9,'button','pad'],['cancel',9,'side','touch'],['disabled',9,'side','keys'],
       ['pass',9,'side','pad'],['auto',9,'auto','touch'],['autoOff',9,'auto','touch'],
-      ['two',9,'auto','keys'],['autoTurn',9,'auto','pad'],
+      ['two',9,'auto','keys'],['autoTurn',9,'auto','pad'],['miss',3,'sprint','pad'],
     ];
     for(const [name,i,slot,device] of cases) {
       const p=setup(i), touch=input.touch, pos=p.group.position;
@@ -50,6 +50,8 @@ export function checkControls({match:m,input,ball,goals,CONFIG:C}) {
       }
       if(device==='pad') {pad.axes=[1,0]; if(sprint) buttons(7);}
       for(let n=0;n<69;n++)run();
+      // Успешный манёвр и потерю после ошибки проверяем раздельно.
+      matchRandom.next=()=>name==='miss' ? .001 : .64;
       const nudge=()=> {
         if(device==='keys') {key('ArrowRight',false);key(back?'ArrowLeft':'ArrowUp',true);}
         if(device==='pad') pad.axes=back?[-1,0]:[0,-1];
@@ -106,6 +108,10 @@ export function checkControls({match:m,input,ball,goals,CONFIG:C}) {
         continue;
       }
       if(floor<-.024 || toeDelta>.415 || near>.52 || !ended)fail('поза');
+      if(name==='miss') {
+        if(!started?.failed || started.released)fail('вернул потерянный мяч');
+        continue;
+      }
       if(started?.cfg.travel && !started.failed && !started.released)fail('нет второго касания');
       if(m.controlled!==p || m.lastTouch!==p || Math.hypot(b.x-pos.x,b.z-pos.z)>1.55)fail('контроль');
     }
