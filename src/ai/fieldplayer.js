@@ -8,7 +8,7 @@ import { matchRandom } from '../match-random.js';
 import { coverPoint, markingPoint } from './cover.js';
 import { shootingLanes, aimSide, squareChance, breakawayShot, openChest, readyToFinish } from './finish.js';
 import { setForTurn } from '../ground.js';
-import { launchHeight } from '../free-kick.js';
+import { shotLaunch } from '../free-kick.js';
 import { chipArc, openChip } from '../chip.js';
 import { CONFIG } from '../config.js';
 import { meetGround, arrive, seek, pursuitBall, separation, distToBall, freeSpace, predictLanding, passStrikeKind } from './steering.js';
@@ -1219,10 +1219,14 @@ function aiShoot(p,ball,goalX,distGoal,view=null) {
   view ??= shootingLanes(pos,goalX,p.team.opponents);
   const side=aimSide(view);
   const inner=CONFIG.goal.width/2-C.nearPost;
-  const aim=inner*(AI.shotCornerMin+(1-AI.shotCornerMin)*matchRandom.next());
   const long=Math.min(1,Math.max(0,(distGoal-C.nearAim)/(C.farAim-C.nearAim)));
-  const noise=AI.shotNoise*(C.baseNoise+distGoal/AI.shootRange)+long*AI.shotFarError+
-    (view.pressed?AI.shotPressNoise:0);
+  const face=p.facing;
+  const line=Math.max(0,(face.x*(goalX-pos.x)-face.z*pos.z)/Math.max(1,Math.hypot(goalX-pos.x,pos.z)));
+  const settled=(1-long)*(view.pressed||view.blocked ? C.squeeze : 1)*line;
+  const minAim=AI.shotCornerMin+settled*(C.placedAim-AI.shotCornerMin);
+  const aim=inner*(minAim+(1-minAim)*matchRandom.next());
+  const noise=AI.shotNoise*(C.baseNoise+distGoal/AI.shootRange)*(1-C.place*settled+C.angleLoss*(1-line))+
+    long*AI.shotFarError+(view.pressed?AI.shotPressNoise:0);
   const keeper=p.team.opponents.find(o=>o.isKeeper);
   const chipped=keeper && !keeper.downT && p.team.side*p.facing.x>0 &&
     openChip(pos,goalX,keeper.group.position,view.pressed || view.blocked) && matchRandom.next()<C.chipChance;
@@ -1234,14 +1238,23 @@ function aiShoot(p,ball,goalX,distGoal,view=null) {
     if(p.aiKick(ball,{x:dx/d,z:dz/d},arc.power,arc.lift,0,'chip')) p.recordShot();
     return;
   }
-  const power=Math.min(AI.shotPowerMax,AI.shotPowerBase+distGoal*AI.shotPowerPerM);
+  // С хода бьём подъёмом, после подработки кладём щёчкой внутрь стопы.
+  // На ближней дистанции можно пробить под рукой без раннего отскока.
+  const style=p.strikeStyle(.7,ball);
+  const running=style==='instep';
+  const curl=running ? 0 : (p.kickFoot(ball)==='R'?-1:1)*CONFIG.shot.styles.side.curl;
+  const power=Math.min(AI.shotPowerMax,AI.shotPowerBase+distGoal*AI.shotPowerPerM+
+    C.closePower*settled+(running ? C.runPower*(1-long) : 0));
   const high=matchRandom.next()<AI.shotHighChance+(view.blocked?C.overBlock:0);
-  const lift=high
-    ? launchHeight(d,power,C.height+(matchRandom.next()*2-1)*AI.shotHeightError*(1+long+Number(view.pressed)))
-    : Math.min(C.maxLow,C.lowBase+distGoal*C.lowSlope);
-  // Клип по манере удара: на разбеге — полный мах подъёмом, с места — щёчка
-  const running = Math.hypot(p.vel.x, p.vel.z) > CONFIG.shot.styles.instep.minRunSpeed;
-  if (p.aiKick(ball, { x: dx / d, z: dz / d }, power, lift, 0, running ? 'instep' : 'side')) {
+  let launch;
+  if(high||d<C.lowLimit) {
+    const error=(matchRandom.next()*2-1)*(1+long+Number(view.pressed))*(1-settled*C.place);
+    const height=high ? C.height+error*AI.shotHeightError : C.lowHeight+error*C.lowError;
+    launch=shotLaunch(dx,dz,power,curl,height,pos.y);
+  } else {
+    launch={x:dx/d,z:dz/d,lift:Math.min(C.maxLow,C.lowBase+distGoal*C.lowSlope)};
+  }
+  if (p.aiKick(ball,launch,power,launch.lift,curl,style)) {
     p.recordShot();
   }
 }

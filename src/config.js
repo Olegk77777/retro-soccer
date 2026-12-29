@@ -2325,6 +2325,9 @@ export const CONFIG = {
       passChance:.8, near:2, angleCost:.55, wide:.75, wideK:.28, overBlock:.33,
       height:1.37, lowBase:.92, lowSlope:.085, maxLow:3.6,
       nearAim:12, farAim:25, baseNoise:.42, nearPost:.45,
+      // Свободный прицел, ускорение с хода и скидка за неудобную позу.
+      place:.36, angleLoss:.3, squeeze:.19, runPower:2.35, closePower:1.3,
+      lowHeight:.37, lowError:.34, lowLimit:19.5, placedAim:.72,
     },
     shotBlockMin: 2.5,    // м вдоль линии удара: ближе — давление, а не блок
     shotPressNoise: 1.44,  // + м разброса прицела за опекуна вплотную
