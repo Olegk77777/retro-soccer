@@ -140,7 +140,7 @@ function sweptContact(p, ball, dt, reachAt, maxY) {
 }
 
 // Исход контакта: намертво / отбой / скользящий контакт / выронил.
-function resolveContact(p, ball, match, gk, ctx) {
+function resolveContact(p, ball, match, gk, ctx, dt) {
   const K = CONFIG.ai.keeper;
   const team = p.team;
   const bp = ball.mesh.position;
@@ -153,7 +153,10 @@ function resolveContact(p, ball, match, gk, ctx) {
   // Подбор на выходе и прерванный прострел не являются сейвами.
   match.shotBy = null;
   const fromMate = match.kickedBy?.team === team && match.kickedBy !== p;
-  if (!fromMate) p.steps?.keeper?.meet(p, ball, ctx.t);
+  if (!fromMate) {
+    p.steps?.keeper?.meet(p, ball, ctx.t);
+    ball.meetKeeper(ctx.t,dt);
+  }
   if (fromMate && bp.y < .8) {
     const pass=team.choosePass(p,ball);
     if (pass) {
@@ -166,7 +169,7 @@ function resolveContact(p, ball, match, gk, ctx) {
   // Повторное сравнение с высотой стоящего вратаря превращало чистый
   // выход на навес в касание кончиками пальцев в сторону своих ворот.
   const handsOk = !fromMate && (K.handleOutsideBox ||
-    inOwnBox(team, bp.x + ball.vel.x * ctx.t, bp.z + ball.vel.z * ctx.t));
+    inOwnBox(team, bp.x, bp.z));
 
   // КУЛАКОМ (правило с 28.07.2026). Вышел в сутолоку — не ловим, а выносим:
   // мяч, пойманный между тремя чужими головами, — это аркада. Кулак бьёт
@@ -335,10 +338,8 @@ function deflect(p, ball, angleDeg, keep, lift, ctx = null) {
 
 function catchBall(p, ball, match) {
   const K = CONFIG.ai.keeper;
-  // Для стойки запоминаем точку встречи. Дальше KeeperPose подводит
-  // кисти и поднимает мяч к груди. В броске остаётся поза из gk_dive.
-  if (p.steps?.keeper) p.steps.keeper.catch(p,ball);
-  else if (p.diveT <= 0 && p.downT <= 0) p.playOneShot('gk_catch', 1.35, 0.15);
+  // KeeperPose уже запомнил точку встречи в meet.
+  if (!p.steps?.keeper && p.diveT <= 0 && p.downT <= 0) p.playOneShot('gk_catch', 1.35, 0.15);
   gloveCatch(ball.vel.length() / CONFIG.audio.field.kickRef);
   p.ai.holding = true;
   p.ai.holdAge = 0;
@@ -461,7 +462,7 @@ export function updateKeeper(p, dt, ball) {
       // Мяч под контролем СВОЕГО полевого — вратарь его не отнимает
       const owner = match.toucher;
       const mateOnBall = owner && owner.team === team && owner !== p;
-      if (!mateOnBall) {
+      if (!mateOnBall && ball.reachesKeeper(ctx.t)) {
         // Итог сыгранного мяча остаётся на вратаре: по нему живут отладка,
         // замеры баланса и будущий комментатор («намертво!» / «отбил перед собой»)
         // За задевание перчатки с последующим голом сейв не даём.
@@ -471,7 +472,7 @@ export function updateKeeper(p, dt, ball) {
         };
         const danger=match.shotBy && match.shotBy.team!==team && onFrame();
         gk.last = {
-          outcome: resolveContact(p, ball, match, gk, ctx),
+          outcome: resolveContact(p, ball, match, gk, ctx, dt),
           rel: ctx.rel,
           y: ctx.y,
         };

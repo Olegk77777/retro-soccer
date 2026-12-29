@@ -21,6 +21,7 @@ const dest = new THREE.Quaternion(),
 
 const vertical = new THREE.Vector3(),
   tangent = new THREE.Vector3();
+const palm = new THREE.Vector3(), inward = new THREE.Vector3();
 const wrist = new THREE.Vector3(),
   restElbow = new THREE.Vector3();
 
@@ -52,7 +53,7 @@ export function clearTurf(pole, axis, y, bend, height, previous = null) {
 
 // Сначала строим треугольник плечо–локоть–кисть,
 // затем переводим две его стороны в повороты костей текущей фигуры.
-function reach(p, leg, target, weight, bank = 0) {
+function reach(p, leg, target, weight, bank, grip) {
   const { arm, fore, hand, restHand, side } = leg;
   arm.getWorldPosition(from);
   p.model.worldToLocal(from);
@@ -74,6 +75,7 @@ function reach(p, leg, target, weight, bank = 0) {
     side * 0.72 * Math.sin(bank) - 0.55 * Math.cos(bank),
     -0.75
   );
+  if (p.jumpT>0 && !bank) plane.set(side*.89,-.82,.08);
   if (weight < 1) plane.lerp(restElbow, 1 - weight);
   plane.addScaledVector(dir, -plane.dot(dir)).normalize();
   if (leg.stretching && bank) {
@@ -99,9 +101,28 @@ function reach(p, leg, target, weight, bank = 0) {
   upper.setFromUnitVectors(from, elbow.normalize()).multiply(leg.saveArm);
   from.set(0, 1, 0).applyQuaternion(leg.saveFore);
   lower.setFromUnitVectors(from, dir).multiply(leg.saveFore);
+  // Закрываем мяч мягкими накладками. Доворот предплечья вокруг
+  // собственной оси не сдвигает ни запястье, ни локоть.
+  if (grip > 0) {
+    palm.set(0,0,1).applyQuaternion(restHand).applyQuaternion(lower);
+    const turn = Math.atan2(dir.dot(plane.crossVectors(palm,inward)),
+      palm.dot(inward)-palm.dot(dir)*inward.dot(dir));
+    lower.premultiply(q.setFromAxisAngle(dir, turn * grip));
+  }
   arm.quaternion.copy(q.copy(shoulder).invert().multiply(upper));
   fore.quaternion.copy(q.copy(upper).invert().multiply(lower));
   hand.quaternion.copy(restHand);
+  // Небольшое разгибание в запястье, когда подхваченный мяч прижат
+  // к груди. Иначе пальцы уходили внутрь и пересекали обшивку.
+  if (grip > 0) {
+    plane.copy(inward).applyQuaternion(q.copy(lower).invert());
+    palm.set(0,0,1).applyQuaternion(restHand);
+    const angle=Math.asin(clamp(dir.dot(inward),-1,1));
+    const curl=clamp(angle*.70,-.36,.36);
+    plane.crossVectors(palm,plane);
+    if(plane.lengthSq()>1e-6)
+      hand.quaternion.premultiply(q.setFromAxisAngle(plane.normalize(),Math.abs(curl)*grip));
+  }
   leg.saveArm.copy(upper);
   leg.saveFore.copy(lower);
   leg.stretching = true;
@@ -126,13 +147,6 @@ export class KeeperPose {
     this.center.set(0, CONFIG.ai.keeper.holdY, 0.4);
   }
 
-  // Сохраняем реальную точку встречи до того, как мяч возьмут в руки.
-  catch(p, ball) {
-    p.model.worldToLocal(this.center.copy(ball.mesh.position));
-    this.origin = this.center.clone().multiply(p.model.scale);
-    this.origin.y = Math.max(this.origin.y, CONFIG.ball.radius);
-  }
-
   // Направление выбирает голкипер. Поза никак не меняет решение судьи,
   // точку столкновения или допустимый радиус перчаток.
   beginDive(p) {
@@ -147,15 +161,12 @@ export class KeeperPose {
   meet(p, ball, t) {
     const d = this.dive;
     if (!d) {
-      if (p.diveT > 0 || p.downT > 0 || p.jumpT > 0) return;
-      aim.copy(ball.mesh.position).addScaledVector(ball.vel, t * 0.45);
+      if (p.diveT > 0 || p.downT > 0) return;
+      aim.copy(ball.mesh.position).addScaledVector(ball.vel, t);
       this.block = { point: aim.clone(), age: 0 };
       return;
     }
-    d.hit = d.t;
-    d.point.copy(ball.mesh.position).addScaledVector(ball.vel, t);
-    p.model.worldToLocal(d.point).multiply(p.model.scale);
-    d.point.y = Math.max(CONFIG.ball.radius, d.point.y);
+    d.meeting = ball.mesh.position.clone().addScaledVector(ball.vel,t);
   }
 
   updateDive(p, dt, ball) {
@@ -166,6 +177,14 @@ export class KeeperPose {
       v = ball.vel,
       pos = p.group.position;
     d.t += dt;
+    if (d.meeting) {
+      // После шага вратарь уже пролетел несколько сантиметров.
+      // Переводим точку из мира в новую позу только теперь.
+      d.hit = d.t;
+      d.point.copy(p.model.worldToLocal(d.meeting)).multiply(p.model.scale);
+      d.point.y = Math.max(CONFIG.ball.radius, d.point.y);
+      d.meeting=null;
+    }
     if (d.hit == null && d.t <= d.eta + dt) {
       // До входа в плоскость перчаток учитываем движение и мяча, и корпуса.
       const time = clamp(
@@ -242,7 +261,7 @@ export class KeeperPose {
       ball = m.ball;
     const b = ball.mesh.position,
       pos = p.group.position;
-    const normal = p.jumpT <= 0 && p.diveT <= 0 && p.downT <= 0;
+    const normal = p.diveT <= 0 && p.downT <= 0;
     const held = !!ai?.holding;
     if (this.dive) {
       if (p.diveT > 0 || p.downT > 0) {
@@ -252,12 +271,17 @@ export class KeeperPose {
       this.dive = null;
       this.origin = null;
     }
-    const start = this.origin;
     if (!normal) {
       this.gather = 0;
       this.low = 0;
       this.action = null;
       return;
+    }
+    if (held && !ai.holdAge) {
+      // За шаг ловли корпус разворачивается в поле. Старые локальные
+      // координаты увели бы руки и мяч вместе с этим разворотом.
+      this.origin = p.model.worldToLocal(b.clone()).multiply(p.model.scale);
+      this.origin.y = Math.max(this.origin.y, CONFIG.ball.radius);
     }
     if (held) this.block = null;
     if (this.block) {
@@ -268,7 +292,7 @@ export class KeeperPose {
         p.model.worldToLocal(point).multiply(p.model.scale);
         point.x = clamp(point.x, -0.84, 0.84);
         point.y = clamp(point.y, CONFIG.ball.radius, 2.07);
-        point.z = clamp(point.z, 0.22, 0.72);
+        point.z = clamp(point.z, 0.12, 0.72);
       }
       this.center.copy(this.block.point);
       this.center.z -= 0.12 * Math.sin(Math.PI * u);
@@ -317,15 +341,16 @@ export class KeeperPose {
         );
       }
     } else if (held) {
+      const start = this.origin;
       const u = ease((ai.holdAge - C.absorb) / C.raise);
       const t = ease(ai.holdAge / C.absorb);
       this.center.set(0, K.holdY, 0.4);
       if (start) {
         this.center.lerp(
           aim.set(
-            clamp(start.x, -0.46, 0.46) * (1 - t * 0.62),
+            clamp(start.x, -.58, .58) * (1 - t * .62),
             start.y,
-            clamp(start.z, 0.34, 0.7) + t * 0.055
+            clamp(start.z, .15, .7) * (1 - t) + .4 * t
           ),
           1 - u
         );
@@ -346,7 +371,7 @@ export class KeeperPose {
         Math.abs(dz) < C.near &&
         m.kickedBy?.team !== p.team &&
         m.state === 'play' &&
-        !p.oneShot
+        (!p.oneShot || p.jumpT > 0)
       ) {
         const vx = ball.vel.x - p.vel.x,
           vz = ball.vel.z - p.vel.z;
@@ -358,7 +383,7 @@ export class KeeperPose {
           const t = Math.max(0, front);
           const y = Math.max(
             CONFIG.ball.radius,
-            b.y + t * ball.vel.y + CONFIG.ball.gravity * 0.5 * t * t
+            b.y - pos.y + t * ball.vel.y + CONFIG.ball.gravity * 0.5 * t * t
           );
           const x = (dx + vx * t) * Math.cos(p.rot) - (dz + vz * t) * Math.sin(p.rot);
           ready = ease(1.22 - t / C.prepare) * (1 - ease((gap - 0.69) / (C.span - 0.69)));
@@ -381,9 +406,12 @@ export class KeeperPose {
     const w = this.low;
     const act = this.action;
     const pull = act ? Math.sin(this.u * Math.PI) * this.gather : 0;
-    root.y -= w * 0.322;
-    root.z -= w * 0.13;
-    spine.quaternion.multiply(q.setFromEuler(twist.set(0.62 * w - 0.12 * pull, -0.34 * pull, 0)));
+    const lean = w * ease((Math.hypot(this.center.x,this.center.z)-.50)/.38);
+    const shift = lean * clamp(this.center.x/.51,-1,1);
+    root.x += .13 * shift;
+    root.y -= w * .322 + lean * .082;
+    root.z -= w * .13 - .13 * lean;
+    spine.quaternion.multiply(q.setFromEuler(twist.set(.62*w+.22*lean-.12*pull,-.34*pull,-.24*shift)));
     neck.quaternion.multiply(q.setFromEuler(twist.set(-0.46 * w, 0.34 * pull, 0)));
     chest.quaternion.multiply(q.setFromEuler(twist.set(0.09 * w, 0, 0.075 * pull)));
   }
@@ -412,9 +440,31 @@ export class KeeperPose {
     const C = CONFIG.ai.keeper.pose;
     const side = leg.side;
     aim.copy(this.center);
+    // На крупном плане мячу у травы возвращается натуральный диаметр.
+    // Нижняя точка остаётся на траве и центр оказывается ниже.
+    const contact=!this.action && !p.ai?.holding && (this.block || this.dive);
+    if (contact) {
+      const r=CONFIG.ball.radius;
+      aim.y-=(r-CONFIG.ball.closeRadius)*(1-ease((aim.y-r)/.26));
+    }
     const bank = this.dive ? this.dive.bank * this.dive.weight : 0;
-    aim.x += side * C.grip * Math.cos(bank);
-    aim.y = Math.max(0.095, aim.y + side * C.grip * Math.sin(bank));
+    inward.set(-side*Math.cos(bank),-side*Math.sin(bank),0);
+    if (this.dive && inward.y>0) {
+      // Нижняя перчатка не может пройти под мячом, лежащим на траве.
+      // Обходим его со стороны ворот, сохраняя расстояние до центра.
+      const lift=clamp((aim.y-.114)/C.grip,0,1);
+      inward.z=inward.y*Math.sqrt(1-lift*lift);
+      inward.y*=lift;
+    }
+    aim.addScaledVector(inward,-C.grip);
+    if (contact) {
+      // При отбое ребром пальцы выступают перед центром ладони.
+      // Оставляем место для их длины со стороны летящего мяча.
+      leg.arm.getWorldPosition(from);
+      p.model.worldToLocal(from).multiply(p.model.scale);
+      const front = Math.max(0,from.subVectors(aim,from).normalize().dot(inward));
+      aim.addScaledVector(inward, -.046 * front * front);
+    }
     if (this.dive?.brace) {
       const d = this.dive;
       // Нижняя ладонь упирается в траву, вторая уходит вперёд для равновесия.
@@ -437,10 +487,34 @@ export class KeeperPose {
         aim.y -= 0.22 * ease(this.after / 0.21);
       }
     }
-    reach(p, leg, aim.divide(p.model.scale), this.gather, bank);
+    // Дальняя рука страхует перед грудью. В высоком прыжке через
+    // голову тянется только ближняя к мячу ладонь.
+    if (this.dive && !p.ai?.holding && this.dive.side!==side) {
+      const reach=ease((this.center.y-.8)/.46) * ease((Math.abs(this.center.x)-.51)/.28);
+      aim.x-=this.dive.side*.27*reach;
+      aim.z+=.34*reach;
+    } else if (!this.dive && !this.action && !p.ai?.holding && this.center.x*side<0) {
+      const high = ease((this.center.y-1.22)/.45);
+      const across = ease((Math.abs(this.center.x)-.20)/.31);
+      aim.lerp(from.set(side*.34,1.27,.53),high*across);
+    }
+    const grip = this.gather * (1 - (this.dive?.brace || 0)) *
+      (this.action ? 1 - ease(this.u*3) : 1);
+    reach(p, leg, aim.divide(p.model.scale), this.gather, bank, grip);
   }
 
   place(p, ball) {
+    // Сначала мяч прилетает точно в плоскость перчаток, затем
+    // вратарь мягко подхватывает его двумя руками.
+    if (!this.action && this.origin && p.ai?.holding && p.ai.holdAge < CONFIG.ai.keeper.pose.absorb) {
+      const mid=p.handsWorldPoint(from);
+      if (mid) {
+        p.model.localToWorld(aim.copy(this.center).divide(p.model.scale));
+        ball.mesh.position.lerpVectors(aim,mid,ease(p.ai.holdAge/CONFIG.ai.keeper.pose.absorb));
+        ball.mesh.position.y=Math.max(CONFIG.ball.radius,ball.mesh.position.y);
+        return true;
+      }
+    }
     if (!this.action || !p.ai?.act) return false;
     aim.copy(this.center).divide(p.model.scale);
     p.model.localToWorld(aim);

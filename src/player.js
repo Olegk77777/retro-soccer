@@ -568,6 +568,8 @@ export class Player {
     if (!this.isKeeper || !this.model || this.gloves) return;
     try {
       this.gloves = attachGloves(this.model, this.look);
+      if(this.skinMesh && this.gloves.length===2)
+        this.skinMesh.geometry=skinGeometry(this.skinMesh.geometry,this.sleeve.value,true);
     } catch (e) {
       console.error('Перчатки не собрались:', e);
       this.gloves = null;
@@ -2674,6 +2676,14 @@ export class Player {
       else if(this.gesture) playerGesture(this);
       if (cheering || (this.steps?.balance && (!this.oneShot || this.steps.kick || this.steps.volley)))
         this.steps?.liftShoulders();
+      // Прыжок и клип ловли могут пропустить шаг ног. Перчатки
+      // доводим по мячу уже после сшивки клипов и постановки груди.
+      if (this.steps?.keeper) {
+        for (const leg of this.steps.limbs) {
+          if (this.steps.keeper.gather) this.steps.keeper.arm(this, leg);
+          else leg.stretching = false;
+        }
+      }
       // Волосы и ткань — ПОСЛЕДНИМИ. Раньше нельзя: и микшер, и слой «живой
       // корпус» переписывают поворот головы, и причёска поехала бы за ним
       // с опозданием на кадр.

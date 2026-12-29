@@ -205,6 +205,7 @@ export class Replay {
   record(dt, possessionIdx, contactNow = false) {
     if (this.playing) return;
     this.ball.noteStrike();
+    if(this.ball.glove && !this.ball.glove.played) contactNow=true;
     this.acc += dt;
     const step = 1 / this.rate;
     if (this.acc < step) {

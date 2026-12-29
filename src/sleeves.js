@@ -16,20 +16,24 @@ function indexed(source,indices) {
 // У длинного рукава достаточно нескольких сантиметров запястья
 // под манжетой. Для локтя и бицепса внутри закрытой трубы не рисуем
 // второй слой — при сильном сгибе он мог проткнуть сборку рукава.
-export function skinGeometry(source,style) {
+export function skinGeometry(source,style,gloved=false) {
   let pair=cache.get(source);
   if (!pair) {
     const pos=source.attributes.position;
-    const ids=source.index.array, exposed=[];
+    const ids=source.index.array, exposed=[], keeper=[];
     for(let i=0;i<ids.length;i+=3) {
       const x=Math.max(Math.abs(pos.getX(ids[i])),Math.abs(pos.getX(ids[i+1])),Math.abs(pos.getX(ids[i+2])));
       if(x<.31 || x>.7215) exposed.push(ids[i],ids[i+1],ids[i+2]);
+      // При двух готовых перчатках запястье целиком закрыто
+      // манжетой и длинным рукавом. Голые пальцы остались у полевых.
+      if(x<.31) keeper.push(ids[i],ids[i+1],ids[i+2]);
     }
-    pair={short:source,long:indexed(source,exposed)};
+    pair={short:source,long:indexed(source,exposed),keeper:indexed(source,keeper)};
+    cache.set(pair.keeper,pair);
     cache.set(source,pair);
     cache.set(pair.long,pair);
   }
-  return style ? pair.long : pair.short;
+  return gloved ? pair.keeper : style ? pair.long : pair.short;
 }
 
 export function kitGeometry(source,style) {
@@ -54,7 +58,7 @@ export function dressPlayers(players,style) {
   for (const p of players) {
     p.sleeve.value=p.isKeeper ? 1 : style==='winter' ? 2 : style==='long' ? 1 : 0;
     if (p.kitMesh) p.kitMesh.geometry=kitGeometry(p.kitMesh.geometry,p.sleeve.value);
-    if (p.skinMesh) p.skinMesh.geometry=skinGeometry(p.skinMesh.geometry,p.sleeve.value);
+    if (p.skinMesh) p.skinMesh.geometry=skinGeometry(p.skinMesh.geometry,p.sleeve.value,p.gloves?.length===2);
   }
 }
 

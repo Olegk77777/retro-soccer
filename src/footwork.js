@@ -1239,8 +1239,6 @@ export class Footwork {
           leg.arm.quaternion.slerp(q.copy(leg.shoulder.quaternion).invert().multiply(leg.beforeArm), carry);
           leg.fore.quaternion.slerp(leg.beforeFore, carry);
         }
-        if (keeper?.gather) keeper.arm(p, leg);
-        else leg.stretching = false;
       }
     }
   }
