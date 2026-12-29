@@ -4,7 +4,7 @@ export function caption(text) {
 }
 
 export function featuredPlayer(team) {
-  return team.squad.find(p => p.number === team.cover) || team.squad.at(-1);
+  return team.squad.find(p => p.number === team.cover) || team.squad[team.squad.length-1];
 }
 
 export function goalMinute(seconds, period = 2) {

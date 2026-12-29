@@ -2425,7 +2425,7 @@ export class Match {
     // крупный план в конце серии повторов
     this._scorerPlayer = this.findScorer(scorerIdx);
     this.fixture.goal(this,scorerIdx,this._scorerPlayer);
-    this.keepMoment('goal',4,this.fixture.goals.at(-1).name);
+    this.keepMoment('goal',4,this.fixture.goals[this.fixture.goals.length-1].name);
     this.replay.markGoal(this._scorerPlayer ? this.replay.players.indexOf(this._scorerPlayer) : -1);
     // Стадион взрывается: рёв трибун, шквал фотовспышек, сектора светлеют
     crowdCheer(1);

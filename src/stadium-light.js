@@ -395,7 +395,7 @@ export class StadiumLight {
   select(id) {
     const A=CONFIG.atmosphere;
     const {wet,mode}=CONFIG.weather;
-    if(!Object.hasOwn(A.lighting.modes,id) || (id===this.mode && mode===this.weather)) return;
+    if(!Object.prototype.hasOwnProperty.call(A.lighting.modes,id) || (id===this.mode && mode===this.weather)) return;
     this.weather=mode;
     this.wet=wet;
     lightRig.uWet.value=wet ? 1 : 0;

@@ -52,7 +52,7 @@ function compile(scores,traits) {
   };
   const gain=(key,k)=>1+delta(key)*k;
   return Object.freeze({
-    traits:Object.freeze(Object.fromEntries(traits.filter(t=>Object.hasOwn(TRAITS,t)).map(t=>[t,true]))),
+    traits:Object.freeze(Object.fromEntries(traits.filter(t=>Object.prototype.hasOwnProperty.call(TRAITS,t)).map(t=>[t,true]))),
     feint:.5+.5*delta('dribble'), trap:.5+.5*delta('control'), anticipate:.5+.5*delta('interception'),
     speed:gain('speed',c.pace), accel:gain('acceleration',c.acceleration),
     turn:gain('agility',c.agility), endurance:gain('stamina',c.stamina), mass:gain('strength',c.body),

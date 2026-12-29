@@ -277,7 +277,7 @@ export class Supporters {
       s.visible=pixels>C.pixels && this.view.intersectsBox(s.userData.bounds);
       const rows=s.userData.rows;
       const level=pixels>C.full ? rows.length-1 : pixels>C.medium ? 1 : 0;
-      s.geometry.instanceCount=rows[level] ?? rows.at(-1) ?? 0;
+      s.geometry.instanceCount=rows[level] ?? rows[rows.length-1] ?? 0;
     }
   }
 }

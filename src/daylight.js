@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 
 export function lightingChoice(asked, saved) {
   const { modes, default: fallback } = CONFIG.atmosphere.lighting;
-  return [asked,saved].find(id => Object.hasOwn(modes,id)) ?? fallback;
+  return [asked,saved].find(id => Object.prototype.hasOwnProperty.call(modes,id)) ?? fallback;
 }
 
 export function lightSources(id) {

@@ -13,9 +13,43 @@ export function fitCSS(source) {
     .replaceAll('../textures/','./textures/');
 }
 
+// Без :has() WebKit отбрасывал всю группу селекторов, в том числе
+// правила паузы. Повторяем состояния окон только в этой ветке загрузки.
+const panels=[
+  ['#settings.show','settings'],
+  ['#sound-gate:not(.hide)','cover'],
+  ['#match-book:not([hidden])','book'],
+  ['#lineups.show','teams'],
+  ['#goal-flash.show','goal'],
+  ['#np-energy:not([hidden])','energy','nameplate'],
+  ['#screen-cover #key-full:not([hidden])','key','sound-gate'],
+];
+export function menuCSS(source) {
+  return source.replaceAll(':focus-visible',':focus')
+    .replaceAll('body:has(','body #tv-screen:has(')
+    .replace(/:has\(((?:[^()]|\([^()]*\))+)\)/g,(token,selectors)=>{
+      const list=selectors.split(',').map(s=>panels.find(([query])=>query===s.trim()));
+      return list.every(Boolean) ? ':is('+list.map(([,name])=>'.has-'+name).join(',')+')' : token;
+    });
+}
+
+function watchPanels(tv) {
+  for(const [query,name,host] of panels) {
+    const box=host?document.getElementById(host):tv;
+    const target=document.querySelector(query.split(/[.: ]/)[0]);
+    const refresh=()=>box.classList.toggle('has-'+name,!!box.querySelector(query));
+    const observer=new MutationObserver(refresh);
+    if(name==='key') observer.observe(target,{subtree:true,childList:true,attributeFilter:['hidden']});
+    else observer.observe(target,{attributeFilter:[query.includes('[hidden]')?'hidden':'class']});
+    refresh();
+  }
+}
+
 async function oldLayout() {
   const tv=document.getElementById('tv-screen');
   if(!tv || CSS.supports('width','1cqw')) return;
+  const legacy=!CSS.supports('selector(:has(*))');
+  if(legacy) watchPanels(tv);
   const sheets=[...document.querySelectorAll('head style,head link[rel=stylesheet]')];
   const texts=await Promise.all(sheets.map(async node=>{
     if(!node.href) return node.textContent;
@@ -25,7 +59,8 @@ async function oldLayout() {
   }));
   for(const [i,old] of sheets.entries()) {
     const style=document.createElement('style');
-    style.textContent=fitCSS(texts[i]);
+    const css=fitCSS(texts[i]);
+    style.textContent=legacy ? menuCSS(css) : css;
     old.replaceWith(style);
   }
   function measure() {

@@ -29,7 +29,7 @@ export function boardSlots(tactics, cols = [8,27,57,87], wide = 36) {
 export function assignLines(team) {
   const t=team.style.tactics, squad=team.roster||team.players;
   const lines=t?.lines ?? classic;
-  const forwards=lines.at(-1);
+  const forwards=lines[lines.length-1];
   const pair=t?.kickoff ?? [9,10];
   // homeIdx всегда означает место в заявке. При меньшинстве
   // незанятую роль в задней линии получает один из полузащитников.

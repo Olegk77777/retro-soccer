@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 const REVISION = '185';
+// Футбол 98. Для WebKit до 16.4 шесть флагов типа назначены сразу после объявления класса.
 
 /**
  * Represents mouse buttons and interaction types in context of controls.
@@ -3027,19 +3028,6 @@ const MathUtils = {
  */
 class Vector2 {
 
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		Vector2.prototype.isVector2 = true;
-
-	}
-
 	/**
 	 * Constructs a new 2D vector.
 	 *
@@ -3866,6 +3854,15 @@ class Vector2 {
 	}
 
 }
+
+/**
+ * This flag can be used for type testing.
+ *
+ * @type {boolean}
+ * @readonly
+ * @default true
+ */
+Vector2.prototype.isVector2 = true;
 
 /**
  * Class for representing a Quaternion. Quaternions are used in three.js to represent rotations.
@@ -4807,19 +4804,6 @@ class Quaternion {
  * ```
  */
 class Vector3 {
-
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		Vector3.prototype.isVector3 = true;
-
-	}
 
 	/**
 	 * Constructs a new 3D vector.
@@ -6037,6 +6021,15 @@ class Vector3 {
 
 }
 
+/**
+ * This flag can be used for type testing.
+ *
+ * @type {boolean}
+ * @readonly
+ * @default true
+ */
+Vector3.prototype.isVector3 = true;
+
 const _vector$c = /*@__PURE__*/ new Vector3();
 const _quaternion$5 = /*@__PURE__*/ new Quaternion();
 
@@ -6069,19 +6062,6 @@ const _quaternion$5 = /*@__PURE__*/ new Quaternion();
  * transpose of any matrices outlined here to make sense of the calculations.
  */
 class Matrix3 {
-
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		Matrix3.prototype.isMatrix3 = true;
-
-	}
 
 	/**
 	 * Constructs a new 3x3 matrix. The arguments are supposed to be
@@ -6662,6 +6642,15 @@ class Matrix3 {
 	}
 
 }
+
+/**
+ * This flag can be used for type testing.
+ *
+ * @type {boolean}
+ * @readonly
+ * @default true
+ */
+Matrix3.prototype.isMatrix3 = true;
 
 const _m3 = /*@__PURE__*/ new Matrix3();
 
@@ -8053,19 +8042,6 @@ Texture.DEFAULT_ANISOTROPY = 1;
  */
 class Vector4 {
 
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		Vector4.prototype.isVector4 = true;
-
-	}
-
 	/**
 	 * Constructs a new 4D vector.
 	 *
@@ -9092,6 +9068,15 @@ class Vector4 {
 }
 
 /**
+ * This flag can be used for type testing.
+ *
+ * @type {boolean}
+ * @readonly
+ * @default true
+ */
+Vector4.prototype.isVector4 = true;
+
+/**
  * A render target is a buffer where the video card draws pixels for a scene
  * that is being rendered in the background. It is used in different effects,
  * such as applying postprocessing to a rendered image before displaying it
@@ -9885,19 +9870,6 @@ class WebGL3DRenderTarget extends WebGLRenderTarget {
  * transpose of any matrices outlined here to make sense of the calculations.
  */
 class Matrix4 {
-
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		Matrix4.prototype.isMatrix4 = true;
-
-	}
 
 	/**
 	 * Constructs a new 4x4 matrix. The arguments are supposed to be
@@ -11172,6 +11144,15 @@ class Matrix4 {
 	}
 
 }
+
+/**
+ * This flag can be used for type testing.
+ *
+ * @type {boolean}
+ * @readonly
+ * @default true
+ */
+Matrix4.prototype.isMatrix4 = true;
 
 const _v1$7 = /*@__PURE__*/ new Vector3();
 const _m1$2 = /*@__PURE__*/ new Matrix4();
@@ -56634,19 +56615,6 @@ class Cylindrical {
  */
 class Matrix2 {
 
-	static {
-
-		/**
-		 * This flag can be used for type testing.
-		 *
-		 * @type {boolean}
-		 * @readonly
-		 * @default true
-		 */
-		Matrix2.prototype.isMatrix2 = true;
-
-	}
-
 	/**
 	 * Constructs a new 2x2 matrix. The arguments are supposed to be
 	 * in row-major order. If no arguments are provided, the constructor
@@ -56734,6 +56702,15 @@ class Matrix2 {
 	}
 
 }
+
+/**
+ * This flag can be used for type testing.
+ *
+ * @type {boolean}
+ * @readonly
+ * @default true
+ */
+Matrix2.prototype.isMatrix2 = true;
 
 const _vector$4 = /*@__PURE__*/ new Vector2();
 

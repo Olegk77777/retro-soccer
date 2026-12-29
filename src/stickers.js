@@ -151,6 +151,7 @@ export async function printPortrait(canvas, renderer, player, side) {
     canvas.height=HEIGHT;
     canvas.getContext('2d').putImageData(print,0,0);
     canvas.classList.add('printed');
+    canvas.closest('.photo')?.classList.add('has-photo');
   }
   paint(await first);
   if(final && first!==final) final.then(paint);

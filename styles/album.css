@@ -444,7 +444,7 @@
 }
 /* Майка вместо пустого портрета. Цвет, в том числе у вратаря, и номер
    берутся из состава. Первый готовый кадр заменяет её без таймера. */
-.photo:not(:has(.printed))::before {
+.photo:not(.has-photo)::before {
   inset:14% 3% 9%;
   clip-path:polygon(36% 2%,42% 6%,50% 7%,58% 6%,64% 2%,86% 12%,100% 39%,
     82% 48%,77% 36%,78% 96%,64% 98%,36% 98%,22% 96%,23% 36%,18% 48%,0 39%,14% 12%);
@@ -454,7 +454,7 @@
     linear-gradient(-65deg,transparent 0 22%,#0b15282b 25%,transparent 28%),
     repeating-linear-gradient(90deg,#fffee30c 0 5%,#14172f09 5% 10%),var(--shirt);
 }
-.photo:not(:has(.printed))::after {
+.photo:not(.has-photo)::after {
   content:attr(data-number); position:absolute; inset:0; display:grid; place-items:center;
   color:var(--number); font:700 30cqw/1 var(--tv-font);
   text-shadow:.045em .04em 0 #10204442;

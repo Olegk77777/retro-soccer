@@ -361,7 +361,7 @@ function capGeometry(style,variant,kind) {
       const a=levels[k-1]*n,b=levels[k]*n;
       field.push(a+i,a+j,b+i,a+j,b+j,b+i);
     }
-    const l=levels.at(-1)*n,b=root0+3*n;
+    const l=levels[levels.length-1]*n,b=root0+3*n;
     field.push(l+i,l+j,top,root0+i,root0+j,b+i,root0+j,b+j,b+i);
   }
   orientOutward(verts,field);
