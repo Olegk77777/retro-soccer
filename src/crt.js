@@ -104,6 +104,7 @@ const FRAG = /* glsl */ `
   uniform float uIris;
   uniform vec4 uGrade;
   uniform sampler2D tDepth;
+  uniform float uTele;
   uniform vec4 uLens;   // ближайшая плоскость, дальняя, наводка, радиус в долях высоты
   ${mistGLSL}
   uniform float uExposure;      // экспозиция ПЕРЕД тонмаппингом
@@ -149,7 +150,7 @@ const FRAG = /* glsl */ `
   // Положительна только за плоскостью резкости, лицо и мяч никогда не размываем.
   float defocus(vec2 uv) {
     float depth=texture2D(tDepth,uv).x;
-    return 1.-uLens.z*mix(1./uLens.x,1./uLens.y,depth);
+    return uTele*(1.-uLens.z*mix(1./uLens.x,1./uLens.y,depth));
   }
   vec3 telephoto(vec2 uv,vec3 signal){
     float d=defocus(uv);
@@ -489,6 +490,7 @@ export class CRTPipeline {
         uGrade: { value:new THREE.Vector4(1,1,1,1) },
         tDepth: { value:this.targets[0].depthTexture },
         uLens: { value:new THREE.Vector4() },
+        uTele: { value:1 },
         uExposure: { value: R.exposure },
         uGamma: { value: R.gamma },
         uChroma: { value: 2.6 },
@@ -670,9 +672,13 @@ export class CRTPipeline {
       u.uField.value = Math.floor(this._fieldClock + 1e-5) % 2;
     }
     const lens=CONFIG.render.lens;
+    // Длиннофокусная камера на бровке даёт крупный план и с сорока
+    // метров. Плоскость фокуса остаётся на настоящем расстоянии.
+    const close=focus*Math.min(1,Math.tan(camera.fov*Math.PI/360)/.265);
     const open=focus>0 && this.height>=lens.minimum
-      ? 1-THREE.MathUtils.smoothstep(focus,lens.start,lens.end) : 0;
+      ? 1-THREE.MathUtils.smoothstep(close,lens.start,lens.end) : 0;
     u.tDepth.value=cur.depthTexture;
+    u.uTele.value=Math.min(3.4,Math.max(1,focus/17));
     u.uLens.value.set(camera.near,camera.far,focus,lens.radius*open);
     u.tDiffuse.value = cur.texture;
     u.tPrev.value = prev.texture;

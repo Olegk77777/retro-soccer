@@ -79,7 +79,7 @@ export class Fixture {
 
   goal(m,team,player) {
     this.result(team,'goal');
-    this.goals.push({team, name:player?.name || m.teams[team].data.name,
+    this.goals.push({team, clock:m.clock, period:this.period, name:player?.name || m.teams[team].data.name,
       minute:goalMinute(m.clock,this.period)});
     this.current = null;
   }

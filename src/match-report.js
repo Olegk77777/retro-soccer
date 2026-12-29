@@ -58,10 +58,10 @@ function drawShots(canvas,match) {
 
 export function presentReport(m) {
   const half=m.state==='halftime', end=m.state==='fulltime';
-  el('report-title').textContent=half ? 'Перерыв' : end ? 'Матч окончен' : 'Статистика · '+m.hud.time.textContent;
+  el('report-title').textContent=m.fixture.abandoned ? 'Матч прерван · меньше семи игроков' : half ? 'Перерыв' : end ? 'Матч окончен' : 'Статистика · '+m.hud.time.textContent;
   el('report-next').textContent=half ? 'ВТОРОЙ ТАЙМ' : end ? 'РЕВАНШ' : 'К ПАУЗЕ';
   el('report-menu').hidden=!end;
-  el('report-penalties').hidden=!end || !!m.fixture.series || m.score[0]!==m.score[1];
+  el('report-penalties').hidden=!end || m.fixture.abandoned || !!m.fixture.series || m.score[0]!==m.score[1];
   showSeries(m);
   el('report-plan').hidden=!half || m.watching;
   const moments=m.replay.highlights.clips.length;
@@ -69,11 +69,20 @@ export function presentReport(m) {
   el('report-review').textContent=moments?'МОМЕНТЫ':'ПОВТОР';
   const goals=el('goal-log');
   goals.replaceChildren();
-  goals.hidden=!m.fixture.goals.length;
-  for (const g of m.fixture.goals) {
-    const tag=document.createElement('span'), flag=document.createElement('i');
-    paintFlag(flag,m.teams[g.team].data);
-    tag.append(flag,g.minute+' '+g.name);
+  const events=[...m.fixture.goals,...m.book.history];
+  goals.hidden=!events.length;
+  for (const g of events.sort((a,b)=>a.period-b.period || a.clock-b.clock)) {
+    const tag=document.createElement('span'),flag=document.createElement('i');
+    paintFlag(flag,m.teams[g.team??g.side].data);
+    tag.append(flag,g.minute+' '+(g.name||g.player?.name||''));
+    if(g.kind) {
+      const card=document.createElement('i');
+      card.className='foul-mark '+(g.kind==='yellow'?'yellow':'red');
+      tag.title=g.kind==='yellow'?'Предупреждение':g.kind==='red'?'Удаление':'Вторая жёлтая';
+      if(g.kind==='second')card.classList.add('second');
+      card.setAttribute('aria-label',tag.title);
+      tag.append(card);
+    }
     goals.append(tag);
   }
   document.querySelectorAll('.shot-labels b').forEach((b,i)=>{

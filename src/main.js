@@ -41,7 +41,7 @@ renderer.setPixelRatio(1); // рендерим в маленькую текст�
 const viewOptions = new URLSearchParams(location.search);
 const requestedLight = viewOptions.get('light');
 const skySelect=document.getElementById('set-sky'), roofSelect=document.getElementById('set-roof');
-const roofs=await fetch('./data/stadiums.json?v=rain115')
+const roofs=await fetch('./data/stadiums.json?v=cup116')
   .then(r=>r.json()).catch(()=>({arc:{...CONFIG.atmosphere.roof,label:'АРКА'}}));
 for(const [id,profile] of Object.entries(roofs))roofSelect.add(new Option(profile.label,id));
 loadOption(roofSelect,'roof');
@@ -1036,7 +1036,7 @@ function frame() {
       divots.step(match);
       rain.step(match);
     }
-    if (match?.state!=='replay' && match?.state!=='celebration' && !match?.interval) {
+    if (match?.state!=='replay' && match?.state!=='celebration' && !match?.interval && !match?.discipline.cam) {
       const event=ball.update(playStep);
       if(match) rain.bounce(match);
       goals.update(playStep,match?.allPlayers);
@@ -1113,7 +1113,7 @@ function drawFrame(dt, t, receiver, preview) {
 
   // Низкочастотный фильтр позиции и скорости мяча: убирает дрожь от касаний
   // и отскоков, из-за которой камера дёргалась (фидбек Олега 22.07).
-  const rc = match?.replay?.cam || match?.celebration?.cam || match?.shootout?.view.camera(camera.aspect);
+  const rc = match?.replay?.cam || match?.celebration?.cam || match?.discipline?.cam || match?.shootout?.view.camera(camera.aspect);
   // После повтора мяч уже в центре. Сбрасываем также накопленное
   // упреждение, иначе камера пролетает полполя от места гола.
   const backToGame = (lastFilm && !rc) || (lastInterval && !match?.interval);
@@ -1201,6 +1201,8 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
     const r=match.replay;
     divots.time.value=r.playing ? r.playTime : r.elapsed;
     match.officials.flags.update(divots.time.value);
+    match.discipline.draw(review.active);
+    scene.userData.cameraCrew.update(ball.mesh.position,divots.time.value);
     scene.userData.supporters.update(camera,match,divots.time.value,crt.height);
     rain.update(camera,crt.height,divots.time.value,gateOpen ? t : null,review?.active ? review.r.showers : undefined);
   }

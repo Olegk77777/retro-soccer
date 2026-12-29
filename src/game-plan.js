@@ -27,10 +27,14 @@ export function mountPlan(m,pauseCard,stepFocus) {
     selected=key;
     const plan=plans[key];
     for(const b of options) b.setAttribute('aria-pressed',String(b.value===key));
-    el('plan-info').textContent=plan.text;
+    const off=m.humanTeam.roster.filter(p=>p.sentOff).map(p=>'№'+p.number+' '+p.name);
+    el('plan-info').textContent=(off.length?(off.length===1?'Удалён с поля ':'Удалены с поля ')+off.join(', ')+'. ':'')+plan.text;
+    for(const node of marks) node.hidden=true;
     const slots=boardSlots(m.humanTeam.style.tactics, plan.cols, plan.wide);
-    m.humanTeam.players.forEach((p,i)=>{
-      const node=marks[i];
+    m.humanTeam.players.forEach(p=>{
+      const i=p.duty, node=marks[i];
+      node.hidden=false;
+      node.classList.toggle('booked',!!p.cautions);
       node.style.left=slots[i].x+'%';
       node.style.top=slots[i].y+'%';
       const {condition,reserve}=p.fitness;
@@ -52,7 +56,7 @@ export function mountPlan(m,pauseCard,stepFocus) {
     const team=m.humanTeam.data;
     const mark=document.createElement('span');
     paintFlag(mark,team);
-    el('plan-team').replaceChildren(mark,team.name+' · '+formation(m.humanTeam.style.tactics));
+    el('plan-team').replaceChildren(mark,team.name+' · '+formation(m.humanTeam.style.tactics,m.humanTeam.players));
     preview(m.humanTeam.plan);
     options.find(b=>b.value===selected).focus({preventScroll:true});
     card.scrollTop=0;

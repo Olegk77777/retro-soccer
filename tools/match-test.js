@@ -19,7 +19,7 @@ export function runMatchTests(game = window.DBG) {
     while (n-- > 0) {
       input.update(dt);
       m.update(dt);
-      if (m.state !== 'celebration' && m.state !== 'replay') {
+      if (m.state !== 'celebration' && m.state !== 'replay' && !m.discipline.cam) {
         const e = ball.update(dt);
         goals.update(dt, m.allPlayers);
         if (e === 'goal') m.onGoal();
@@ -34,6 +34,7 @@ export function runMatchTests(game = window.DBG) {
   };
   const start = (x = 0, z = 0) => {
     input.clear();
+    m.clock=0; // В независимом эпизоде у защитника ещё нет предупреждения.
     m.kickoff(0);
     m.state = 'play';
     m.opening = 5;
@@ -565,7 +566,9 @@ export function runMatchTests(game = window.DBG) {
       return { defender, victim };
     };
     const ready = () => {
-      for (let i = 0; i < 170 && m.restart?.phase !== 'ready'; i++) step();
+      const D=C.match.discipline;
+      const extra=m.book.pending.length?Math.ceil((D.duration+D.second)/dt):0;
+      for (let i = 0; i < 170+extra && m.restart?.phase !== 'ready'; i++) step();
     };
     start();
     for (const side of [-1, 1]) {

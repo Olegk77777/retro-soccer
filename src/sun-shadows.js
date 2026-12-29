@@ -146,9 +146,9 @@ export class SunShadows {
       this.line(a.set(-x,h,z*s),b.set(x,h,z*s),.125+h*Math.abs(sun.z));
       this.line(a.set(x*s,h,-z),b.set(x*s,h,z),.125+h*Math.abs(sun.x));
     }
-    for(const {x,z,eye} of this.crew) {
-      this.line(a.set(x,0,z),b.set(x,eye-.21,z),.22,.25);
-      this.line(b,c.set(x,eye+.06,z),.119,.115);
+    for(const {x,z,eye,headX,headZ} of this.crew) {
+      this.line(a.set(x,0,z),b.set(headX,eye-.21,headZ),.22,.25);
+      this.line(b,c.set(headX,eye+.06,headZ),.119,.115);
     }
     for(const f of this.flags) {
       const pos=f.group.position;

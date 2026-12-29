@@ -724,7 +724,8 @@ export class GroundShadows {
 
     // На ближнем плане у каждой мачты к полутени добавляются проекции
     // 12 участков скелета. По-прежнему одна отрисовка на все фигуры.
-    const capacity = maxCasters * (13*this.masts.length + 3);
+    const contacts=scene.userData.press.flatMap(p=>p.sole);
+    const capacity = maxCasters * (13*this.masts.length + 3)+contacts.length;
     this.strength=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
     this.strength.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aShadow',this.strength);
@@ -752,6 +753,18 @@ export class GroundShadows {
     this._from = new THREE.Vector3();
     this._to = new THREE.Vector3();
     this._parts = new WeakMap();
+    // Стопы работников стадиона и кофры неподвижны. Их контактные
+    // тени записываем один раз в начало общей таблицы.
+    this.staticCount=0;
+    for(const c of contacts) {
+      const d=this._dummy;
+      d.position.set(c.x,.021,c.z);
+      d.rotation.set(0,c.yaw,0);
+      d.scale.set(c.width,1,c.length);
+      d.updateMatrix();
+      this.strength.setX(this.staticCount,-c.strength);
+      this.mesh.setMatrixAt(this.staticCount++,d.matrix);
+    }
   }
 
   // Возвращает пустышку-«якорь»: игрок двигает её position, остальное наше
@@ -808,7 +821,8 @@ export class GroundShadows {
     const flood=sun ? lightRig.uFlood.value : 1;
     const S = this.cfg;
     const d = this._dummy;
-    let i = 0;
+    const rangeScale=camera ? Math.min(1,1/(.27*camera.projectionMatrix.elements[5])) : 1;
+    let i = this.staticCount;
     for (const a of this.casters) {
       const px = a.position.x;
       const pz = a.position.z;
@@ -817,7 +831,7 @@ export class GroundShadows {
       const pose=a.player;
       if (pose?.group.visible===false) continue;
       const air=Math.max(0,pose?.group.position.y||0);
-      const cameraDist=flood>0 && camera && pose?.steps ? camera.position.distanceTo(pose.group.position) : Infinity;
+      const cameraDist=flood>0 && camera && pose?.steps ? camera.position.distanceTo(pose.group.position)*rangeScale : Infinity;
       const close=1-THREE.MathUtils.smoothstep(cameraDist,S.detailNear,S.detailFar);
       // На общем плане оставляем читаемый силуэт от главной мачты.
       // Остальные три только подсвечивают края. Один буфер, одна отрисовка.

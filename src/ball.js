@@ -226,7 +226,9 @@ export class Ball {
     const B=CONFIG.ball;
     const distance=camera.position.distanceTo(this.mesh.position);
     const diameter=height*camera.projectionMatrix.elements[5]*B.radius/Math.max(1,distance);
-    const natural=THREE.MathUtils.lerp(B.closeRadius/B.radius,1,THREE.MathUtils.smoothstep(distance,6,23));
+    // При трансфокации оптическая крупность важнее длины до штатива.
+    const range=distance*Math.min(1,1/(.36*camera.projectionMatrix.elements[5]));
+    const natural=THREE.MathUtils.lerp(B.closeRadius/B.radius,1,THREE.MathUtils.smoothstep(range,6,23));
     const scale=Math.max(natural,Math.min(B.maxScale,B.displayPixels/diameter));
     this.mesh.scale.setScalar(scale);
     // Нижняя точка эллипсоида остаётся на траве при сжатии вдоль
@@ -238,7 +240,7 @@ export class Ball {
     // Three нормирует производные bumpMap на экранный пиксель.
     // При отъезде камеры снижаем эффект до его полного исчезновения.
     this.mesh.material.bumpScale=.82*THREE.MathUtils.smoothstep(diameter*scale,36,390);
-    this.mesh.material.emissive.setScalar(.064+.166*THREE.MathUtils.smoothstep(distance,4,14)+.48*far);
+    this.mesh.material.emissive.setScalar(.064+.166*THREE.MathUtils.smoothstep(range,4,14)+.48*far);
   }
 
   // Высокий мяч даёт более широкую и слабую полутень. При повторе

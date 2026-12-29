@@ -39,7 +39,7 @@ export function checkReview({match:m,review,camera,camLook,ball:b}) {
     }
   }
   const at=(review.from+review.to)*.5;
-  for(let i=0;i<4;i++) {
+  for(let i=0;i<5;i++) {
     const mid=preview(at,i);
     preview(review.to,i);
     preview(review.from,i);

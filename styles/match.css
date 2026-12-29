@@ -69,6 +69,20 @@ body.watching #pause-summary { margin-bottom:.6em; }
 }
 #goal-log span { display:flex; align-items:center; gap:.46em; }
 #goal-log .flag { width:1.3em; }
+#goal-log .foul-mark { width:.61em; height:.9em; flex:none; }
+#goal-log .second { box-shadow:-.22em -.05em var(--tv-gold); }
+.sb-team[data-out] { position:relative; }
+.sb-team[data-out]::after {
+  content:""; width:.34em; height:.53em; position:absolute; right:.045em; bottom:.07em;
+  background:#ff3927; box-shadow:0 0 0 1px #210311; transform:rotate(7deg);
+}
+.sb-team[data-out="2"]::after { box-shadow:-.19em 0 #ff3927; }
+.sb-team[data-out="3"]::after { box-shadow:-.19em 0 #ff3927,-.38em 0 #ff3927; }
+.sb-team[data-out="4"]::after { box-shadow:-.19em 0 #ff3927,-.38em 0 #ff3927,-.57em 0 #ff3927; }
+#np-name.booked::after, #plan-board .booked small::after {
+  content:"";display:inline-block; width:.53em; height:.78em; margin-left:.47em;
+  background:var(--tv-gold); box-shadow:.08em .07em .03em #04144188; transform:rotate(6deg);
+}
 .report-actions { display:flex; justify-content:center; padding:.52em .82em .7em; gap:.25em; }
 .report-actions button {
   border:0; border-radius:0; background:var(--tv-head); color:var(--tv-white);

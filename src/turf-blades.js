@@ -113,7 +113,11 @@ export class NearGrass {
     if(!this.mesh.visible) return;
     const f=camera.getWorldDirection(this.forward);
     const d=G.width*.33;
-    this.patch.value.set(camera.position.x+d*f.x,camera.position.z+d*f.z,G.width,k);
+    // На длинном объективе у бровки нужный фрагмент дёрна может
+    // находиться в шестидесяти метрах от треноги.
+    const at=match?.ball.mesh.position;
+    if(at && camera.fov<16) this.patch.value.set(at.x,at.z,G.width,k);
+    else this.patch.value.set(camera.position.x+d*f.x,camera.position.z+d*f.z,G.width,k);
     this.mesh.geometry.instanceCount=G.bunches*(height>=900 ? 3 : 2);
     this.feet.value=0;
     this.ballLoad.value.set(0,0,0);

@@ -26,7 +26,7 @@ const DEFAULT_FRAME = 1 / 60;
 // Ключи Match.stats, которые ведёт сам движок (Team.bump)
 // ВНИМАНИЕ: новый ключ обязан появляться в match.stats и здесь СИНХРОННО —
 // иначе агрегация падает на undefined[0] (записанная грабля проекта)
-const STAT_KEYS = ['foul','penalty','offside','block','pass', 'passOk', 'lob', 'lobOk', 'shot', 'cross', 'save', 'hold', 'parry', 'loose',
+const STAT_KEYS = ['foul','yellow','red','penalty','offside','block','pass', 'passOk', 'lob', 'lobOk', 'shot', 'cross', 'save', 'hold', 'parry', 'loose',
   'stickFeint','autoFeint','airFoot','airThigh','airChest','airHead',
   'feint', 'feintFail', 'run', 'third', 'overlap', 'short',
   // Осмысленность атаки: серии владения и метание (31.07.2026)
@@ -255,7 +255,7 @@ function step(match, ball, goals, probe, F, boxDepth, boxHalfZ, FRAME) {
     match.nextPeriod();
     return;
   }
-  const replaying = match.state === 'replay' || match.state === 'celebration' || match.interval;
+  const replaying = match.state === 'replay' || match.state === 'celebration' || match.interval || !!match.discipline.cam;
   const event = replaying ? null : ball.update(FRAME);
   if (!replaying) goals.update(FRAME,match.allPlayers);
   if (event === 'goal') match.onGoal();
@@ -355,7 +355,7 @@ function summarize(perMatch, probe, ms) {
     shotsBox: pr('shotBox'),
     shotsKill: pr('shotKill'),
     shotMedianDist: allDist.length ? allDist[Math.floor(allDist.length / 2)] : null,
-    fouls: st('foul'), penalties: st('penalty'), offsides: st('offside'), blocks: st('block'),
+    fouls: st('foul'), yellows: st('yellow'), reds: st('red'), penalties: st('penalty'), offsides: st('offside'), blocks: st('block'),
     passes: st('pass'),
     passAcc: (() => {
       const p = sum2(perMatch.map((r) => r.stats), 'pass');

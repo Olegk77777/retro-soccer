@@ -3,7 +3,7 @@
 
     python3 tools/paint-kit-textures.py
 
-Пишет восемь PNG в textures/kits/. Пересобирать после любой правки — файлы
+Пишет игровые PNG в textures/kits/. Пересобирать после любой правки — файлы
 считаются данными пака, но исходник разметки живёт здесь.
 
 ЗАЧЕМ ЭТО ЗАМЕНИЛО tools/generate-kit-textures.mjs (24.08.2026)
@@ -963,6 +963,42 @@ def legends(main, trim, shorts, sock, sock_turn):
     return build
 
 
+def officials():
+    """Форма арбитров. Графит, канты, два кармана и собственный знак."""
+    k = Kit(C['empty'])
+    main, seam = hex2rgb('292932'), hex2rgb('15171f')
+    white, silver = hex2rgb('eeebe0'), hex2rgb('878998')
+    for zone, back in ((Z_FRONT, False), (Z_BACK, True)):
+        shirt_zone(k, zone, main, seam, back=back)
+        neckline(k, zone, white, seam)
+        for x in (zone[0]+1.3, zone[2]-1.3):
+            k.line([(x,55),(x,63.8)], silver, .36)
+    # Два кармана с клапанами. Под левым маленький знак с мячом.
+    for x in (9,23):
+        pocket=[(x-3,54),(x-3,48.6),(x,47.3),(x+3,48.6),(x+3,54)]
+        k.poly(pocket, shade(main, .94))
+        k.line(pocket, seam, .32)
+        k.stitch(pocket, width=.13, gain=1.25, gap=.41)
+        k.rect(x-3,52.83,x+3,54.1,shade(main,1.26))
+        k.rect(x-3,53.85,x+3,54.10,white)
+    k.rect(23.55,54,24.42,55.76,hex2rgb('b3b5b8'))
+    k.rect(23.8,54,24.18,55.54,seam)
+    crest_shield(k, 9, 50.57, 1.62, white, hex2rgb('29416b'), hex2rgb('d6b867'))
+    k.rect(15.23,55.3,16.77,63,seam)
+    for y in (56,57.54,59.1):
+        k.rect(15.81,y,16.19,y+.29,silver)
+    for d in (1,-1):
+        k.poly([(16+d*.56,60.5),(16+d*4.8,63.9),(16+d*3.6,58.2)],white)
+    collar_zone(k,white)
+    sleeve_zone(k,main,cuff=white)
+    side_zone(k,main,seam)
+    shorts_zone(k,shade(main,.82),trim=seam,waist=seam,hem=main)
+    sock_zone(k,main,turn=white,turn2=main,band=(white,.763,.787))
+    boots(k)
+    spare_zone(k,main)
+    return k.finish()
+
+
 def studio():
     """Тренировочный комплект стенда. В публичном паке нет спонсоров."""
     k = Kit(C['empty'])
@@ -1004,6 +1040,7 @@ def main():
         'france-1998-home.png': france_home,
         'france-1998-gk.png': france_keeper,
         'legends-studio.png': studio,
+        'officials.png': officials,
         'legends-gold-home.png': legends(R['goldMain'], R['goldTrim'],
                                          R['blueMain'], R['white'], R['goldTrim']),
         'legends-gold-gk.png': legends(R['gkGreen'], R['goldMain'],
@@ -1014,7 +1051,9 @@ def main():
         'legends-blue-gk.png': legends(R['gkBlack'], R['white'],
                                        R['gkBlack'], R['gkBlack'], R['white']),
     }
-    if '--studio' in sys.argv:
+    if '--referee' in sys.argv:
+        jobs = {'officials.png': officials}
+    elif '--studio' in sys.argv:
         jobs = {'legends-studio.png': studio}
     elif '--public' in sys.argv:
         jobs = {name: fn for name, fn in jobs.items() if name.startswith('legends-')}

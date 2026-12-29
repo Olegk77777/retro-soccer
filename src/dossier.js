@@ -111,7 +111,13 @@ function phaseSlots(team,phase) {
     defLineX:team.defLineTarget({mesh:{position:b}})};
   const position=attack ? attackingPoint : defendingPoint;
   const plot=p=>({x:50+92*s*p.x/F.length,y:50+92*s*p.z/F.width});
-  const slots=team.players.map(p=>p.isKeeper ? {x:8,y:50} : plot(position(view,p,b)));
+  // В альбоме остаётся исходный замысел тренера. Если после удаления
+  // полузащитник подменяет защитника, его текущая роль есть на паузе.
+  const slots=team.roster.map(p=>{
+    if(p.isKeeper) return {x:8,y:50};
+    const role=p.duty===p.homeIdx ? p : {homeIdx:p.homeIdx,ability:p.ability};
+    return plot(position(view,role,b));
+  });
   // Цифра на маленьком экране шире игрока. Чуть разводим только
   // плашки на доске, оставляя привычные стороны и расстояния линий.
   const ball=plot(b), points=[...slots,ball];

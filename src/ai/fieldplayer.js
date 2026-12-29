@@ -570,7 +570,8 @@ function pressBall(p, dt, ball, match) {
     // Ближе к своим воротам решаются злее — там цена потери выше
     const ownDepth = Math.hypot(pos.x - team.ownGoalX, pos.z);
     const rate = (badTouch ? TKA.ratePerSec : TKA.rateNormal) *
-      (ownDepth < TKA.desperateDepth ? TKA.desperateK : 1) * p.mods.gPress;
+      (ownDepth < TKA.desperateDepth ? TKA.desperateK : 1) * p.mods.gPress *
+      (p.cautions ? CONFIG.match.discipline.bookedRisk : 1);
     if (!behind && matchRandom.next() < rate * dt) {
       p.startTackle(aim.x, aim.z);
       return { move: { x: 0, z: 0 }, sprint: false, face: null, speedCap: null };

@@ -20,8 +20,13 @@ export class Series {
   taker(players) {
     const slot=(this.round-1)%players.length;
     const preferred=players[0]?.team?.style?.tactics?.setPieces?.penalty;
-    const first=players[preferred];
-    if(!first || first.isKeeper) return players[CONFIG.match.penalties.order[slot]];
+    // После удаления порядковый номер в списке активных отличается
+    // от исходной позиции в заявке. В очереди участвуют только оставшиеся.
+    const roster=players[0]?.team?.roster || players;
+    const first=roster[preferred];
+    if(!first || first.isKeeper || !players.includes(first)) {
+      return CONFIG.match.penalties.order.map(i=>roster[i]).filter(p=>p&&players.includes(p))[slot];
+    }
     if(slot===0) return first;
     // Не трогаем порядок заявки. Вратарь выходит после всех полевых.
     const queue=players.filter(p=>p!==first).sort((a,b)=>

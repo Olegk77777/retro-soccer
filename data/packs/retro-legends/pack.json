@@ -9,6 +9,7 @@
     "home": "teams/home.json",
     "away": "teams/away.json"
   },
+  "reserves": "reserves.json",
   "textures": {
     "studio": "./textures/kits/legends-studio.png",
     "boards": "./textures/stadium/legends-boards-98.svg",

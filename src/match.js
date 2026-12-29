@@ -8,6 +8,9 @@ import * as THREE from 'three';
 import { sanction, positionsForKick, aimKick, kickAxis, runUpDistance } from './free-kick.js';
 import { takeSnapshot, flagged } from './line.js';
 import { playOn } from './advantage.js';
+import { MatchBook } from './discipline.js';
+import { CardScene } from './card-scene.js';
+import { rebuildTeam } from './roles.js';
 import { meetChallenge,closeQuarters } from './challenge.js';
 import { Shootout } from './shootout.js';
 import { penaltyAim } from './penalties.js';
@@ -127,7 +130,8 @@ export class Match {
     ];
     this.humanTeam = this.teams[0];
     this.fixture = new Fixture();
-    this._all = [...this.teams[0].players, ...this.teams[1].players];
+    this.book=new MatchBook();
+    this.roster=this._all=[...this.teams[0].players, ...this.teams[1].players];
     // Рикошет разрешает физика в точке контакта. Матч отвечает за свисток,
     // автора касания и статистику. После рикошета удар больше не активен.
     ball.findBlock = dt => this.state === 'play' && this.shotBy &&
@@ -158,6 +162,7 @@ export class Match {
     // разговор о балансе превращается в «мне показалось»
     this.stats = {
       offside: [0,0], block: [0,0], foul: [0,0], penalty: [0,0],
+      yellow:[0,0], red:[0,0],
       pass: [0, 0], passOk: [0, 0], shot: [0, 0], cross: [0, 0],
       lob:[0,0], lobOk:[0,0],
       airFoot:[0,0], airThigh:[0,0], airChest:[0,0], airHead:[0,0],
@@ -303,6 +308,7 @@ export class Match {
     for (const p of this.humanTeam.players) p.passAssist = this._assist;
 
     this.officials = new Officials(scene);
+    this.discipline=new CardScene(this);
 
     // Повтор гола: кольцевая запись поз всех тел, включается после гола
     // Судьи тоже возвращаются в позицию эпизода. Порядок двух составов
@@ -335,7 +341,7 @@ export class Match {
     this.controlled?.cancelBallApproach();
     this.controlled = null;
     this.humanTeam = this.teams[index] || null;
-    for (const p of this._all) p.passAssist = p.team === this.humanTeam ? this._assist : null;
+    for (const p of this.roster) p.passAssist = p.team === this.humanTeam ? this._assist : null;
     if (this.humanTeam) this.setControlled(this.nearestFieldPlayer(this.humanTeam),0);
     this.controlledMarker.visible = !!this.controlled && this.state !== 'intro' && !this.interval;
     document.body.classList.toggle('watching',this.watching);
@@ -344,6 +350,18 @@ export class Match {
 
   kickoff(kickingIdx) {
     if (this.clock === 0) {
+      this.discipline.clear();
+      this.book.reset(this);
+      this.fixture.abandoned=false;
+      for(const el of [this.hud.home,this.hud.away]) delete el.dataset.out;
+      if (this._all!==this.roster) {
+        for (const t of this.teams) {
+          t.players=t.roster;
+          rebuildTeam(t);
+        }
+        this._all=this.roster;
+        for(const p of this._all) p.group.visible=true;
+      }
       this.fixture.reset(this,kickingIdx);
       this.replay.highlights.clear();
       this.lastFrameHit=this.ball.frameImpact;
@@ -834,6 +852,11 @@ export class Match {
     if (this.interval) {
       const delay = this.state === 'halftime' ? M.halftimePause : M.fulltimePause;
       if (this.watching && this.stateTimer >= delay) this.nextPeriod();
+      return;
+    }
+    if (this.state==='restart' && this.restart?.phase==='dead' &&
+        this.restart.t+dt>=CONFIG.restart.outDelay && this.discipline.step(dt)) {
+      this.updateHUD();
       return;
     }
     if (this.state === 'play' || this.state === 'restart') {
@@ -1398,14 +1421,15 @@ export class Match {
   // Назначить стандарт: мяч мёртв, владение снято, исполнитель идёт к точке.
   // Свой аут/угловой человек исполняет сам (курсор на исполнителе), удар
   // от ворот всегда бьёт AI-кипер — как в старых футсимах.
-  foul(player, victim) {
+  foul(player, victim, hit) {
     if (this.state !== 'play') return;
     const { x, z } = victim.group.position;
     const call = sanction(victim.team.side, x, z);
     player.team.bump('foul');
+    const booking=hit && this.book.note(this,player,victim,hit);
     // Ответный фол до приёма возвращает первый штрафной.
     if (this.advantage && this.advantage.team!==victim.team) return this.recallFoul();
-    const chance=call.type==='free' && playOn(this,victim);
+    const chance=call.type==='free' && (!booking || booking.kind==='yellow') && playOn(this,victim);
     if (chance) {
       this.advantage=chance==='pass' ? {team:victim.team,x:call.x,z:call.z,age:0,hold:0} : null;
       this.officials.signal('advantage',victim.team.side,x,z);
@@ -1414,6 +1438,33 @@ export class Match {
     if (call.type === 'penalty') victim.team.bump('penalty');
     this.beginRestart(call.type,victim.team,call.x,call.z);
     this._placeBall(x,z);
+  }
+
+  // Заявка и нумерация поз повтора не меняются. Тренер, арбитраж
+  // владения, стандарты и радар используют только оставшихся на поле.
+  dismiss(p) {
+    const t=p.team;
+    p.group.visible=false;
+    p.sentAt=this.replay.elapsed;
+    t.players=t.roster.filter(q=>!q.sentOff);
+    this._all=this.roster.filter(q=>!q.sentOff);
+    rebuildTeam(t);
+    for(const side of this.teams) {
+      side._coachTimer=0;
+      side.marks.clear();
+      side.chaser=side.coverer=side.supporter=side.trap=null;
+    }
+    const badge=t===this.teams[0]?this.hud.home:this.hud.away;
+    badge.dataset.out=String(t.roster.length-t.players.length);
+    if(p===this.controlled) this.setControlled(this.nearestFieldPlayer(t),0);
+    if(t.players.length<CONFIG.match.discipline.minimum) this.fixture.abandoned=true;
+  }
+
+  settleCards() {
+    while(this.book.pending.length) {
+      const {player}=this.book.issue(this);
+      if(player.sentOff) this.dismiss(player);
+    }
   }
 
   recallFoul() {
@@ -1456,7 +1507,7 @@ export class Match {
     const direct = type === 'free' || type === 'penalty';
     playWhistle(direct ? 'foul' : type==='offside' ? 'offside' : 'out');
     const taker = specialist(team,type,x,z) ?? (type === 'goalkick' ? team.keeper
-      : type === 'penalty' ? team.players[9] : this.nearestToPoint(team.fieldPlayers,x,z));
+      : type === 'penalty' ? team.kickPair[0] : this.nearestToPoint(team.fieldPlayers,x,z));
     this.input.turn?.reset();
     this.restart = { type, team, x, z, taker, phase: 'dead', t: 0, direct };
     this._releaseKeeperHolds();
@@ -2360,6 +2411,7 @@ export class Match {
     const side = this.ball.mesh.position.x > 0 ? 1 : -1; // в чьи ворота влетело
     if (this.advantage && this.advantage.team.side!==side) return this.recallFoul();
     this.advantage=null;
+    this.settleCards();
     const scorerIdx = this.teams.findIndex((t) => t.side === side);
     this.score[scorerIdx]++;
     this.kickoffTeam = 1 - scorerIdx; // разыгрывает пропустившая команда
@@ -2378,7 +2430,7 @@ export class Match {
     this._scorerPlayer = this.findScorer(scorerIdx);
     this.fixture.goal(this,scorerIdx,this._scorerPlayer);
     this.keepMoment('goal',4,this.fixture.goals.at(-1).name);
-    this.replay.markGoal(this._scorerPlayer ? this._all.indexOf(this._scorerPlayer) : -1);
+    this.replay.markGoal(this._scorerPlayer ? this.replay.players.indexOf(this._scorerPlayer) : -1);
     // Стадион взрывается: рёв трибун, шквал фотовспышек, сектора светлеют
     crowdCheer(1);
     const flashes = this.scene && this.scene.userData.flashes;
@@ -2449,6 +2501,8 @@ export class Match {
   }
 
   endPeriod(half) {
+    this.settleCards();
+    if(this.fixture.abandoned) half=false;
     this.replay.highlights.flush(this.replay);
     this.advantage=null;
     this.state = half ? 'halftime' : 'fulltime';
@@ -2469,7 +2523,7 @@ export class Match {
   }
 
   startShootout(practice=false,first=this.teams.indexOf(this.humanTeam)) {
-    if(this.shootout || (!practice && (this.state!=='fulltime' || this.fixture.series ||
+    if(this.shootout || (!practice && (this.state!=='fulltime' || this.fixture.abandoned || this.fixture.series ||
        this.score[0]!==this.score[1]))) return;
     if(practice) { this.clock=0;this.score=[0,0];this.kickoff(0); }
     this.shootout=new Shootout(this,practice,first<0 ? 0 : first);
@@ -2501,7 +2555,7 @@ export class Match {
   // Снимок статистики на начало матча: stats копятся сквозь рестарты (их
   // агрегирует автосимуляция), а плашка обязана показывать ЭТОТ матч
   _markStats() {
-    const keys = ['shot','pass','passOk','save','foul','offside','block'];
+    const keys = ['shot','pass','passOk','save','foul','offside','block','yellow','red'];
     this._statsMark = {};
     for (const k of keys) this._statsMark[k] = [...this.stats[k]];
   }
@@ -2567,7 +2621,7 @@ export class Match {
       }
     }
     // Ключ-кэш: трогаем DOM только когда игрок реально сменился
-    const key = p ? `${p.name}|${p.number}|${this.teams.indexOf(p.team)}|${!!energy}` : '';
+    const key = p ? `${p.name}|${p.number}|${this.teams.indexOf(p.team)}|${!!energy}|${p.cautions}` : '';
     if (key === this._plateKey) return;
     this._plateKey = key;
     if (!p || !p.name) {
@@ -2578,6 +2632,7 @@ export class Match {
     paintFlag(h.plateMark, p.team.data);
     h.plateNum.textContent = p.number != null ? String(p.number) : '';
     h.plateName.textContent = p.name;
+    h.plateName.classList.toggle('booked',!!p.cautions);
     h.plate.classList.add('show');
   }
 
