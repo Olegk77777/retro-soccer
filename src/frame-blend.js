@@ -112,6 +112,8 @@ export class FrameBlend {
     ].map((p) => new BodyBlend(p));
     this.ball = new THREE.Vector3();
     this.spin = new THREE.Quaternion();
+    this.dent = new THREE.Vector3();
+    this.dentEnd = new THREE.Vector3();
     this.ballEnd = new THREE.Vector3();
     this.spinEnd = new THREE.Quaternion();
     this.nets = (match.ball.goals?.panels || []).map(panel => ({
@@ -132,6 +134,7 @@ export class FrameBlend {
     this.ball.copy(b.position);
     this.sequence = m.ball.seq;
     this.spin.copy(b.quaternion);
+    this.dent.copy(m.ball.dent);
     // Пишем видимые вершины. Во время повтора пружины уже спят.
     for (const n of this.nets) {
       n.moving = n.panel.deformed;
@@ -161,6 +164,8 @@ export class FrameBlend {
     this.alpha = k;
     this.ballEnd.copy(b.position);
     this.spinEnd.copy(b.quaternion);
+    this.dentEnd.copy(m.ball.dent);
+    m.ball.dent.lerpVectors(this.dent,this.dentEnd,k);
     if (!hit) b.position.lerpVectors(this.ball, this.ballEnd, k);
     else if (k < .5) b.position.lerpVectors(this.ball, hit, k * 2);
     else b.position.lerpVectors(hit, this.ballEnd, k * 2 - 1);
@@ -223,6 +228,7 @@ export class FrameBlend {
     m.controlledMarker.position.copy(this.marker);
     b.position.copy(this.ballEnd);
     b.quaternion.copy(this.spinEnd);
+    m.ball.dent.copy(this.dentEnd);
     for (const {panel,end,moving} of this.nets) {
       if (!moving && !panel.deformed) continue;
       panel.positions.set(end);

@@ -1,4 +1,5 @@
 import { ballLight } from './stadium-light.js';
+import { PanelSpin } from './ball-spin.js';
 // Мяч: простая аркадная физика — гравитация, отскок, качение с трением.
 // Никакого физического движка: для футбола хватает ручной математики, и её легко балансировать.
 
@@ -35,30 +36,44 @@ function paintClassic(ctx) {
   ico.dispose();
   const cut=(2+1/Math.sqrt(5))/3;
   const sides=vertices.map(x=>x.multiplyScalar(1/cut)).concat(faces);
+  const radius=CONFIG.ball.closeRadius*1000;
+  // У каждой пары панелей своя линия соединения и общий шаг отверстий
+  // на двух берегах шва. Обе координаты измеряются в миллиметрах.
+  const seams=sides.map((side,i)=>sides.map((other,j)=>i===j ? null : {
+    across:radius/side.distanceTo(other),
+    along:new THREE.Vector3().crossVectors(side,other).setLength(radius),
+  }));
   for(let y=0; y<h; y++) {
     const t=(y+.5)*Math.PI/h;
     for(let x=0; x<w; x++) {
       const a=(x+.5)*Math.PI*2/w;
       v.set(-Math.cos(a)*Math.sin(t),Math.cos(t),Math.sin(a)*Math.sin(t));
-      let hi=0, next=0, index=0;
+      let hi=0, next=0, index=0, neighbor=0;
       for(let j=0;j<sides.length;j++) {
         const r=v.dot(sides[j]);
-        if(r>hi) { next=hi; hi=r; index=j; }
-        else if(r>next) next=r;
+        if(r>hi) { next=hi; neighbor=index; hi=r; index=j; }
+        else if(r>next) { next=r; neighbor=j; }
       }
-      // Край кожаной панели скругляется у строчки. Чем ближе
-      // к ребру, тем резче загиб. Рельеф и цвет совпадают на стыке.
-      const edge=Math.min(1,(hi-next)*28);
-      const round=edge*(2-edge);
+      const seam=seams[index][neighbor];
+      const mm=(hi-next)*seam.across;
+      const bevel=Math.max(0,1-mm/4.3)**2;
+      const gap=Math.max(0,1-mm/1.18);
+      let stitch=0;
+      if(mm<3) {
+        const u=seam.along.dot(v)/5.8;
+        const along=(u-Math.round(u))*5.8;
+        const hole=Math.max(0,1-(along*along*.87+(mm-1.34)**2*1.38));
+        stitch=hole*hole;
+      }
       seed=(Math.imul(1664525,seed)+1013904223)>>>0;
       const grain=seed/4294967296-.5;
-      relief[(h-1-y)*w+x]=24+round*(215+grain*28);
-      const seam=Math.min(1,(hi-next)*78);
+      relief[(h-1-y)*w+x]=222-139*bevel-56*gap-36*stitch+grain*17;
       const k=(y*w+x)*4;
-      const shade=(index<vertices.length?29:246)*(.40+.53*seam+.07*round)+grain*10;
-      image.data[k]=shade;
+      const shade=((index<vertices.length?29:239)+(index*7%11)-5)*
+        (1-.19*bevel-.62*gap-.32*stitch)+grain*13;
+      image.data[k]=shade*1.01;
       image.data[k+1]=shade;
-      image.data[k+2]=shade*.965;
+      image.data[k+2]=shade*.969;
       image.data[k+3]=255;
     }
   }
@@ -74,8 +89,8 @@ function paintClassic(ctx) {
 
 function createBallTexture() {
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
+  c.width = 1024;
+  c.height = 512;
   const ctx = c.getContext('2d');
   const bump=paintClassic(ctx);
   const tex = new THREE.CanvasTexture(c);
@@ -85,6 +100,7 @@ function createBallTexture() {
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
   tex.anisotropy = 2;
+  tex.wrapS = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
 
   // Рисунок мяча — часть атрибутики: его назначает пак (src/pack.js).
@@ -112,10 +128,13 @@ export class Ball {
       new THREE.SphereGeometry(B.radius, 48, 32),
       new THREE.MeshPhongMaterial({
         map:leather.map, emissiveMap:leather.map, emissive:0x848484,
-        bumpMap:leather.bump, bumpScale:.0015,
+        bumpMap:leather.bump, bumpScale:0,
         specular:0x3a3938, shininess:24,
       }),
     );
+    this.dent=new THREE.Vector3();
+    this.turn=new PanelSpin();
+    this.mesh.material.userData.dent={value:this.dent};
     this.mesh.material.onBeforeCompile=ballLight;
     // Тень мяча: не 12-угольник с жёстким краем, а мягкое пятно с полутенью —
     // тот же принцип, что у веера теней игроков (src/atmosphere.js).
@@ -169,6 +188,7 @@ export class Ball {
     this.vel.set(0, 0, 0);
     this.spin = 0;
     this.afterTouch = 0;
+    this.resetTurn();
     this.goalScored = false;
     this.cutFrame = false;  // пересекла ли сфера край проёма при текущем входе
     this.inGoalNet = 0;  // 0 / ±1: вошёл ли мяч в ворота через ПРОЁМ (см. goal.js)
@@ -209,9 +229,16 @@ export class Ball {
     const natural=THREE.MathUtils.lerp(B.closeRadius/B.radius,1,THREE.MathUtils.smoothstep(distance,6,23));
     const scale=Math.max(natural,Math.min(B.maxScale,B.displayPixels/diameter));
     this.mesh.scale.setScalar(scale);
-    this.mount.position.y=(scale-1)*B.radius*(1-THREE.MathUtils.smoothstep(this.mesh.position.y-B.radius,0,.26));
+    // Нижняя точка эллипсоида остаётся на траве при сжатии вдоль
+    // произвольной оси, в том числе при косом отскоке.
+    const d=this.dent.length(), side=1+.4*d, up=d>1e-5 ? this.dent.y/d : 0;
+    const extent=Math.sqrt(side*side+up*up*((1-d)**2-side*side));
+    this.mount.position.y=(scale*extent-1)*B.radius*(1-THREE.MathUtils.smoothstep(this.mesh.position.y-B.radius,0,.26));
     const far=Math.max(0,Math.min(1,(12-diameter)/7));
-    this.mesh.material.emissive.setScalar(.23+.48*far);
+    // Three нормирует производные bumpMap на экранный пиксель.
+    // При отъезде камеры снижаем эффект до его полного исчезновения.
+    this.mesh.material.bumpScale=.82*THREE.MathUtils.smoothstep(diameter*scale,36,390);
+    this.mesh.material.emissive.setScalar(.064+.166*THREE.MathUtils.smoothstep(distance,4,14)+.48*far);
   }
 
   // Высокий мяч даёт более широкую и слабую полутень. При повторе
@@ -251,7 +278,31 @@ export class Ball {
     ballKick(Math.hypot(this.vel.x, this.vel.z, lift) / CONFIG.audio.field.kickRef,sound);
   }
 
+  resetTurn() {
+    this.dent.set(0,0,0);
+    this.turn.reset();
+    this.lastTurn=this.seq;
+  }
+
+  // Контакт виден в записи в тот же такт, до шага физики. Это относится
+  // и к удару с лёта, который задаёт скорость непосредственно при замыкании.
+  noteStrike() {
+    if(this.lastTurn===this.seq) return;
+    this.lastTurn=this.seq;
+    this.turn.launch(this.vel,this.spin);
+    this.compress(this.vel,this.vel.length()/CONFIG.ball.panels.kickSpeed);
+  }
+
+  compress(normal,force) {
+    const factor=Math.min(1,Math.max(0,force));
+    if(factor<.04) return;
+    this.dent.copy(normal).normalize().multiplyScalar(CONFIG.ball.panels.dent*factor);
+  }
+
   update(dt) {
+    this.noteStrike();
+    this.dent.multiplyScalar(Math.exp(-dt*CONFIG.ball.panels.recover));
+    if(this.dent.lengthSq()<1e-9) this.dent.set(0,0,0);
     this.landSpeed=0;
     const B = CONFIG.ball;
     const F = CONFIG.field;
@@ -300,6 +351,7 @@ export class Ball {
       p.y = B.radius;
       if (Math.abs(this.vel.y) > 1.2) {
         this.landSpeed=Math.max(0,-this.vel.y);
+        this.compress(this.spinAxis.set(0,1,0),this.landSpeed/B.panels.bounceSpeed);
         ballBounce(this.vel.y); // глухой шлепок о газон (порог и кулдаун внутри)
         this.vel.y = -this.vel.y * B.bounce;
       } else this.vel.y = 0;
@@ -323,10 +375,12 @@ export class Ball {
     this._updateMark(dt);
 
     // Вращение мяча при движении — дёшево и очень «оживляет»
-    const speed = Math.hypot(this.vel.x, this.vel.z);
-    if (speed > 0.05) {
-      this.spinAxis.set(this.vel.z, 0, -this.vel.x).normalize();
-      this.mesh.rotateOnWorldAxis(this.spinAxis, (speed * dt) / B.radius);
+    this.turn.advance(dt,this.vel,p.y<=B.radius && this.vel.y<=0,this.spin,this.landSpeed,!!this.netContact);
+    this.spinAxis.copy(this.turn);
+    const omega=this.spinAxis.length();
+    if(omega>0) {
+      this.mesh.rotateOnWorldAxis(this.spinAxis.multiplyScalar(1/omega),omega*dt);
+      this.mesh.quaternion.normalize();
     }
 
     return goalEvent;

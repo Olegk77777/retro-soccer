@@ -13,7 +13,7 @@ export function checkReview({match:m,review,camera,camLook,ball:b}) {
       m.score,m.clock,m.state,m.stateTimer,r.head,r.elapsed,r.count,r.playTime,
       r.playing,r.segIndex,r.pos,r.sounds.next,m.controlledMarker.visible,
       camera.fov,camera.position.toArray(),camera.quaternion.toArray(),camLook.toArray(),
-      b.mesh.position.toArray(),b.mesh.quaternion.toArray(),b.vel.toArray(),b.seq,b.mark.visible,
+      b.dent.toArray(),b.turn,b.mesh.position.toArray(),b.mesh.quaternion.toArray(),b.vel.toArray(),b.seq,b.mark.visible,
       ...r.players.map(p=>[p.group.position.toArray(),p.group.rotation.toArray(),p.vel.toArray(),
         p.replayEffort,p.replayFocus,p.replayReaction,p.cheer,p.currentName,p.currentAction?.time,
         p.shadow.position.toArray(),p.poseBlend?.bones.map(q=>[q.position.toArray(),q.quaternion.toArray()]),

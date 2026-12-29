@@ -400,6 +400,7 @@ export class GoalSystem {
         const tangentVelocity = ball.vel.clone().sub(normalVelocity).multiplyScalar(tangent);
         ball.vel.copy(tangentVelocity).addScaledVector(hit.normal, -vn * bounce);
         ball.spin *= 0.78;
+        ball.compress?.(hit.normal,-vn/CONFIG.ball.panels.kickSpeed);
         // Штанга — событие эфира: металлический звон плюс «ах» трибуны.
         // Порог по нормальной скорости отсеивает мяч, прикатившийся в стойку.
         if (-vn > 5) {

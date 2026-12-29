@@ -146,6 +146,29 @@ export function surfaceLight(shader, kind) {
     net:'diffuseColor.a*=daylight(vStadium);',
     ball:`
       if(uDay>.5) outgoingLight+=.04*diffuseColor.rgb;
+      // У влажной кожи остаются отдельные отражения мачт, особенно
+      // вдоль тёмных рёбер. На общем плане убираем мерцание точек.
+      float closeUp=1.-smoothstep(3.2,12.,distance(vStadium,cameraPosition));
+      if (closeUp>.0) {
+        vec3 V=normalize(cameraPosition-vStadium);
+        vec3 N=normalize(normal*mat3(viewMatrix));
+        vec3 R=reflect(-V,N);
+        float grazing=pow(clamp(1.-dot(V,N),0.,1.),3.);
+        vec3 gloss=vec3(.55,.73,1.)*smoothstep(.02,.65,R.y)*(.015+.23*grazing);
+        float sharp=mix(29.,112.,uWet);
+        if (uDay>.5) {
+          vec3 L=normalize(vec3(uRoof.x,1.,uRoof.y));
+          gloss+=vec3(.57,.56,.53)*daylight(vStadium)*pow(max(0.,dot(R,L)),sharp*.71);
+        } else {
+          for (int i=0;i<4;i++){
+            vec3 L=normalize(uFloods[i]-vStadium);
+            float m=pow(max(0.,dot(R,L)),sharp);
+            vec3 tint=mix(vec3(.68,.83,1.),vec3(1.,.90,.72),uMastPools[i].w);
+            gloss+=tint*uMastPools[i].z*m*(.27+.69*m*m);
+          }
+        }
+        outgoingLight+=gloss*closeUp*mix(.34,1.22,uWet);
+      }
       // Свет от дерна постепенно перекрывается самим мячом.
       outgoingLight*=mix(vec3(.17,.23,.14),vec3(1.),smoothstep(-.016,.084,vStadium.y));`,
     player:`
@@ -220,7 +243,24 @@ export function pitchLight(shader) {
 }
 
 export function apronLight(shader) { surfaceLight(shader,'apron'); }
-export function ballLight(shader) { surfaceLight(shader,'ball'); }
+export function ballLight(shader) {
+  surfaceLight(shader,'ball');
+  shader.uniforms.uDent=this.userData.dent;
+  // Упругий мяч прижимается вдоль нормали контакта. Жёсткий радиус
+  // коллайдера, положение центра и UV панелей остаются в системе матча.
+  shader.vertexShader='uniform vec3 uDent;\n'+shader.vertexShader
+    .replace('#include <beginnormal_vertex>', `
+      #include <beginnormal_vertex>
+      float dent=length(uDent);
+      vec3 axis=vec3(0.);
+      if (dent>.00001) {
+        axis=normalize(uDent*mat3(modelMatrix));
+        objectNormal+=axis*dot(axis,objectNormal)*dent*1.53;
+      }`)
+    .replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      transformed=transformed*(1.+.4*dent)-axis*dot(transformed,axis)*1.4*dent;`);
+}
 export function paintLight(shader) { surfaceLight(shader,'print'); }
 
 export class StadiumLight {

@@ -50,7 +50,7 @@ function keepPlayer(p) {
 function keepScene(m,camera,look) {
   const r=m.replay, b=m.ball, {playing,playTime}=r;
   const pos=b.mesh.position.clone(), q=b.mesh.quaternion.clone(), scale=b.mesh.scale.clone();
-  const lift=b.mount.position.y, glow=b.mesh.material.emissive.clone();
+  const lift=b.mount.position.y, glow=b.mesh.material.emissive.clone(), dent=b.dent.clone();
   const marker=m.controlledMarker.visible, land=b.mark.visible;
   const players=r.players.map(keepPlayer);
   const nets=r.nets.map(({panel:p})=>[p,p.deformed,p.positions.slice()]);
@@ -62,6 +62,7 @@ function keepScene(m,camera,look) {
     b.mesh.quaternion.copy(q);
     b.mesh.scale.copy(scale);
     b.mount.position.y=lift;
+    b.dent.copy(dent);
     b.mesh.material.emissive.copy(glow);
     m.controlledMarker.visible=marker;
     b.mark.visible=land;

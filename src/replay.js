@@ -26,7 +26,7 @@ import { shotFocus } from './expression.js';
 const PER_PLAYER = 11;
 // Поворот храним целиком. Интерполяция углов 179° и −179° иначе
 // прокручивала рисунок мяча на полный оборот в двух кадрах повтора.
-const BALL_SLOTS = 7;
+const BALL_SLOTS = 10; // центр, поворот, ось и глубина сжатия
 // Плюс одно число на кадр — кто владел мячом (индекс команды или -1)
 
 // Фаза клипа не хранит работу ног на газоне и перенос веса. Пишем конечную
@@ -151,6 +151,10 @@ export class Replay {
     // Время игры в каждом образце. На стандартах запись идёт с пропусками.
     this.elapsed = 0;
     this.sampleTime = new Float32Array(this.cap);
+    // Только для мяча добавляем промежуточный шаг. Быстрая передача за
+    // 1/30 с прокручивает панели дальше 180°. Кратчайшая дуга шла бы назад.
+    this.halfBall=new Float32Array(this.cap*BALL_SLOTS);
+    this.halfAt=new Float32Array(this.cap);
     this.playTime = 0;
     this.sounds = new FieldTrack(this.cap);
     // Для неподвижной сетки достаточно пустого кадра. У движущейся
@@ -198,9 +202,14 @@ export class Replay {
   // Пишем и после гола: празднование — тоже часть эпизода.
   record(dt, possessionIdx, contactNow = false) {
     if (this.playing) return;
+    this.ball.noteStrike();
     this.acc += dt;
     const step = 1 / this.rate;
     if (this.acc < step) {
+      if(this.count) {
+        this.halfAt[this.head]=this.acc/step;
+        this._ballSample(this.halfBall,this.head*BALL_SLOTS);
+      }
       // Игра идёт в 60 Гц, запись в 30. Без точки излома между двумя
       // снимками мяч в повторе уже улетает до встречи бутсы с мячом.
       if (contactNow && this.count) {
@@ -228,18 +237,22 @@ export class Replay {
     this._capture(this, this.head, possessionIdx);
     this.head = (this.head + 1) % this.cap;
     this.contacts[this.head] = null;
+    this.halfAt[this.head]=0;
     if (this.count < this.cap) this.count++;
     else if (this.goalFrame >= 0) this.goalFrame--; // буфер уехал — метка вместе с ним
+  }
+
+  _ballSample(d,o) {
+    this.ball.mesh.position.toArray(d,o);
+    this.ball.mesh.quaternion.toArray(d,o+3);
+    this.ball.dent.toArray(d,o+7);
   }
 
   _capture(frame, index, possessionIdx) {
     const names = this._names(), d = frame.data;
     let o = index * this.stride;
-
-    const bp = this.ball.mesh.position;
-    const br = this.ball.mesh.quaternion;
-    d[o++] = bp.x; d[o++] = bp.y; d[o++] = bp.z;
-    d[o++] = br.x; d[o++] = br.y; d[o++] = br.z; d[o++] = br.w;
+    this._ballSample(d,o);
+    o+=BALL_SLOTS;
 
     let joint = index*this.jointStride;
     let cloth = index*this.fabricStride;
@@ -430,6 +443,23 @@ export class Replay {
 
   // Ручной просмотр на паузе использует ту же интерполяцию. Не двигаем
   // автоматический монтаж, указатель звука и часы анимации при перемотке.
+  _showBall(a,b,k,continuous) {
+    let left=this.data,right=left;
+    const h=b/this.stride,at=this.halfAt[h];
+    if(continuous && a!==b && at>0 && at<1) {
+      if(k<at) {
+        right=this.halfBall; b=h*BALL_SLOTS; k/=at;
+      } else {
+        left=this.halfBall; a=h*BALL_SLOTS; k=(k-at)/(1-at);
+      }
+    }
+    const obj=this.ball.mesh;
+    obj.position.fromArray(left,a).lerp(endPosition.fromArray(right,b),k);
+    obj.quaternion.fromArray(left,a+3).normalize().slerp(ballRotation.fromArray(right,b+3).normalize(),k);
+    this.ball.dent.fromArray(left,a+7).lerp(endPosition.fromArray(right,b+7),k);
+    this.ball.updateShadow();
+  }
+
   _showFrame(dt, review=null) {
     const seg = review || this.seg;
     const pos = seg.pos ?? this.pos;
@@ -449,7 +479,8 @@ export class Replay {
     for (const {panel, frames} of this.nets) {
       panel.showNet(frames[a / this.stride], frames[b / this.stride], k);
     }
-    // Время, звук и сетка сохраняют свой темп. Для поз и мяча делим
+    this._showBall(a,b,k,endTime-startTime<=2/this.rate);
+    // Время, звук и сетка сохраняют свой темп. Для поз делим
     // интервал на подвод к удару и выход из него без сдвига шкалы.
     let from = this, to = this;
     const hit = this.contacts[b / this.stride];
@@ -475,10 +506,6 @@ export class Replay {
       while (diff < -Math.PI) diff += Math.PI * 2;
       return s + diff * k;
     };
-
-    this.ball.mesh.position.set(lerp(0, 0), lerp(0, 1), lerp(0, 2));
-    this.ball.mesh.quaternion.fromArray(d,a+3).normalize().slerp(ballRotation.fromArray(end,b+3).normalize(),k);
-    this.ball.updateShadow();
 
     const names = this._names();
     for (let n = 0; n < this.players.length; n++) {
@@ -658,6 +685,7 @@ export class Replay {
     this.head = 0;
     this.acc = 0;
     this.contacts.fill(null);
+    this.halfAt.fill(0);
     this.goalFrame = -1;
     this.scorerIndex = -1;
     for (const p of this.players) p.endReplayPose();

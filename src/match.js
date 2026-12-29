@@ -1521,6 +1521,7 @@ export class Match {
     b.vel.set(0, 0, 0);
     b.spin = 0;
     b.afterTouch = 0;
+    b.resetTurn();
     b.goalScored = false;
     b.inGoalNet = 0;
     b.cutFrame = false;
