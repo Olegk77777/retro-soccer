@@ -27,6 +27,7 @@
       "hairColor": "#3a2a1c",
       "profile": {
         "position": "GK",
+        "foot": "L",
         "style": "Вратарь на опережение",
         "detail": "Читает передачу за спину защитникам. Быстро выходит навстречу и сразу ищет начало контратаки.",
         "traits": [
@@ -38,7 +39,9 @@
       "study": {
         "sources": [
           "report",
-          "semi"
+          "semi",
+          "foot",
+          "barthez"
         ],
         "confidence": "high"
       }
@@ -59,6 +62,7 @@
       "runOverlap": 0.7,
       "profile": {
         "position": "FB",
+        "foot": "L",
         "style": "Поддержка слева",
         "detail": "Встречает соперника на краю, отдаёт ближнему и идёт за ответным пасом по линии.",
         "traits": [
@@ -70,7 +74,8 @@
       "study": {
         "sources": [
           "report",
-          "final"
+          "final",
+          "lizarazu"
         ],
         "confidence": "high"
       }
@@ -90,6 +95,7 @@
       "press": 1,
       "profile": {
         "position": "CB",
+        "foot": "R",
         "style": "Силовой стоппер",
         "detail": "Выходит из линии в борьбу, оттесняет нападающего и первым играет на верховых передачах.",
         "traits": [
@@ -101,7 +107,8 @@
       "study": {
         "sources": [
           "report",
-          "final"
+          "final",
+          "foot"
         ],
         "confidence": "medium"
       }
@@ -121,6 +128,7 @@
       "runBox": 0.35,
       "profile": {
         "position": "CB",
+        "foot": "R",
         "style": "Свободный защитник",
         "detail": "Страхует партнёра. Выводит мяч из обороны диагональю, на стандартах подключается вторым темпом.",
         "traits": [
@@ -133,7 +141,8 @@
       "study": {
         "sources": [
           "report",
-          "semi"
+          "semi",
+          "foot"
         ],
         "confidence": "medium"
       }
@@ -156,6 +165,7 @@
       "shoot": 0.9,
       "profile": {
         "position": "FB",
+        "foot": "R",
         "style": "Отбор и прорыв",
         "detail": "Перекрывает правый фланг. После отбора может внезапно уйти вперёд через стенку и пробить.",
         "traits": [
@@ -169,7 +179,8 @@
         "sources": [
           "report",
           "semi",
-          "final"
+          "final",
+          "foot"
         ],
         "confidence": "high"
       }
@@ -192,6 +203,7 @@
       "shoot": 1.1,
       "profile": {
         "position": "CM",
+        "foot": "L",
         "style": "Левая диагональ",
         "detail": "Помогает защитнику слева, переводит мяч через поле и догоняет контратаку. Подаёт справа.",
         "traits": [
@@ -203,7 +215,9 @@
       "study": {
         "sources": [
           "report",
-          "final"
+          "final",
+          "foot",
+          "corners"
         ],
         "confidence": "high"
       }
@@ -224,6 +238,7 @@
       "risk": 0.15,
       "profile": {
         "position": "DM",
+        "foot": "R",
         "style": "Дирижёр обороны",
         "detail": "Охраняет центр перед парой защитников. Подсказывает партнёрам и первым пасом находит игрока между линиями.",
         "traits": [
@@ -235,7 +250,8 @@
       "study": {
         "sources": [
           "report",
-          "final"
+          "final",
+          "foot"
         ],
         "confidence": "high"
       }
@@ -258,6 +274,7 @@
       "runShort": 0.7,
       "profile": {
         "position": "CM",
+        "foot": "R",
         "style": "Подстраховка фланга",
         "detail": "Смещается вправо на помощь защитнику. Подбирает отскоки, затем отдаёт ближнему и снова закрывает зону.",
         "traits": [
@@ -269,7 +286,8 @@
       "study": {
         "sources": [
           "final",
-          "semi"
+          "semi",
+          "foot"
         ],
         "confidence": "medium"
       }
@@ -291,6 +309,7 @@
       "shoot": 1.15,
       "profile": {
         "position": "AM",
+        "foot": "R",
         "style": "Второй нападающий",
         "detail": "Прячется справа между линиями. Открывается под скидку, играет в стенку и врывается в штрафную. Подаёт слева.",
         "traits": [
@@ -303,7 +322,9 @@
       "study": {
         "sources": [
           "final",
-          "semi"
+          "semi",
+          "corners",
+          "youri"
         ],
         "confidence": "high"
       }
@@ -326,6 +347,7 @@
       "runBox": 0.55,
       "profile": {
         "position": "AM",
+        "foot": "B",
         "style": "Свободная десятка",
         "detail": "Встречает мяч в левом полуфланге, укрывает корпусом и выводит партнёра на удар. На угловых атакует ближнюю.",
         "traits": [
@@ -339,7 +361,8 @@
         "sources": [
           "report",
           "final",
-          "analysis"
+          "analysis",
+          "foot"
         ],
         "confidence": "high"
       }
@@ -360,6 +383,7 @@
       "runShort": 0.7,
       "profile": {
         "position": "ST",
+        "foot": "R",
         "style": "Опора атаки",
         "detail": "Связывает центральных защитников, принимает спиной к воротам и сбрасывает под удар набегающему партнёру.",
         "traits": [
@@ -372,7 +396,8 @@
         "sources": [
           "report",
           "final",
-          "analysis"
+          "analysis",
+          "foot"
         ],
         "confidence": "medium"
       }
@@ -385,7 +410,12 @@
       "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/zauhenrg5nnnhxeurhlh-compressed.pdf#page=23",
       "final": "https://www.fff.fr/selection/matchs/1411-france-bresil.html",
       "analysis": "https://spielverlagerung.com/2016/01/04/1998-world-cup-final-france-brazil-30/",
-      "semi": "https://www.fff.fr/selection/matchs/1390-france-croatie.html"
+      "semi": "https://www.fff.fr/selection/matchs/1390-france-croatie.html",
+      "foot": "https://www.transfermarkt.com/francia/kader/verein/3377/saison_id/1997/plus/1",
+      "barthez": "https://www.theguardian.com/football/2001/jan/28/newsstory.sport1",
+      "lizarazu": "https://fbref.com/en/players/2ab8a20e/",
+      "corners": "https://www.latimes.com/archives/la-xpm-1998-jul-13-sp-3384-story.html",
+      "youri": "https://www.playmakerstats.com/player/youri-djorkaeff/1286?edicao_id=19"
     },
     "note": "Состав полуфинала. Плотная тройка, два игрока за форвардом, рывок на ближнюю при угловом."
   }

@@ -3,6 +3,8 @@
 import { caption, featuredPlayer, paintFlag } from './telecast.js';
 import { printPortrait } from './stickers.js';
 import { PACK } from './pack.js';
+import { mountDossier } from './dossier.js';
+import { rate } from './skills.js';
 
 const el = id => document.getElementById(id);
 function button(name, action, label = name) {
@@ -105,8 +107,17 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     link.setAttribute('aria-label',link.title);
     link.append(span('3D ↗','studio-label'));
     card.append(link);
-    const role = index === 0 ? 'Вратарь' : index < 5 ? 'Защитник'
-      : player.role === 'playmaker10' ? 'Плеймейкер' : index < 9 ? 'Полузащитник' : 'Нападающий';
+    if (player.skills && player.profile) {
+      const score=rate(player.skills,player.profile.position);
+      const badge=button(score,()=>showDossier(false,side,index),'Навыки · '+player.name+' · '+score+' из 100');
+      badge.title='Открыть навыки';
+      badge.className='album-rank';
+      card.append(badge);
+    }
+    const role = player.role === 'playmaker10' ? 'Плеймейкер'
+      : index === 0 ? 'Вратарь' : index < 5 ? 'Защитник'
+      : player.profile ? (player.profile.position==='ST' ? 'Нападающий' : 'Полузащитник')
+      : index < 9 ? 'Полузащитник' : 'Нападающий';
     const row = span('', 'album-data');
     row.append(span(player.name, 'selected-name'), span(role, 'role'));
     if (player.height) row.append(span(player.height + ' см', 'height'));
@@ -114,23 +125,44 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
     print(card, side, index);
   }
 
-  function tab(cards) {
+  const dossier=el('dossier');
+  const isScheme=()=>!el('scheme-page').hidden;
+  const turn=step=>(chosen+step+teams[side].squad.length) % teams[side].squad.length;
+  const display=mountDossier(match.teams,
+    t=>showDossier(isScheme(),t,t===side ? chosen : featured[t],false),
+    step=>showDossier(false,side,turn(step),false),
+    i=>showDossier(false,side,i));
+
+  function tab(key) {
     if (book.hidden) returnTo = document.activeElement;
     book.hidden = false;
-    sheet.hidden = cards;
-    album.hidden = !cards;
-    el('book-cards').setAttribute('aria-pressed', cards);
-    el('book-sheets').setAttribute('aria-pressed', !cards);
+    sheet.hidden = key!=='sheets';
+    album.hidden = key!=='cards';
+    dossier.hidden = !sheet.hidden || !album.hidden;
+    for (const name of ['cards','sheets','skills','scheme'])
+      el('book-'+name).setAttribute('aria-pressed',String(key===name));
+  }
+
+  function showDossier(scheme,t=side,i=chosen<0 ? featured[t] : chosen,focus=true) {
+    side=t;
+    chosen=i;
+    tab(scheme ? 'scheme' : 'skills');
+    const card=scheme ? null : sticker(side,chosen);
+    display(side,chosen,scheme,card);
+    if(card) print(card,side,chosen);
+    if(focus) (scheme ? el('scheme-board').querySelector('[aria-current=true]') : el('skill-next'))
+      .focus({preventScroll:true});
   }
   function showRoster() {
-    tab(false);
+    tab('sheets');
     el('book-back').focus({preventScroll:true});
   }
   async function showAlbum(t, index) {
     const team = teams[t];
-    tab(true);
-    if (side !== t || !grid.children.length) {
-      side = t;
+    tab('cards');
+    side = t;
+    if (grid.dataset.side !== String(t)) {
+      grid.dataset.side = t;
       el('album-team').replaceChildren(flag(team), span(team.name, 'album-name'));
       for (const [i,b] of [...tabs.children].entries()) b.setAttribute('aria-pressed', t === i);
       grid.replaceChildren(...team.squad.map((player,i) => {
@@ -174,6 +206,8 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
   });
   el('book-sheets').addEventListener('click', showRoster);
   el('book-cards').addEventListener('click', () => showAlbum(side,chosen < 0 ? featured[side] : chosen));
+  el('book-skills').addEventListener('click', () => showDossier(false));
+  el('book-scheme').addEventListener('click', () => showDossier(true));
   el('book-back').addEventListener('click', close);
 
   // В разных меню один источник истины. Смена уровня проходит через тот же
@@ -203,10 +237,22 @@ export function mountAlbum(renderer, match, levels, levelSelect) {
       else if (e.key === 'Escape') close();
       else if (e.key === 'Enter' || e.key === ' ') {
         if (!e.repeat && book.contains(document.activeElement)) document.activeElement.click();
+      } else if (!dossier.hidden && e.key.startsWith('Arrow')) {
+        if (e.key==='ArrowUp' || e.key==='ArrowDown') {
+          showDossier(isScheme(),1-side,featured[1-side]);
+        } else {
+          const i=turn(e.key==='ArrowRight' ? 1 : -1);
+          if (!isScheme()) showDossier(false,side,i);
+          else {
+            chosen=i;
+            const list=el('scheme-board').querySelectorAll('button');
+            list.forEach((b,j)=>b.setAttribute('aria-current',String(j===i)));
+            list[i].focus({preventScroll:true});
+          }
+        }
       } else if (!album.hidden) {
-        const n = teams[side].squad.length;
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-          choose((chosen + (e.key === 'ArrowRight' ? 1 : -1) + n) % n);
+          choose(turn(e.key === 'ArrowRight' ? 1 : -1));
           grid.children[chosen].focus({preventScroll:true});
         }
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') showAlbum(1-side,featured[1-side]);

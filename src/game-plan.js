@@ -1,6 +1,7 @@
 // Схема всегда ориентирована слева направо, как доска в раздевалке.
 // Нагрузка и запас рывка берутся у конкретного игрока прямо на паузе.
 import { paintFlag } from './telecast.js';
+import { boardSlots, formation } from './lineup.js';
 
 const el=id=>document.getElementById(id);
 const plans={
@@ -27,14 +28,11 @@ export function mountPlan(m,pauseCard,stepFocus) {
     const plan=plans[key];
     for(const b of options) b.setAttribute('aria-pressed',String(b.value===key));
     el('plan-info').textContent=plan.text;
+    const slots=boardSlots(m.humanTeam.style.tactics, plan.cols, plan.wide);
     m.humanTeam.players.forEach((p,i)=>{
-      const node=marks[i], row=i===0?0:i<5?1:i<9?2:3;
-      let offset=0;
-      if (row===3) offset=i===9?-18:18;
-      if (row===1 || row===2) offset=((i-1)%4-1.5)*plan.wide/1.5;
-      const x=plan.cols[row] + (row===2 && Math.abs(offset)<20 ? -4 : 0);
-      node.style.left=x+'%';
-      node.style.top=(50+offset)+'%';
+      const node=marks[i];
+      node.style.left=slots[i].x+'%';
+      node.style.top=slots[i].y+'%';
       const {condition,reserve}=p.fitness;
       const [num,name,legs,wind]=node.children;
       num.textContent=p.number;
@@ -54,7 +52,7 @@ export function mountPlan(m,pauseCard,stepFocus) {
     const team=m.humanTeam.data;
     const mark=document.createElement('span');
     paintFlag(mark,team);
-    el('plan-team').replaceChildren(mark,team.name);
+    el('plan-team').replaceChildren(mark,team.name+' · '+formation(m.humanTeam.style.tactics));
     preview(m.humanTeam.plan);
     options.find(b=>b.value===selected).focus({preventScroll:true});
     card.scrollTop=0;

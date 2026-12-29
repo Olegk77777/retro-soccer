@@ -1,0 +1,128 @@
+// Разворот альбома читает те же профили, что и игроки на поле.
+// На нём нет собственного матча или рендера, только уже напечатанная наклейка.
+import { SKILLS, TRAITS, rate } from './skills.js';
+import { boardSlots, formation } from './lineup.js';
+import { paintFlag } from './telecast.js';
+
+const el = id => document.getElementById(id);
+const groups = [
+  ['Физика','speed','acceleration','agility','strength','stamina'],
+  ['Техника','control','dribble','shortPass','longPass','crossing'],
+  ['Удар','finishing','longShot','power','heading','setPiece'],
+  ['Оборона','tackle','marking','interception','positioning','aerial'],
+  ['Игра и характер','vision','movement','instinct','composure','leadership'],
+  ['В воротах','reflexes','handling','rushing'],
+];
+
+const position = {
+  GK:'Вратарь', CB:'Центральный защитник', FB:'Крайний защитник',
+  DM:'Опорный полузащитник', CM:'Центральный полузащитник',
+  AM:'Атакующий полузащитник', ST:'Нападающий',
+};
+
+function tag(name, content, css) {
+  const node=document.createElement(name);
+  if (css) node.className=css;
+  node.textContent=content ?? '';
+  return node;
+}
+
+function section([title,...keys], scores) {
+  const box=tag('section');
+  box.append(tag('h3', title));
+  for (const key of keys) {
+    const row=tag('div'), value=scores[key];
+    row.dataset.skill=key;
+    const bar=tag('i');
+    bar.style.setProperty('--points',value+'%');
+    const number=tag('b',value);
+    if (value>=90) number.className='exceptional';
+    row.append(tag('span',SKILLS[key]),bar,number);
+    box.append(row);
+  }
+  return box;
+}
+
+function showSkills(team,i,picture) {
+  const p=team.squad[i], f=p.profile;
+  el('skill-picture').replaceChildren(picture);
+  el('skill-name').textContent=p.name;
+  const rank=el('skill-rank');
+  rank.replaceChildren();
+  const grid=el('skill-grid');
+  grid.replaceChildren();
+  const traits=el('skill-traits');
+  traits.replaceChildren();
+  if (!p.skills || !f) {
+    el('skill-style').textContent='Нет оценок';
+    el('skill-detail').textContent='Для этого игрока в составе пока нет профиля.';
+    return;
+  }
+  const rating=rate(p.skills,f.position);
+  const score=tag('b',rating);
+  score.title='Общая оценка по позиции из 100';
+  const leg={L:'Левая нога',R:'Правая нога',B:'Обе ноги'};
+  const role=tag('span',position[f.position]);
+  role.append(tag('small',leg[f.foot]));
+  rank.append(score,role);
+  el('skill-style').textContent=f.style;
+  el('skill-detail').textContent=f.detail;
+  for(const t of f.traits) traits.append(tag('span',TRAITS[t]));
+  grid.append(...groups.map(g=>section(g,p.skills)));
+  grid.lastElementChild.append(tag('small','Оценки от 1 до 100'));
+}
+
+function showScheme(team,tactics,chosen,open) {
+  const field=el('scheme-board');
+  field.replaceChildren(el('plan-board').querySelector('svg').cloneNode(true));
+  const slots=boardSlots(tactics,[9,28,57,89],36);
+  for(const [i,p] of team.squad.entries()) {
+    const dot=tag('button');
+    dot.type='button';
+    dot.setAttribute('aria-label',p.number+' · '+p.name+' · Навыки');
+    dot.setAttribute('aria-current',String(i===chosen));
+    dot.style.left=slots[i].x+'%';
+    dot.style.top=slots[i].y+'%';
+    dot.append(tag('b',p.number),tag('span',p.name));
+    dot.addEventListener('click',()=>open(i));
+    field.append(dot);
+  }
+  const info=el('scheme-notes');
+  info.replaceChildren(tag('h2',tactics?.title ?? 'Базовая схема'));
+  if (!tactics) return;
+  info.append(tag('h3','С мячом'),tag('p',tactics.inPossession),
+    tag('h3','Смена владения'),tag('p',tactics.transition),tag('h3','Стандарты'));
+  for (const [key,label] of [['left','Угловой слева'],['right','Угловой справа'],
+    ['free','Ближний штрафной'],['distant','Дальний штрафной'],['penalty','Пенальти']]) {
+    const p=team.squad[tactics.setPieces?.[key]];
+    if(!p) continue;
+    const row=tag('div');
+    row.append(tag('span',label),tag('b',p.number+'  '+p.name));
+    info.append(row);
+  }
+}
+
+export function mountDossier(teams, switchTeam, flip, open) {
+  const tabs=el('dossier-switch');
+  teams.forEach(({data},i)=>{
+    const b=tag('button',data.short);
+    b.type='button';
+    b.setAttribute('aria-label',data.name);
+    b.addEventListener('click',()=>switchTeam(i));
+    tabs.append(b);
+  });
+  el('skill-prev').addEventListener('click',()=>flip(-1));
+  el('skill-next').addEventListener('click',()=>flip(1));
+  return (side,i,scheme,picture)=>{
+    const {data,style}=teams[side];
+    const mark=tag('span','','flag');
+    paintFlag(mark,data);
+    el('dossier-team').replaceChildren(mark,tag('span',data.name),tag('b',formation(style.tactics)));
+    for (const [j,b] of [...tabs.children].entries()) b.setAttribute('aria-pressed',String(j===side));
+    el('skill-page').hidden=scheme;
+    el('scheme-page').hidden=!scheme;
+    if (scheme) showScheme(data,style.tactics,i,open);
+    else showSkills(data,i,picture);
+    el('dossier').scrollTop=0;
+  };
+}

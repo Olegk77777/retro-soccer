@@ -1070,7 +1070,7 @@ export class Player {
     // Боковой завал — В СТОРОНУ ОПОРНОЙ ноги (бьёт правая — валимся влево).
     // «Вправо при взгляде в +Z» у нас −X, и положительный поворот по локальной
     // Z кладёт корпус именно туда, поэтому знак берётся от бьющей ноги.
-    const foot = opts.foot || CONFIG.player.dominantFoot;
+    const foot = opts.foot || this.dominantFoot;
     const side = (foot === 'R' ? 1 : -1) * (L.sideMax / (L.boneK || 1)) *
       (0.5 + 0.5 * power);
     // СКРУТКА ПЛЕЧ. Считается тем же способом, что наклон: цель минус то, что
@@ -1268,7 +1268,7 @@ export class Player {
   playStrike(kind) {
     const table = CONFIG.player.anim.strike[kind==='chip' ? 'pass' : kind];
     if (!table) { this.playOneShot('kick', 1.2, 0.16); return; }
-    const foot = (this.lastKick && this.lastKick.foot) || CONFIG.player.dominantFoot;
+    const foot = (this.lastKick && this.lastKick.foot) || this.dominantFoot;
     let list = table.filter((v) => this.actions[v.clip] && (!v.foot || v.foot === foot));
     if (!list.length) list = table.filter((v) => this.actions[v.clip]);
     if (!list.length) { this.playOneShot('kick', 1.2, 0.16); return; }
@@ -2380,7 +2380,7 @@ export class Player {
   // Клип волея под высоту и бьющую ногу
   volleyClip(contactY) {
     const SY = CONFIG.player.aerial.sync;
-    const foot = (this.lastKick && this.lastKick.foot) || CONFIG.player.dominantFoot;
+    const foot = (this.lastKick && this.lastKick.foot) || this.dominantFoot;
     if (contactY >= SY.kneeFrom) {
       const n = foot === 'L' ? 'knee_l' : 'knee_r';
       if (this.actions[n]) return n;
@@ -2814,7 +2814,8 @@ export class Player {
       const technique=cross ? a.cross : passFactor(this,distance);
       const noise=(cross?.021:.004+Math.min(.012,distance*.00042)) *
         (1+this.sprintBoost*.52) * Math.max(.25,1-5*(technique-1));
-      dir=this._scatter(dir,noise);
+      const corner=cross && this.team?.match.restart?.type==='corner';
+      dir=this._scatter(dir,corner ? noise*a.deadBall : noise);
     }
     ball.strike(dir,power,lift,curl,cross?'pass':sound);
     return true;
@@ -3653,7 +3654,7 @@ export class Player {
             clip: this.currentName,
             lift: plift,
             power: Math.min(1, s.v),
-            foot: (this.lastKick && this.lastKick.foot) || P.dominantFoot,
+            foot: (this.lastKick && this.lastKick.foot) || this.dominantFoot,
           });
         }
         // СТЕНОЧКА (Q/LB + пас, 22.07.2026): пас ушёл партнёру — пасующий сам
@@ -4195,7 +4196,7 @@ export class Player {
     this.setStrikeLean({
       lift: 8,
       power: 0.9,
-      foot: (this.lastKick && this.lastKick.foot) || CONFIG.player.dominantFoot,
+      foot: (this.lastKick && this.lastKick.foot) || this.dominantFoot,
     });
   }
 
@@ -4204,12 +4205,18 @@ export class Player {
   // (Знаки: side > 0 — мяч справа от корпуса. Раньше тут был зеркальный баг:
   // нога и знак подкрутки были перепутаны ОБА — и компенсировали друг друга.
   // Починено 17.07.2026 ради честной дуги навеса «от ноги».)
+  get dominantFoot() {
+    return this.ability!==NEUTRAL && this.look?.profile?.foot==='L' ? 'L' : CONFIG.player.dominantFoot;
+  }
+
   kickFoot(ball) {
     const P = CONFIG.player;
     const bp = ball.mesh.position;
     const pos = this.group.position;
     const side = this.facing.x * (bp.z - pos.z) - this.facing.z * (bp.x - pos.x);
-    if (Math.abs(side) < P.footDeadZone) return P.dominantFoot;
+    // Играющий обеими ногами не тянется через мяч даже при небольшом смещении.
+    const both = this.ability!==NEUTRAL && this.look?.profile?.foot==='B';
+    if (Math.abs(side) < (both ? P.footDeadZone*.12 : P.footDeadZone)) return this.dominantFoot;
     return side > 0 ? 'R' : 'L';
   }
 
@@ -4570,7 +4577,7 @@ export class Player {
     this.setStrikeLean({
       lift: launch.y,
       power: effCharge,
-      foot: (this.lastKick && this.lastKick.foot) || CONFIG.player.dominantFoot,
+      foot: (this.lastKick && this.lastKick.foot) || this.dominantFoot,
     });
   }
 
@@ -4868,7 +4875,7 @@ export class Player {
       header: as.styleName === 'header',
       lift: LN.volleyLift,
       power: as.charge != null ? Math.min(1.3, as.charge) : 0.9,
-      foot: CLIP_FOOT[as.clipName] || CONFIG.player.dominantFoot,
+      foot: CLIP_FOOT[as.clipName] || this.dominantFoot,
     });
   }
 

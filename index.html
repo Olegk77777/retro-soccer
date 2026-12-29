@@ -360,6 +360,7 @@
   </style>
   <link rel="stylesheet" href="./styles/telecast.css?v=arms104">
   <link rel="stylesheet" href="./styles/album.css?v=arms104">
+  <link rel="stylesheet" href="./styles/dossier.css?v=arms104">
   <link rel="stylesheet" href="./styles/menu.css?v=arms104">
   <link rel="stylesheet" href="./styles/match.css?v=arms104">
   <link rel="stylesheet" href="./styles/review.css?v=arms104">
@@ -629,7 +630,7 @@
 
     <h3 data-open="0">УПРАВЛЕНИЕ — КЛАВИАТУРА</h3>
     <div class="row"><span class="key">Главное меню</span> — ← → меняют время матча, ↑ ↓ выбирают уровень. Enter или пробел запускают игру со звуком, Esc — без звука. Для выбора кнопки нажми Tab, затем Enter.</div>
-    <div class="row"><span class="key">Составы и альбом</span> — выбери фамилию в списке или портрет на обложке. В списках ↑ ↓ выбирают игрока, ← → меняют команду. В альбоме ← → листают игроков, ↑ ↓ меняют команду. Esc возвращает в меню или на паузу.</div>
+    <div class="row"><span class="key">Составы и альбом</span> — выбери фамилию в списке или портрет на обложке. В списках ↑ ↓ выбирают игрока, ← → меняют команду. В АЛЬБОМЕ и НАВЫКАХ ← → листают игроков, ↑ ↓ меняют команду. В ТАКТИКЕ выбери номер на поле стрелками и нажми Enter, чтобы открыть навыки. Esc возвращает в меню или на паузу.</div>
     <div class="row"><span class="key">3D ↗</span> — на большой наклейке открывает игрока в новой вкладке. Потяни мышью для поворота, крути колёсико для приближения. Стрелки ← → поворачивают камеру, пробел ставит на паузу. В режиме «Лицо» щёлкни по кадру или нажми Shift со стрелкой, чтобы направить взгляд. На паузе можно сравнить текстуру лица и физику ткани в одной позе.</div>
     <div class="row"><span class="key">3D · Волосы</span> — «Хвост» и «Распущенные» открывают двух игроков. Включи «Бег с поворотами» и нажми «Кадр +1», чтобы разобрать остановку. Галочка «Физика волос» меняет укладку в той же позе.</div>
     <div class="row"><span class="key">P или нажатие на табло</span> — пауза и краткая памятка по кнопкам. На паузе доступны ПОВТОР, ТАКТИКА, СТАТИСТИКА, СОСТАВЫ, СТАДИОН, ЗВУК и НАСТРОЙКИ. Tab выбирает кнопку, Enter нажимает её. Esc закрывает открытое меню или снимает паузу.</div>
@@ -694,7 +695,7 @@
     <div class="row"><span class="key">После удара наклонить левый стик вбок</span> — подкрутка мяча в полёте (тот же приём, что жест-докрутка на планшете)</div>
 
     <h3 data-open="0">УПРАВЛЕНИЕ — ПЛАНШЕТ</h3>
-    <div class="row"><span class="key">Альбом</span> — коснись портрета в меню или фамилии в СОСТАВАХ, чтобы открыть наклейку. Команду можно сменить вверху страницы. Составы доступны и на паузе.</div>
+    <div class="row"><span class="key">Альбом</span> — коснись портрета в меню или фамилии в СОСТАВАХ, чтобы открыть наклейку. Внизу открой НАВЫКИ или ТАКТИКУ. Коснись номера на поле, чтобы увидеть оценки игрока. Стрелки у фамилии листают игроков, кнопки вверху меняют команду. Составы доступны и на паузе.</div>
     <div class="row"><span class="key">3D ↗</span> — на большой наклейке открывает игрока в новой вкладке. Поворачивай его одним пальцем, меняй масштаб двумя. В режиме «Лицо» коснись кадра, и игрок посмотрит в эту сторону. Включи «По кругу», чтобы увидеть все выражения лица. На паузе можно переключать текстуру лица и физику ткани.</div>
     <div class="row"><span class="key">3D · Волосы</span> — коснись «Хвост» или «Распущенные». Включи «Бег с поворотами». «Замедлить ×3» замедляет пробежку, «Кадр +1» останавливает её и показывает следующий кадр. На паузе можно сравнить позу с физикой волос и без неё.</div>
     <div class="row"><span class="key">ПАС</span> — начать матч. Слева веди стик большим пальцем. Отклоняй чуть-чуть для шага или до края для бега. Чем дольше держишь кнопку передачи или удара, тем сильнее бьёшь.</div>
@@ -792,10 +793,44 @@
         <aside id="album-detail" aria-live="polite"></aside>
       </div>
     </div>
+    <section id="dossier" aria-label="Навыки и тактика" hidden>
+      <div class="dossier-page">
+        <header>
+          <div id="dossier-team"></div>
+          <div id="dossier-switch" role="group" aria-label="Выбор сборной"></div>
+        </header>
+        <div id="skill-page" hidden>
+          <div id="player-file">
+            <div id="skill-picture"></div>
+            <div id="skill-bio" aria-live="polite">
+              <div id="skill-rank"></div>
+              <h2 id="skill-style"></h2>
+              <p id="skill-detail"></p>
+              <div id="skill-traits"></div>
+            </div>
+            <div id="skill-flip">
+              <button id="skill-prev" type="button" aria-label="Предыдущий игрок">◀</button>
+              <strong id="skill-name"></strong>
+              <button id="skill-next" type="button" aria-label="Следующий игрок">▶</button>
+            </div>
+          </div>
+          <div id="skill-grid" aria-label="Игровые оценки от 1 до 100"></div>
+        </div>
+        <div id="scheme-page" hidden>
+          <div id="scheme-field">
+            <div id="scheme-board" role="group" aria-label="Расстановка, выбери игрока"></div>
+            <div id="scheme-hint"><span>Выбери игрока на поле</span><b>АТАКА →</b></div>
+          </div>
+          <div id="scheme-notes"></div>
+        </div>
+      </div>
+    </section>
     <nav class="book-nav" aria-label="Просмотр составов">
       <button id="book-back">НАЗАД</button>
       <button id="book-sheets">СОСТАВЫ</button>
       <button id="book-cards">АЛЬБОМ</button>
+      <button id="book-skills">НАВЫКИ</button>
+      <button id="book-scheme">ТАКТИКА</button>
     </nav>
   </section>
 
@@ -866,6 +901,10 @@
       "./src/match-report.js": "./src/match-report.js?v=arms104",
       "./src/telecast.js": "./src/telecast.js?v=arms104",
       "./src/album.js": "./src/album.js?v=arms104",
+      "./src/dossier.js": "./src/dossier.js?v=arms104",
+      "./src/lineup.js": "./src/lineup.js?v=arms104",
+      "./src/skills.js": "./src/skills.js?v=arms104",
+      "./src/ai/patterns.js": "./src/ai/patterns.js?v=arms104",
       "./src/stickers.js": "./src/stickers.js?v=arms104",
       "./src/pack.js": "./src/pack.js?v=arms104",
       "./src/roles.js": "./src/roles.js?v=arms104",
