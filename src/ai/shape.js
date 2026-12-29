@@ -6,6 +6,19 @@ import { passPower, passTime } from './steering.js';
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+// Партнёр успевает встретить пас лицом к воротам между центральными
+// защитниками. Сравниваем только прошедшие общую проверку перехвата.
+export function throughWindow(t,b,x,z,flight,route,gap) {
+  const C=CONFIG.ai.attack.offBall.box;
+  const inside=CONFIG.field.length/2-t.side*x;
+  if(inside>C.edge || Math.abs(z)>C.half || flight>C.maxTime ||
+    gap<C.room || route<C.release || (t.side*(x-b.x)<3 && Math.abs(b.z)-Math.abs(z)<5)) return 1;
+  const depth=clamp((C.edge+2-inside)*.18,0,1);
+  const lane=clamp((route-C.release)*3.8,0,1);
+  const room=clamp((gap-C.room)*.58,0,1);
+  return 1+C.bonus*depth*lane*room*(1-.55*Math.abs(z)/C.half);
+}
+
 // Стоимость в метрах бега. Футболист, мимо которого уже проходит мяч,
 // уступает тому, кто перерезает траекторию впереди.
 export function chaseCost(p, ball) {
