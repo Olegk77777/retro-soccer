@@ -27,7 +27,11 @@ export function attackingPoint(team,p,b) {
     z+=v*(a.screen?.22:.15);
     if(a.screen) x=Math.min(x,u-5);
     if(a.late && u>10) x+=Math.min(6,(u-10)*.3);
-    if(a.drop && near && !run) x-=3;
+    // В начале атаки предлагаем пас в ноги. Когда мяч проходит центр,
+    // быстрый форвард разворачивается и возвращается за спину защитнику.
+    const breakIn=a.drop && a.burst ? clamp((u-3)/16,0,1) : 0;
+    if(a.drop && near && !run) x-=3*(1-breakIn);
+    if(breakIn) x+=breakIn*(8+p.ability.move);
     if(a.poach || a.target) x=Math.max(x,u+8);
     if(a.cutIn) z*=1-.38*clamp((u-4)/22,0,1);
     if(run && slot[0]>6) x+=3.5;
@@ -64,7 +68,9 @@ export function buildUp(team,from,mate,target,kind,dist) {
   if(a.target && u<0 && dist<14) k*=1.35;
   if(a.launch && kind==='feet' && dist<25) k*=1.22;
   if(mate.ability?.traits.drop && kind==='feet' && u>3) k*=1.13;
-  if(mate.ability?.traits.poach && kind!=='feet' && u>5) k*=1.16;
+  const receiver=mate.ability?.traits;
+  if(receiver?.poach && kind!=='feet' && u>5) k*=1.16;
+  if(receiver?.drop && receiver.burst && kind!=='feet' && target.x*team.side>22 && u>4) k*=1.21;
   return k*passFactor(from,dist);
 }
 

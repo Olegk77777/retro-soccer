@@ -652,6 +652,16 @@ export class Player {
   endOneShot(blend = null) {
     if (!this.oneShot) return;
     if (this.poseBlend) this.poseBlend.begin(blend ?? (this.steps?.kick ? 0 : blendTime('exit')));
+    // Пока голеностоп идёт к ещё не долетевшему мячу, отсечка хвоста
+    // или событие finished могут завершить клип прямо внутри одного шага.
+    // Это промах. У уже нанесённого удара aerialStrike снят, а проводка
+    // VolleyMotion и поза в повторе должны спокойно доиграть.
+    const v=this.steps?.volley;
+    if (v && v.strike===this.aerialStrike && this.currentName===v.strike.clipName && !v.struck) {
+      this.steps.volley=null;
+      this.aerialStrike=null;
+      this.kickCooldown=Math.max(this.kickCooldown,CONFIG.player.kickCooldown*.5);
+    }
     this.fadingOneShot = this.oneShot;   // менеджер весов погасит его в этом же кадре
     this.oneShot = null;
     this.oneShotUntil = null;

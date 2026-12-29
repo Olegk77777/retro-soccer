@@ -13,6 +13,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { auditTeam, researchBrief } from './scout.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKS = resolve(ROOT, 'data/packs');
@@ -26,9 +27,12 @@ const srcDir = resolve(PACKS, aliases.source);
 const srcPack = readJSON(resolve(srcDir, 'pack.json'));
 
 const missing = [];
+const incomplete = [];
 
 function anonTeam(side) {
   const team = readJSON(resolve(srcDir, srcPack.teams[side]));
+  const problems=auditTeam(team);
+  if (problems.length) incomplete.push(team.name, ...problems, ...researchBrief(team));
   const swap = aliases.teams[side];
   const {study, _состав, ...publicData}=team;
 
@@ -49,6 +53,11 @@ function anonTeam(side) {
 
 const teams = { home: anonTeam('home'), away: anonTeam('away') };
 
+// Проверяем обе стороны до первой записи. Черновик не заменяет живой состав.
+if (incomplete.length) {
+  console.error('Не закончено исследование команды. Сборка остановлена.\n'+incomplete.join('\n'));
+  process.exit(1);
+}
 if (missing.length) {
   console.error('ОШИБКА: нет псевдонима для игроков — реальные фамилии попали бы в публичный пак:');
   missing.forEach((m) => console.error(`  • ${m}`));

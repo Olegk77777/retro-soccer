@@ -90,6 +90,8 @@ test('Подвижные линии команд и выбор стороны н
     const pos=(t,i)=>attackingPoint(t,t.players[i],b);
     assert.ok(pos(br,1).z*sign<-23 && pos(br,4).z*sign>20);
     assert.ok(pos(br,10).x*sign>pos(br,9).x*sign+4);
+    const high=attackingPoint(br,br.players[9],{x:sign*22,z:-sign*7});
+    assert.ok(high.x*sign>37,'возврат к защитникам после отхода в глубину');
     assert.ok(pos(fr,5).x*sign < pos(fr,9).x*sign);
     assert.ok(Math.abs(pos(fr,10).z)<6);
     assert.ok(Math.abs(defendingPoint(fr,fr.players[6],b).z)<5);

@@ -605,6 +605,8 @@ export class Team {
         // сторожить свою половину — розыгрыш выглядел бы случайным
         d += (p.homeIdx <= 4 ? 22 : 0) - cornerBias(p,spot);
         if (this.style.tactics && p.homeIdx<=4 && p.ability.traits.late && spot.role==='far') d-=20;
+        if (routine.id==='near-flick' && spot.role==='flick' &&
+            p.homeIdx===this.style.tactics?.setPieces?.near) d-=28;
         if (d < bd) { bd = d; bi = i; }
       });
       this.boxRuns.set(pool[bi], w);

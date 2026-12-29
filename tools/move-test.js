@@ -242,3 +242,27 @@ export function checkMoves({match:m, ball, goals, input, CONFIG:C}) {
     matchRandom.next=old;
   }
 }
+
+// На медленной подаче замах иногда заканчивается до решения о касании.
+// Клип может закончиться при отсечке хвоста или прямо в шаге микшера.
+export function checkVolleyExit({match:m,ball}) {
+  const p=m.teams[0].players[9], dt=1/60, acts=['knee_r','volley_drive'];
+  const start=ball.seq;
+  let checks=0;
+  for(const clipName of acts) for(const full of [false,true]) {
+    p.reset();
+    const length=p.actions[clipName].getClip().duration;
+    const hit=length*.56;
+    p.playOneShot(clipName,1,full ? length-dt*.5 : hit, full ? null : hit-.01);
+    const shot=p.aerialStrike={clipName,clipHit:hit,clipStarted:true,t:.37,hitAt:.41,styleName:'volley'};
+    p.steps.startVolley(shot,-1);
+    p._updateAnim(dt,0,{});
+    if (p.oneShot || p.steps.volley || p.aerialStrike || ball.seq!==start)
+      throw Error('После завершения клипа осталась заявка на удар '+clipName);
+    p._updateAnim(dt,0,{});
+    if(!p.steps.limbs.every(l=>Number.isFinite(l.toe.getWorldPosition(new Vector3()).length())))
+      throw Error('Некорректная поза после промаха');
+    checks++;
+  }
+  return {checks};
+}

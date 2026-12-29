@@ -43,7 +43,8 @@
           "foot",
           "barthez"
         ],
-        "confidence": "high"
+        "confidence": "high",
+        "basis": "В символической сборной турнира ФИФА. При активной линии защитников важны выходы и уверенный ввод мяча левой."
       }
     },
     {
@@ -75,9 +76,11 @@
         "sources": [
           "report",
           "final",
-          "lizarazu"
+          "lizarazu",
+          "opening"
         ],
-        "confidence": "high"
+        "confidence": "high",
+        "basis": "Подключался по левой бровке. Его дальний аут привёл ко второму голу в игре с ЮАР."
       }
     },
     {
@@ -110,7 +113,8 @@
           "final",
           "foot"
         ],
-        "confidence": "medium"
+        "confidence": "medium",
+        "basis": "Центральный защитник сильной четвёрки. Силовую встречу отделяем от страховки Блана. Их обязанности в реальности чередовались."
       }
     },
     {
@@ -144,7 +148,8 @@
           "semi",
           "foot"
         ],
-        "confidence": "medium"
+        "confidence": "medium",
+        "basis": "Забил в дополнительное время Парагваю. В игре сохранён участник полуфинала, пропустивший финал после удаления."
       }
     },
     {
@@ -182,7 +187,8 @@
           "final",
           "foot"
         ],
-        "confidence": "high"
+        "confidence": "high",
+        "basis": "Сдвоенная защита правого фланга в финале. В полуфинале дважды забил, первый гол после стенки с Джоркаеффом."
       }
     },
     {
@@ -205,7 +211,7 @@
         "position": "CM",
         "foot": "L",
         "style": "Левая диагональ",
-        "detail": "Помогает защитнику слева, переводит мяч через поле и догоняет контратаку. Подаёт справа.",
+        "detail": "Помогает защитнику слева, переводит мяч через поле и догоняет контратаку. Подаёт угловые справа.",
         "traits": [
           "switch",
           "late"
@@ -219,7 +225,8 @@
           "foot",
           "corners"
         ],
-        "confidence": "high"
+        "confidence": "high",
+        "basis": "Подал с правого угла на первый гол финала. В концовке успел подключиться к контратаке и забил сам."
       }
     },
     {
@@ -253,7 +260,8 @@
           "final",
           "foot"
         ],
-        "confidence": "high"
+        "confidence": "high",
+        "basis": "Капитан в центре с опорой на двух партнёров по бокам. Удерживает расстояние до защитников, закрывает выход через середину."
       }
     },
     {
@@ -289,7 +297,8 @@
           "semi",
           "foot"
         ],
-        "confidence": "medium"
+        "confidence": "medium",
+        "basis": "В финале помогал Тюраму против бразильской левой стороны. Удержание зоны важнее глубины собственных забеганий."
       }
     },
     {
@@ -326,7 +335,8 @@
           "corners",
           "youri"
         ],
-        "confidence": "high"
+        "confidence": "high",
+        "basis": "При обороне участвовал в ограничении паса на Дунгу. Подал слева второй голевой угловой, участвовал в первом голе полуфинала."
       }
     },
     {
@@ -349,7 +359,7 @@
         "position": "AM",
         "foot": "B",
         "style": "Свободная десятка",
-        "detail": "Встречает мяч в левом полуфланге, укрывает корпусом и выводит партнёра на удар. На угловых атакует ближнюю.",
+        "detail": "Встречает мяч в левом полуфланге, укрывает корпусом и выводит партнёра на удар. На угловых идёт на ближнюю штангу.",
         "traits": [
           "drop",
           "creator",
@@ -364,7 +374,8 @@
           "analysis",
           "foot"
         ],
-        "confidence": "high"
+        "confidence": "high",
+        "basis": "Начинал левее в паре за форвардом. Дважды замкнул головой на ближней в финале. Обе ноги и видение поля важны для розыгрыша."
       }
     },
     {
@@ -399,7 +410,8 @@
           "analysis",
           "foot"
         ],
-        "confidence": "medium"
+        "confidence": "medium",
+        "basis": "Единственный выдвинутый форвард. Держал центральных защитников и давал глубину. На турнире не забил, важнее скидки партнёрам."
       }
     }
   ],
@@ -407,7 +419,7 @@
   "study": {
     "period": "ЧМ-1998",
     "sources": {
-      "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/zauhenrg5nnnhxeurhlh-compressed.pdf#page=23",
+      "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/zauhenrg5nnnhxeurhlh-compressed.pdf#page=21",
       "final": "https://www.fff.fr/selection/matchs/1411-france-bresil.html",
       "analysis": "https://spielverlagerung.com/2016/01/04/1998-world-cup-final-france-brazil-30/",
       "semi": "https://www.fff.fr/selection/matchs/1390-france-croatie.html",
@@ -415,7 +427,8 @@
       "barthez": "https://www.theguardian.com/football/2001/jan/28/newsstory.sport1",
       "lizarazu": "https://fbref.com/en/players/2ab8a20e/",
       "corners": "https://www.latimes.com/archives/la-xpm-1998-jul-13-sp-3384-story.html",
-      "youri": "https://www.playmakerstats.com/player/youri-djorkaeff/1286?edicao_id=19"
+      "youri": "https://www.playmakerstats.com/player/youri-djorkaeff/1286?edicao_id=19",
+      "opening": "https://www.fff.fr/selection/matchs/1316-france-afrique-du-sud.html"
     },
     "note": "Состав полуфинала. Плотная тройка, два игрока за форвардом, рывок на ближнюю при угловом."
   }

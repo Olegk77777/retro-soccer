@@ -125,7 +125,9 @@
   #skill-grid { gap:.8em 4.3%; }
   #skill-grid section>div { min-height:1.56em; }
   #skill-grid section>div>i { width:19%; }
-  #scheme-field { width:min(85cqw,62cqh); justify-self:center; }
+  #scheme-field { width:min(85cqw,58cqh); justify-self:center; }
+  #scheme-hint { margin-top:.55em; }
+  #scheme-page { gap:.72em; }
   #scheme-board { aspect-ratio:1.76; }
   #scheme-notes { width:94%; justify-self:center; }
   #scheme-notes h3 { margin:.62em 0 .33em; }
@@ -134,7 +136,7 @@
   .dossier-page { font-size:min(1.59cqh,3.37cqw); }
   #skill-grid section>div>i { width:13%; }
   #match-book #dossier-switch button { padding:.64em .95em; }
-  #scheme-board { aspect-ratio:1.61; }
+  #scheme-board { aspect-ratio:1.7; }
   #scheme-notes>div, #skill-grid section>div { min-height:1.74em; }
 }
 @container (max-height:490px) and (min-aspect-ratio:1/1) {

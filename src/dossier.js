@@ -93,7 +93,7 @@ function showScheme(team,tactics,chosen,open) {
   info.append(tag('h3','С мячом'),tag('p',tactics.inPossession),
     tag('h3','Смена владения'),tag('p',tactics.transition),tag('h3','Стандарты'));
   for (const [key,label] of [['left','Угловой слева'],['right','Угловой справа'],
-    ['free','Ближний штрафной'],['distant','Дальний штрафной'],['penalty','Пенальти']]) {
+    ['near','На ближней штанге'],['free','Ближний штрафной'],['distant','Дальний штрафной'],['penalty','Пенальти']]) {
     const p=team.squad[tactics.setPieces?.[key]];
     if(!p) continue;
     const row=tag('div');
