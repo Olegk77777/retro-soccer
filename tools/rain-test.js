@@ -34,6 +34,33 @@ export function checkWeather({match:m,ball:b,CONFIG:C,scene,camera,crt}=window.D
     check(low.bounce<high.bounce && low.bounce>0,'Ниже первый отскок');
     check(!d.midges.points.visible && r.rain.visible,'Капли вместо мошкары');
     r.reset();
+    // Медленный перенос опоры. Вне лужи он не взбивает фонтан.
+    const sole={onGrass:true,side:1,toe:{getWorldPosition(out){return out.set(5,.055,1);}}};
+    const walker={vel:{x:.9,z:0},steps:{limbs:[sole]},group:{position:{y:0}}};
+    const slow={state:'play',replay:{elapsed:.1},allPlayers:[walker],ball:{mesh:b.mesh}};
+    r.step(slow);
+    check(!r.count,'Спокойный шаг по траве без фонтана');
+    sole.onGrass=false;r.step(slow);
+    sole.onGrass=true;sole.toe.getWorldPosition=out=>out.set(51,.042,0);
+    r.step(slow);r.step(slow);
+    check(r.count===1 && r.log[7]<.38,'При медленном переносе опоры в луже одна небольшая волна');
+    r.reset();
+    const mud=m.allPlayers[0].kitMesh.material.userData.mud;
+    r.mark(2,{x:5,z:1},2,4,.68,.14,.54,false,mud,-1);
+    r.mark(2.1,{x:51,z:0},2,4,.68,.14,.54,false,mud,1);
+    r.update(camera,crt.height,2.15,null);
+    check(r.motion.getW(1)>r.motion.getW(0)*1.3,'По воде брызг больше, чем в середине прохода');
+    check(mud.x>.12 && mud.x>mud.y*4,'Грязь попала на ту гетру, которая прошла по жидкой земле');
+    const stain=mud.clone();
+    const savedSpray=r.excerpt(2.05,3.1);
+    check(savedSpray.count===2 && savedSpray.bytes>0,'У эпизода своя история касаний перед началом записи');
+    r.update(camera,crt.height,1.9,null);
+    check(!mud.x && !mud.y,'До касания обе ноги чистые');
+    r.update(camera,crt.height,2.15,null);
+    check(stain.equals(mud),'Перемотка восстанавливает влажный след');
+    r.update(camera,crt.height,15,null);
+    check(!mud.x && !mud.y,'Дождь смывает брызги за пределами истории');
+    r.reset();
     const pos={x:0,z:0};
     for(let i=0;i<C.weather.splash.capacity+40;i++) r.mark(i/80,pos,1,0,.9,.15);
     const end=(C.weather.splash.capacity+39)/80;
@@ -47,6 +74,11 @@ export function checkWeather({match:m,ball:b,CONFIG:C,scene,camera,crt}=window.D
     check(!r.spray.geometry.instanceCount,'Капли вернулись на газон');
     r.update(camera,crt.height,end,null);
     check(r.origin.getZ(0)===born && r.spray.geometry.instanceCount===count,'Повтор той же позы после перемотки');
+    r.update(camera,crt.height,2.15,null,savedSpray);
+    check(r.spray.geometry.instanceCount===2 && r.origin.getX(1)===51 && stain.equals(mud),
+      'Сохранённый гол помнит воду и следы на гетрах после перезаписи живого кольца');
+    r.update(camera,crt.height,end,null);
+    check(r.spray.geometry.instanceCount===count && !mud.x && !mud.y,'После просмотра вернулись брызги матча');
     set(false);
     check(!r.rain.visible && !r.spray.visible,'Сухой газон отключает обе отрисовки');
     return {checks,dry,wet,low,high};

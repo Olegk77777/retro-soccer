@@ -104,6 +104,7 @@ export function buildGoalFrame(scene, dir, back) {
   const material = addRim(new THREE.MeshLambertMaterial({
     vertexColors:true, emissive:0x181917,
   }), CONFIG.atmosphere.rim.gearScale);
+  material.userData.enamel=true;
   const frame = new THREE.Mesh(geometry, material);
   frame.name = 'goal-frame';
   scene.add(frame);

@@ -132,13 +132,80 @@ export async function checkSun(game=window.DBG) {
     const wet=d.shadows.water;
     ok(waterRig.uMirrorGain.value===1 && wet.mesh.count>200 &&
       wet.mesh.count<=wet.mesh.instanceMatrix.count,'В воде отражаются позы и мяч, хватает места на всех');
+    const goal=scene.getObjectByName('goal-frame');
+    const boards=scene.getObjectByName('pitch-boards');
+    ok(wet.scene.children.includes(goal) && wet.scene.children.includes(boards) &&
+      wet.scene.children.includes(d.canopy) && wet.scene.children.some(o=>o.name==='net-back'),
+      'В отражении те же ворота, сетка, щиты и навес, что и на поле');
+    ok(wet.scene.children.includes(match.teams[1].players[0].group) &&
+      wet.scene.children.includes(ball.mesh) && !wet.scene.children.includes(d.grass.mesh),
+      'У ворот видна настоящая фигура вратаря, мяч и форма без дублирования травы');
+    const world=cam.position.clone().set(51.83,1.47,.69);
+    const actual=world.clone().project(wet.camera);
+    world.y*=-1;
+    const expected=world.project(cam);
+    ok(Math.hypot(actual.x-expected.x,actual.y+expected.y)<.00001,
+      'Положение отражения совпадает с проекцией по другую сторону газона');
+    ok(wet.camera.position.y===-cam.position.y && goal.parent===scene &&
+      ball.mesh.parent===ball.mount && !wet.scene.matrixWorldAutoUpdate,
+      'Зеркальный вид не меняет матрицы, иерархию и камеру матча');
     const image=new Uint8Array(wet.target.width*wet.target.height*4);
     renderer.readRenderTargetPixels(wet.target,0,0,wet.target.width,wet.target.height,image);
-    ok(image.some((v,i)=>i%4===3 && v>0),'Отражение попало в кадр у ворот');
+    const advertised=new Uint8Array(image.length);
+    const signs=wet.scene.children.filter(o=>o.name==='pitch-boards' && o.visible);
+    try {
+      for(const sign of signs)sign.visible=false;
+      draw('evening',0);
+      renderer.readRenderTargetPixels(wet.target,0,0,wet.target.width,wet.target.height,advertised);
+      ok(delta(image,advertised)>.004,'В отражении видна именно живая реклама у ворот');
+    } finally {
+      for(const sign of signs)sign.visible=true;
+    }
+    const rain=d.rain;
+    rain.set(true);
+    try {
+      rain.reset();
+      rain.mark(6,{x:43.1,z:1.05},2,4,.78,.15);
+      rain.mark(6,{x:-41,z:-1},2,4,.78,.15);
+      rain.update(cam,crt.height,6.14,null);
+      draw('evening',.14);
+      const ring=waterRig.uWaves.value[0].clone();
+      ok(waterRig.uWaveCount.value===1 && Math.abs(ring.x-43.1)<.001 && Math.abs(ring.z-.14)<.001,
+        'Волна начинается с касания, дальние брызги вне зоны крупного плана');
+      rain.update(cam,crt.height,7,null);
+      draw('evening',1);
+      ok(!waterRig.uWaveCount.value,'Волна затухает');
+      rain.update(cam,crt.height,6.14,null);
+      draw('evening',.14,'clear',true);
+      ok(waterRig.uWaveCount.value===1 && ring.equals(waterRig.uWaves.value[0]),
+        'При перемотке радиус волны и место всплеска совпадают');
+    } finally {
+      rain.reset();
+      rain.set(saved.wet);
+    }
+    ok(goal.material.userData.enamel && waterRig.uRelief.value?.image.width>500,
+      'Ворота используют эмаль, весь газон получает общую карту рельефа');
+    const wear=d.getPitchWear();
+    try {
+      d.setPitchWear(0);
+      draw('evening',0);
+      const clean=read();
+      d.setPitchWear(1);
+      draw('evening',0);
+      ok(delta(clean,read(),3)>.035 && d.pitchTexture.userData.wear.value===1,
+        'Уровень воды следует за износом газона');
+    } finally { d.setPitchWear(wear); }
+
     cam.position.set(0,21,49);
     cam.lookAt(0,1,0);
     draw('evening',0);
     ok(!waterRig.uMirrorGain.value,'На общей камере отключено построение отражений фигур');
+    cam.position.set(5,1.45,1);
+    cam.lookAt(5,0,1);
+    cam.fov=24;
+    cam.updateProjectionMatrix();
+    draw('evening',0);
+    ok(!waterRig.uMirrorGain.value,'Низкая камера над травой без луж не строит отражение стадиона');
     C.weather.wet=false;
     cam.position.set(37,1.45,4);
     cam.lookAt(51,1.3,0);

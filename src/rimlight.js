@@ -97,7 +97,7 @@ const RIM_PARS = /* glsl */`
   uniform vec3  uRimColor;
   uniform vec4  uRim;            // сила, степень френеля, степень back, доля альбедо
   uniform float uReflection;
-  uniform vec2 uSkin;
+  uniform vec2 uSkin, uFinish; // глянец эмали и матовая ладонь перчатки
   uniform float uRimMax;
   uniform float uRimScale;       // множитель материала: форма 1, кожа 0.7, железо 0.6
 `;
@@ -125,7 +125,41 @@ const RIM_BODY = /* glsl */`
     // Френель: чем сильнее грань отвернулась от камеры, тем ближе она к силуэту.
     // Здесь он только ВЕС, самостоятельного свечения не даёт.
     float rimEdge = pow( 1.0 - clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 ), uRim.y );
+    // Главный блик разный у кожи, впитывающей ткани и окрашенной стали.
+    // По умолчанию остаётся мягкий отсвет для флажков и мелких деталей.
+    float focus=1.-smoothstep(6.,21.,length(vViewPosition));
+    float skinMask=step(.01,response.x);
+    float polished=uFinish.x+.33*uFinish.y;
+    float cloth=0.;
+    float film=(.13+skinMask*.32+.70*polished)*uWet;
+    float soak=uWet*(.08+.023*skinMask+.10*uFinish.y);
+    float grain=1.;
+    #ifdef KIT_SURFACE
+      polished=boot*(1.-.72*scuff);
+      cloth=fabric;
+      grain=weaveLight;
+      film=uWet*(.095*sock+.37*fabric*dampCloth+.90*polished);
+      soak=uWet*(.105*boot+.23*sock+.34*fabric*dampCloth);
+    #endif
+    #ifdef FACE_DETAIL
+      film*=.92*gloss*(1.-max(eye,inner))*(1.-.72*socket);
+      soak*=1.-max(eye,inner);
+    #endif
+    #ifdef HAIR_FIBRE
+      film=.055*uWet;
+      soak=.0;
+    #endif
     float rimSum = 0.0;
+    vec3 coat=vec3(0.);
+    float hardness=1.+2.25*polished+film*(.82+2.72*polished);
+    float satin=0.;
+    #ifdef KIT_SURFACE
+      // Ось петель трикотажа поворачивается вместе с рукавом и плечом.
+      vec2 warpSlope=abs(vCut.x)>.22 && vCut.y>1. ? vec2(dFdx(vCut.x),dFdy(vCut.x)) :
+        vec2(dFdx(vCut.y),dFdy(vCut.y));
+      vec3 yarn=sy*warpSlope.x-sx*warpSlope.y;
+      yarn*=inversesqrt(dot(yarn,yarn)+1.e-15);
+    #endif
     float spec = 0.0;
     #ifdef FACE_DETAIL
       float skinSheen=0.;
@@ -146,6 +180,15 @@ const RIM_BODY = /* glsl */`
       vec3 h = normalize(rimL + geometryViewDir);
       float reflection=pow(max(0.,dot(geometryNormal,h)),22.+12.*response.x);
       spec += weight*rimN*reflection;
+      if(focus>.0) {
+        float clear=pow(reflection,hardness);
+        vec3 hue=i==0 ? uRimColor : lampTint(mast);
+        coat+=hue*weight*rimN*clear;
+        #ifdef KIT_SURFACE
+          float across=dot(yarn,h);
+          satin+=weight*rimN*exp2(-10.*across*across)*sqrt(reflection);
+        #endif
+      }
       #ifdef FACE_DETAIL
         // Матовый блик и более узкий отблеск влажной кожи идут
         // от одного источника. В тени трибуны гаснут одновременно.
@@ -157,11 +200,68 @@ const RIM_BODY = /* glsl */`
     }
     reflectedLight.directDiffuse += (vec3(uReflection)+response.x*vec3(1.,.73,.57)) *
       bounce*diffuseColor.rgb + uReflection*response.y*spec*gloss*mix(vec3(.32),diffuseColor.rgb,.42);
-    if (uWet>.5) {
-      float bead=(.047+.19*response.y)*spec*gloss;
-      reflectedLight.directDiffuse*=.88;
-      reflectedLight.directDiffuse+=vec3(.74,.9,1.)*(bead+.026*rimEdge*gloss);
-    }
+    #if NUM_POINT_LIGHTS > 0
+      // Сначала влажное волокно поглощает часть рассеянного света.
+      // Затем плёнка воды отражает небо и прямые источники поверх цвета.
+      reflectedLight.directDiffuse*=1.-soak;
+      reflectedLight.indirectDiffuse*=1.-soak;
+      totalEmissiveRadiance*=1.-soak;
+      if(focus>.0) {
+        vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
+        float blur=clamp(.68-.44*polished-.21*film,.06,.82);
+        vec3 sky=stadiumRadiance(vStadium,ray,blur);
+        float facing=clamp(dot(geometryNormal,geometryViewDir),0.,1.);
+        float grazes=pow(1.-facing,3.5);
+        // Под навесом сверху по-прежнему светло. Чем ближе бровка,
+        // тем сильнее видимая часть неба смещается к центру стадиона.
+        vec3 worldN=inverseTransformDirection(geometryNormal,viewMatrix);
+        vec3 skyAxis=normalize(vec3(-.019*vStadium.x,1.,-.024*vStadium.z)
+          +.87*normalize(vec3(uRoof.x,.27,uRoof.y)));
+        float facingSky=clamp(.46+.65*dot(worldN,skyAxis),0.,1.);
+        float opening=pow(max(0.,dot(ray,skyAxis)),4.);
+        float fill=focus*(1.-uFlood)*(.91-.64*solarKey);
+        float surface=clamp(skinMask*.48+cloth+polished+uFinish.y*.45,.0,1.);
+        float balance=.52+.73*facingSky+.14*worldN.y;
+        reflectedLight.indirectDiffuse*=mix(1.,balance,fill*surface);
+        // Широкий полосовой отблеск огибает шов. Мокрая ткань
+        // в глубине складки поглощает больше света, чем на гребне.
+        float velvet=cloth*(.16+.52*film)*grazes;
+        float coatSky=opening*(.023*cloth+.084*film+.054*polished);
+        reflectedLight.indirectDiffuse+=fill*grain*gloss*facingSky*
+          (velvet*(.58+.42*diffuseColor.rgb)+coatSky)*vec3(.78,.89,1.);
+        float wetGlint=film*(.095+.54*polished+.094*skinMask);
+        float skyShare=.027*cloth+.062*polished+.049*film+grazes*(.16*film+.22*polished);
+        #ifdef KIT_SURFACE
+          vec3 yarnTint=mix(vec3(1.),diffuseColor.rgb,.45);
+          reflectedLight.directDiffuse+=focus*fabric*yarnTint*grain*(.059+.085*film)*satin;
+          reflectedLight.directDiffuse+=focus*max(0.,droplets.y-.30*droplets.x)*(.16+.42*sky);
+          skyShare*=1.-.86*scuff;
+        #endif
+        #ifdef KIT_SURFACE
+          // Скользящий свет под подошвой перекрывает трава.
+          float seam=boot*focus*(1.-smoothstep(.012,.095,vStadium.y));
+          reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.44,.58,.39),seam);
+          reflectedLight.directDiffuse*=1.-.39*seam;
+          skyShare*=1.-.77*seam;
+          coat*=1.-.70*seam;
+        #endif
+        float strength=focus*grain*gloss;
+        reflectedLight.directDiffuse+=strength*coat*(.19*polished+wetGlint);
+        reflectedLight.indirectDiffuse+=strength*sky*skyShare;
+        if(uFinish.x>.5) {
+          // Нижняя кромка эмали темнеет у стакана стойки.
+          vec2 coord=vec2(vStadium.z+.67*vStadium.x,vStadium.y+.49*vStadium.x)*116.;
+          vec3 bead=beads(coord,length(fwidth(coord)))*uWet;
+          float line=pow(max(0.,dot(ray,skyAxis)),12.);
+          float rust=1.-smoothstep(.018,.19,vStadium.y);
+          reflectedLight.directDiffuse*=1.-.17*bead.z;
+          reflectedLight.indirectDiffuse+=focus*(.11*line*(1.-uFlood)
+            +max(0.,bead.y-.31*bead.x)*.43)*vec3(.78,.92,1.);
+          reflectedLight.directDiffuse*=mix(vec3(1.),vec3(.64,.60,.53),rust*uWet);
+          reflectedLight.indirectDiffuse+=focus*sky*.067;
+        }
+      }
+    #endif
     #ifdef FACE_DETAIL
       float sheen=gloss*close*(1.-max(eye,inner))*(1.-.75*socket);
       float damp=.72*uAct.w+.25*smoothstep(.0009,.005,uExpression.x);
@@ -229,6 +329,7 @@ export function injectRim(shader, scale, skin=false) {
   surfaceLight(shader,'player');
   Object.assign(shader.uniforms, rimRig);
   shader.uniforms.uRimScale = { value: scale };
+  shader.uniforms.uFinish = { value:new THREE.Vector2() };
   const R = CONFIG.atmosphere.rim;
   shader.uniforms.uSkin = { value: new THREE.Vector2(skin ? R.skinBounce : 0, skin ? R.skinGloss : 1) };
 }
@@ -237,6 +338,7 @@ export function injectRim(shader, scale, skin=false) {
 // на каждый материал дала бы разный текст, а значит и разные программы.
 function patchRimOnly(shader) {
   injectRim(shader, this.userData.rimScale ?? 1, this.name === 'head' || this.name === 'skin');
+  shader.uniforms.uFinish.value.set(this.userData.enamel?1:0,this.userData.latex?1:0);
   if (this.userData.gaze) eyeShader(shader,this);
   if (this.userData.sleeve) sleeveShader(shader,this);
 }

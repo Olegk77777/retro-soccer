@@ -17,7 +17,7 @@ import { NearGrass } from './turf-blades.js';
 import { gradeTurf, mow } from './turf.js';
 import { terraceArtwork, buildTouchline } from './terraces.js';
 import { Supporters } from './supporters.js';
-import { wetView } from './wet-grass.js';
+import { wetView } from './reflections.js';
 import { skyDome } from './stadium-air.js';
 import { buildCanopy } from './canopy.js';
 import { StadiumLight, pitchLight, apronLight, paintLight } from './stadium-light.js';
@@ -168,8 +168,10 @@ function createPitchTexture() {
   const width=()=>findPattern(pattern).kind==='rings' ? -findPattern(pattern).bandMeters :
     F.length/findPattern(pattern).tones.length;
   tex.userData.mowing={value:width()};
+  tex.userData.wear={value:wear};
   tex.userData.setWear = (value) => {
     wear = Math.max(0, Math.min(1, Number(value) || 0));
+    tex.userData.wear.value=wear;
     paint();
     markTextureDirty(tex);
   };
@@ -585,9 +587,9 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=CONFIG
   // Дальнюю трибуну видно и на общем плане. Ближние части, которые
   // закрыли бы игру, отсекает материал крыши, их тень остаётся на поле.
   scene.onBeforeRender=(renderer,_scene,camera)=>{
-    const {bowl,light,shadows}=scene.userData;
+    const {bowl,light}=scene.userData;
     bowl.update(renderer,light.sun);
-    wetView(renderer,camera,shadows);
+    wetView(renderer,camera,scene);
   };
   // Дымка. Прежние 130 м начинались ДАЛЬШЕ всего, что видно с ТВ-камеры
   // (дальняя трибуна — метров 120), поэтому воздушной перспективы не было
@@ -632,6 +634,8 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=CONFIG
   for(const stand of stands) scene.userData.bowl.add(stand);
   buildTouchline(scene, stands, PACK.teams);
   buildFloodlights(scene);
+  // В отражение не попадают сам газон, экранные метки, дождь и тени на земле.
+  const reflectionParts=scene.children.filter(o=>o!==pitch && o!==apron && o!==scene.userData.grass.mesh);
 
   // Живой стадион: щелчки фотоаппаратов на трибунах, веер теней под
   // игроками и пиротехника фанатских секторов. Обновляются раз в кадр
@@ -676,6 +680,7 @@ export function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=CONFIG
   initRim();
   const live=new StadiumLight(scene,masts,lamps,sky,rimRig,mode);
   scene.userData.light=live;
+  scene.userData.reflectionParts=[...reflectionParts,...lamps,sky,live.daylight];
   live.update(0,null);
 
   return scene;
