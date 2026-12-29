@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { surfaceLight } from './stadium-light.js';
+import { CameraCrew, crewVertex } from './camera-crew.js';
 
 export function sequence(seed) {
   return () => {
@@ -133,7 +134,7 @@ export function terraceArtwork(teams) {
   return c;
 }
 
-// Из неподвижных деталей бровки собираем один меш. Локальная ось Z у людей
+// Все детали бровки собираем в один меш. Локальная ось Z у людей
 // направлена в поле, у трубы — вдоль отрезка. Матрицы после сборки не нужны.
 export function buildTouchline(scene, stands, teams) {
   const rand=sequence(1998), pick=a=>a[Math.floor(rand()*a.length)];
@@ -177,53 +178,156 @@ export function buildTouchline(scene, stands, teams) {
     }
   }
   const ink='#262a33', metal='#bfc3c5';
-  const crew=scene.userData.press=[];
+  const crew=scene.userData.press=[], joints=[], detail=sequence(609);
   function press(x,z,tv=false,staff=false) {
-    setOrigin(x,z,Math.atan2(-x*.38,-z)+.42*(rand()-.5));
+    // Объектив стоит чуть выше кромки щита. За ним должно оставаться
+    // достаточно места для треноги, а весь ближний газон должен быть виден.
+    if(tv) {
+      if(Math.abs(x)>sx) x=Math.sign(x)*(sx+1.1);
+      else z=Math.sign(z)*(sz+1.1);
+    }
+    const yaw=Math.atan2(-x*.38,-z)+.42*(rand()-.5);
+    setOrigin(x,z,yaw);
     const face=pick(skin), vest=staff?'#e19336':pick(['#3f775f','#505870','#2b6e79','#ede3ca']);
     const shirt=pick(['#d6d7d6','#b8c8d0','#1e2737','#ece3d8']);
     const kneel=!staff && !tv && rand()<.44;
     const eye=staff?1.64:tv?1.72:kneel?1.06+rand()*.15:1.42+rand()*.25;
-    const hip=eye-.72;
-    crew.push({x,z,eye});
+    const hip=eye-.72, cos=Math.cos(yaw), sin=Math.sin(yaw);
+    const u=tv ? .17 : 0,v=tv ? .37 : .06;
+    const cx=x+u*cos+v*sin,cz=z-u*sin+v*cos,cy=eye-(tv ? .064 : .048);
+    const sole=[];
+    const ground=(a,b,width,length,strength)=>{
+      const px=x+cos*a+sin*b-.5*length*sin,pz=z-sin*a+cos*b-.5*length*cos;
+      sole.push({x:px,z:pz,yaw,width,length,strength});
+    };
+    const person={id:crew.length,x,z,eye,staff,tv,yaw,cos,sin,u,v,cx,cy,cz,sole};
+    crew.push(person);
+    const count=()=>xyz.length/3;
+    let from=count();
+    function link(weight) {
+      for(let j=from;j<count();j++) {
+        const w=typeof weight==='number'?weight:weight(xyz[j*3+1]);
+        if(w>0) joints.push(j,cx,cz,w,-1-person.id);
+      }
+      from=count();
+    }
+    const twist=y=>Math.min(1,Math.max(0,(y-hip+.11)/.55));
     for(const side of [-1,1]) {
-      const u=.125*side, step=(side===1 ? .12 : -.08);
+      const w=.125*side, step=(side===1 ? .12 : -.08);
       const low=kneel && side<0;
-      const knee=[u*1.4, low ? .096 : hip*.52+(kneel ? .14 : 0), low ? .064 : .15+step];
+      const knee=[w*1.4, low ? .096 : hip*.52+(kneel ? .14 : 0), low ? .064 : .15+step];
       const heel=low?-.34:step;
-      tube([u,hip,0],knee,.109,.087,ink);
-      tube(knee,[u*1.5,.09,heel],.081,.07,'#383a41');
-      block(u*1.5,.06,heel+(low?-.06:.07),.14,.12,.28,ink);
+      tube([w,hip,0],knee,.109,.087,ink);
+      tube(knee,[w*1.5,.09,heel],.081,.07,'#383a41');
+      block(w*1.5,.065,heel+(low?-.06:.07),.137,.108,.265,'#151b27');
+      block(w*1.5,.021,heel+(low?-.06:.07),.141,.032,.27,'#aba9a2');
+      ground(w*1.5,heel+(low?-.06:.07),.38,.58,1.52);
+      if(low) ground(knee[0],knee[2],.39,.54,1.32);
     }
+    ground(0,.025,1.52,kneel?1.67:.99,.6);
+    tube([0,hip-.078,0],[0,hip+.156,.01],.194,.206,ink,8);
     tube([0,hip,0],[0,eye-.19,.08],.208,.246,vest,8);
-    tube([0,hip+.2,.025],[0,hip+.25,.031],.229,.23,staff?'#efebbe':'#a1aeb6',8);
-    tube([0,eye-.2,.09],[0,eye+.05,.115],.084,.127,face,8);
-    tube([0,eye+.026,.115],[0,eye+.123,.115],.129,.104,ink,8);
-    if(rand()>.54) block(0,eye+.065,.243,.235,.024,.115,ink);
-    for(const side of [-1,1]){
-      const u=side*.199;
-      const elbow=[u*1.44,eye-(staff ? .48 : .39),staff ? .1 : .21];
-      tube([u,eye-.22,.075],elbow,.086,.068,shirt);
-      tube(elbow,staff?[u,hip,.12]:[u*.46,eye-.092,.35-side*.102],.068,.048,face);
+    tube([0,hip+.17,.025],[0,hip+.212,.031],.228,.229,staff?'#f3eaa2':'#a1aeb6',8);
+    tube([0,eye-.23,.075],[0,eye-.158,.10],.231,.105,shirt,8);
+    const braid=staff?'#614f34':'#30343e';
+    for(const w of [-1,1]) {
+      tube([.164*w,eye-.18,.155],[.086*w,eye-.46,.262],.017,.011,braid,4);
+      tube([.171*w,eye-.185,-.019],[.133*w,eye-.581,-.15],.021,.02,braid,4);
     }
+    block(0,eye-.473,.269,.175,.122,.018,'#eee5c9');
+    block(0,eye-.432,.283,.178,.031,.01,staff?'#214a67':'#b02d31');
+    block(-.05,eye-.485,.284,.05,.05,.01,braid);
+    link(twist);
+
+    // Лицо и кепка вращаются вместе с видоискателем. У телевизионной
+    // камеры видоискатель смещён влево от оси большого объектива.
+    const hair=detail()<.27?'#73513b':'#241e21',cap=rand()>.54;
+    tube([0,eye-.196,.079],[0,eye-.07,.105],.08,.075,face,7);
+    tube([0,eye-.127,.119],[0,eye-.004,.109],.085,.128,face,8);
+    tube([0,eye-.005,.109],[0,eye+.077,.109],.129,.119,face,8);
+    tube([0,eye+.029,.088],[0,eye+.119,.091],.13,.101,cap?ink:hair,8);
+    block(0,eye+.119,.091,.152,.029,.141,cap?ink:hair);
+    block(0,eye-.018,.235,.039,.064,.043,face);
+    block(0,eye-.071,.216,.063,.012,.014,'#704741');
+    if(cap) block(0,eye+.054,.237,.224,.017,.145,ink);
+    for(const w of [-1,1]) {
+      block(.051*w,eye+.009,.221,.042,.019,.016,ink);
+      block(.119*w,eye-.019,.1,.036,.067,.051,face);
+      if(tv) {
+        tube([.131*w,eye,.086],[.161*w,eye,.086],.069,.061,ink,8);
+        tube([.144*w,eye,.082],[.096*w,eye+.147,.09],.018,.019,ink,5);
+      }
+    }
+    if(tv) {
+      block(0,eye+.148,.09,.202,.028,.035,ink);
+      tube([-.144,eye-.012,.103],[-.058,eye-.11,.268],.009,.007,ink,5);
+    }
+    link(staff?1.45:2);
+    for(const side of [-1,1]) {
+      const w=side*.199, elbow=[w*1.42,eye-(staff ? .48 : .39),staff ? .1 : .21];
+      const palm=staff?[w,hip,.12]:tv?[side<0?-.076:.337,eye-.147,.312]:[w*.45,eye-.102,.376-side*.109];
+      tube([w,eye-.224,.075],elbow,.089,.067,shirt);
+      tube([w*1.32,elbow[1]+.038,elbow[2]-.023],elbow,.074,.069,braid);
+      tube(elbow,palm,.068,.043,face);
+      block(...palm,.091,.084,.092,face);
+    }
+    link(y=>staff ? twist(y) : 1+Math.max(0,Math.min(1,(y-eye+.34)/.18)));
     if(staff) return;
     if(tv) {
-      for(let j=0;j<3;j++) tube([.17,eye-.22,.37],[.17+.53*Math.cos(2.09*j),.01,.37+.53*Math.sin(2.09*j)],.034,.023,metal);
-      block(.17,eye-.064,.37,.37,.36,.67,'#3a3b42');
-      block(.17,eye-.064,.74,.33,.29,.22,ink);
-      block(.17,eye+.151,.20,.12,.08,.14,'#cb4b35');
-      tube([.17,eye-.066,.82],[.17,eye-.066,.861],.119,.126,'#101722',10);
+      for(let j=0;j<3;j++) {
+        const s=Math.sin(2.094*j),c=Math.cos(2.094*j);
+        ground(.17+.53*c,.37+.53*s,.233,.245,1.04);
+        tube([.17,eye-.237,.37],[.17+.53*c,.01,.37+.53*s],.034,.023,metal);
+        tube([.17,eye-.237,.37],[.17+.31*c,.69,.37+.31*s],.044,.034,ink);
+      }
+      tube([.17,eye-.324,.37],[.17,eye-.236,.37],.117,.106,ink,8);
+      link(0);
+      block(.17,cy,.37,.335,.362,.67,'#434956');
+      block(.17,cy,.74,.33,.29,.22,ink);
+      block(.17,eye+.146,.20,.119,.065,.149,'#491e20');
+      block(.17,eye+.146,.276,.111,.05,.012,'#ff5838');
+      block(-.031,eye+.018,.326,.164,.135,.206,ink);
+      block(.17,cy+.161,.489,.316,.011,.519,metal);
+      for(let j=0;j<5;j++)block(.34,cy+.08,.18+j*.043,.009,.103,.022,ink);
+      for(const w of [-1,1]) {
+        block(.17+w*.17,cy-.07,.46,.012,.104,.258,'#d8d4c4');
+        block(.17+w*.18,cy-.07,.46,.011,.031,.26,'#343c60');
+      }
+      tube([.17,cy,.84],[.17,cy,.866],.127,.13,'#111927',12);
+      tube([.17,cy,.865],[.17,cy,.87],.114,.112,'#62616a',12);
+      tube([.17,cy,.87],[.17,cy,.874],.101,.101,ink,12);
+      link(2);
+      tube([.17,cy,.874],[.17,cy,.877],.091,.09,'#223646',12);
+      block(.135,cy+.051,.879,.064,.017,.002,'#82939e');
+      link(3);
     } else {
-      block(0,eye-.048,.29,.235,.17,.125,ink);
-      tube([0,eye-.053,.29],[0,eye-.071,.59],.073,.097,rand()>.42?'#e1ddcc':ink);
-      tube([0,eye-.065,.473],[0,eye-.068,.50],.098,.10,ink);
-      tube([0,eye-.071,.56],[0,eye-.074,.68],.101,.106,'#131c26');
-      tube([0,eye-.071,.674],[0,eye-.074,.684],.073,.075,'#283d53');
-      if(!kneel) tube([0,eye-.11,.45],[0,.01,.48],.015,.012,ink,5);
+      const lens=rand()>.42?'#e4dec9':'#393e42';
+      block(0,cy,.29,.225,.156,.11,ink);
+      block(0,cy+.084,.291,.091,.068,.071,'#171b22');
+      block(-.078,cy+.076,.323,.032,.026,.032,metal);
+      const ring=(a,b,r,col)=>tube([0,cy,a],[0,cy,b],r,r,col,8);
+      ring(.28,.596,.081,lens);
+      ring(.391,.43,.088,ink);
+      ring(.448,.481,.085,ink);
+      ring(.512,.578,.096,lens);
+      ring(.555,.569,.099,'#b6382f');
+      ring(.578,.684,.105,'#161c25');
+      ring(.684,.689,.094,'#51545c');
+      link(2);
+      ring(.689,.693,.084,'#1c3648');
+      block(-.026,cy+.034,.695,.047,.01,.002,'#72869a');
+      link(3);
+      if(!kneel) {
+        tube([0,eye-.11,.45],[0,.01,.48],.015,.012,ink,5);
+        link(y=>y>.1 ? 2 : 0);
+      }
     }
     if(!tv && rand()<.47) return;
+    ground(-.41,.06,.96,1.09,1.67);
     block(-.41,.132,.06,.34,.28,.47,'#3c4147');
     block(-.41,.212,.06,.349,.03,.48,metal);
+    block(-.41,.293,.06,.133,.035,.063,ink);
+    for(const w of [-1,1])block(-.41+w*.097,.205,.301,.04,.069,.016,ink);
   }
 
   const F=CONFIG.field, B=CONFIG.boards;
@@ -231,11 +335,11 @@ export function buildTouchline(scene, stands, teams) {
   for(const side of [-1,1]) {
     for(const x of [-51,-39,-22,-13,2,17,29,38,48]) {
       const z=side*(sz+1.3+rand()*.93);
-      press(x,z,x===2||x===-39,x===-22||x===29);
-      if (x===-51||x===48) press(x+1.51,z);
+      press(x*side,z,x===2||x===-39,x===-22||x===29);
+      if (x===-51||x===48) press((x+1.51)*side,z);
     }
     for(const z of [-29,-21,-14,-12,-9,10,13,16,27]) {
-      press(side*(sx+1.8+rand()*.7),z,z===-14,z===27||z===-29);
+      press(side*(sx+1.8+rand()*.7),z*side,z===-14,z===27||z===-29);
     }
     // Фотографы у углов и за линией ворот сидят перед рекламными
     // щитами, оператор на треноге остаётся за бортом.
@@ -289,10 +393,14 @@ export function buildTouchline(scene, stands, teams) {
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
   const flags=new THREE.BufferAttribute(new Float32Array(4*xyz.length/3),4);
   for(const [i,u,v,yaw,phase] of cloth) flags.setXYZW(i,u,v,yaw,phase);
+  for(let k=0;k<joints.length;k+=5) {
+    flags.setXYZW(joints[k],joints[k+1],joints[k+2],joints[k+3],joints[k+4]);
+  }
   geometry.setAttribute('flag',flags);
   geometry.setIndex(idx);
   const mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
   mat.userData.time=scene.userData.flagTime={value:0};
+  mat.userData.crew=scene.userData.cameraCrew=new CameraCrew(crew);
   mat.onBeforeCompile=flagShader;
   const stand=new THREE.Mesh(geometry,mat);
   stand.name='Touchline';
@@ -301,10 +409,12 @@ export function buildTouchline(scene, stands, teams) {
 
 function flagShader(shader) {
   surfaceLight(shader,'crew');
+  this.userData.crew.bind(shader);
   shader.uniforms.uFlagTime=this.userData.time;
   shader.vertexShader='uniform float uFlagTime; attribute vec4 flag;\n'+shader.vertexShader
     .replace('#include <begin_vertex>',/* glsl */`
       #include <begin_vertex>
+      ${crewVertex}
       if(flag.w>0.) {
         float u=flag.x, v=flag.y;
         float beat=uFlagTime*(2.3+flag.w*.15)+flag.w;

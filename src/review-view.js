@@ -11,6 +11,7 @@ const views=[
   {label:'ГАЗОН', bearing:38, pitch:2, range:6, fov:31},
   {label:'С ТОРЦА', bearing:85, pitch:18, range:19, fov:31},
   {label:'СВЕРХУ', bearing:0, pitch:77, range:38, fov:44},
+  {label:'ТВ', bearing:0, pitch:0, range:10, tv:true},
 ];
 
 // Чтение позы в движке ткани и волос при первом вызове запоминает живую
@@ -51,7 +52,7 @@ function keepScene(m,camera,look) {
   const r=m.replay, b=m.ball, {playing,playTime}=r;
   const pos=b.mesh.position.clone(), q=b.mesh.quaternion.clone(), scale=b.mesh.scale.clone();
   const lift=b.mount.position.y, glow=b.mesh.material.emissive.clone(), dent=b.dent.clone();
-  const marker=m.controlledMarker.visible, land=b.mark.visible;
+  const marker=m.controlledMarker.visible, land=b.mark.visible, bump=b.mesh.material.bumpScale;
   const players=r.players.map(keepPlayer);
   const nets=r.nets.map(({panel:p})=>[p,p.deformed,p.positions.slice()]);
   const {fov}=camera, eye=camera.position.clone(), direction=camera.quaternion.clone(), aim=look.clone();
@@ -64,6 +65,7 @@ function keepScene(m,camera,look) {
     b.mount.position.y=lift;
     b.dent.copy(dent);
     b.mesh.material.emissive.copy(glow);
+    b.mesh.material.bumpScale=bump;
     m.controlledMarker.visible=marker;
     b.mark.visible=land;
     b.updateShadow(m.scene.userData.light.sun);
@@ -132,10 +134,30 @@ export class ReviewView {
     this.yaw=bearing*RAD*this.side;
     this.elevation=pitch*RAD;
     this.distance=range;
+    this.station=null;
+    this.swipe=0;
+    if(this.view.tv) {
+      const rig=this.match.scene.userData.cameraCrew;
+      this.cameraAt(rig.select(this.r));
+    } else this.crt.cut();
+  }
+
+  cameraAt(number) {
+    const cams=this.match.scene.userData.cameraCrew.cameras;
+    this.channel=(number+cams.length)%cams.length;
+    this.station=cams[this.channel];
     this.crt.cut();
   }
 
   orbit(dx,dy) {
+    if(this.view.tv) {
+      this.swipe+=dx;
+      if(Math.abs(this.swipe)>.2) {
+        this.cameraAt(this.channel+Math.sign(this.swipe));
+        this.swipe=0;
+      }
+      return;
+    }
     this.yaw-=dx*4;
     this.elevation=clamp(this.elevation+dy*2.5,-.12,1.55);
   }
@@ -172,7 +194,7 @@ export class ReviewView {
     // Симметричное окно вокруг мяча гасит дрожание при ведении.
     // Результат не зависит от скорости и направления перемотки.
     const ball=r.ball.mesh.position;
-    const width=this.index===3 ? 12 : 5;
+    const width=this.index===3 ? 12 : this.view.tv ? 7 : 5;
     let x=0,z=0,y=0,sum=0;
     for(let i=Math.max(start,current-width);i<=Math.min(end,current+width+1);i++) {
       const w=Math.max(0,1-Math.abs(i-this.pos)/(width+1)), at=r._at(i);
@@ -181,19 +203,29 @@ export class ReviewView {
       z+=w*r.data[at+2];
       sum+=w;
     }
-    const d=this.distance, fov=filmFov(this.view,camera.aspect);
-    const half=d*Math.tan(fov*RAD*.5);
+    // На треноге двигается объектив. Размер футболиста в кадре
+    // задаём полем зрения, сама камера остаётся на площадке оператора.
+    const tv=this.station;
+    if(tv) camera.position.set(tv.cx,tv.cy,tv.cz);
+    let d=this.distance, fov=filmFov(this.view,camera.aspect);
+    const half=tv ? .21*Math.max(4.5,d)*Math.max(1,.68/camera.aspect)
+      : d*Math.tan(fov*RAD*.5);
     const margin=half*Math.min(1,camera.aspect)*.26;
     look.set(ball.x+clamp(x/sum-ball.x,-margin,margin),
       ball.y+clamp(Math.max(this.index===1 ? .72 : .97,y/sum+.15)-ball.y,-.3*half,.43*half),
       ball.z+clamp(z/sum-ball.z,-margin,margin));
-    const radius=d*Math.cos(this.elevation);
-    const fx=CONFIG.field.length/2, fz=CONFIG.field.width/2;
-    const cx=look.x+radius*Math.sin(this.yaw), cz=look.z+radius*Math.cos(this.yaw);
-    // Огибаем рекламные щиты, ограждение и нижний ярус трибун.
-    const outside=Math.max(Math.abs(cx)-fx,Math.abs(cz)-fz,0);
-    const cy=Math.max(.32,look.y+d*Math.sin(this.elevation),.82*(outside-1.2));
-    camera.position.set(cx,cy,cz);
+    if(tv) {
+      d=camera.position.distanceTo(look);
+      fov=Math.atan2(half,d)*2/RAD;
+    } else {
+      const radius=d*Math.cos(this.elevation);
+      const fx=CONFIG.field.length/2, fz=CONFIG.field.width/2;
+      const cx=look.x+radius*Math.sin(this.yaw), cz=look.z+radius*Math.cos(this.yaw);
+      // Огибаем рекламные щиты, ограждение и нижний ярус трибун.
+      const outside=Math.max(Math.abs(cx)-fx,Math.abs(cz)-fz,0);
+      const cy=Math.max(.32,look.y+d*Math.sin(this.elevation),.82*(outside-1.2));
+      camera.position.set(cx,cy,cz);
+    }
     camera.fov=fov;
     camera.updateProjectionMatrix();
     camera.lookAt(look);

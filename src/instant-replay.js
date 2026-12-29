@@ -10,6 +10,7 @@ export class InstantReplay extends ReviewView {
     super(match,crt);
     this.panel=document.getElementById('review');
     this.jog=el('jog');
+    this.help=el('help').textContent;
     this.pause=document.getElementById('pause-card');
     this.button=document.getElementById('pause-review');
     this.button.onclick=()=>this.open(this.button);
@@ -46,6 +47,10 @@ export class InstantReplay extends ReviewView {
       if(e.key==='End') this.seek(this.to);
       if(e.key==='ArrowUp') this.angle(this.index+1);
       if(e.key==='ArrowDown') this.angle(this.index-1);
+      if(/^Digit[1-6]$/.test(e.code)) {
+        if(!this.view.tv) this.angle(4);
+        this.cameraAt(Number(e.code.slice(-1))-1);
+      }
       if(e.code==='KeyC') el('cue').click();
       if(e.code==='BracketLeft' || e.key==='PageUp') this.jump(-1);
       if(e.code==='BracketRight' || e.key==='PageDown') this.jump(1);
@@ -165,7 +170,8 @@ export class InstantReplay extends ReviewView {
       this.lastEnd=this.to;
     }
     set('clock',((this.pos-this.to)/this.r.rate).toFixed(2).replace('-', '−')+' с');
-    set('angle',this.view.label);
+    set('angle',this.station ? 'ТВ '+(this.channel+1)+' / 6' : this.view.label);
+    set('help',this.station ? 'Выбери оператора свайпом или клавишами 1–6. Колёсико или два пальца меняют масштаб.' : this.help);
     set('rate',['¼×','½×','1×'][this.speed]);
     set('play',this.play?'Ⅱ':'▶');
     if(this.wasPlaying!==this.play) el('play').setAttribute('aria-label',this.play?'Пауза':'Смотреть');
@@ -183,6 +189,7 @@ export class InstantReplay extends ReviewView {
       points.set(e.pointerId,point);
       lens.setPointerCapture(e.pointerId);
       this.tap=points.size===1 ? point : null;
+      this.swipe=0;
     };
     lens.onpointermove=e=>{
       const prev=points.get(e.pointerId);

@@ -299,7 +299,30 @@ export class Replay {
     return ((start + i) % this.cap) * this.stride;
   }
 
-  // Где началась атака: отматываем назад, пока мяч был у забившей команды
+  // Оцениваем, как часто перед мячом оказывается чужая спина в
+  // последнюю секунду удара. Это только выбор первого ТВ-ракурса.
+  screening(station,peak) {
+    const d=this.data,step=Math.max(1,Math.round(this.rate/8));
+    let cost=0;
+    for(let j=0;j<=this.rate && j<=peak;j+=step) {
+      const a=this._at(peak-j);
+      const dx=station.cx-d[a],dz=station.cz-d[a+2];
+      const r=Math.max(.01,Math.hypot(dx,dz));
+      for(let n=0;n<this.players.length;n++) {
+        const i=a+BALL_SLOTS+n*PER_PLAYER;
+        const u=d[i]-d[a],v=d[i+2]-d[a+2];
+        const along=(u*dx+v*dz)/r;
+        if(along<.45 || along>r) continue;
+        const height=d[a+1]+along/r*(station.cy-d[a+1]);
+        if(height>d[i+1]+2) continue;
+        const w=Math.abs(u*dz-v*dx)/r;
+        cost+=Math.max(0,.63-w)*(j===0?140:22)*(1+along/r);
+      }
+    }
+    return cost;
+  }
+
+  // Где началась атака. Отматываем назад, пока мяч был у забившей команды.
   _attackStart(scorerIdx, fromFrame) {
     const R = CONFIG.replay;
     const possSlot = this.stride - 1;

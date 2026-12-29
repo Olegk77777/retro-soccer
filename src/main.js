@@ -1185,6 +1185,7 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
     const r=match.replay;
     divots.time.value=r.playing ? r.playTime : r.elapsed;
     match.officials.flags.update(divots.time.value);
+    scene.userData.cameraCrew.update(ball.mesh.position,divots.time.value);
     scene.userData.supporters.update(camera,match,divots.time.value,crt.height);
     rain.update(camera,crt.height,divots.time.value,gateOpen ? t : null);
   }
