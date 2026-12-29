@@ -11,7 +11,7 @@ import { legalDepth } from '../line.js';
 import { CONFIG } from '../config.js';
 import {
   distToBall, freeSpace, isPassSafe, predictLanding,
-  xThreat, passPower, passTime, ROLL_LAMBDA,
+  xThreat, passPower, passTime, rollLambda,
 } from './steering.js';
 import { setPieces, spotToWorld } from '../setpieces.js';
 import { buildMods, buildStyle, NEUTRAL_MODS } from '../roles.js';
@@ -1712,7 +1712,7 @@ export class Team {
       // только УХУДШАТЬ. Ровно та же грабля, что backMaxLift и missRadius —
       // порог, в который реальное распределение величины не попадает
       if (straight < AI.passMin ||
-          straight > Math.min(AI.passMax * vision, AI.passSpeedMax / ROLL_LAMBDA)) continue;
+          straight > Math.min(AI.passMax * vision, AI.passSpeedMax / rollLambda())) continue;
 
       // Два кандидата на каждого партнёра: «в ноги с упреждением» и «на ход».
       // Пас на ход кладётся ПЕРЕД бегущим (+2 м фикс), иначе мяч приходит
@@ -1787,7 +1787,7 @@ export class Team {
         // v0/λ (медиана недолёта 7.2 м, максимум 23.2), и качество приёма у них
         // выходило МАКСИМАЛЬНЫМ — приходящая скорость считалась нулевой, то
         // есть модель награждала пас, умирающий на полпути
-        if (dist > (power / ROLL_LAMBDA) * 0.98) continue;
+        if (dist > (power / rollLambda()) * 0.98) continue;
         const route = routeValue(this,from,mate,{x:tx,z:tz},flight,c.kind,underPressure);
         if (route < .08 && !underPressure) continue;
         // Успеет ли адресат в точку? Для паса в зону это не украшение, а
@@ -1805,7 +1805,7 @@ export class Team {
         if (p <= 0.01) continue;
 
         // --- Q: качество приёма ---
-        const vArrive = Math.max(0, power - ROLL_LAMBDA * dist);
+        const vArrive = Math.max(0, power - rollLambda() * dist);
         let q = Math.max(PM.qSpeedMin,
           Math.min(1, 1 - (vArrive - PM.qSpeedRef) / PM.qSpeedSpan));
         // Разворот корпуса: мяч, приходящий в спину, принимать труднее

@@ -33,30 +33,35 @@
   border-top:.18em dotted currentColor; white-space:nowrap;
 }
 .cover-controls { margin:7.5% 2% 0 0; transform:skewX(var(--tv-skew)); }
-#light-modes, #level-modes, .sg-row { display:flex; gap:3px; }
-#light-modes, #level-modes { margin:.26em 0; }
-#sound-gate :is(#light-modes,#level-modes) button,
+.sky-controls, #light-modes, #level-modes, .sg-row { display:flex; gap:3px; }
+.sky-controls, #level-modes { margin:.26em 0; }
+#light-modes { flex:3; }
+#sound-gate #rain-toggle { flex:1; margin-left:.4em; }
+#rain-toggle {
+  --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 15a5 5 0 0 1 0-10 7.5 7.5 0 0 1 14 1 4.5 4.5 0 0 1 0 9Z'/%3E%3Cpath stroke='black' stroke-width='2.5' stroke-linecap='round' d='M6 18l-2 4m8-4-2 4m8-4-2 4'/%3E%3C/svg%3E");
+}
+#sound-gate :is(.sky-controls,#level-modes) button,
 #sound-gate .sg-row button, #sound-gate #cover-links button, #match-book .book-nav button {
   min-height:clamp(36px,6cqh,64px); font-weight:700; letter-spacing:.02em;
   display:flex; align-items:center; justify-content:center; gap:.48em;
   color:var(--tv-white); background:var(--tv-head); text-shadow:var(--tv-shade); flex:1;
 }
-#sound-gate :is(#light-modes,#level-modes) button {
+#sound-gate :is(.sky-controls,#level-modes) button {
   font-size:.96em; background:#ede3c8; color:var(--tv-head);
   border:1px solid #172e6957; text-shadow:none;
 }
 #level-modes .short-level { display:none; }
 #sound-gate #level-modes button { font-size:max(10px,.82em); letter-spacing:.004em; }
-#sound-gate :is(#light-modes,#level-modes) [aria-pressed=true] {
+#sound-gate :is(.sky-controls,#level-modes) [aria-pressed=true] {
   color:var(--tv-white); background:var(--tv-head); text-shadow:var(--tv-shade);
   box-shadow:inset 0 -.2em #3058ad;
 }
-#light-modes button::before {
+.sky-controls button::before {
   display:block; content:''; width:1em; height:1em; background:currentColor;
   transform:skewX(11deg);
   -webkit-mask:center / contain no-repeat var(--icon); mask:center / contain no-repeat var(--icon);
 }
-#light-modes [aria-pressed=true]::before { background:var(--tv-gold); }
+.sky-controls [aria-pressed=true]::before { background:var(--tv-gold); }
 #light-modes [value=day] {
   --icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6'/%3E%3Cpath stroke='black' stroke-width='2.4' d='M12 0v4m0 16v4M0 12h4m16 0h4M3 3l3 3m12 12l3 3M3 21l3-3M18 6l3-3'/%3E%3C/svg%3E");
 }
@@ -104,10 +109,10 @@
 @media (hover:hover) {
   #sound-gate #cover-pair button:is(:hover,:focus-visible) { z-index:4; transform:rotate(-3deg) translateY(-9%) scale(1.04); }
   #sound-gate #cover-pair button+button:is(:hover,:focus-visible) { transform:rotate(3deg) translateY(-3%) scale(1.04); }
-  #sound-gate :is(#light-modes,#level-modes,.sg-row,#cover-links) button:hover,
+  #sound-gate :is(.sky-controls,#level-modes,.sg-row,#cover-links) button:hover,
   #match-book :is(.book-nav,#album-switch) button:hover { filter:brightness(1.17); }
 }
-#sound-gate :is(#light-modes,#level-modes,.sg-row,#cover-links) button:active,
+#sound-gate :is(.sky-controls,#level-modes,.sg-row,#cover-links) button:active,
 #match-book .book-nav button:active { top:2px; }
 
 /* Наклейка — белый высечной край, тонкая чёрная линейка, фото с трибуной
@@ -178,7 +183,7 @@
   .cover { font-size:clamp(11.5px,1.65cqw,3.2cqh); }
   #sg-venue { font-size:.84em; }
   #sg-teams { font-size:min(3.3cqw,6.2cqh); }
-  #sound-gate :is(#light-modes,#level-modes) button { min-height:max(27px,8.6cqh); }
+  #sound-gate :is(.sky-controls,#level-modes) button { min-height:max(27px,8.6cqh); }
   #sound-gate .sg-row button { min-height:max(30px,10cqh); }
   #cover-links { font-size:min(1.65cqw,3.5cqh); width:40cqw; }
   #sound-gate #cover-links button::before { display:none; }
@@ -206,7 +211,7 @@
   #level-modes .short-level { display:inline; }
   #level-modes .long-level, #sg-yes i { display:none; }
   #sound-gate .sg-row #sg-no { font-size:10px; }
-  #sound-gate #light-modes button { gap:.24em; font-size:10px; }
+  #sound-gate .sky-controls button { gap:.24em; font-size:10px; }
   #cover-links { font-size:clamp(10px,2.28cqw,12px); }
 }
 @container (aspect-ratio < 1/1) {
@@ -224,10 +229,10 @@
   .match-bill { top:20%; }
   #sg-venue { border:0; font-size:.95em; margin:.22em 0 0; padding:0; }
   .cover-controls { top:64%; width:84%; }
-  #sound-gate :is(#light-modes,#level-modes) button {
+  #sound-gate :is(.sky-controls,#level-modes) button {
     min-height:clamp(36px,5.8cqh,76px); background:var(--tv-paper);
   }
-  #sound-gate :is(#light-modes,#level-modes) [aria-pressed=true] {
+  #sound-gate :is(.sky-controls,#level-modes) [aria-pressed=true] {
     background:var(--tv-head); box-shadow:inset 0 -.23em #315fc4;
   }
   #cover-pair { top:46.5%; left:50%; width:min(72cqw,43cqh); }
@@ -241,7 +246,7 @@
   .cover-controls { top:63%; }
 }
 @container (height < 620px) and (aspect-ratio < 1/1) {
-  #sound-gate :is(#light-modes,#level-modes) button, #sound-gate #cover-links button { min-height:5.8cqh; }
+  #sound-gate :is(.sky-controls,#level-modes) button, #sound-gate #cover-links button { min-height:5.8cqh; }
   #sound-gate .sg-row { margin-top:1.2cqh; }
   #sound-gate .sg-row button { min-height:7.5cqh; }
 }

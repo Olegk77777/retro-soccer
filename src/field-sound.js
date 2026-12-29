@@ -40,9 +40,41 @@ const materials = {
   block: [.155, [[118,.9,16,.23],[256,.47,12],[325,.19,7]],
     [[150,1150,1,10],[480,2710,.59,9,4]]],
   stud: [.125, [], [[670,3800,.95,11],[1780,6300,.33,13,7],[220,970,.8,15,12]]],
+  splash: [.262, [], [[160,920,1.27,29],[650,4200,1.14,26,3],
+    [1080,8480,.69,42,15],[780,3900,.74,41,38],[1880,5250,.3,26,94]]],
   slide: [.53, [[99,.46,35,.16]], [[120,1350,.86,31],[960,5440,.72,58,7],
     [290,2860,1.05,70,39],[1500,6900,.41,65,83],[210,1480,.58,66,146]]],
 };
+
+// Вода на траве и частые короткие капли на навесе над микрофоном.
+// Записываем хвосты по кругу и связываем края шумовой дорожки.
+export function rainBed(rate,channel) {
+  const rand=sequence(319498+431*channel);
+  const n=Math.floor(rate*5.83), join=Math.floor(rate*.08);
+  const data=new Float32Array(n+join);
+  let slow=0,fast=0;
+  for(let i=0;i<data.length;i++) {
+    const white=2*rand()-1;
+    slow+=.04*(white-slow);
+    fast+=.53*(white-fast);
+    data[i]=.17*(fast-slow)+.23*slow;
+  }
+  for(let i=0;i<join;i++) {
+    const t=i*Math.PI/(2*join);
+    data[i]=data[n+i]*Math.cos(t)+data[i]*Math.sin(t);
+  }
+  for(let m=0;m<1410;m++) {
+    const at=Math.floor(n*rand()), hz=840+rand()*3680;
+    const vol=.024+rand()**4*.19;
+    const decay=Math.exp(-1/((.0018+rand()*.006)*rate));
+    let level=vol;
+    for(let i=0;level>.001;i++) {
+      data[(at+i)%n]+=level*Math.sin(i*circle*hz/rate)*(.38+.62*rand());
+      level*=decay;
+    }
+  }
+  return data.slice(0,n);
+}
 
 function finish(out) {
   let peak = .001;

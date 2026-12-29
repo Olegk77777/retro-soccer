@@ -252,6 +252,7 @@ export class Ball {
   }
 
   update(dt) {
+    this.landSpeed=0;
     const B = CONFIG.ball;
     const F = CONFIG.field;
     const p = this.mesh.position;
@@ -298,6 +299,7 @@ export class Ball {
     if (p.y < B.radius) {
       p.y = B.radius;
       if (Math.abs(this.vel.y) > 1.2) {
+        this.landSpeed=Math.max(0,-this.vel.y);
         ballBounce(this.vel.y); // глухой шлепок о газон (порог и кулдаун внутри)
         this.vel.y = -this.vel.y * B.bounce;
       } else this.vel.y = 0;

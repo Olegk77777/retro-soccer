@@ -98,7 +98,7 @@ body.watching #pause-summary { margin-bottom:.6em; }
   #stats-body .st-row { padding:.21em 0; }
 }
 @container (aspect-ratio < 1/1) and (height < 740px) {
-  #sound-gate :is(#light-modes,#level-modes) button { min-height:5.4cqh; }
+  #sound-gate :is(.sky-controls,#level-modes) button { min-height:5.4cqh; }
   #sound-gate .sg-row button { min-height:7.1cqh; }
   #sound-gate .sg-row { margin-top:.82cqh; }
   #cover-links { top:88.7%; }

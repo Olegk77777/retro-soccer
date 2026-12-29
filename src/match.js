@@ -720,7 +720,7 @@ export class Match {
 
   update(dt) {
     const M = CONFIG.match;
-    if (!this.replay.playing) this.replay.elapsed += dt;
+    if (!this.replay.playing && !this.interval) this.replay.elapsed += dt;
     this.stateTimer += dt;
     this._penaltyFlight = Math.max(0,this._penaltyFlight-dt);
     if (this.switchCd > 0) this.switchCd -= dt;
@@ -2195,14 +2195,14 @@ export class Match {
     // подмена пака меняет и серпантин.
     const paper = (i, count) => {
       if (!confetti) return;
-      confetti.burst({ side: -this.teams[i].side, count, colors: [this._teamColors[i]] });
+      confetti.burst({ side: i===0 ? -1 : 1, count, colors: [this._teamColors[i]] });
     };
     let lit = 0;
     if (kind === 'intro') {
-      // «Свой» сектор — за СВОИМИ воротами, то есть напротив стороны атаки
+      // Места болельщиков закреплены на весь матч, включая смену ворот.
       for (let i = 0; i < this.teams.length; i++) {
         lit += flares.ignite({
-          side: -this.teams[i].side,
+          side: i===0 ? -1 : 1,
           count: F.introCount,
           color: this._teamColors[i],
         });
@@ -2210,7 +2210,7 @@ export class Match {
       }
     } else if (teamIdx >= 0) {
       lit = flares.ignite({
-        side: -this.teams[teamIdx].side,
+        side: teamIdx===0 ? -1 : 1,
         color: this._teamColors[teamIdx],
       });
       paper(teamIdx, C.goalCount);

@@ -990,6 +990,8 @@ export class Footwork {
         ankle.y += .018 * mark * moving * air;
         turn += .11 * side * mark;
         const grounded = Math.abs(ph) <= support*.5;
+        // Вода из-под шипов летит только при постановке стопы.
+        leg.onGrass = grounded && air===0;
         if (loading) ankle.z -= this.motion.trail * wind * this.motion.run;
         if (kick || this.goalLift || feint || (wind > .95 && (!loading || this.motion.run < .35)) ||
             (working === side && (brush ? brush.w : grip) > .87))
