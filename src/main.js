@@ -1063,7 +1063,6 @@ function drawFrame(dt, t, receiver) {
   // полёт мяча, а скорость доводки растёт с темпом эпизода. Подлёты: к дальней
   // бровке (дальний игрок не мельчает) и в финальную треть (атака крупнее).
   const C = CONFIG.camera;
-  const F = CONFIG.field;
 
   // Низкочастотный фильтр позиции и скорости мяча: убирает дрожь от касаний
   // и отскоков, из-за которой камера дёргалась (фидбек Олега 22.07).
@@ -1093,21 +1092,12 @@ function drawFrame(dt, t, receiver) {
   const leadZ = Math.max(-C.leadMax * 0.6, Math.min(C.leadMax * 0.6, camBallVel.z * C.lead * 0.6));
   const fx = bx + leadX;
   const fz = bz + leadZ;
-  const far01 = Math.min(1, Math.max(0, -bz / (F.width / 2)));
-  const atk01 = Math.min(1, Math.max(0,
-    (Math.abs(bx) - F.length * C.attackFrom) / (F.length * C.attackSpan)));
-  camPos.set(
-    fx * C.followFactor,
-    C.height - C.farLower * far01 - C.attackLower * atk01,
-    C.distance - C.farApproach * far01 - C.attackApproach * atk01,
-  );
-
   // Приоритет камер: повтор → празднование → ТВ-заставка → живая ТВ-камера.
   // У повтора и празднования камеры свои и уже плавные, поэтому обычное
   // сглаживание тут только смазало бы кадр.
   const ic = match && match.introCam;
   const cutscene=!!rc || !!ic;
-  broadcast.target(match,camera,camLook,camPos,camLookTarget,fx,fz,cutscene,ballSpeed,dt);
+  broadcast.target(match,camera,camLook,camPos,camLookTarget,fx,fz,cutscene,ballSpeed,dt,bx,bz);
   if (gateOpen && match?.state==='intro') {
     // Дальний план со стороны верхнего сектора. Свет виден ещё до свистка.
     if (broadcast.mode==='aerial') camera.position.set(-2+1.1*Math.sin(t*.09),C.tele.aerial,6.5);

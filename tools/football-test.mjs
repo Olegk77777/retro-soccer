@@ -308,8 +308,21 @@ for (const side of [1, -1]) {
   });
 }
 
-import { shootingLanes, aimSide, squareChance } from '../src/ai/finish.js';
+import { shootingLanes, aimSide, squareChance, breakawayShot } from '../src/ai/finish.js';
 for (const side of [1, -1]) {
+  test('На чистом выходе форвард видит и погоню, и выход вратаря ' + side, () => {
+    const b={ x:side*34.5,z:0 }, goal=side*52.5;
+    const g=player(side*51,0);
+    g.isKeeper=true;
+    const free=shootingLanes(b,goal,[g]);
+    const chasing=shootingLanes(b,goal,[g,player(side*32.4,.6,9*side,0)]);
+    g.group.position.x=side*46.5;
+    const high=shootingLanes(b,goal,[g]);
+    assert.ok(breakawayShot(18,chasing,2.1)>breakawayShot(18,free,8)*2);
+    assert.ok(breakawayShot(18,high,7)>breakawayShot(18,free,7)*2);
+    assert.ok(breakawayShot(24,high,1.5)<.15);
+    assert.ok(breakawayShot(16.01,free,6)>.8);
+  });
   test('Удар мимо блока и в свободный угол ' + side, () => {
     const b = { x: side * 33, z: 0 },
       goal = side * 52.5;

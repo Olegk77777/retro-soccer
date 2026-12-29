@@ -107,9 +107,18 @@ export class Broadcast {
     this.newAngle = true;
   }
 
-  target(match, camera, look, pos, want, fx, fz, cutscene, speed = 0, dt = 1/60) {
+  target(match, camera, look, pos, want, fx, fz, cutscene, speed = 0, dt = 1/60, bx=fx, bz=fz) {
     const C = CONFIG.camera,
       G = C.glass;
+    const F=CONFIG.field;
+    const far01 = Math.min(1, Math.max(0, -bz / (F.width / 2)));
+    const atk01 = Math.min(1, Math.max(0,
+      (Math.abs(bx) - F.length * C.attackFrom) / (F.length * C.attackSpan)));
+    pos.set(
+      fx * C.followFactor,
+      C.height - C.farLower * far01 - C.attackLower * atk01,
+      C.distance - C.farApproach * far01 - C.attackApproach * atk01,
+    );
     // Узкий экран не может отдать столько же пространства направлению атаки.
     want.set(
       fx * THREE.MathUtils.lerp(G.followX, G.narrowX, this.narrow),
@@ -154,6 +163,9 @@ export class Broadcast {
       fov *= 1 - (1-T.zoom) * this.tele;
       want.y -= this.tele*.57;
     }
+    if (live && this.mode!=='aerial') {
+      this.fitBox(camera.aspect,fov,pos,want,bx,bz,fz);
+    }
     if (this.newAngle && live) {
       camera.position.copy(pos);
       look.copy(want);
@@ -175,6 +187,39 @@ export class Broadcast {
       pos.copy(camera.position);
       want.copy(look);
     } else this.last = spot;
+  }
+
+  // У штрафной зритель должен видеть, откуда бьют и куда. На широком
+  // стекле достаточно панорамы. На узком отступаем вдоль луча ровно
+  // настолько, чтобы в кадр вошли игрок и четыре угла створа.
+  fitBox(aspect,fov,pos,want,bx,bz,fz) {
+    const C=CONFIG.camera.box;
+    const goal=CONFIG.field.length*.5, side=Math.sign(bx);
+    const depth=goal-Math.abs(bx);
+    const w=(1-THREE.MathUtils.smoothstep(depth,C.ready,C.from))*
+      (1-THREE.MathUtils.smoothstep(Math.abs(bz),C.flank,C.wide));
+    if (!w) return;
+    const look=this.clip.set(side*(goal-Math.max(C.near,depth*C.centre)),want.y,fz*C.focus);
+    const back=this.back.subVectors(pos,look);
+    const base=back.length();
+    back.normalize();
+    const right=this.right.set(back.z,0,-back.x).normalize();
+    const up=this.up.crossVectors(back,right);
+    const tan=Math.tan(fov*radians*.5);
+    let span=base;
+    for(let i=0;i<6;i++) {
+      const v=this.offset.set(
+        i<2 ? bx-C.cover*side : side*goal,
+        i%2 ? CONFIG.goal.height : 0,
+        i<2 ? bz : (i>=4 ? 1 : -1)*CONFIG.goal.width*.5
+      ).sub(look);
+      const y=v.dot(up);
+      span=Math.max(span,v.dot(back)+Math.max(
+        Math.abs(v.dot(right))/(tan*aspect*C.margin),
+        Math.abs(y)/(tan*(y<0 ? C.bottom : C.top))));
+    }
+    want.lerp(look,w);
+    pos.addScaledVector(back,Math.min(C.maxPull,span-base)*w);
   }
 
   // Впишем и разбег, и обе штанги, включая верх перекладины. Четыре
