@@ -92,6 +92,7 @@ let gateOpen=true,audioTimer;
 
 function closeGate(sound) {
   if(!gateOpen)return;
+  match.cup=lobby.cup?.begin();
   lobby.prefs.mix(sound);
   if(sound) {
     // С геймпада браузер иногда ждёт касания. Подсказка гаснет,
@@ -238,12 +239,15 @@ function home() {
   el('sound-gate').classList.remove('hide');
   el('set-duration').disabled=false;
   lobby.prefs.unmix();
+  const cup=match.cup;
+  match.cup=null;
   match.returnToCover();
   camInit=false;
   accumulator=0;
   lobby.guideTopic=lobby.series?'set':'attack';
   lobby.relayout();
   el('sg-yes').focus({preventScroll:true});
+  cup?.home();
 }
 
 function togglePause() {

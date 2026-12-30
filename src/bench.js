@@ -50,7 +50,9 @@ export class Bench {
 const roles={GK:0,CB:1,FB:1,DM:2,CM:2,AM:3,ST:3};
 export function coachChange(team,minute,lead) {
   const b=team.bench, n=b.history.length;
-  if(!b.left || minute<C.windows[n] || minute>C.closing || minute-b.last<C.gap || b.pending.length) return null;
+  const extra=team.match?.cup?.knockout && team.match.fixture.period>2;
+  const limit=C.closing+(extra?30:0);
+  if(!b.left || minute<C.windows[n] || minute>limit || minute-b.last<C.gap || b.pending.length) return null;
   let best=null,top=-Infinity;
   for(const off of team.players) {
     if(off.isKeeper || off.sentOff) continue;

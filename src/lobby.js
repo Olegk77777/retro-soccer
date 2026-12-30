@@ -19,7 +19,7 @@ export const lobby={
   get device(){return document.body.classList.contains('menu-pad')?'pad':this.touch?'touch':'keys';},
   get side(){return sides.indexOf(gate.dataset.side);},
   get series(){return active(el('sg-penalties'));},
-  panel(){return !wait.hidden ? wait : !quick.hidden ? quick : gate;},
+  panel(){return !wait.hidden ? wait : !el('competitions').hidden ? el('competitions') : !quick.hidden ? quick : gate;},
   sound(on){pressed(sound,on);sound.title=on?'Выключить звук':'Включить звук';},
   storageWarning(){el('save-note').textContent='До закрытия вкладки';},
   progress(text,n){
@@ -37,6 +37,7 @@ export const lobby={
   },
   navigate(key,backwards=false){
     const panel=this.panel(),starter=panel===gate?launch:panel===wait?back:el('quick-close');
+    if(panel===el('competitions'))return this.cup.view.navigate(key,backwards);
     if(key==='Tab')stepFocus(panel,backwards);
     else if(key==='Escape'){
       if(panel===wait)back.click();
@@ -58,7 +59,8 @@ function moveOnCover(key) {
   const [home,away,watch]=el('side-modes').children;
   const header=focusable(gate.querySelector('.cover-top'));
   const pair=focusable(el('cover-pair')), options=focusable(gate.querySelector('.match-options'));
-  const rows=[header,[home],[away],[watch],options,[launch],[el('sg-guide')]];
+  const rows=[header,...[home,away].filter(b=>!b.disabled).map(b=>[b]),[watch],options,[launch],[el('sg-guide')]];
+  if(!el('sg-pair').hidden)header.push(el('sg-pair'));
   if(pair.length)rows.splice(pair[0].getBoundingClientRect().y<home.getBoundingClientRect().y?1:6,0,pair);
   const b=document.activeElement;
   const row=rows.find(r=>r.includes(b))||rows.find(r=>r[0]===launch);
@@ -98,6 +100,14 @@ function mode(series) {
 function teams(pack) {
   if(!pack.teams)throw Error('Нет составов для матча');
   el('sg-venue').textContent=pack.venue;
+  if(pack.pair && query.has('pair')) {
+    for(const [i,id] of pack.pair.entries()){
+      const alt=pack.teams[i].kits.home.endsWith('-away.png')?'-alt':'';
+      const photo=gate.querySelector('.runner.'+sides[i]);
+      photo.classList.remove('arrived');
+      photo.src='./textures/tv/cup-'+id+alt+'-'+i+'.webp';
+    }
+  }
   el('sg-teams').textContent=pack.teams.map(team=>team.name).join(' — ');
   el('kick-pair').textContent=el('sg-teams').textContent;
   for(const [i,team] of pack.teams.entries()) {
@@ -240,7 +250,7 @@ function fail(error){
 mountDisplay(lobby);
 lobby.settings=mountSettings(lobby);
 lobby.pad=mountMenuPad(lobby);
-lobby.sound(true);
+lobby.sound(query.get('sound')!=='0');
 side(sides.includes(query.get('side'))?query.get('side'):'home');
 mode(query.get('mode')==='pens');
 for(const button of el('side-modes').children)
@@ -248,6 +258,9 @@ for(const button of el('side-modes').children)
 for(const b of gate.querySelectorAll('[data-quick]'))b.onclick=()=>showQuick(b);
 el('quick-close').onclick=el('quick-done').onclick=closeQuick;
 quick.onclick=e=>{if(e.target===quick)closeQuick();};
+let requestedCup='';
+el('sg-cup').onclick=()=>{requestedCup='cup';};
+el('sg-pair').onclick=()=>{requestedCup='friendly';};
 el('sg-match').onclick=()=>mode(false);
 el('sg-penalties').onclick=()=>mode(true);
 el('sg-roster').onclick=e=>request('showRoster',e.currentTarget);
@@ -267,13 +280,14 @@ window.addEventListener('keydown',e=>{
   if(!lobby.open || !e.key || e.metaKey || e.ctrlKey || e.altKey)return;
   e.stopImmediatePropagation();
   e.preventDefault();
-  if(!e.repeat || e.key.startsWith('Arrow'))lobby.navigate(e.key,e.shiftKey);
+  if(!e.repeat || e.key.startsWith('Arrow') || e.key.startsWith('Page'))lobby.navigate(e.key,e.shiftKey);
 },true);
 
 const art=gate.querySelector('.squad-art');
 for(const photo of art.querySelectorAll('img')){
   const show=()=>photo.classList.add('arrived');
-  if(photo.complete)show();else photo.addEventListener('load',show,{once:true});
+  photo.addEventListener('load',show);
+  if(photo.complete)show();
 }
 const parallax=matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)');
 gate.addEventListener('pointermove',e=>{
@@ -303,7 +317,13 @@ const prefs=import('./preferences.js').then(({preferences})=>{
   lobby.settings.ready();
   performance.mark('options-ready');
 });
-const pack=import('./pack.js').then(({PACK})=>teams(PACK));
+const pack=Promise.all([import('./pack.js'),import('./competition.js')]).then(([{PACK},{mountCompetition}])=>{
+  teams(PACK);
+  if(PACK.catalog) {
+    lobby.cup=mountCompetition(lobby,PACK,{side,mode});
+    if(requestedCup && !pending)lobby.cup.show(requestedCup);
+  } else el('sg-pair').hidden=el('sg-cup').hidden=true;
+});
 const album=Promise.all([pack,import('./album.js')]).then(([,module])=>{
   lobby.album=module.mountAlbum(lobby);
   if(pending && pending!=='play')runPending();

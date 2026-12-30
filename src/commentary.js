@@ -150,7 +150,7 @@ export class Commentary {
     if (m.state==='intro') this.reset();
     if (m.state==='kickoff' || m.state==='halftime') { this.attackReset(); this.quiet(); }
     if (m.state==='play' && (old==='kickoff'||old==='intro'))
-      this.call(sum(m.score) || m.fixture?.period===2 ? 'again':'start',2,.26,1.1);
+      this.call(sum(m.score) || m.fixture?.period>1 ? 'again':'start',2,.26,1.1);
     if (m.state==='restart') this.restart(m);
     if (m.state==='goalpause') this.goal(m);
     if (m.state==='replay') {
@@ -158,6 +158,7 @@ export class Commentary {
       this.second=false;
     }
     if (m.state==='fulltime') {
+      if(m.needsSeries)return;
       if(m.fixture?.series) {
         const i=m.fixture.series.winner;
         this.call(this.mic.fixture ? 'win'+i : 'win',4,.65,1.5);

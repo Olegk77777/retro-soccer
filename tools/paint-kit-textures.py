@@ -64,6 +64,7 @@ src/kitnum.js увеличивал его в четыре раза БЕЗ СГЛ
            (профиль BOOT читается прямо из сборщика), выше него зона не
            используется.
 """
+import json
 import math
 import os
 import re
@@ -939,7 +940,7 @@ def france_keeper():
     return k.finish()
 
 
-def legends(main, trim, shorts, sock, sock_turn):
+def legends(main, trim, shorts, sock, sock_turn, pattern=None):
     """Публичный пак: те же приёмы 90-х, но без охраняемой атрибутики.
     Узнаётся ЦВЕТ и крой, а не знак."""
     def build():
@@ -947,6 +948,8 @@ def legends(main, trim, shorts, sock, sock_turn):
         seam = shade(main, 0.66)
         for z, back in ((Z_FRONT, False), (Z_BACK, True)):
             shirt_zone(k, z, main, seam, hem_band=trim, back=back)
+            if pattern:
+                cup_pattern(k, z[0], pattern, main, trim, back)
             neckline(k, z, trim)
         collar_zone(k, trim)
         # Вместо эмблемы — простой геометрический знак клуба.
@@ -961,6 +964,54 @@ def legends(main, trim, shorts, sock, sock_turn):
         spare_zone(k, main)
         return k.finish()
     return build
+
+
+def cup_pattern(k, x, pattern, main, trim, back):
+    """Геометрия эпохи. На спине оставляем однотонное поле для номера."""
+    def box(a, b, w, h, ink):
+        k.rect(x+a, b, x+a+w, b+h, ink)
+    if pattern == 'checks':
+        for i in range(8):
+            for j in range(8):
+                if (i+j)%2 and (not back or i in (0, 7) or j in (0, 7)):
+                    box(4*i, 32+4*j, 4, 4, '#db1b31')
+    elif pattern == 'stripes':
+        for i in range(0, 32, 8):
+            if back and i in (8, 16):
+                box(i+2, 32, 4, 4, '#77c3ed')
+                box(i+2, 58, 4, 6, '#77c3ed')
+            else:
+                box(i+2, 32, 4, 32, '#77c3ed')
+    elif pattern == 'band' and not back:
+        for i, ink in enumerate(('#e5ac1f', '#cf2636', '#20212d')):
+            box(0, 55+i*.85, 32, .85, ink)
+    elif pattern in ('panels', 'piping'):
+        for a in (0, 32):
+            d = 1 if not a else -1
+            k.poly([(x+a, 64), (x+a+10*d, 64), (x+a, 55)], trim)
+            k.line([(x+a, 54), (x+a+10*d, 63)], trim, .35)
+            if pattern == 'panels':
+                k.poly([(x+a, 32), (x+a+3.7*d, 32), (x+a, 54)], trim)
+    elif pattern == 'chevron':
+        for j in range(3):
+            y = 56+j*2
+            k.line([(x, y+3), (x+8, y), (x+16, y+3), (x+24, y), (x+32, y+3)], trim, .9)
+
+
+def cup_kits():
+    with open(os.path.join(ROOT, 'data/cup98.json'), encoding='utf8') as source:
+        catalog = json.load(source)
+    jobs = {}
+    def strip(key, colors, pattern=None):
+        a, b, c, d = (hex2rgb(v) for v in colors.split())
+        jobs['legends-'+key+'.png'] = legends(a, b, c, d, b, pattern)
+    for team in catalog['teams']:
+        if 'shirt' in team:
+            strip(team['id'], team['shirt'], team['pattern'])
+        strip(team['id']+'-away', team['change'], 'piping')
+    for name, colors in catalog['keepers'].items():
+        strip('gk-'+name, colors, 'chevron')
+    return jobs
 
 
 def officials():
@@ -1051,7 +1102,9 @@ def main():
         'legends-blue-gk.png': legends(R['gkBlack'], R['white'],
                                        R['gkBlack'], R['gkBlack'], R['white']),
     }
-    if '--referee' in sys.argv:
+    if '--cup' in sys.argv:
+        jobs = cup_kits()
+    elif '--referee' in sys.argv:
         jobs = {'officials.png': officials}
     elif '--studio' in sys.argv:
         jobs = {'legends-studio.png': studio}

@@ -114,6 +114,7 @@ export function mountAlbum(menu) {
     const kit=['short','long','winter'][shirt] || menu.prefs?.kit() || 'short';
     url.search=new URL(import.meta.url).search;
     url.searchParams.set('pack',PACK.id);
+    if(PACK.pair && menu.query.has('pair'))url.searchParams.set('pair',PACK.pair.join('-'));
     url.searchParams.set('team',side ? 'away':'home');
     url.searchParams.set('i',index);
     url.searchParams.set('kit',kit);

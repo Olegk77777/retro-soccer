@@ -159,8 +159,8 @@ export async function arraysFromNpz(bytes) {
 
 let mapping;
 async function loadMapper(){
-  const {makeMapper}=await import('./gnm-mapper.js?v=mouth134');
-  const r=await fetch('./models/gnm-mapper.bin?v=mouth134');
+  const {makeMapper}=await import('./gnm-mapper.js?v=cup136');
+  const r=await fetch('./models/gnm-mapper.bin?v=cup136');
   if(!r.ok)throw Error('Не удалось загрузить OpenXR Mapper');
   return makeMapper(await r.arrayBuffer());
 }

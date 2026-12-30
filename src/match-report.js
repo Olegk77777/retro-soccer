@@ -61,6 +61,20 @@ export function presentReport(m) {
   el('report-next').textContent=half ? 'ВТОРОЙ ТАЙМ' : end ? 'РЕВАНШ' : 'К ПАУЗЕ';
   el('report-menu').hidden=!end;
   el('report-penalties').hidden=!end || m.fixture.abandoned || !!m.fixture.series || m.score[0]!==m.score[1];
+  if(m.cup) {
+    el('report-penalties').hidden=true;
+    el('report-menu').hidden=true;
+    if(half && m.fixture.period>=2) {
+      el('report-title').textContent='Дополнительное время · Золотой гол';
+      el('report-next').textContent=m.fixture.period===2?'ПЕРВЫЕ 15 МИН':'ЕЩЁ 15 МИН';
+    }
+    if(end) {
+      if(m.needsSeries)el('report-title').textContent='Ничья после 120 минут';
+      if(m.goldenGoal)el('report-title').textContent='Золотой гол';
+      if(m.fixture.abandoned)el('report-title').textContent='Технический результат';
+      el('report-next').textContent=m.needsSeries?'СЕРИЯ ПЕНАЛЬТИ':'КУБОК МИРА';
+    }
+  }
   showSeries(m);
   el('report-plan').hidden=!half || m.watching;
   const moments=m.replay.highlights.clips.length;
@@ -108,6 +122,7 @@ export function mountFixtureControls(m,pauseCard,stepFocus,home) {
   });
   el('report-next').addEventListener('click',()=>{
     if(!opened()) return;
+    if(m.cup && m.state==='fulltime' && !m.needsSeries)return home();
     if(m.interval) m.nextPeriod();
     else {
       card.classList.remove('show');

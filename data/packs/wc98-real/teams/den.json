@@ -1,0 +1,1665 @@
+{
+  "name": "ДАНИЯ",
+  "cover": 11,
+  "squad": [
+    {
+      "name": "DEN-1",
+      "number": 1,
+      "height": 196,
+      "build": 1.14,
+      "skin": "#f3c4a2",
+      "hair": "short",
+      "hairColor": "#d6b779",
+      "vision": 0.87,
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Блок и ввод",
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "outside"
+        },
+        "detail": "Командует защитой, широко ставит руки на выходе один на один. Сразу после ловли ищет дальний ввод на фланг.",
+        "traits": [
+          "sweep",
+          "launch"
+        ]
+      },
+      "skills": {
+        "speed": 71,
+        "acceleration": 79,
+        "agility": 77,
+        "strength": 99,
+        "stamina": 79,
+        "control": 77,
+        "dribble": 58,
+        "shortPass": 81,
+        "longPass": 92,
+        "crossing": 46,
+        "finishing": 46,
+        "longShot": 51,
+        "power": 93,
+        "heading": 82,
+        "setPiece": 33,
+        "tackle": 38,
+        "marking": 44,
+        "interception": 78,
+        "positioning": 96,
+        "aerial": 89,
+        "vision": 86,
+        "movement": 51,
+        "instinct": 46,
+        "composure": 95,
+        "leadership": 97,
+        "reflexes": 99,
+        "handling": 96,
+        "rushing": 96
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "nigeria",
+          "brazil"
+        ],
+        "confidence": "high",
+        "basis": "Постоянный вратарь. Технический отчёт подчёркивает влияние на организацию обороны. Сильная реакция и начало контратак заложены отдельно."
+      },
+      "face": "p09",
+      "iris": "#64777d",
+      "head": {
+        "wide": 0.05,
+        "long": 0.08,
+        "jaw": 0.28,
+        "profile": -0.27,
+        "cheek": -0.02,
+        "wing": 0.28,
+        "orbit": 0.35,
+        "lips": -0.06,
+        "chin": 0.04,
+        "mouth": -0.16,
+        "asymmetry": -0.16,
+        "lids": [
+          0.23,
+          0.22
+        ]
+      },
+      "gloves": "#e8e4d9",
+      "glovesCuff": "#d51e35"
+    },
+    {
+      "name": "DEN-5",
+      "number": 5,
+      "height": 170,
+      "build": 0.93,
+      "skin": "#f3c4a2",
+      "hair": "thin",
+      "hairColor": "#af823f",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "L",
+        "style": "Помощь плеймейкеру",
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "outside"
+        },
+        "detail": "Сразу открывается снаружи, когда десятка уходит с левого края. Предпочитает короткую передачу обводке.",
+        "traits": [
+          "overlap",
+          "link",
+          "cross"
+        ]
+      },
+      "skills": {
+        "speed": 79,
+        "acceleration": 81,
+        "agility": 81,
+        "strength": 74,
+        "stamina": 84,
+        "control": 82,
+        "dribble": 80,
+        "shortPass": 85,
+        "longPass": 85,
+        "crossing": 88,
+        "finishing": 57,
+        "longShot": 70,
+        "power": 80,
+        "heading": 64,
+        "setPiece": 78,
+        "tackle": 83,
+        "marking": 82,
+        "interception": 86,
+        "positioning": 87,
+        "aerial": 73,
+        "vision": 83,
+        "movement": 81,
+        "instinct": 62,
+        "composure": 88,
+        "leadership": 81,
+        "reflexes": 13,
+        "handling": 13,
+        "rushing": 19
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "heintze",
+          "saudi",
+          "nigeria",
+          "brazil"
+        ],
+        "confidence": "medium",
+        "basis": "Саудовской Аравии противостоял со скамейки, в плей-офф игрок основы. Слева даёт ширину."
+      },
+      "face": "p15",
+      "iris": "#64777d",
+      "head": {
+        "wide": -0.11,
+        "long": -0.45,
+        "jaw": -0.23,
+        "profile": 0.09,
+        "cheek": 0.18,
+        "wing": 0.31,
+        "orbit": 0.32,
+        "lips": 0.29,
+        "chin": -0.43,
+        "mouth": 0.19,
+        "asymmetry": 0.34,
+        "lids": [
+          0.14,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "DEN-4",
+      "number": 4,
+      "height": 185,
+      "build": 1.01,
+      "skin": "#f3c4a2",
+      "hair": "short",
+      "hairColor": "#af823f",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Чтение атаки",
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        },
+        "detail": "Управляет выходом линии, подбирает за партнёром. При свободной бровке переводит туда игру длинной передачей.",
+        "traits": [
+          "cover",
+          "switch"
+        ]
+      },
+      "skills": {
+        "speed": 74,
+        "acceleration": 75,
+        "agility": 72,
+        "strength": 84,
+        "stamina": 85,
+        "control": 78,
+        "dribble": 81,
+        "shortPass": 85,
+        "longPass": 85,
+        "crossing": 49,
+        "finishing": 45,
+        "longShot": 64,
+        "power": 80,
+        "heading": 84,
+        "setPiece": 62,
+        "tackle": 88,
+        "marking": 90,
+        "interception": 89,
+        "positioning": 95,
+        "aerial": 86,
+        "vision": 83,
+        "movement": 57,
+        "instinct": 58,
+        "composure": 92,
+        "leadership": 93,
+        "reflexes": 15,
+        "handling": 11,
+        "rushing": 21
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "hogh",
+          "nigeria",
+          "brazil"
+        ],
+        "confidence": "high",
+        "basis": "В отчёте назван организатором обороны. С учётом разницы между справочниками принят рост 185 см."
+      },
+      "face": "p08",
+      "iris": "#657c8b",
+      "head": {
+        "wide": -0.07,
+        "long": -0.63,
+        "jaw": -0.1,
+        "profile": -0.23,
+        "cheek": -0.27,
+        "wing": 0.3,
+        "orbit": 0.33,
+        "lips": 0.38,
+        "chin": 0.15,
+        "mouth": 0.27,
+        "asymmetry": 0.22,
+        "lids": [
+          0.17,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "DEN-3",
+      "number": 3,
+      "height": 191,
+      "build": 1.07,
+      "skin": "#e9b594",
+      "hair": "short",
+      "hairColor": "#8d6034",
+      "role": "stopper",
+      "runBox": 0.64,
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Замыкание угловых",
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "body"
+        },
+        "detail": "Жёстко встречает центрфорварда и забирает верх. При угловом освобождается от опеки на ближней штанге.",
+        "traits": [
+          "stop",
+          "post"
+        ]
+      },
+      "skills": {
+        "speed": 75,
+        "acceleration": 72,
+        "agility": 70,
+        "strength": 94,
+        "stamina": 85,
+        "control": 70,
+        "dribble": 65,
+        "shortPass": 74,
+        "longPass": 69,
+        "crossing": 43,
+        "finishing": 52,
+        "longShot": 61,
+        "power": 81,
+        "heading": 95,
+        "setPiece": 52,
+        "tackle": 87,
+        "marking": 89,
+        "interception": 85,
+        "positioning": 91,
+        "aerial": 92,
+        "vision": 62,
+        "movement": 63,
+        "instinct": 64,
+        "composure": 85,
+        "leadership": 79,
+        "reflexes": 13,
+        "handling": 12,
+        "rushing": 24
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "saudi",
+          "nigeria",
+          "brazil"
+        ],
+        "confidence": "high",
+        "basis": "Победный гол Саудовской Аравии. В игре основная цель при подачах на ближнюю."
+      },
+      "face": "p01",
+      "iris": "#758576",
+      "head": {
+        "wide": -0.03,
+        "long": 0.44,
+        "jaw": 0.03,
+        "profile": 0.38,
+        "cheek": 0.08,
+        "wing": 0.29,
+        "orbit": 0.33,
+        "lips": -0.24,
+        "chin": -0.19,
+        "mouth": -0.34,
+        "asymmetry": 0.09,
+        "lids": [
+          0.19,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "DEN-12",
+      "number": 12,
+      "height": 178,
+      "build": 0.98,
+      "skin": "#e9b594",
+      "hair": "short",
+      "hairColor": "#8d6034",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "R",
+        "style": "Защита правого края",
+        "moves": {
+          "side": "body",
+          "back": "hook",
+          "sprint": "outside"
+        },
+        "detail": "Перекрывает передачу вдоль бровки. Отдаёт ближнему и только затем решает, бежать ли в поддержку.",
+        "traits": [
+          "cover",
+          "overlap"
+        ]
+      },
+      "skills": {
+        "speed": 84,
+        "acceleration": 85,
+        "agility": 83,
+        "strength": 80,
+        "stamina": 90,
+        "control": 78,
+        "dribble": 77,
+        "shortPass": 79,
+        "longPass": 79,
+        "crossing": 79,
+        "finishing": 53,
+        "longShot": 70,
+        "power": 78,
+        "heading": 60,
+        "setPiece": 63,
+        "tackle": 84,
+        "marking": 82,
+        "interception": 79,
+        "positioning": 80,
+        "aerial": 75,
+        "vision": 75,
+        "movement": 74,
+        "instinct": 55,
+        "composure": 79,
+        "leadership": 70,
+        "reflexes": 14,
+        "handling": 13,
+        "rushing": 21
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "colding",
+          "back",
+          "france",
+          "nigeria",
+          "brazil"
+        ],
+        "confidence": "high",
+        "basis": "Заменил Лаурсена по ходу матча с Францией, затем выходил справа в старте в обеих играх на вылет."
+      },
+      "face": "p20",
+      "iris": "#657c8b",
+      "head": {
+        "wide": -0.39,
+        "long": -0.44,
+        "jaw": -0.14,
+        "profile": -0.44,
+        "cheek": 0.13,
+        "wing": 0.35,
+        "orbit": 0.28,
+        "lips": 0.39,
+        "chin": 0.13,
+        "mouth": 0.27,
+        "asymmetry": -0.22,
+        "lids": [
+          0.13,
+          0.13
+        ]
+      }
+    },
+    {
+      "name": "DEN-10",
+      "number": 10,
+      "height": 182,
+      "build": 0.98,
+      "skin": "#e9b594",
+      "hair": "short",
+      "hairColor": "#603920",
+      "role": "playmaker10",
+      "width": -0.33,
+      "vision": 0.99,
+      "risk": 0.86,
+      "runShort": 0.97,
+      "trackBack": 0.77,
+      "profile": {
+        "position": "AM",
+        "foot": "R",
+        "style": "Пас за линию",
+        "moves": {
+          "side": "vcut",
+          "back": "half",
+          "sprint": "outside"
+        },
+        "detail": "Слева уходит в центр и ждёт шага защитника. Может перебросить его одним касанием или вывести партнёра пяткой.",
+        "traits": [
+          "creator",
+          "drop",
+          "switch",
+          "link"
+        ]
+      },
+      "skills": {
+        "speed": 79,
+        "acceleration": 83,
+        "agility": 86,
+        "strength": 74,
+        "stamina": 78,
+        "control": 99,
+        "dribble": 96,
+        "shortPass": 99,
+        "longPass": 98,
+        "crossing": 89,
+        "finishing": 86,
+        "longShot": 87,
+        "power": 80,
+        "heading": 69,
+        "setPiece": 93,
+        "tackle": 55,
+        "marking": 55,
+        "interception": 71,
+        "positioning": 77,
+        "aerial": 71,
+        "vision": 100,
+        "movement": 93,
+        "instinct": 86,
+        "composure": 99,
+        "leadership": 98,
+        "reflexes": 18,
+        "handling": 11,
+        "rushing": 23
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "michael",
+          "nigeria",
+          "goals",
+          "france",
+          "analysis"
+        ],
+        "confidence": "high",
+        "basis": "Капитан, пенальтист в игре с Францией. В плей-офф создал голы для Мёллера и Санда. Выбирает момент передачи."
+      },
+      "face": "p06",
+      "iris": "#725338",
+      "head": {
+        "wide": -0.31,
+        "long": 0.45,
+        "jaw": 0.11,
+        "profile": -0.15,
+        "cheek": 0.03,
+        "wing": 0.34,
+        "orbit": 0.29,
+        "lips": -0.15,
+        "chin": 0.36,
+        "mouth": -0.25,
+        "asymmetry": 0.25,
+        "lids": [
+          0.17,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "DEN-7",
+      "number": 7,
+      "height": 173,
+      "build": 0.98,
+      "skin": "#e9b594",
+      "hair": "short",
+      "hairColor": "#af823f",
+      "role": "box2box",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "Подбор в движении",
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "stop"
+        },
+        "detail": "Закрывает пространство за десяткой и поддерживает стенку. Может неожиданно продолжить рывок в штрафную.",
+        "traits": [
+          "link",
+          "late",
+          "stop"
+        ]
+      },
+      "skills": {
+        "speed": 81,
+        "acceleration": 82,
+        "agility": 85,
+        "strength": 79,
+        "stamina": 92,
+        "control": 84,
+        "dribble": 81,
+        "shortPass": 84,
+        "longPass": 81,
+        "crossing": 78,
+        "finishing": 79,
+        "longShot": 78,
+        "power": 81,
+        "heading": 80,
+        "setPiece": 71,
+        "tackle": 79,
+        "marking": 78,
+        "interception": 83,
+        "positioning": 82,
+        "aerial": 84,
+        "vision": 80,
+        "movement": 86,
+        "instinct": 82,
+        "composure": 81,
+        "leadership": 73,
+        "reflexes": 16,
+        "handling": 13,
+        "rushing": 28
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "nielsen",
+          "africa",
+          "nigeria",
+          "brazil",
+          "height"
+        ],
+        "confidence": "medium",
+        "basis": "Забил ЮАР. Начинал оба матча на вылет в средней линии, с Бразилией заменён в перерыве."
+      },
+      "face": "p07",
+      "iris": "#758576",
+      "head": {
+        "wide": -0.19,
+        "long": -0.09,
+        "jaw": -0.48,
+        "profile": -0.19,
+        "cheek": 0.28,
+        "wing": 0.32,
+        "orbit": 0.31,
+        "lips": 0.12,
+        "chin": 0.26,
+        "mouth": 0.01,
+        "asymmetry": -0.13,
+        "lids": [
+          0.23,
+          0.22
+        ]
+      }
+    },
+    {
+      "name": "DEN-6",
+      "number": 6,
+      "height": 181,
+      "build": 1.01,
+      "skin": "#e9b594",
+      "hair": "short",
+      "hairColor": "#8d6034",
+      "role": "destroyer",
+      "runBox": 0.73,
+      "trackBack": 1,
+      "work": 0.91,
+      "runShort": 0.74,
+      "profile": {
+        "position": "DM",
+        "foot": "R",
+        "style": "Страховка и рывок",
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "outside"
+        },
+        "detail": "Сместившись вправо, страхует бровку. После отбора успевает к отскоку у чужих ворот и простреливает назад.",
+        "traits": [
+          "cover",
+          "late",
+          "link"
+        ]
+      },
+      "skills": {
+        "speed": 87,
+        "acceleration": 86,
+        "agility": 84,
+        "strength": 84,
+        "stamina": 97,
+        "control": 82,
+        "dribble": 80,
+        "shortPass": 83,
+        "longPass": 83,
+        "crossing": 86,
+        "finishing": 73,
+        "longShot": 77,
+        "power": 85,
+        "heading": 71,
+        "setPiece": 70,
+        "tackle": 87,
+        "marking": 86,
+        "interception": 88,
+        "positioning": 86,
+        "aerial": 80,
+        "vision": 79,
+        "movement": 84,
+        "instinct": 74,
+        "composure": 82,
+        "leadership": 78,
+        "reflexes": 15,
+        "handling": 13,
+        "rushing": 26
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "nigeria",
+          "brazil",
+          "brazilReport"
+        ],
+        "confidence": "high",
+        "basis": "Забил Нигерии и включался под прострел против Бразилии. Совмещает оборону правой зоны с рывками в штрафную."
+      },
+      "face": "p22",
+      "iris": "#76818e",
+      "head": {
+        "wide": -0.15,
+        "long": -0.27,
+        "jaw": -0.35,
+        "profile": 0.42,
+        "cheek": -0.17,
+        "wing": 0.31,
+        "orbit": 0.31,
+        "lips": 0.21,
+        "chin": -0.08,
+        "mouth": 0.1,
+        "asymmetry": -0.25,
+        "lids": [
+          0.12,
+          0.12
+        ]
+      }
+    },
+    {
+      "name": "DEN-21",
+      "number": 21,
+      "height": 180,
+      "build": 0.96,
+      "skin": "#e9b594",
+      "hair": "short",
+      "hairColor": "#8d6034",
+      "role": "winger",
+      "runBox": 0.94,
+      "trackBack": 0.99,
+      "work": 0.98,
+      "profile": {
+        "position": "CM",
+        "foot": "B",
+        "style": "Рывок с дальней стороны",
+        "moves": {
+          "side": "outside",
+          "back": "drag",
+          "sprint": "double"
+        },
+        "detail": "Поддерживает защитника справа, проходит по краю. Пока соперник смотрит на мяч, врывается на дальнюю под прострел.",
+        "traits": [
+          "burst",
+          "late",
+          "cross"
+        ]
+      },
+      "skills": {
+        "speed": 92,
+        "acceleration": 91,
+        "agility": 90,
+        "strength": 79,
+        "stamina": 97,
+        "control": 88,
+        "dribble": 88,
+        "shortPass": 86,
+        "longPass": 84,
+        "crossing": 88,
+        "finishing": 83,
+        "longShot": 86,
+        "power": 85,
+        "heading": 73,
+        "setPiece": 79,
+        "tackle": 74,
+        "marking": 74,
+        "interception": 84,
+        "positioning": 80,
+        "aerial": 80,
+        "vision": 86,
+        "movement": 89,
+        "instinct": 85,
+        "composure": 84,
+        "leadership": 69,
+        "reflexes": 17,
+        "handling": 12,
+        "rushing": 25
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "jorgensen",
+          "brazil",
+          "quarter",
+          "analysis"
+        ],
+        "confidence": "high",
+        "basis": "Забил Бразилии после розыгрыша штрафного и паса Бриана. В отчёте отмечена работа по всей правой бровке."
+      },
+      "face": "p17",
+      "iris": "#64777d",
+      "head": {
+        "wide": 0.39,
+        "long": -0.08,
+        "jaw": -0.32,
+        "profile": -0.33,
+        "cheek": 0.18,
+        "wing": 0.41,
+        "orbit": 0.22,
+        "lips": 0.3,
+        "chin": 0.45,
+        "mouth": 0.19,
+        "asymmetry": 0.18,
+        "lids": [
+          0.2,
+          0.21
+        ]
+      }
+    },
+    {
+      "name": "DEN-11",
+      "number": 11,
+      "height": 186,
+      "build": 0.99,
+      "skin": "#e9b594",
+      "hair": "short",
+      "hairColor": "#8d6034",
+      "role": "false9",
+      "runBehind": 0.87,
+      "shoot": 1.21,
+      "touch": 0.96,
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Обводка с ускорением",
+        "moves": {
+          "side": "vcut",
+          "back": "drag",
+          "sprint": "double"
+        },
+        "detail": "Отходит в свободный коридор за мячом, проходит один в один. Может сыграть вдоль ворот или пробить сам.",
+        "traits": [
+          "drop",
+          "burst",
+          "cutIn",
+          "creator"
+        ]
+      },
+      "skills": {
+        "speed": 94,
+        "acceleration": 94,
+        "agility": 95,
+        "strength": 79,
+        "stamina": 86,
+        "control": 97,
+        "dribble": 98,
+        "shortPass": 95,
+        "longPass": 86,
+        "crossing": 89,
+        "finishing": 93,
+        "longShot": 90,
+        "power": 89,
+        "heading": 74,
+        "setPiece": 81,
+        "tackle": 43,
+        "marking": 45,
+        "interception": 57,
+        "positioning": 69,
+        "aerial": 80,
+        "vision": 92,
+        "movement": 93,
+        "instinct": 95,
+        "composure": 94,
+        "leadership": 84,
+        "reflexes": 18,
+        "handling": 13,
+        "rushing": 22
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "brian",
+          "nigeria",
+          "quarter",
+          "analysis"
+        ],
+        "confidence": "high",
+        "basis": "Забил Нигерии и Бразилии. В четвертьфинале также отдал голевой пас на Йоргенсена."
+      },
+      "face": "p13",
+      "iris": "#758576",
+      "head": {
+        "wide": -0.35,
+        "long": -0.62,
+        "jaw": -0.02,
+        "profile": 0.17,
+        "cheek": -0.32,
+        "wing": 0.35,
+        "orbit": 0.28,
+        "lips": -0.24,
+        "chin": -0.21,
+        "mouth": -0.34,
+        "asymmetry": -0.35,
+        "lids": [
+          0.15,
+          0.17
+        ]
+      }
+    },
+    {
+      "name": "DEN-18",
+      "number": 18,
+      "height": 190,
+      "build": 1.06,
+      "skin": "#e9b594",
+      "hair": "short",
+      "hairColor": "#af823f",
+      "role": "target",
+      "shoot": 1.15,
+      "runBox": 0.96,
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Удар в касание",
+        "moves": {
+          "side": "sole",
+          "back": "shield",
+          "sprint": "outside"
+        },
+        "detail": "Принимает на грудь спиной к воротам. При скидке партнёра бьёт в касание или идёт на подачу.",
+        "traits": [
+          "target",
+          "post"
+        ]
+      },
+      "skills": {
+        "speed": 77,
+        "acceleration": 77,
+        "agility": 76,
+        "strength": 89,
+        "stamina": 81,
+        "control": 81,
+        "dribble": 74,
+        "shortPass": 80,
+        "longPass": 71,
+        "crossing": 62,
+        "finishing": 87,
+        "longShot": 86,
+        "power": 90,
+        "heading": 93,
+        "setPiece": 70,
+        "tackle": 38,
+        "marking": 37,
+        "interception": 45,
+        "positioning": 62,
+        "aerial": 87,
+        "vision": 75,
+        "movement": 83,
+        "instinct": 91,
+        "composure": 83,
+        "leadership": 73,
+        "reflexes": 13,
+        "handling": 12,
+        "rushing": 24
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "nigeria",
+          "goals",
+          "brazil"
+        ],
+        "confidence": "high",
+        "basis": "Открыл счёт с Нигерией, начал обе игры на вылет. В обоих матчах уступал место Санду."
+      },
+      "face": "p18",
+      "iris": "#76818e",
+      "head": {
+        "wide": 0.51,
+        "long": -0.61,
+        "jaw": 0.06,
+        "profile": -0.36,
+        "cheek": -0.37,
+        "wing": 0.39,
+        "orbit": 0.24,
+        "lips": -0.14,
+        "chin": 0.34,
+        "mouth": -0.25,
+        "asymmetry": -0.2,
+        "lids": [
+          0.14,
+          0.15
+        ]
+      }
+    }
+  ],
+  "bench": [
+    {
+      "name": "DEN-16",
+      "number": 16,
+      "height": 191,
+      "build": 1.02,
+      "skin": "#e9b594",
+      "hair": "thin",
+      "hairColor": "#af823f",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Ловля на линии",
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        },
+        "detail": "Старается удержать мяч при первом ударе. После паузы посылает его высоко к центрфорварду.",
+        "traits": [
+          "line",
+          "launch"
+        ]
+      },
+      "skills": {
+        "speed": 56,
+        "acceleration": 63,
+        "agility": 70,
+        "strength": 83,
+        "stamina": 72,
+        "control": 63,
+        "dribble": 49,
+        "shortPass": 69,
+        "longPass": 74,
+        "crossing": 39,
+        "finishing": 27,
+        "longShot": 34,
+        "power": 78,
+        "heading": 54,
+        "setPiece": 32,
+        "tackle": 36,
+        "marking": 35,
+        "interception": 56,
+        "positioning": 85,
+        "aerial": 78,
+        "vision": 70,
+        "movement": 41,
+        "instinct": 21,
+        "composure": 83,
+        "leadership": 73,
+        "reflexes": 82,
+        "handling": 81,
+        "rushing": 75
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "krogh",
+          "saudi",
+          "france"
+        ],
+        "confidence": "low",
+        "basis": "Оставался в запасе. Общая модель игры на линии, ввод и правая нога указаны с низкой уверенностью."
+      },
+      "face": "p04",
+      "iris": "#657c8b",
+      "head": {
+        "wide": -0.55,
+        "long": 0.28,
+        "jaw": 0.32,
+        "profile": -0.08,
+        "cheek": 0.33,
+        "wing": 0.38,
+        "orbit": 0.25,
+        "lips": 0.03,
+        "chin": -0.34,
+        "mouth": -0.08,
+        "asymmetry": 0.27,
+        "lids": [
+          0.18,
+          0.17
+        ]
+      },
+      "gloves": "#e8e4d9",
+      "glovesCuff": "#d51e35"
+    },
+    {
+      "name": "DEN-2",
+      "number": 2,
+      "height": 191,
+      "build": 1.08,
+      "skin": "#f3c4a2",
+      "hair": "short",
+      "hairColor": "#af823f",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "L",
+        "style": "Верх на фланге",
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        },
+        "detail": "Опускается глубже по левому краю и при навесе помогает центральным защитникам. Может сам замкнуть стандарт.",
+        "traits": [
+          "cover",
+          "post"
+        ]
+      },
+      "skills": {
+        "speed": 74,
+        "acceleration": 72,
+        "agility": 70,
+        "strength": 92,
+        "stamina": 86,
+        "control": 73,
+        "dribble": 71,
+        "shortPass": 77,
+        "longPass": 81,
+        "crossing": 80,
+        "finishing": 63,
+        "longShot": 75,
+        "power": 88,
+        "heading": 88,
+        "setPiece": 69,
+        "tackle": 84,
+        "marking": 82,
+        "interception": 83,
+        "positioning": 85,
+        "aerial": 89,
+        "vision": 75,
+        "movement": 69,
+        "instinct": 63,
+        "composure": 81,
+        "leadership": 77,
+        "reflexes": 16,
+        "handling": 12,
+        "rushing": 24
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "saudi",
+          "france",
+          "brazil"
+        ],
+        "confidence": "medium",
+        "basis": "В старте с Францией, на замене с Бразилией. Силовой вариант для края."
+      },
+      "face": "p16",
+      "iris": "#76818e",
+      "head": {
+        "wide": 0.01,
+        "long": 0.26,
+        "jaw": 0.15,
+        "profile": 0.06,
+        "cheek": -0.36,
+        "wing": 0.28,
+        "orbit": 0.34,
+        "lips": -0.15,
+        "chin": 0.39,
+        "mouth": -0.25,
+        "asymmetry": -0.03,
+        "lids": [
+          0.21,
+          0.23
+        ]
+      }
+    },
+    {
+      "name": "DEN-13",
+      "number": 13,
+      "height": 183,
+      "build": 1.03,
+      "skin": "#e9b594",
+      "hair": "short",
+      "hairColor": "#8d6034",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Защита стыка зон",
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "outside"
+        },
+        "detail": "Охраняет разрыв между центром и правым защитником. Разворачивает соперника к бровке и играет просто.",
+        "traits": [
+          "cover",
+          "stop"
+        ]
+      },
+      "skills": {
+        "speed": 79,
+        "acceleration": 79,
+        "agility": 74,
+        "strength": 87,
+        "stamina": 84,
+        "control": 73,
+        "dribble": 70,
+        "shortPass": 75,
+        "longPass": 71,
+        "crossing": 67,
+        "finishing": 41,
+        "longShot": 59,
+        "power": 78,
+        "heading": 78,
+        "setPiece": 52,
+        "tackle": 83,
+        "marking": 83,
+        "interception": 80,
+        "positioning": 84,
+        "aerial": 83,
+        "vision": 70,
+        "movement": 57,
+        "instinct": 51,
+        "composure": 78,
+        "leadership": 72,
+        "reflexes": 15,
+        "handling": 10,
+        "rushing": 22
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "france",
+          "back"
+        ],
+        "confidence": "medium",
+        "basis": "Вышел против Франции в обороне, в перерыве заменён Колдингом. Универсал для правой и центральной зон."
+      },
+      "face": "p05",
+      "iris": "#64777d",
+      "head": {
+        "wide": -0.43,
+        "long": -0.26,
+        "jaw": -0.27,
+        "profile": -0.12,
+        "cheek": -0.22,
+        "wing": 0.36,
+        "orbit": 0.27,
+        "lips": 0.3,
+        "chin": 0.47,
+        "mouth": 0.19,
+        "asymmetry": -0.1,
+        "lids": [
+          0.24,
+          0.23
+        ]
+      }
+    },
+    {
+      "name": "DEN-14",
+      "number": 14,
+      "height": 191,
+      "build": 1.03,
+      "skin": "#f3c4a2",
+      "hair": "short",
+      "hairColor": "#8d6034",
+      "role": "box2box",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "Скидка из центра",
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "body"
+        },
+        "detail": "Снимает высокую передачу в середине поля, отдаёт накоротке. Вторым темпом добегает к подаче.",
+        "traits": [
+          "screen",
+          "late",
+          "target"
+        ]
+      },
+      "skills": {
+        "speed": 73,
+        "acceleration": 74,
+        "agility": 69,
+        "strength": 90,
+        "stamina": 82,
+        "control": 80,
+        "dribble": 75,
+        "shortPass": 82,
+        "longPass": 79,
+        "crossing": 71,
+        "finishing": 72,
+        "longShot": 79,
+        "power": 86,
+        "heading": 90,
+        "setPiece": 65,
+        "tackle": 79,
+        "marking": 81,
+        "interception": 79,
+        "positioning": 82,
+        "aerial": 88,
+        "vision": 80,
+        "movement": 78,
+        "instinct": 76,
+        "composure": 78,
+        "leadership": 77,
+        "reflexes": 14,
+        "handling": 11,
+        "rushing": 24
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "nigeria",
+          "africa",
+          "saudi"
+        ],
+        "confidence": "medium",
+        "basis": "Играл с первых минут с Саудовской Аравией, был удалён с ЮАР, вышел вместо Бриана с Нигерией."
+      },
+      "face": "p12",
+      "iris": "#76818e",
+      "head": {
+        "wide": -0.47,
+        "long": -0.08,
+        "jaw": -0.4,
+        "profile": 0.21,
+        "cheek": 0.23,
+        "wing": 0.37,
+        "orbit": 0.26,
+        "lips": 0.21,
+        "chin": -0.11,
+        "mouth": 0.1,
+        "asymmetry": 0.02,
+        "lids": [
+          0.22,
+          0.24
+        ]
+      }
+    },
+    {
+      "name": "DEN-15",
+      "number": 15,
+      "height": 176,
+      "build": 1.13,
+      "skin": "#e9b594",
+      "hair": "none",
+      "hairColor": "#8d6034",
+      "role": "destroyer",
+      "profile": {
+        "position": "DM",
+        "foot": "R",
+        "style": "Силовой прессинг",
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        },
+        "detail": "Быстро сближается и отбирает мяч корпусом. Выиграв стык, отдаёт ближнему и закрывает центр.",
+        "traits": [
+          "screen",
+          "stop"
+        ]
+      },
+      "skills": {
+        "speed": 76,
+        "acceleration": 80,
+        "agility": 74,
+        "strength": 98,
+        "stamina": 91,
+        "control": 77,
+        "dribble": 70,
+        "shortPass": 80,
+        "longPass": 77,
+        "crossing": 64,
+        "finishing": 62,
+        "longShot": 87,
+        "power": 93,
+        "heading": 65,
+        "setPiece": 73,
+        "tackle": 91,
+        "marking": 86,
+        "interception": 87,
+        "positioning": 86,
+        "aerial": 80,
+        "vision": 75,
+        "movement": 70,
+        "instinct": 64,
+        "composure": 76,
+        "leadership": 85,
+        "reflexes": 16,
+        "handling": 14,
+        "rushing": 24
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "tofting",
+          "france",
+          "brazil"
+        ],
+        "confidence": "medium",
+        "basis": "Вышел в перерыве четвертьфинала вместо Нильсена. В модели оборонительная смена для усиления борьбы."
+      },
+      "face": "p19",
+      "iris": "#758576",
+      "head": {
+        "wide": -0.51,
+        "long": 0.1,
+        "jaw": 0.45,
+        "profile": -0.4,
+        "cheek": -0.12,
+        "wing": 0.37,
+        "orbit": 0.26,
+        "lips": 0.12,
+        "chin": 0.24,
+        "mouth": 0.01,
+        "asymmetry": 0.15,
+        "lids": [
+          0.2,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "DEN-8",
+      "number": 8,
+      "height": 178,
+      "build": 0.99,
+      "skin": "#e9b594",
+      "hair": "short",
+      "hairColor": "#af823f",
+      "role": "regista",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "Перевод из центра",
+        "moves": {
+          "side": "body",
+          "back": "hook",
+          "sprint": "outside"
+        },
+        "detail": "Делает шаг назад под передачу, получает лицом к чужим воротам и переводит на свободный край.",
+        "traits": [
+          "switch",
+          "link"
+        ]
+      },
+      "skills": {
+        "speed": 77,
+        "acceleration": 78,
+        "agility": 80,
+        "strength": 81,
+        "stamina": 88,
+        "control": 82,
+        "dribble": 78,
+        "shortPass": 86,
+        "longPass": 87,
+        "crossing": 84,
+        "finishing": 73,
+        "longShot": 85,
+        "power": 87,
+        "heading": 70,
+        "setPiece": 88,
+        "tackle": 76,
+        "marking": 74,
+        "interception": 80,
+        "positioning": 78,
+        "aerial": 70,
+        "vision": 85,
+        "movement": 75,
+        "instinct": 73,
+        "composure": 83,
+        "leadership": 78,
+        "reflexes": 14,
+        "handling": 12,
+        "rushing": 21
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "nigeria",
+          "saudi"
+        ],
+        "confidence": "medium",
+        "basis": "Сменил Йоргенсена в первой игре и капитана в матче с Нигерией. Удерживает мяч через пас."
+      },
+      "face": "p14",
+      "iris": "#657c8b",
+      "head": {
+        "wide": -0.23,
+        "long": 0.09,
+        "jaw": 0.36,
+        "profile": 0.13,
+        "cheek": -0.07,
+        "wing": 0.33,
+        "orbit": 0.3,
+        "lips": 0.03,
+        "chin": -0.32,
+        "mouth": -0.08,
+        "asymmetry": 0,
+        "lids": [
+          0.21,
+          0.23
+        ]
+      }
+    },
+    {
+      "name": "DEN-19",
+      "number": 19,
+      "height": 183,
+      "build": 0.99,
+      "skin": "#f3c4a2",
+      "hair": "short",
+      "hairColor": "#af823f",
+      "role": "poacher",
+      "runBehind": 0.97,
+      "shoot": 1.18,
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Свежие ноги",
+        "moves": {
+          "side": "outside",
+          "back": "hook",
+          "sprint": "body"
+        },
+        "detail": "Сразу после выхода ищет пространство на плече защитника. Первым касанием толкает мяч за опекуна и бьёт.",
+        "traits": [
+          "burst",
+          "poach",
+          "post"
+        ]
+      },
+      "skills": {
+        "speed": 90,
+        "acceleration": 91,
+        "agility": 86,
+        "strength": 83,
+        "stamina": 87,
+        "control": 87,
+        "dribble": 82,
+        "shortPass": 78,
+        "longPass": 72,
+        "crossing": 61,
+        "finishing": 91,
+        "longShot": 82,
+        "power": 86,
+        "heading": 88,
+        "setPiece": 70,
+        "tackle": 41,
+        "marking": 40,
+        "interception": 52,
+        "positioning": 60,
+        "aerial": 87,
+        "vision": 81,
+        "movement": 92,
+        "instinct": 94,
+        "composure": 85,
+        "leadership": 73,
+        "reflexes": 14,
+        "handling": 11,
+        "rushing": 23
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "report",
+          "foot",
+          "sand",
+          "nigeria",
+          "goals",
+          "brazil"
+        ],
+        "confidence": "high",
+        "basis": "В игре с Нигерией отличился сразу после выхода на поле. С Бразилией снова сменил Мёллера."
+      },
+      "face": "p03",
+      "iris": "#758576",
+      "head": {
+        "wide": 0.47,
+        "long": -0.43,
+        "jaw": -0.06,
+        "profile": -0.04,
+        "cheek": 0.08,
+        "wing": 0.4,
+        "orbit": 0.23,
+        "lips": -0.23,
+        "chin": -0.23,
+        "mouth": -0.34,
+        "asymmetry": -0.07,
+        "lids": [
+          0.25,
+          0.24
+        ]
+      }
+    }
+  ],
+  "style": "den98",
+  "study": {
+    "period": "ЧМ-1998",
+    "searchName": "Denmark World Cup 1998",
+    "plan": {
+      "lines": [
+        [
+          5,
+          4,
+          3,
+          12
+        ],
+        [
+          10,
+          7,
+          6,
+          21
+        ],
+        [
+          11,
+          18
+        ]
+      ],
+      "route": "mixed",
+      "backs": "alternate",
+      "press": "centre",
+      "pace": "fast",
+      "kickoff": [
+        11,
+        18
+      ],
+      "setPieces": {
+        "right": 21,
+        "left": 10,
+        "near": 3,
+        "penalty": 10,
+        "free": 10,
+        "distant": 18
+      }
+    },
+    "sources": {
+      "numbers": "https://www.planetworldcup.com/CUPS/1998/squad_den98.html",
+      "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/zauhenrg5nnnhxeurhlh-compressed.pdf#page=17",
+      "foot": "https://www.transfermarkt.com/denmark/kader/verein/3436/saison_id/1997/plus/1",
+      "height": "https://www.footballsquads.co.uk/national/worldcup/wc1998/denmark.htm",
+      "saudi": "https://www.dbu.dk/landshold/landsholdsdatabasen/MatchInfo/368",
+      "africa": "https://www.11v11.com/matches/south-africa-v-denmark-18-june-1998-265584/",
+      "france": "https://www.dbu.dk/landshold/landsholdsdatabasen/MatchInfo/366",
+      "nigeria": "https://www.dbu.dk/landshold/landsholdsdatabasen/MatchInfo/360",
+      "brazil": "https://www.dbu.dk/landshold/landsholdsdatabasen/MatchInfo/354",
+      "analysis": "https://www.irishtimes.com/sport/brazil-end-a-fantastic-adventure-1.169917",
+      "goals": "https://www.latimes.com/archives/la-xpm-1998-jun-29-sp-64754-story.html",
+      "brazilReport": "https://www.latimes.com/archives/la-xpm-1998-jul-04-sp-720-story.html",
+      "quarter": "https://www.planetworldcup.com/CUPS/1998/qf_bra_v_den.html",
+      "heintze": "https://www.dbu.dk/landshold/landsholdsdatabasen/playerInfo/984",
+      "hogh": "https://en.wikipedia.org/wiki/Jes_H%C3%B8gh",
+      "colding": "https://www.sofascore.com/football/player/soren-colding/1421769",
+      "back": "https://haslund.info/10_danmark/20_spillere/colsor.asp",
+      "nielsen": "https://www.sofascore.com/football/player/allan-nielsen/1421776",
+      "michael": "https://www.sofascore.com/football/player/michael-laudrup/1420731",
+      "brian": "https://www.sofascore.com/football/player/brian-laudrup/1421772",
+      "jorgensen": "https://www.sofascore.com/football/player/martin-jorgensen/2025",
+      "sand": "https://www.sofascore.com/football/player/ebbe-sand/228",
+      "tofting": "https://www.sofascore.com/football/player/stig-tofting/1422048",
+      "krogh": "https://www.dbu.dk/landshold/landsholdsdatabasen/PlayerInfo/1228"
+    },
+    "note": "Стартовые одиннадцать по протоколам с Нигерией и Бразилией. В группе оборона садилась глубже. В ряде списков №6 отнесён к защитникам, здесь страхует перед ними с рывками вперёд. №12 справа в защите, №21 в полузащите справа, №10 начинает левее. В реальных матчах применяли быстрые розыгрыши штрафных. Реализация в игре зависит от стандартных правил движка. Ногу №5, №7 и резервного вратаря, распределение угловых, финты и часть характеристик замен считаем приближёнными. Для №4 и №14 высота по анкетам игроков, данные в сводной таблице турнира расходятся.",
+    "confidence": "medium"
+  }
+}

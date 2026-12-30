@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 import { goalMinute } from './telecast.js';
 
 export function endOfPeriod(period) {
-  return CONFIG.match.gameMinutes * 30 * period;
+  return CONFIG.match.gameMinutes * 30 * Math.min(period,2) + Math.max(0,period-2)*900;
 }
 
 export function stoppageTime(period, lost) {
@@ -53,13 +53,18 @@ export class Fixture {
       m.restart?.type !== 'penalty' && !m._penaltyFlight;
   }
 
+  intervalAfter(knockout,score) {
+    return this.period===1 || (knockout && this.period<4 && score[0]===score[1]);
+  }
+
   changeEnds(m) {
-    this.period = 2;
+    m.clock = endOfPeriod(this.period);
+    this.period++;
     this.added = this.current = null;
-    m.clock = endOfPeriod(1);
     m.stoppage = 0;
-    setEnds(m.teams,-1);
-    return 1 - this.opener;
+    const first=this.period%2===1;
+    setEnds(m.teams,first?1:-1);
+    return first ? this.opener : 1-this.opener;
   }
 
   shot(m,p) {

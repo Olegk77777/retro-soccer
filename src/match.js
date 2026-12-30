@@ -326,6 +326,9 @@ export class Match {
   // Расстановка на розыгрыш с центра. kickingIdx — кто разыгрывает.
   get inCut() {return this.restart?.recovery || this.discipline?.cam || this.changes?.cam;}
   get watching() { return !this.teams.includes(this.humanTeam); }
+  get goldenGoal() {return this.cup?.knockout && this.fixture.period>2 && this.score[0]!==this.score[1];}
+  get needsSeries() {return this.cup?.knockout && !this.fixture.abandoned && !this.fixture.series &&
+    this.fixture.period===4 && this.score[0]===this.score[1];}
   get interval() { return this.state === 'halftime' || this.state === 'fulltime'; }
 
   chooseTeam(index) {
@@ -844,6 +847,7 @@ export class Match {
       if (!alive || this._actionPressed()) {
         this.celebration.stop();
         if (!this.startReplay()) {
+          if(this.goldenGoal)return this.fullTime();
           this.goals.reset();
           this.kickoff(this.kickoffTeam);
           playWhistle('kickoff'); // возобновление с центра
@@ -870,7 +874,7 @@ export class Match {
 
     if (this.interval) {
       const delay = this.state === 'halftime' ? M.halftimePause : M.fulltimePause;
-      if (this.watching && this.stateTimer >= delay) this.nextPeriod();
+      if (this.watching && this.stateTimer >= delay && (!this.cup || this.state==='halftime' || this.needsSeries)) this.nextPeriod();
       return;
     }
     if (this.state==='restart' && this.restart?.phase==='dead' &&
@@ -885,7 +889,7 @@ export class Match {
     }
     if (this.state === 'play' || this.state === 'restart') {
       if (this.fixture.advance(this,dt)) {
-        this.endPeriod(this.fixture.period === 1);
+        this.endPeriod(this.fixture.intervalAfter(this.cup?.knockout,this.score));
         return;
       }
       // Владение для плашки статистики — по кадрам живой игры, как в sim.js
@@ -2574,6 +2578,7 @@ export class Match {
     if (this.replayTag) this.replayTag.classList.remove('show');
     document.body.classList.remove('replaying');
     this.controlledMarker.visible = !this.watching;
+    if(this.goldenGoal)return this.fullTime();
     this.goals.reset();
     this.kickoff(this.kickoffTeam);
     playWhistle('kickoff'); // возобновление с центра
@@ -2601,6 +2606,10 @@ export class Match {
     this.hud.flash.classList.remove('show');
     this.hud.card?.classList.remove('show');
     this.flashTimer = this.goalCardTimer = 0;
+    if(this.cup && !half && !this.needsSeries) {
+      if(this.fixture.abandoned)this.score=this.teams[0].players.length<CONFIG.match.discipline.minimum?[0,3]:[3,0];
+      this.cup.finish(this);
+    }
     this.updateHUD();
     this.showStatsCard();
   }
@@ -2616,13 +2625,17 @@ export class Match {
   nextPeriod() {
     if (!this.interval) return;
     // Новая пара только для следующего матча, включая отдельную тренировку пенальти.
+    if(this.cup && this.state==='fulltime') {
+      if(this.needsSeries)this.startShootout();
+      return;
+    }
     if(this.state==='fulltime')this.onRematch?.();
     if(this.fixture.practice) return this.startShootout(true,1-this.fixture.series.first);
     this.input.clear();
     this.hud.statsCard.classList.remove('show');
     this.goals.reset();
     if (this.state === 'halftime') {
-      for (const p of this._all) p.fitness.half();
+      if(this.fixture.period===1)for (const p of this._all) p.fitness.half();
       this.kickoff(this.fixture.changeEnds(this));
       if (!this.watching && this.teams[this.kickoffTeam] !== this.humanTeam)
         this._setTempHint(this.humanTeam.side === 1 ? 'АТАКУЕМ ВПРАВО →' : '← АТАКУЕМ ВЛЕВО',3);
@@ -2771,7 +2784,7 @@ export class Match {
     const period = this.fixture.period;
     if (this._hudSecond !== second || this._hudPeriod !== period) {
       const time = clockText(this.clock,period);
-      if (this._hudPeriod !== period) this.hud.period.textContent = period === 1 ? 'I' : 'II';
+      if (this._hudPeriod !== period) this.hud.period.textContent = ['','I','II','III','IV'][period];
       this._hudPeriod = period;
       if (this.hud.time.textContent !== time) this.hud.time.textContent = time;
       this._hudSecond = second;

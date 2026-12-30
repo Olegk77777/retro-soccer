@@ -13,6 +13,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cupPack } from './cup-pack.mjs';
 import { auditTeam, researchBrief } from './scout.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,11 +66,14 @@ if (missing.length) {
   process.exit(1);
 }
 
+const {squads,cup}=cupPack(teams);
 mkdirSync(resolve(PACKS, TARGET, 'teams'), { recursive: true });
 writeJSON(resolve(PACKS, TARGET, 'teams/home.json'), teams.home);
 writeJSON(resolve(PACKS, TARGET, 'teams/away.json'), teams.away);
 
+for(const [id,squad] of Object.entries(squads))writeJSON(resolve(PACKS,TARGET,'teams/'+id+'.json'),squad);
 writeJSON(resolve(PACKS, TARGET, 'pack.json'), {
+  cup,
   id: aliases.id,
   title: aliases.title,
   licensing: 'clean',
@@ -88,5 +92,5 @@ writeJSON(resolve(PACKS, TARGET, 'pack.json'), {
 });
 
 console.log(`Готово: пак ${TARGET} собран из ${aliases.source}.`);
-console.log(`  команды: ${teams.home.name} — ${teams.away.name}`);
-console.log(`  заменено фамилий: ${Object.keys(aliases.players).length}`);
+console.log('  сборных в Кубке мира',cup.teams.length);
+console.log('  псевдонимов в десяти новых заявках',Object.values(squads).reduce((n,t)=>n+t.squad.length+t.bench.length,0));

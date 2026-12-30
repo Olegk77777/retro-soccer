@@ -5,8 +5,13 @@ import {Player} from './player.js';
 import {Bench,coachChange} from './bench.js';
 import {rebuildTeam} from './roles.js';
 import {goalMinute} from './telecast.js';
+import {endOfPeriod} from './fixture.js';
 import {dressPlayers} from './sleeves.js';
 import {ChangeScene} from './change-scene.js';
+
+function betweenPeriods(m) {
+  return !m.restart && m.fixture.period>1 && m.clock===endOfPeriod(m.fixture.period-1);
+}
 
 export class Changes extends ChangeScene {
   constructor(m) {
@@ -103,7 +108,7 @@ export class Changes extends ChangeScene {
     const t=m.teams.find(q=>q.bench.pending.length);
     if(!t)return false;
     const {off,on}=t.bench.pending[0];
-    const minute=m.fixture.period===2 && m.clock===2700 ? '46′' : goalMinute(m.clock,m.fixture.period);
+    const minute=betweenPeriods(m) ? (m.clock/60+1)+'′' : goalMinute(m.clock,m.fixture.period);
     this.start(off,this.prepare(t,on),minute);
     return true;
   }
@@ -123,7 +128,7 @@ export class Changes extends ChangeScene {
     off.scanTarget=on.scanTarget=null;
     t.bench.commit(off,on,minute);
     t.bench.last=m.clock/60;
-    if(r || m.clock!==2700)m.stoppage+=CONFIG.match.stoppage.substitute;
+    if(!betweenPeriods(m))m.stoppage+=CONFIG.match.stoppage.substitute;
 
     // Не меняем массивы на месте. В уже записанных голах по тому же
     // индексу должен оставаться партнёр, действительно сыгравший эпизод.

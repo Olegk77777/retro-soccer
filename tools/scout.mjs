@@ -11,7 +11,8 @@ const file=fileURLToPath(import.meta.url);
 const base=resolve(dirname(file),'../data');
 const read=path=>JSON.parse(readFileSync(path,'utf8'));
 const source=resolve(base,'packs/wc98-real');
-const defaults=Object.values(read(resolve(source,'pack.json')).teams).map(name=>resolve(source,name));
+const defaults=readdirSync(resolve(source,'teams')).filter(n=>n.endsWith('.json')).sort()
+  .map(name=>resolve(source,'teams',name));
 const roles=read(resolve(base,'roles.json')).roles.map(r=>r.id);
 const styles=read(resolve(base,'styles.json')).styles;
 const filled=s=>typeof s==='string' && s.trim().length>0;
@@ -230,7 +231,10 @@ export function auditTeam(team,catalog=styles) {
   const squad=Array.isArray(team.squad)?team.squad:[];
   check(squad.length===11,'В стартовом составе должно быть 11 игроков');
   const numbers=new Set();
-  for(const [i,p] of squad.entries()) {
+  const bench=team.bench || [];
+  if(team.bench) check(bench.length===7 && bench.filter(p=>p.profile?.position==='GK').length===1,
+    'В резерве нужны один вратарь и шесть полевых игроков');
+  for(const [i,p] of [...squad,...bench].entries()) {
     const f=p.profile || {}, s=p.skills || {}, e=p.study || {};
     const prefix=(p.name||'Игрок '+i)+' · ';
     check(filled(p.name) && Number.isInteger(p.number) && p.number>0 && !numbers.has(p.number),
@@ -238,8 +242,8 @@ export function auditTeam(team,catalog=styles) {
     numbers.add(p.number);
     check(hasEvidence(e,refs),
       prefix+'проверь наблюдение, уверенность и ссылки на источники');
-    check(Object.hasOwn(WEIGHTS,f.position) && (f.position==='GK')===(i===0) &&
-      (i===0 || roles.includes(p.role)) && ['L','B','R'].includes(f.foot),prefix+'неизвестная позиция, роль или нога');
+    check(Object.hasOwn(WEIGHTS,f.position) && (i>=11 || (f.position==='GK')===(i===0)) &&
+      (f.position==='GK' || roles.includes(p.role)) && ['L','B','R'].includes(f.foot),prefix+'неизвестная позиция, роль или нога');
     check(filled(f.style) && filled(f.detail) && Array.isArray(f.traits) && f.traits.length>0 &&
       new Set(f.traits).size===f.traits.length && f.traits.every(k=>Object.hasOwn(TRAITS,k)),
       prefix+'нужны манера игры, описание и известные черты');

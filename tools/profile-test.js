@@ -63,9 +63,15 @@ export async function checkProfiles({match}) {
         return positions();
       };
       const base=positions(), attack=phase('attack'), defence=phase('defence');
-      ok(attack[1][0]>defence[1][0]+18 && attack[4][0]>defence[4][0]+13,'Подключения на краях');
-      ok(attack[1][1]<50 && attack[4][1]>50,'Поле всегда развёрнуто вправо');
-      ok(attack[9][0]>defence[9][0] && attack[10][0]>defence[10][0],'Перестроение впереди');
+      // При тройке центральных за ширину отвечают игроки следующей линии.
+      const {lines,shape}=t.style.tactics;
+      const width=lines[0].length===3 ? lines[1] : lines[0];
+      const left=width[0],right=width.at(-1);
+      ok(shape[left][1]<0 && shape[right][1]>0 && attack[left][1]<50 && attack[right][1]>50,
+        'Поле всегда развёрнуто вправо · '+t.data.name);
+      ok(attack[left][0]>defence[left][0]+18 && attack[right][0]>defence[right][0]+13,
+        'Подключения на краях · '+t.data.name);
+      ok(lines.at(-1).every(i=>attack[i][0]>defence[i][0]),'Перестроение впереди');
       ok(attack.concat(defence).flat().every(n=>n>=4 && n<=96),'Расстановка в границах поля');
       ok(JSON.stringify(phase('lineup'))===JSON.stringify(base),'Восстановлена схема');
       for(const [i,p] of squad.entries()) {

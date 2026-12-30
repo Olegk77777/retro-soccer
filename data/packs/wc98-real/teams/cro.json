@@ -1,0 +1,1648 @@
+{
+  "name": "ХОРВАТИЯ",
+  "cover": 9,
+  "style": "cro98",
+  "squad": [
+    {
+      "name": "CRO-1",
+      "number": 1,
+      "height": 184,
+      "build": 1.01,
+      "skin": "#d5a784",
+      "hair": "thin",
+      "hairColor": "#75533a",
+      "beard": "none",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Сейв и быстрый ввод",
+        "detail": "Встречает ближний удар на ногах. После спасения быстро ищет свободный край, не спешит покидать штрафную.",
+        "traits": [
+          "line",
+          "launch"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "skills": {
+        "speed": 61,
+        "acceleration": 72,
+        "agility": 85,
+        "strength": 83,
+        "stamina": 75,
+        "control": 65,
+        "dribble": 42,
+        "shortPass": 74,
+        "longPass": 83,
+        "crossing": 39,
+        "finishing": 17,
+        "longShot": 24,
+        "power": 81,
+        "heading": 35,
+        "setPiece": 44,
+        "tackle": 34,
+        "marking": 42,
+        "interception": 61,
+        "positioning": 93,
+        "aerial": 90,
+        "vision": 77,
+        "movement": 44,
+        "instinct": 18,
+        "composure": 95,
+        "leadership": 91,
+        "reflexes": 97,
+        "handling": 89,
+        "rushing": 77
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "ladic",
+          "bronze"
+        ],
+        "basis": "Отчёт отдельно отмечает игру с Германией и Нидерландами. Нога для паса выбрана условно.",
+        "confidence": "high",
+        "level": 90
+      },
+      "face": "p02",
+      "iris": "#657c8b",
+      "head": {
+        "wide": -0.52,
+        "long": 0.31,
+        "jaw": -0.15,
+        "profile": -0.06,
+        "cheek": 0.33,
+        "wing": -0.38,
+        "orbit": 0.23,
+        "lips": -0.13,
+        "chin": 0.3,
+        "mouth": 0.22,
+        "asymmetry": 0.32,
+        "lids": [
+          0.19,
+          0.17
+        ]
+      },
+      "gloves": "#e8e4d9",
+      "glovesCuff": "#f7f5ef"
+    },
+    {
+      "name": "CRO-17",
+      "number": 17,
+      "height": 182,
+      "build": 0.98,
+      "skin": "#e0b293",
+      "hair": "short",
+      "hairColor": "#533523",
+      "beard": "none",
+      "role": "wingback",
+      "profile": {
+        "position": "FB",
+        "foot": "L",
+        "style": "Скорость по левой",
+        "detail": "Разгоняется с собственной половины и подаёт с левой. Если защитник ждёт навеса, бьёт из-за штрафной.",
+        "traits": [
+          "overlap",
+          "burst",
+          "cross"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "skills": {
+        "speed": 98,
+        "acceleration": 97,
+        "agility": 92,
+        "strength": 80,
+        "stamina": 99,
+        "control": 91,
+        "dribble": 92,
+        "shortPass": 89,
+        "longPass": 90,
+        "crossing": 96,
+        "finishing": 76,
+        "longShot": 95,
+        "power": 97,
+        "heading": 70,
+        "setPiece": 86,
+        "tackle": 86,
+        "marking": 82,
+        "interception": 88,
+        "positioning": 86,
+        "aerial": 81,
+        "vision": 87,
+        "movement": 96,
+        "instinct": 77,
+        "composure": 90,
+        "leadership": 85,
+        "reflexes": 27,
+        "handling": 15,
+        "rushing": 23
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "analysis",
+          "roles",
+          "quarter",
+          "jarni"
+        ],
+        "basis": "Ширина слева и длинный рывок после отбора. Открыл счёт с Германией ударом издали.",
+        "confidence": "high",
+        "level": 92
+      },
+      "face": "p04",
+      "iris": "#57402a",
+      "head": {
+        "wide": -0.01,
+        "long": -0.57,
+        "jaw": -0.24,
+        "profile": 0.46,
+        "cheek": 0.33,
+        "wing": -0.27,
+        "orbit": 0.13,
+        "lips": -0.12,
+        "chin": 0.26,
+        "mouth": 0.22,
+        "asymmetry": 0.16,
+        "lids": [
+          0.12,
+          0.13
+        ]
+      }
+    },
+    {
+      "name": "CRO-20",
+      "number": 20,
+      "height": 180,
+      "build": 0.99,
+      "skin": "#d6a383",
+      "hair": "short",
+      "hairColor": "#533523",
+      "beard": "none",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Опека быстрого форварда",
+        "detail": "Повторяет движение нападающего в сторону бровки, отбирает на развороте. Разгружает центр передачей крайнему.",
+        "traits": [
+          "stop",
+          "cover"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "outside"
+        }
+      },
+      "skills": {
+        "speed": 89,
+        "acceleration": 92,
+        "agility": 87,
+        "strength": 85,
+        "stamina": 93,
+        "control": 81,
+        "dribble": 77,
+        "shortPass": 83,
+        "longPass": 78,
+        "crossing": 74,
+        "finishing": 49,
+        "longShot": 65,
+        "power": 82,
+        "heading": 86,
+        "setPiece": 56,
+        "tackle": 93,
+        "marking": 94,
+        "interception": 92,
+        "positioning": 90,
+        "aerial": 91,
+        "vision": 78,
+        "movement": 73,
+        "instinct": 51,
+        "composure": 86,
+        "leadership": 78,
+        "reflexes": 27,
+        "handling": 16,
+        "rushing": 24
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "quarter",
+          "simic"
+        ],
+        "basis": "По отчёту один из двух опекунов перед Штимацем. Взята версия со смещением к левому краю.",
+        "confidence": "high",
+        "level": 90
+      },
+      "face": "p03",
+      "iris": "#725338",
+      "head": {
+        "wide": -0.13,
+        "long": -0.03,
+        "jaw": 0.35,
+        "profile": -0.44,
+        "cheek": 0.08,
+        "wing": -0.25,
+        "orbit": 0.11,
+        "lips": 0.33,
+        "chin": 0.36,
+        "mouth": -0.04,
+        "asymmetry": -0.18,
+        "lids": [
+          0.19,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "CRO-4",
+      "number": 4,
+      "height": 188,
+      "build": 1.07,
+      "skin": "#d5a784",
+      "hair": "short",
+      "hairColor": "#533523",
+      "beard": "stubble",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Свободный защитник",
+        "detail": "Прикрывает спины партнёров и забирает верх. Первой передачей ищет свободного полузащитника, сам остаётся сзади.",
+        "traits": [
+          "cover",
+          "switch"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "hook"
+        }
+      },
+      "skills": {
+        "speed": 74,
+        "acceleration": 80,
+        "agility": 74,
+        "strength": 95,
+        "stamina": 84,
+        "control": 82,
+        "dribble": 72,
+        "shortPass": 86,
+        "longPass": 89,
+        "crossing": 66,
+        "finishing": 58,
+        "longShot": 79,
+        "power": 91,
+        "heading": 95,
+        "setPiece": 72,
+        "tackle": 94,
+        "marking": 91,
+        "interception": 96,
+        "positioning": 98,
+        "aerial": 92,
+        "vision": 87,
+        "movement": 63,
+        "instinct": 58,
+        "composure": 93,
+        "leadership": 95,
+        "reflexes": 30,
+        "handling": 17,
+        "rushing": 27
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "quarter",
+          "stimac"
+        ],
+        "basis": "По техническому отчёту либеро редко поддерживал атаку. Важнее всего надёжность выбора позиции.",
+        "confidence": "high",
+        "level": 93
+      },
+      "face": "p01",
+      "iris": "#5e5139",
+      "head": {
+        "wide": 0.5,
+        "long": -0.4,
+        "jaw": 0.44,
+        "profile": -0.02,
+        "cheek": 0.08,
+        "wing": -0.36,
+        "orbit": 0.21,
+        "lips": 0.32,
+        "chin": 0.41,
+        "mouth": -0.04,
+        "asymmetry": -0.02,
+        "lids": [
+          0.13,
+          0.11
+        ]
+      }
+    },
+    {
+      "name": "CRO-6",
+      "number": 6,
+      "height": 188,
+      "build": 1.05,
+      "skin": "#d09a71",
+      "hair": "short",
+      "hairColor": "#36251b",
+      "beard": "stubble",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Контакт и выход с мячом",
+        "detail": "Встречает форварда плечом, затем делает несколько шагов с мячом и ищет пас внутрь. Подключается на угловых.",
+        "traits": [
+          "stop",
+          "post",
+          "link"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "skills": {
+        "speed": 80,
+        "acceleration": 82,
+        "agility": 79,
+        "strength": 96,
+        "stamina": 87,
+        "control": 88,
+        "dribble": 82,
+        "shortPass": 89,
+        "longPass": 86,
+        "crossing": 72,
+        "finishing": 63,
+        "longShot": 74,
+        "power": 90,
+        "heading": 95,
+        "setPiece": 62,
+        "tackle": 95,
+        "marking": 96,
+        "interception": 92,
+        "positioning": 93,
+        "aerial": 94,
+        "vision": 86,
+        "movement": 75,
+        "instinct": 66,
+        "composure": 89,
+        "leadership": 92,
+        "reflexes": 28,
+        "handling": 17,
+        "rushing": 24
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "roles",
+          "quarter",
+          "bilic"
+        ],
+        "basis": "Персональная опека по отчёту. В отдельном разборе периода отмечена техника первого продвижения справа.",
+        "confidence": "high",
+        "level": 94
+      },
+      "face": "p15",
+      "iris": "#4e3727",
+      "head": {
+        "wide": 0.42,
+        "long": -0.05,
+        "jaw": 0.19,
+        "profile": -0.31,
+        "cheek": 0.18,
+        "wing": -0.34,
+        "orbit": 0.2,
+        "lips": 0.14,
+        "chin": 0.17,
+        "mouth": -0.21,
+        "asymmetry": 0.23,
+        "lids": [
+          0.22,
+          0.22
+        ]
+      }
+    },
+    {
+      "name": "CRO-13",
+      "number": 13,
+      "height": 187,
+      "build": 1.03,
+      "skin": "#d6a383",
+      "hair": "short",
+      "hairColor": "#36251b",
+      "beard": "none",
+      "role": "wingback",
+      "profile": {
+        "position": "FB",
+        "foot": "R",
+        "style": "Нападающий на бровке",
+        "detail": "Начинает справа из глубины, сближается с форвардами. При подаче слева идёт на дальнюю, оставляя за собой пространство.",
+        "traits": [
+          "overlap",
+          "late",
+          "cross"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "half",
+          "sprint": "stop"
+        }
+      },
+      "skills": {
+        "speed": 89,
+        "acceleration": 89,
+        "agility": 84,
+        "strength": 92,
+        "stamina": 95,
+        "control": 89,
+        "dribble": 87,
+        "shortPass": 87,
+        "longPass": 84,
+        "crossing": 90,
+        "finishing": 86,
+        "longShot": 90,
+        "power": 94,
+        "heading": 92,
+        "setPiece": 80,
+        "tackle": 78,
+        "marking": 74,
+        "interception": 83,
+        "positioning": 80,
+        "aerial": 94,
+        "vision": 87,
+        "movement": 95,
+        "instinct": 88,
+        "composure": 89,
+        "leadership": 84,
+        "reflexes": 25,
+        "handling": 16,
+        "rushing": 22
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "roles",
+          "analysis",
+          "stanic"
+        ],
+        "basis": "Атакующий игрок в роли правого латераля. Первый вариант для рывка с края после перехвата.",
+        "confidence": "high",
+        "level": 86
+      },
+      "face": "p20",
+      "iris": "#68746d",
+      "head": {
+        "wide": 0.14,
+        "long": -0.04,
+        "jaw": 0.27,
+        "profile": 0.09,
+        "cheek": 0.13,
+        "wing": -0.3,
+        "orbit": 0.15,
+        "lips": 0.23,
+        "chin": -0.19,
+        "mouth": -0.13,
+        "asymmetry": -0.34,
+        "lids": [
+          0.2,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "CRO-7",
+      "number": 7,
+      "height": 185,
+      "build": 1.01,
+      "skin": "#d6a383",
+      "hair": "short",
+      "hairColor": "#533523",
+      "beard": "none",
+      "role": "regista",
+      "profile": {
+        "position": "CM",
+        "foot": "L",
+        "style": "Разрезающий пас левой",
+        "detail": "Ищет мяч слева от опорника и сразу выводит нападающего на ход. При плотной опеке обменивается короткими передачами.",
+        "traits": [
+          "switch",
+          "creator",
+          "link"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "drag",
+          "sprint": "vcut"
+        }
+      },
+      "skills": {
+        "speed": 77,
+        "acceleration": 80,
+        "agility": 85,
+        "strength": 84,
+        "stamina": 85,
+        "control": 94,
+        "dribble": 90,
+        "shortPass": 96,
+        "longPass": 98,
+        "crossing": 95,
+        "finishing": 78,
+        "longShot": 92,
+        "power": 91,
+        "heading": 76,
+        "setPiece": 95,
+        "tackle": 76,
+        "marking": 71,
+        "interception": 84,
+        "positioning": 84,
+        "aerial": 78,
+        "vision": 99,
+        "movement": 84,
+        "instinct": 75,
+        "composure": 95,
+        "leadership": 88,
+        "reflexes": 23,
+        "handling": 15,
+        "rushing": 22
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "roles",
+          "semi",
+          "asanovic"
+        ],
+        "basis": "На старте второго тайма с Францией отдал передачу на ход Шукеру. Разыгрывает из глубины, опасен со штрафного.",
+        "confidence": "high",
+        "level": 91
+      },
+      "face": "p22",
+      "iris": "#57402a",
+      "head": {
+        "wide": 0.38,
+        "long": 0.13,
+        "jaw": 0.06,
+        "profile": 0.02,
+        "cheek": -0.17,
+        "wing": -0.34,
+        "orbit": 0.19,
+        "lips": 0.05,
+        "chin": -0.41,
+        "mouth": -0.3,
+        "asymmetry": 0.35,
+        "lids": [
+          0.2,
+          0.18
+        ]
+      }
+    },
+    {
+      "name": "CRO-14",
+      "number": 14,
+      "height": 189,
+      "build": 1.06,
+      "skin": "#e0b293",
+      "hair": "short",
+      "hairColor": "#533523",
+      "beard": "none",
+      "role": "destroyer",
+      "profile": {
+        "position": "DM",
+        "foot": "R",
+        "style": "Опека разыгрывающего",
+        "detail": "Не даёт десятке развернуться. При переходе страхует обоих крайних и отдаёт мяч ближнему диспетчеру.",
+        "traits": [
+          "screen",
+          "stop",
+          "cover"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "skills": {
+        "speed": 76,
+        "acceleration": 80,
+        "agility": 73,
+        "strength": 94,
+        "stamina": 94,
+        "control": 81,
+        "dribble": 70,
+        "shortPass": 85,
+        "longPass": 79,
+        "crossing": 59,
+        "finishing": 57,
+        "longShot": 73,
+        "power": 85,
+        "heading": 92,
+        "setPiece": 55,
+        "tackle": 95,
+        "marking": 98,
+        "interception": 96,
+        "positioning": 97,
+        "aerial": 91,
+        "vision": 80,
+        "movement": 62,
+        "instinct": 57,
+        "composure": 89,
+        "leadership": 91,
+        "reflexes": 26,
+        "handling": 16,
+        "rushing": 24
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "quarter",
+          "soldo"
+        ],
+        "basis": "В четвертьфинале ограничивал Хесслера. Отчёт отмечает сдержанное участие в атаках и игру головой.",
+        "confidence": "high",
+        "level": 92
+      },
+      "face": "p05",
+      "iris": "#5e5139",
+      "head": {
+        "wide": 0.11,
+        "long": 0.14,
+        "jaw": 0.14,
+        "profile": 0.42,
+        "cheek": -0.22,
+        "wing": -0.29,
+        "orbit": 0.15,
+        "lips": 0.15,
+        "chin": 0.15,
+        "mouth": -0.22,
+        "asymmetry": -0.21,
+        "lids": [
+          0.18,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "CRO-10",
+      "number": 10,
+      "height": 183,
+      "build": 1.01,
+      "skin": "#cd9674",
+      "hair": "short",
+      "hairColor": "#533523",
+      "beard": "none",
+      "role": "playmaker10",
+      "profile": {
+        "position": "AM",
+        "foot": "R",
+        "style": "Смена направления",
+        "detail": "Выходит из-под давления разворотом, переводит атаку на дальний фланг. При скидке бьёт вторым темпом.",
+        "traits": [
+          "creator",
+          "switch",
+          "late"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "half",
+          "sprint": "body"
+        }
+      },
+      "skills": {
+        "speed": 82,
+        "acceleration": 87,
+        "agility": 90,
+        "strength": 87,
+        "stamina": 89,
+        "control": 97,
+        "dribble": 94,
+        "shortPass": 97,
+        "longPass": 97,
+        "crossing": 91,
+        "finishing": 85,
+        "longShot": 94,
+        "power": 94,
+        "heading": 82,
+        "setPiece": 92,
+        "tackle": 78,
+        "marking": 72,
+        "interception": 85,
+        "positioning": 84,
+        "aerial": 82,
+        "vision": 99,
+        "movement": 92,
+        "instinct": 85,
+        "composure": 94,
+        "leadership": 99,
+        "reflexes": 24,
+        "handling": 15,
+        "rushing": 21
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "quarter",
+          "bronze",
+          "boban"
+        ],
+        "basis": "Капитан и один из двух организаторов быстрых выходов. Начинал и четвертьфинал, и бронзовый матч.",
+        "confidence": "high",
+        "level": 95
+      },
+      "face": "p21",
+      "iris": "#725338",
+      "head": {
+        "wide": 0.26,
+        "long": -0.58,
+        "jaw": -0.32,
+        "profile": 0.06,
+        "cheek": 0.38,
+        "wing": -0.32,
+        "orbit": 0.17,
+        "lips": -0.21,
+        "chin": -0.3,
+        "mouth": 0.13,
+        "asymmetry": 0.01,
+        "lids": [
+          0.13,
+          0.12
+        ]
+      }
+    },
+    {
+      "name": "CRO-19",
+      "number": 19,
+      "height": 178,
+      "build": 0.96,
+      "skin": "#d6a383",
+      "hair": "short",
+      "hairColor": "#36251b",
+      "beard": "none",
+      "role": "insideFwd",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Спринт из глубины",
+        "detail": "Выманивает защитника движением к мячу. Врывается слева в освободившийся коридор и бьёт низом с правой.",
+        "traits": [
+          "drop",
+          "burst",
+          "cutIn"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "half",
+          "sprint": "double"
+        }
+      },
+      "skills": {
+        "speed": 97,
+        "acceleration": 98,
+        "agility": 94,
+        "strength": 74,
+        "stamina": 89,
+        "control": 91,
+        "dribble": 94,
+        "shortPass": 85,
+        "longPass": 78,
+        "crossing": 82,
+        "finishing": 90,
+        "longShot": 92,
+        "power": 92,
+        "heading": 75,
+        "setPiece": 79,
+        "tackle": 43,
+        "marking": 39,
+        "interception": 56,
+        "positioning": 58,
+        "aerial": 83,
+        "vision": 86,
+        "movement": 94,
+        "instinct": 91,
+        "composure": 89,
+        "leadership": 78,
+        "reflexes": 23,
+        "handling": 15,
+        "rushing": 21
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "goals",
+          "vlaovic"
+        ],
+        "basis": "Отчёт выделяет скорость и технику. Второй мяч Германии забил правой в дальний угол.",
+        "confidence": "high",
+        "level": 91
+      },
+      "face": "p18",
+      "iris": "#5e5139",
+      "head": {
+        "wide": -0.09,
+        "long": -0.21,
+        "jaw": 0.48,
+        "profile": 0.17,
+        "cheek": -0.37,
+        "wing": -0.26,
+        "orbit": 0.12,
+        "lips": -0.3,
+        "chin": 0.02,
+        "mouth": 0.05,
+        "asymmetry": -0.31,
+        "lids": [
+          0.21,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "CRO-9",
+      "number": 9,
+      "height": 183,
+      "build": 1.01,
+      "skin": "#d6a383",
+      "hair": "short",
+      "hairColor": "#533523",
+      "beard": "none",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "L",
+        "style": "Пауза перед ударом",
+        "detail": "Открывается между защитниками и мягким касанием уводит мяч на левую. Ждёт движения вратаря, затем бьёт в свободный угол.",
+        "traits": [
+          "poach",
+          "link",
+          "post"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "half",
+          "sprint": "outside"
+        }
+      },
+      "skills": {
+        "speed": 86,
+        "acceleration": 91,
+        "agility": 93,
+        "strength": 85,
+        "stamina": 86,
+        "control": 98,
+        "dribble": 95,
+        "shortPass": 89,
+        "longPass": 83,
+        "crossing": 81,
+        "finishing": 100,
+        "longShot": 94,
+        "power": 94,
+        "heading": 89,
+        "setPiece": 95,
+        "tackle": 36,
+        "marking": 33,
+        "interception": 51,
+        "positioning": 56,
+        "aerial": 87,
+        "vision": 91,
+        "movement": 99,
+        "instinct": 100,
+        "composure": 100,
+        "leadership": 91,
+        "reflexes": 22,
+        "handling": 15,
+        "rushing": 20
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "semi",
+          "romania",
+          "bronze",
+          "suker"
+        ],
+        "basis": "Лучший бомбардир турнира. Пенальти Румынии, выход после передачи Асановича с Францией и победный гол за бронзу.",
+        "confidence": "high",
+        "level": 98
+      },
+      "face": "p14",
+      "iris": "#5e5139",
+      "head": {
+        "wide": 0.3,
+        "long": 0.49,
+        "jaw": -0.2,
+        "profile": -0.27,
+        "cheek": -0.07,
+        "wing": -0.32,
+        "orbit": 0.18,
+        "lips": -0.12,
+        "chin": 0.28,
+        "mouth": 0.22,
+        "asymmetry": -0.12,
+        "lids": [
+          0.16,
+          0.16
+        ]
+      }
+    }
+  ],
+  "bench": [
+    {
+      "name": "CRO-12",
+      "number": 12,
+      "height": 180,
+      "build": 0.99,
+      "skin": "#d5a784",
+      "hair": "short",
+      "hairColor": "#75533a",
+      "beard": "none",
+      "role": "balanced",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Короткий бросок",
+        "detail": "Полагается на реакцию при ударах внизу. На высокой подаче чаще остаётся в воротах, начинает с ближнего паса.",
+        "traits": [
+          "line",
+          "sweep"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "stop"
+        }
+      },
+      "skills": {
+        "speed": 65,
+        "acceleration": 75,
+        "agility": 84,
+        "strength": 79,
+        "stamina": 73,
+        "control": 63,
+        "dribble": 40,
+        "shortPass": 70,
+        "longPass": 72,
+        "crossing": 34,
+        "finishing": 17,
+        "longShot": 23,
+        "power": 76,
+        "heading": 32,
+        "setPiece": 38,
+        "tackle": 33,
+        "marking": 40,
+        "interception": 56,
+        "positioning": 83,
+        "aerial": 84,
+        "vision": 70,
+        "movement": 40,
+        "instinct": 17,
+        "composure": 84,
+        "leadership": 76,
+        "reflexes": 87,
+        "handling": 80,
+        "rushing": 73
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "keeper",
+          "mrmic"
+        ],
+        "basis": "Запасной вратарь, в составе на матч с Румынией. Действия при подаче и рабочая нога предположительны.",
+        "confidence": "low",
+        "level": 81
+      },
+      "face": "p13",
+      "iris": "#758576",
+      "head": {
+        "wide": 0.18,
+        "long": -0.22,
+        "jaw": 0.39,
+        "profile": -0.23,
+        "cheek": -0.32,
+        "wing": -0.3,
+        "orbit": 0.16,
+        "lips": 0.32,
+        "chin": 0.38,
+        "mouth": -0.04,
+        "asymmetry": 0.26,
+        "lids": [
+          0.22,
+          0.22
+        ]
+      },
+      "gloves": "#e8e4d9",
+      "glovesCuff": "#f7f5ef"
+    },
+    {
+      "name": "CRO-15",
+      "number": 15,
+      "height": 193,
+      "build": 1.09,
+      "skin": "#e0b293",
+      "hair": "buzz",
+      "hairColor": "#533523",
+      "beard": "none",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Верховой заслон",
+        "detail": "Идёт на навес с места и использует рост в борьбе у ворот. После отбора играет проще, уязвим на развороте.",
+        "traits": [
+          "stop",
+          "post"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "outside"
+        }
+      },
+      "skills": {
+        "speed": 76,
+        "acceleration": 75,
+        "agility": 68,
+        "strength": 95,
+        "stamina": 84,
+        "control": 79,
+        "dribble": 69,
+        "shortPass": 82,
+        "longPass": 81,
+        "crossing": 62,
+        "finishing": 68,
+        "longShot": 70,
+        "power": 90,
+        "heading": 96,
+        "setPiece": 58,
+        "tackle": 88,
+        "marking": 85,
+        "interception": 87,
+        "positioning": 85,
+        "aerial": 94,
+        "vision": 78,
+        "movement": 80,
+        "instinct": 72,
+        "composure": 80,
+        "leadership": 75,
+        "reflexes": 28,
+        "handling": 17,
+        "rushing": 26
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "bronze",
+          "tudor"
+        ],
+        "basis": "Юный защитник вышел со скамейки в матче за третье место. Сила на втором этаже оценена с учётом роста.",
+        "confidence": "medium",
+        "level": 88
+      },
+      "face": "p12",
+      "iris": "#725338",
+      "head": {
+        "wide": 0.07,
+        "long": 0.32,
+        "jaw": 0.01,
+        "profile": -0.19,
+        "cheek": 0.23,
+        "wing": -0.28,
+        "orbit": 0.14,
+        "lips": 0.06,
+        "chin": -0.43,
+        "mouth": -0.3,
+        "asymmetry": -0.09,
+        "lids": [
+          0.16,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "CRO-3",
+      "number": 3,
+      "height": 181,
+      "build": 0.97,
+      "skin": "#e0b293",
+      "hair": "short",
+      "hairColor": "#75533a",
+      "beard": "none",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "L",
+        "style": "Поддержка слева",
+        "detail": "Помогает опекуну у бровки. Идёт под обратный пас, выбирает простую подачу вместо обводки.",
+        "traits": [
+          "overlap",
+          "cover"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "skills": {
+        "speed": 87,
+        "acceleration": 88,
+        "agility": 82,
+        "strength": 79,
+        "stamina": 89,
+        "control": 79,
+        "dribble": 76,
+        "shortPass": 81,
+        "longPass": 77,
+        "crossing": 83,
+        "finishing": 53,
+        "longShot": 72,
+        "power": 81,
+        "heading": 76,
+        "setPiece": 68,
+        "tackle": 84,
+        "marking": 81,
+        "interception": 83,
+        "positioning": 80,
+        "aerial": 81,
+        "vision": 77,
+        "movement": 83,
+        "instinct": 56,
+        "composure": 76,
+        "leadership": 66,
+        "reflexes": 26,
+        "handling": 16,
+        "rushing": 24
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "romania",
+          "seric"
+        ],
+        "basis": "Молодой левоногий защитник включён в заявку на игру с Румынией. Роль и действия на мяче оценочные.",
+        "confidence": "low",
+        "level": 84
+      },
+      "face": "p16",
+      "iris": "#76818e",
+      "head": {
+        "wide": 0.54,
+        "long": -0.58,
+        "jaw": -0.4,
+        "profile": -0.35,
+        "cheek": -0.36,
+        "wing": -0.36,
+        "orbit": 0.22,
+        "lips": -0.3,
+        "chin": 0.06,
+        "mouth": 0.05,
+        "asymmetry": -0.15,
+        "lids": [
+          0.15,
+          0.15
+        ]
+      }
+    },
+    {
+      "name": "CRO-21",
+      "number": 21,
+      "height": 188,
+      "build": 1.05,
+      "skin": "#d6a383",
+      "hair": "short",
+      "hairColor": "#75533a",
+      "beard": "none",
+      "role": "destroyer",
+      "profile": {
+        "position": "DM",
+        "foot": "R",
+        "style": "Дополнительный опорник",
+        "detail": "Садится к защитникам, перекрывает центр и забирает подбор. Под давлением возвращает мяч назад.",
+        "traits": [
+          "screen",
+          "cover"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "hook"
+        }
+      },
+      "skills": {
+        "speed": 75,
+        "acceleration": 78,
+        "agility": 72,
+        "strength": 92,
+        "stamina": 90,
+        "control": 79,
+        "dribble": 69,
+        "shortPass": 85,
+        "longPass": 81,
+        "crossing": 63,
+        "finishing": 56,
+        "longShot": 75,
+        "power": 86,
+        "heading": 89,
+        "setPiece": 61,
+        "tackle": 90,
+        "marking": 89,
+        "interception": 91,
+        "positioning": 91,
+        "aerial": 88,
+        "vision": 79,
+        "movement": 68,
+        "instinct": 56,
+        "composure": 84,
+        "leadership": 81,
+        "reflexes": 27,
+        "handling": 15,
+        "rushing": 23
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "bronze",
+          "jurcic"
+        ],
+        "basis": "По основной позиции опорник. В основе бронзового матча вместе с Сольдо, пригоден для укрепления центра.",
+        "confidence": "medium",
+        "level": 87
+      },
+      "face": "p10",
+      "iris": "#657c8b",
+      "head": {
+        "wide": -0.17,
+        "long": 0.15,
+        "jaw": 0.22,
+        "profile": -0.12,
+        "cheek": -0.27,
+        "wing": -0.24,
+        "orbit": 0.1,
+        "lips": 0.24,
+        "chin": -0.22,
+        "mouth": -0.13,
+        "asymmetry": -0.06,
+        "lids": [
+          0.17,
+          0.17
+        ]
+      }
+    },
+    {
+      "name": "CRO-8",
+      "number": 8,
+      "height": 182,
+      "build": 1.01,
+      "skin": "#e6bc9c",
+      "hair": "short",
+      "hairColor": "#ac7b45",
+      "beard": "stubble",
+      "role": "playmaker10",
+      "profile": {
+        "position": "AM",
+        "foot": "R",
+        "style": "Пауза и обводка",
+        "detail": "Притормаживает перед опекуном и перекладывает мяч под новую линию паса. Не любит длинную погоню при потере.",
+        "traits": [
+          "creator",
+          "drop",
+          "switch"
+        ],
+        "moves": {
+          "side": "elastic",
+          "back": "half",
+          "sprint": "vcut"
+        }
+      },
+      "skills": {
+        "speed": 74,
+        "acceleration": 85,
+        "agility": 95,
+        "strength": 76,
+        "stamina": 69,
+        "control": 99,
+        "dribble": 99,
+        "shortPass": 98,
+        "longPass": 97,
+        "crossing": 91,
+        "finishing": 89,
+        "longShot": 94,
+        "power": 86,
+        "heading": 65,
+        "setPiece": 98,
+        "tackle": 46,
+        "marking": 39,
+        "interception": 60,
+        "positioning": 64,
+        "aerial": 70,
+        "vision": 99,
+        "movement": 87,
+        "instinct": 89,
+        "composure": 96,
+        "leadership": 87,
+        "reflexes": 21,
+        "handling": 15,
+        "rushing": 20
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "report",
+          "bronze",
+          "prosinecki"
+        ],
+        "basis": "Начал встречу за бронзу и открыл счёт. Отчёт отмечает редкое использование на решающих стадиях при высоком мастерстве.",
+        "confidence": "high",
+        "level": 96
+      },
+      "face": "p07",
+      "iris": "#758576",
+      "head": {
+        "wide": 0.34,
+        "long": 0.31,
+        "jaw": -0.07,
+        "profile": 0.34,
+        "cheek": 0.28,
+        "wing": -0.33,
+        "orbit": 0.19,
+        "lips": -0.04,
+        "chin": -0.06,
+        "mouth": 0.31,
+        "asymmetry": -0.24,
+        "lids": [
+          0.18,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "CRO-11",
+      "number": 11,
+      "height": 180,
+      "build": 0.98,
+      "skin": "#cd9674",
+      "hair": "short",
+      "hairColor": "#533523",
+      "beard": "none",
+      "role": "insideFwd",
+      "profile": {
+        "position": "AM",
+        "foot": "R",
+        "style": "Поддержка из глубины",
+        "detail": "Подхватывает отскок за нападающими и идёт с мячом к центру. На свободном месте решается на дальний удар.",
+        "traits": [
+          "burst",
+          "cutIn",
+          "late"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "drag",
+          "sprint": "stop"
+        }
+      },
+      "skills": {
+        "speed": 89,
+        "acceleration": 91,
+        "agility": 90,
+        "strength": 77,
+        "stamina": 85,
+        "control": 89,
+        "dribble": 90,
+        "shortPass": 85,
+        "longPass": 80,
+        "crossing": 83,
+        "finishing": 82,
+        "longShot": 88,
+        "power": 87,
+        "heading": 77,
+        "setPiece": 81,
+        "tackle": 55,
+        "marking": 51,
+        "interception": 64,
+        "positioning": 65,
+        "aerial": 79,
+        "vision": 86,
+        "movement": 89,
+        "instinct": 84,
+        "composure": 82,
+        "leadership": 74,
+        "reflexes": 22,
+        "handling": 13,
+        "rushing": 19
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "quarter",
+          "group",
+          "maric"
+        ],
+        "basis": "Играл с начала против Аргентины и вышел вместо Влаовича с Германией. Вариант усиления второго темпа.",
+        "confidence": "medium",
+        "level": 86
+      },
+      "face": "p06",
+      "iris": "#4e3727",
+      "head": {
+        "wide": 0.22,
+        "long": -0.4,
+        "jaw": -0.45,
+        "profile": 0.38,
+        "cheek": 0.03,
+        "wing": -0.31,
+        "orbit": 0.17,
+        "lips": -0.3,
+        "chin": 0.04,
+        "mouth": 0.05,
+        "asymmetry": 0.13,
+        "lids": [
+          0.24,
+          0.25
+        ]
+      }
+    },
+    {
+      "name": "CRO-2",
+      "number": 2,
+      "height": 178,
+      "build": 0.99,
+      "skin": "#e0b293",
+      "hair": "short",
+      "hairColor": "#533523",
+      "beard": "none",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "B",
+        "style": "Рывок свежего форварда",
+        "detail": "Использует свежесть против уставшей линии, может завершить любой ногой. Ищет добивание в центре ворот.",
+        "traits": [
+          "burst",
+          "poach"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "hook",
+          "sprint": "stop"
+        }
+      },
+      "skills": {
+        "speed": 91,
+        "acceleration": 93,
+        "agility": 88,
+        "strength": 79,
+        "stamina": 84,
+        "control": 83,
+        "dribble": 83,
+        "shortPass": 77,
+        "longPass": 68,
+        "crossing": 73,
+        "finishing": 84,
+        "longShot": 78,
+        "power": 85,
+        "heading": 81,
+        "setPiece": 68,
+        "tackle": 36,
+        "marking": 34,
+        "interception": 48,
+        "positioning": 54,
+        "aerial": 85,
+        "vision": 77,
+        "movement": 90,
+        "instinct": 87,
+        "composure": 80,
+        "leadership": 68,
+        "reflexes": 21,
+        "handling": 13,
+        "rushing": 20
+      },
+      "study": {
+        "sources": [
+          "squad",
+          "romania",
+          "attack",
+          "krpan"
+        ],
+        "basis": "Федерация указывает нападение, DFB относит к обороне. Взят профиль форварда, качество завершения оценочное.",
+        "confidence": "low",
+        "level": 86
+      },
+      "face": "p09",
+      "iris": "#57402a",
+      "head": {
+        "wide": -0.56,
+        "long": 0.49,
+        "jaw": -0.28,
+        "profile": 0.27,
+        "cheek": -0.02,
+        "wing": -0.37,
+        "orbit": 0.22,
+        "lips": -0.22,
+        "chin": -0.28,
+        "mouth": 0.14,
+        "asymmetry": -0.27,
+        "lids": [
+          0.17,
+          0.18
+        ]
+      }
+    }
+  ],
+  "study": {
+    "period": "ЧМ-1998",
+    "searchName": "Croatia 1998 World Cup",
+    "confidence": "high",
+    "sources": {
+      "squad": "https://datencenter.dfb.de/en/competitions/fifa-world-cup/seasons/1998-in-france/teams/croatia?datacenter_name=data-center",
+      "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/zauhenrg5nnnhxeurhlh-compressed.pdf#page=14",
+      "quarter": "https://datencenter.dfb.de/en/data-center/fifa-world-cup/1998-in-france/quarter-final/germany-croatia-137351",
+      "bronze": "https://datencenter.dfb.de/en/data-center/fifa-world-cup/1998-in-france/3rd-place/netherlands-croatia-137355",
+      "semi": "https://fbref.com/en/matches/169a83e4/France-Croatia-July-8-1998-World-Cup",
+      "romania": "https://rezultati.hns.team/utakmice/26789/rumunjska-hrvatska-0-1/",
+      "group": "https://datencenter.dfb.de/en/data-center/fifa-world-cup/1998-in-france/group-h/argentina-croatia-137340",
+      "analysis": "https://www.the42.ie/croatia-world-cup-1998-1513467-Jun2014/",
+      "roles": "https://www.thehighertempopress.com/2017/07/tempo-tactics-5-3-2-ciros-croatia/",
+      "goals": "https://takisonline.com/fifa/WorldCup/1998/WC98/wc98_59.htm",
+      "attack": "https://hns.team/en/players/31492/petar-krpan/",
+      "keeper": "https://hns.team/en/players/111199/marjan-mrmic/",
+      "ladic": "https://www.transfermarkt.com/drazen-ladic/profil/spieler/103809",
+      "bilic": "https://www.sofascore.com/football/player/slaven-bilic/1421946",
+      "stimac": "https://www.transfermarkt.com/igor-stimac/profil/spieler/103812",
+      "simic": "https://www.sofascore.com/football/player/dario-simic/1759",
+      "jarni": "https://www.sofascore.com/football/player/robert-jarni/1421004",
+      "asanovic": "https://www.sofascore.com/football/player/aljosa-asanovic/1421948",
+      "soldo": "https://www.sofascore.com/football/player/zvonimir-soldo/1421950",
+      "boban": "https://www.transfermarkt.com/zvonimir-boban/profil/spieler/89545",
+      "stanic": "https://www.sofascore.com/football/player/mario-stanic/1421951",
+      "suker": "https://www.sofascore.com/football/player/davor-suker/1421008",
+      "vlaovic": "https://www.transfermarkt.com/goran-vlaovic/profil/spieler/9766",
+      "mrmic": "https://www.sofascore.com/football/player/marijan-mrmic/1421959",
+      "tudor": "https://www.transfermarkt.co.uk/igor-tudor/profil/spieler/5752",
+      "jurcic": "https://www.transfermarkt.com/krunoslav-jurcic/profil/spieler/133839",
+      "prosinecki": "https://www.sofascore.com/football/player/robert-prosinecki/1421006",
+      "maric": "https://www.transfermarkt.com/silvio-maric/profil/spieler/9842",
+      "krpan": "https://www.sofascore.com/football/player/petar-krpan/1421953",
+      "seric": "https://www.sofascore.com/football/player/anthony-seric/2678"
+    },
+    "note": "Основа четвертьфинала с Германией. 5–3–2 при отходе переходит в 3–5–2. В разборе периода 1996–98 разные варианты расположения тройки, здесь по отчёту турнира свободным выбран №4, стороны двух опекунов условны. Против Нидерландов в основе вышли также №8 и №21. У №2 амплуа нападающего по федерации, в списке DFB указан защитником. Ведущая нога обоих вратарей предположительная. Очерёдность стандартов кроме пенальти, персональные финты и оценки реконструированы.",
+    "plan": {
+      "route": "mixed",
+      "backs": "both",
+      "press": "centre",
+      "pace": "fast",
+      "lines": [
+        [
+          17,
+          20,
+          4,
+          6,
+          13
+        ],
+        [
+          7,
+          14,
+          10
+        ],
+        [
+          19,
+          9
+        ]
+      ],
+      "kickoff": [
+        9,
+        19
+      ],
+      "setPieces": {
+        "right": 7,
+        "left": 10,
+        "near": 6,
+        "penalty": 9,
+        "free": 7,
+        "distant": 17
+      }
+    }
+  }
+}

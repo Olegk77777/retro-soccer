@@ -1,4 +1,338 @@
 {
+  "cup": {
+    "teams": [
+      {
+        "id": "fra",
+        "country": "Франция",
+        "name": "ГАЛЛИЯ",
+        "flag": "./textures/tv/tricolour.svg",
+        "short": "ГАЛ",
+        "colors": {
+          "primary": "#173b8f",
+          "gk": "#17191c"
+        },
+        "file": "away",
+        "change": {
+          "path": "./textures/kits/legends-fra-away.png",
+          "color": "#f5f3e9"
+        },
+        "scheme": "4–3–2–1",
+        "title": "Плотный центр",
+        "description": "Два игрока между линиями поддерживают форварда. Левый защитник идёт вперёд чаще правого.",
+        "star": "ЗИДАЛЬ",
+        "number": 10,
+        "attack": 92,
+        "middle": 94,
+        "defence": 93,
+        "keeper": 93,
+        "spot": 89
+      },
+      {
+        "id": "bra",
+        "country": "Бразилия",
+        "name": "БРАЗИЛИА",
+        "flag": "./textures/tv/canary.svg",
+        "short": "БРЗ",
+        "colors": {
+          "primary": "#f6cf19",
+          "gk": "#155c38"
+        },
+        "file": "home",
+        "change": {
+          "path": "./textures/kits/legends-bra-away.png",
+          "color": "#124cab"
+        },
+        "scheme": "4–2–2–2",
+        "title": "Атака через края",
+        "description": "Оба крайних защитника поднимаются. Один форвард отходит за мячом, второй ждёт пас за спину.",
+        "star": "РОЛАНДО",
+        "number": 9,
+        "attack": 95,
+        "middle": 92,
+        "defence": 90,
+        "keeper": 91,
+        "spot": 90
+      },
+      {
+        "id": "cro",
+        "country": "Хорватия",
+        "name": "КРОАЦИЯ",
+        "flag": "./textures/tv/cup-cro.svg",
+        "short": "ХОР",
+        "colors": {
+          "primary": "#f7f5ef",
+          "gk": "#803c9c"
+        },
+        "file": "cro",
+        "change": {
+          "path": "./textures/kits/legends-cro-away.png",
+          "color": "#163c96"
+        },
+        "scheme": "5–3–2",
+        "title": "Перехват и рывок вдвоём",
+        "description": "№7 ищет передачу за спину, №10 меняет направление. №19 уводит опекуна, №9 открывается под левую. Оба края разгоняются следом.",
+        "star": "ШУКАР",
+        "number": 9,
+        "attack": 95,
+        "middle": 93,
+        "defence": 91,
+        "keeper": 90,
+        "spot": 90
+      },
+      {
+        "id": "ned",
+        "country": "Нидерланды",
+        "name": "ГОЛЛАНДИЯ",
+        "flag": "./textures/tv/cup-ned.svg",
+        "short": "НИД",
+        "colors": {
+          "primary": "#ff7416",
+          "gk": "#803c9c"
+        },
+        "file": "ned",
+        "change": {
+          "path": "./textures/kits/legends-ned-away.png",
+          "color": "#142d62"
+        },
+        "scheme": "4–3–3",
+        "title": "Ширина и диагонали",
+        "description": "Растягивай оборону левым краем. Если соперник сдвинулся к мячу, ищи диагональ за его спину на №8.",
+        "star": "БЕРКАМПС",
+        "number": 8,
+        "attack": 92,
+        "middle": 91,
+        "defence": 91,
+        "keeper": 94,
+        "spot": 86
+      },
+      {
+        "id": "ita",
+        "country": "Италия",
+        "name": "АЗЗУРРИ",
+        "flag": "./textures/tv/cup-ita.svg",
+        "short": "ИТА",
+        "colors": {
+          "primary": "#1656c9",
+          "gk": "#803c9c"
+        },
+        "file": "ita",
+        "change": {
+          "path": "./textures/kits/legends-ita-away.png",
+          "color": "#fcfcf4"
+        },
+        "scheme": "3–5–2",
+        "title": "Из обороны на форварда",
+        "description": "№21 держит защитника на спине. Ищи его длинной передачей или веди мяч по правому краю с №17. №10 собирает скидки.",
+        "star": "ВЬЕРО",
+        "number": 21,
+        "attack": 92,
+        "middle": 89,
+        "defence": 94,
+        "keeper": 93,
+        "spot": 84
+      },
+      {
+        "id": "arg",
+        "country": "Аргентина",
+        "name": "АРГЕНТИНА",
+        "flag": "./textures/tv/cup-arg.svg",
+        "short": "АРГ",
+        "colors": {
+          "primary": "#fbf9ef",
+          "gk": "#803c9c"
+        },
+        "file": "arg",
+        "change": {
+          "path": "./textures/kits/legends-arg-away.png",
+          "color": "#172e68"
+        },
+        "scheme": "3–4–3",
+        "title": "Три пути к воротам",
+        "description": "№11 разгоняет атаку. №7 уходит за спину слева, №10 ищет обводку справа, №9 ждёт передачу в створ. Ширину справа даёт №22.",
+        "star": "БАТИСТУРО",
+        "number": 9,
+        "attack": 93,
+        "middle": 92,
+        "defence": 91,
+        "keeper": 90,
+        "spot": 87
+      },
+      {
+        "id": "ger",
+        "country": "Германия",
+        "name": "ГЕРМАНИЯ",
+        "flag": "./textures/tv/cup-ger.svg",
+        "short": "ГЕР",
+        "colors": {
+          "primary": "#f8f8f0",
+          "gk": "#803c9c"
+        },
+        "file": "ger",
+        "change": {
+          "path": "./textures/kits/legends-ger-away.png",
+          "color": "#0b694b"
+        },
+        "scheme": "3–5–2",
+        "title": "Подача на двоих",
+        "description": "Переводи с края на край через №8. №10 разыгрывает перед штрафной. При навесе №20 идёт на первый мяч, №18 ловит отскок.",
+        "star": "БИРХОЛЬФ",
+        "number": 20,
+        "attack": 93,
+        "middle": 90,
+        "defence": 89,
+        "keeper": 91,
+        "spot": 87
+      },
+      {
+        "id": "den",
+        "country": "Дания",
+        "name": "ДАНИЯ",
+        "flag": "./textures/tv/cup-den.svg",
+        "short": "ДАН",
+        "colors": {
+          "primary": "#d51e35",
+          "gk": "#803c9c"
+        },
+        "file": "den",
+        "change": {
+          "path": "./textures/kits/legends-den-away.png",
+          "color": "#faf7f0"
+        },
+        "scheme": "4–4–2",
+        "title": "Пас между линиями",
+        "description": "Отдай №10 в левый полуфланг. №11 обыгрывает на скорости, №18 уводит опекуна, а справа неожиданно подключается №21.",
+        "star": "Б. ЛАУДРЕН",
+        "number": 11,
+        "attack": 91,
+        "middle": 88,
+        "defence": 88,
+        "keeper": 97,
+        "spot": 84
+      },
+      {
+        "id": "eng",
+        "country": "Англия",
+        "name": "АЛЬБИОН",
+        "flag": "./textures/tv/cup-eng.svg",
+        "short": "АНГ",
+        "colors": {
+          "primary": "#f8f8ee",
+          "gk": "#803c9c"
+        },
+        "file": "eng",
+        "change": {
+          "path": "./textures/kits/legends-eng-away.png",
+          "color": "#ce2339"
+        },
+        "scheme": "3–4–1–2",
+        "title": "Скидка и рывок",
+        "description": "№9 принимает спиной, №20 уходит за защитников. №7 из глубины может сразу вырезать мяч на ход. №16 подбирает отскок.",
+        "star": "ОУЭНС",
+        "number": 20,
+        "attack": 94,
+        "middle": 91,
+        "defence": 90,
+        "keeper": 92,
+        "spot": 88
+      },
+      {
+        "id": "yug",
+        "country": "Югославия",
+        "name": "ЮГОСЛАВИЯ",
+        "flag": "./textures/tv/cup-yug.svg",
+        "short": "ЮГО",
+        "colors": {
+          "primary": "#1a3591",
+          "gk": "#803c9c"
+        },
+        "file": "yug",
+        "change": {
+          "path": "./textures/kits/legends-yug-away.png",
+          "color": "#f8f9f3"
+        },
+        "scheme": "4–1–2–1–2",
+        "title": "Ромб и штрафные",
+        "description": "Через №4 отдай десятке между линиями. Один форвард принимает спиной, второй обегает его. Штрафные с обеих дистанций исполняет №11.",
+        "star": "МИЯТЕВИЧ",
+        "number": 9,
+        "attack": 92,
+        "middle": 91,
+        "defence": 86,
+        "keeper": 85,
+        "spot": 88
+      },
+      {
+        "id": "rou",
+        "country": "Румыния",
+        "name": "РУМЫНИЯ",
+        "flag": "./textures/tv/cup-rou.svg",
+        "short": "РУМ",
+        "colors": {
+          "primary": "#ffdc12",
+          "gk": "#803c9c"
+        },
+        "file": "rou",
+        "change": {
+          "path": "./textures/kits/legends-rou-away.png",
+          "color": "#b41b2c"
+        },
+        "scheme": "3–4–1–2",
+        "title": "Диагональ за спину",
+        "description": "Десятка ищет щель за полузащитой. Восьмёрка меняет фланг под рывок правого защитника в штрафную.",
+        "star": "ХАДЖУ",
+        "number": 10,
+        "attack": 92,
+        "middle": 89,
+        "defence": 88,
+        "keeper": 88,
+        "spot": 86
+      },
+      {
+        "id": "nga",
+        "country": "Нигерия",
+        "name": "НИГЕРИЯ",
+        "flag": "./textures/tv/cup-nga.svg",
+        "short": "НИГ",
+        "colors": {
+          "primary": "#0ab66a",
+          "gk": "#803c9c"
+        },
+        "file": "nga",
+        "change": {
+          "path": "./textures/kits/legends-nga-away.png",
+          "color": "#f6fff6"
+        },
+        "scheme": "4–4–2",
+        "title": "Края и обводка",
+        "description": "Растяни оборону по обеим бровкам. Десятка обыгрывает в центре, №15 подбирает под дальний удар. Справа с углового ищи №8 у ближней штанги.",
+        "star": "ОКОЧИ",
+        "number": 10,
+        "attack": 90,
+        "middle": 90,
+        "defence": 86,
+        "keeper": 78,
+        "spot": 84
+      }
+    ],
+    "keepers": [
+      {
+        "color": "#803c9c",
+        "path": "./textures/kits/legends-gk-violet.png"
+      },
+      {
+        "color": "#20cbdf",
+        "path": "./textures/kits/legends-gk-ice.png"
+      },
+      {
+        "color": "#242633",
+        "path": "./textures/kits/legends-gk-coal.png"
+      },
+      {
+        "color": "#c4ea38",
+        "path": "./textures/kits/legends-gk-lime.png"
+      }
+    ]
+  },
   "id": "retro-legends",
   "title": "РЕТРО-ЛЕГЕНДЫ 98",
   "licensing": "clean",

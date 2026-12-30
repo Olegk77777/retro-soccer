@@ -9,7 +9,9 @@
 // Модуль грузит пак на верхнем уровне (top-level await): все, кто его
 // импортирует, получают уже готовые данные и не городят промисы у себя.
 
-const REVISION = '?v=mouth134';
+import {dressTeams} from './strips.js';
+
+const REVISION = '?v=cup136';
 const REGISTRY = './data/packs.json' + REVISION;
 
 // Если паки не прочитались, игра обязана открыться: стадион, мяч и управление
@@ -39,24 +41,27 @@ async function loadPack() {
   const pack = await fetchJSON(base + 'pack.json' + REVISION);
   // Пути к составам — относительно папки пака (это его данные),
   // пути к текстурам — от корня сайта (они общие для всех паков).
+  const ids=new URLSearchParams(location.search).get('pair')?.split('-') || [];
+  const pair=ids.map(id=>pack.cup?.teams.find(t=>t.id===id));
+  const chosen=pair.length===2 && pair.every(Boolean) && pair[0]!==pair[1];
+  const files=chosen ? pair.map(t=>t.file) : ['home','away'];
   const [home,away,bench] = await Promise.all([
-    fetchJSON(base + pack.teams.home + REVISION),
-    fetchJSON(base + pack.teams.away + REVISION),
-    pack.reserves ? fetchJSON(base + pack.reserves + REVISION).catch(e=>{
+    ...files.map(key=>fetchJSON(base+(pack.teams[key] || 'teams/'+key+'.json')+REVISION)),
+    pack.reserves && files.some(key=>pack.teams[key]) ? fetchJSON(base + pack.reserves + REVISION).catch(e=>{
       console.warn('Заявка запасных недоступна. Играем стартовым составом.',e);
       return null;
     }) : null,
   ]);
-  if(bench) {
-    if(Array.isArray(bench.home)) home.bench=bench.home;
-    if(Array.isArray(bench.away)) away.bench=bench.away;
-  }
   const teams=[home,away];
+  for(const [i,t] of teams.entries())if(Array.isArray(bench?.[files[i]]))t.bench=bench[files[i]];
+  const selected=chosen ? pair : pack.cup && files.map(file=>pack.cup.teams.find(t=>t.file===file));
+  if(chosen) dressTeams(teams,pair,pack.cup.keepers);
 
   return {
     id,
     title: pack.title || FALLBACK.title,
-    venue: pack.venue || FALLBACK.venue,
+    venue: chosen ? FALLBACK.venue : pack.venue || FALLBACK.venue,
+    catalog:pack.cup?.teams, pair:selected?.map(t=>t.id),
     textures: { boards: null, ball: null, channelLogo: null, ...(pack.textures || {}) },
     teams,
   };
