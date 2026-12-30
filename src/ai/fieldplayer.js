@@ -13,6 +13,7 @@ import { shootingLanes, aimSide, squareChance, keepWing, breakawayShot, openChes
 import { continuation, receiveAngle } from './combination.js';
 import { crossTarget, crossFlight } from './loft.js';
 import { timedRun } from './shape.js';
+import { challengeStep } from '../challenge.js';
 import { setForTurn } from '../ground.js';
 import { shotLaunch } from '../free-kick.js';
 import { chipArc, openChip } from '../chip.js';
@@ -347,6 +348,16 @@ export function updateFieldPlayer(p, dt, ball) {
       sprint = r.sprint;
       face = r.face;
       speedCap = r.speedCap;
+      // Получив жёлтую, защитник перед контактом укорачивает шаг.
+      // Если соперник уходит, сбавляем только скорость сближения.
+      const carrier=match.toucher;
+      if(p.cautions && carrier?.keptTouch && carrier.team!==team && !p.ai.feint) {
+        const q=carrier.group.position,dx=q.x-pos.x,dz=q.z-pos.z,d=Math.hypot(dx,dz);
+        if(d<team.defence.closeRange) {
+          const away=(dx*carrier.vel.x+dz*carrier.vel.z)/Math.max(.01,d);
+          speedCap=Math.min(speedCap??Infinity,team.defence.midfield.careful+Math.max(0,away));
+        }
+      }
     } else if (team.airGuards.has(p)) {
       // ВЫХОД НА ЧУЖУЮ ПОДАЧУ: назначен тренером (Team.onCrossDefend) —
       // бежим В ТОЧКУ ПРИЛЁТА, а не за тенью мяча и не за своим подопечным.
@@ -477,7 +488,7 @@ export function updateFieldPlayer(p, dt, ball) {
     (p.team && p.team.airGuards && p.team.airGuards.has(p));
   const pushK = p.isToucher ? 0.4 : (aerialDuel ? AI.separationAerial : 1);
   const sep = separation(p, match.allPlayers, AI.separationRadius,
-    AI.separationPush * pushK);
+    AI.separationPush * pushK, p.challenge?.target);
   move = { x: move.x + sep.x, z: move.z + sep.z };
 
   // `ball` идёт в «ноги» ради финта: withBall мог начать его прямо в этом
@@ -566,14 +577,60 @@ function pressBall(p, dt, ball, match) {
   // кадр падал бы в слайд сквозь только что купленный финт, и покупать его
   // было бы нечем — вся система свелась бы к «финт = бесплатный подкат»
   const closing = (bp.x-pos.x) * owner.vel.x + (bp.z-pos.z) * owner.vel.z < 0;
-  const ready = team.pressTime >= D.readTime / (p.mods.gPress * p.ability.read * (1+guidance(p))) || badTouch;
+  const high=team.plan==='press' && p.fitness?.reserve>AI.plan.fresh;
+  const low=team.plan==='block';
+  const M=D.midfield;
+  const dx=op.x-pos.x,dz=op.z-pos.z,gap=Math.hypot(dx,dz);
+  // Только первый защитник. За средней третью и ближе к бровке
+  // сокращаем дальность выхода, чтобы не вытягивать линию из штрафной.
+  const centre=Math.max(0,1-Math.max(0,Math.abs(op.x)-CONFIG.field.length/6)/M.fade);
+  const width=1-M.width*Math.abs(op.z)/(CONFIG.field.width/2);
+  const hunt=centre*width*p.mods.gPress*team.style.pressK*(high ? M.press : low ? M.block : 1);
+  // После скидки с груди или бедра направление выхода ещё не видно.
+  // Пока стопа гасит отскок, встречаем мяч и можем перехватить его.
+  const dropping=owner.airPose?.hit || owner.steps?.first?.dropping;
+  const engage=gap<M.step*hunt && !dropping && !p.ai.feint && !owner.isKeeper && p.kickCooldown<=0;
+  // На встречном бегу окно между началом опеки и столкновением
+  // короткое. В середине готовимся к отбору уже на подходе.
+  const wait=D.readTime-Math.max(0,D.readTime-M.read)*centre;
+  const read=wait/(p.mods.gPress*p.ability.read*(1+guidance(p)));
+  const ready=team.pressTime>=read || badTouch;
+  const f=owner.facing, side=Math.sign(dx*f.z-dz*f.x) || owner.touchFoot || 1;
+  const angle=(dx*f.x+dz*f.z)/Math.max(.01,gap);
+  // Стоящий игрок закрывает мяч спиной. У своих ворот и бегущего
+  // к створу стараемся догнать сбоку. Уже начатый шаг не отменяем.
+  if(!p.challenge && !p.ai.feint && !owner.isKeeper && owner.keptTouch && !badTouch &&
+     gap<D.closeRange+P.challenge.range && angle>P.challenge.backCos) {
+    const chase=op.x*team.side<-CONFIG.field.length/6 && owner.vel.x*team.side<-P.challenge.parallel;
+    const approach=(p.vel.x*dx+p.vel.z*dz)/gap;
+    const room=gap-P.challenge.reach>approach*P.challenge.time || Math.abs(dx*f.z-dz*f.x)>M.hip;
+    if(chase || (room && Math.hypot(owner.vel.x,owner.vel.z)<P.challenge.parallel)) {
+      const lead=chase ? AI.shape.pressureLead : 0;
+      const tx=op.x+owner.vel.x*lead-side*P.challenge.brace*f.z;
+      const tz=op.z+owner.vel.z*lead+side*P.challenge.brace*f.x;
+      return {move:arrive(pos.x,pos.z,tx,tz,1.4),sprint:chase,
+        face:chase ? null : Math.atan2(dx,dz),speedCap:chase ? null : M.careful};
+    }
+  }
+  if(engage && !p.challenge && p.challengeCd<=0 && gap<=P.challenge.range &&
+      owner.keptTouch && owner.kickCooldown<=0 && (team.pressTime>=read*M.commit || gap<P.challenge.brace) &&
+      !match.controlled?.challenge) {
+    // Лицом к лицу виден мяч, сбоку удобнее встать плечом. После
+    // предупреждения не рискуем, догоняя со спины.
+    if(angle>M.side && (!p.cautions || angle<=P.challenge.backCos))p.tryChallenge(ball);
+  }
+  if(p.challenge) {
+    const move=challengeStep(p);
+    if(move)return {move,sprint:false,face:move.face??null,speedCap:null};
+  }
   if (ready && myBallDist<CONFIG.player.ground.poke*p.ability.tackle && (!owner.isKeeper || owner.atFeet) && !p.ai.feint &&
       p.challengeCd <= 0 && (badTouch || closing)) {
     p.poke(ball,owner);
     return { move:{x:0,z:0}, sprint:false, face:null, speedCap:null };
   }
   const TKA = D.tackle;
-  if (ready && p.tackleCd <= 0 && !p.ai.feint &&
+  if (ready && p.tackleCd <= 0 && !p.ai.feint && !(engage && p.challengeCd>0) &&
+      (!p.cautions || badTouch || !engage) &&
       p.kickCooldown <= 0 && p.downT <= 0 && p.diveT <= 0 &&
       bp.y < P.tackle.ballMaxY &&
       myBallDist > TKA.rangeMin && myBallDist < TKA.range &&
@@ -586,8 +643,11 @@ function pressBall(p, dt, ball, match) {
       (aim.x / dl) * owner.facing.x + (aim.z / dl) * owner.facing.z > P.tackle.backCos;
     // Ближе к своим воротам решаются злее — там цена потери выше
     const ownDepth = Math.hypot(pos.x - team.ownGoalX, pos.z);
+    // В центре приоритет у отбора стоя. Даже при высокой линии
+    // прибавку за спасение ворот оставляем для последней трети.
+    const urgent=ownDepth<TKA.desperateDepth ? TKA.desperateK : 1;
     const rate = (badTouch ? TKA.ratePerSec : TKA.rateNormal) *
-      (ownDepth < TKA.desperateDepth ? TKA.desperateK : 1) * p.mods.gPress *
+      (urgent-(urgent-1)*centre) * p.mods.gPress *
       (p.cautions ? CONFIG.match.discipline.bookedRisk : 1);
     if (!behind && matchRandom.next() < rate * dt) {
       p.startTackle(aim.x, aim.z);
@@ -605,6 +665,16 @@ function pressBall(p, dt, ball, match) {
     };
   }
 
+  // Пока мяч ещё не принят, перекрываем линию передачи. Только после
+  // первого касания меняем курс на ближнее плечо ведущего мяч игрока.
+  if(engage && p.challengeCd<=0 && owner.keptTouch) {
+    const lead=Math.min(AI.shape.pressureLead,gap/P.speed);
+    const tx=op.x+owner.vel.x*lead-side*M.hip*f.z;
+    const tz=op.z+owner.vel.z*lead+side*M.hip*f.x;
+    return {move:arrive(pos.x,pos.z,tx,tz,1),sprint:gap>D.closeRange,
+      face:Math.atan2(dx,dz),speedCap:null};
+  }
+
   // Граница агрессивного прессинга. Было зашито «своя половина» (`< 0`),
   // теперь это число: pressLine метров ВГЛУБЬ своей половины, где первый
   // защитник ещё идёт в отбор, а не сдерживает (CONFIG.ai.defence.pressLine,
@@ -612,8 +682,6 @@ function pressBall(p, dt, ball, match) {
   // Стиль команды добавляет метры АДДИТИВНО, а не множителем: на «Новичке»
   // D.pressLine ровно 0, и умножать там нечего. Плюс личный press защитника:
   // стоппер лезет в отбор глубже в своей половине, страхующий отходит раньше
-  const high=team.plan==='press' && p.fitness?.reserve>AI.plan.fresh;
-  const low=team.plan==='block';
   const pressLine = D.pressLine + team.style.pressLine + p.mods.bPress +
     (high ? AI.plan.highLine : low ? AI.plan.lowLine : 0);
   const inOurHalf = team.side * bp.x < pressLine;

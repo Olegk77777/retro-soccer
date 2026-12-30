@@ -98,3 +98,111 @@ test('После выпуска из рук вратаря с мячом мож�
   b.atFeet=true;
   assert.equal(askChallenge(a,ball),true);
 });
+
+for(const side of [-1,1]) test('Толчок в спину на скорости даёт один фол в месте контакта · '+side,()=>{
+  for(const human of [true,false]) {
+    const {m,a,b,ball}=duel(.64,side);
+    if(!human) { m.controlled=b; a.team.chaser=a; }
+    b.facing={x:side,z:0};
+    b.keptTouch=true;
+    b.vel={x:side*2,z:0};
+    a.vel={x:side*7,z:0};
+    ball.mesh.position.x=.52*side;
+    const calls=[];
+    m.foul=(...args)=>calls.push(args);
+    b.startFall=(duration,hit)=>{b.downT=duration;b.fall=hit;};
+    assert.ok(askChallenge(a,ball));
+    a.brace.shock=2;
+    const before={...ball.mesh.position};
+    assert.ok(meetChallenge(m,a));
+    assert.equal(a.brace.shock,0);
+    assert.equal(meetChallenge(m,a),null);
+    assert.equal(calls.length,1);
+    const [player,victim,hit]=calls[0];
+    assert.equal(player,a);
+    assert.equal(victim,b);
+    assert.ok(hit.owned && !hit.played && hit.back && hit.shoulder);
+    assert.equal(hit.speedX,2*side);
+    assert.ok(b.downT>0 && b.fall.rough);
+    assert.deepEqual(ball.mesh.position,before);
+  }
+});
+
+test('Владелец сдаёт назад на защитника, слабый упор и честный бег рядом обходятся без фола',()=>{
+  for(const [run,carry,back] of [[0,-4,true],[3.1,3,true],[5,5,false]]) {
+    const {a,b,ball,m}=duel();
+    b.keptTouch=true;
+    a.vel.x=run;b.vel.x=carry;
+    if(back)b.facing={x:1,z:0};
+    m.foul=()=>assert.fail('Нет силового толчка в спину');
+    assert.ok(askChallenge(a,ball));
+    assert.ok(meetChallenge(m));
+    if(back)assert.equal(b.kickCooldown,0);
+  }
+});
+
+test('Смена опекуна, ручное переключение, обман и пас отменяют шаг компьютера',()=>{
+  for(const change of [d=>d.a.team.chaser=null,d=>d.m.controlled=d.a,
+      d=>d.a.ai={feint:{}},d=>d.ball.seq++,d=>d.b.keptTouch=false]) {
+    const d=duel();
+    d.a.team.chaser=d.a;d.m.controlled=d.b;d.b.keptTouch=true;
+    assert.ok(askChallenge(d.a,d.ball));
+    change(d);
+    assert.equal(meetChallenge(d.m,d.a),null);
+    assert.ok(!d.a.challenge && !d.b.kickCooldown);
+  }
+});
+
+test('Встречный рывок. Чистый блок оставляет мяч в игре, наскок мимо мяча даёт штрафной',()=>{
+  for(const far of [false,true]) {
+    const {a,b,ball,m}=duel(.61);
+    a.team.chaser=a;
+    m.lastTouch=b;b.keptTouch=true;
+    a.vel.x=4.6;b.vel.x=-3.5;
+    b.facing={x:-1,z:0};
+    ball.mesh.position.x=far ? .22 : -.4;
+    ball.mesh.position.z=far ? .36 : 0;
+    let calls=0;
+    m.foul=()=>calls++;
+    b.startFall=(duration)=>b.downT=duration;
+    const before=JSON.stringify(ball);
+    assert.ok(meetChallenge(m,a));
+    assert.equal(calls,far?1:0);
+    assert.equal(meetChallenge(m,a),null);
+    assert.equal(JSON.stringify(ball),before);
+    if(!far)assert.ok(b.keptTouch && !b.kickCooldown);
+  }
+});
+
+test('При толчке без падения судья видит исходный ход, мяч не получает удар защитника',()=>{
+  const {m,a,b,ball}=duel(.66);
+  b.facing={x:1,z:0};
+  b.keptTouch=b.controlling=b.hasBall=true;
+  a.vel.x=4;b.vel.x=1;
+  const calls=[];
+  m.foul=(...args)=>calls.push(args);
+  const before=JSON.stringify(ball);
+  assert.ok(askChallenge(a,ball));
+  assert.ok(meetChallenge(m));
+  assert.equal(meetChallenge(m),null);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][2].speedX,1);
+  assert.equal(calls[0][2].speed,3);
+  assert.equal(JSON.stringify(ball),before);
+  assert.ok(!b.fall && b.kickCooldown>0 && !b.keptTouch && !b.controlling && !b.hasBall);
+  assert.ok(a.brace.impact<0 && b.brace.impact<0);
+});
+
+test('Второй защитник, ушедшая передача и опека вратаря не вызывают автоматический толчок',()=>{
+  for(const change of [d=>d.a.team.chaser=null,d=>d.b.keptTouch=false,d=>d.m.kickedBy=d.b,
+      d=>d.a.ai={feint:{}},d=>d.a.kickCooldown=.2,d=>d.b.kickCooldown=.1,
+      d=>d.b.isKeeper=d.b.atFeet=true,d=>d.b.duel={},d=>d.m.controlled={challenge:{}},
+      d=>d.b.group.position.x=.19]) {
+    const d=duel();
+    d.a.team.chaser=d.a;d.m.lastTouch=d.b;d.b.keptTouch=true;
+    d.a.vel.x=6.2;d.b.facing={x:1,z:0};
+    change(d);
+    assert.equal(meetChallenge(d.m,d.a),null);
+    assert.ok(!d.a.brace && !d.b.brace && d.a.vel.x===6.2);
+  }
+});

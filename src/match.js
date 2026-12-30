@@ -33,7 +33,7 @@ import { Team } from './ai/team.js';
 import { updateFieldPlayer } from './ai/fieldplayer.js';
 import { updateKeeper, returnFromKick } from './ai/goalkeeper.js';
 import { outlet, freeWing } from './ai/save.js';
-import { distToBall, freeSpace, passPower, passTime } from './ai/steering.js';
+import { distToBall, freeSpace, passPower, passTime, separation } from './ai/steering.js';
 import { solveSpacePass } from './ai/passing.js';
 import { specialist } from './ai/patterns.js';
 import { pickCornerRoutine, spotToWorld } from './setpieces.js';
@@ -792,6 +792,7 @@ export class Match {
     }
     this.input.turn?.reset();
     this.controlled = p;
+    p.challenge=null;
     this.switchCd = cd;
     p.pendingStrike = null;
     p.strikeContactLock = false;
@@ -1047,9 +1048,14 @@ export class Match {
     if (this.state==='play') {
       const contact=advanceDuel(this,dt);
       if(contact)shoulderSound(contact.power,contact.position);
-      separateBodies(this._all,closeQuarters);
-      const hit=meetChallenge(this);
-      if(hit) shoulderSound(hit.power,hit.position);
+      // У человека и первого защитника один момент контакта. До него
+      // известна скорость сближения, после него разводим оставшиеся пары.
+      const presser=this.toucher && this.otherTeam(this.toucher.team).chaser;
+      for(const p of this._all) if(p.challenge || p===presser) {
+        const hit=meetChallenge(this,p);
+        if(hit) shoulderSound(hit.power,hit.position);
+      }
+      if(this.state==='play') separateBodies(this._all,closeQuarters);
     }
     if (this.controlled) {
       const cp = this.controlled.group.position;
@@ -1596,6 +1602,7 @@ export class Match {
     this.toucher = null;
     for (const p of this._all) {
       p.isToucher=false;
+      p.challenge=null;
       p.aerialStrike=null;
       p.pendingStrike=null;
       p.feint = null;
@@ -1759,7 +1766,9 @@ export class Match {
         const target=t<1.45?other:this.officials.referee.body.group.position;
         const dx=a.x-other.x,dz=a.z-other.z,d=Math.hypot(dx,dz);
         const back=Math.max(0,Math.min(.21,(2.1-d)*.37))/Math.max(.2,d);
-        p.aiUpdate(dt,{x:back*dx,z:back*dz},{face:Math.atan2(target.x-a.x,target.z-a.z),
+        // От упавшего уже отступаем. Учитываем тех, кто остался за спиной.
+        const space=separation(p,this._all,CONFIG.ai.separationRadius,CONFIG.ai.separationPush,r.victim);
+        p.aiUpdate(dt,{x:back*dx+space.x,z:back*dz+space.z},{face:Math.atan2(target.x-a.x,target.z-a.z),
           faceLock:true,appeal:t});
       } else p.aiUpdate(dt,{x:0,z:0},{face:Math.atan2(r.x-a.x,r.z-a.z)});
       return;

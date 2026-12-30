@@ -53,6 +53,9 @@ function newProbe() {
     possFrames: zero2(),     // кадров владения
     liveFrames: 0,           // кадров живой игры (мяч в игре)
     tackles: zero2(),        // подкатов начато
+    contacts:zero2(), midContacts:zero2(), // вплотную к ведущему мяч сопернику
+    freeKicks:zero2(), midFreeKicks:zero2(), // в пользу команды, без пенальти
+    lastContact:new Map(),
     intercepts: zero2(),     // перехватов (владение сменилось без удара соперника)
     goals: zero2(),
     // Кадров по состояниям матча: первый признак, что стенд где-то завис
@@ -99,6 +102,7 @@ export async function runSim(opts = {}) {
 
   // --- Сохраняем всё, что будем патчить ---
   const saved = {
+    beginRestart: match.beginRestart,
     setControlled: match.setControlled,
     updateSwitching: match.updateSwitching,
     startIntro: match.startIntro,
@@ -165,6 +169,16 @@ export async function runSim(opts = {}) {
         if (d < CONFIG.ai.shootBest) probe.shotKill[i]++;
       }
     };
+    // Учитываем назначение после возврата к месту нарушения.
+    // Сыгранное преимущество остаётся фолом без штрафного.
+    match.beginRestart = function (type,team,x,z) {
+      if(type==='free') {
+        const i=teamIdx(match,team);
+        probe.freeKicks[i]++;
+        if(Math.abs(x)<=F.length/6)probe.midFreeKicks[i]++;
+      }
+      return saved.beginRestart.call(this,type,team,x,z);
+    };
     PlayerProto.startTackle = function (...args) {
       const i = this.team ? teamIdx(match, this.team) : -1;
       if (i >= 0) probe.tackles[i]++;
@@ -184,7 +198,8 @@ export async function runSim(opts = {}) {
     for (let m = 0; m < matches; m++) {
       const before = { stats: snapStats(match), probe: snapProbe(probe) };
       const startGoals = [...match.score];
-      let frames = 0;
+      let frames = 0, recovery = null;
+      probe.lastContact.clear();
       // Страховка от зависания. Считается ОТ ШАГА, а не от 60 кадров в
       // секунду: на мелком шаге кадров на тот же матч уходит больше, и
       // фиксированный потолок обрубал бы матч до финального свистка.
@@ -192,13 +207,20 @@ export async function runSim(opts = {}) {
       // могли не поместиться шесть выходов и несколько карточек.
       const {realMinutes,changes,discipline}=CONFIG.match;
       const stops=2*changes.max*changes.footage+2*(11-discipline.minimum)*discipline.duration;
-      const limit = Math.ceil((realMinutes*60*1.15+stops)/FRAME);
+      let limit = Math.ceil((realMinutes*60*1.15+stops)/FRAME);
 
       // Гоняем ровно один игровой матч: до финального свистка
       while (match.state !== 'fulltime' && frames < limit) {
         for (let k = 0; k < chunk && match.state !== 'fulltime' && frames < limit; k++) {
           step(match, ball, goals, probe, F, boxDepth, boxHalfZ, FRAME);
           frames++;
+          // Вставание при мёртвом мяче останавливает часы. Добавляем
+          // только длину начатого плана один раз, зависание всё ещё ловим.
+          const view=match.restart?.recovery;
+          if(view && view!==recovery) {
+            recovery=view;
+            limit+=Math.ceil(view.span/FRAME);
+          }
         }
         await new Promise((r) => setTimeout(r, 0));
       }
@@ -238,6 +260,7 @@ export async function runSim(opts = {}) {
     if (pendingFrame) origRAF(pendingFrame); // главный цикл продолжается
     TeamProto.bump = origBump;
     PlayerProto.startTackle = origTackle;
+    match.beginRestart = saved.beginRestart;
     match.setControlled = saved.setControlled;
     match.updateSwitching = saved.updateSwitching;
     match.startIntro = saved.startIntro;
@@ -257,6 +280,26 @@ export async function runSim(opts = {}) {
 // Один кадр симуляции: то же, что делает главный цикл в main.js, но без
 // рендера и камеры. Под дождём опоры и срезы влияют на физику мяча.
 function step(match, ball, goals, probe, F, boxDepth, boxHalfZ, FRAME) {
+  // Считаем тесные единоборства по дистанции, независимо от решения
+  // судьи и анимации. Полсекунды рядом — один эпизод для той же пары.
+  const b=match.toucher;
+  if(match.state==='play' && b?.keptTouch && !b.isKeeper && !b.duel &&
+     b.downT<=0 && ball.mesh.position.y<.3) {
+    const v=b.group.position;
+    for(const a of b.team.opponents) {
+      if(a.isKeeper || a.downT>0 || a.tackleT>0 || a.duel)continue;
+      const p=a.group.position;
+      if(Math.hypot(p.x-v.x,p.z-v.z)>CONFIG.player.challenge.reach)continue;
+      const pair=match.roster.indexOf(a)*match.roster.length+match.roster.indexOf(b);
+      const prev=probe.lastContact.get(pair), t=match.replay.elapsed;
+      if(prev==null || t-prev>.5+1e-6) {
+        const i=teamIdx(match,a.team);
+        probe.contacts[i]++;
+        if(Math.abs(v.x)<=F.length/6)probe.midContacts[i]++;
+      }
+      probe.lastContact.set(pair,t);
+    }
+  }
   match.update(FRAME);
   if (CONFIG.weather.wet) {
     match.scene.userData.divots.step(match);
@@ -321,6 +364,8 @@ function snapProbe(p) {
     shotBox: [...p.shotBox], shotKill: [...p.shotKill], boxTouch: [...p.boxTouch],
     boxFrames: [...p.boxFrames], thirdFrames: [...p.thirdFrames],
     possFrames: [...p.possFrames], liveFrames: p.liveFrames, tackles: [...p.tackles],
+    contacts:[...p.contacts], midContacts:[...p.midContacts],
+    freeKicks:[...p.freeKicks], midFreeKicks:[...p.midFreeKicks],
     shotDist: [p.shotDist[0].length, p.shotDist[1].length],
   };
 }
@@ -407,6 +452,8 @@ function summarize(perMatch, probe, ms) {
     overlaps: st('overlap'),
     shorts: st('short'),
     tackles: pr('tackles'),
+    contacts:pr('contacts'), midContacts:pr('midContacts'),
+    freeKicks:pr('freeKicks'), midFreeKicks:pr('midFreeKicks'),
     boxTouchPct: pr('boxTouch').map((v) => Math.round((v / live) * 1000) / 10),
     finalThirdPct: pr('thirdFrames').map((v) => Math.round((v / live) * 1000) / 10),
     possessionPct: pr('possFrames').map((v) => Math.round((v / live) * 1000) / 10),
@@ -456,6 +503,8 @@ function format(r) {
     `пасы: ${p(r.passes)}  точно адресату %: ${r.passAcc.join(' / ')}  осталось у своих %: ${r.passKeptAcc.join(' / ')}  навесы: ${p(r.crosses)}`,
     `сейвы: ${p(r.saves)}  намертво: ${p(r.holds)}  отбой: ${p(r.parries)}  в опасную зону: ${p(r.loose)}`,
     `подкаты: ${p(r.tackles)}  финты: ${p(r.feints)}  из них провалено: ${p(r.feintFails)}`,
+    `контакты с ведущим мяч: ${p(r.contacts)}  в средней трети: ${p(r.midContacts)}  нарушения: ${p(r.fouls)}`,
+    `штрафные: ${p(r.freeKicks)}  в средней трети: ${p(r.midFreeKicks)}  пенальти: ${p(r.penalties)}  ЖК: ${p(r.yellows)}  КК: ${p(r.reds)}`,
     `принятые ответы — стенка: ${p(r.wallOk)}  через третьего: ${p(r.thirdOk)}  в касание: ${p(r.firstOk)} из ${p(r.firstPass)}  диагонали верхом: ${p(r.diagonalOk)} из ${p(r.diagonal)}  прострел назад: ${p(r.cutbackOk)} из ${p(r.cutback)}`,
     `открывания — забеги за спину: ${p(r.runs)}  стеночки: ${p(r.oneTwos)}  игра третьего: ${p(r.thirds)}  подключения: ${p(r.overlaps)}  приход в ноги: ${p(r.shorts)}`,
     `владение %: ${r.possessionPct.join(' / ')}  финальная треть %: ${r.finalThirdPct.join(' / ')}  мяч под контролем в чужой штрафной %: ${r.boxTouchPct.join(' / ')}`,

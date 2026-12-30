@@ -25,7 +25,8 @@ export function verdict(p,victim,hit) {
   const C=CONFIG.match.discipline;
   if(hit) {
     const direct=hit.straight>=C.direct;
-    if(hit.back && hit.angle>C.backCos && direct && hit.speed>C.hard)
+    // Прямой подкат в ноги сзади опаснее толчка корпусом.
+    if(!hit.shoulder && hit.back && hit.angle>C.backCos && direct && hit.speed>C.hard)
       return {kind:'red',reason:'danger'};
     if(clearChance(p,victim,hit)) return {kind:'red',reason:'chance'};
     if(hit.back && hit.speed>C.rear && hit.straight>.24)

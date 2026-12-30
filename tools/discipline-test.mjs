@@ -95,3 +95,11 @@ test('Потеря любого из четырёх полевых не даёт
     assert.equal([...order].at(-1),roster[0]);
   }
 });
+
+test('Жёсткая игра корпусом и опасный подкат сзади различаются. Срыв выхода остаётся удалением',()=>{
+  const {p,v,hit}=breakaway();
+  const charge={...hit,shoulder:true,angle:.95,back:true,straight:.85,speed:6.9};
+  assert.equal(verdict(p,v,{...charge,owned:false}).kind,'yellow');
+  assert.equal(verdict(p,v,charge).reason,'chance');
+  assert.equal(verdict(p,v,{...charge,shoulder:false}).reason,'danger');
+});

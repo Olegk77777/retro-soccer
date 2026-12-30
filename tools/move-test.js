@@ -28,7 +28,8 @@ export function checkMoves({match:m, ball, goals, input, CONFIG:C}) {
   const keys={r:'ArrowRight',u:'ArrowUp',d:'ArrowDown',l:'ArrowLeft',c:'ShiftLeft',
     s:'KeyS',w:'KeyW',k:'KeyD'};
   const cases={
-    duel:[[55,'dc'],[56,'d'],[77,'rd'],[93,'r']],
+    // При новом выходе защитника тот же зазор возникает раньше.
+    duel:[[28,'dc'],[29,'d'],[50,'rd'],[66,'r']],
     left:[[55,'uc'],[56,'u']],right:[[55,'dc'],[56,'d']],
     step:[[55,'c'],[56,''],[66,'rd']],spin:[[55,'lc'],[56,'l']],
     past:[[55,'rc'],[56,'r']],fake:[[44,'rck'],[56,'rc'],[57,'rd']],
@@ -71,6 +72,9 @@ export function checkMoves({match:m, ball, goals, input, CONFIG:C}) {
       for (const team of m.teams) for (const [i,q] of team.players.entries()) {
         q.reset(-team.side*(i ? 31+i : 50),i ? -29+i*5.6 : 0,team.side*Math.PI/2);
         if (air && team!==home) q.reset(-38,-26+5*i,-Math.PI/2);
+        // Проверяем позу открытого удара. Защитники за дугой успевают
+        // выбить мяч ещё во время длинного замаха.
+        if (name==='drive' && team!==home && i) q.reset(44,-26+5*i,-Math.PI/2);
       }
       p.reset(air ? 42 : name==='drive' ? 22 : 14,0,Math.PI/2);
       m.setControlled(p,0);
@@ -140,8 +144,9 @@ export function checkMoves({match:m, ball, goals, input, CONFIG:C}) {
           kind=p.feint.kind;
           if (p.feint.failed) fail('случайный срыв контрольного финта');
           const off=(head.z-center.z)*(name==='right'||name==='duel' ? 1 : -1);
-          if (n<=62) before=Math.min(before,off);
-          if (n>=63) after=Math.max(after,off);
+          const beat=n-(events[1]?.[0]??0);
+          if (beat<7) before=Math.min(before,off);
+          if (beat>=7) after=Math.max(after,off);
           near=Math.min(near,...s.limbs.map(l=>at(l.toe).distanceTo(bp)));
         }
         const boot=air && at(s.limbs[side===1 ? 1 : 0].toe);
@@ -153,7 +158,8 @@ export function checkMoves({match:m, ball, goals, input, CONFIG:C}) {
           for (const leg of s.limbs) measureLeg(leg,limits);
         if (air && hit>=0 && n>=hit+2 && n<=hit+7)
           extension=Math.min(extension,degrees(s.limbs[side===1 ? 1 : 0].lower.quaternion.w));
-        if (hit<0 && (m.stats.shot[0]>start || (n>=57 && ball.seq!==seq && !air))) {
+        // После финта соперник успевает отобрать и отдать мяч. Учитываем только свою передачу.
+        if (hit<0 && (m.stats.shot[0]>start || (n>=57 && ball.seq!==seq && m.kickedBy===p && !air))) {
           hit=n;
           gap=air ? boot.distanceTo(bp) :
             Math.min(...s.limbs.map(l=>at(l.toe).distanceTo(bp)));
@@ -195,6 +201,8 @@ export function checkMoves({match:m, ball, goals, input, CONFIG:C}) {
       rows[name]={kind,hit,lean,tiltAtHit,wrist,high,foot,gap,shown,approach,before,after,near,jerk,attempts,bite,ballAtHit,end,limits,turn,extension};
       if (!(limits.twist<65 && limits.ankle<60 && limits.offAxis<7))
         fail('выворот ноги '+JSON.stringify(limits));
+      if (['drive','tap','standing'].includes(name) && (hit<0 || m.stats.shot[0]!==start+1))
+        fail('не состоялся удар по воротам');
       if (name==='standing' && !(Math.abs(turn)>11)) fail('опоздал разворот таза с места');
       if ((name==='airR'||name==='airL') && !(side*turn>15 && extension<42))
         fail('таз не развернулся до контакта или колено не раскрылось после удара');
@@ -202,7 +210,8 @@ export function checkMoves({match:m, ball, goals, input, CONFIG:C}) {
       if (name!=='airMiss' && jerk>.265) fail('скачок головы '+jerk.toFixed(3)+' м');
       if (name==='turnover' && kind!=='step') fail('нет финта перед отбором');
       const quick={quickStep:'step',quickFake:'fake',quickCut:'croq'}[name];
-      if (quick && (kind!==quick || hit>=0)) fail('быстрый ввод дал '+kind+' вместо '+quick);
+      if (quick && kind!==quick) fail('быстрый ввод дал '+kind+' вместо '+quick);
+      if (quick && hit>=0) fail('после быстрого финта прошёл удар на кадре '+hit);
       if (name==='fake' && hit>=0) fail('ложный замах превратился в удар');
       if (['left','right'].includes(name)) {
         if (kind!=='croq' || before>-.10 || after<.17) fail('нет обмана и переноса веса');

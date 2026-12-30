@@ -45,7 +45,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=keeper150')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=contact155')
       .then(prepareBody)
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
@@ -6026,11 +6026,7 @@ export class Player {
     return true;
   }
 
-  // Навал корпусом (ресёрч 12): кнопка паса, когда мяч не у нашей команды.
-  // Сбоку/спереди у владельца — оттеснение и сбитое касание (мяч отскакивает,
-  // окно отбора); под верховым мячом — оттеснение соперника от точки падения.
-  // Толчок В СПИНУ — нечестный: сам спотыкаешься. true = навал случился
-  // (кнопка потрачена), false = соперника рядом нет — обычный пас/подбор
+  // Отбор носком. Если соперник прикрыл мяч, нога до него не достанет.
   poke(ball,owner) {
     const C=CONFIG.player.ground;
     if (this.challengeCd>0 || this.tackleT>0 || this.diveT>0 || this.downT>0) return false;
@@ -6056,6 +6052,7 @@ export class Player {
     return true;
   }
 
+  // Шаг плечом. Контакт и возможный фол проверяем после движения обеих команд.
   tryChallenge(ball) {
     return askChallenge(this,ball);
   }

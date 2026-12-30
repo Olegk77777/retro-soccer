@@ -57,12 +57,13 @@ export function interposePoint(goalX, goalZ, ballX, ballZ, depth) {
 
 // Расталкивание: суммарный «пинок» от всех соседей ближе radius.
 // Не даёт двадцати двум игрокам слипнуться в одну кучу у мяча.
-export function separation(self, all, radius, push) {
+// Для шага плечом оставляем открытым путь только к выбранному сопернику.
+export function separation(self, all, radius, push, opponent=null) {
   let ox = 0;
   let oz = 0;
   const sp = self.group.position;
   for (const other of all) {
-    if (other === self) continue;
+    if (other === self || other === opponent) continue;
     const op = other.group.position;
     const dx = sp.x - op.x;
     const dz = sp.z - op.z;
