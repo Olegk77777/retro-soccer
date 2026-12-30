@@ -156,7 +156,7 @@ export class Match {
     this.stats = {
       offside: [0,0], block: [0,0], foul: [0,0], penalty: [0,0],
       yellow:[0,0], red:[0,0],
-      pass: [0, 0], passOk: [0, 0], shot: [0, 0], cross: [0, 0],
+      pass: [0, 0], passOk: [0, 0], shot: [0, 0], clear: [0, 0], cross: [0, 0],
       lob:[0,0], lobOk:[0,0],
       airWon:[0,0], airFoot:[0,0], airThigh:[0,0], airChest:[0,0], airHead:[0,0],
       save: [0, 0], hold: [0, 0], parry: [0, 0], loose: [0, 0],
@@ -2741,6 +2741,7 @@ export class Match {
     };
     const rows = [
       ['УДАРЫ', d('shot', 0), d('shot', 1)],
+      ['В СТВОР', this.fixture.onTarget(0), this.fixture.onTarget(1)],
       ['ВЛАДЕНИЕ', `${poss[0]}%`, `${poss[1]}%`],
       ['ТОЧНОСТЬ ПАСА', `${acc(0)}%`, `${acc(1)}%`],
       ['ТОЧНО В КАСАНИЕ', d('firstOk',0), d('firstOk',1)],

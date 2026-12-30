@@ -3,6 +3,7 @@
 import { CONFIG } from './config.js';
 import { tieLead } from './europe.js';
 import { goalMinute } from './telecast.js';
+import { predictGoalPlane } from './ai/steering.js';
 
 export function endOfPeriod(period) {
   return CONFIG.match.gameMinutes * 30 * Math.min(period,2) + Math.max(0,period-2)*900;
@@ -11,6 +12,21 @@ export function endOfPeriod(period) {
 export function stoppageTime(period, lost) {
   const S = CONFIG.match.stoppage;
   return Math.min(period === 1 ? S.firstMax : S.max, Math.max(S.min, Math.ceil(lost / 60) * 60));
+}
+
+// Удар это или выбивание и летит ли он в створ. Считаем по мячу, который
+// уже получил скорость и подкрутку.
+export function shotFlight(ball, goalX) {
+  const S = CONFIG.match.shots, G = CONFIG.goal, r = CONFIG.ball.radius;
+  const b = ball.mesh.position, v = ball.vel;
+  const dx = goalX - b.x, dz = -b.z, d = Math.hypot(dx,dz);
+  const cross = predictGoalPlane(ball,goalX,S.horizon);
+  const wide = cross ? Math.abs(cross.z) : Infinity;
+  return {
+    shot: wide <= S.wide ||
+      (d <= S.range && v.x*dx + v.z*dz >= S.cos*d*Math.hypot(v.x,v.z)),
+    target: wide <= G.width/2 - r && cross.y <= G.height - r,
+  };
 }
 
 function setEnds(teams, direction) {
@@ -71,19 +87,26 @@ export class Fixture {
     return first ? this.opener : 1-this.opener;
   }
 
-  shot(m,p) {
+  shot(m,p,target = false) {
     const {x,z} = m.ball.mesh.position;
     const side = p.team.side;
     this.current = {
       team:m.teams.indexOf(p.team), x:x*side, z:z*side,
       number:p.number, name:p.name, minute:goalMinute(m.clock,this.period),
-      result:'shot',
+      target, result:'shot',
     };
     this.shots.push(this.current);
   }
 
   result(team,result) {
     if (this.current?.team === team) this.current.result = result;
+  }
+
+  // Перекрытый защитником удар в створ не идёт, а отбитый вратарём и
+  // забитый идут, даже если до касания мяч летел мимо.
+  onTarget(team) {
+    return this.shots.filter(s => s.team === team && (s.result === 'shot'
+      ? s.target : s.result !== 'blocked')).length;
   }
 
   goal(m,team,player) {

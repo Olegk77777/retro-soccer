@@ -16,6 +16,7 @@ import { airPoint, airRead, firstTimePoint, approaching, cushion, shapeReceive, 
 import { gatherBall, guideMove } from './moves.js';
 import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
+import { shotFlight } from './fixture.js';
 import { Footwork } from './footwork.js';
 import { impact,fallTimes,slideContact } from './fall.js';
 import { canSlip } from './player-grip.js';
@@ -2959,10 +2960,16 @@ export class Player {
     playTouch(this,ball,dirX,dirZ,false,sprint);
   }
 
+  // Вызывается после удара, когда мяч уже летит. Автора полёта знают вратарь,
+  // трибуны и блоки защитников. В протокол идёт только удар по воротам:
+  // той же кнопкой мяч выбивают из своей штрафной.
   recordShot() {
     if (!this.team) return;
-    this.team.match.shotBy = this;
-    this.team.match.fixture?.shot(this.team.match,this);
+    const m = this.team.match;
+    m.shotBy = this;
+    const {shot,target} = shotFlight(m.ball,this.team.attackGoalX);
+    if (!shot && !m.restart?.direct) return this.team.bump('clear');
+    m.fixture?.shot(m,this,target);
     this.team.bump('shot');
     if (this.team.seqPasses >= 3) this.team.bump('shotAfter3');
   }
@@ -4641,12 +4648,12 @@ export class Player {
 
     // Ласточка и обычный удар — применяем сразу; клип с кадра контакта
     if (this.team?.match.onDelivery?.(this)===false) return;
-    this.recordShot();
     ball.seq=(ball.seq||0)+1;
     ball.strikeAge=0;
     ball.vel.copy(launch);
     ballKick(launch.length() / CONFIG.audio.field.kickRef, styleName==='header'?'head':'kick');
     ball.spin = curl; // щечка подкручена внутрь ноги, подъём/носок — чистые
+    this.recordShot();
     ball.afterTouch = B.afterTouchTime; // докрутка направлением доступна и тут
     // Клип по типу удара. У головы и удара с лёта клип задан в стиле ЖЁСТКО
     // (st.anim) — там кадр контакта вымерен по риггу и завязан на
@@ -5280,8 +5287,8 @@ export class Player {
     } else if (as.aiVel) {
       ball.vel.copy(as.aiVel);
       if (as.pass) this.team.commitPass(as.pass,this,true);
-      if (as.shot) this.recordShot();
       ball.spin = as.aiSpin || 0;
+      if (as.shot) this.recordShot();
     } else {
       const r = this.shoot(as.charge, as.input, ball, as.gesture,
         {
@@ -5292,8 +5299,8 @@ export class Player {
           trick: as.styleName === 'bicycle' || as.styleName === 'scissor',
         });
       ball.vel.copy(r.vel);
-      this.recordShot();
       ball.spin = r.spin;
+      this.recordShot();
     }
     if(as.duel) {
       const {incoming,deflect}=as.duel;
