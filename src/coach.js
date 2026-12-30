@@ -1,0 +1,142 @@
+// Подсказки первого матча. Кнопка появляется на поле в тот момент, когда
+// она нужна. Выполненное или прочитанное больше не показываем, в том числе
+// то, что игрок сделал сам раньше подсказки.
+import { CONFIG } from './config.js';
+import { moves,keycaps } from './guide.js';
+import { el } from './menu-ui.js';
+
+const C=CONFIG.coach;
+// Одна строка на подсказку: ключ, фаза, строка справки с подписью клавиши,
+// название, пояснение и подходящий момент. Имя кнопки на экране — в tap.
+export const steps=[
+  {id:'pass',phase:'attack',row:2,tap:'pass',text:'Пас',more:'Держи дольше для дальнего',when:s=>s.mine},
+  {id:'sprint',phase:'attack',row:1,tap:'sprint',text:'Рывок',more:'Держи, пока впереди свободно',when:s=>s.mine && s.foe>C.room},
+  {id:'shot',phase:'attack',row:4,tap:'shot',text:'Удар',more:'Держи дольше для силы',when:s=>s.mine && s.goal<C.shot},
+  {id:'cross',phase:'attack',row:5,tap:'pass',text:'Навес',more:'С фланга в штрафную',when:s=>s.mine && s.goal<C.cross && s.wide>C.flank},
+  {id:'switch',phase:'defend',row:0,tap:'switch',text:'Сменить игрока',more:'На того, кто ближе к мячу',when:s=>!s.mine && s.ball>C.far && s.mate<s.ball-1.5},
+  {id:'tackle',phase:'defend',row:2,tap:'mark',text:'Отбор',more:'Нажми, когда мяч рядом',when:s=>s.rival && s.ball<C.near},
+];
+
+export class Coach {
+  constructor(menu) {
+    this.menu=menu;
+    this.plate=el('coach');
+    this.learned=new Set((menu.prefs.get('coachSeen')||'').split(',').filter(Boolean));
+    this.plate.onclick=()=>this.active && this.close(true);
+    this.plate.addEventListener('pointerdown',e=>e.stopPropagation());
+    el('set-coach').addEventListener('change',()=>{
+      if(!menu.flags.coach)return this.close();
+      this.learned.clear();
+      menu.prefs.remember('coachSeen',null);
+    });
+    this.restart();
+  }
+  restart() {
+    this.shown=this.time=this.ready=this.running=this.live=0;
+    this.wait=C.after;
+    this.phase=this.held=null;
+    this.close();
+  }
+  learn(id) {
+    if(this.learned.has(id))return;
+    this.learned.add(id);
+    this.menu.prefs.remember('coachSeen',[...this.learned].join());
+  }
+
+  // Засчитываем нажатие самого игрока. Передачи партнёров и вратаря не в счёт,
+  // первый розыгрыш с центра тоже.
+  watch(m,dt,phase) {
+    const input=m.input,was=this.held || {};
+    const held=this.held={
+      pass:input.pass.held && !input.pass.defending,
+      shot:input.shot.held && !input.shot.defending,
+      cross:!!input.crossPreview,
+      who:m.controlled,
+    };
+    this.live=m.state==='play' ? this.live+dt : 0;
+    this.running=input.sprint ? this.running+dt : 0;
+    const done=[];
+    if(this.live<C.after)return done;
+    if(phase==='attack')for(const id of ['pass','shot','cross'])if(was[id] && !held[id])done.push(id);
+    if(this.running>.5)done.push('sprint');
+    // Ручную смену от автоматической отличает более долгая задержка.
+    if(was.who && held.who!==was.who && m.switchCd>CONFIG.ai.switch.manualHold-.05)done.push('switch');
+    if(phase==='defend' && (input.shot.held || input.touch.action==='mark'))done.push('tackle');
+    return done;
+  }
+
+  situation(m) {
+    const p=m.controlled,b=m.ball.mesh.position,o=p.group.position;
+    const far=q=>Math.hypot(q.group.position.x-o.x,q.group.position.z-o.z);
+    const toBall=q=>Math.hypot(q.group.position.x-b.x,q.group.position.z-b.z);
+    const foe=m.teams.find(t=>t!==m.humanTeam);
+    return {
+      mine:m.toucher===p && !p.isKeeper,rival:m.toucher?.team===foe && !m.toucher.isKeeper,
+      foe:Math.min(...foe.fieldPlayers.map(far)),ball:toBall(p),
+      mate:Math.min(...m.humanTeam.fieldPlayers.filter(q=>q!==p).map(toBall)),
+      goal:Math.hypot(p.team.side*CONFIG.field.length/2-o.x,o.z),wide:Math.abs(o.z),
+    };
+  }
+
+  step(m,dt) {
+    if(m.state==='intro' && this.shown+this.time)this.restart();
+    if(!this.menu.flags.coach || m.watching || m.shootout || !m.controlled)return this.close();
+    const live=m.state==='play' && !m.inCut && !m.airDuel;
+    const phase=m.possession===m.humanTeam?'attack':'defend';
+    for(const id of this.watch(m,dt,phase)){
+      this.learn(id);
+      if(this.active?.id===id && !this.done)this.praise();
+    }
+    if(phase!==this.phase || !live){
+      this.phase=phase;
+      this.wait=Math.max(this.wait,C.after);
+    }
+    if(this.active){
+      this.time+=dt;
+      if(this.done){if(this.time>C.praise)this.close();return;}
+      if(!live || this.time>C.hold || this.time>C.least && this.active.phase!==phase)this.close(this.time>C.read);
+      return;
+    }
+    if(!live || (this.wait-=dt)>0 || this.shown>=C.limit || el('hint').textContent)return;
+    const s=this.situation(m);
+    const next=steps.find(q=>q.phase===phase && !this.learned.has(q.id) && q.when(s));
+    this.ready=next && next===this.next ? this.ready+dt : 0;
+    this.next=next;
+    if(next && this.ready>C.sure)this.open(next,m.input);
+  }
+
+  open(step,input) {
+    const device=input.padConnected?'pad':input.touch.enabled?'touch':'keys';
+    const caption=moves[step.phase][step.row][{touch:1,keys:2,pad:3}[device]];
+    this.active=step;
+    this.time=this.ready=0;
+    this.done=false;
+    const [caps,name,more]=this.plate.children;
+    caps.replaceChildren(keycaps(caption,device));
+    // Кнопка на экране уже подписана своим именем.
+    name.textContent=caption===step.text?'':step.text;
+    more.textContent=step.more;
+    this.plate.className='';
+    this.plate.hidden=false;
+    if(device==='touch'){
+      this.key=document.querySelector('.tbtn[data-'+(step.phase==='attack'?'attack':'defend')+'='+step.tap+']');
+      this.key?.classList.add('coach-key');
+    }
+  }
+  praise() {
+    this.done=true;
+    this.time=0;
+    this.plate.className='done';
+  }
+  close(read=false) {
+    if(!this.active)return;
+    if(read)this.learn(this.active.id);
+    // Мелькнувшая подсказка не тратит лимит матча, но и не возвращается сразу.
+    const spent=read || this.done;
+    if(spent)this.shown++;
+    this.plate.hidden=true;
+    this.key?.classList.remove('coach-key');
+    this.key=this.active=null;
+    this.wait=C.gap*(spent?1:2);
+  }
+}

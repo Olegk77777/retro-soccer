@@ -263,5 +263,5 @@ export function preferences(menu) {
   difficulty(menu,fields);
   const stadium=environment(menu,fields);
   mountPicture(fields,menu);
-  return {...stadium,...sound(menu,fields),connect:fields.connect};
+  return {...stadium,...sound(menu,fields),connect:fields.connect,get:fields.get,remember:fields.remember};
 }

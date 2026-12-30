@@ -142,6 +142,7 @@
       "./src/goal-frame.js": "./src/goal-frame.js?v=play142",
       "./src/frame-blend.js": "./src/frame-blend.js?v=whistle160",
       "./src/cover-scene.js": "./src/cover-scene.js?v=aaa160",
+      "./src/coach.js": "./src/coach.js?v=aaa160",
       "./src/goal.js": "./src/goal.js?v=play142",
       "./src/corners.js": "./src/corners.js?v=play142",
       "./src/kitnum.js": "./src/kitnum.js?v=play142",
@@ -899,6 +900,10 @@
     <div class="team-sheet"></div>
     <button type="button" id="lineups-skip" aria-label="Пропустить заставку и разыграть мяч"></button>
   </div>
+  <!-- Подсказка первого матча. Нажатие убирает её насовсем. -->
+  <button type="button" id="coach" tabindex="-1" hidden>
+    <span class="caps"></span><b></b><span></span><svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg>
+  </button>
   <button type="button" id="intro-skip" hidden>
     <kbd data-for="keys">Пробел</kbd><kbd data-for="pad" class="round">A</kbd>Пропустить
   </button>

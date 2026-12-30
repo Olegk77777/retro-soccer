@@ -330,6 +330,29 @@ body[data-match=intro] #hint:not(:empty) { top:var(--safe); }
 body:not(.menu-pad) #intro-skip [data-for=pad], .menu-pad #intro-skip [data-for=keys], .touch:not(.menu-pad) #intro-skip kbd, .paused #intro-skip { display:none; }
 @media (prefers-reduced-motion:no-preference) { #intro-skip { animation:air-in .25s .8s both; } }
 @media (hover:hover) { #intro-skip:hover { background:var(--raise); } }
+
+/* Подсказка первого матча. Над мини-картой, на сенсоре под табло: внизу руки. */
+#coach {
+  position:fixed; z-index:11; left:50%; bottom:calc(var(--bottom) + 4cqh + .648 * clamp(114px,15.5cqw,23.8cqh));
+  transform:translateX(-50%); display:flex; align-items:center; gap:.7em; width:max-content; max-width:72%; box-sizing:border-box; min-height:44px; padding:.42em 1.2em .42em .7em;
+  border:0; border-left:5px solid var(--lemon); background:#081a44eb; color:var(--ice); cursor:pointer; text-align:left;
+  font:500 max(14px,min(1.24cqw,2.2cqh))/1.2 var(--ui); box-shadow:0 .5em 1.6em #02071666;
+}
+#coach[hidden] { display:none; }
+#coach .caps { max-width:none; flex-wrap:nowrap; font-size:1.12em; }
+#coach b { font:700 1.36em/1 var(--sport); text-transform:uppercase; white-space:nowrap; }
+#coach b:empty { display:none; }
+#coach .glyph { display:none; color:var(--ink); stroke-width:3; }
+#coach.done { background:var(--good); border-color:#fff; color:var(--ink); }
+#coach.done .glyph { display:block; }
+.touch #coach { bottom:auto; top:calc(var(--safe) + 2.4 * var(--air-size)); }
+.paused #coach, .front #coach { visibility:hidden; }
+@media (prefers-reduced-motion:no-preference) {
+  #coach { animation:coach-in .22s var(--snap); }
+  .tbtn.coach-key { animation:coach-key .8s 4; }
+}
+@keyframes coach-in { from { transform:translate(-50%,14px); opacity:0; } }
+@keyframes coach-key { from { box-shadow:0 0 0 0 var(--lemon); } to { box-shadow:0 0 0 1.1em #ffdd3600; } }
 #lineups, #channel-logo { --sheet-top:var(--safe); }
 #lineups .team-sheet {
   top:var(--sheet-top); transform:translateX(-50%); width:min(91%,92cqh); gap:7%;

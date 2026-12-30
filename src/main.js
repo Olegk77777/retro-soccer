@@ -19,6 +19,7 @@ import { Ball } from './ball.js';
 import { Broadcast } from './broadcast.js';
 import { FrameBlend } from './frame-blend.js';
 import { CoverScene } from './cover-scene.js';
+import { Coach } from './coach.js';
 import { Match } from './match.js';
 import { Input } from './input.js';
 import { CRTPipeline } from './crt.js';
@@ -467,6 +468,7 @@ function frame() {
     if (match) {
       winter.step(match);
       commentary.step(match,playStep);
+      coach.step(match,playStep);
     }
   }
   // Заставку можно пропустить целиком. Перед первым касанием кнопки нет,
@@ -770,11 +772,12 @@ for(const {body} of [...match.roster.map(body=>({body})),match.officials.referee
 }
 await prepareWater(renderer,camera,scene,yieldUI);
 cover=new CoverScene(match);
+const coach=new Coach(lobby);
 drawFrame(0,0,null,null);
 broadcast.restoreVisibility();
 document.body.classList.add('stadium-ready');
 await yieldUI();
-window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK, radar, broadcast, commentary, review };
+window.DBG = { scene, camera, camLook, ball, input, crt, renderer, goals, CONFIG, match, PACK, radar, broadcast, commentary, review, coach };
 lobby.ready(closeGate);
 lastFrame=performance.now();
 frame();
