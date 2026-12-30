@@ -264,7 +264,7 @@ const sprayFragment=roofGLSL+/* glsl */`
   }
 `;
 // Цвет облака, доля травинок, плотность облака.
-const clouds={dry:[.46,.46,.33,1,.32],fog:[.52,.56,.52,1,.32],rain:[.70,.76,.80,.7,.50],snow:[.93,.96,1.,.25,.75]};
+const clouds={dry:[.46,.46,.33,1,.32],fog:[.52,.56,.52,1,.24],rain:[.66,.73,.78,.7,.27],snow:[.93,.96,1.,.25,.75]};
 
 export class KickSpray {
   constructor(scene,clock,dew) {
