@@ -10,7 +10,7 @@ export async function checkSun(game=window.DBG) {
   if(match.state!=='intro'||match.allPlayers.some(p=>!p.steps))throw Error('Нужна обложка с загруженными игроками');
   const roofs=await (await fetch(new URL('../data/stadiums.json',import.meta.url))).json();
   const d=scene.userData,L=d.light,gl=renderer.getContext();
-  const saved={mode:L.mode,sky:L.skyMode,shade:sunRig.uRoof.value.w,
+  const saved={mode:L.mode,sky:L.skyMode,shade:sunRig.uRoof.value.w,auto:crt.iris.auto,
     roof:document.getElementById('set-roof').value,weather:C.weather.mode,ping:crt.ping};
   const cam=camera.clone(), checks=[];
   function ok(v,name) { if(!v)throw Error(name); checks.push(name); }
@@ -56,6 +56,29 @@ export async function checkSun(game=window.DBG) {
     cam.updateProjectionMatrix();
     L.setShade(1);
     d.setRoof(roofs.arc);
+    // Одна и та же камера смотрит на фланг в тени. Меняем только
+    // замер. Базовый свет стадиона и ручная яркость ТВ должны совпасть.
+    cam.lookAt(0,2,26);
+    const u=crt.material.uniforms, manual=u.uGain.value;
+    crt.iris.auto=false;
+    draw('day',0);
+    const fixed=read(),base=L.exposure;
+    ok(u.uIris.value===base,'Без адаптации камера сохраняет свет стадиона');
+    crt.iris.auto=true;
+    draw('day',0);
+    const flank=read(),gain=u.uIris.value/base;
+    ok(gain>1.18 && gain<=2**C.render.iris.lift+.0001 && delta(fixed,flank)>.22 &&
+      L.exposure===base && u.uGain.value===manual,'На фланге в тени открывается только диафрагма');
+    L.setShade(0);
+    draw('day',0);
+    ok(u.uIris.value===base,'С открытым небом камера возвращается к исходному свету');
+    L.setShade(1);
+    draw('night',0);
+    ok(u.uIris.value===L.exposure,'Ночью автоматика не усиливает прожекторы');
+    draw('day',0,'clear',true);
+    ok(delta(flank,read(),2)<.0001 && d.pitchTexture.userData.optics.uShutter.value.z===0,
+      'Перемотка не наследует яркость и панораму другого плана');
+    cam.lookAt(0,1,0);
     draw('evening',0);
     const evening=read(),arc=d.canopy.geometry;
     ok(d.bowl.roof.geometry===arc && d.bowl.photo.children.length>9,'Крыша, трибуны и мачты присутствуют на карте теней');
@@ -214,6 +237,7 @@ export async function checkSun(game=window.DBG) {
     return {checks,resources:warm};
   } finally {
     C.weather.mode=saved.weather;
+    crt.iris.auto=saved.auto;
     d.setRoof(roofs[saved.roof]);
     L.select(saved.mode);
     L.skyMode=saved.sky;

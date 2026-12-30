@@ -31,6 +31,7 @@
 import * as THREE from 'three';
 import { airRig, mistGLSL } from './stadium-air.js';
 import { CONFIG } from './config.js';
+import { PitchIris } from './pitch-camera.js';
 import { pictureSize, signalDetail } from './resolution.js';
 
 const VERT = /* glsl */ `
@@ -402,6 +403,7 @@ function makeQuad(material) {
 export class CRTPipeline {
   constructor(renderer) {
     this.renderer = renderer;
+    this.iris = new PitchIris();
     this.height = CONFIG.render.targetHeight;
     this.size = new THREE.Vector2(320, 240);
 
@@ -670,7 +672,7 @@ export class CRTPipeline {
     r.render(this.blurScene, this.quadCam);
   }
 
-  render(scene, camera, time, focus = 0) {
+  render(scene, camera, time, focus = 0, ball = null) {
     const cur = this.targets[this.ping];
     const prev = this.targets[1 - this.ping];
     this.target = cur;
@@ -680,10 +682,15 @@ export class CRTPipeline {
     u.uToWorld.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
     u.uEye.value.setFromMatrixPosition(camera.matrixWorld);
     if(scene.userData.light?.profile) u.uGrade.value.fromArray(scene.userData.light.grade ?? scene.userData.light.profile.grade);
-    u.uIris.value = scene.userData.light?.exposure ?? 1;
     // На 120 Гц новая пара полей не возникает дважды за 1/60 секунды.
     const dt = this._lastTime == null ? 0 : time - this._lastTime;
     this._lastTime = time;
+    const {light,pitchTexture}=scene.userData;
+    // Повтор можно листать в обе стороны. Свет его кадра определяется
+    // показанным ракурсом, в игре даём камере время на адаптацию.
+    const cut=this._cut>0 || focus>0 || dt<0;
+    u.uIris.value=(light?.exposure ?? 1)*this.iris.update(camera,light,ball,dt,cut);
+    pitchTexture?.userData.pan(camera,this.size,cut?0:dt);
     if (dt > 0) {
       this._fieldClock = (this._fieldClock || 0) + Math.min(1, dt * 60);
       u.uField.value = Math.floor(this._fieldClock + 1e-5) % 2;

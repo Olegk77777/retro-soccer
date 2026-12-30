@@ -144,5 +144,5 @@ export function roofMesh(profile) {
   g.drawImage(sample,0,0,c.width,c.height);
   const rain=new THREE.CanvasTexture(c);
   rain.flipY=false;
-  return {geo,rain};
+  return {geo,rain,plan};
 }

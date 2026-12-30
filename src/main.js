@@ -601,7 +601,8 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
 
   broadcast.cull(camera,scene.userData.shadows.casters);
   if (NO_CRT) renderer.render(scene, camera);
-  else crt.render(scene, camera, t, cutscene ? camera.position.distanceTo(camLook) : 0);
+  else crt.render(scene, camera, t, cutscene ? camera.position.distanceTo(camLook) : 0,
+    cutscene ? null : ball.mesh.position);
 }
 
 // Отладка: ?nocrt в адресе — рендер без CRT-прохода

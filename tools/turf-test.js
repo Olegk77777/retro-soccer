@@ -25,8 +25,22 @@ export function checkTurf({scene,camera,match,crt,renderer}=window.DBG) {
     const next=new Set(at(1.27,.34,1.15));
     ok(start.filter(k=>next.has(k)).length>.85*start.length,'При проезде камеры сохраняются корни травинок');
     ok(!at(0,21,49).length && !at(1,.4,1,360).length,'На общем плане и в 360p нет ближней геометрии');
+    const field=d.pitchTexture.userData;
+    d.setPitchPattern('stadium18');
+    const travel=dt=>{
+      field.pan(c,crt.size,dt);
+      return field.optics.uShutter.value.z;
+    };
+    at(0,21,49);
+    ok(field.mowing.value===0 && !travel(0) && !travel(1/50),
+       'У 18 полос переменная ширина, неподвижный кадр остаётся резким');
+    at(2,21,49);
+    ok(travel(1/50)>0,'При панораме появляется выдержка для газона');
+    at(0,21,49);
+    ok(!travel(0),'После смены камеры на поле не остаётся смаза');
     d.setPitchPattern('arcs-80');
     at(-1,.26,-.85);
+    ok(!travel(1/50),'Вблизи сохраняется резкость травинок');
     const back=at(1.3,.34,1.15);
     ok(start.join()===back.join(),'Возврат к исходному ракурсу и смена покоса не пересевают поле');
     ok(d.pitchTexture.userData.mowing.value<0 && g.feet.value>0 && g.ballLoad.value.z===1,
@@ -42,6 +56,7 @@ export function checkTurf({scene,camera,match,crt,renderer}=window.DBG) {
     return checks;
   } finally {
     d.setPitchPattern(pattern);
+    d.pitchTexture.userData.pan(camera,crt.size,0);
     g.update(camera,crt.height,match);
   }
 }

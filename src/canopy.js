@@ -134,7 +134,7 @@ export function buildCanopy(scene,profile) {
   noise.magFilter=noise.minFilter=THREE.LinearFilter;
   noise.needsUpdate=true;
   sunRig.uCloudMap.value=noise;
-  const {geo,rain}=roofMesh(profile);
+  const {geo,rain,plan}=roofMesh(profile);
   sunRig.uCanopy.value=rain;
   sunRig.uBowlSize.value.z=profile.height;
   const mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
@@ -165,9 +165,11 @@ export function buildCanopy(scene,profile) {
   const mesh=new THREE.Mesh(geo,mat);
   scene.add(mesh);
   const map=new BowlShadow(mesh);
+  map.plan=plan;
   scene.userData.bowl=map;
   scene.userData.setRoof=next=>{
     const fresh=roofMesh(next);
+    map.plan=fresh.plan;
     mesh.geometry.dispose();
     mesh.geometry=map.roof.geometry=fresh.geo;
     sunRig.uCanopy.value.dispose();

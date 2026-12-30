@@ -141,11 +141,15 @@ export function mow(ctx,pattern,scale) {
   const rand=generator(1888);
   const F=CONFIG.field, T=CONFIG.atmosphere.pitchTexture;
   const rings=pattern.kind==='rings';
-  const span=pattern.bandMeters || F.length/pattern.tones.length;
+  const stadium=pattern.kind==='stadium';
+  const width=pattern.bandMeters || F.length/pattern.tones.length;
+  // Первые четыре полосы от каждых ворот привязаны к вратарской
+  // и штрафной. Ещё пять с каждой стороны доходят до центра поля.
+  const outer=F.boxDepth/3,inner=(F.length-8*outer)/10;
   ctx.save();
   ctx.translate(ctx.canvas.width/2,ctx.canvas.height/2);
   ctx.scale(scale,scale);
-  const count=rings ? Math.ceil(Math.hypot(F.length,F.width)*.5/span) : pattern.tones.length;
+  const count=rings ? Math.ceil(Math.hypot(F.length,F.width)*.5/width) : pattern.tones.length;
   const strip=(left,width,tone,start,end)=>{
     ctx.fillStyle=ctx.strokeStyle=tone<0?'#091d16':'#e3f6cb';
     ctx.globalAlpha=Math.abs(tone);
@@ -159,7 +163,7 @@ export function mow(ctx,pattern,scale) {
       start??=-F.width*.5-1;
       end??=F.width*.5+1;
       const x=left-F.length*.5;
-      const offset=z=>.042*Math.sin(z*.24+left*.15)+.016*Math.cos(z*.56);
+      const offset=z=>(stadium ? .60 : 1)*(.042*Math.sin(z*.24+left*.15)+.016*Math.cos(z*.56));
       for(let z=start;z<end;z+=2) ctx.lineTo(x+offset(z),z);
       ctx.lineTo(x+offset(end),end);
       for(let z=end;z>start;z-=2) ctx.lineTo(x+width+offset(z),z);
@@ -168,13 +172,16 @@ export function mow(ctx,pattern,scale) {
       ctx.fill();
     }
   };
+  let from=0;
   for(let i=0;i<count;i++){
-    const base=i*span, tone=pattern.tones[i%pattern.tones.length]*T.mow;
+    const span=stadium ? (i<4 || i>=count-4 ? outer : inner) : width;
+    const base=from,tone=pattern.tones[i%pattern.tones.length]*T.mow;
+    from+=span;
     strip(base,span,tone);
     const passes=Math.round(span/2.5), step=span/passes;
     for(let j=0;j<passes;j++) {
       const x=base+j*step;
-      strip(x,step,(rand()-.5)*.038);
+      strip(x,step,(rand()-.5)*(stadium ? .023 : .038));
       // Каток не оставляет две чёрные рельсы по всей длине поля.
       // Вмятина и блик на её краю видны лишь на части прохода.
       for(const offset of [.12,step-.24]){
@@ -189,6 +196,21 @@ export function mow(ctx,pattern,scale) {
       for(let k=0;k<14;k++) {
         const pos=x+step*rand(),a=rings?rand()*Math.PI*2*pos:rand()*69-35;
         strip(pos,.04+rand()*.17,(rand()-.5)*.044,a,a+rand()*25+2);
+      }
+    }
+  }
+  if(stadium) {
+    // Участки, где виден более старый поперечный проход.
+    ctx.rotate(Math.PI*.5);
+    for(let j=-5;j<=5;j++) {
+      const z=j*6.16, bias=(j&1) ? 1 : -1;
+      for(let k=0;k<3;k++){
+        const left=F.length*.5+z+k*2.054;
+        strip(left,2.056,bias*(.006+.007*rand()),-53,53);
+        for(let r=0;r<3;r++){
+          const a=rand()*98-53;
+          strip(left+.19,.12,-.013,a,a+8+rand()*25);
+        }
       }
     }
   }
@@ -247,6 +269,14 @@ export const mowerGLSL=/* glsl */`
   float swath(vec2 p,float halfLength,float scatter,out vec2 nap) {
     float track=p.x+halfLength;
     nap=vec2(0.,1.);
+    if(uMowing==0.) {
+      float x=p.x-.025*sin(p.y*.24+track*.15)-.0096*cos(p.y*.56)+scatter*.67;
+      float fromGoal=halfLength-abs(x);
+      const float outer=${(CONFIG.field.boxDepth/3).toFixed(1)};
+      float pass=min(4.,fromGoal/outer)+max(0.,fromGoal-4.*outer)*5./(halfLength-4.*outer);
+      float roll=sin((x<0.?pass:18.-pass)*3.141593);
+      return smoothstep(-.076,.076,roll)*2.-1.;
+    }
     if(uMowing<0.) {
       track=length(p);
       nap=vec2(-p.y,p.x)/max(.1,track);

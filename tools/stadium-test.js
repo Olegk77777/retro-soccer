@@ -154,8 +154,12 @@ export function checkStadium(game=window.DBG) {
     const changed=changes(newTurf,oldTurf,5);
     ok(changed>day.length*.018,`Вытоптанные зоны видны на игровом плане (${changed} из ${day.length/4} пикселей)`);
     const wide=grass('wide-98',0), curves=grass('arcs-80',0);
-    ok(changes(newTurf,wide,3)>day.length*.023 && changes(curves,wide,3)>day.length*.023,
-       'Три покоса меняют рисунок на том же дёрне');
+    const matchTurf=grass('stadium18',0);
+    ok(changes(newTurf,wide,3)>day.length*.023 && changes(curves,wide,3)>day.length*.023 &&
+       changes(matchTurf,newTurf,3)>day.length*.023,'Четыре покоса меняют рисунок на том же дёрне');
+    ok(changes(matchTurf,grass('stadium18',1),5)>day.length*.018,
+       'На новом покосе износ заметен с трибуны');
+    ok(changes(matchTurf,grass('stadium18',0),2)<8,'При нулевом износе прошлые следы исчезают');
     ok(changes(newTurf,grass('classic',0),2)<8,'После смены износа и рисунка газон точно восстанавливается');
     const uniform=style=>{
       dressPlayers(players,style);

@@ -26,6 +26,7 @@ import { initRim, addRim, rimRig } from './rimlight.js';
 
 const STADIUM_TEXTURES = Object.freeze({
   pitchBalanced: './textures/stadium/pitch-balanced-98.png',
+  traffic: './textures/stadium/pitch-traffic.png',
   pitchWorn: './textures/stadium/pitch-worn-98.png',
   grass: './textures/stadium/grass-98.png',
   // Щиты — часть атрибутики: их назначает пак (src/pack.js). null = остаются
@@ -164,10 +165,35 @@ function createPitchTexture() {
   paint();
   const tex = configureColorTexture(new THREE.CanvasTexture(c));
   tex.magFilter=THREE.LinearFilter;
-  // Отрицательный шаг означает круговой покос. При смене рисунка
-  // направление блика меняется одновременно с картой проходов.
-  const width=()=>findPattern(pattern).kind==='rings' ? -findPattern(pattern).bandMeters :
-    F.length/findPattern(pattern).tones.length;
+  // Кольца задают отрицательный шаг. При нуле ширина прохода
+  // меняется по разметке. Общий ключ у покрытия и объёмных стеблей.
+  function width() {
+    const p=findPattern(pattern);
+    if(p.kind==='stadium')return 0;
+    return p.kind==='rings' ? -p.bandMeters : F.length/p.tones.length;
+  }
+  // Контакты прошлого матча хранятся в метрах от левой дальней
+  // угловой отметки. RGB описывает нагрузку, срез и наклон, без гаммы.
+  const traffic={value:null};
+  loadTextureImage(STADIUM_TEXTURES.traffic).then(img=>{
+    const map=new THREE.Texture(img);
+    map.flipY=false;
+    map.anisotropy=4;
+    map.needsUpdate=true;
+    traffic.value=map;
+  }).catch(e=>console.warn(e.message));
+
+  const last=new THREE.Matrix4(),view=new THREE.Matrix4(),shutter=new THREE.Vector3();
+  tex.userData.optics={uOldView:{value:last},uShutter:{value:shutter},uTraffic:traffic};
+  tex.userData.pan=(camera,size,dt)=>{
+    last.copy(view);
+    view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    // После склейки первый кадр не наследует скорость предыдущей камеры.
+    // На неподвижном кадре и у земли пропускаем расчёт в каждом пикселе.
+    const moving=dt>.0001 && dt<.08 && tex.userData.mowing.value===0 &&
+      camera.position.y>6 && !last.equals(view);
+    shutter.set(size.x*.5,size.y*.5,moving ? Math.min(.85,CONFIG.render.iris.shutter/dt) : 0);
+  };
   tex.userData.mowing={value:width()};
   tex.userData.wear={value:wear};
   tex.userData.setWear = (value) => {

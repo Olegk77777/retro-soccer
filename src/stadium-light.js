@@ -146,6 +146,43 @@ export function surfaceLight(shader, kind) {
     shader.uniforms.uPitch={value:new THREE.Vector4(F.length/2,F.width/2,F.boxDepth,F.boxHalfWidth)};
     shader.uniforms.uBlades = { value: CONFIG.atmosphere.pitchTexture.grain };
     shader.fragmentShader = mowerGLSL+chalkGLSL+marksGLSL+filmGLSL+snowGLSL+'uniform float uBlades;\n' + shader.fragmentShader;
+    // Длина и направление перемещения одной точки травы за выдержку.
+    // Камера неподвижна — берём прежнюю область пикселя. При перебросе
+    // мяча она удлиняется вдоль панорамы. Разметка рисуется отдельно.
+    shader.fragmentShader=`
+      uniform sampler2D uTraffic;
+      uniform mat4 uOldView;
+      uniform vec3 uShutter;
+      vec4 fibreSample(sampler2D src,vec2 uv,mat2 beam){
+        #ifdef GRASS_TIPS
+          return texture2D(src,uv);
+        #else
+          if(uShutter.z==0.)return texture2D(src,uv);
+          mat2 grads=mat2(dFdx(uv),dFdy(uv))*beam;
+          return textureGrad(src,uv,grads[0],grads[1]);
+        #endif
+      }
+    `+shader.fragmentShader.replace('#include <map_fragment>',`
+      vec2 travel=vec2(0.);
+      mat2 smear=mat2(1.);
+      #ifdef GRASS_TIPS
+        // Геометрия ближних стеблей исчезает до высоты общего плана.
+        const float high=0.;
+      #else
+        float high=float(uMowing==0.)*smoothstep(4.8,13.,cameraPosition.y)*(1.-uWinter.x);
+        if(uShutter.z>0.) {
+          vec4 lastView=uOldView*vec4(vStadium,1.);
+          travel=(vWaterClip.xy/max(.001,vWaterClip.w)-lastView.xy/max(.001,lastView.w))*uShutter.xy;
+          travel*=uShutter.z*smoothstep(6.,15.,cameraPosition.y)*(1.-uWinter.x);
+          float limit=max(.001,uShutter.y*.014);
+          travel*=min(1.,limit/max(.001,length(travel)));
+          smear+=outerProduct(travel,travel)/(1.+sqrt(1.+dot(travel,travel)));
+        }
+      #endif
+      #ifdef USE_MAP
+        diffuseColor*=fibreSample(map,vMapUv,smear);
+      #endif
+    `);
   }
   // Только прямой свет скрывается за крышей. Небо и отражение от газона
   // остаются даже на тёмной половине. Мяч сохраняет яркость на дальнем плане.
@@ -242,9 +279,9 @@ export function surfaceLight(shader, kind) {
       vec2 warp=soil.ba-.5;
       // По мере удаления короткий срез уходит в средний тон. Издали
       // видны отдельные куртины и плотность травы, без увеличенных лезвий.
-      vec4 blade=texture2D(uTurf,p*.93+.016*warp);
-      vec4 crown=texture2D(uTurf,mat2(.25,.093,-.107,.294)*p+warp*.009);
-      vec4 sod=texture2D(uTurf,mat2(.048,.024,-.028,.058)*p+.005*warp);
+      vec4 blade=fibreSample(uTurf,p*.93+.016*warp,smear);
+      vec4 crown=fibreSample(uTurf,mat2(.25,.093,-.107,.294)*p+warp*.009,smear);
+      vec4 sod=fibreSample(uTurf,mat2(.048,.024,-.028,.058)*p+.005*warp,smear);
       vec4 bed=texture2D(uTurf,mat2(.021,-.009,.012,.027)*p+.38-warp*.002);
       float fine=blade.r-.46;
       float clump=crown.a-.5, rough=sod.a-.5, tuft=bed.a-.5;
@@ -279,6 +316,29 @@ export function surfaceLight(shader, kind) {
       float toward=facing+.097*(1.-sweep)+.76*min(0.,facing);
       float glint=toward*laySign*(.113+.023*soil.b+.11*(bed.b-.5))*(1.-.86*scuff);
       float darkPatch=.88-.77*soil.b;
+      // Дистанцию описываем в метрах на строку, под ногами ветка отключена.
+      float footprint=max(length(dFdx(p)),length(dFdy(p)));
+      float plane=smoothstep(.023,.13,footprint);
+      float reach=smoothstep(28.,88.,dist);
+      float visual=mix(reach,plane,.36);
+      float trackSpeed=smoothstep(.45,3.1,length(travel));
+      float scale=high*(.37+.62*visual);
+      blades*=1.-.26*trackSpeed;
+      float canopy=.5-soil.b;
+      // Мельчайшие изменения длины и цвета заметны только внизу картинки.
+      float warmth=sod.b-.5;
+      float dryX=smoothstep(.075,.36,canopy+.34*warmth+.18*(bed.b-.5));
+      blades*=1.-.925*scale;
+      glint*=1.+high*(.18-.37*visual+.19*warmth);
+
+      // Примятый ворс рассеивает отражение катка. Редкие развороты видны как
+      // крошечные срезы дёрна. Область следа привязана к координатам поля.
+      vec3 prior=vec3(0.,0.,.5);
+      if(high>0. && uWear>0.)prior=fibreSample(uTraffic,.5+(p+.16*warp)/(2.*uPitch.xy),smear).rgb;
+      float playWear=high*min(1.,uWear*1.52)*(1.-.44*uWet);
+      float pressed=min(1.,prior.r*1.10*playWear);
+      float stud=smoothstep(.076,.94,prior.g+.087*rough)*playWear;
+      glint*=1.-.39*pressed;
       float young=bed.b-.5;
       float straw=clamp(.20+.35*rough+.20*tuft-.51*young+.35*darkPatch,0.,1.);
       vec3 grass=outgoingLight;
@@ -289,13 +349,36 @@ export function surfaceLight(shader, kind) {
       // Остаток предыдущего поперечного покоса. Видны только короткие
       // участки там, где сохранился старый наклон травы.
       float crossCut=sin((p.y+.16*soil.b+uPitch.y)*.5544);
-      float oldNap=(smoothstep(-.16,.16,crossCut)-.5)*(.018+.084*soil.b)*step(0.,uMowing);
+      float oldNap=(smoothstep(-.16,.16,crossCut)-.5)*(.018+.084*soil.b)*step(0.,uMowing)*(1.-.72*high);
       outgoingLight*=1.-glint+sweep*.05+oldNap*(1.-scuff);
       outgoingLight*=mix(1.067,.898,smoothstep(32.,82.,dist));
       outgoingLight*=mix(vec3(1.),vec3(1.13,.78,.70),scuff);
       // Скользящий взгляд открывает светлую изнанку. С другой стороны
       // того же прохода видны тёмные промежутки у корней.
       outgoingLight+=vec3(.012,.017,.011)*sweep*sweep*(1.-.40*facing*laySign)*(1.+rough);
+      // Оттенок и блеск меняются поперёк нескольких проходов косилки.
+      // В разворотах прошлой игры ворс разбивает границы полос.
+      if(high>0.) {
+        float flats=texture2D(uTurf,mat2(.0041,.0011,-.00093,.0032)*p+vec2(.74,.18)+warp*.0028).b-.5;
+        float lawn=texture2D(uTurf,mat2(.0063,-.0036,.0031,.0105)*p+vec2(.67,.58)-warp*.0024).b-.5;
+        float lane=texture2D(uTurf,p*vec2(.066,.0067)+vec2(.96,.11)+warp*.0019).b-.5;
+        float shortGrass=laySign*facing;
+        vec3 hue=vec3(.807,1.018,.996)+vec3(.069,.011,-.078)*dryX;
+        float moss=.47*flats+.39*lawn+.30*canopy;
+        hue+=moss*vec3(.147,.061,-.051);
+        hue*=1.+.109*flats+.079*lawn+.105*lane;
+        hue*=1.-(.004+.048*flats+.078*lawn+.079*canopy)*shortGrass*(1.-scuff);
+        float crossBand=smoothstep(-.103,.103,sin((p.y+.049*soil.b+.059*lane)*.51131))-.5;
+        hue*=1.+crossBand*(.044+.102*flats+.045*canopy)*(1.-.51*scuff);
+        outgoingLight*=mix(vec3(1.),hue,high*(1.-.34*uWet-.42*uFlood));
+        float napBack=playWear*view.y*(prior.b-128./255.)*step(.001,prior.r);
+        outgoingLight*=1.+napBack*(.164+.247*rough);
+        outgoingLight*=mix(vec3(1.),vec3(1.082,.963,.914),pressed);
+        float tip=clamp(.56+rough*1.37+.86*tuft+.93*(soil.b-.5),0.,1.);
+        outgoingLight*=mix(vec3(1.),mix(vec3(.84,.62,.54),vec3(1.36,1.13,.89),tip),stud);
+        outgoingLight*=1.-.06*pressed*crossBand;
+      }
+
       // На истёртых склонах проступают корни и глина. Вода собирается
       // ниже, а соседняя трава темнеет постепенно по мере увлажнения.
       float scrape=smoothstep(.38,.85,soil.g+(rough+fine*.64+clump)*.18);
@@ -344,13 +427,16 @@ export function surfaceLight(shader, kind) {
       #ifdef GRASS_TIPS
         white*=.45+.55*smoothstep(.0,.68,vLeaf.z);
       #endif
+      white*=1.-high*(.025+.186*scuff+.046*visual-.11*warmth);
+      white*=1.-.055*pressed-.13*stud;
       vec3 chalkColor=vec3(.70,.73,.69)*(.91+.23*clump);
       outgoingLight=mix(outgoingLight,chalkColor,white);
       outgoingLight*=max(.12,1.+blades*uBlades*(1.-.71*torn));
       if(uWinter.x>.0)outgoingLight=snowOnGrass(outgoingLight,p,soil,white,fine,rough,tuft,clump);
       vec3 lit;
+      float sun=0.;
       if(uDay>.5) {
-        float sun=daylight(vStadium);
+        sun=daylight(vStadium);
         vec3 tint=mix(uTurfDay,vec3(1.12,1.13,1.08),white);
         // Примятые стебли ловят солнце только против света. Граница
         // крыши пересекает и известь, и блик, и саму фактуру дёрна.
@@ -393,6 +479,14 @@ export function surfaceLight(shader, kind) {
         lit=mix(lit,mix(overcast,pool,uFlood),.78);
       }
       outgoingLight*=lit;
+      if(high>0.) {
+        float shade=(1.-sun)*(1.-uFlood);
+        vec3 cool=vec3(.008,.011,.008)*shade;
+        float banding=visual*sun*(1.-uWet);
+        vec3 veil=vec3(.005,.008,.012)*banding;
+        outgoingLight+=high*(cool+veil)*(1.-white);
+      }
+
       if(uWet>.5) {
         float streak=texture2D(uTurf,mat2(.012,.036,-.007,.092)*p+.72+.12*warp).r-.46;
         float film=clamp(.48*soil.b+.44*soil.r+.21*soil.a-.025,0.,1.);
@@ -412,6 +506,7 @@ export function surfaceLight(shader, kind) {
 }
 
 export function pitchLight(shader) {
+  Object.assign(shader.uniforms,this.map.userData.optics);
   shader.uniforms.uMowing=this.map.userData.mowing;
   shader.uniforms.uWear=this.map.userData.wear;
   surfaceLight(shader, 'pitch');
@@ -484,6 +579,9 @@ export class StadiumLight {
     this.sun=v.sun ? this.sources[0] : null;
     this.data.midges.points.visible=!v.sun && mode==='dry';
   }
+
+  get plan() { return this.data.bowl.plan; }
+  get shade() { return lightRig.uRoof.value.w; }
 
   setShade(value) {
     lightRig.uRoof.value.w=value;

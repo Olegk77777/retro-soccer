@@ -44,6 +44,9 @@ export function mountPicture(fields,menu) {
     el('set-channel').closest('.option').hidden=true;
     el('knob-channel').hidden=true;
   }
+  select('exposure','exposure',(v,game)=>{
+    if(game)game.crt.iris.auto=v==='auto';
+  });
   const knobs={};
   for(const key of ['gain','contrast','color']) {
     const slider=el('set-'+key),saved=get('knob.'+key);
