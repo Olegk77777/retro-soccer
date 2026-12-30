@@ -15,7 +15,7 @@
 }
 .cup-nav { margin-bottom:max(8px,1.9cqh); flex:none; }
 .cup-toggle button {
-  position:relative; padding:.65em 0; min-height:44px;
+  position:relative; padding:.65em 0; min-height:44px; min-width:44px;
   font:600 1.12em/1.15 var(--sport); text-transform:uppercase;
 }
 .cup-toggle [aria-pressed=true] { color:var(--lemon); box-shadow:inset 0 -3px var(--lemon); }
@@ -111,7 +111,7 @@
 .cup-pair i { font-style:normal; width:1.12em; }
 .cup-you { margin-top:.4em; font:600 .89em var(--ui); color:var(--lemon); }
 .cup-toggle { gap:1.5em; margin:.55em 0 .8em; }
-#competitions .cup-link { margin-left:auto; text-transform:none; font:600 .93em var(--ui); color:#e7efff; }
+#competitions .cup-link { margin-left:auto; text-transform:none; font:600 max(12px,.93em) var(--ui); color:#e7efff; }
 .cup-hero .cup-link { border:1px solid var(--line); padding:.85em 1em; border-radius:var(--r); }
 .cup-letters { display:flex; gap:.32em; align-items:center; margin-bottom:.72em; }
 .cup-letters b { margin-right:.55em; font:500 1em var(--sport); text-transform:uppercase; }

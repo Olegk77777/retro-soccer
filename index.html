@@ -485,12 +485,12 @@
       border: 2px solid rgba(246,248,255,.74); background: rgba(6,14,34,.43);
       color: #fff; text-shadow: 0 1px 3px #050819;
       display: flex; align-items: center; justify-content: center; flex-direction: column;
-      font: 700 calc(.205 * var(--key))/1.08 var(--tv-font); letter-spacing: .012em;
+      font: 700 max(12px, calc(.205 * var(--key)))/1.08 var(--tv-font); letter-spacing: .012em;
       touch-action: none; -webkit-appearance: none; appearance: none;
       pointer-events: auto;
     }
     .tbtn i {
-      font: 700 .64em/1.1 var(--tv-font); margin-top: .28em;
+      font: 700 max(12px, .64em)/1.1 var(--tv-font); margin-top: .28em;
       letter-spacing: .04em; color: #ffe997; pointer-events: none;
     }
     .tbtn i::before {
@@ -514,8 +514,8 @@
       border-color: white !important; box-shadow: 0 0 0 3px #fff5;
     }
     .tbtn.on i { color: #282114; }
-    .tbtn.alt { font-size: calc(.19 * var(--key)); }
-    #btn-shoot[data-attack=shot].alt { font-size:calc(.161 * var(--key)); }
+    .tbtn.alt { font-size: max(12px, calc(.19 * var(--key))); }
+    #btn-shoot[data-attack=shot].alt { font-size: max(12px, calc(.161 * var(--key))); letter-spacing: -.02em; }
     #gesture-viz { position: fixed; inset: 0; pointer-events: none; z-index: 7; display: none; }
     #gesture-viz.drawing { display: block; }
 
@@ -938,7 +938,7 @@
       <img class="cover-title" src="./textures/tv/football98.svg?v=air86" alt="Футбол 98">
       <div class="cover-tools">
         <button id="sg-sound" aria-pressed="true" aria-label="Звук матча"><svg class="glyph" aria-hidden="true"><use href="#i-sound"/></svg><svg class="glyph" aria-hidden="true"><use href="#i-mute"/></svg></button>
-        <div id="screen-cover"><div id="screen-mode" class="segments" role="group" aria-label="Размер картинки"><button type="button" value="tv"><svg class="glyph" aria-hidden="true"><use href="#i-tv"/></svg><span>Телевизор</span></button><button type="button" value="full"><svg class="glyph" aria-hidden="true"><use href="#i-full"/></svg><span>Весь экран</span></button></div></div>
+        <div id="screen-cover"><div id="screen-mode" class="segments" role="group" aria-label="Размер картинки"><button type="button" value="tv" data-about="Матч идёт на экране старого телевизора"><svg class="glyph" aria-hidden="true"><use href="#i-tv"/></svg><span>Телевизор</span></button><button type="button" value="full" data-about="Матч занимает весь экран, без корпуса"><svg class="glyph" aria-hidden="true"><use href="#i-full"/></svg><span>Весь экран</span></button></div></div>
       </div>
     </header>
     <nav class="menu-column column" aria-label="Меню игры">

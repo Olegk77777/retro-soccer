@@ -69,13 +69,13 @@
 }
 #sg-yes strong { font:700 max(38px,min(4.4cqw,7.4cqh))/.98 var(--sport); letter-spacing:-.005em; }
 #sg-yes .play-pair {
-  display:flex; align-items:center; gap:.5em; min-width:0; max-width:100%;
+  grid-column:1/-1; display:flex; align-items:center; gap:.5em; min-width:0; max-width:100%;
   font:600 max(14px,2.25cqh)/1.2 var(--sport); letter-spacing:.012em; text-transform:none;
 }
 .play-pair b { font-weight:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .play-pair .flag { width:1.3em; box-shadow:0 0 0 1px #0c153066; }
 .play-pair i:not(.flag) { display:none; }
-#sg-yes > .glyph { grid-area:1/2/3/3; width:max(30px,5cqh); height:auto; fill:currentColor; stroke-width:1.2; }
+#sg-yes > .glyph { grid-area:1/2; align-self:center; width:max(30px,4.6cqh); height:max(30px,4.6cqh); fill:currentColor; stroke-width:1.2; }
 .play-load {
   position:absolute; left:0; bottom:0; height:4px; width:var(--loaded,4%); background:var(--ink); opacity:.72;
   transition:width .26s ease;
@@ -121,7 +121,7 @@
 }
 .fixture-line {
   position:relative; display:flex; align-items:center; gap:.7em; min-height:44px; padding:0 13em 0 .9em; margin-bottom:4px;
-  font:600 .84em/1.2 var(--sport); letter-spacing:.06em; text-transform:uppercase; color:#dfe9ff;
+  font:600 max(12px,.84em)/1.2 var(--sport); letter-spacing:.06em; text-transform:uppercase; color:#dfe9ff;
 }
 .fixture-line::before { content:""; position:absolute; inset:0; z-index:-1; background:#071128d9; transform:skewX(var(--skew)); }
 #sg-venue { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -235,6 +235,12 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
 @keyframes flurry { to { transform:skewX(10deg) translate3d(0,180px,0); } }
 
 
+/* В узкой колонке пояснения обрывались бы на полуслове. Остаётся только
+   строка начатого турнира. */
+@container (max-width:1240px) {
+  #cover-links button:not(#sg-continue) span { display:none; }
+  #cover-links button { padding-right:.6em; }
+}
 /* Вертикальный экран. Футболисты сверху, под ними титр, затем меню. */
 @container (max-aspect-ratio:1/1) {
   #sound-gate {

@@ -71,7 +71,11 @@ export const lobby={
 // --- Выбранный пункт ---
 slideCursor(column,launch,()=>lobby.device==='touch');
 function note(text='') {el('cover-note').textContent=text;}
-column.addEventListener('focusin',e=>note(e.target.dataset.about));
+const explain=e=>note(e.target.closest('[data-about]')?.dataset.about);
+column.addEventListener('focusin',explain);
+// Обложка всегда во весь экран, поэтому выбор корпуса подтверждаем словами.
+// Safari не ставит фокус по нажатию, оттуда же слушаем и само нажатие.
+for(const type of ['focusin','click'])el('screen-mode').addEventListener(type,explain);
 
 // Ряды собираются по видимой раскладке. Меню и титр с командами — два
 // столбца, на вертикальном экране они идут друг за другом.

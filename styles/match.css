@@ -202,6 +202,7 @@ body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz
   width:100%; flex:1 0 auto; min-height:max(36px,2.3em); max-height:3.4em; padding:0 .8em; text-align:left; touch-action:pan-y !important;
   border:0; border-top:1px solid var(--hair); border-radius:0; background:none; font:700 1.16em/1.1 var(--tv-font);
 }
+.touch .bench-tables button { min-height:44px; }
 .bench-tables button b { font:600 .96em/1 var(--sport); color:var(--lemon); text-align:center; }
 .bench-tables button i { color:var(--muted); font:500 max(12px,.78em) var(--ui); }
 .bench-tables button strong { font:600 .96em/1 var(--sport); font-variant-numeric:tabular-nums; }
