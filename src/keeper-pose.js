@@ -170,7 +170,7 @@ export class KeeperPose {
     const face=p.diveFace ?? p.rot;
     const side = Math.sign(p.diveDir.x * Math.cos(face) - p.diveDir.z * Math.sin(face)) || 1;
     this.dive = { side, t:0, eta:p.diveDur, hit:null, point:new THREE.Vector3(),
-      low:this.low, gather:this.gather, start:this.center.clone(), stretch:0, balance:0, yaw:0, pitch:0 };
+      low:this.low, gather:this.gather, start:this.center.clone(), stretch:0, balance:0, fly:0, lift:0, toe:0, yaw:0, pitch:0 };
     for (const leg of p.steps.limbs) {
       // Точка отталкивания на газоне. Опорная бутса уходит последней.
       leg.launch=leg.foot.getWorldPosition(leg.launch || new THREE.Vector3());
@@ -247,7 +247,7 @@ export class KeeperPose {
     const flight = Math.max(.001,impact);
     d.push = Math.sin(Math.PI*clamp(d.t/Math.min(.17,flight),0,1));
     d.stride = ease((d.t-.025)/.16);
-    const land = ease((d.t - impact) / (C.settle+.066*ease(d.point.y/1.7)));
+    const land = ease((d.t - impact) / (C.settle+.066*ease(d.point.y/1.7)+.2*d.lift));
     const pull = ease((d.t - (d.touch ?? impact)) / C.pull);
     const h = ease((d.point.y - 0.16) / 1.77);
     // Сначала опираемся на предплечье и подбираем ноги. Затем поднимаем таз.
@@ -262,9 +262,22 @@ export class KeeperPose {
     const balance=ease((d.point.y-.8)/.46)*ease((Math.abs(d.point.x)-.36+.25*high)/.32);
     d.balance+=(balance-d.balance)*(1-Math.exp(-dt*22));
     d.high=d.stretch*ease((d.point.y-.85)/.52)*(1-land);
-    const bank=1.27-.87*h+d.stretch*(.22+.14*h);
-    d.bank=-d.side*(bank*(1-land)+(1.39-.72*d.roll)*land);
-    d.y=(.32+.61*h+.05*d.stretch)*(1-land)+(C.ground+.23*d.roll)*land;
+    // Толчок и полёт. Сначала вес на ближней ноге, потом таз идёт по дуге
+    // выше стойки, а тело ложится вдоль броска. Под низкий мяч не взлетают.
+    // Дальность считаем по всему пути: к мячу у головы вратарь тоже летит.
+    const far=ease((impact*K.diveSpeed+Math.abs(d.point.x)-C.farFrom)/.75)*ease((d.point.y-C.airFrom)/.5);
+    d.fly+=(far-d.fly)*(1-Math.exp(-dt*22));
+    const air=clamp((d.t-C.push)/(flight+C.hang),0,1), arc=4*air*(1-air);
+    const long=Math.max(d.stretch,d.fly);
+    d.lift=C.rise*d.fly*arc;
+    d.toe=long*ease((d.t-C.push)/.12)*(1-land);
+    // Таз отстаёт от плеч, поэтому рука и бок вытянуты даже к близкому мячу.
+    d.back=(.055+.15*d.high+C.behind*d.fly*arc)*(1-land)+.055*land;
+    const bank=1.27-.87*h+d.stretch*(.22+.14*h)+C.flat*d.fly*arc;
+    // На землю первыми приходят предплечье и плечо, за ними бок и таз.
+    const fall=ease(1.35*land);
+    d.bank=-d.side*(bank*(1-fall)+(1.39-.72*d.roll)*fall);
+    d.y=(.32+.61*h+.05*d.stretch+d.lift)*(1-land)+(C.ground+.23*d.roll)*land;
     this.low=d.low;
     d.weight = takeoff * (1 - stand);
     d.land = land;
@@ -286,11 +299,11 @@ export class KeeperPose {
     // вытягивания рук, при подъёме колени вновь подбираются под центр тяжести.
     if (d.low && w<1 && !d.rise) this.bend(root,spine,neck,chest);
     this.low=d.low*(1-w)*(1-d.rise);
-    root.y-=.055*d.push;
+    root.y-=(.055+.05*Math.max(d.stretch,d.fly))*d.push;
     root.x+=.044*d.side*d.push;
     // На верхнем мяче до перчатки сначала доходит плечо. Таз и
     // маховая нога остаются чуть сзади, сохраняя диагональ прыжка.
-    root.lerp(aim.set(-(.055+.15*d.high)*d.side,d.y-.062*d.high,-.045),w);
+    root.lerp(aim.set(-d.back*d.side,d.y-.062*d.high,-.045),w);
     body.slerp(q.setFromEuler(twist.set(0.09, 0.12 * d.side, d.bank, 'ZXY')), w);
     spine.quaternion.slerp(q.setFromEuler(twist.set(0.13 + 0.24 * d.roll, 0.035 * d.side, 0)), w);
     chest.quaternion.slerp(q.setFromEuler(twist.set(0.08, 0.12 * d.side, 0)), w);
@@ -319,19 +332,26 @@ export class KeeperPose {
   }
 
   diveLeg(p,leg,ankle) {
-    const d = this.dive,
+    const C = CONFIG.ai.keeper.pose.dive,
+      d = this.dive,
       w = d.weight;
     const inside = leg.side === d.side;
-    const bend = inside ? .7+.105*d.stretch : .91-.24*d.land;
+    const long = Math.max(d.stretch,d.fly);
+    const bend = inside ? .7+.105*long+C.reach*d.toe : .91-.24*d.land;
     const bank = d.bank;
     aim.set(
-      -0.055 * d.side + Math.sin(bank) * bend + leg.side * 0.17 * Math.cos(bank),
+      -(d.back-.15*d.high) * d.side + Math.sin(bank) * bend + leg.side * 0.17 * Math.cos(bank),
       Math.max(0.09, d.y - Math.cos(bank) * bend + leg.side * 0.17 * Math.sin(bank)),
       inside ? 0.045 : -0.32 + 0.35 * d.land
     );
     aim.lerp(from.set(d.side * (inside ? 0.08 : -0.32), 0.09, inside ? -0.32 : 0.34), d.roll);
     if(!inside)aim.y+=.105*d.stride*(1-d.land);
-    const load=ease(d.t/(inside ? .16 : .2));
+    // Ноги тяжелее рук и падают последними.
+    aim.y+=C.trail*d.lift*4*d.land*(1-d.land);
+    // Маховая нога уходит сразу. Ближняя толкает, пока таз не пройдёт над
+    // ней, и только тогда отрывается от своего следа.
+    const hold=C.leave*long;
+    const load=inside ? ease((d.t-hold)/(.16-.04*long)) : ease(d.t/(.2-.05*long));
     if(load<1 && leg.launch) {
       p.model.worldToLocal(from.copy(leg.launch));
       // Опора, шаг и полёт делят один вес. Два последовательных

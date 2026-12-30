@@ -1476,7 +1476,8 @@ export class Footwork {
       let bank = 0;
       if (keeper?.dive) {
         bank = keeper.diveLeg(p, leg, ankle);
-        pitch *= 1 - keeper.dive.weight;
+        // В полёте носки оттянуты по линии ног.
+        pitch += (CONFIG.ai.keeper.pose.dive.toe*keeper.dive.toe - pitch) * keeper.dive.weight;
         turn *= 1 - keeper.dive.weight;
         leg.plant.reset();
       } else if (keeper) {

@@ -3818,7 +3818,11 @@ export const CONFIG = {
                           // а не рикошетит от прилипшего в упор в наши ворота
       pose: { near: 13, settle:.21, join:7, span: 1.22, prepare: .34, recover: .17, absorb: .14, raise: .64,
         grip: .159, drop: .56, follow: .41,
-        dive: { turn:8.4, settle: .26, ground: .198, grounded: .34, pull: .29, glove: .045 } },
+        dive: { turn:8.4, settle: .26, ground: .198, grounded: .34, pull: .29, glove: .045,
+          // Полёт: с на толчок и на зависание после мяча, м подъёма таза, м высоты
+          // мяча и пути, с которых вратарь взлетает, рад вдоль броска и м отставания таза.
+          push: .11, hang: .10, rise: .30, airFrom: .72, farFrom: .95, flat: .30, behind: .27,
+          leave: .11, reach: .09, trail: .5, toe: .75 } }, // с опоры ближней ноги, м, доля и рад для ног
       holdY: 1.05,        // высота мяча в руках (полевые не дотянутся)
       clearPower: 23,     // сила выноса ногой
       clearLift: 7,       // подъём выноса ногой (высокая свеча на фланг)
