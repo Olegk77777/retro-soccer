@@ -104,10 +104,17 @@ function charge(a,b,x,z,closing,angle,bp) {
   const into=a.vel.x*x+a.vel.z*z;
   const speed=Math.min(into,closing);
   const back=angle>C.backCos;
-  // Сбоку можно идти плечом в плечо. Сильный удар поперёк хода
-  // в игрока, закрывшего дальнюю ногу с мячом, — нарушение.
-  const across=dx*x+dz*z>-C.clearance || Math.abs(dx*z-dz*x)>C.aside;
-  if(speed<(back ? C.rear : C.barge) || (!back && !across))return null;
+  if(speed<(back ? C.rear : C.barge))return null;
+  if(!back) {
+    // Мяч между игроками на пути защитника — чистый блок.
+    if(dx*x+dz*z<=-C.clearance && Math.abs(dx*z-dz*x)<=C.aside)return null;
+    if(angle>=-C.backCos && speed<C.sideBarge) {
+      // Прижать плечом можно, даже чуть отстав. Смотрим, ушёл ли мяч
+      // за дальнюю ногу поперёк корпуса владельца. Прокат вперёд не мешает.
+      const f=b.facing,side=Math.sign(x*f.z-z*f.x);
+      if((dx*f.z-dz*f.x)*side<=C.aside)return null;
+    }
+  }
   return {shoulder:true,owned:true,played:false,back,angle,gap,height:bp.y,speed,
     straight:into/Math.hypot(a.vel.x,a.vel.z),speedX:b.vel.x,speedZ:b.vel.z};
 }
@@ -131,7 +138,7 @@ export function meetChallenge(m,a=m.controlled) {
   a.challenge=null;
   const x=dx/d,z=dz/d;
   const velocity=(a.vel.x-b.vel.x)*x+(a.vel.z-b.vel.z)*z;
-  if(!order && (velocity<C.bump || a.vel.x*x+a.vel.z*z<C.rear))return null;
+  if(!order && (velocity<C.bump || a.vel.x*x+a.vel.z*z<C.approach))return null;
   const effort=C.rest+(1-C.rest)*unit(velocity/C.speed);
   const face=b.facing,angle=x*face.x+z*face.z;
   const ball=m.ball, bp=ball.mesh.position;

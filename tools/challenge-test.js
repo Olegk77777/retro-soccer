@@ -11,18 +11,25 @@ export function checkChallenge({match:m,ball,input,goals,CONFIG:C}=window.DBG) {
   const check=(v,name)=>{if(!v)throw Error(name);};
   const suspended=input.suspended,team=m.teams.indexOf(m.humanTeam);
   try {
-    for (const s of [1,-1]) for(const mode of ['key','touch','run','escape']) {
+    for (const s of [1,-1]) for(const mode of ['key','touch','fast','run','escape']) {
       matchRandom.next=sequence(38);
       m.chooseTeam(s>0?0:1);m.kickoff(0);m.state='play';m.opening=6;m.introCam=null;
       const a=m.humanTeam.players[4],b=m.otherTeam(a.team).players[10];
       for(const q of m.allPlayers) if(q!==a&&q!==b) q.reset(-q.team.side*36,24-q.homeIdx);
-      const live=mode==='key'||mode==='touch';
+      const live=mode==='key'||mode==='touch'||mode==='fast';
       const gap=live ? .98 : 1.34;
       a.reset(-gap*s,0,0);b.reset(0,0,0);
       m.controlled=a;m.toucher=b;m.possession=b.team;m.switchCd=1;
       a.isToucher=false;b.isToucher=b.keptTouch=true;
       b.ai={onBall:true,decideCd:1,dribDir:{x:0,z:1}};
       ball.mesh.position.set(0,C.ball.radius,.46);
+      if(mode==='fast') {
+        // Уже на ходу отпускаем ОТБОР. Мяч катится прямо перед соперником.
+        a.vel.set(5.55*s,0,2.75);
+        b.vel.set(0,0,2.75);
+        ball.vel.copy(b.vel);
+        m.contact(b);
+      }
       input.suspended=false;input.clear();
       r.stop();
       let hit=0,jump=0,fwd=0,near=10,rep=0,head=10,peak=0,side=0;
@@ -41,7 +48,7 @@ export function checkChallenge({match:m,ball,input,goals,CONFIG:C}=window.DBG) {
             if(i===1)input.keys.add('KeyS');else input.keys.clear();
           }
           input.update(dt);
-          if(mode==='touch' && i===2)input.touch.duel='shoulder';
+          if((mode==='touch'||mode==='fast') && i===2)input.touch.duel='shoulder';
           m.update(dt);ball.update(dt);goals.update(dt,m.allPlayers);
           if(a.brace?.impact && !hit) {hit=i;side=a.brace.impact;}
         } else {
@@ -80,6 +87,8 @@ export function checkChallenge({match:m,ball,input,goals,CONFIG:C}=window.DBG) {
       const info=()=>[mode,s,hit,side,fwd,head,near,jump,peak,rep].join(' ');
       if(mode==='escape') check(!hit && !a.challenge,'Пас ушёл раньше '+info());
       else check(hit>2 && hit<=23 && side>0,'Контакт был '+info());
+      if(mode==='fast')check(m.state==='play' && !b.fall && !b.keptTouch && ball.vel.x*s>1,
+        'После толчка мяч свободен, игра продолжается '+info());
       if(!live) {
         for(const i of [1,5,7,9,11,13,16,19]) {
           r._showFrame(0,{pos:i,to:r.count-1});

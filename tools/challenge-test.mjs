@@ -141,6 +141,73 @@ test('Владелец сдаёт назад на защитника, слабы
   }
 });
 
+for(const side of [-1,1]) test('Плечо на ходу и немного сзади. За мяч можно побороться · '+side,()=>{
+  for(const mode of ['вручную','компьютер','без команды']) for(const angle of [0,.63]) {
+    const {m,a,b,ball}=duel(.64,side);
+    a.team.chaser=a;
+    if(mode==='компьютер')m.controlled=b;
+    m.lastTouch=b;
+    b.keptTouch=true;
+    b.facing={x:side*angle,z:Math.sqrt(1-angle*angle)};
+    b.vel={x:3*b.facing.x,z:3*b.facing.z};
+    a.vel={x:side*5.7,z:3};
+    ball.mesh.position.x=.68*b.facing.x;
+    ball.mesh.position.z=.68*b.facing.z;
+    m.foul=()=>assert.fail('Толчок в плечо при мяче впереди');
+    b.startFall=()=>assert.fail('Игрок должен устоять');
+    const ordered=mode!=='без команды';
+    if(ordered)assert.ok(askChallenge(a,ball));
+    assert.ok(meetChallenge(m,a));
+    assert.ok(a.brace.impact>0 && b.brace.impact<0);
+    if(ordered)assert.ok(!b.keptTouch && ball.vel.x*side>1 && b.vel.x*side>3*angle);
+    else assert.ok(b.keptTouch && ball.vel.x===0 && !b.kickCooldown);
+    assert.equal(meetChallenge(m,a),null);
+  }
+});
+
+test('При догонянии небольшой упор в спину не даёт ни штрафного, ни отбора',()=>{
+  for(const ordered of [true,false]) {
+    const {m,a,b,ball}=duel();
+    a.team.chaser=a;
+    m.lastTouch=b;b.keptTouch=true;
+    b.facing={x:1,z:0};
+    a.vel.x=6.6;b.vel.x=4.1;
+    m.foul=()=>assert.fail('Небольшая разница скоростей');
+    const before=JSON.stringify([ball,b.vel]);
+    if(ordered)assert.ok(askChallenge(a,ball));
+    assert.ok(meetChallenge(m));
+    assert.ok(b.keptTouch && !b.kickCooldown);
+    assert.equal(JSON.stringify([ball,b.vel]),before);
+  }
+});
+
+test('Встречный блок без кнопки по-прежнему виден при небольшой скорости защитника',()=>{
+  const {m,a,b}=duel();
+  a.team.chaser=a;
+  m.lastTouch=b;b.keptTouch=true;
+  a.vel.x=1.9;b.vel.x=-2;
+  m.foul=()=>assert.fail('Чистый блок');
+  assert.ok(meetChallenge(m));
+  assert.ok(a.brace.impact>0 && b.brace.impact<0 && b.keptTouch);
+});
+
+test('Снос поперёк хода с разбега или удар через корпус по дальней ноге остаётся фолом',()=>{
+  for(const [speed,offset] of [[7.2,0],[5.7,.46]]) {
+    const {m,a,b,ball}=duel();
+    b.keptTouch=true;
+    a.vel.x=speed;
+    ball.mesh.position.x=offset;
+    ball.mesh.position.z=.58;
+    const calls=[];
+    m.foul=(p,v,h)=>calls.push(h);
+    b.startFall=duration=>b.downT=duration;
+    assert.ok(askChallenge(a,ball));
+    assert.ok(meetChallenge(m));
+    assert.equal(calls.length,1);
+    assert.ok(calls[0].shoulder && !calls[0].back && b.downT>0);
+  }
+});
+
 test('Смена опекуна, ручное переключение, обман и пас отменяют шаг компьютера',()=>{
   for(const change of [d=>d.a.team.chaser=null,d=>d.m.controlled=d.a,
       d=>d.a.ai={feint:{}},d=>d.ball.seq++,d=>d.b.keptTouch=false]) {
