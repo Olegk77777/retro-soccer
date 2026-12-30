@@ -83,32 +83,43 @@ export function checkKeepers({match:m, ball, goals, camera, CONFIG:C}) {
         ok(pos.z*wing>2.45 && (pos.x-gx)*s>0 && k.downT<=0,'Ближняя штанга '+s+' / '+wing,pos);
       }
 
-      start(1.48);
-      matchRandom.next=sequence(13);
-      b.set(gx+s*10.5,C.ball.radius,0);
-      strike(27,1.13*27/10.5);
-      let prev=null, maxHead=0, maxWrist=0, maxFoot=0, hit=false, after=0;
-      for(let i=0;i<86;i++) {
-        const angle=k.rot;
-        step();
-        const now=[joint(k.steps.head),...k.steps.limbs.map(l=>joint(l.hand)),
-          ...k.steps.limbs.map(l=>joint(l.foot))];
-        if(prev && i<32) {
-          maxHead=Math.max(maxHead,now[0].distanceTo(prev[0]));
-          maxWrist=Math.max(maxWrist,now[1].distanceTo(prev[1]),now[2].distanceTo(prev[2]));
-          maxFoot=Math.max(maxFoot,now[3].distanceTo(prev[3]),now[4].distanceTo(prev[4]));
+      // Вблизи корпуса часть вратарей успевает отбить стоя, особенно в дождь.
+      // Более широкий удар обязательно проверяет бросок и выход из него.
+      for(const offset of [1.13,1.32]) {
+        start(1.48);
+        matchRandom.next=sequence(13);
+        b.set(gx+s*10.5,C.ball.radius,0);
+        strike(27,offset*27/10.5);
+        let prev=null, maxHead=0, maxWrist=0, maxFoot=0;
+        let hit=false, dived=false, up=false, after=0;
+        for(let i=0;i<86;i++) {
+          const angle=k.rot;
+          step();
+          dived ||= k.diveT>0;
+          // После отбоя в стойке уже идёт обычный бег за мячом.
+          if(i<32 && (!hit || dived)) {
+            const now=[joint(k.steps.head),...k.steps.limbs.map(l=>joint(l.hand)),
+              ...k.steps.limbs.map(l=>joint(l.foot))];
+            if(prev) {
+              maxHead=Math.max(maxHead,now[0].distanceTo(prev[0]));
+              maxWrist=Math.max(maxWrist,now[1].distanceTo(prev[1]),now[2].distanceTo(prev[2]));
+              maxFoot=Math.max(maxFoot,now[3].distanceTo(prev[3]),now[4].distanceTo(prev[4]));
+            }
+            prev=now;
+          }
+          if(hit && k.downT<=0 && k.diveT<=0) {
+            up=true;
+            const yaw=k.rot-angle;
+            after=Math.max(after,Math.abs(Math.atan2(Math.sin(yaw),Math.cos(yaw))));
+          }
+          hit ||= m.lastTouch===k;
         }
-        if(hit && k.downT<=0 && k.diveT<=0) {
-          const yaw=k.rot-angle;
-          after=Math.max(after,Math.abs(Math.atan2(Math.sin(yaw),Math.cos(yaw))));
-        }
-        prev=now;
-        hit ||= m.lastTouch===k;
+        ok(hit && (offset===1.13 || dived) && maxHead<.24 && maxWrist<.33 && maxFoot<.21,
+          'Низом '+offset+' / '+s,{hit,dived,maxHead,maxWrist,maxFoot});
+        const turn=dived ? C.ai.keeper.pose.dive.turn : C.player.turnMax;
+        ok(up && k.downT<=0 && k.diveT<=0 && after<=turn*dt+.001,
+          'Доворот к отскоку '+offset+' / '+s,{dived,after});
       }
-      ok(hit && maxHead<.24 && maxWrist<.33 && maxFoot<.21,
-        'Низкий бросок из подседа '+s,{hit,maxHead,maxWrist,maxFoot});
-      ok(k.downT<=0 && after<=C.ai.keeper.pose.dive.turn*dt+.001,
-        'Подъём лицом к отскоку '+s,{after});
 
       // Проверяем направление лица по кости, без поворота камеры.
       start(1.48);
@@ -213,24 +224,26 @@ export function checkKeepers({match:m, ball, goals, camera, CONFIG:C}) {
         }
       }
 
-      // На дальнем краю броска раньше отскок проходил через шаг
-      // защитника. После выпуска играем весь эпизод до первого касания.
+      // На 18,5 м у одних вратарей ещё хватает дальности броска рукой,
+      // другие перебрасывают мяч ногой. Проверяем выбор и первое касание.
       for(const metres of [12,18.5]) {
         m.kickoff(0);
         start(3);
         m.contact(k);m.toucher=k;k.ai.holding=true;k.ai.holdAge=0;
         b.set(gx+3.45*s,1.05,0);
         mate.reset(gx+s*(3+metres*Math.cos(.7)),metres*Math.sin(.7),-s*Math.PI/2);
-        let kind;
+        const byHand=metres<=C.ai.keeper.outlet.max*k.ability.vision;
+        let order;
         for(let i=0;i<180 && k.ai.holding;i++) {
           step();
-          if(k.ai.act)kind=k.ai.act.type;
+          if(k.ai.act)order=k.ai.act;
         }
         for(let i=0;i<105 && m.lastTouch===k && m.state==='play';i++) {
           m.update(dt);ball.update(dt);goals.update(dt,m.allPlayers);
         }
-        ok(kind==='throw' && m.lastTouch===mate,
-          'Защитник принял бросок с '+metres+' м '+s,{kind,last:m.lastTouch?.name});
+        const mode=byHand ? 'throw' : 'punt';
+        ok(order?.type===mode && order.pass?.mate===mate && m.lastTouch===mate,
+          'Защитник принял мяч с '+metres+' м '+s,{mode,kind:order?.type,last:m.lastTouch?.name});
       }
     }
     return checks;

@@ -328,12 +328,14 @@ export class KeeperPose {
     );
     aim.lerp(from.set(d.side * (inside ? 0.08 : -0.32), 0.09, inside ? -0.32 : 0.34), d.roll);
     if(!inside)aim.y+=.105*d.stride*(1-d.land);
-    ankle.lerp(aim,w);
     const load=ease(d.t/(inside ? .16 : .2));
     if(load<1 && leg.launch) {
       p.model.worldToLocal(from.copy(leg.launch));
-      ankle.lerp(from,1-load);
-    }
+      // Опора, шаг и полёт делят один вес. Два последовательных
+      // сглаживания запаздывали и резко подтягивали бутсу под таз.
+      const flight=Math.min(w,load);
+      ankle.multiplyScalar(load-flight).addScaledVector(from,1-load).addScaledVector(aim,flight);
+    } else ankle.lerp(aim,w);
     return bank*w*(1-.66*d.roll);
   }
 
@@ -439,11 +441,13 @@ export class KeeperPose {
         // Правая рука проходит дугу из-за плеча. Левая страхует баланс.
         const swing=ease(this.u/.64), step=clamp((this.u-.54)/.46,0,1);
         const release=step*step*(1.56-.56*step);
-        // Обводим правое плечо по дуге: прямой отрезок от груди
-        // за спину проходил через плечо и выворачивал локоть.
+        // У широкой фигуры кисть огибает плечо по большей дуге.
+        // К выпуску возвращаем её в ту же точку, сохраняя курс передачи.
+        const width=Math.max(1,p.model.scale.x/CONFIG.player.modelScale);
+        const sweep=.54*swing*(width+(1-width)*release);
         const out=Math.sin(Math.PI*swing), over=Math.sin(Math.PI*release);
         this.center.set(
-          -.54*swing+.29*release-.28*out-.15*over,
+          -sweep+.29*release-.28*out-.15*over,
           K.holdY+.82*swing-.24*release-.10*out+.13*over,
           .4-.72*swing+.94*release+.18*out
         );
