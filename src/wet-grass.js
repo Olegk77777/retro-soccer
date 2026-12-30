@@ -47,7 +47,7 @@ export const filmGLSL=/* glsl */`
     float wave=exp2(-front*front)*front*age*(1.-age);
     return d/max(.001,r)*wave;
   }
-  vec3 rainFilm(vec3 base,vec2 p,vec4 soil,float rough,float tuft,float blade,float chalk,float dist,float torn,float sunLight,float skyFactor) {
+  vec3 rainFilm(vec3 base,vec2 p,vec4 soil,float rough,float tuft,float blade,float chalk,float dist,float torn,float sunLight,float skyFactor,vec4 lamps) {
     float level=soil.r-uLevel;
     float footprint=max(length(dFdx(p)),length(dFdy(p)));
     float edge=.027+min(.085,fwidth(level)*.52);
@@ -121,8 +121,7 @@ export const filmGLSL=/* glsl */`
     if(uFlood>0.)for(int i=0;i<4;i++) {
       vec3 l=normalize(uFloods[i]-point);
       float cone=max(0.,dot(l,mirror));
-      reflected+=mix(vec3(.7,.83,1.),vec3(1.,.79,.54),uMastPools[i].w)
-        *uFlood*pow(cone,210.)*uMastPools[i].z*1.84;
+      reflected+=uMastTint[i]*lamps[i]*uFlood*pow(cone,210.)*7.4;
     }
     vec3 bed=mix(base*vec3(.72,.53,.43),vec3(.043,.032,.022)*(.63+.47*soil.b),.68*deep);
     // Взмученная в вытоптанных местах вода теплее у дна.

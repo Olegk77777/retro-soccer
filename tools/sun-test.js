@@ -11,7 +11,7 @@ export async function checkSun(game=window.DBG) {
   const roofs=await (await fetch(new URL('../data/stadiums.json',import.meta.url))).json();
   const d=scene.userData,L=d.light,gl=renderer.getContext();
   const saved={mode:L.mode,sky:L.skyMode,shade:sunRig.uRoof.value.w,auto:crt.iris.auto,
-    roof:document.getElementById('set-roof').value,weather:C.weather.mode,ping:crt.ping};
+    roof:document.getElementById('set-roof').value,weather:C.weather.mode};
   const cam=camera.clone(), checks=[];
   function ok(v,name) { if(!v)throw Error(name); checks.push(name); }
   const draw=(id,seconds,sky='clear',rewind=false)=>{
@@ -28,8 +28,7 @@ export async function checkSun(game=window.DBG) {
     d.grass.update(cam,crt.height,match);
     ball.forCamera(cam,crt.height);
     ball.updateShadow(L.sun);
-    d.shadows.update(L.weights,cam,L.sun,ball);
-    crt.ping=0;
+    d.shadows.update(cam,L.sun,ball);
     crt.cut();
     crt.render(scene,cam,1);
     if(gl.getError())throw Error('Ошибка WebGL при смене света');
@@ -248,8 +247,7 @@ export async function checkSun(game=window.DBG) {
     d.grass.update(camera,crt.height,match);
     ball.forCamera(camera,crt.height);
     ball.updateShadow(L.sun);
-    d.shadows.update(L.weights,camera,L.sun,ball);
-    crt.ping=saved.ping;
+    d.shadows.update(camera,L.sun,ball);
     crt.cut();
   }
 }

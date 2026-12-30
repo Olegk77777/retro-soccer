@@ -13,6 +13,7 @@ import { matchClimate, snowCover } from './conditions.js';
 import { trackRig, snowGLSL } from './winter.js';
 import { damageRig, marksGLSL } from './ground-marks.js';
 import { LightScore } from './light-score.js';
+import { floodRig, floodGLSL, buildFloodMap } from './floodlight.js';
 
 // Волокна, наклон и плотность травы. Карта замыкается по обоим краям.
 // Собственный генератор не вмешивается в случайный выбор передач.
@@ -31,20 +32,20 @@ function turf() {
 let blades;
 export const lightRig = {
   ...sunRig,
+  ...floodRig,
   uWet: { value:0 },
   uWetTime: {value:0},
   uSky:airRig.uSky,
   uWinter:airRig.uWinter,
   uAir:airRig.uAir,
   uDiffuse: {value:new THREE.Vector3(1,1,1)},
-  uFloods: { value:Array.from({length:4},()=>new THREE.Vector3()) },
   uTurfDay: { value:new THREE.Vector3() },
   uTurfShade: { value:new THREE.Vector3() },
-  uMastPools: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
   uSector: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   uFire: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   uDrift: { value: new THREE.Vector3() },
   uReflection: { value: CONFIG.atmosphere.live.reflection },
+  uFlashes: { value: new THREE.Vector4() },   // вспышки у четырёх сторон чаши
 };
 export const windPattern = /* glsl */ `
   uniform vec3 uDrift;
@@ -61,10 +62,9 @@ const surface =
   uniform vec3 uTurfDay, uTurfShade, uDiffuse;
   uniform float uWet,uWetTime;
   uniform vec3 uWinter;
+  uniform vec4 uFlashes;
   uniform vec3 uSky[4];
   uniform vec4 uAir;
-  uniform vec3 uFloods[4];
-  uniform vec4 uMastPools[4];
   uniform vec3 uSector[2], uFire[2];
   varying vec3 vStadium;
   vec3 spill(vec3 point) {
@@ -75,7 +75,7 @@ const surface =
     }
     return light;
   }
-`+environmentGLSL+/* glsl */`
+`+floodGLSL+environmentGLSL+/* glsl */`
   // Прижатый ворс растягивает отражение вдоль своей оси. Влажные места
   // ловят полосы неба, стебли на границе покоса бликуют с разной стороны.
   float grassFlash(vec3 L,vec3 R,vec2 nap,float fibre) {
@@ -86,7 +86,7 @@ const surface =
     float flash=exp2(-d);
     return flash*(.124+fibre*.136+flash*flash*flash*(.35+.47*fibre));
   }
-  vec3 wetLight(vec3 point,float grain,float lean,vec2 nap,float water,float lay,float sunLight){
+  vec3 wetLight(vec3 point,float grain,float lean,vec2 nap,float water,float lay,float sunLight,vec4 lamp){
     vec3 V=normalize(cameraPosition-point);
     vec2 slope=vec2(grain*.19,lean*.26)+nap*(.083*lay+.026*grain);
     vec3 R=reflect(-V,normalize(vec3(slope.x,1.,slope.y)));
@@ -104,27 +104,23 @@ const surface =
       vec3 flood=vec3(.010,.017,.029);
       for(int i=0;i<4;i++){
         vec3 L=normalize(uFloods[i]-point);
-        flood+=lampTint(i)*uMastPools[i].z*grassFlash(L,R,nap,fibre)*.67;
+        flood+=uMastTint[i]*lamp[i]*grassFlash(L,R,nap,fibre)*.86;
       }
       light+=flood*uFlood;
     }
     return light*sheen*(.19+water*1.44)*(.47+.76*fibre);
   }
-  vec3 fieldLight(vec2 p) {
-    vec3 field=vec3(0.);
-    for(int i=0;i<4;i++) {
-      vec4 pool=uMastPools[i];
-      vec2 d=(p-pool.xy)*vec2(.033,.041);
-      float beam=exp2(-dot(d,d))*pool.z;
-      field+=beam*mix(vec3(.73,.94,1.31),vec3(1.32,1.04,.68),pool.w);
-    }
-    return (vec3(.53,.59,.69)+field*.39)*(1.-cloud(p)*.20);
+  // Свет мачт на горизонтальной поверхности без травы. Дым перед
+  // лампами медленно меняет его на несколько процентов.
+  vec3 nightLight(vec2 p,vec4 lamp) {
+    return (uNightFill+mastSum(lamp))*(1.-cloud(p)*.13);
   }
 `;
 
 // К уже занятому onBeforeCompile добавляем код изнутри (ветер формы,
 // контровик и волна зрителей остаются на месте).
 export function surfaceLight(shader, kind) {
+  if(!floodRig.uFloodMap.value) buildFloodMap();
   Object.assign(shader.uniforms, lightRig);
   shader.vertexShader =
     'varying vec3 vStadium;\n' +
@@ -197,8 +193,12 @@ export function surfaceLight(shader, kind) {
   if (kind==='player' || kind==='ball') {
     // В сумерках мачты и солнце работают вместе. Сохраняем вклад ламп
     // до расчёта направленного света, чтобы кровля не гасила прожекторы.
-    const lamps=THREE.ShaderChunk.lights_fragment_begin.replace(
-      '#if ( NUM_DIR_LIGHTS > 0 )', 'vec3 lamps=reflectedLight.directDiffuse, lampGlints=reflectedLight.directSpecular;\n#if ( NUM_DIR_LIGHTS > 0 )');
+    // У каждой мачты на поле своё пятно, поэтому при беге меняется и
+    // яркость фигуры, и сторона, с которой падает основной свет.
+    const lamps='vec4 pools=mastPools(vStadium.xz);\n'+THREE.ShaderChunk.lights_fragment_begin
+      .replace('getPointLightInfo( pointLight, geometryPosition, directLight );',
+        'getPointLightInfo( pointLight, geometryPosition, directLight );\n directLight.color*=pools[ i ];')
+      .replace('#if ( NUM_DIR_LIGHTS > 0 )', 'vec3 lamps=reflectedLight.directDiffuse, lampGlints=reflectedLight.directSpecular;\n#if ( NUM_DIR_LIGHTS > 0 )');
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <lights_fragment_begin>',lamps+`
       float solarKey=uDay>.5 ? daylight(vStadium) : 0.;
@@ -206,7 +206,8 @@ export function surfaceLight(shader, kind) {
         reflectedLight.directDiffuse=mix(lamps,reflectedLight.directDiffuse,solarKey);
         reflectedLight.directSpecular=mix(lampGlints,reflectedLight.directSpecular,solarKey);
         totalEmissiveRadiance*=mix(${kind==='ball' ? '.74' : '.16'},1.,uFlood);
-      }`);
+      }
+      irradiance*=mix(1.,.46+.54*dot(pools,vec4(.25)),uFlood);`);
   }
   const body = {
     crowd:`
@@ -216,23 +217,49 @@ export function surfaceLight(shader, kind) {
         outgoingLight=mix(seats,outgoingLight,uFlood);
       }
       float level=smoothstep(0.,15.,vStadium.y);
-      outgoingLight*=1.-.50*level;
+      if(uFlood>0.) {
+        // Нижние ряды видны в отсвете поля и в краю луча от дальних мачт.
+        // Верхний ярус освещают редкие светильники под карнизом.
+        vec2 way=vec2(max(0.,abs(vStadium.x)-uBowlSize.x),abs(vStadium.z));
+        vec3 inward=normalize(vec3(-sign(vStadium.x)*way.x,.42*length(way),-vStadium.z));
+        vec3 wash=vec3(0.);
+        for(int i=0;i<4;i++)
+          wash+=uMastTint[i]*uMastLevel[i]*max(0.,dot(inward,normalize(uFloods[i]-vStadium)));
+        float along=way.x>0. ? uBowlSize.x+58.*atan(way.x,way.y) : abs(vStadium.x);
+        float lamp=.5+.5*cos(along*.4833);
+        float under=smoothstep(4.,13.5,vStadium.y)*(.16+.84*lamp*lamp);
+        vec3 night=vec3(.16,.19,.26)+wash*(.20+1.55*exp(-.17*max(0.,vStadium.y-1.2)))
+          +vec3(1.12,.93,.68)*under*1.35;
+        // Вспышки репортёров и зрителей на миг освещают соседей по сектору.
+        vec4 side=vec4(max(0.,-inward.z),max(0.,inward.z),max(0.,-inward.x),max(0.,inward.x));
+        night+=vec3(1.,.97,.93)*dot(side,uFlashes)*(1.4-level);
+        outgoingLight*=mix(vec3(1.-.50*level),night,uFlood);
+      } else outgoingLight*=1.-.50*level;
       vec2 sector=vec2(vStadium.x+vStadium.z*.74,vStadium.z-vStadium.x*.74);
       float local=texture2D(uCloudMap,sector*.012).r;
       outgoingLight*=.64+local*.64;
       outgoingLight+=spill(vStadium)*(.15+diffuseColor.rgb);`,
     crew:`
       if (vFogDepth<9.) discard;
-      outgoingLight*=mix(mix(vec3(.42,.52,.71)*uDiffuse,vec3(1.23,1.14,.98),daylight(vStadium)),vec3(.42,.45,.58),uFlood);
+      outgoingLight*=mix(mix(vec3(.42,.52,.71)*uDiffuse,vec3(1.23,1.14,.98),daylight(vStadium)),nightLight(vStadium.xz,mastPools(vStadium.xz)*uMastLevel)*vec3(.60,.585,.56),uFlood);
       outgoingLight+=spill(vStadium)*.28;`,
     print:`
       vec3 paint=mix(vec3(.31,.40,.57)*uDiffuse,vec3(1.04,.99,.90),daylight(vStadium));
-      outgoingLight*=mix(paint,vec3(.67,.65,.62),uFlood);`,
+      if(uFlood>0.) {
+        // Щит вертикальный. Его освещают мачты с противоположной стороны.
+        vec3 N=normalize(cross(dFdx(vStadium),dFdy(vStadium)));
+        if(dot(N,cameraPosition-vStadium)<0.)N=-N;
+        vec4 lamp=mastPools(vStadium.xz)*uMastLevel;
+        vec3 night=uNightFill*.8;
+        for(int i=0;i<4;i++)
+          night+=uMastTint[i]*lamp[i]*max(0.,dot(N,normalize(uFloods[i]-vStadium)))*1.9;
+        paint=mix(paint,night,uFlood);
+      }
+      outgoingLight*=paint;`,
     net:'diffuseColor.a*=daylight(vStadium);',
     ball:ballGLSL,
     player:`
       outgoingLight*=mix(1.,skyLight(vStadium),.72*(1.-solarKey));
-      if(uFlood>0.)outgoingLight*=mix(vec3(1.),fieldLight(vStadium.xz),uFlood);
       if(uDay>.5) {
         // У травы заполняющий свет зеленее, верх плеч и макушка видят небо.
         float up=dot(normal,viewMatrix[1].xyz);
@@ -264,8 +291,12 @@ export function surfaceLight(shader, kind) {
       vec3 tint=mix(vec3(1.04),uTurfDay*.94,verge);
       float apronSun=daylight(vStadium);
       vec3 apron=tint*mix(uTurfShade*uDiffuse*skyLight(vStadium),vec3(1.),apronSun);
-      outgoingLight*=mix(apron,fieldLight(vStadium.xz)*vec3(.68,.75,.91),uFlood);
-      if(uWet>.5) outgoingLight=outgoingLight*.72+wetLight(vStadium,grain,clump,vec2(0.,1.),.56,0.,apronSun)*mix(1.2,.62,verge);
+      vec4 lamp=vec4(0.);
+      if(uFlood>0.) {
+        lamp=mastPools(vStadium.xz)*uMastLevel*floodOpen(vStadium.xz)*boardOpen(vStadium.xz);
+        outgoingLight*=mix(apron,nightLight(vStadium.xz,lamp)*mix(vec3(.96,.82,.66),vec3(1.,.98,.70),verge),uFlood);
+      } else outgoingLight*=apron;
+      if(uWet>.5) outgoingLight=outgoingLight*.72+wetLight(vStadium,grain,clump,vec2(0.,1.),.56,0.,apronSun,lamp)*mix(1.2,.62,verge);
       if(uWinter.x>.0) {
         float outside=texture2D(uCanopy,.5+vStadium.xz*uCanopyScale).r;
         float dust=smoothstep(.18,.63,uWinter.x+grain*.46+clump*.31);
@@ -466,11 +497,50 @@ export function surfaceLight(shader, kind) {
         lit=tint*mix(sky,vec3(1.03,1.,.96),sun);
         outgoingLight+=vec3(.133,.179,.084)*tips*sun*(1.-white)*(1.-torn);
       } else lit=vec3(0.);
+      vec4 lamp=vec4(0.), clear=vec4(0.);
+      vec3 whiteNight=vec3(0.), sheen=vec3(0.);
       if(uFlood>0.) {
-        vec3 night=fieldLight(p)*mix(vec3(.909,.94,.79),vec3(.95,1.,1.04),white);
-        float rim=smoothstep(.2,1.1,length(p*vec2(.014,.021)));
-        night*=mix(vec3(1.32,1.34,1.52),vec3(.84,.86,.98),rim)*(1.-white)+white;
-        lit=mix(lit,night,uFlood);
+        clear=uMastLevel*floodOpen(p);
+        lamp=mastPools(p)*clear;
+        whiteNight=nightLight(p,lamp);
+        // Ворс наклонён, поэтому полоса ярче у той мачты, к которой
+        // повёрнуты стебли. Напротив камеры блестят их гладкие спинки.
+        vec3 V=(cameraPosition-vStadium)/max(.01,dist);
+        vec2 slope=nap*(.085*laySign+.07*(sod.b-.5))+vec2(crown.b-.5,clump)*.13;
+        vec3 R=reflect(-V,normalize(vec3(slope.x,1.,slope.y)));
+        float fibre=clamp(.43+rough*.75+tuft*.6+fine*1.25*nearGrass,.05,1.1);
+        vec3 key=uNightFill;
+        for(int i=0;i<4;i++) {
+          vec3 L=normalize(uFloods[i]-vStadium);
+          vec3 c=uMastTint[i]*lamp[i];
+          key+=c*(1.+.26*laySign*dot(L.xz,nap)*(1.-scuff));
+          sheen+=c*grassFlash(L,R,nap,fibre);
+        }
+        key*=vec3(1.08,1.02,.66)*(1.-cloud(p)*.13);
+        lit=mix(lit,mix(key,whiteNight,white),uFlood);
+        sheen*=uFlood*uNightKey.x*(1.-white)*(1.-.8*torn)*(1.-.45*scuff)*(1.-.62*uWet);
+        if(uNightKey.y>.0) {
+          // Капли на концах травинок. Поле под низким углом сереет и блестит,
+          // а там, где пробежали и проехали, роса сбита и след темнее.
+          float dewy=uNightKey.y*(1.-white)*(1.-bare)*(1.-min(1.,1.6*damage.r+3.*damage.g));
+          vec3 all=mastSum(lamp);
+          float low=1.-clamp(V.y,0.,1.);
+          low*=low; low*=low;
+          sheen*=1.+.85*dewy;
+          sheen+=all*vec3(.030,.040,.043)*dewy*low*(.8+fibre);
+          float close=1.-smoothstep(3.5,12.,dist);
+          if(close>.0) {
+            vec2 seat=p*170.;
+            vec3 dice=fract(vec3(floor(seat).xyx)*vec3(.1031,.1030,.0973));
+            dice+=dot(dice,dice.yxz+33.33);
+            dice=fract((dice.xxy+dice.yzz)*dice.zyx);
+            // У каждой капли свой наклон, поэтому при движении камеры
+            // загораются то одни, то другие.
+            float turn=fract(dice.x*7.+dot(V.xz,vec2(23.,31.))+V.y*17.);
+            float bead=smoothstep(.86,1.,dice.y)*smoothstep(.88,1.,turn)*(1.-smoothstep(.12,.42,length(fract(seat)-.5)));
+            sheen+=all*bead*close*dewy*2.6;
+          }
+        }
       }
       if(uWet>.5) {
         vec3 damp=mix(vec3(.84,.84,.83),vec3(.54,.57,.60),soil.b);
@@ -479,10 +549,10 @@ export function surfaceLight(shader, kind) {
       if(uWinter.x>.0) {
         // Рассеянный свет облаков. Тени на снегу чуть холоднее, чем на траве.
         vec3 overcast=vec3(.84,.912,.947)*skyFactor;
-        vec3 pool=fieldLight(p)*vec3(.78,.84,.91);
-        lit=mix(lit,mix(overcast,pool,uFlood),.78);
+        lit=mix(lit,mix(overcast,whiteNight*vec3(.67,.755,.86)+vec3(.02,.035,.07),uFlood),.80);
+        sheen*=1.-.8*min(1.,uWinter.x);
       }
-      outgoingLight*=lit;
+      outgoingLight=outgoingLight*lit+sheen*(.55+outgoingLight*3.);
       if(high>0.) {
         float shade=(1.-sun)*(1.-uFlood);
         vec3 cool=vec3(.008,.011,.008)*shade;
@@ -496,10 +566,10 @@ export function surfaceLight(shader, kind) {
         float film=clamp(.48*soil.b+.44*soil.r+.21*soil.a-.025,0.,1.);
         float lay=laySign*(1.-.52*bare)*(1.-laid);
         float fibre=rough+fine*.83+streak*.7+.19*(soil.a-.5);
-        vec3 bounce=wetLight(vStadium,fibre,clump+tuft+streak,nap,film,lay,sun);
+        vec3 bounce=wetLight(vStadium,fibre,clump+tuft+streak,nap,film,lay,sun,lamp);
         outgoingLight+=bounce*(1.-.84*white)*(1.-.32*torn-.07*laid);
         #ifndef GRASS_TIPS
-          outgoingLight=rainFilm(outgoingLight,p,soil,rough,clump,fine,white,dist,torn,sun,skyFactor);
+          outgoingLight=rainFilm(outgoingLight,p,soil,rough,clump,fine,white,dist,torn,sun,skyFactor,clear);
         #endif
       }
       outgoingLight+=spill(vStadium)*(.08+diffuseColor.rgb);`,
@@ -552,21 +622,14 @@ export class StadiumLight {
     this.weights = CONFIG.atmosphere.light.weights.slice();
     this.haze = scene.fog.color.clone();
     this.exposure = 1;
+    this.warm = 0;
     this.skyMode='variable';
     this.grade=[1,1,1,1];
+    this.levels=[0,1];
     this.tint=new THREE.Color();
-    const L = CONFIG.atmosphere.pitchLight,
-      F = CONFIG.field;
-    masts.forEach((m, i) => {
-      lightRig.uFloods.value[i].set(m.x,m.y,m.z);
-      lightRig.uMastPools.value[i].set(
-        Math.sign(m.x) * F.length * L.poolInset,
-        Math.sign(m.z) * F.width * L.poolInset,
-        0,
-        i % 2 === 0 ? 0.88 : 0.14
-      );
-    });
-    airRig.uBeacons.value=lightRig.uFloods.value;
+    masts.forEach((m,i)=>floodRig.uFloods.value[i].set(m.x,m.y,m.z));
+    const F=CONFIG.field,B=CONFIG.boards;
+    floodRig.uBoardWall.value.set(F.length/2+B.marginX,F.width/2+B.marginZ,B.visualHeight||B.height);
     this.select(mode);
   }
 
@@ -592,7 +655,7 @@ export class StadiumLight {
   }
 
   update(dt, match) {
-    const { live: C, light: L, halo, shafts, haze } = CONFIG.atmosphere;
+    const { live: C, light: L, haze, floods: NF } = CONFIG.atmosphere;
     const data = this.data;
     const goal = match?.state === 'goalpause' || match?.state === 'celebration';
     const id = goal
@@ -602,6 +665,9 @@ export class StadiumLight {
         : match?.state === 'replay'
           ? 'replay'
           : 'play';
+    // Металлогалогенные лампы разгораются не разом. Мачты выходят на
+    // полную силу одна за другой, пока команды стоят в центре.
+    this.warm=id==='intro'?this.warm+dt:id==='play'||goal?9:this.warm;
     const v = this.score.update(dt, id),
       t = this.score.time;
     data.flagTime.value=t;
@@ -651,6 +717,7 @@ export class StadiumLight {
     const iris=p.exposure*(1+.10*cloud);
     this.exposure=mix(iris,v.exposure);
     for(let i=0;i<4;i++) this.grade[i]=mix(p.grade[i],N.grade[i]);
+    for(let i=0;i<2;i++) this.levels[i]=snow||foggy ? [0,.97][i] : mix(p.levels[i],N.levels[i]);
     this.grade[0]*=1-.09*cloud*(1-flood)-(this.wet ? .09 : 0);
     this.grade[1]-=.026*cloud*(1-flood);
     this.fog.near=this.wet?mix(32,20):mix(p.near,haze.near);
@@ -668,7 +735,12 @@ export class StadiumLight {
       if(snow)this.exposure*=mix(.97,.94);
     }
     airState(p,state,this.wet);
-    for(const obj of data.nightLights)obj.visible=flood>0;
+    // Луна за матч проходит несколько градусов вместе с часами неба.
+    const moon=airRig.uMoon.value, turn=-2.52+.00011*elapsed;
+    moon.set(Math.sin(turn)*.92,.40+.00002*elapsed,Math.cos(turn)*.92,
+      this.weather==='dry'?THREE.MathUtils.smoothstep(flood,.55,1):0);
+    airRig.uLampAir.value=NF.air*v.air*flood*(foggy?3.6:snow?2.1:this.wet?1.5:1);
+    this.glare=NF.glare*v.glow;
     data.midges.points.visible=flood>.86 && this.weather==='dry';
     data.flashes.material.uniforms.uGain.value=A.flashes.gain*mix(.14,1);
     for(const stand of data.flashes.stands) {
@@ -685,20 +757,23 @@ export class StadiumLight {
       if(u.uFireGain) u.uFireGain.value=mix(.24,1);
       if(u.uFogColor) u.uFogColor.value.copy(this.fog.color);
     }
+    floodRig.uNightFill.value.fromArray(NF.fill).multiplyScalar(v.sky/C.base.sky);
+    // Роса ложится в сухую ночь ко второму тайму и держится до конца.
+    const dew=this.weather==='dry'?NF.dew*flood*THREE.MathUtils.smoothstep(elapsed,95,310):0;
+    floodRig.uNightKey.value.set(NF.sheen,dew,NF.shade,0);
     for (let i=0;i<this.lamps.length;i++) {
-      const m=this.lamps[i], weight=L.weights[i]*v[C.channels[i]];
+      const start=.5+.5*THREE.MathUtils.smoothstep(this.warm,.35+.55*i,2.1+.55*i);
+      const m=this.lamps[i], weight=L.weights[i]*v[C.channels[i]]*start;
       this.weights[i]=weight*flood;
       this.rim.uRimW.value[i]=weight;
       m.intensity=L.mastIntensity*this.weights[i]*C.focus;
       m.color.set(C.tint[i]);
-      lightRig.uMastPools.value[i].z=weight;
-      data.glass[i].color.set(0x7b8287).lerp(this.tint.copy(m.color).multiplyScalar(1.5+weight*v.glow),flood);
-      data.halos[i].color.copy(m.color).multiplyScalar(halo.gain*v.glow*(.5+.5*weight)*flood);
-      const shaft=data.shafts?.[i];
-      if(shaft) {
-        shaft.uOpacity.value=shafts.opacity*v.air*(.4+.6*weight)*flood;
-        shaft.uBeamColor.value.copy(m.color);
-      }
+      // Роль мачты для фигур и для газона разная. Траву все четыре
+      // освещают почти поровну, поэтому крест теней виден у каждого.
+      const role=NF.level[i]*weight/(L.weights[i]*C.base[C.channels[i]]);
+      floodRig.uMastLevel.value.setComponent(i,role);
+      floodRig.uMastTint.value[i].fromArray(NF.tint[i]);
+      data.glass[i].color.set(0x7b8287).lerp(this.tint.copy(m.color).multiplyScalar(NF.lamp*v.glow*(.7+.3*weight)),flood);
     }
 
     // Свет от реальных файеров. Берём те же возраст, цвет и дрожание,

@@ -15,7 +15,6 @@ export function checkStadium(game=window.DBG) {
   const d=scene.userData, light=d.light, marks=d.divots, r=match.replay;
   const savedMode=light.mode, pos=camera.position.clone(), q=camera.quaternion.clone();
   const wear=d.getPitchWear(), pattern=d.getPitchPattern(), shade=sunRig.uRoof.value.w;
-  const field=crt.ping;
   const players=match.allPlayers, outfit=players.map(p=>p.sleeve.value);
   const gl=renderer.getContext(), checks=[];
   const ok=(condition,title)=>{
@@ -40,9 +39,8 @@ export function checkStadium(game=window.DBG) {
     updateRim(camera,light.sun);
     ball.forCamera(camera,crt.height);
     ball.updateShadow(light.sun);
-    d.shadows.update(light.weights,camera,light.sun,ball);
+    d.shadows.update(camera,light.sun,ball);
     // Два измерения одного кадра делаем при одной чётности телеразвёртки.
-    crt.ping=field;
     crt.cut();
     const b=game.broadcast;
     try {
@@ -78,7 +76,7 @@ export function checkStadium(game=window.DBG) {
       }), 'На четырёх сторонах поля целые рекламные щиты');
     }
     light.setShade(1);
-    ok(crt.targets.every(t=>t.stencilBuffer),'Маска пересечений теней на обеих поверхностях');
+    ok(crt.target.stencilBuffer && crt.history.width===crt.target.width,'Маска пересечений теней и копия прошлого кадра');
     const warm=()=>{
       shot('day'); shot('evening'); shot('night'); shot('day',true);
       return renderer.info.programs.length;
@@ -92,8 +90,7 @@ export function checkStadium(game=window.DBG) {
     // Кровля дальней стороны остаётся на экране. Сравниваем центральный
     // участок поля до и после скрытия всего навеса при одной тени.
     const centerField=()=>{
-      crt.ping=field;
-      crt.cut();
+        crt.cut();
       crt.render(scene,camera,1);
       const w=Math.floor(gl.drawingBufferWidth*.5),h=Math.floor(gl.drawingBufferHeight*.3);
       const a=new Uint8Array(w*h*4);
@@ -253,7 +250,6 @@ export function checkStadium(game=window.DBG) {
     camera.updateMatrixWorld();
     ball.forCamera(camera,crt.height);
     ball.updateShadow(light.sun);
-    crt.ping=field;
     crt.cut();
   }
 }

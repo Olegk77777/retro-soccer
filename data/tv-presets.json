@@ -33,7 +33,8 @@
       "dotCrawl": 0.035,
       "persist": 0.095,
       "interlace": 0.095,
-      "matte": 0.012
+      "smear": 0.8,
+      "matte": 0.0
     },
     {
       "id": "efir98",
@@ -59,7 +60,8 @@
       "dotCrawl": 0.06,
       "persist": 0.26,
       "interlace": 0.22,
-      "matte": 0.016
+      "smear": 0.7,
+      "matte": 0.0
     },
     {
       "id": "vhs",
@@ -85,6 +87,7 @@
       "dotCrawl": 0.05,
       "persist": 0.34,
       "interlace": 0.1,
+      "smear": 1.0,
       "matte": 0.022
     },
     {
@@ -111,6 +114,7 @@
       "dotCrawl": 0.0,
       "persist": 0.12,
       "interlace": 0.06,
+      "smear": 0.22,
       "matte": 0.0
     }
   ]

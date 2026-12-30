@@ -23,9 +23,16 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # Игра просит на старте больше двухсот файлов разом. Очередь по умолчанию
+    # (5 соединений) переполнялась, и часть файлов приходила с обрывом связи:
+    # то пропадал звук трибун, то не собирался весь матч.
+    request_queue_size = 128
+
+
 if __name__ == '__main__':
     print(f'Дев-сервер запущен: http://localhost:{PORT} (кэш выключен)')
     try:
-        http.server.ThreadingHTTPServer(('', PORT), NoCacheHandler).serve_forever()
+        Server(('', PORT), NoCacheHandler).serve_forever()
     except KeyboardInterrupt:
         print('\nСервер остановлен')

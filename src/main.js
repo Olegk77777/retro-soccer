@@ -29,7 +29,7 @@ import { Commentary } from './commentary.js';
 import { Voice } from './voice.js';
 import { loadCrowd, setCrowdVolume } from './crowd.js';
 import { Radar } from './radar.js';
-import { pictureSize, TabletFrames, FrameRate } from './resolution.js';
+import { pictureSize, sceneSamples, TabletFrames, FrameRate } from './resolution.js';
 import { forceAudio, denyAudio, onAudioUnlock } from './audioctx.js';
 
 await yieldUI();
@@ -173,9 +173,11 @@ function resize() {
   broadcast.resize(w,h);
   camera.updateProjectionMatrix();
   crt.resize(w,h,pixels);
+  crt.smooth(sceneSamples(pixels.h,input.touch.enabled,tabletFrames.limited));
   // Вспышки трибун и мошкара используют размер кадра, а кнопки — размер окна.
   scene.userData.flashes?.setRenderHeight(pixels.h);
   scene.userData.midges?.setRenderHeight(pixels.h);
+  scene.userData.shadows?.night.resize(pixels.h);
   keySharp.querySelector('b').textContent=height===2160?'4K':height?height+'p':'АВТО';
   const sceneSize=pixels.w+' × '+pixels.h;
   const output=gl.drawingBufferWidth+' × '+gl.drawingBufferHeight;
@@ -611,7 +613,7 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
   }
   scene.userData.grass.update(camera,crt.height,match);
   updateRim(camera,stadium.sun);
-  scene.userData.shadows.update(stadium.weights,camera,stadium.sun,ball);
+  scene.userData.shadows.update(camera,stadium.sun,ball);
   if(match) updateEyes(match,camera);
 
   // СКЛЕЙКА. У ТВ-прохода есть буфер истории (послесвечение люминофора и

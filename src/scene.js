@@ -8,7 +8,7 @@ import { CONFIG } from './config.js';
 import { PACK } from './pack.js';
 import { GoalSystem } from './goal.js';
 import {
-  mastPositions, buildFloodlightHalos, buildLightShafts,
+  mastPositions,
   CameraFlashes, GroundShadows, Midges, CrowdWave,
 } from './atmosphere.js';
 import { Flares } from './flares.js';
@@ -472,7 +472,7 @@ function buildFloodlights(scene) {
   const lampGeo = new THREE.PlaneGeometry(4.5, 3);
   const unit=new THREE.BoxGeometry(4.67,3.17,.65);
 
-  // Мачты стоят там, где их видят пятна на газоне и веер теней —
+  // Мачты стоят там, где их видят карта света и тени игроков —
   // координаты приходят из одного места (CONFIG.atmosphere.masts).
   for (const m of mastPositions()) {
     const poleGeo = new THREE.CylinderGeometry(0.35, 0.5, m.y - 0.5, 6);
@@ -482,7 +482,7 @@ function buildFloodlights(scene) {
     const rear = 1 + .94 / Math.hypot(m.x, m.z);
     pole.position.set(m.x * rear, (m.y - .5) / 2, m.z * rear);
     scene.add(pole);
-    const lampMat = new THREE.MeshBasicMaterial({map:panel,color:0xfff8dd});
+    const lampMat = new THREE.MeshBasicMaterial({map:panel,fog:false});
     scene.userData.glass.push(lampMat);
     const lamp = new THREE.Mesh(lampGeo, lampMat);
     lamp.position.set(m.x, m.y, m.z);
@@ -494,8 +494,6 @@ function buildFloodlights(scene) {
     scene.userData.bowl.add(pole);
     scene.userData.bowl.add(housing);
   }
-  buildFloodlightHalos(scene);
-  buildLightShafts(scene);
 }
 
 // Надписи и графика щитов принадлежат активному паку.
@@ -609,13 +607,13 @@ export async function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=
   const F = CONFIG.field;
   const scene = new THREE.Scene();
   skyDome(scene);
-  scene.userData.nightLights=[];
   scene.userData.canopy=buildCanopy(scene,roof);
   // Дальнюю трибуну видно и на общем плане. Ближние части, которые
   // закрыли бы игру, отсекает материал крыши, их тень остаётся на поле.
   scene.onBeforeRender=(renderer,_scene,camera)=>{
-    const {bowl,light}=scene.userData;
+    const {bowl,light,shadows}=scene.userData;
     bowl.update(renderer,light.sun);
+    shadows.night.render(renderer);
     wetView(renderer,camera,scene);
   };
   // Дымка. Прежние 130 м начинались ДАЛЬШЕ всего, что видно с ТВ-камеры
@@ -669,7 +667,7 @@ export async function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=
   // В отражение не попадают сам газон, экранные метки, дождь и тени на земле.
   const reflectionParts=scene.children.filter(o=>o!==pitch && o!==apron && o!==scene.userData.grass.mesh);
 
-  // Живой стадион: щелчки фотоаппаратов на трибунах, веер теней под
+  // Живой стадион: щелчки фотоаппаратов на трибунах, тени под
   // игроками и пиротехника фанатских секторов. Обновляются раз в кадр
   // из main.js, зажигаются событиями матча.
   scene.userData.flashes = new CameraFlashes(scene, stands);
@@ -684,15 +682,15 @@ export async function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=
 
   // Свет. Раньше тут стояли два выдуманных источника из (-40,60,30) и
   // (40,40,-30), не связанных с мачтами ничем. Теперь лампы стоят В МАЧТАХ:
-  // от одних и тех же координат считаются столбы, гало, пятна на газоне,
-  // конусы, веер теней и контровая кайма — расходиться им нельзя.
+  // от одних и тех же координат считаются столбы, лучи, пятна на газоне,
+  // тени и контровая кайма — расходиться им нельзя.
   await yieldUI();
   const LT = CONFIG.atmosphere.light;
   const lamps=[], masts=mastPositions();
   masts.forEach((m, i) => {
     // distance = 0, decay = 0: затухание ровно 1.0, то есть яркость постоянная,
     // а личным у каждой лампы остаётся НАПРАВЛЕНИЕ — ради него всё и делается.
-    // Распределение по полю задаёт fieldLight, общая для ткани и травы.
+    // Распределение по полю задаёт карта мачт, общая для ткани и травы.
     const lamp = new THREE.PointLight(
       LT.mastColor, LT.mastIntensity * (LT.weights[i] ?? 1), 0, 0,
     );

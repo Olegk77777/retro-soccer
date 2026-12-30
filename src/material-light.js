@@ -28,7 +28,7 @@ export const environmentGLSL=/* glsl */`
     return mix(mix(ground,eaves,deck),color,sky);
   }
   vec3 lampTint(int i) {
-    return mix(vec3(.68,.83,1.),vec3(1.,.85,.59),uMastPools[i].w);
+    return uMastTint[i];
   }
   // Отдельные капли только на крупном плане. Центр и радиус закреплены
   // на самой вещи. Ширина в пикселях гасит искры при отдалении камеры.
@@ -86,7 +86,7 @@ export const ballGLSL=/* glsl */`
       for (int i=0;i<4;i++){
         vec3 L=normalize(uFloods[i]-vStadium);
         float peak=pow(max(0.,dot(R,L)),sharp);
-        gloss+=lampTint(i)*uFlood*uMastPools[i].z*varnish*peak*(.32+1.12*peak*peak);
+        gloss+=lampTint(i)*uFlood*pools[i]*varnish*peak*(.32+1.12*peak*peak);
       }
     }
     float cover=uWet*closeUp;

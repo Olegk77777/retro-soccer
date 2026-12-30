@@ -172,11 +172,11 @@ function fanShader(shader) {
       float u=vSupport.x;
       float band=step(.125,vSupport.y)+step(u,.12)+step(.88,u);
       band+=step(.865,fract(11.*u))*step(.76,vSupport.w);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.72,.65),min(1.,band));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.72,.65)*diffuse,min(1.,band));
     } else if(vSupport.z<-.5) {
       float k=abs(vSupport.y-.487);
       if(vSupport.w<.32) diffuseColor.rgb*=.75+.25*step(.46,fract((vSupport.x+.037)*14.));
-      if(k<.016 && vSupport.w>.45) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.84,.78),.67);
+      if(k<.016 && vSupport.w>.45) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.84,.78)*diffuse,.67);
       if(length(vec2(abs(vSupport.x)-.082,vSupport.y-.38))<.024) diffuseColor.rgb*=.56;
     }
   `);

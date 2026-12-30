@@ -174,7 +174,7 @@ const RIM_BODY = /* glsl */`
     for (int i=0;i<5;i++) {
       if(i>0 && uFlood<=0.) break;
       int mast=max(0,i-1);
-      float weight=i==0 ? uRimSun.w*solarKey : uRimW[mast]*uFlood;
+      float weight=i==0 ? uRimSun.w*solarKey : uRimW[mast]*uFlood*pools[mast];
       if(weight<=0.) continue;
       vec3 rimL=i==0 ? uRimSun.xyz : normalize(uRimMast[mast]+vViewPosition);
       float rimN = max( dot( geometryNormal, rimL ), 0.0 );        // грань повёрнута К лампе

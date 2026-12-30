@@ -142,9 +142,11 @@ export function buildCanopy(scene,profile) {
     Object.assign(shader.uniforms,sunRig);
     const F=CONFIG.field;
     shader.uniforms.uBounds={value:new THREE.Vector2(F.length*.5+10,F.width*.5+10)};
+    const stands=CONFIG.atmosphere.stands;
+    shader.uniforms.uPane={value:stands.height*Math.cos(stands.tilt)+.94};
     shader.vertexShader='attribute float luminaire; varying float vLit; varying vec3 vDeck,vNormalRoof;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\n vDeck=position; vNormalRoof=normal; vLit=luminaire;');
-    shader.fragmentShader=roofGLSL+'uniform vec2 uBounds; varying float vLit; varying vec3 vDeck,vNormalRoof;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader=roofGLSL+'uniform vec2 uBounds; uniform vec3 uBowlSize; uniform float uPane; varying float vLit; varying vec3 vDeck,vNormalRoof;\n'+shader.fragmentShader.replace(
       '#include <opaque_fragment>',`
         // Точка, куда луч камеры за крышей пришёл бы на земле.
         // Проверяем до деления на высоту, включая полёт камеры над кровлей.
@@ -158,8 +160,28 @@ export function buildCanopy(scene,profile) {
         vec3 fill=vec3(.26,.34,.45)*(.63+.72*sky);
         vec3 key=vec3(1.35,1.19,.92)*diffuse*daylight(vDeck);
         float bank=smoothstep(.02,.66,uFlood);
-        outgoingLight*=mix(fill+key,vec3(.22,.25,.32),uFlood);
-        outgoingLight+=mix(vec3(1.,.46,.16),vec3(1.,.84,.57),step(1.,vLit))*vLit*bank;
+        // Ночью навес снизу подсвечен линейками под карнизом, поэтому
+        // у кромки он светлее, а в глубине яруса темнеет.
+        vec2 way=vec2(max(0.,abs(vDeck.x)-uBowlSize.x),vDeck.z);
+        float inner=max(0.,length(way)-uBowlSize.y);
+        vec3 night=vec3(.10,.115,.15)+vec3(.30,.255,.19)*exp(-.30*inner)*smoothstep(.2,-.6,n.y)
+          +vec3(.10,.11,.12)*max(0.,n.y);
+        outgoingLight*=mix(fill+key,night,uFlood);
+        if(vLit>1.)outgoingLight+=vec3(1.,.86,.63)*vLit*1.5*bank;
+        else if(vLit>0.) {
+          // За стеклом ложи лампы под потолком, внизу головы гостей.
+          // Простенки повторяются через метр.
+          float t=dot(vDeck.xz,normalize(vec2(-vNormalRoof.z,vNormalRoof.x)+1.e-5));
+          float h=clamp((fract((vDeck.y-uPane)/1.02))*1.26,0.,1.);
+          float px=fwidth(t);
+          float cell=abs(fract(t/1.04)-.5);
+          float frame=1.-smoothstep(.435-px,.455+px,cell);
+          float guests=textureLod(uCloudMap,vec2(t*.093,floor((vDeck.y-uPane)/1.02)*.37+.11),0.).r;
+          float room=mix(.30,1.,h)*smoothstep(-.05,.10,h-.62*smoothstep(.45,.72,guests));
+          float warm=fract(sin(floor(t/3.12)*12.99+vDeck.y*0.)*43.7);
+          vec3 tint=mix(vec3(1.,.62,.30),vec3(1.,.86,.66),warm);
+          outgoingLight+=tint*vLit*(1.1+1.9*warm)*frame*room*bank;
+        }
         #include <opaque_fragment>`);
   };
   const mesh=new THREE.Mesh(geo,mat);

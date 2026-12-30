@@ -1,19 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pictureSize,displayChoice,signalDetail,TabletFrames,FrameRate} from '../src/resolution.js';
+import {pictureSize,displayChoice,signalDetail,sceneSamples,TabletFrames,FrameRate} from '../src/resolution.js';
 
 test('4К сохраняет чёткость RGB и характер каждого телевизионного канала',()=>{
   for(const id of ['rgb','tv98','efir98','vhs','other',undefined]) {
-    for(const h of [240,360,480,720,1080])assert.equal(signalDetail(h,id).amount,0);
+    for(const h of [240,360,480,720])assert.equal(signalDetail(h,id).amount,0);
   }
-  for(const h of [1440,1600,2160]) {
+  for(const h of [1080,1440,1600,2160]) {
     const rgb=signalDetail(h,'rgb'),tv=signalDetail(h,'tv98');
     assert.equal(rgb.pitch,1);
     assert.ok(rgb.pitch<tv.pitch && tv.pitch<=2.25);
     assert.equal(rgb.amount,1);
     for(const id of ['vhs','efir98','other'])assert.equal(signalDetail(h,id).amount,0);
   }
-  assert.ok(signalDetail(1200,'tv98').amount>0 && signalDetail(1200,'tv98').amount<1);
+  assert.ok(signalDetail(900,'tv98').amount>0 && signalDetail(900,'tv98').amount<1);
+  assert.deepEqual([1080,2160,240].map(h=>sceneSamples(h,false,false)),[4,2,0]);
+  assert.deepEqual([sceneSamples(1640,true,false),sceneSamples(1640,true,true)],[2,0]);
 });
 
 test('Режим авто выводит весь экран Mac Retina и широкий ПК в физических пикселях',()=>{

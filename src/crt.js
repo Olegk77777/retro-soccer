@@ -34,6 +34,7 @@ import { CONFIG } from './config.js';
 import { PitchIris } from './pitch-camera.js';
 import { LensRain, lensRainGLSL } from './lens-rain.js';
 import { pictureSize, signalDetail } from './resolution.js';
+import { LensGlow, glareRig, aimGlare, glareVertex, glareGLSL } from './lens-glow.js';
 
 const VERT = /* glsl */ `
   varying vec2 vUv;
@@ -42,49 +43,12 @@ const VERT = /* glsl */ `
     gl_Position = vec4(position.xy, 0.0, 1.0);
   }
 `;
-
-// Яркая часть кадра с мягким порогом. Заодно уменьшение вчетверо: берём
-// четыре билинейных отсчёта, поэтому усредняем сразу 16 исходных пикселей.
-// Считается в ЛИНЕЙНОМ HDR — именно поэтому лампы и файеры со значениями
-// больше единицы дают настоящий ореол, а не плоское белое пятно.
-const BRIGHT_FRAG = /* glsl */ `
-  precision mediump float;
-  uniform sampler2D tDiffuse;
-  uniform vec2 uTexel;        // размер пикселя ИСХОДНОГО буфера
-  uniform float uThreshold;
-  uniform float uKnee;
+const FINAL_VERT = glareVertex + /* glsl */ `
   varying vec2 vUv;
-
   void main() {
-    vec3 c = texture2D(tDiffuse, vUv + uTexel * vec2(-1.0, -1.0)).rgb
-           + texture2D(tDiffuse, vUv + uTexel * vec2( 1.0, -1.0)).rgb
-           + texture2D(tDiffuse, vUv + uTexel * vec2(-1.0,  1.0)).rgb
-           + texture2D(tDiffuse, vUv + uTexel * vec2( 1.0,  1.0)).rgb;
-    c *= 0.25;
-
-    float luma = max(c.r, max(c.g, c.b));
-    // Мягкое колено вместо ступеньки: иначе на границе порога видна «фольга»
-    float soft = clamp(luma - uThreshold + uKnee, 0.0, 2.0 * uKnee);
-    soft = soft * soft / (4.0 * uKnee + 0.0001);
-    float w = max(soft, luma - uThreshold) / max(luma, 0.0001);
-    gl_FragColor = vec4(c * w, 1.0);
-  }
-`;
-
-// Разделимое гауссово размытие: 9 отсчётов, шаг задаётся uDir.
-const BLUR_FRAG = /* glsl */ `
-  precision mediump float;
-  uniform sampler2D tDiffuse;
-  uniform vec2 uDir;          // шаг в UV: (texel.x*r, 0) или (0, texel.y*r)
-  varying vec2 vUv;
-
-  void main() {
-    vec3 c = texture2D(tDiffuse, vUv).rgb * 0.2270270;
-    c += (texture2D(tDiffuse, vUv + uDir * 1.3846153).rgb
-        + texture2D(tDiffuse, vUv - uDir * 1.3846153).rgb) * 0.3162162;
-    c += (texture2D(tDiffuse, vUv + uDir * 3.2307692).rgb
-        + texture2D(tDiffuse, vUv - uDir * 3.2307692).rgb) * 0.0702702;
-    gl_FragColor = vec4(c, 1.0);
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+    for (int i=0;i<4;i++) vLamp[i]=vec3(uLampAt[i].xy,uLampAt[i].w*lampSeen(uLampAt[i],uLampSize[i]));
   }
 `;
 
@@ -95,6 +59,8 @@ const FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D tDiffuse;   // сцена: ЛИНЕЙНАЯ, значения могут быть > 1
   uniform sampler2D tPrev;      // сцена ПРЕДЫДУЩЕГО кадра (поля и послесвечение)
+  uniform mat4 uPrevView;       // куда смотрела камера в прошлом кадре
+  uniform vec2 uLevels;         // чёрная и белая точки света этого часа
   uniform sampler2D tBloom;
   uniform float uTime;
   uniform float uField;         // 0/1 — чётность поля, меняется каждый кадр
@@ -112,6 +78,7 @@ const FRAG = /* glsl */ `
   uniform vec4 uLens;   // ближайшая плоскость, дальняя, наводка, радиус в долях высоты
   ${mistGLSL}
   ${lensRainGLSL}
+  ${glareGLSL}
   uniform float uExposure;      // экспозиция ПЕРЕД тонмаппингом
   uniform float uGamma;         // гамма кинескопа (sRGB ≈ 2.2, ТВ 90-х чуть выше)
   uniform float uChroma;        // ширина размытия цветности, ТВ-пиксели
@@ -276,9 +243,15 @@ const FRAG = /* glsl */ `
     // старт празднования, смена разрешения). Без него старый план тянулся бы
     // через новый несколько кадров, и резкий монтажный стык эфира превращался
     // бы в наплыв — приём из другой эпохи и из другого жанра.
-    vec3 prev = texture2D(tPrev, uv).rgb;
+    // Точку поля ищем там, где она была до панорамы. Гребёнка остаётся
+    // на бегущих людях, трава и разметка под ними не двоятся.
+    vec4 place = uToWorld * vec4(uv * 2.0 - 1.0, 2.0 * texture2D(tDepth, uv).r - 1.0, 1.0);
+    vec4 was = uPrevView * vec4(place.xyz / place.w, 1.0);
+    vec2 before = was.xy / max(0.001, was.w) * 0.5 + 0.5;
+    float inside = step(0.0, min(min(before.x, before.y), min(1.0 - before.x, 1.0 - before.y))) * step(0.001, was.w);
+    vec3 prev = texture2D(tPrev, before).rgb;
     float odd = mod(lineId + uField, 2.0);
-    float mixPrev = clamp((uPersist + uInterlace * odd) * uHistory, 0.0, 0.9);
+    float mixPrev = clamp((uPersist + uInterlace * odd) * uHistory, 0.0, 0.9) * inside;
     // Если в точке уже снова трава, белая форма из старого поля не
     // должна проявляться поверх неё. Используем готовые соседние отсчёты
     // приёмника. Небольшой перепад оставляем для сглаживания тонких линий.
@@ -328,7 +301,7 @@ const FRAG = /* glsl */ `
       vec3 lft=texture2D(tDiffuse,uv-dx).rgb, rgt=texture2D(tDiffuse,uv+dx).rgb;
       vec2 edge=abs(vec2(dot(lft-rgt,LUMA),dot(top-bot,LUMA)));
       float corner=min(edge.x,edge.y)/max(.03,currentY);
-      col=mix(col,.25*(lft+rgt+top+bot),.29*uFine.y*smoothstep(.17,.7,corner));
+      col=mix(col,.25*(lft+rgt+top+bot),.12*uFine.y*smoothstep(.17,.7,corner));
     }
 
     // Halation: свет от ярких мест растекается в стекле экрана. Ореол чуть
@@ -336,6 +309,7 @@ const FRAG = /* glsl */ `
     // после него лампе уже нечем светиться, она сжата в единицу.
     if(uLens.w>.0) col=telephoto(uv,col);
     col += texture2D(tBloom, uv).rgb * uBloom * vec3(1.06, 1.0, 0.92);
+    col += lampGlare(uv);
 
     // Экспозиция и сведение HDR в диапазон экрана.
     col = mist(col,uv);
@@ -346,6 +320,9 @@ const FRAG = /* glsl */ `
     // С этой строки 0.5 — это настоящий средний серый, и весь грейдинг ниже
     // наконец означает то, что написано в его названии.
     col = pow(max(col, vec3(0.0)), vec3(1.0 / uGamma));
+    // Оператор камеры растягивает сигнал от чёрного до белого под свет
+    // этого часа. Без этого ночь и туман занимают лишь низ шкалы.
+    col = (col - uLevels.x) / (uLevels.y - uLevels.x);
 
     // Насыщенность и оттенок канала. Ручки корпуса (uGain/uColorKnob) —
     // множители ПОВЕРХ пресета: пресет задаёт характер канала, ручка правит
@@ -434,71 +411,34 @@ export class CRTPipeline {
       type: canHDR ? THREE.HalfFloatType : THREE.UnsignedByteType,
     };
 
-    // Пинг-понг: сцена пишется по очереди в два буфера, и второй в этот
-    // момент держит ПРЕДЫДУЩИЙ кадр. Так послесвечение и чересстрочность
-    // достаются нам без единого лишнего полноэкранного прохода — только
-    // одна лишняя выборка в главном шейдере.
-    this.targets = [
-      new THREE.WebGLRenderTarget(320, 240, sceneOpts),
-      new THREE.WebGLRenderTarget(320, 240, { ...sceneOpts }),
-    ];
+    // Сцена рисуется с несколькими отсчётами на пиксель, поэтому штанги,
+    // разметка и плечи без ступенек. Прошлый кадр хранится отдельной
+    // копией без глубины, второй такой же тяжёлый буфер не нужен.
+    this.target = new THREE.WebGLRenderTarget(320, 240, sceneOpts);
     // Одни и те же 24 бита глубины и 8 бит маски для объектива и теней.
-    for (const target of this.targets) {
-      const depth=new THREE.DepthTexture(320,240,THREE.UnsignedInt248Type);
-      depth.format=THREE.DepthStencilFormat;
-      target.depthTexture=depth;
-    }
-    this.ping = 0;
-    this.target = this.targets[0];   // текущий буфер сцены (для отладки и замеров)
+    const depth=new THREE.DepthTexture(320,240,THREE.UnsignedInt248Type);
+    depth.format=THREE.DepthStencilFormat;
+    this.target.depthTexture=depth;
+    this.history = new THREE.WebGLRenderTarget(320, 240, {
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+      depthBuffer: false, type: sceneOpts.type,
+    });
+    this.prevView = new THREE.Matrix4();
+    this.samples = 0;
 
-    // Буферы halation: живут на 1/downscale от главного. Фильтр линейный —
-    // размытие обязано «размазывать», а не тиражировать пиксели.
-    const rtOpts = {
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      depthBuffer: false,
-      stencilBuffer: false,
-      type: canHDR ? THREE.HalfFloatType : THREE.UnsignedByteType,
-    };
-    this.bloomA = new THREE.WebGLRenderTarget(80, 60, rtOpts);
-    this.bloomB = new THREE.WebGLRenderTarget(80, 60, { ...rtOpts });
-    // Значение по умолчанию под стартовые 80×60: render() до первого resize()
-    // не должен падать на undefined (отладочные стенды рендерят без ресайза).
-    this._bloomTexel = new THREE.Vector2(1 / 80, 1 / 60);
-
+    this.glow = new LensGlow(renderer, canHDR);
     const B = CONFIG.render.bloom;
-    this.brightMat = new THREE.ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: BRIGHT_FRAG,
-      uniforms: {
-        tDiffuse: { value: this.targets[0].texture },
-        uTexel: { value: new THREE.Vector2(1 / 320, 1 / 240) },
-        uThreshold: { value: B.threshold },
-        uKnee: { value: B.knee },
-      },
-      depthTest: false,
-      depthWrite: false,
-    });
-
-    this.blurMat = new THREE.ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: BLUR_FRAG,
-      uniforms: {
-        tDiffuse: { value: null },
-        uDir: { value: new THREE.Vector2() },
-      },
-      depthTest: false,
-      depthWrite: false,
-    });
 
     const R = CONFIG.render;
     this.material = new THREE.ShaderMaterial({
-      vertexShader: VERT,
+      vertexShader: FINAL_VERT,
       fragmentShader: FRAG,
       uniforms: {
-        tDiffuse: { value: this.targets[0].texture },
-        tPrev: { value: this.targets[1].texture },
-        tBloom: { value: this.bloomA.texture },
+        tDiffuse: { value: this.target.texture },
+        tPrev: { value: this.history.texture },
+        uPrevView: { value: new THREE.Matrix4() },
+        uLevels: { value: new THREE.Vector2(0, 1) },
+        tBloom: { value: this.glow.texture },
         uTime: { value: 0 },
         uField: { value: 0 },
         uTexel: { value: new THREE.Vector2(1 / 320, 1 / 240) },
@@ -507,15 +447,16 @@ export class CRTPipeline {
         uScanRes: { value: R.scanLines },
         uGrainRes: { value: R.grainRes },
         uCurvature: { value: 0.1 },
-        uOverscan: { value: R.overscan },
+        uOverscan: { value: 0 },
         ...airRig,
+        ...glareRig,
         uToWorld: {value:new THREE.Matrix4()},
         uEye: {value:new THREE.Vector3()},
         uIris: { value: 1 },
         uBead: { value:this.lensRain.head },
         uTrack: { value:this.lensRain.track },
         uGrade: { value:new THREE.Vector4(1,1,1,1) },
-        tDepth: { value:this.targets[0].depthTexture },
+        tDepth: { value:this.target.depthTexture },
         uLens: { value:new THREE.Vector4() },
         uTele: { value:1 },
         uExposure: { value: R.exposure },
@@ -549,8 +490,6 @@ export class CRTPipeline {
       depthWrite: false,
     });
 
-    this.brightScene = makeQuad(this.brightMat);
-    this.blurScene = makeQuad(this.blurMat);
     this.quadScene = makeQuad(this.material);
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -602,25 +541,26 @@ export class CRTPipeline {
     // needsUpdate на текстуру рендер-таргета нельзя — three попробует залить
     // её как обычную картинку и порвёт привязку к фреймбуферу.
     const filter = h > 480 ? THREE.LinearFilter : THREE.NearestFilter;
-    for (const t of this.targets) {
-      t.setSize(w, h);
-      t.texture.magFilter = filter;
-      t.texture.minFilter = filter;
-    }
+    this.target.setSize(w, h);
+    this.target.texture.magFilter = this.target.texture.minFilter = filter;
+    this.history.setSize(w, h);
 
     const u = this.material.uniforms;
     u.uTexel.value.set(1 / w, 1 / h);
     u.uAspect.value = w / h;
     this._signal();
-    this.brightMat.uniforms.uTexel.value.set(1 / w, 1 / h);
 
-    const k = Math.max(2, CONFIG.render.bloom.downscale);
-    const bw = Math.max(8, Math.round(w / k));
-    const bh = Math.max(8, Math.round(h / k));
-    this.bloomA.setSize(bw, bh);
-    this.bloomB.setSize(bw, bh);
-    this._bloomTexel = new THREE.Vector2(1 / bw, 1 / bh);
+    this.glow.resize(w, h);
     this.cut();   // setSize уничтожил буферы: в истории сейчас мусор
+  }
+
+  // Сколько отсчётов на пиксель держит буфер сцены. Меняется на склейке.
+  smooth(samples) {
+    const n = Math.min(samples, this.renderer.capabilities.maxSamples);
+    if (n === this.samples) return;
+    this.samples = this.target.samples = n;
+    this.target.dispose();
+    this.cut();
   }
 
   _signal() {
@@ -628,8 +568,10 @@ export class CRTPipeline {
     const {pitch,amount}=signalDetail(this.height,p?.id);
     const rgb=p?.id==='rgb';
     u.uFine.value.set(pitch,amount);
-    u.uChroma.value=THREE.MathUtils.lerp(p?.chroma??CONFIG.render.chroma,rgb?1.19:2.6,amount);
-    u.uChromaLag.value=THREE.MathUtils.lerp(p?.chromaLag??CONFIG.render.chromaLag,rgb ? .06 : .8,amount);
+    // На общем плане футболист занимает три десятка пикселей. Широкая
+    // полоса цвета перекрасила бы ему волосы в зелень газона.
+    u.uChroma.value=THREE.MathUtils.lerp(p?.chroma??CONFIG.render.chroma,rgb?1.19:1.25,amount);
+    u.uChromaLag.value=THREE.MathUtils.lerp(p?.chromaLag??CONFIG.render.chromaLag,rgb ? .06 : .4,amount);
   }
 
   // Применить ТВ-пресет (объект из data/tv-presets.json).
@@ -640,7 +582,12 @@ export class CRTPipeline {
     const u = this.material.uniforms;
     const B = CONFIG.render.bloom;
     const R = CONFIG.render;
-    u.uCurvature.value = p.curvature ?? 0;
+    const bend = u.uCurvature.value = p.curvature ?? 0;
+    // Растр ровно настолько больше стекла, чтобы угол кадра попал в угол
+    // экрана. Меньше — чёрные клинья по углам, больше — потеря картинки.
+    let edge = 1.7;
+    for (let i = 0; i < 6; i++) edge = 2 / (1 + bend * edge) ** 2;
+    u.uOverscan.value = edge;
     u.uScanline.value = p.scanline ?? 0;
     u.uNoise.value = p.noise ?? 0;
     u.uSaturation.value = p.saturation ?? 1;
@@ -664,6 +611,9 @@ export class CRTPipeline {
     u.uPersist.value = p.persist ?? R.persist;
     u.uInterlace.value = p.interlace ?? R.interlace;
     u.uMatte.value = p.matte ?? 0.0;
+    // Шлейф от ламп давали матрицы эфирных камер. По RGB приходит
+    // тот же сигнал, но с более новой камеры.
+    u.uSmear.value = p.smear ?? 0.0;
   }
 
   // Живые ручки корпуса телевизора. Множители ПОВЕРХ пресета: смена канала
@@ -675,38 +625,18 @@ export class CRTPipeline {
     if (color !== undefined) u.uColorKnob.value = color;
   }
 
-  // Три микропрохода на 1/downscale: яркая часть → размытие по X → по Y.
-  // Результат остаётся в bloomA, откуда его читает главный проход.
-  _renderBloom() {
-    const B = CONFIG.render.bloom;
-    if (!B.enabled || this.material.uniforms.uBloom.value <= 0) return;
-    const r = this.renderer;
-    const t = this._bloomTexel;
-
-    r.setRenderTarget(this.bloomA);
-    r.render(this.brightScene, this.quadCam);
-
-    this.blurMat.uniforms.tDiffuse.value = this.bloomA.texture;
-    this.blurMat.uniforms.uDir.value.set(t.x * B.radius, 0);
-    r.setRenderTarget(this.bloomB);
-    r.render(this.blurScene, this.quadCam);
-
-    this.blurMat.uniforms.tDiffuse.value = this.bloomB.texture;
-    this.blurMat.uniforms.uDir.value.set(0, t.y * B.radius);
-    r.setRenderTarget(this.bloomA);
-    r.render(this.blurScene, this.quadCam);
-  }
-
   render(scene, camera, time, focus = 0, ball = null) {
-    const cur = this.targets[this.ping];
-    const prev = this.targets[1 - this.ping];
-    this.target = cur;
-
+    const cur = this.target;
     const u = this.material.uniforms;
     u.uTime.value = time;
     u.uToWorld.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
     u.uEye.value.setFromMatrixPosition(camera.matrixWorld);
-    if(scene.userData.light?.profile) u.uGrade.value.fromArray(scene.userData.light.grade ?? scene.userData.light.profile.grade);
+    if(scene.userData.light?.profile) {
+      u.uGrade.value.fromArray(scene.userData.light.grade);
+      u.uLevels.value.fromArray(scene.userData.light.levels);
+    }
+    u.uPrevView.value.copy(this.prevView);
+    this.prevView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     // На 120 Гц новая пара полей не возникает дважды за 1/60 секунды.
     const dt = this._lastTime == null ? 0 : time - this._lastTime;
     this._lastTime = time;
@@ -729,27 +659,23 @@ export class CRTPipeline {
     const close=focus*Math.min(1,Math.tan(camera.fov*Math.PI/360)/.265);
     const open=focus>0 && this.height>=lens.minimum
       ? 1-THREE.MathUtils.smoothstep(close,lens.start,lens.end) : 0;
-    u.tDepth.value=cur.depthTexture;
     u.uTele.value=Math.min(3.4,Math.max(1,focus/17));
     u.uLens.value.set(camera.near,camera.far,focus,lens.radius*open);
-    u.tDiffuse.value = cur.texture;
-    u.tPrev.value = prev.texture;
     // Люминофор затухает по часам. При редких кадрах старая фигура
     // отстоит от новой уже на десятки пикселей.
     u.uHistory.value = this._cut > 0 || dt < 0 ? 0 : Math.exp(-Math.max(0, dt * 60 - 1) * .97);
     if (this._cut > 0) this._cut--;
-    this.brightMat.uniforms.tDiffuse.value = cur.texture;
+    aimGlare(camera,light?.flood ?? 0,light?.glare ?? 0);
 
     this.renderer.setRenderTarget(cur);
     this.renderer.render(scene, camera);
-    this._renderBloom();
+    if (u.uBloom.value > 0) this.glow.render(cur);
     this.renderer.setRenderTarget(this.scaleSignal?this.signal:null);
     this.renderer.render(this.quadScene, this.quadCam);
     if(this.scaleSignal) {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.screenScene,this.quadCam);
     }
-
-    this.ping ^= 1;
+    this.renderer.copyTextureToTexture(cur.texture,this.history.texture);
   }
 }

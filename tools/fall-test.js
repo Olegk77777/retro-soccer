@@ -166,7 +166,7 @@ export function checkFalls(game=window.DBG) {
       const field={state:'restart',ball:{mesh:{position:{y:1}}},replay:{players:[q]}};
       const ground=game.scene.userData,shadows=ground.shadows;
       const photo=()=>{
-        shadows.update(ground.light.weights,camera,null,b);
+        shadows.update(camera,null,b);
         const n=shadows.mesh.count;
         return shadows.mesh.instanceMatrix.array.slice(0,n*16);
       };

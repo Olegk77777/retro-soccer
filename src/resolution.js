@@ -13,12 +13,13 @@ export function displayChoice(query,saved) {
   return 0;
 }
 
-// В 2160p один пиксель старого тракта занимал 4,5 реальных пикселя.
-// На разных проводах RGB можно сохранить все детали. В эфире остаётся
-// характерный след цветности. На кассете и у антенны оставляем его целиком.
+// В 2160p один пиксель старого тракта занимал 4,5 реальных пикселя, в 1080p
+// больше двух, а вся ширина фигуры на общем плане около тридцати. С 720
+// строк сужаем полосу цвета у эфира и RGB, чтобы кожа, волосы и номера
+// сохранили свои цвета. На кассете и у антенны оставляем её целиком.
 export function signalDetail(height,id) {
   const rgb=id==='rgb';
-  const amount=rgb || id==='tv98' ? Math.max(0,Math.min(1,(height-R.normal)/360)) : 0;
+  const amount=rgb || id==='tv98' ? Math.max(0,Math.min(1,(height-720)/360)) : 0;
   return {pitch:rgb?1:2.15,amount};
 }
 
@@ -60,6 +61,14 @@ export class TabletFrames {
     this.frames=this.time=0;
     return this.limited;
   }
+}
+
+// Отсчётов на пиксель у буфера сцены. На планшете и в 4К достаточно двух:
+// там сам пиксель мельче. Если планшет не успевает, сглаживание снимаем
+// первым, до уменьшения картинки.
+export function sceneSamples(height,touch,limited) {
+  if(limited || height<480)return 0;
+  return touch || height>R.normal*1.4 ? 2 : 4;
 }
 
 // Один отсчёт на показанный кадр. В отличие от физики, здесь важна вся

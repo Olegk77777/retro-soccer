@@ -132,7 +132,7 @@ export const lensRainGLSL=/* glsl */`
         vec3 view=cross(right,up);
         vec3 refl=reflect(-view,N.x*right+N.y*up+N.z*view);
         for(int i=0;i<4;i++) {
-          float h=max(0.,dot(refl,normalize(uBeacons[i]-uEye)));
+          float h=max(0.,dot(refl,normalize(uFloods[i]-uEye)));
           vec3 lamp=i==0 || i==2 ? vec3(1.,.87,.65) : vec3(.72,.84,1.);
           water+=lamp*uFlood*(.22*pow(h,24.)+1.64*pow(h,138.));
         }

@@ -1,173 +1,19 @@
-import { surfaceLight, lightRig, windPattern } from './stadium-light.js';
-// Ночная атмосфера трансляции: свет четырёх мачт и то, что он делает с кадром.
-// Три вещи, которые продают «футбол по телевизору в 1998-м»:
-//   1) газон освещён НЕРАВНОМЕРНО — под мачтами пятна, по краям темнее;
-//   2) на трибунах постоянно щёлкают фотоаппараты;
-//   3) под каждым игроком не одна тень, а веер из четырёх — по одной на мачту.
-// Всё считается от ОДНИХ координат мачт (CONFIG.atmosphere.masts), поэтому
-// свет, гало и тени всегда согласованы между собой.
+import { surfaceLight, lightRig } from './stadium-light.js';
+// Живой стадион вокруг матча: вспышки фотокамер, волна на трибунах, мошкара у
+// ламп и касания тела с газоном. Сам ночной свет, его карта на поле и тени от
+// четырёх мачт живут в floodlight.js, лучи в воздухе — в stadium-air.js, блик
+// в объективе — в lens-glow.js. Координаты мачт у всех одни.
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { SunShadows } from './sun-shadows.js';
 import { lightSources } from './daylight.js';
+import { FloodShadows } from './floodlight.js';
 
 // Четыре мачты по углам стадиона. Единственный источник правды о том,
-// откуда светит: столбы, гало, пятна на газоне и тени берут это.
+// откуда светит: столбы, карта света, лучи и тени берут это.
 export function mastPositions() {
   return lightSources('night');
-}
-
-// Мягкое круглое пятно с крестовым бликом — текстура гало ламп.
-// Крест «звезды» — типичная засветка ТВ-оптики на ярком источнике.
-function createHaloTexture() {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, 'rgba(255,250,225,1)');
-  g.addColorStop(0.18, 'rgba(255,244,205,0.55)');
-  g.addColorStop(0.5, 'rgba(210,225,255,0.14)');
-  g.addColorStop(1, 'rgba(160,190,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-
-  // Крест бликов: горизонталь заметнее вертикали, как на ТВ-оптике
-  ctx.globalCompositeOperation = 'lighter';
-  const beam = (w, hh) => {
-    const bg = ctx.createLinearGradient(64 - w / 2, 0, 64 + w / 2, 0);
-    bg.addColorStop(0, 'rgba(255,248,220,0)');
-    bg.addColorStop(0.5, 'rgba(255,248,220,0.5)');
-    bg.addColorStop(1, 'rgba(255,248,220,0)');
-    ctx.fillStyle = bg;
-    ctx.fillRect(64 - w / 2, 64 - hh / 2, w, hh);
-  };
-  beam(112, 4);
-  ctx.save();
-  ctx.translate(64, 64);
-  ctx.rotate(Math.PI / 2);
-  ctx.translate(-64, -64);
-  beam(46, 3);   // вертикаль заметно короче: иначе луч режет весь кадр
-  ctx.restore();
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-// Гало вокруг ламп: спрайты всегда лицом к камере, аддитивно — как ореол
-// вокруг яркого источника на кинескопе.
-export function buildFloodlightHalos(scene) {
-  const H = CONFIG.atmosphere.halo;
-  const tex = createHaloTexture();
-  scene.userData.halos=[];
-  for (const m of mastPositions()) {
-    const mat = new THREE.SpriteMaterial({
-      map: tex,
-      blending: THREE.AdditiveBlending,
-      transparent: true,
-      depthWrite: false,
-      opacity: H.opacity,
-    });
-    // Лампа мачты — источник, а не светлое пятно: её яркость уходит выше
-    // единицы, поэтому у неё есть ореол, а у белой разметки его почти нет.
-    mat.color.setRGB(H.gain, H.gain * 0.985, H.gain * 0.95);
-    scene.userData.halos.push(mat);
-    const sprite = new THREE.Sprite(mat);
-    sprite.position.set(m.x, m.y, m.z);
-    // Перед стеклом, чтобы при боковом ракурсе корпус не обрезал ореол.
-    sprite.position.multiplyScalar(1 - .92 / sprite.position.length());
-    sprite.scale.set(H.size, H.size, 1);
-    scene.userData.nightLights.push(sprite);
-    scene.add(sprite);
-  }
-}
-
-// --- Конусы света под лампами --------------------------------------------
-
-// Толщина «воздуха» вдоль луча зрения, посчитанная по нормали конуса: в
-// середине видимой стенки луч смотрит на камеру (N·V→1) и проходит сквозь
-// максимум дымки, у силуэта N перпендикулярна взгляду (N·V→0) — там прозрачно.
-// Это даёт мягкий объёмный столб без единого лишнего пикселя расчёта.
-const SHAFT_VERT = /* glsl */ `
-  varying vec3 vNormalV;
-  varying vec3 vViewDir;
-  varying vec2 vBeamXZ;
-  varying float vT;           // 0 у лампы → 1 у нижнего среза
-  uniform float uLength;
-  void main() {
-    vNormalV = normalize(normalMatrix * normal);
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    vViewDir = normalize(-mv.xyz);
-    vBeamXZ=(modelMatrix*vec4(position,1.)).xz;
-    vT = clamp(-position.y / uLength, 0.0, 1.0);
-    gl_Position = projectionMatrix * mv;
-  }
-`;
-
-const SHAFT_FRAG = /* glsl */ `
-  precision mediump float;
-  varying vec3 vNormalV;
-  varying vec3 vViewDir;
-  varying float vT;
-  ${windPattern}
-  varying vec2 vBeamXZ;
-  uniform vec3 uBeamColor;
-  uniform float uOpacity;
-  uniform float uFade;
-  uniform float uEdge;
-  void main() {
-    float thickness = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), uEdge);
-    // Луч ОБЯЗАН погаснуть в воздухе: дошедший до газона конус упирается в
-    // него резким срезом и сразу читается как мультик, а не как свет.
-    float fall = pow(1.0 - vT, uFade) * smoothstep(0.0, 0.07, vT);
-    float a = uOpacity * thickness * fall*(.72+1.45*cloud(vBeamXZ));
-    if (a <= 0.002) discard;
-    // Цвет на альфу НЕ умножаем: аддитивный бленд three.js — это
-    // src.rgb * src.a + dst, множитель уже внутри. Домножишь сам — получишь
-    // квадрат прозрачности, и луч исчезнет (проверено 27.07.2026).
-    gl_FragColor = vec4(uBeamColor, a);
-  }
-`;
-
-export function buildLightShafts(scene) {
-  const S = CONFIG.atmosphere.shafts;
-  if (!S.enabled) return;
-  // 48 сегментов, а не 22: на гранях конуса |N·V| меняется скачком, и при
-  // заметной яркости грубая сетка читается спицами колеса.
-  scene.userData.shafts=[];
-  const geo = new THREE.ConeGeometry(S.radius, S.length, 48, 1, true);
-  geo.translate(0, -S.length / 2, 0); // вершина конуса — ровно в лампе
-  const down = new THREE.Vector3(0, -1, 0);
-  const aim = new THREE.Vector3();
-
-  for (const m of mastPositions()) {
-    const mat = new THREE.ShaderMaterial({
-      vertexShader: SHAFT_VERT,
-      fragmentShader: SHAFT_FRAG,
-      uniforms: {
-        uLength: { value: S.length },
-        uBeamColor: { value:new THREE.Color() }, uDrift: lightRig.uDrift,
-        uOpacity: { value: S.opacity },
-        uFade: { value: S.fade },
-        uEdge: { value: S.edge },
-      },
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    scene.userData.shafts.push(mat.uniforms);
-    const cone = new THREE.Mesh(geo, mat);
-    cone.position.set(m.x, m.y, m.z);
-    // Лампа бьёт внутрь стадиона, а не строго вниз — иначе четыре столба
-    // стоят по углам сами по себе и поле между ними остаётся без причины
-    aim.set(-m.x * 0.65, -m.y, -m.z * 0.65).normalize();
-    cone.quaternion.setFromUnitVectors(down, aim);
-    scene.userData.nightLights.push(cone);
-    scene.add(cone);
-  }
 }
 
 // --- Вспышки фотокамер на трибунах ---------------------------------------
@@ -182,6 +28,10 @@ const FLASH_VERT = /* glsl */ `
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_PointSize = max(1.5, uSize * uScale / max(1.0, -mv.z));
     gl_Position = projectionMatrix * mv;
+    // Пятно смотрит на камеру, а ряд наклонён. Глубину берём на три метра
+    // ближе, иначе трибуна срезает нижнюю половину вспышки.
+    vec4 front = projectionMatrix * (mv + vec4(0.0, 0.0, 3.0, 0.0));
+    gl_Position.z = front.z / front.w * gl_Position.w;
   }
 `;
 
@@ -190,9 +40,12 @@ const FLASH_FRAG = /* glsl */ `
   varying float vAlpha;
   uniform float uGain;
   void main() {
-    vec2 d = gl_PointCoord - 0.5;
-    float r = min(1.0, dot(d, d) * 4.0);
-    float a = vAlpha * (1.0 - r) * (1.0 - r);   // мягкое ядро, быстрый спад
+    vec2 d = gl_PointCoord * 2.0 - 1.0;
+    float r = min(1.0, dot(d, d));
+    // Крошечная лампа-вспышка и четыре коротких луча от неё.
+    float core = exp(-r * 42.0) + 0.035 * (1.0 - r) * (1.0 - r);
+    float ray = exp(-abs(d.x) * 26.0) * exp(-abs(d.y) * 5.0) + exp(-abs(d.y) * 26.0) * exp(-abs(d.x) * 3.4);
+    float a = vAlpha * min(1.0, core + 0.42 * ray * (1.0 - r));
     if (a <= 0.003) discard;
     // Ксеноновая вспышка — НАСТОЯЩИЙ источник, а не белая краска: её яркость
     // уходит ВЫШЕ единицы (uGain), и дальше тонмаппинг сводит её мягким
@@ -306,6 +159,8 @@ export class CameraFlashes {
     }
 
     const alpha = this.points.geometry.attributes.aAlpha;
+    const glow = lightRig.uFlashes.value.multiplyScalar(Math.exp(-dt * 24));
+    const pos = this.points.geometry.attributes.position.array;
     for (let i = 0; i < this.count; i++) {
       if (this.life[i] > 0) {
         this.life[i] -= dt;
@@ -317,6 +172,9 @@ export class CameraFlashes {
         if (this.wait[i] <= 0) {
           this._place(i);
           this.life[i] = A.life;
+          const x = pos[i * 3], z = pos[i * 3 + 2];
+          const side = Math.abs(x) > Math.abs(z) * 1.35 ? (x < 0 ? 3 : 2) : z < 0 ? 1 : 0;
+          glow.setComponent(side, Math.min(.9, glow.getComponent(side) + A.spill));
           this.wait[i] = this._nextPause(this.count);
         }
       }
@@ -619,61 +477,10 @@ function pixelsPerMeter(height) {
   return height / (2 * Math.tan(THREE.MathUtils.degToRad(CONFIG.camera.fov) / 2));
 }
 
-// --- Веер теней от четырёх мачт ------------------------------------------
+// --- Контакт с газоном ------------------------------------------------------
 
-// ВАЖНО (грабля 27.07.2026): three.js читает alphaMap из ЗЕЛЁНОГО канала
-// (`diffuseColor.a *= texture2D(alphaMap, uv).g`), а НЕ из альфы картинки.
-// Прежняя карта клала градиент в альфу, оставляя RGB белыми — зелёный всегда
-// был единицей, и весь мягкий рисунок пропадал: под каждым игроком рисовались
-// четыре СПЛОШНЫХ ПРЯМОУГОЛЬНИКА. Маску пишем в RGB, альфу держим на 255.
-
-// Мягкое пятно, вытянутое от ног игрока: под ногами плотное контактное ядро,
-// дальше — расходящаяся полутень, которая тает в ноль.
-function createShadowAlphaMap() {
-  const S = CONFIG.atmosphere.shadows;
-  const w = 64;
-  const h = 160;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(w, h);
-  const core = Math.max(0.02, S.core);
-  for (let y = 0; y < h; y++) {
-    const v = y / (h - 1);                       // 0 у ног → 1 в конце тени
-    // Ядро контакта: почти не расплывается и держит плотность, дальше —
-    // полутень, которая и шире, и слабее. Настоящая тень от лампы устроена так.
-    const k = Math.max(0, (v - core) / (1 - core));
-    const spread = 1 + S.spread * k * k;
-    const profile = v < core
-      ? 1 - 0.25 * (v / core)                    // лёгкий спад уже внутри ядра
-      : 0.75 * Math.pow(1 - k, S.tail);
-    const fade=profile*Math.min(1,(v+.032)/.112);
-    for (let x = 0; x < w; x++) {
-      const u = (x / (w - 1) - 0.5) * 2 / spread;
-      // Косинусный профиль поперёк: у гауссианы нет резкой границы, поэтому
-      // «прямоугольности» не остаётся даже у самого плотного места.
-      const across = Math.exp(-S.feather * u * u);
-      const a = Math.min(1, across * fade);
-      const idx = (y * w + x) * 4;
-      const g = Math.round(255 * a);
-      img.data[idx] = g;
-      img.data[idx + 1] = g;                     // three берёт ИМЕННО этот канал
-      img.data[idx + 2] = g;
-      img.data[idx + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(c);
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.wrapS = THREE.ClampToEdgeWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  return tex;
-}
-
-// Круглое мягкое пятно — тень мяча и любой другой «контакт с газоном».
-// Тот же канал-подвох, что и выше: маска живёт в RGB.
+// three.js читает alphaMap из ЗЕЛЁНОГО канала, а не из альфы картинки.
+// Поэтому круглое мягкое пятно под мячом записано в RGB.
 export function createBlobAlphaMap(size = 64, falloff = 2.4) {
   const c = document.createElement('canvas');
   c.width = size;
@@ -700,14 +507,17 @@ export function createBlobAlphaMap(size = 64, falloff = 2.4) {
   return tex;
 }
 
+// Тени от солнца и от четырёх мачт считают SunShadows и FloodShadows. Здесь
+// остаётся то, чего лампы не дают: затемнение в точках, где нога, рука или
+// корпус лежат на траве и закрывают её от всего неба сразу.
 export class GroundShadows {
-  // Один InstancedMesh на все тени всех игроков: 88 пятен — один draw call.
+  // Один InstancedMesh на все касания всех игроков — один draw call.
   constructor(scene, maxCasters = 40) {   // 22 игрока + запас на замены
     const S = CONFIG.atmosphere.shadows;
     this.cfg = S;
-    this.masts = mastPositions();
     this.casters = [];
     this.solar = new SunShadows(scene,maxCasters);
+    this.night = new FloodShadows(scene,maxCasters);
     this.maxCasters = maxCasters;
 
     const geo = new THREE.PlaneGeometry(1, 1);
@@ -716,33 +526,24 @@ export class GroundShadows {
 
     const mat = new THREE.MeshBasicMaterial({
       color: 0x000000,
-      alphaMap: createShadowAlphaMap(),
       transparent: true,
       opacity: S.opacity,
       depthWrite: false,
     });
 
-    // На ближнем плане у каждой мачты к полутени добавляются проекции
-    // 12 участков скелета. По-прежнему одна отрисовка на все фигуры.
     const contacts=scene.userData.press.flatMap(p=>p.sole);
-    // 12 участков фигуры и общая тень на каждую мачту. Под игроком
-    // ещё 12 контактов, две подошвы и мягкое пятно между ними.
-    const capacity = maxCasters * (13*this.masts.length + 15)+contacts.length;
+    // Под игроком до 12 контактов лежащего тела, две подошвы и мягкое
+    // пятно между ними.
+    const capacity = maxCasters*15+contacts.length;
     this.strength=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
     this.strength.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aShadow',this.strength);
     mat.onBeforeCompile=shader=>{
-      shader.vertexShader='attribute float aShadow; varying float vShadow;\n'+shader.vertexShader.replace(
-        '#include <begin_vertex>','#include <begin_vertex>\n vShadow=aShadow;');
-      shader.fragmentShader='varying float vShadow;\n'+shader.fragmentShader.replace(
-        '#include <alphamap_fragment>',`if(vShadow<0.) {
-          vec2 q=vAlphaMapUv*2.-1.;
-          float a=max(0.,1.-dot(q,q));
-          diffuseColor.a*=-vShadow*a*a;
-        } else {
-          #include <alphamap_fragment>
-          diffuseColor.a*=vShadow;
-        }`);
+      shader.vertexShader='attribute float aShadow; varying vec3 vSpot;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\n vSpot=vec3(2.*position.x,2.*position.z-1.,aShadow);');
+      shader.fragmentShader='varying vec3 vSpot;\n'+shader.fragmentShader.replace(
+        '#include <alphamap_fragment>',`float round=max(0.,1.-dot(vSpot.xy,vSpot.xy));
+        diffuseColor.a*=vSpot.z*round*round;`);
     };
     this.mesh = new THREE.InstancedMesh(geo, mat, capacity);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -764,7 +565,7 @@ export class GroundShadows {
       d.rotation.set(0,c.yaw,0);
       d.scale.set(c.width,1,c.length);
       d.updateMatrix();
-      this.strength.setX(this.staticCount,-c.strength);
+      this.strength.setX(this.staticCount,c.strength);
       this.mesh.setMatrixAt(this.staticCount++,d.matrix);
     }
   }
@@ -796,54 +597,43 @@ export class GroundShadows {
     return parts;
   }
 
-  project(parts,index,dx,dz,power,contact=false) {
+  // Лежащий опирается на газон бедром, локтем и плечом. Чем ниже часть
+  // тела, тем плотнее пятно под ней.
+  prone(parts,index,power) {
     const a=this._from, b=this._to, d=this._dummy;
     for(const [from,to,width,density] of parts) {
       a.setFromMatrixPosition(from.matrixWorld);
       b.setFromMatrixPosition(to.matrixWorld);
       const height=Math.max(0,(a.y+b.y)*.5);
-      const weight=contact ? 1-THREE.MathUtils.smoothstep(height,.12,.49) : 1;
+      const weight=1-THREE.MathUtils.smoothstep(height,.12,.49);
       if(!weight) continue;
-      const x=b.x-a.x+(b.y-a.y)*dx, z=b.z-a.z+(b.y-a.y)*dz;
-      const angle=Math.atan2(x,z);
-      const blur=this.cfg.penumbra*height;
-      const w=width+blur;
-      const len=Math.hypot(x,z)+w;
-      d.position.set(a.x+a.y*dx-.5*w*Math.sin(angle),.021,a.z+a.y*dz-.5*w*Math.cos(angle));
+      const x=b.x-a.x, z=b.z-a.z, angle=Math.atan2(x,z);
+      const w=width+this.cfg.penumbra*height, len=Math.hypot(x,z)+w;
+      d.position.set(a.x-.5*w*Math.sin(angle),.021,a.z-.5*w*Math.cos(angle));
       d.rotation.set(0,angle,0);
       d.scale.set(w,1,len);
       d.updateMatrix();
-      this.strength.setX(index,-weight*power*density*width/w);
+      this.strength.setX(index,weight*power*density*width/w);
       this.mesh.setMatrixAt(index++,d.matrix);
     }
     return index;
   }
 
-  update(weights=CONFIG.atmosphere.light.weights,camera=null,sun=null,ball=null) {
+  update(camera,sun=null,ball=null) {
     this.ball=ball;
     this.solar.update(sun,this.casters,ball);
     const flood=sun ? lightRig.uFlood.value : 1;
+    if(flood>0) this.night.update(camera,this.casters,ball);
+    else this.night.off();
     const S = this.cfg;
     const d = this._dummy;
-    const rangeScale=camera ? Math.min(1,1/(.27*camera.projectionMatrix.elements[5])) : 1;
     let i = this.staticCount;
     for (const a of this.casters) {
-      const px = a.position.x;
-      const pz = a.position.z;
-      const hgt = a.userData.shadowHeight || CONFIG.player.height;
-      let mast=0;
       const pose=a.player;
       if (pose?.group.visible===false) continue;
       const air=Math.max(0,pose?.group.position.y||0);
-      const cameraDist=flood>0 && camera && pose?.steps ? camera.position.distanceTo(pose.group.position)*rangeScale : Infinity;
-      const close=1-THREE.MathUtils.smoothstep(cameraDist,S.detailNear,S.detailFar);
-      // На общем плане оставляем читаемый силуэт от главной мачты.
-      // Остальные три только подсвечивают края. Один буфер, одна отрисовка.
-      const key=Math.max(close,S.keyWeight*(1-THREE.MathUtils.smoothstep(cameraDist,S.keyNear,S.keyFar)));
-      if(key) pose.group.updateWorldMatrix(true,true);
       let low=0;
-      // В отрицательной половине aShadow — контактная тень. Обе стопы
-      // и все четыре луча рисуются одной командой. В полёте ядро тает.
+      // Обе стопы рисуются одной командой. В полёте ядро тает.
       if (pose?.steps && air<S.contactHeight) {
         for (const limb of pose.steps.limbs) {
           const toe=limb.toe.getWorldPosition(this._sole);
@@ -859,7 +649,7 @@ export class GroundShadows {
           d.rotation.set(0,angle,0);
           d.scale.set(S.contactWidth*(1.+.46*raised),1,S.contactLength*(1.+.23*raised));
           d.updateMatrix();
-          this.strength.setX(i,-S.contact*(1.-raised));
+          this.strength.setX(i,S.contact*(1.-raised));
           this.mesh.setMatrixAt(i++,d.matrix);
         }
         // Носок уже обновил мировые матрицы до самого таза. Живые
@@ -870,8 +660,8 @@ export class GroundShadows {
         const chest=hips<1.08 && low<1 ? pose.steps.chest.getWorldPosition(this._from).y : Infinity;
         const prone=Math.max(low,1-THREE.MathUtils.smoothstep(chest,.84,1.16));
         if(prone>0) {
-          if(!key) pose.group.updateWorldMatrix(true,true);
-          i=this.project(this.silhouette(pose.steps),i,0,0,S.bodyContact*prone,true);
+          pose.group.updateWorldMatrix(true,true);
+          i=this.prone(this.silhouette(pose.steps),i,S.bodyContact*prone);
         }
       }
       // В тени трибуны обе ноги всё равно перекрывают часть небосвода.
@@ -887,30 +677,8 @@ export class GroundShadows {
         d.position.set(.5*(a.x+b.x-len*Math.sin(dir)),.019,.5*(a.z+b.z-len*Math.cos(dir)));
         d.scale.set(.96+h*.55,1,len);
         d.updateMatrix();
-        this.strength.setX(i,-.68*(1-flood)/(1+2*h+w*.6));
+        this.strength.setX(i,.68*(1-flood)/(1+2*h+w*.6));
         this.mesh.setMatrixAt(i++,d.matrix);
-      }
-      if (!flood) continue;
-      for (const m of this.masts) {
-        const dx = px - m.x;
-        const dz = pz - m.z;
-        const dist = Math.hypot(dx, dz) || 0.001;
-        // Классическая геометрия тени: рост × дистанция / высота лампы
-        const len = Math.min(S.maxLength,
-          Math.max(S.minLength, (hgt * dist / m.y) * S.lengthScale));
-        const jump=air/m.y;
-        d.position.set(px+dx*jump, 0.02, pz+dz*jump);
-        const shape=mast===0 ? key : close;
-        const strength=Math.min(1.17*flood,.17*flood+weights[mast++]);
-        this.strength.setX(i,strength*(1-.73*shape)/(1+air*1.7));
-        d.rotation.set(0, Math.atan2(dx / dist, dz / dist), 0);
-        d.scale.set(S.width + S.widthGrow * len, 1, len*(1-.45*low));
-        d.updateMatrix();
-        this.mesh.setMatrixAt(i++, d.matrix);
-        if(shape) {
-          const factor=len/(dist*hgt);
-          i=this.project(this.silhouette(pose.steps),i,dx*factor,dz*factor,shape*strength*S.silhouette);
-        }
       }
     }
     this.mesh.count = i;
