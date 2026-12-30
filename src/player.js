@@ -9,7 +9,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { drive, closePace, cutAround, atBoot, playTouch, pressMove, setForTurn, sprintCut, sprintTouchIn } from './ground.js';
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
-import { buildHeadMorphs, chooseHead } from './headshape.js';
+import { buildHeadMorphs, chooseHead, primeHead } from './headshape.js';
 import { NEUTRAL, shotError, passFactor } from './skills.js';
 import { Fitness } from './fitness.js';
 import { airPoint, airRead, firstTimePoint, approaching, cushion, shapeReceive, advanceReceive } from './air-receive.js';
@@ -460,6 +460,7 @@ export class Player {
     chooseBody(this.kitMesh,Infinity);
     chooseBody(this.skinMesh,Infinity);
     chooseHead(this.faceMesh,Infinity);
+    primeHead(this.faceMesh);
     this.hair?.render(Infinity);
     this.body.visible = false;   // капсула была фолбэком — прячем
     this.nose.visible = false;
