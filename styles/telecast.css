@@ -115,6 +115,8 @@ body.paused :is(#lineups .team-sheet,#matchcard,#goal-card,#goal-flash,#replay-w
   cursor:pointer; border:0; pointer-events:auto; border-radius:0;
   font-variant-numeric:tabular-nums; appearance:none;
 }
+/* Табло ставит паузу. Плашка тонкая, поэтому область нажатия выше неё. */
+#scoreboard::after { content:''; position:absolute; left:0; right:0; top:50%; height:max(100%,46px); transform:translateY(-50%); }
 .sb-team { padding:0 .55em; }
 #sb-score,#sb-time,#np-num,#gc-num,#gc-min {
   display:grid; place-content:center; min-height:1.64em;

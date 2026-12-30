@@ -121,7 +121,7 @@
   font:700 min(4.1cqh,4.1cqw)/1.18 var(--tv-font); letter-spacing:.02em;
 }
 #album-team { gap:.45em; transform:skewX(var(--tv-skew)); min-width:0; white-space:nowrap; }
-#album-team .album-name { overflow:hidden; text-overflow:ellipsis; padding-right:.1em; }
+#album-team .album-name { padding-right:.1em; }
 #album-team .flag { transform:skewX(11deg); }
 #album-switch { transform:skewX(var(--tv-skew)); gap:3px; }
 #album-switch button {
@@ -156,7 +156,7 @@
   font:700 max(15px,10cqw)/1.2 var(--tv-font); border:.65cqw solid var(--tv-paper);
   box-shadow:1cqw 1cqw 0 var(--tv-red);
 }
-#album-detail .album-rank::before { content:''; position:absolute; inset:-12px; }
+#album-detail .album-rank::before { content:''; position:absolute; inset:-14px -10px; }
 #album-detail .album-rank::after { content:'НАВЫКИ'; display:block; font-size:4cqw; background:var(--tv-gold); color:var(--tv-ink); }
 .album-data {
   display:flex; transform:skewX(var(--tv-skew)); justify-content:space-between;
@@ -209,6 +209,7 @@
   #roster h2 { font-size:clamp(14px,4.1cqw,17px); padding:.6em .5em; }
   .album-page { width:92%; gap:14px; }
   .album-page header { font-size:clamp(18px,5.2cqw,26px); }
+  #album-team { white-space:normal; line-height:1.02; }
   #album { align-items:start; }
   #album-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 4%; }
 }
@@ -227,7 +228,7 @@
   #roster { gap:10px; }
   #roster section { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto repeat(6,minmax(0,1fr)); grid-auto-flow:column; }
   #roster h2 { grid-column:1/-1; font-size:16px; padding:.32em .6em; }
-  #roster .roster-row { border-left:1px solid var(--hair); }
+  #roster .roster-row { grid-template-columns:1.3em minmax(0,1fr) 1.7em; border-left:1px solid var(--hair); }
   #album { align-items:start; }
   .album-page {
     width:auto; margin:0; padding:10px 14px; gap:8px 20px;

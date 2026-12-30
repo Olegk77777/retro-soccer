@@ -244,7 +244,7 @@ body:is(.watching,.shootout) #pause-plan, .shootout :is(#ps-stats,#pause-report)
   .pause-sheet header strong, #stats-card h2 { font-size:26px; }
   #pause-clock { font-size:16px; margin-left:.2em; }
   .pause-facts, .report-panel { padding:1em; }
-  #pause-summary, #stats-title { font-size:min(4vw,17px); gap:.4em; }
+  #pause-summary, #stats-title { font-size:min(3.6cqw,17px); gap:.4em; }
 }
 @container (max-height:560px) and (min-aspect-ratio:1/1) {
   #pause-card, #stats-card { --row:44px; --hit:44px; font-size:14px; padding:max(8px,var(--safe-t)) max(3cqw,var(--safe-r)) max(8px,var(--safe-b)) max(3cqw,var(--safe-l)); }
@@ -257,6 +257,8 @@ body:is(.watching,.shootout) #pause-plan, .shootout :is(#ps-stats,#pause-report)
   #pause-list span { display:none; }
   .rows #pause-exit { margin:0; font-size:15px; border-top:1px solid var(--hair); }
   .pause-facts, .report-panel { padding:.9em 1em; }
+  #pause-summary, #stats-title { font-size:min(1.95cqw,15.7px); gap:.35em; }
+  :is(#pause-summary,#stats-title) .flag { width:1.5em; }
   #ps-score, #st-score { font-size:1.9em; }
   .st-row { padding:.3em 0; }
   #ps-log { max-height:3.4em; padding:.5em 0; }

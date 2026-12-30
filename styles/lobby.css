@@ -74,7 +74,8 @@
 }
 .play-pair b { font-weight:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .play-pair .flag { width:1.3em; box-shadow:0 0 0 1px #0c153066; }
-.play-pair i:not(.flag) { display:none; }
+/* Длинной паре флаги не достаются: они уже есть в титре рядом. */
+.play-pair i:not(.flag), [data-names=wide] .play-pair i { display:none; }
 #sg-yes > .glyph { grid-area:1/2; align-self:center; width:max(30px,4.6cqh); height:max(30px,4.6cqh); fill:currentColor; stroke-width:1.2; }
 .play-load {
   position:absolute; left:0; bottom:0; height:4px; width:var(--loaded,4%); background:var(--ink); opacity:.72;
@@ -141,8 +142,8 @@
 }
 #side-modes [aria-pressed=true]:not([value=watch])::before { background:#17357df2; }
 #side-modes b { font-weight:inherit; transform:skewX(-9deg); transform-origin:0 100%; white-space:nowrap; }
-#side-modes[data-width=medium] b { font-size:.8em; line-height:1.3; }
-#side-modes[data-width=wide] b { font-size:.62em; line-height:1.68; }
+:is([data-names=medium],[data-names=long]) #side-modes b { font-size:.8em; line-height:1.3; }
+[data-names=wide] #side-modes b { font-size:max(12px,.58em); line-height:1.78; }
 #side-modes i.flag { width:.94em; border-radius:2px; box-shadow:0 0 0 1px #f6f6ff80; }
 #side-modes i.crest { box-shadow:none; }
 #side-modes button:not([value=watch]) span {
@@ -210,6 +211,7 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
 .column-page .primary { margin-top:1.1em; width:100%; flex:none; }
 #quick-wait { color:var(--muted); }
 #pens-menu .match-options { grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; }
+#pens-side strong { white-space:normal; line-height:1.05; }
 
 @media (hover:hover) {
   #sg-sound:hover, :is(#screen-cover,#screen-settings,#screen-pause) #key-full:hover { background:var(--raise); }
@@ -235,12 +237,17 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
 @keyframes flurry { to { transform:skewX(10deg) translate3d(0,180px,0); } }
 
 
-/* В узкой колонке пояснения обрывались бы на полуслове. Остаётся только
-   строка начатого турнира. */
+/* В узкой колонке пояснения обрывались бы на полуслове, остаётся только
+   строка начатого турнира. Длинные названия в титре встают в две строки. */
 @container (max-width:1240px) {
-  #cover-links button:not(#sg-continue) span { display:none; }
-  #cover-links button { padding-right:.6em; }
+  #cover-links button:not(#sg-continue) span, [data-names=long] .play-pair i { display:none; }
+  #cover-links button { padding-right:.6em; font-size:max(20px,min(2.3cqw,4.05cqh)); }
+  :is([data-names=long],[data-names=wide]) #side-modes b { font-size:max(12px,.64em); white-space:normal; line-height:1.04; }
 }
+@container (max-width:1240px) and (min-aspect-ratio:1/1) {
+  :is([data-names=long],[data-names=wide]) #sg-yes .play-pair { font-size:max(14px,1.9cqh); }
+}
+@container (max-width:1120px) and (min-aspect-ratio:1/1) { #sg-venue { display:none; } }
 /* Вертикальный экран. Футболисты сверху, под ними титр, затем меню. */
 @container (max-aspect-ratio:1/1) {
   #sound-gate {
@@ -301,8 +308,10 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
     box-sizing:border-box; background:#0b1a40f5; box-shadow:20px 0 60px #0207168f;
   }
   .column-page header { margin-bottom:6px; }
+  .page-body #level-modes button { padding-inline:.1em; font-size:min(1em,1.92cqw); }
 }
-@container (max-width:700px) {
+@container (max-width:700px) and (max-aspect-ratio:1/1) {
+  #sg-yes { padding-inline:1.15em 1em; }
   #cover-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 8px; }
   #cover-links button { padding:0 .3em 0 .7em; }
   #cover-links button:not(#sg-continue) span, #sg-venue { display:none; }
@@ -310,12 +319,19 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
   #cover-links button { font-size:min(4.7cqw,21px); }
   #side-modes button[aria-pressed=false] span { display:none; }
   .fixture-line { padding-right:.9em; }
-  #side-modes button:not([value=watch]) { font-size:min(6.7cqw,30px); }
+  #side-modes button:not([value=watch]) { font-size:min(6.2cqw,30px); }
+  #cover-pair button { padding-left:.8em; gap:.4em; }
+  #side-modes button:not([value=watch]) span { right:.8em; }
 }
 @container (max-height:560px) {
   #cover-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 8px; }
   #cover-links button { padding:0 .3em 0 .7em; }
   #cover-links button:not(#sg-continue) span { display:none; }
   #sg-continue { grid-column:1/-1; }
-  #cover-links button { font-size:19px; }
+  #cover-links button { font-size:min(2.5cqw,19px); }
+}
+@container (max-width:760px) and (min-aspect-ratio:1/1) {
+  #cover-pair .squad-no { display:none; }
+  #cover-pair button { padding-left:.6em; font-size:13px; }
+  #side-modes button:not([value=watch]) span { right:.5em; }
 }

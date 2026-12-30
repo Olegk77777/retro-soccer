@@ -6,7 +6,7 @@
 #dossier-team { display:flex; align-items:center; gap:.5em; min-width:0; font:700 1.9em/1.15 var(--sport); text-transform:uppercase; white-space:nowrap; }
 #dossier-team span:not(.flag) { overflow:hidden; text-overflow:ellipsis; }
 #dossier-team .flag { flex:none; }
-#dossier-team b { font:600 .62em/1 var(--sport); color:var(--lemon); letter-spacing:.04em; }
+#dossier-team b { font:600 max(12px,.62em)/1 var(--sport); color:var(--lemon); letter-spacing:.04em; }
 #dossier-switch { margin:0; flex:none; }
 #dossier-switch button { padding:0 1.3em; font:600 1em var(--sport); letter-spacing:.05em; }
 #skill-grid h3,#scheme-notes h3,#move-grid h3 {
@@ -151,7 +151,8 @@ b.exceptional,.exceptional>b { color:var(--lemon); }
   #scheme-notes { padding-bottom:1em; }
 }
 @container (max-width:700px) {
-  #dossier-team { font-size:clamp(17px,5.2cqw,24px); }
+  #dossier-team { font-size:clamp(17px,5.2cqw,24px); line-height:1.05; white-space:normal; }
+  #dossier-team b { white-space:nowrap; }
   #dossier-switch button { padding:0 .9em; font-size:15px; }
   #skill-page { gap:16px; }
   #player-file { padding:10px; }

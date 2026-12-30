@@ -171,7 +171,7 @@ function teams(pack) {
   document.body.classList.remove('new-pair');
   // Длинное название уменьшаем, чтобы рядом осталось место для метки «Вы».
   const longest=Math.max(...pack.teams.map(t=>t.name.length));
-  el('side-modes').dataset.width=longest>13?'wide':longest>8?'medium':'normal';
+  gate.dataset.names=longest>13?'wide':longest>11?'long':longest>8?'medium':'normal';
   el('sg-teams').textContent=el('kick-pair').textContent=pack.teams.map(team=>team.name).join(' — ');
   const flags=launch.querySelectorAll('.play-pair i');
   for(const [i,team] of pack.teams.entries()) {

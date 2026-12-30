@@ -228,7 +228,7 @@ body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz
   .bench-tables { gap:6px; }
   .bench-tables button { grid-template:"num name name" auto "num pos end" auto / 1.5em minmax(0,1fr) auto; gap:.1em .35em; align-content:center; padding:.3em .5em; min-height:50px; font-size:16px; }
   .bench-tables button b { grid-area:num; }
-  .bench-tables button span { grid-area:name; }
+  .bench-tables button span { grid-area:name; font-size:min(1em,4.1cqw); }
   .bench-tables button i { grid-area:pos; }
   .bench-tables button strong { grid-area:end; font-size:14px; }
 }
