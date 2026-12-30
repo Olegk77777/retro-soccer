@@ -102,11 +102,9 @@ def uv_in(z, fx, fy):
             y0 + m + (y1 - y0 - 2 * m) * fy)
 
 
-# Высота футболки на атласе: подол z=1.000 → низ зоны, воротник z=1.526 → верх.
-# Ровно так лежала старая развёртка (замер: z=1.415 → v=0.874), поэтому грудная
-# полоса Франции (y=46..52) остаётся на груди, а не уезжает на живот.
-SHIRT_Z0, SHIRT_Z1 = 1.000, 1.526
-SHORTS_Z0, SHORTS_Z1 = 0.655, 1.035   # низ/верх зоны шорт: подол и пояс
+# Высота футболки на атласе: подол лежит на бёдрах, верх зоны у воротника.
+SHIRT_Z0, SHIRT_Z1 = .915, 1.526
+SHORTS_Z0, SHORTS_Z1 = .645, 1.035   # низ и верх зоны шорт: подол и пояс
 SOCK_Z0, SOCK_Z1 = 0.092, 0.475       # щиколотка / верх отворота гетры
 
 
@@ -120,36 +118,42 @@ def shirt_v(z):
 #  основание шеи 1.509, локоть 0.512 по X, запястье 0.836, макушка 1.800.
 # ============================================================================
 
-# У талии джерси свободно ложится на пояс. Выше натяжение идёт
-# от рёбер к пройме. В каждой строке высота, две полуоси и смещение назад.
+# Свободный крой конца девяностых. Обхват 115 см при груди 100, низ
+# навыпуск. Это плоская выкройка без единой складки: на тело её
+# укладывает tools/drape-kit.mjs. Высота, две полуоси и смещение назад.
+# Первые две строки — изнанка подогнутого низа.
 TORSO = [
-    (1.000, .178, .126,  .003),
-    (1.004, .185, .130,  .003),
-    (1.012, .186, .131,  .003),
-    (1.023, .184, .129,  .004),
-    (1.031, .183, .128,  .005),
-    (1.045, .185, .130,  .005),
-    (1.061, .180, .123,  .004),
-    (1.078, .174, .117,  .001),
-    (1.095, .169, .114, -.002),
-    (1.112, .165, .111, -.004),
-    (1.132, .164, .109, -.005),
-    (1.155, .166, .111, -.006),
-    (1.180, .170, .115, -.006),
-    (1.203, .175, .117, -.006),
-    (1.231, .181, .119, -.006),
-    (1.258, .186, .120, -.005),
-    (1.284, .190, .123, -.005),
-    (1.307, .192, .124, -.005),
-    (1.334, .192, .124, -.005),
-    (1.365, .193, .123, -.004),
-    (1.400, .192, .122, -.002),
-    (1.438, .191, .115,  .001),
-    (1.467, .185, .107,  .004),
-    (1.486, .172, .100,  .006),
-    (1.507, .141, .089,  .007),
+    ( .945, .201, .152,  .004),
+    ( .919, .204, .155,  .004),
+    ( .915, .206, .157,  .004),
+    ( .919, .208, .159,  .004),
+    ( .932, .208, .159,  .004),
+    ( .945, .208, .159,  .004),
+    ( .969, .208, .159,  .004),
+    ( .993, .207, .158,  .003),
+    (1.017, .206, .157,  .002),
+    (1.041, .206, .157,  .001),
+    (1.065, .205, .156,  .000),
+    (1.089, .205, .155,  .000),
+    (1.113, .205, .154, -.001),
+    (1.137, .205, .153, -.002),
+    (1.161, .205, .153, -.003),
+    (1.185, .205, .152, -.004),
+    (1.209, .205, .151, -.004),
+    (1.233, .204, .150, -.004),
+    (1.258, .204, .149, -.004),
+    (1.284, .203, .147, -.004),
+    (1.309, .202, .145, -.004),
+    (1.334, .200, .143, -.003),
+    (1.365, .198, .138, -.002),
+    (1.400, .195, .131,  .000),
+    (1.438, .190, .120,  .003),
+    (1.467, .183, .110,  .005),
+    (1.486, .170, .101,  .006),
+    (1.507, .139, .089,  .007),
     (1.526, .091, .078,  .006),
 ]
+TORSO_LINING = 2
 TORSO_N = 48
 TORSO_POWER = 2.24
 
@@ -168,33 +172,49 @@ COLLAR = [
 ]
 COLLAR_N = TORSO_N   # ОБЯЗАНО равняться TORSO_N: воротник делит с ним верхнее кольцо
 
-# Реглан. От проймы до шва у дельты обе выкройки общие. Дальше
-# короткая слегка сужается к свободной манжете выше локтя.
+# Рукав почти до локтя, ширина у края 22 см. От проймы до шва у дельты
+# короткий и длинный общие. Последние три строки — изнанка манжеты:
+# в проём рукава видно на несколько сантиметров вглубь.
 # X, высота центра, полуглубина, полувысота, наклон сечения.
 SLEEVE = [
-    (.095, 1.428, .061, .044, .24),
-    (.140, 1.430, .085, .066, .30),
-    (.165, 1.428, .093, .065, .25),
-    (.187, 1.426, .096, .065, .20),
-    (.201, 1.425, .097, .064, .16),
-    (.215, 1.424, .095, .063, .12),
-    (.230, 1.425, .093, .063, .09),
-    (.246, 1.429, .090, .064, .08),
-    (.259, 1.432, .087, .065, .06),
-    (.274, 1.436, .084, .066, .04),
-    (.293, 1.440, .080, .068, .02),
-    (.311, 1.442, .077, .069, .00),
-    (.331, 1.442, .075, .068, .00),
-    (.351, 1.442, .073, .067, .00),
-    (.372, 1.442, .072, .066, .00),
-    (.391, 1.442, .071, .066, .00),
-    (.397, 1.442, .072, .067, .00),
-    (.400, 1.442, .074, .069, .00),
-    (.411, 1.442, .074, .069, .00),
-    (.415, 1.442, .073, .068, .00),
-    (.414, 1.442, .069, .064, .00),
-    (.397, 1.442, .065, .061, .00),
+    (.095, 1.418, .089, .084, .30),
+    (.150, 1.424, .088, .081, .26),
+    (.168, 1.425, .088, .080, .22),
+    (.186, 1.427, .088, .080, .18),
+    (.204, 1.429, .087, .080, .14),
+    (.222, 1.431, .086, .079, .10),
+    (.239, 1.433, .085, .078, .07),
+    (.256, 1.435, .084, .077, .05),
+    (.272, 1.437, .083, .076, .03),
+    (.287, 1.439, .082, .075, .015),
+    (.300, 1.440, .081, .075, .00),
+    (.311, 1.441, .080, .074, .00),
+    (.331, 1.441, .079, .073, .00),
+    (.351, 1.441, .078, .072, .00),
+    (.371, 1.441, .077, .071, .00),
+    (.391, 1.441, .076, .070, .00),
+    (.410, 1.441, .075, .069, .00),
+    (.429, 1.441, .0745, .0685, .00),
+    (.446, 1.441, .074, .068, .00),
+    (.449, 1.441, .073, .067, .00),
+    (.446, 1.441, .070, .064, .00),
+    (.418, 1.441, .069, .063, .00),
+    (.385, 1.441, .068, .062, .00),
 ]
+# Длинный: от общего шва до запястья. Последние строки собраны в манжету.
+LONG_SLEEVE = [
+    (.331, 1.442, .079, .073), (.351, 1.443, .077, .071), (.371, 1.444, .075, .069),
+    (.391, 1.445, .073, .067), (.411, 1.445, .071, .066), (.431, 1.445, .069, .065),
+    (.451, 1.445, .067, .064), (.471, 1.444, .066, .063), (.491, 1.444, .065, .062),
+    (.511, 1.443, .064, .061), (.531, 1.443, .063, .060), (.551, 1.442, .062, .058),
+    (.571, 1.442, .061, .056), (.591, 1.441, .059, .054), (.611, 1.441, .057, .052),
+    (.631, 1.440, .055, .050), (.651, 1.439, .053, .048), (.671, 1.438, .051, .046),
+    (.690, 1.437, .048, .043), (.707, 1.436, .043, .038), (.720, 1.435, .038, .032),
+    (.728, 1.435, .0365, .0305), (.742, 1.434, .036, .030), (.757, 1.434, .036, .030),
+    (.768, 1.434, .0355, .0295), (.771, 1.434, .0345, .0285), (.768, 1.434, .032, .026),
+    (.750, 1.434, .031, .025),
+]
+SLEEVE_LINING, LONG_LINING = 3, 2
 SLEEVE_N = 32
 ARM_SEAM = 11
 
@@ -346,33 +366,32 @@ CHIN = [(1.574,.0),(1.579,.0030),(1.593,.0065),(1.603,.0055),
 # Шорты образуют одно полотно. Последнее кольцо пояса делится пополам,
 # каждую половину замыкает общий шаговый шов вдоль середины таза.
 SHORTS = [
-    (1.035, .153, .095),
-    (1.006, .169, .112),
-    ( .994, .172, .115),
-    ( .980, .176, .119),
-    ( .961, .181, .122),
-    ( .938, .187, .127),
-    ( .916, .191, .131),
-    ( .895, .194, .132),
-    ( .870, .195, .131),
+    (1.035, .150, .104),
+    (1.012, .163, .117),
+    ( .990, .175, .128),
+    ( .966, .186, .136),
+    ( .942, .194, .142),
+    ( .918, .199, .145),
+    ( .894, .203, .146),
+    ( .870, .205, .146),
 ]
 SHORTS_N = 48
 SHORTS_HIP = .0885
-# Штанина свободно огибает бедро. Последние ряды заворачиваются внутрь.
+# Широкая штанина чуть выше колена, обхват края 68 см. Две последние
+# строки — изнанка подгиба.
 # Высота, ширина от оси бедра, глубина, зазор до средней плоскости.
 SHORTS_LEG = [
-    (.750, .102, .109, .005),
-    (.732, .102, .108, .005),
-    (.711, .101, .107, .006),
-    (.692, .101, .106, .007),
-    (.678, .102, .107, .007),
-    (.671, .103, .108, .007),
-    (.666, .104, .109, .007),
-    (.657, .104, .109, .007),
-    (.655, .103, .108, .007),
-    (.656, .099, .104, .008),
-    (.667, .094, .098, .009),
+    (.750, .113, .124, .004),
+    (.728, .113, .123, .004),
+    (.706, .113, .122, .004),
+    (.684, .113, .121, .005),
+    (.664, .113, .120, .005),
+    (.649, .113, .120, .005),
+    (.645, .112, .119, .005),
+    (.649, .108, .115, .007),
+    (.671, .107, .114, .008),
 ]
+SHORTS_LINING = 2
 
 # У бедренной мышцы широкая наружная часть заканчивается выше
 # внутренней. Чашечка и две головки сустава остаются над резинкой.
@@ -481,9 +500,9 @@ assert COLLAR_N == TORSO_N, (
 # берутся из таблиц профиля — так задумано, но значит, что правка крайнего
 # кольца молча уводит текстуру: грудная полоса уедет на живот, отворот гетры
 # на икру. Сверяем.
-assert (SHIRT_Z0, SHIRT_Z1) == (TORSO[0][0], TORSO[-1][0]), (
-    f'SHIRT_Z0/Z1 = {(SHIRT_Z0, SHIRT_Z1)} разошлись с крайними кольцами торса '
-    f'{(TORSO[0][0], TORSO[-1][0])} — развёртка футболки поедет по высоте.')
+assert (SHIRT_Z0, SHIRT_Z1) == (TORSO[TORSO_LINING][0], TORSO[-1][0]), (
+    f'SHIRT_Z0/Z1 = {(SHIRT_Z0, SHIRT_Z1)} разошлись с краями выкройки '
+    f'{(TORSO[TORSO_LINING][0], TORSO[-1][0])} — развёртка футболки поедет по высоте.')
 assert (SOCK_Z0, SOCK_Z1) == (SOCK[-1][0], max(row[0] for row in SOCK)), (
     f'SOCK_Z0/Z1 = {(SOCK_Z0, SOCK_Z1)} разошлись с крайними кольцами гетры '
     f'{(SOCK[-1][0], max(row[0] for row in SOCK))} — отворот гетры уедет по высоте.')
@@ -537,9 +556,8 @@ BOOT_V_SPAN = 0.113
 
 # --- Свобода ткани для вершинного шейдера -----------------------------------
 def flutter_torso(z, ny):
-    """Плечи и пояс закреплены. Напуск над поясом и спина самые свободные."""
-    return (_ease(1.,1.055,z) * _ease(1.363,1.180,z)
-            * (1.0 if ny > 0 else .86))
+    """Плечи неподвижны, ниже груди полотно висит свободно."""
+    return _ease(1.363,1.150,z) * (1.0 if ny > 0 else .86)
 
 
 def flutter_shorts(z):
@@ -547,28 +565,8 @@ def flutter_shorts(z):
 
 
 def flutter_sleeve(x):
-    """Свобода рукава. ГОРБ, а не рампа: ноль в пройме, максимум в середине
-    свободной части, снова мало на манжете.
-
-    Начинается ТАМ, ГДЕ РУКАВ ВЫШЕЛ ИЗ ТОРСА (|x| ≈ 0.215). Прежний порог 0.115
-    давал ткани свободу ещё внутри торса: рукав у плеча шевелился, а торс под
-    ним — нет (там flutter_torso уже ноль). Две отдельные замкнутые оболочки
-    начинали скользить друг по другу, и по линии их пересечения шёл тёмный
-    пунктир. Проверка `?nocloth` в стенде убирала его начисто.
-
-    А ВОТ МАНЖЕТА ОБЯЗАНА БЫТЬ ПРИЖАТА. Прежняя формула гнала свободу до 1.0
-    ровно на последних кольцах — то есть на самой узкой части рукава, где ткань
-    как раз стянута резинкой. Пока рукав кончался широким диском, это читалось
-    полощущимся краем; с честной манжетой и подворотом внутрь те же вершины
-    стало выворачивать наизнанку, и на бегу от плеча летели длинные жёлтые
-    шипы (стенд, 24.08.2026). Физически верно и то и другое лечит один горб.
-    """
-    ax = abs(x)
-    free = max(0.0, min(1.0, (ax - 0.215) / 0.105)) ** 1.1
-    cuff = max(0.0, min(1.0, (0.362 - ax) / 0.045))
-    # У рукава до кожи миллиметры, у подола футболки — сантиметры.
-    # Прежние 0.75 позволяли ткани пересечь руку даже в спокойной позе.
-    return free * (0.26 + 0.74 * cuff)
+    """Ноль в пройме, у открытого края рукав отстаёт от взмаха руки."""
+    return .7*_ease(.215,.40,abs(x))
 
 
 # ============================================================================
@@ -585,6 +583,8 @@ class Build:
 
     def __init__(self):
         self.verts = []
+        self.lining = set()  # изнанка подгибов: идёт следом за лицевой стороной
+        self.collar = set()  # воротник пришит к горловине и при посадке не меняется
         self.inseam = {}   # расстояние вдоль внутреннего шва от развилки до бедра
         self.field = {}    # какие промежуточные сечения можно пропустить на общем плане
         self.faces = []    # ([индексы], материал, [(u,v)…], [(flut, phase)…])
@@ -695,6 +695,9 @@ def round_body(b, sections):
     def add(p,ids):
         sections.append(part(ids))
         vi = b.ring([p])[0]
+        for group in (b.lining,b.collar):
+            if any(i in group for i in ids):
+                group.add(vi)
         if sections[vi][0]=='shorts':
             b.inseam[vi] = sum(b.inseam.get(i,0.) for i in ids)/len(ids)
         return vi
@@ -709,26 +712,35 @@ def round_body(b, sections):
             adjacent[edge(i,j)].append(center)
             around[i].append(center)
 
-    # На двух выкройках манжеты встречаются с одним и тем же плечом.
-    # Оставляем по одному ребру у развилки и на краях плоских крышек.
-    boundary, middle = set(), {}
+    # Длинный рукав начинается с того же кольца, что короткий. После
+    # сглаживания обе копии обязаны стоять в одних и тех же точках.
+    shared = {_vkey(source[i]):i for i,(part_,_) in enumerate(sections[:len(source)]) if part_=='shoulder'}
+    twin = {i:shared[key] for i in range(len(source))
+            if sections[i][0]=='long' and (key:=_vkey(source[i])) in shared}
+    boundary, middle, seam = set(), {}, []
     neighbors = defaultdict(list)
     for (i,j),ff in adjacent.items():
-        fork = sections[i][0]==sections[j][0]=='shoulder' and any(sections[k][0]=='sleeve' for k in ff)
-        if len(ff)!=2 or fork:
+        if len(ff)==1 and i in twin and j in twin:
+            seam.append((i,j))
+            continue
+        if len(ff)!=2:
             boundary.update((i,j))
             continue
         neighbors[i].append(j)
         neighbors[j].append(i)
         middle[i,j] = add((source[i]+source[j]+b.verts[ff[0]]+b.verts[ff[1]])*.25,[i,j])
     for i,ff in around.items():
-        if i in boundary:
+        if i in boundary or i in twin:
             continue
         n = len(ff)
         assert n==len(neighbors[i]) and n>=3
         f = sum((b.verts[k] for k in ff),Vector())/n
         opposite = sum((source[j] for j in neighbors[i]),Vector())/n
         b.verts[i] = (f+opposite+(n-2)*source[i])/n
+    for i,j in seam:
+        middle[i,j] = add(b.verts[middle[edge(twin[i],twin[j])]],[i,j])
+    for i,j in twin.items():
+        b.verts[i] = b.verts[j].copy()
 
     # В каждом углу сохраняем исходную точку для общего плана.
     # Если кромка закреплена, вместо двух половин идёт один треугольник.
@@ -814,49 +826,14 @@ def wrap_frac(k, n):
 # ============================================================================
 #  Сборка частей
 # ============================================================================
-def pleat(d):
-    """Светлый гребень с пологим скатом и более узкая впадина рядом."""
-    return _bell(d)-.63*_bell((d-1.24)/.77)
-
-
 def jersey_ring(z, rx, ry, n, y0=0.0):
-    """Силуэт под трикотажем, натяжение у пройм и сборка на поясе.
-    Вырез и воротник рассчитываются вместе, включая наклон вперёд."""
+    """Сечение выкройки. Спереди опущен вырез, к пройме идёт скат плеча.
+    Вырез и воротник рассчитываются вместе."""
     points = ring_xy(z,rx,ry,n,y0,power=TORSO_POWER)
     for k,(x,y,_) in enumerate(points):
-        a = TAU*k/n
-        c,s = math.cos(a),math.sin(a)
-        front,back = max(0.,c),max(0.,-c)
-        h,u = z-1.,abs(x)
-        # Грудная мышца, неглубокая ложбинка у грудины и скат
-        # ключицы. На спине ткань перекинута между лопатками.
-        pec = _bell((u-.084)/.077)*_bell((z-1.361+.10*u)/.064)
-        collarbone = _bell((z-1.456-.18*u)/.019)*_bell((u-.102)/.064)
-        fold = front*(.019*pec+.004*collarbone-.005*_bell(x/.026)*_bell((z-1.39)/.096))
-        blade = _bell((u-.096)/.073)*_bell((z-1.383)/.086)
-        fold += back*(.012*blade-.005*_bell(x/.039)*_bell((z-1.34)/.18))
-        fold -= .006*front*_bell((h-.293-.19*u)/.021)*_bell((u-.102)/.090)
-        # От шва вниз расходятся две складки. Средняя часть груди
-        # остаётся натянутой и сохраняет форму отпечатанной цифры.
-        ribs = _bell((h-.237)/.138)
-        side = _ease(.052,.172,u)
-        fold += ribs*side*(.006*math.sin(9*a+h*10)+.0045*math.cos(13*a-15*h))
-        fold += side*.0085*pleat((h-.18-.125*abs(s)+.019*math.sin(4*a))/.023)
-        fold -= .0055*side*_bell((h-.273-.115*abs(s))/.022)
-        # Слабина у талии. Форма поперечного залома меняется от одного
-        # бока к другому и мягко затихает на пришитом нижнем канте.
-        roll = _bell((h-.082)/.101)
-        seam = h-.082+.33*x-.026*math.sin(3*a+.5)
-        draw = h-.022-.078*abs(s)-.021*math.sin(4*a+.9)
-        loose = (.011*pleat(seam/.018)+.007*pleat((seam-.069-.33*x)/.017))*abs(c)
-        loose += .010*pleat(draw/.017)+.0055*math.sin(7*a+9*h)+.004*math.sin(11*a-13*h)
-        fold += roll*loose*_ease(.005,.052,h)
-        fold *= _ease(1.516,1.464,z)
-        swing = roll*(.007*math.sin(3*a+1.1+6*h)+.0035*math.cos(6*a-7*h))
-        hem = _ease(1.088,1.,z)
-        drop = .039*front**4*min(1.,max(0.,(z-1.41)/.116))**2
-        height = z+swing-drop-hem*(.007+.005*c*c)-.013*_bell((z-1.461)/.052)*s*s
-        points[k] = ((.983+.029*_bell((z-1.127)/.102))*x+s*fold,y-c*fold,height)
+        c,s = math.cos(TAU*k/n),math.sin(TAU*k/n)
+        drop = .039*max(0.,c)**4*min(1.,max(0.,(z-1.41)/.116))**2
+        points[k] = (x,y,z-drop-.013*_bell((z-1.461)/.052)*s*s)
     return points
 
 
@@ -876,6 +853,8 @@ def build_torso(b):
                 row[k] = vi
         else:
             row = b.ring(pts)
+        if i<TORSO_LINING:
+            b.lining.update(row)
         rings.append(row)
 
     # Настоящие проймы. Верх и низ занимают по десять рёбер, перед
@@ -964,6 +943,8 @@ def build_collar(b, top_ring):
     n = COLLAR_N
     rings = [top_ring] + [b.ring(jersey_ring(z, rx, ry, n, .006))
                           for z, rx, ry in COLLAR[1:]]
+    for ring in rings[1:]:
+        b.collar.update(ring)
     zs = [c[0] for c in COLLAR]
     span = max(zs) - COLLAR[0][0]
     for i in range(len(rings) - 1):
@@ -984,79 +965,31 @@ def build_collar(b, top_ring):
 
 
 def build_sleeve(b, sign, opening, long=False):
-    # Две выкройки используют общую пройму. Дальше у длинного рукава
-    # продолжаем ткань до запястья, с реальным напуском на манжету.
-    pattern = SLEEVE
-    if long:
-        # Центры совпадают с осью предплечья и кольцами под рукавом.
-        pattern = [*SLEEVE[:ARM_SEAM+1],(.331,1.443,.075,.067,0.),
-                   (.348,1.445,.074,.065,0.),(.369,1.446,.070,.063,0.)]
-        for x,ry,rz,h in ARM:
-            if not .39<x<.767:
-                continue
-            cuff = _ease(.698,.725,x)
-            slack = (.0105+.0048*_bell((x-.68)/.033))*(1-cuff)+.0055*cuff
-            pattern.append((x,h,ry+slack,rz+slack,0.))
-        pattern.extend([(.767,1.434,.037,.029,0.),(.761,1.434,.029,.022,0.)])
+    # До шва у дельты обе выкройки используют одну поверхность.
+    joint = ARM_SEAM
+    pattern = [*SLEEVE[:joint+1],*((x,z,ry,rz,0.) for x,z,ry,rz in LONG_SLEEVE)] if long else SLEEVE
 
     def free(x):
         return flutter_sleeve(x) if not long else _ease(.215,.339,x)*_ease(.720,.681,x)
 
     n = SLEEVE_N
     rings = []
-    # Трикотаж переходит от проймы к выпуклости дельтовидной мышцы.
-    # Перед и спинка прилегают к груди. К подмышке плавно выбираем
-    # слабину. До развилки кроя обе формы используют одну поверхность.
-    joint = ARM_SEAM
+    # Контур проймы за несколько колец переходит в круглую трубу.
+    x, cz, ry, rz, tilt = SLEEVE[0]
+    hole = [b.verts[vi]-Vector(q) for vi,q in
+            zip(opening,ring_yz(sign*x,ry,rz,n,z0=cz,tilt=sign*tilt),strict=True)]
     for i,(x, cz, ry, rz, tilt) in enumerate(pattern):
         if long and i<joint:
             continue
         if not i:
             rings.append(opening)
             continue
-        top = _bell((x-.219)/.064)*_ease(.311,.270,x)
-        pts = ring_yz(sign*x, ry*(.952-.029*top), rz*(.954-.076*top), n, z0=cz-.017*top, tilt=sign*tilt)
-        for k, (px, y, z) in enumerate(pts):
-            a = TAU*k/n
-            sn,c = math.sin(a),math.cos(a)
-            w = _ease(.212,.303,x)
-            # От нижнего края дельты до бицепса ткань мягко меняет
-            # наклон. Промежуточная вершина нужна и на общем шве.
-            cap = _bell((x-.253)/.065)*max(0.,sn)**2
-            z += .009*cap-.0025*_bell((x-.33)/.046)*max(0.,sn)
-            y -= .004*cap*c
-            pull = x-.352+.041*math.sin(a+.34*sign)+.007*math.cos(3*a)
-            f = w*(.0032*math.cos(5*a+sign*13*x)+.0024*math.sin(7*a-sign*19*x))
-            f += .0034*pleat(pull/.019)*w*_ease(.410,.363,x)*(.78-.22*sn)
-            # Короткий край идёт по косой. Ткань сильнее натянута
-            # на внешней стороне руки, собирается под бицепсом.
-            offset = .007*math.sin(a+.4)+.003*math.sin(3*a+.67*sign)
-            if long and x>.358:
-                slack = _ease(.369,.428,x)*_ease(.724,.695,x)
-                wave = x+y*.49+.010*math.cos(2*a-9*x)
-                f = f*_ease(.443,.358,x)+slack*(
-                    .0021*math.sin(4*a+10*x)+.0017*math.cos(6*a-6*x)
-                    +.0052*pleat((wave-.475)/.019)+.0038*pleat((wave-.543)/.017)
-                    +.0046*pleat((wave-.616+.50*y)/.018)
-                    +.0062*pleat((x-.686-.27*y+.007*sn)/.014))
-                offset *= _ease(.428,.358,x)
-            pts[k] = (px+sign*w*offset,y-f*c,z+f*sn)
-        if i<joint:
-            # Касательная у шва направлена вдоль руки. Над ключицей
-            # рукав мягко опускается от ворота до внешнего края дельты.
-            t = i/joint
-            for k,p in enumerate(pts):
-                a = TAU*k/n
-                sn,c = math.sin(a),math.cos(a)
-                start = b.verts[opening[k]]
-                tip = Vector((sign*.311,-.074*c,1.442+.066*sn))
-                pos = start.lerp(tip,t).lerp(Vector(p),t*t)
-                bulge = math.sin(math.pi*t)
-                pos.y -= bulge*c*(.008+.003*max(0.,c))
-                pos.z += bulge*(.003+(.033*t-.017)*max(0.,sn))
-                pos.z -= .005*max(0.,sn)**2*_bell((t-.30)/.27)
-                pts[k] = pos
-        rings.append(b.ring(pts))
+        fade = max(0.,1.-i/joint)**2
+        row = b.ring([Vector(q)+fade*d for q,d in
+                      zip(ring_yz(sign*x,ry,rz,n,z0=cz,tilt=sign*tilt),hole)])
+        if i>=len(pattern)-(LONG_LINING if long else SLEEVE_LINING):
+            b.lining.update(row)
+        rings.append(row)
 
     # В пройме полагаемся на номер кольца. Дальше укладываем рисунок
     # по длине от плеча до резинки со слабым перекосом к сгибу.
@@ -1073,7 +1006,7 @@ def build_sleeve(b, sign, opening, long=False):
                 t = .46*i/joint
             else:
                 x = pattern[i][0]
-                cuff = .721 if long else .397
+                cuff = .721 if long else .429
                 u = min(1.,(x-.311)/(cuff-.311))
                 t = .46+.309*u+.035*math.sin(math.pi*u)*math.sin(TAU*k/n+.41*sign)
                 if long:
@@ -2021,23 +1954,10 @@ def build_shorts(b):
     n = SHORTS_N
     rings = []
     for z, rx, ry in SHORTS:
-        pts = ring_xy(z, rx, ry, n, power=2.35)
-        for k, (x,y,h) in enumerate(pts):
-            a = TAU*k/n
-            c, s = math.cos(a), math.sin(a)
-            w = _ease(.995,.84,z)
-            # К центру шов ниже. Неглубокие защипы расходятся от пояса.
-            h -= .026*w*c*c
-            ripple = .0038*math.cos(14*a+11*z)*_bell((z-.974)/.031)
-            ripple += w*(.0026*math.sin(11*a+12*z)+.0022*math.cos(7*a-15*z))
-            # Округлый объём сзади набирается ещё над началом штанин.
-            # Залом от сгиба бедра на передней половинке значительно мельче.
-            seat = _bell((z-.895)/.063)
-            ripple += .012*seat*max(0.,-c)*_bell((abs(x)-.084)/.088)
-            ripple -= .008*w*_bell(x/.032)*max(0.,-c)
-            ripple += .0045*max(0.,c)*pleat((z-.897-.22*abs(x))/.019)*w
-            pts[k] = (x+s*ripple,y-c*ripple+.004*w,h)
-        r = b.ring(pts)
+        # К середине спереди и сзади шов опускается к паху.
+        w = _ease(.995,.84,z)
+        r = b.ring([(x,y+.004*w,h-.026*w*math.cos(TAU*k/n)**2)
+                    for k,(x,y,h) in enumerate(ring_xy(z,rx,ry,n,power=2.3))])
         if rings:
             za = SHORTS[len(rings)-1][0]
             b.bridge(rings[-1],r,'kit',
@@ -2047,8 +1967,8 @@ def build_shorts(b):
     b.cap(rings[0], 'kit', uv_in(Z_SHORTS,.5,.98), (0.,0.))
     waist = rings[-1]
     # Двенадцать рёбер между средней задней и передней точками.
-    bridge = b.ring([(0.,.003+.128*math.cos(math.pi*j/12),
-                      .845-.058*math.sin(math.pi*j/12)) for j in range(1,12)])
+    bridge = b.ring([(0.,.003+.143*math.cos(math.pi*j/12),
+                      .845-.036*math.sin(math.pi*j/12)) for j in range(1,12)])
     legs = {}
     for sign in (1,-1):
         top = [waist[(sign*k)%n] for k in range(n//2+1)] + bridge
@@ -2069,23 +1989,16 @@ def build_shorts_leg(b, sign, top):
             a = TAU*(j+base)/n
             c,s = math.cos(a), math.sin(a)
             kk = (abs(c)**2.16+abs(s)**2.16)**(-1/2.16)
-            # Несимметричные продольные складки по обе стороны номера.
-            drape = (.0038*math.sin(6*a+z*11+sign*.4)+.003*math.cos(4*a-z*17)
-                     +.0032*math.cos(9*a+z*9+sign*.6)+.0036*math.sin(5*a+z*14))
-            drape += .005*max(0.,c)*pleat((s-.40+.65*(z-.72))/.19)
-            drape *= .7+.3*abs(c)
             # Плавное ограничение по внутренней стенке. Сдвиг разных
             # точек в одну координату смял бы линию шва и её нормали.
-            dx = (ax+drape)*s*kk
+            dx = ax*s*kk
             width = SHORTS_HIP+.005
             if dx < 0:
-                dx *= (width-gap)/(ax+drape)
+                dx *= (width-gap)/ax
             x = (width+dx)*sign
-            y = -(ay+drape)*c*kk-.005
-            h = z+.006*s+.005*math.sin(3*a+sign*.6)+.005*c
-            gather = _ease(.734,.663,z)
-            h += gather*(.011*_bell((s-1.)/.096)+.005*math.sin(5*a+sign*.48))
-            pts.append(Vector((x,y,h)))
+            y = -ay*c*kk-.003
+            # По шаговому шву штанина чуть короче, иначе угол провисает.
+            pts.append(Vector((x,y,z+.014*max(0.,-s)**2)))
         return pts
 
     last = SHORTS[-1][0]
@@ -2099,20 +2012,17 @@ def build_shorts_leg(b, sign, top):
             a = TAU*(j+base)/n
             c,s = math.cos(a), math.sin(a)
             q = b.verts[top[j]].lerp(p,t)
-            # Плавно обходим пах, не раздувая бок. От шва расходятся
-            # косые складки натяжения. Сзади ткань уходит под бедро.
+            # Плавно обходим пах, не раздувая бок.
             swell = math.sin(t*math.pi)
-            inner = max(0.,-s)
-            q.x += sign*swell*(.0015+.003*inner)
-            seat = .004*max(0.,-c)*math.cos(2.6*t)
-            pull = .006*pleat((q.z-.778-.36*abs(q.x))/.021)
-            q.y -= c*swell*(.002+seat+.0028*math.sin(6*a-3*t)+pull)
-            q.z += swell*.003*(1.-inner)*math.cos(5*a+sign*.71)
+            q.x += sign*swell*(.0015+.003*max(0.,-s))
+            q.y -= .002*c*swell
             points.append(q)
         rings.append(b.ring(points))
         zs.append(last+(hem-last)*t)
-    for row in SHORTS_LEG:
+    for i,row in enumerate(SHORTS_LEG):
         rings.append(b.ring(contour(row)))
+        if i>=len(SHORTS_LEG)-SHORTS_LINING:
+            b.lining.update(rings[-1])
         zs.append(row[0])
 
     for z,ring in zip(zs[1:],rings[1:]):
@@ -2550,6 +2460,10 @@ def main():
     # вершин, и найти рассинхрон будет не по чему.
     original,coarse = round_body(b,sections)
     b.weld_cloth()
+    weights = bind(b.verts,sections,neck_blend,b.inseam)
+    cut = b.verts
+    hanging = drape(b,sections,weights)
+    weights = bind(cut,sections,neck_blend,b.inseam,b.verts)
 
     # --- в bmesh ---
     bm = bmesh.new()
@@ -2580,13 +2494,16 @@ def main():
             vi = idx[li] if mat!='head' else 0
             loop[id_lay].uv = (vi,1.-b.field.get(vi,vi))
             # В GLB вертикальная координата переворачивается. На форме
-            # значения -1 и -2 принадлежат короткому и длинному крою.
+            # -1 и -2 — короткий и длинный рукав, -3 — плечо, -4 — корпус.
             part = sections[idx[li]][0]
             mask = flut[li]
             if 'long' in section or 'sleeve' in section:
                 mask = (mask[0],3. if 'long' in section else 2.)
             elif part == 'shoulder':
                 mask = (mask[0],4.)
+            elif part == 'shirt':
+                # Подол лежит поверх шорт, по высоте их не различить.
+                mask = (mask[0],5.)
             loop[fl_lay].uv = mask
         made += 1
     print(f'ГРАНЕЙ: создано {made}, пропущено дублей {skipped}')
@@ -2633,7 +2550,7 @@ def main():
     me = bpy.data.meshes.new('PlayerBase')
     bm.to_mesh(me)
     bm.free()
-    bake_ambient(me, sections)
+    bake_ambient(me, sections, hanging)
     # Одинаковые нормали на развилке двух рукавов. Blender сглаживает
     # общий верх с короткой выкройкой. У длинной начало разъединено,
     # иначе на каждом ребре сразу три грани, возможен переворот нормали.
@@ -2669,7 +2586,7 @@ def main():
     for bone in arm_obj.data.bones:
         obj.vertex_groups.new(name=bone.name)
 
-    fit_skeleton(obj, sections, neck_blend, b.inseam)
+    fit_skeleton(obj, weights)
     assert verify_weights(obj, arm_obj) == 0, "Посторонняя кость влияет на сетку"
 
     mod = obj.modifiers.new('Armature', 'ARMATURE')
@@ -2689,19 +2606,23 @@ def main():
     export(scene,arm_obj,field,original)
 
 
-def bake_ambient(me, sections):
+def bake_ambient(me, sections, hanging):
     """Мягкие тени в складках, под челюстью, у швов и шнуровки.
-    Обзор полусферы по 48 лучам один раз при сборке. Радиус ограничен
-    несколькими сантиметрами, чтобы движущиеся руки не оставляли след на теле."""
+    Обзор полусферы по 48 лучам один раз при сборке. Считаем с опущенными
+    руками: в T-позе ткань у плеча смята, и там оставалась бы тёмная дуга."""
     from mathutils.bvhtree import BVHTree
-    # Две выкройки никогда не находятся в кадре одновременно. Тень
-    # каждой считаем со своим рукавом и всеми остальными частями модели.
-    coords = [v.co for v in me.vertices]
-    def surface(exclude):
-        return BVHTree.FromPolygons(coords, [list(f.vertices) for f in me.polygons
-                                             if all(sections[v][0]!=exclude for v in f.vertices)])
-    summer = surface('long')
-    winter = surface('sleeve')
+    shape = me.copy()
+    for v,p in zip(shape.vertices,hanging,strict=True):
+        v.co = p
+    shape.update()
+    coords = [v.co for v in shape.vertices]
+    def surface(*exclude):
+        return BVHTree.FromPolygons(coords, [list(f.vertices) for f in shape.polygons
+                                             if all(sections[v][0] not in exclude for v in f.vertices)])
+    # Летний и зимний рукав не бывают в кадре вместе. Рукав и корпус тоже
+    # не затеняют друг друга: рука двигается, эту тень считает игра.
+    body = surface('long')
+    trees = {'shirt':surface('long','sleeve'), 'sleeve':surface('long','shirt'), 'long':surface('sleeve','shirt')}
     count = 48
     directions = []
     for i in range(count):
@@ -2709,8 +2630,8 @@ def bake_ambient(me, sections):
         r = math.sqrt((i+.5)/count)
         directions.append(Vector((r*math.cos(a), r*math.sin(a), math.sqrt(1-r*r))))
     ao = me.color_attributes.new(name='Contact', type='BYTE_COLOR', domain='POINT')
-    for v, (part, _) in zip(me.vertices, sections):
-        tree = winter if part=='long' else summer
+    for v, (part, _) in zip(shape.vertices, sections):
+        tree = trees.get(part,body)
         radius = .028 if part == 'head' else .058
         p = v.co + .0011 * v.normal
         orient = Vector((0, 0, 1)).rotation_difference(v.normal)
@@ -2720,17 +2641,19 @@ def bake_ambient(me, sections):
             if hit is not None:
                 loss += 1. - hit / radius
         amount = max(.52, 1. - .82 * loss/count)
-        if part=='long' and abs(p.x)>.327:
-            amount = max(.86,amount)
         if part == 'neck':
             amount *= 1. - (.13+.23*_ease(.015,-.046,p.y))*math.exp(-((p.z-1.556)/.035)**2)
         if part == 'leg' and p.z > .53:
             amount *= 1. - .26*min(1., (p.z-.53)/.115)**2
         ao.data[v.index].color = (amount, amount, amount, 1.)
+    bpy.data.meshes.remove(shape)
 
 
-def fit_skeleton(obj, sections, neck_blend, inseam):
+def bind(points, sections, neck_blend, inseam, laid=None):
     """Привязка частей к костям по их крою, в координатах T-позы.
+    Рукав и плечо привязаны по плоской выкройке. Корпус и шорты после
+    посадки (laid) привязываем заново по месту, куда легла ткань, чтобы
+    подол и шорты под ним двигались вместе.
     В зоне контакта двух ног ближайшая поверхность часто принадлежит другой
     ноге. Поэтому принадлежность присваивается при сборке, до наложения слоёв.
     Все коэффициенты суммируются в единицу, максимум четыре кости на вершину."""
@@ -2738,11 +2661,17 @@ def fit_skeleton(obj, sections, neck_blend, inseam):
         t = max(0., min(1., (x-lo)/(hi-lo)))
         return t*t*(3.-2.*t)
 
-    groups = {g.name.split(':')[-1]: g for g in obj.vertex_groups}
-    assert len(sections) == len(obj.data.vertices)
-    for vert, (part, sign) in zip(obj.data.vertices, sections):
-        p = vert.co
+    def follow(p):
+        # Насколько перед и зад шорт идут за бедром на этой высоте.
+        # Спереди распределяем сгиб по большей длине, иначе при подъёме
+        # колена над штаниной встаёт жёсткий угол.
+        front = ramp(-p.y,.006,.105)
+        return ramp(p.z,1.001+.007*front,.767-.036*front)
+
+    out = []
+    for vi, (p, (part, sign)) in enumerate(zip(points, sections, strict=True)):
         z, x = p.z, abs(p.x)
+        on = laid[vi] if laid else p
         side = 'Left' if sign > 0 else 'Right'
         if (part == 'shirt' and z>1.24 and x>.078) or part in ('sleeve','shoulder') or (part=='long' and x<.36):
             # Грудь и обе выкройки сходятся на общей пройме. У горловины
@@ -2753,14 +2682,18 @@ def fit_skeleton(obj, sections, neck_blend, inseam):
             arm = ramp(x,.170-.04*top,.302-.01*top)*ramp(z,1.263,1.367)
             collar = (1-arm)*ramp(x,.078,.221)*ramp(z,1.24,1.443)
             chest = 1-arm-collar
-            upper = ramp(z,1.265,1.386)
-            for name, weight in [('Spine1',chest*(1-upper)), ('Spine2',chest*upper),
-                                 (side+'Shoulder',collar), (side+'Arm',arm)]:
-                if weight>1e-7:
-                    groups[name].add([vert.index], weight, 'REPLACE')
+            upper = ramp(on.z,1.265,1.386)
+            out.append({name:weight for name,weight in [
+                ('Spine1',chest*(1-upper)), ('Spine2',chest*upper),
+                (side+'Shoulder',collar), (side+'Arm',arm)] if weight>1e-7})
             continue
         elif part == 'shirt':
-            if z < 1.155:
+            z, x = on.z, abs(on.x)
+            if z < 1.010:
+                # Подол лежит на шортах и поднимается вместе с ними.
+                side = 'Left' if p.x>=0 else 'Right'
+                pair = ('Hips', side+'UpLeg', ramp(x,.002,.091)*follow(on))
+            elif z < 1.155:
                 pair = ('Hips', 'Spine', ramp(z,1.025,1.155))
             elif z < 1.265:
                 pair = ('Spine', 'Spine1', ramp(z,1.155,1.265))
@@ -2773,11 +2706,11 @@ def fit_skeleton(obj, sections, neck_blend, inseam):
             else:
                 pair = (side+'ForeArm', side+'Hand', ramp(x,.735,.804))
         elif part == 'neck':
-            if vert.index in neck_blend:
+            if vi in neck_blend:
                 # Последний ряд следует за головой со всех сторон.
                 # Привязка только по высоте оставляла под подбородком
                 # 22% веса головы рядом с полностью подвижной кромкой.
-                t=neck_blend[vert.index]
+                t=neck_blend[vi]
                 pair = ('Neck','Head',ramp(t,.062,.985))
             else:
                 pair = ('Spine2','Neck',ramp(z,1.521,1.551))
@@ -2787,13 +2720,9 @@ def fit_skeleton(obj, sections, neck_blend, inseam):
             # На боковой полосе одно правило от пояса до самого канта.
             # Между ног высота неоднозначна, там следуем вдоль выкройки.
             side = 'Left' if (sign>0 if sign else p.x>=0) else 'Right'
-            mix = ramp(x,.002,.091)
-            fork = ramp(inseam.get(vert.index,0.),0.,1.)
-            # Спереди распределяем сгиб по большей длине бедра.
-            # Иначе при подъёме колена над штаниной встаёт жёсткий угол.
-            front = ramp(-p.y,.006,.105)
-            swing = ramp(z,.995+.013*front,.773-.042*front)
-            pair = ('Hips',side+'UpLeg',mix*swing+(1.-mix)*fork)
+            mix = ramp(abs(on.x),.002,.091)
+            fork = ramp(inseam.get(vi,0.),0.,1.)
+            pair = ('Hips',side+'UpLeg',mix*follow(on)+(1.-mix)*fork)
         elif part == 'leg':
             if z > .255:
                 # Сгиб у колена. Чашечка сохраняет объём, встречные бёдра
@@ -2808,10 +2737,40 @@ def fit_skeleton(obj, sections, neck_blend, inseam):
         else:
             raise ValueError(f'Часть без привязки: {part}')
         a,b,f = pair
-        if f<.99999:
-            groups[a].add([vert.index], 1-f, 'REPLACE')
-        if f>.00001:
-            groups[b].add([vert.index], f, 'REPLACE')
+        out.append({name:w for name,w in ((a,1-f),(b,f)) if w>.00001})
+    return out
+
+
+def drape(b, sections, weights):
+    """Выкройки ложатся на тело (tools/drape-kit.mjs). Номера точек,
+    развёртка и привязка остаются от плоского кроя. С ключом --folds
+    заодно пересчитывается карта мелких складок. Возвращает точки в позе
+    с опущенными руками."""
+    import subprocess, tempfile
+    kit = [face for face in b.faces if face[1]=='kit']
+    with tempfile.TemporaryDirectory() as tmp:
+        source,result = os.path.join(tmp,'cut.json'),os.path.join(tmp,'kit.json')
+        with open(source,'w') as f:
+            json.dump(dict(points=[list(v) for v in b.verts],
+                           faces=[face[0] for face in kit],uv=[[list(q) for q in face[2]] for face in kit],
+                           sections=sections,weights=weights,
+                           lining=sorted(b.lining),collar=sorted(b.collar)),f)
+        command = ['node',os.path.join(ROOT,'tools/drape-kit.mjs'),source,result]
+        if '--folds' in argv:
+            command.append(os.path.join(ROOT,'textures/kits/folds.png'))
+        subprocess.run(command,check=True)
+        with open(result) as f:
+            fitted = json.load(f)
+    b.verts = [Vector(v) for v in fitted['rest']]
+    return [Vector(v) for v in fitted['posed']]
+
+
+def fit_skeleton(obj, weights):
+    groups = {g.name.split(':')[-1]: g for g in obj.vertex_groups}
+    assert len(weights) == len(obj.data.vertices)
+    for vi, row in enumerate(weights):
+        for name, w in row.items():
+            groups[name].add([vi], w, 'REPLACE')
 
 
 def verify_weights(obj, arm_obj, limit=12):
@@ -3016,12 +2975,10 @@ def export(scene,arm_obj,field,original):
     assert scene.render.fps == 30, scene.render.fps
     bpy.ops.export_scene.gltf(
         filepath=OUT, export_format='GLB',
-        export_animation_mode='NLA_TRACKS',
-        export_animations=True, export_skins=True, export_morph=False,
+        export_animations=False, export_skins=True, export_morph=False,
         export_apply=False, export_yup=True,
         export_image_format='AUTO',
         export_cameras=False, export_lights=False,
-        export_optimize_animation_size=True,
         export_vertex_color='ACTIVE',
         use_selection=False,
     )

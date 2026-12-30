@@ -24,10 +24,12 @@ export const KITNUM = {
   scale: 8,            // текселей на пиксель сетки 64 (атлас 512×512)
   // Границы в координатах АТЛАСА (0,0 — низ слева, как в textures/kits/README.md).
   // Зона спины — (32,32)-(64,64).
-  // Номер занимает середину спины: верх — под лопатками, низ — выше пояса.
-  // Пересчёт в метры: y атласа 41…55 это высота 1.12…1.36 на фигуре ростом 1.8.
-  numTop: 51.8,          // верх номера
-  numBottom: 36.2,       // низ номера
+  // Клетка сетки на спине 1,28 × 1,91 см. Печать растягиваем в ширину,
+  // иначе цифры и фамилия получаются вдвое уже настоящих.
+  numTop: 52.2,          // верх номера, под лопатками
+  numBottom: 37.4,       // низ номера: высота цифры 28 см
+  numWide: 1.62,
+  nameWide: 1.42,
   // Фамилия идёт НАД номером, но ниже линии плеч: выше её закрывают рукав и
   // воротник, и на модели остаётся только номер.
   nameTop: 56.9,
@@ -146,20 +148,12 @@ export function paintBoot(g, number) {
 
 function draw(canvas, img, look) {
   const S = canvas.width, s = S / 64;
-  const u = img.width / 64;
   const g = canvas.getContext('2d',{willReadFrequently:true});
   // На общем плане ткань переносим 1:1. При увеличении сглаживаем
   // только основу. Цифры, имена и шнуровку рисуем в новом разрешении.
   g.imageSmoothingEnabled = S > img.width;
   g.clearRect(0, 0, S, S);
   g.drawImage(img, 0, 0, S, S);
-  // На новой сетке у воротника своя полоса в атласе. Верхние 3,4%
-  // старой окантовки растянулись бы по плечам пёстрыми клиньями.
-  g.drawImage(img,0,1.25*u,img.width,.5*u,0,0,S,1.25*s);
-  // Кант продолжается под рукой. Боковое полотнище занимает в атласе
-  // половину высоты переднего. Цвет и строчка берутся с самой футболки.
-  g.drawImage(img,8*u,30*u,16*u,2*u,16*s,46.875*s,16*s,1.125*s);
-
   paintBoot(g, look?.number);
   copyShortsPanel(g);
   const num = look && look.number;
@@ -183,11 +177,9 @@ function draw(canvas, img, look) {
   // современной наклейкой. Полпикселя атласа — ровно как печатали в 90-х.
   g.lineWidth = Math.max(1, s * 0.5);
   g.strokeStyle = edge;
-  // Участок спины наклонён и сужается к плечам. Компенсируем ширину
-  // печати на изогнутом полотне, оставляя запас для двух цифр.
   g.save();
   g.translate(nx, ny);
-  g.scale(Math.min(1.29, 23*s/g.measureText(String(num)).width), 1);
+  g.scale(Math.min(KITNUM.numWide, 24*s/g.measureText(String(num)).width), 1);
   g.strokeText(String(num), 0, 0);
   g.fillStyle = ink;
   g.fillText(String(num), 0, 0);
@@ -197,8 +189,8 @@ function draw(canvas, img, look) {
   // штанина использует свободный прямоугольник снизу (см. Z_LEG_NUM).
   // Её UV смотрит в другую сторону. Компенсируем отражение при печати.
   for (const [x, y, h, aspect, color] of [
-    [16, 45.7, 9.6, 1.18, pickInkColor(g, 13, 49, 6)],
-    [46.1, 3.3, 5.1, -1.65, pickInkColor(g, 44, 21, 4)],
+    [16, 47.4, 7.6, 1.6, pickInkColor(g, 13, 49, 6)],
+    [46.1, 3.3, 4.9, -2.15, pickInkColor(g, 44, 21, 4)],
   ]) {
     g.save();
     g.translate(cx(x), cy(y));
@@ -217,17 +209,11 @@ function draw(canvas, img, look) {
     const nameH = (KITNUM.nameTop - KITNUM.nameBottom) * s;
     g.font = `500 ${Math.round(nameH)}px Oswald, "Arial Narrow", sans-serif`;
     g.fillStyle = ink;
-    // Фамилию сжимаем по ширине зоны: длинная («ДЖОРКАЕФФ») иначе вылезет
-    // на бока футболки, где развёртка идёт уже другой зоной.
-    const maxW = 26 * s;
+    // Длинную фамилию («ДЖОРКАЕФФ») сжимаем: на боку развёртка уже другая.
     g.save();
-    const w = g.measureText(name).width;
-    if (w > maxW) {
-      g.translate(nx, 0);
-      g.scale(maxW / w, 1);
-      g.translate(-nx, 0);
-    }
-    g.fillText(name, nx, cy((KITNUM.nameTop + KITNUM.nameBottom) / 2));
+    g.translate(nx, cy((KITNUM.nameTop + KITNUM.nameBottom) / 2));
+    g.scale(Math.min(KITNUM.nameWide, 27*s/g.measureText(name).width), 1);
+    g.fillText(name, 0, 0);
     g.restore();
   }
 }

@@ -47,12 +47,7 @@ const deform = /* glsl */`
       bool shirt = row<2;
       vec2 outward = normalize(position.xz - (shirt ? vec2(0.) : vec2(.0885*side,.006)));
       float seam = shirt ? 1. : smoothstep(.012,.055,abs(position.x));
-      float fullness = clamp(vFold.x+abs(vFold.y)*.43,-.005,.018);
-      // Собранная коленом ткань идёт в косые складки. Между точками
-      // контакта волну ограничивает расстояние до внутреннего шва.
-      float crease=sin(119.*position.y+position.x*28.+position.z*13.+vFold.y*115.);
-      float ripple=max(fullness,0.)*.17*crease;
-      delta=vec3(outward.x*(vFold.x+ripple)*seam,vFold.y,outward.y*(vFold.x+ripple));
+      delta=vec3(outward.x*vFold.x*seam,vFold.y,outward.y*vFold.x);
       vec3 tangent=vec3(outward.y,0.,-outward.x);
       float slip=shirt ? mix(uShear.x,uShear.y,smoothstep(1.,2.,aCloth.z))
                        : (side>0. ? uShear.z : uShear.w);
@@ -62,99 +57,49 @@ const deform = /* glsl */`
       objectNormal+=tangent*slip*(shirt ? 6.6:10.5);
       float grade=(bottom.x-top.x)*(shirt ? 10. : 6.);
       objectNormal=normalize(objectNormal+aCloth.x*(
-        vec3(0.,grade+max(fullness,0.)*crease*7.,0.)-tangent*(r.x-l.x)*(shirt ? 8. : 12.)));
+        vec3(0.,grade,0.)-tangent*(r.x-l.x)*(shirt ? 8. : 12.)));
     }
   }
 `;
 
-// Гребень и более узкая теневая впадина рядом. Расстояние вдоль
-// поперечника складки задано в долях её ширины, высота — в метрах.
+// Мелкие складки посчитаны вместе с выкройкой (tools/drape-kit.mjs).
+// Слева на карте ткань в покое, справа сжатая движением. RG — наклон
+// полотна вдоль осей развёртки, B — высота. Вертикальный шов карты и
+// границы её участков лежат между деталями кроя.
 const knit = /* glsl */`
+  // Перед, спинка и бока на атласе свои. Штанины и длинный рукав там
+  // накладываются друг на друга, на карте складок им отведены
+  // отдельные места. То же правило в place, tools/drape-kit.mjs.
+  vec2 foldAt(vec2 t,vec3 p) {
+    if(t.y<.5) return t;
+    if(t.x>.5) {
+      if(t.y>.875) t.y-=.25;
+      return vec2(.25+.5*t.x+(p.x>0. ? 0.:.25),t.y+(p.z<0. ? .25:0.));
+    }
+    if(t.x>.25) return vec2(t.x,t.y+(p.x>0. ? .25:0.));
+    return vec2(t.x,t.y+(uSleeve>.5 ? .25:0.));
+  }
+
   float ridge(float d) {
     return exp2(-1.65*d*d)-.56*exp2(-3.9*(d-1.18)*(d-1.18));
   }
-  float pleats(vec3 p, vec2 fold) {
-    float x=abs(p.x), y=p.y, z=p.z;
-    if (y<.61) return 0.;
-    float side=smoothstep(.01,.17,x);
-    float bias=sin(z*33.+p.x*22.+y*14.);
-    if (y<.988) {
-      // Скос от шва к бедру. Колено тянет переднюю кромку вверх:
-      // долевые защипы расправляются, поперечные собираются у паха.
-      float lift=smoothstep(.001,.028,fold.y);
-      float inseam=y-.763-(.57+.23*lift)*x+.082*z+.46*fold.y+.009*bias;
-      float pleat=x+.015*bias+.018*sin(16.*y+z*7.)+.56*fold.x;
-      float thigh=smoothstep(.662,.773,y)*(1.-smoothstep(.916,1.,y));
-      float tuck= .0021*ridge((pleat-.123-.22*(y-.86))/.014)
-                + .0015*ridge((pleat-.061+.13*(y-.84))/.009)
-                - .0018*ridge((x-.16+.12*(y-.9)+.008*bias)/.012);
-      float press=.0035*ridge(inseam/.019)+.0022*ridge((inseam+.063-.16*x)/.012);
-      float crease=x-.152+.17*(y-.886)+.013*bias+.31*fold.y;
-      float crotch=y-.769-.78*x-.15*z+.01*bias;
-      float pull=.0022*ridge(crease/.009)+.0023*ridge(crotch/.013)
-        -.0015*ridge((crotch+.021+.11*x)/.007);
-      return thigh*((1.-.72*lift)*tuck+(.3+lift)*press+(.35+.55*lift+.14*bias)*pull)
-        +.00085*ridge((y-.685-.018*z+.004*bias)/.007);
+  // Двойная строчка подгиба. Расстояние от края в метрах по выкройке.
+  float stitching(vec2 t,bool shorts,bool sleeve) {
+    float d, thread;
+    if(sleeve) {
+      // У проймы атлас сильно растянут, у манжеты плотный.
+      d=t.x<.05 ? (t.x-.0055)*5.4-.004 : (t.x-.1795)*(uSleeve>.5 ? 5.5:1.6);
+      thread=t.y*1.83;
+    } else if(shorts) {
+      d=(.7445+(t.y>.85 ? .25:0.)-t.y)*1.63-.0226;
+      thread=t.x*.72;
+    } else {
+      d=(t.y<.5 ? (.4945-t.y)*1.25:(.7445-t.y)*2.556)-.0263;
+      thread=t.x*(t.y<.5 ? .82:.66);
     }
-    float sleeve=0.;
-    if (x>.181) {
-      // Перед внутренним сгибом локтя растёт пакет коротких морщин.
-      // Гребни сходят на нет на натянутой стороне и у манжеты.
-      float bend=smoothstep(.0003,.012,fold.y);
-      float elbow=1.-smoothstep(.011,.113,abs(x-.51));
-      float inside=smoothstep(-.038,.044,z);
-      float crease=x-.504+.42*(y-1.435)+.22*z+fold.y+.009*bias;
-      float tuck=.0027*ridge(crease/.013)+.0018*ridge((crease+.033+.28*z)/.009)
-                +.0023*ridge((crease-.044+.45*(y-1.438))/.014);
-      float cuff=uSleeve>.5 ? .721 : .397;
-      float seam=x-cuff+.36*z-.31*(y-1.43)+.008*bias+.88*fold.x;
-      float gather=.0026*ridge((seam+.039)/.014)-.0018*ridge((seam+.059-.19*z)/.009);
-      float pull=y-1.413-.62*(x-.274)+.24*z+.012*bias+.68*fold.x;
-      float pinch=.0026*ridge(pull/.015)+.0018*ridge((pull-.038+.46*(x-.25))/.011);
-      sleeve=((.3+bend)*(.53+inside)*elbow*tuck+(.51+.16*bias+.29*bend)*gather+
-          (.43+.44*bend)*pinch*(1.-smoothstep(.31,.47,x)))
-        *(1.-smoothstep(cuff-.03,cuff,x));
-      if(x>=.242)return sleeve;
-    }
-    // Диагональные заломы от боковых швов. У цифры свободно и гладко,
-    // у подола ткань сжимается и собирается с каждого бока по-своему.
-    float waist=y-1.065+.69*fold.y+.4*fold.x+.013*bias;
-    float hem= .0027*ridge((waist+.29*p.x-.057)/.015)
-             + .0016*ridge((waist-.51*x+.04)/.012)
-             - .0014*ridge((waist-.37*p.x+.037)/.01);
-    float pull=x-.134-.21*(y-1.26)+.012*bias+fold.x;
-    float seam=.0027*ridge(pull/.015)-.0024*ridge((pull+.032+.14*z)/.012);
-    float shoulder=.0026*ridge((x-.118+.42*(y-1.4)+.24*z+.008*bias)/.012);
-    float dart=y-1.287-.59*x+.018*bias-.05*z+fold.y;
-    float diagonal=.0027*ridge(dart/.013)-.0019*ridge((dart+.027+.29*x)/.008);
-    float belt=.0024*ridge((waist+.41*x-.029+.011*bias)/.008)
-              -.0016*ridge((waist-.24*p.x-.048)/.006);
-    float tension=smoothstep(.002,.018,length(fold));
-    float shirt=((hem+(.44+.44*tension)*belt)*(1.-smoothstep(1.16,1.27,y)) + side*(
-      (.35+.18*bias+.54*tension)*diagonal+seam*(1.-smoothstep(1.23,1.42,y))
-      + shoulder*smoothstep(1.27,1.39,y)))
-      *smoothstep(1.017,1.065,y)*(1.-smoothstep(1.44,1.509,y));
-    return mix(shirt,sleeve,smoothstep(.181,.242,x));
-  }
-
-  // Расстояние до строчки в метрах вдоль выкройки. Две половины
-  // шорт лежат в разных местах атласа. Учитываем отступ от края UV.
-  float stitching(vec3 p,vec2 tex) {
-    if(p.y<.60) return 0.;
-    float seam, thread;
-    if(p.y<.99 && tex.x>.5 && tex.y>.5) {
-      float offset=tex.y>.85 ? .25:0.;
-      seam=(.74453+offset-tex.y)*1.59-.022;
-      thread=tex.x*.72;
-    } else if(tex.y>.5 && tex.y<.75 && tex.x<.25) {
-      seam=(tex.x-.189)*(uSleeve>.5?.52:.32);
-      thread=tex.y*1.83;
-    } else if(tex.y<.75) {
-      seam=tex.y<.5 ? (.49453-tex.y)*1.076-.029 : (.74453-tex.y)*2.2-.029;
-      thread=tex.x*(tex.y<.5?.82:.56);
-    } else return 0.;
     float yarn=.73+.27*cos(thread*1680.);
-    return .00042*yarn*ridge(seam/.0011)-.00040*ridge((seam+.0021)/.0018);
+    d=min(abs(d),abs(d-.0055));
+    return .00027*yarn*ridge(d/.0011);
   }
 `;
 
@@ -162,25 +107,42 @@ const knit = /* glsl */`
 // после скиннинга, без касательных и без разрезов на границах UV.
 // При скользящем угле и у дальних фигур убираем мелкий рельеф.
 const relief = /* glsl */`
-  float microHeight = 0.;
-  float closeWeave=1.-smoothstep(.002,.008,cut);
-  if (cut<.017) {
-    microHeight=pleats(vCut,vFold);
-    #ifdef USE_MAP
-      if(closeWeave>0.)microHeight+=stitching(vCut,vMapUv)*closeWeave;
-    #endif
-    float shade=clamp(microHeight*(vCut.y<.99 ? 11. : 17.),-.13,.09)*(1.-smoothstep(.004,.015,cut));
-    diffuseColor.rgb*=1.+shade;
-    totalEmissiveRadiance*=1.+shade;
+  vec2 dh=vec2(0.);
+  float seen=1.-smoothstep(.004,.017,cut);
+  #ifdef USE_MAP
+  if (seen>0. && pCut.y>.61 && pCut.y<1.53) {
+    vec2 gx=dFdx(vMapUv), gy=dFdy(vMapUv), at=foldAt(vMapUv,vCut), tile=vec2(.5,1.);
+    // Колено, локоть и поворот плеч собирают ткань.
+    float pull=shorts ? smoothstep(.001,.028,vFold.y) : sleeve ? smoothstep(.0003,.012,vFold.y) :
+      smoothstep(.002,.018,length(vFold));
+    vec3 fold=mix(textureGrad(uFoldMap,at*tile,gx*tile,gy*tile).rgb,
+      textureGrad(uFoldMap,at*tile+vec2(.5,0.),gx*tile,gy*tile).rgb,pull)*2.-1.;
+    fold*=seen*smoothstep(.61,.64,pCut.y)*(1.-smoothstep(1.47,1.53,pCut.y));
+    vec2 slope=fold.xy*(shorts ? vec2(.3,.6):vec2(.6));
+    dh=vec2(dot(slope,gx),dot(slope,gy));
+    float hollow=clamp(fold.z*.10,-.13,.08);
+    diffuseColor.rgb*=1.+hollow;
+    totalEmissiveRadiance*=1.+hollow;
+    weaveLight+=fold.z*.2;
+    float near=1.-smoothstep(.002,.008,cut);
+    if(near>0.) {
+      float thread=stitching(vMapUv,shorts,sleeve)*near;
+      // Втачной шов рукава: узкая бороздка рядом со строчкой.
+      if(sleeve) {
+        float seam=(vMapUv.x-.0055)*(5.4/.0013);
+        seam=exp2(-seam*seam)*near;
+        thread-=.0005*seam;
+        diffuseColor.rgb*=1.-.22*seam;
+      }
+      dh+=vec2(dFdx(thread),dFdy(thread));
+    }
   }
-  weaveLight+=microHeight*41.;
-  vec2 dh=vec2(dFdx(microHeight),dFdy(microHeight));
+  #endif
   vec3 sx=-dFdx(vViewPosition), sy=-dFdy(vViewPosition);
-  if (cut<.017) {
+  if (seen>0.) {
     vec3 tx=cross(sy,normal), ty=cross(normal,sx);
     float det=dot(sx,tx);
     vec3 tilt=(tx*dh.x+ty*dh.y)*sign(det)/max(abs(det),1.e-9);
-    tilt*=1.-smoothstep(.004,.017,cut);
     normal=normalize(normal-tilt*inversesqrt(1.+4.*dot(tilt,tilt)));
   }
 `;
@@ -192,7 +154,7 @@ const earth=/* glsl */`
   if(pCut.y>.60 && dot(uDirt[0]+uDirt[1]+uDirt[2],vec4(1.))>.0) {
     float x=pCut.x,y=pCut.y,z=pCut.z;
     float left=smoothstep(-.045,.045,x), front=smoothstep(-.078,.078,z);
-    float shirt=smoothstep(.973,1.01,y);
+    float shirt=shorts ? 0.:1.;
     float seam=smoothstep(.076,.177,abs(x));
     vec4 stains=mix(uDirt[1],uDirt[2],shirt);
     float side=mix(stains.y,stains.x,left);
@@ -251,12 +213,29 @@ const earth=/* glsl */`
   }
 `;
 
+// Пока карта грузится, полотно ровное.
+let sheet;
+function foldMap() {
+  if(sheet)return sheet;
+  const flat=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);
+  flat.needsUpdate=true;
+  sheet={value:flat};
+  if(typeof document!=='undefined') {
+    new THREE.TextureLoader().load('./textures/kits/folds.png'+new URL(import.meta.url).search,map=>{
+      map.flipY=false;
+      map.anisotropy=4;
+      sheet.value=map;
+    });
+  }
+  return sheet;
+}
+
 function patchCloth(shader) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\n'+tailoring+vertex)
     .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n'+deform)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed+=delta; transformed.x+=fitBody(position);');
-  shader.fragmentShader='#define KIT_SURFACE\nuniform vec3 uMud; uniform vec4 uDirt[3]; uniform float uSleeve; varying vec3 vCut; varying vec2 vFold;\n'+
+  shader.fragmentShader='#define KIT_SURFACE\nuniform sampler2D uFoldMap; uniform vec3 uMud; uniform vec4 uDirt[3]; uniform float uSleeve; varying vec3 vCut; varying vec2 vFold;\n'+
     knit+shader.fragmentShader
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n'+relief)
     .replace('#include <color_fragment>', `
@@ -267,6 +246,12 @@ function patchCloth(shader) {
       float boot=1.-smoothstep(.103,.119,pCut.y);
       float sock=(1.-boot)*(1.-smoothstep(.46,.52,pCut.y));
       float fabric=1.-boot-sock;
+      // Напуск футболки перекрывает пояс шорт, по высоте их не различить.
+      bool shorts=false, sleeve=false;
+      #ifdef USE_MAP
+        shorts=vMapUv.x>.5 && vMapUv.y>.5 && (vMapUv.y<.75 || vMapUv.y>.875);
+        sleeve=vMapUv.x<.25 && vMapUv.y>.5 && vMapUv.y<.75;
+      #endif
       float weaveLight=1.;
       float dampCloth=.59;
       float scuff=0.;
@@ -288,22 +273,7 @@ function patchCloth(shader) {
           float weave=mix(cos(crosswise*1680.)*cos(y*1930.),
              cos((y-.51*z)*1710.)*cos(threads*1960.),sleeveMix);
           f = .012*cos(crosswise*219.)+.046*weave*(1.-smoothstep(.001,.003,cut));
-          if (y>1.) {
-            float folds = y - 1.13 + pCut.x*.45 + z*.28 + vFold.y*.67 + vFold.x*.44;
-            float waist = 1.-smoothstep(.04,.21,abs(y-1.08));
-            float shoulder = smoothstep(.075,.185,x)*smoothstep(1.23,1.39,y);
-            f += (.048*sin(folds*126.) + .032*sin(folds*215.+x*63.)) * waist;
-            f += .064*sin(x*164.+y*48.+z*27.)*shoulder*(1.-sleeveMix);
-            float cuff=uSleeve>.5 ? .721 : .397;
-            if(sleeveMix>0.)f+=sleeveMix*(.029*cos((y+z*.43+vFold.x)*155.+x*39.)
-              -.16*exp(-abs(x-cuff)*180.)
-              +.062*cos(atan(y-1.434,z)*45.)*smoothstep(.718,.726,x));
-          } else {
-            float pleat = (x-.076)*(1.-.42*(1.-y)) + .006*sin(41.*y+x*18.+z*8.+vFold.y*82.);
-            f += (.076*cos(pleat*149.)+.031*sin(pleat*211.)) * smoothstep(.65,.91,y);
-            f += 4.*vFold.y*sin(125.*(y+vFold.y)+x*42.);
-            f -= .13*exp(-abs(y-.67)*215.);
-          }
+          f += sleeveMix*.062*cos(atan(y-1.434,z)*45.)*smoothstep(.718,.726,x);
         }
         // Влага остаётся привязана к вещи в позе раскроя. Там, где
         // трикотаж сел в складку, вода впитывается широкой полосой.
@@ -337,6 +307,7 @@ function patchCloth(shader) {
       ${earth}
     `);
   const c = this.userData.cloth;
+  shader.uniforms.uFoldMap = foldMap();
   shader.uniforms.uDirt = {value:this.userData.stains};
   shader.uniforms.uMud = {value:this.userData.mud};
   shader.uniforms.uFit = {value:this.userData.fit ?? 1};
@@ -368,15 +339,15 @@ export function bakeClothMask(geometry) {
     const w=uv1?.getX(i);
     if (!w) continue;
     const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
-    const side=x>0 ? 1:-1;
-    if (uv1.getY(i)<-.5) {
+    const side=x>0 ? 1:-1, part=Math.round(-uv1.getY(i));
+    if (part>0 && part<4) {
       mask.setXYZW(i,w,0,-1,side);
       continue;
     }
-    const shirt=y>.97;
+    const shirt=part===4;
     const u=Math.atan2(shirt ? x : x-side*.0885,shirt ? z : z-.006)*4/Math.PI;
     const base=shirt ? 0 : side>0 ? 3:5;
-    const t=shirt ? (1.304-y)*8 : (.8-y)/.157;
+    const t=shirt ? (1.304-y)/.2145 : (.8-y)/.157;
     // Не выбираем следующий участок на последнем ряду или секторе.
     const row=base+THREE.MathUtils.clamp(t,0,shirt ? 1.99999:.99999);
     mask.setXYZW(i,w,Math.min(7.99999,(u+8)%8),row,side);

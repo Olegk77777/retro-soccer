@@ -1,62 +1,23 @@
 # -*- coding: utf-8 -*-
-"""Атласы форм 512×512 — швы, канты, эмблемы, ФАКТУРА ТКАНИ и запечённая светотень.
+"""Атласы форм 512×512: цвет, канты, швы, эмблемы и переплетение ткани.
 
-    python3 tools/paint-kit-textures.py
+    python3 tools/paint-kit-textures.py [--public | --cup | --clubs | --referee | --studio]
 
-Пишет игровые PNG в textures/kits/. Пересобирать после любой правки — файлы
-считаются данными пака, но исходник разметки живёт здесь.
+Пишет игровые PNG в textures/kits/. Складки, мягкие тени и напуск здесь НЕ
+рисуются: их дают крой (tools/drape-kit.mjs), карта складок и свет игры.
+Нарисованная тень не двигается вместе с игроком и читается грязью.
 
-ЗАЧЕМ ЭТО ЗАМЕНИЛО tools/generate-kit-textures.mjs (24.08.2026)
------------------------------------------------------------------
-Прежний генератор рисовал атлас 64×64 однопиксельными прямоугольниками, а
-src/kitnum.js увеличивал его в четыре раза БЕЗ СГЛАЖИВАНИЯ. Эмблема в 4×5
-пикселей после такого увеличения читалась не знаком, а мусором на груди, а
-швов и затенения на 64 не нарисовать вовсе — форма читалась наклейкой.
+Координаты в СЕТКЕ 64, как в textures/kits/README.md, начало слева внизу.
 
-ЧТО ДОБАВИЛА РЕДАКЦИЯ 03.09.2026 (заказчик показал референс уровня FIFA)
----------------------------------------------------------------------------
-Референс — рендер игровой модели современного футсима: ткань там читается
-тканью не из-за полигонов, а из-за трёх вещей, которых у нас не было.
-
-1. ФАКТУРА. Трикотаж — это мелкое зерно и переплетение, гетра — рубчик вдоль
-   ноги, резинка отворота — рубчик крупнее. Слой `fine` кладётся БЕЗ
-   размытия и в мипах сам сходит в ровный тон: на эфирном плане его нет, на
-   заставке (бутса 146–217 px) он и делает «ткань вместо пластика».
-2. СКЛАДКИ, А НЕ ПЯТНА. Складка — это ПАРА «свет + тень» рядом, а не тёмная
-   черта: у прежней редакции были только тёмные линии, и они читались грязью.
-   Складки живут в размытом слое `sh`; их размах поднят так, чтобы тоновый
-   размах затенения внутри основного цвета (p05…p95, замер kit-metrics) вырос
-   с ~20 % медианы до ~30–35 %, как на референсе.
-3. ЧЕСТНАЯ РАЗВЁРТКА. Прежняя редакция ошибалась в ориентации ДВУХ зон, и
-   ошибка была видна только на модели: у РУКАВА fy 0.25 — это ВЕРХ, 0.75 —
-   подмышка (угол 0 в ring_yz — вперёд, дальше вверх), а не «0 и 1 — шов под
-   мышкой»; полосы adidas печатались ПОД рукавом. У ГЕТРЫ fx 0 — ГОЛЕНЬ
-   (перёд), fx 1 — икра, а складывается она по БОКАМ (fx 0.5), и «бока в
-   тени» затемняли щиток. Замерено по tools/build-player-mesh.py и стендом.
-   Окантовка горловины раньше рисовалась ДИСКОМ на полотне — на модели это
-   висело «ожерельем» на 5 см ниже шеи: верхняя кромка зоны И ЕСТЬ горловина
-   (верхнее кольцо торса — основание шеи), значит кант — полоса по верху.
-
-Разрешение 256 → 512 нужно ОДНОМУ плану — заставке: бутса там 146–217 px, а
-её зона на 256 — 64 текселя. Память: 22 холста по 1 МБ с мипами ≈ 30 МБ
-против 7.7 — на iPad это терпимо, вызовов отрисовки не прибавилось.
-Ретро-характер даёт ТВ-проход кинескопа, а не бедность исходника.
-
-ЛИЦЕНЗИОННЫЙ СЛОЙ НЕ ТРОНУТ. На выходе те же восемь файлов по тем же путям:
-реальная атрибутика — в brazil-*/france-*, публичная выдумка — в legends-*.
-
-СХЕМА АТЛАСА — та же, что в textures/kits/README.md, координаты по-прежнему
-в СЕТКЕ 64 (умножаются на S = 8 при растеризации).
-
-КАК ЛОЖИТСЯ РАЗВЁРТКА (замерено по build-player-mesh.py, важно для рисования):
-  ПЕРЕД/СПИНА: fy 0 — подол, 1 — ГОРЛОВИНА (верхнее кольцо торса = основание
-           шеи); fx 0..1 — от бока до бока. Верхние 8 % зоны — скат плеча.
+КАК ЛОЖИТСЯ РАЗВЁРТКА (tools/build-player-mesh.py):
+  ПЕРЕД/СПИНА: fy 0 — подол, 1 — горловина; fx 0..1 — 41 см от бока до бока.
+           Клетка сетки здесь 1,28 × 1,91 см. Знаки и печать сжимаем по
+           высоте в FLAT раз, иначе щит и цифры вытянутся.
   РУКАВ:   fx 0 — пройма, 1 — манжета; fy 0 — перёд, 0.25 — ВЕРХ, 0.5 — зад,
            0.75 — ПОДМЫШКА, 1 — снова перёд.
-  БОКА:    однотонная зона, туда уходят боковые грани торса.
-  ШОРТЫ:   fy 0 — подол, 1 — пояс; fx 0 и 1 — БОКА, fx 0.5 — И перед, И спина.
-           То есть нарисовать спереди одно, а сзади другое НЕЛЬЗЯ: развёртка
-           складывает их пополам. Рисуем симметрично.
+  БОКА:    между передом и спиной, боковой шов посередине.
+  ШОРТЫ:   fy 0 — подол, 1 — пояс; fx 0 и 1 — БОКА, fx 0.5 — И перед, И спина:
+           развёртка складывает их пополам, рисуем симметрично.
   ГЕТРА:   fy 0 — щиколотка, 1 — верх отворота; fx 0 — ГОЛЕНЬ, 1 — ИКРА,
            0.5 — бока (там складывается). Обе ноги одинаково.
   БУТСА:   fx 0 — носок, 1 — пятка; fy — АБСОЛЮТНАЯ высота над газоном в
@@ -388,106 +349,59 @@ def grad_at(stops, f):
     return stops[-1][1]
 
 
+MARGIN = .35       # поле вокруг каждой зоны, UV_MARGIN сборщика
+
+
 def zxy(z, fx, fy):
-    """Точка зоны в долях → координаты сетки."""
+    """Точка зоны в долях → координаты сетки. Поля учтены, поэтому
+    одна доля означает одну высоту и на переде, и на узком боку."""
     x0, y0, x1, y1 = z
-    return (x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fy)
+    return (x0 + MARGIN + (x1 - x0 - 2 * MARGIN) * fx,
+            y0 + MARGIN + (y1 - y0 - 2 * MARGIN) * fy)
+
+
+FLAT = .67         # ширина клетки сетки к её высоте на груди и спине
+
+
+def upright(cx, cy, pts):
+    """Знак из общих координат: круг на ткани остаётся кругом."""
+    return [(x, cy + (y - cy) * FLAT) for x, y in pts]
 
 
 # ===========================================================================
 #  Общие детали формы — то, что есть у ЛЮБОГО комплекта
 # ===========================================================================
-def shirt_zone(k, z, main, seam_dark, hem_band=None, back=False):
-    """Полотно футболки: заливка, швы, полоса подола, складки, фактура.
-
-    Зона: fy 0 (низ) — подол, fy 1 (верх) — горловина; fx 0..1 — от бока до бока.
-    Верхние ~8 % зоны (fy 0.92…1.0) — скат плеча к основанию шеи.
-    """
-    x0, y0, x1, y1 = z
-    w, h = x1 - x0, y1 - y0
-    P = lambda fx, fy: zxy(z, fx, fy)
-    k.rect(x0, y0, x1, y1, main)
-
-    # Полоса подола (у форм 90-х почти всегда есть) + строчка над ней.
-    if hem_band:
-        k.rect(x0, y0, x1, y0 + h * 0.045, hem_band)
-        k.rect(x0, y0 + h * 0.045, x1, y0 + h * 0.058, shade(hem_band, 0.72))
-    k.stitch([P(0.0, 0.07), P(1.0, 0.07)], width=0.13, gain=1.10, gap=0.6)
-
-    # Боковые швы — тонкая тёмная нить у самых краёв зоны и светлая строчка.
-    for fx in (0.012, 0.988):
-        k.line([P(fx, 0.02), P(fx, 0.93)], seam_dark, 0.2)
-    for fx in (0.035, 0.965):
-        k.stitch([P(fx, 0.06), P(fx, 0.90)], width=0.12, gain=1.08, gap=0.6)
-
-    # РЕГЛАН: шов идёт от подмышки к горловине по косой — ровно так вшит
-    # рукав в сборщике (наклонённое кольцо проймы). Тёмная нить + строчка.
-    for sgn in (0, 1):
-        a = (0.02 if sgn == 0 else 0.98, 0.79)
-        b = (0.31 if sgn == 0 else 0.69, 0.995)
-        k.line([P(*a), P(*b)], seam_dark, 0.2)
-        na = (a[0] + (0.035 if sgn == 0 else -0.035), a[1] - 0.012)
-        nb = (b[0] + (0.02 if sgn == 0 else -0.02), b[1] - 0.02)
-        k.stitch([P(*na), P(*nb)], width=0.12, gain=1.10, gap=0.6)
-
-    # --- СВЕТОТЕНЬ ---------------------------------------------------------
-    # Лёгкая выпуклость груди/лопаток: чуть светлее к середине.
-    k.shadow_disc(x0 + w * 0.5, y0 + h * 0.62, w * 0.42, 1.05)
-    if back:
-        # Лопатки: свет на выпуклости, тень под ней, борозда позвоночника.
-        for cx in (0.30, 0.70):
-            k.shadow_disc(x0 + w * cx, y0 + h * 0.79, w * 0.11, 1.07)
-            k.shadow_disc(x0 + w * cx, y0 + h * 0.70, w * 0.10, 0.93)
-        k.shadow_line([P(0.5, 0.30), P(0.5, 0.86)], 0.93, 0.9)
-    # Подмышки: верхние углы. Самая глубокая тень на футболке.
-    for cx in (0.04, 0.96):
-        k.shadow_disc(x0 + w * cx, y0 + h * 0.83, w * 0.11, 0.62)
-        k.shadow_disc(x0 + w * cx, y0 + h * 0.78, w * 0.16, 0.82)
-    # Под горловиной и вдоль регланового шва — ткань ложится складкой.
-    k.shadow_rect(x0, y0 + h * 0.955, x1, y1, 0.86)
-    k.shadow_disc(x0 + w * 0.5, y0 + h * 0.975, w * 0.22, 0.80)
-    for sgn in (0, 1):
-        a = (0.03 if sgn == 0 else 0.97, 0.77)
-        b = (0.30 if sgn == 0 else 0.70, 0.975)
-        k.shadow_line([P(*a), P(*b)], 0.88, 0.8)
-    # Бока уходят от света — плавно темнее к самым краям.
-    k.shadow_rect(x0, y0, x0 + w * 0.06, y1, 0.84)
-    k.shadow_rect(x1 - w * 0.06, y0, x1, y1, 0.84)
-    # Под подолом ткань отходит от тела.
-    k.shadow_rect(x0, y0, x1, y0 + h * 0.05, 0.86)
-    # СКЛАДКИ НАТЯЖЕНИЯ от подмышек к животу — две пары на сторону.
-    depth = 0.09 if not back else 0.07
-    for sgn in (1, -1):
-        m = lambda fx: 0.5 + sgn * (fx - 0.5)
-        k.fold([P(m(0.14), 0.80), P(m(0.30), 0.48), P(m(0.36), 0.22)],
-               depth=depth, width=1.0, light_side=-sgn)
-        k.fold([P(m(0.09), 0.70), P(m(0.22), 0.40), P(m(0.27), 0.16)],
-               depth=depth * 0.7, width=0.8, light_side=-sgn)
-    # ПОПЕРЕЧНЫЕ СКЛАДКИ у пояса — футболка ложится на шорты гармошкой.
-    k.fold([P(0.10, 0.14), P(0.40, 0.17), P(0.62, 0.15), P(0.90, 0.18)],
-           depth=0.08, width=1.1, light_side=1)
-    k.fold([P(0.06, 0.26), P(0.30, 0.24), P(0.70, 0.27), P(0.94, 0.25)],
-           depth=0.06, width=0.9, light_side=1)
-
-    # --- ФАКТУРА -----------------------------------------------------------
-    # Зерно ТИХОЕ и МЕЛКОЕ: крупные пятна (cells 22, amp 0.03) на жёлтом
-    # читались грязью на плане бюста. Ткань делает переплетение, а не пятна.
-    k.noise(z, amp=0.014, cells=12, octaves=2)
-    k.weave(z, period=3, amp=0.030)
+def hem(k, z, band=None):
+    """Подгиб подола: кант шириной 2 см и двойная строчка над ним."""
+    x0, y0, x1, _ = z
+    if band:
+        edge, thread = zxy(z, 0., .034)[1], zxy(z, 0., .037)[1]
+        k.rect(x0, y0, x1, edge, band)
+        k.rect(x0, edge, x1, thread, shade(band, .74))
+    for fy in (.043, .052):
+        k.stitch([zxy(z, 0., fy), zxy(z, 1., fy)], width=.09, gain=.88, gap=.42)
 
 
-def neckline(k, z, trim, inner=None):
-    """Окантовка горловины НА ПОЛОТНЕ: полоса по ВЕРХНЕЙ кромке зоны.
+def jacquard(k, z, wide, tall):
+    """Теневой рисунок переплетения, как на полиэстере тех лет: ромбы с
+    шагом 3 см. Виден вблизи, на общем плане сходит в ровный тон.
+    wide, tall — размеры зоны в метрах."""
+    rs, cs = k.slice(*z)
+    y = np.linspace(tall, 0, rs.stop - rs.start, dtype=np.float32)[:, None]
+    x = np.linspace(0, wide, cs.stop - cs.start, dtype=np.float32)[None, :]
+    a, b = np.pi * (x / .030 + y / .046), np.pi * (x / .030 - y / .046)
+    k.fine[rs, cs] *= 1. + .013 * np.tanh(3.5 * np.sin(a) * np.sin(b))
 
-    Верхнее кольцо торса — основание шеи, то есть верх зоны и есть горловина
-    по всей ширине. Прежний диск на полотне висел «ожерельем» в 5 см под шеей.
-    Сам воротник живёт в своей зоне (collar_zone)."""
-    x0, y0, x1, y1 = z
-    w, h = x1 - x0, y1 - y0
-    k.rect(x0, y0 + h * 0.972, x1, y1, trim)
-    if inner:
-        k.rect(x0, y0 + h * 0.981, x1, y0 + h * 0.990, inner)
-    k.rect(x0, y0 + h * 0.966, x1, y0 + h * 0.972, shade(trim, 0.70))
+
+def shirt_zone(k, z, main, hem_band=None, pattern=None):
+    """Полотно футболки: заливка, узор, поверх него подгиб и переплетение."""
+    k.rect(*z, main)
+    if pattern:
+        pattern()
+    hem(k, z, hem_band)
+    jacquard(k, z, .41, .611)
+    k.noise(z, amp=.012, cells=10, octaves=2)
+    k.weave(z, period=3, amp=.010)
 
 
 def collar_zone(k, trim, inner=None):
@@ -506,68 +420,40 @@ def collar_zone(k, trim, inner=None):
 
 def sleeve_zone(k, main, cuff=None, stripes=None, badge=None):
     """Рукав: fx 0 — пройма, 1 — манжета; fy 0 перёд, 0.25 ВЕРХ, 0.5 зад,
-    0.75 ПОДМЫШКА."""
+    0.75 ПОДМЫШКА. Последние 23 % длины занимает подгиб манжеты с изнанкой."""
     z = Z_SLEEVE
     x0, y0, x1, y1 = z
     w, h = x1 - x0, y1 - y0
     P = lambda fx, fy: zxy(z, fx, fy)
     k.rect(x0, y0, x1, y1, main)
     if cuff:
-        k.rect(x0 + w * 0.80, y0, x1, y1, cuff)
-        k.rect(x0 + w * 0.78, y0, x0 + w * 0.80, y1, shade(cuff, 0.72))
-        k.stitch([P(0.83, 0.0), P(0.83, 1.0)], width=0.12, gain=1.10, gap=0.5)
-        # Резинка манжеты — рубчик поперёк рукава.
-        k.ribs(z, period=2.5, amp=0.07, along='y', fx_range=(0.80, 1.0))
+        k.rect(P(.775, 0.)[0], y0, x1, y1, cuff)
+        k.rect(P(.766, 0.)[0], y0, P(.775, 0.)[0], y1, shade(cuff, .74))
     if stripes:
-        # Три полосы ВДОЛЬ рукава ПО ВЕРХУ (adidas): верх — fy 0.25.
-        for i, fy in enumerate((0.19, 0.24, 0.29)):
-            k.rect(x0 + w * 0.02, y0 + h * fy, x0 + w * 0.78, y0 + h * (fy + 0.028), stripes)
+        # Три полосы вдоль рукава по верху.
+        for fy in (.19, .24, .29):
+            k.rect(x0 + w * .02, y0 + h * fy, x0 + w * .76, y0 + h * (fy + .028), stripes)
     if badge:
-        # Нашивка на внешней стороне плеча: снаружи = зад-верх у левой руки;
-        # обе руки делят развёртку, значит нашивка будет на обеих.
-        k.rect(x0 + w * 0.36, y0 + h * 0.36, x0 + w * 0.50, y0 + h * 0.50, badge)
-    # Шов проймы.
-    k.line([P(0.012, 0.0), P(0.012, 1.0)], shade(main, 0.62), 0.2)
-    k.stitch([P(0.04, 0.0), P(0.04, 1.0)], width=0.12, gain=1.08, gap=0.5)
-
-    # --- СВЕТОТЕНЬ ---------------------------------------------------------
-    # Свет на округлом плече вычисляет движок. На атласе оставляем
-    # только мягкую окклюзию в подмышке, периодическую на шве fy=0/1.
-    rs, cs = k.slice(*z)
-    x = np.linspace(0, 1, cs.stop-cs.start, dtype=np.float32)[None, :]
-    y = np.linspace(1, 0, rs.stop-rs.start, dtype=np.float32)[:, None]
-    pit = (.5-.5*np.sin(2*np.pi*y))**2
-    k.fine[rs, cs] *= 1.0 - (.043+.225*np.exp(-((x-.14)/.215)**2))*pit
-    # Валик манжеты и сборка ткани перед ней — три короткие складки.
-    k.shadow_rect(x0 + w * 0.78, y0, x0 + w * 0.82, y1, 0.84)
-    for fx in (0.64, 0.70, 0.75):
-        k.fold([P(fx, 0.05), P(fx + 0.01, 0.95)], depth=0.06, width=0.55, light_side=1)
-    # Складка от локтя к подмышке (растяжение при махе).
-    k.fold([P(0.30, 0.55), P(0.62, 0.62)], depth=0.05, width=0.8, light_side=1)
-
-    # --- ФАКТУРА -----------------------------------------------------------
-    k.noise(z, amp=0.014, cells=12, octaves=2)
-    k.weave(z, period=3, amp=0.030)
+        k.rect(x0 + w * .36, y0 + h * .36, x0 + w * .50, y0 + h * .50, badge)
+    # Втачной шов рисует игра: у проймы на тексель приходится сантиметр,
+    # и нитка расплывалась тёмной дугой через всё плечо.
+    for fx in (.728, .742):
+        k.stitch([P(fx, 0.), P(fx, 1.)], width=.08, gain=.88, gap=.30)
+    jacquard(k, z, .30, .45)
+    k.noise(z, amp=.012, cells=10, octaves=2)
+    k.weave(z, period=3, amp=.010)
 
 
-def side_zone(k, main, seam_dark):
-    """Бока торса. Однотонно, но с вертикальным швом, складками и тенью
-    сверху (подмышка) и снизу (подол наезжает на шорты)."""
+def side_zone(k, main, hem_band=None):
+    """Бок с вертикальным швом. Подгиб продолжает кант переда и спины."""
     z = Z_SIDE
-    x0, y0, x1, y1 = z
-    w, h = x1 - x0, y1 - y0
-    P = lambda fx, fy: zxy(z, fx, fy)
-    k.rect(x0, y0, x1, y1, main)
-    k.line([P(0.5, 0.0), P(0.5, 1.0)], seam_dark, 0.2)
-    k.stitch([P(0.44, 0.04), P(0.44, 0.92)], width=0.12, gain=1.08, gap=0.6)
-    k.stitch([P(0.56, 0.04), P(0.56, 0.92)], width=0.12, gain=1.08, gap=0.6)
-    k.shadow_rect(x0, y0, x1, y1, 0.90)
-    k.shadow_rect(x0, y1 - h * 0.16, x1, y1, 0.70)
-    k.shadow_rect(x0, y0, x1, y0 + h * 0.10, 0.84)
-    k.fold([P(0.18, 0.80), P(0.30, 0.40), P(0.34, 0.12)], depth=0.07, width=0.9, light_side=1)
-    k.fold([P(0.82, 0.80), P(0.70, 0.40), P(0.66, 0.12)], depth=0.07, width=0.9, light_side=-1)
-    k.noise(z, amp=0.014, cells=12, octaves=2)
-    k.weave(z, period=3, amp=0.030)
+    k.rect(*z, main)
+    hem(k, z, hem_band)
+    k.line([zxy(z, .5, .04), zxy(z, .5, 1.)], shade(main, .74), .12)
+    k.stitch([zxy(z, .45, .05), zxy(z, .45, 1.)], width=.10, gain=.90, gap=.24)
+    jacquard(k, z, .165, .611)
+    k.noise(z, amp=.012, cells=10, octaves=2)
+    k.weave(z, period=3, amp=.010)
 
 
 def shorts_zone(k, main, trim=None, waist=None, hem=None):
@@ -585,7 +471,8 @@ def shorts_zone(k, main, trim=None, waist=None, hem=None):
     k.ribs(z, period=2.2, amp=0.08, along='x', fy_range=(0.905, 1.0))
     if hem:
         k.rect(x0, y0, x1, y0 + h * 0.05, hem)
-    k.stitch([P(0.0, 0.075), P(1.0, 0.075)], width=0.13, gain=1.10, gap=0.6)
+    for fy in (.058, .072):
+        k.stitch([P(0., fy), P(1., fy)], width=.09, gain=.88, gap=.42)
     if trim:
         # Боковой кант: у краёв зоны, то есть ровно на внешних боках шорт.
         k.rect(x0, y0 + h * 0.06, x0 + w * 0.045, y0 + h * 0.88, trim)
@@ -593,32 +480,11 @@ def shorts_zone(k, main, trim=None, waist=None, hem=None):
         k.line([P(0.052, 0.06), P(0.052, 0.88)], shade(main, 0.70), 0.14)
         k.line([P(0.948, 0.06), P(0.948, 0.88)], shade(main, 0.70), 0.14)
     else:
-        k.stitch([P(0.03, 0.06), P(0.03, 0.88)], width=0.12, gain=1.08, gap=0.6)
-        k.stitch([P(0.97, 0.06), P(0.97, 0.88)], width=0.12, gain=1.08, gap=0.6)
+        k.stitch([P(0.03, 0.06), P(0.03, 0.88)], width=0.12, gain=.90, gap=0.6)
+        k.stitch([P(0.97, 0.06), P(0.97, 0.88)], width=0.12, gain=.90, gap=0.6)
 
-    # --- СВЕТОТЕНЬ ---------------------------------------------------------
-    # Шаг (центр зоны, низ), подол, пояс под футболкой.
-    k.shadow_disc(x0 + w * 0.5, y0 + h * 0.08, w * 0.13, 0.72)
-    k.shadow_rect(x0, y0, x1, y0 + h * 0.06, 0.86)
-    k.shadow_rect(x0, y0 + h * 0.90, x1, y1, 0.86)
-    # Округлость бедра: центр половинки светлее, к бокам темнее.
-    for cx in (0.25, 0.75):
-        k.shadow_disc(x0 + w * cx, y0 + h * 0.50, w * 0.17, 1.05)
-    k.shadow_rect(x0, y0, x0 + w * 0.05, y1, 0.86)
-    k.shadow_rect(x1 - w * 0.05, y0, x1, y1, 0.86)
-    # Складки от пояса вниз — сборка ткани под резинкой.
-    for fx in (0.20, 0.36, 0.64, 0.80):
-        k.fold([P(fx, 0.86), P(fx + 0.02, 0.45)], depth=0.06, width=0.9, light_side=1)
-    # ПОПЕРЕЧНЫЕ складки натяжения по бедру — их видно на референсе.
-    for cx, sgn in ((0.25, 1), (0.75, -1)):
-        k.fold([P(cx - 0.20 * sgn, 0.30), P(cx, 0.36), P(cx + 0.20 * sgn, 0.30)],
-               depth=0.07, width=1.0, light_side=1)
-        k.fold([P(cx - 0.18 * sgn, 0.18), P(cx, 0.22), P(cx + 0.16 * sgn, 0.17)],
-               depth=0.05, width=0.8, light_side=1)
-
-    # --- ФАКТУРА -----------------------------------------------------------
-    k.noise(z, amp=0.014, cells=12, octaves=2)
-    k.weave(z, period=3, amp=0.026)
+    k.noise(z, amp=.012, cells=10, octaves=2)
+    k.weave(z, period=3, amp=.010)
 
 
 def sock_zone(k, main, turn=None, turn2=None, band=None, ribs=True):
@@ -762,21 +628,20 @@ def spare_zone(k, color):
 #  Эмблемы: рисуем ФОРМОЙ, а не пикселями
 # ===========================================================================
 def crest_shield(k, cx, cy, r, outer, inner, accent):
-    """Щит-эмблема на груди. Узнаётся силуэтом, а не деталями: на повторе
-    она 20 пикселей, и всё, что мельче, всё равно превратится в кашу.
-    Вышивка: тёмная кромка вокруг щита и лёгкая тень под ним."""
+    """Щит на груди. На повторе в нём двадцать пикселей, поэтому работает
+    силуэт: тёмная кромка вышивки, круг и перекладина."""
     pts = [(cx - r, cy + r * 1.05), (cx + r, cy + r * 1.05),
-           (cx + r, cy - r * 0.15), (cx + r * 0.55, cy - r * 0.85),
-           (cx, cy - r * 1.15), (cx - r * 0.55, cy - r * 0.85),
-           (cx - r, cy - r * 0.15)]
-    edge = 0.10 * r
-    k.poly([(x + (edge if x > cx else -edge), y + (edge if y > cy else -edge)) for x, y in pts],
-           shade(outer, 0.55))
-    k.poly(pts, outer)
-    k.disc(cx, cy + r * 0.15, r * 0.52, inner)
-    k.rect(cx - r * 0.62, cy + r * 0.02, cx + r * 0.62, cy + r * 0.24, accent)
-    k.shadow_disc(cx + r * 0.25, cy - r * 0.9, r * 0.7, 0.90)
-    k.shadow_disc(cx, cy, r * 1.35, 0.94)
+           (cx + r, cy - r * .15), (cx + r * .55, cy - r * .85),
+           (cx, cy - r * 1.15), (cx - r * .55, cy - r * .85),
+           (cx - r, cy - r * .15)]
+    edge = .10 * r
+    k.poly(upright(cx, cy, [(x + (edge if x > cx else -edge), y + (edge if y > cy else -edge)) for x, y in pts]),
+           shade(outer, .55))
+    k.poly(upright(cx, cy, pts), outer)
+    k.poly(upright(cx, cy, [(cx + r * .52 * math.cos(a * math.pi / 24), cy + r * (.15 + .52 * math.sin(a * math.pi / 24)))
+                            for a in range(48)]), inner)
+    k.poly(upright(cx, cy, [(cx - r * .62, cy + r * .02), (cx + r * .62, cy + r * .02),
+                            (cx + r * .62, cy + r * .24), (cx - r * .62, cy + r * .24)]), accent)
 
 
 def swoosh(k, x, y, w_, color):
@@ -825,7 +690,6 @@ C = {
     'empty': '#3f4044',
     'white': '#efeade',
     'whiteDim': '#d6d1c4',
-    'seam': '#00000f',
     'bootBlack': '#1b1c1f',
     'bootSole': '#e2ddd0',
     'lace': '#d8d3c6',
@@ -851,17 +715,15 @@ def boots(k):
 def brazil_home():
     k = Kit(C['empty'])
     main, trim, shorts, sock = R['brYellow'], R['brGreen'], R['brBlue'], R['white']
-    seam = shade(main, 0.62)
-    for z, back in ((Z_FRONT, False), (Z_BACK, True)):
-        shirt_zone(k, z, main, seam, hem_band=trim, back=back)
-        neckline(k, z, trim)
+    for z in (Z_FRONT, Z_BACK):
+        shirt_zone(k, z, main, hem_band=trim)
     collar_zone(k, trim)
     # Перед: эмблема слева на груди (в кадре — справа), галочка справа.
     x0, y0, _, _ = Z_FRONT
     crest_shield(k, x0 + 9.0, y0 + 21.5, 2.6, trim, R['brBlue'], R['white'])
     swoosh(k, x0 + 20.0, y0 + 21.0, 5.4, trim)
     sleeve_zone(k, main, cuff=trim)
-    side_zone(k, main, seam)
+    side_zone(k, main, trim)
     shorts_zone(k, shorts, trim=R['white'], waist=shade(shorts, 0.88),
                 hem=shade(shorts, 0.80))
     sock_zone(k, sock, turn=trim, turn2=R['brBlue'])
@@ -873,15 +735,13 @@ def brazil_home():
 def brazil_keeper():
     k = Kit(C['empty'])
     main, trim = R['gkGreen'], R['brYellow']
-    seam = shade(main, 0.62)
-    for z, back in ((Z_FRONT, False), (Z_BACK, True)):
-        shirt_zone(k, z, main, seam, back=back)
-        neckline(k, z, trim)
+    for z in (Z_FRONT, Z_BACK):
+        shirt_zone(k, z, main)
     collar_zone(k, trim)
     x0, y0, _, _ = Z_FRONT
     crest_shield(k, x0 + 9.0, y0 + 21.5, 2.6, trim, R['gkGreen'], R['white'])
     sleeve_zone(k, main, cuff=trim)
-    side_zone(k, main, seam)
+    side_zone(k, main)
     shorts_zone(k, shade(main, 0.86), trim=trim, waist=shade(main, 0.72))
     sock_zone(k, main, turn=trim)
     boots(k)
@@ -892,9 +752,8 @@ def brazil_keeper():
 def france_home():
     k = Kit(C['empty'])
     main, white, red = R['frBlue'], R['white'], R['frRed']
-    seam = shade(main, 0.66)
-    for z, back in ((Z_FRONT, False), (Z_BACK, True)):
-        shirt_zone(k, z, main, seam, back=back)
+    for z in (Z_FRONT, Z_BACK):
+        shirt_zone(k, z, main)
         # Грудная полоса Vitesse: белая нить, красное поле, белая нить.
         x0, y0, x1, y1 = z
         h = y1 - y0
@@ -902,13 +761,12 @@ def france_home():
         k.rect(x0, y0 + h * 0.455, x1, y0 + h * 0.575, red)
         k.rect(x0, y0 + h * 0.575, x1, y0 + h * 0.595, white)
         shoulder_stripes(k, z, white)
-        neckline(k, z, white, inner=red)
     collar_zone(k, white, inner=red)
     x0, y0, _, _ = Z_FRONT
     cockerel(k, x0 + 8.6, y0 + 24.5, 2.1, white, red)
     k.rect(x0 + 19.6, y0 + 23.6, x0 + 24.0, y0 + 24.4, white)   # марка производителя
     sleeve_zone(k, main, cuff=white, stripes=white)
-    side_zone(k, main, seam)
+    side_zone(k, main)
     shorts_zone(k, white, trim=main, waist=main, hem=shade(white, 0.80))
     sock_zone(k, red, turn=main, turn2=white, band=(white, 0.30, 0.345))
     boots(k)
@@ -919,9 +777,8 @@ def france_home():
 def france_keeper():
     k = Kit(C['empty'])
     main, white = R['gkBlack'], R['white']
-    seam = shade(main, 1.35)
-    for z, back in ((Z_FRONT, False), (Z_BACK, True)):
-        shirt_zone(k, z, main, seam, back=back)
+    for z in (Z_FRONT, Z_BACK):
+        shirt_zone(k, z, main)
         # Тонкие вертикальные нити — фактура свитера Бартеза.
         x0, y0, x1, y1 = z
         w, h = x1 - x0, y1 - y0
@@ -929,10 +786,9 @@ def france_keeper():
             fx = (i + 0.5) / 14
             k.line([(x0 + w * fx, y0 + h * 0.06), (x0 + w * fx, y0 + h * 0.92)],
                    shade(main, 1.45), 0.14)
-        neckline(k, z, white)
     collar_zone(k, white)
     sleeve_zone(k, main, cuff=white)
-    side_zone(k, main, seam)
+    side_zone(k, main)
     shorts_zone(k, main, trim=white, waist=shade(main, 1.30))
     sock_zone(k, main, turn=white)
     boots(k)
@@ -945,22 +801,18 @@ def legends(main, trim, shorts, sock, sock_turn, pattern=None, emblem=None):
     Узнаётся ЦВЕТ и крой, а не знак."""
     def build():
         k = Kit(C['empty'])
-        seam = shade(main, 0.66)
         for z, back in ((Z_FRONT, False), (Z_BACK, True)):
-            shirt_zone(k, z, main, seam, hem_band=trim, back=back)
-            if pattern:
-                cup_pattern(k, z[0], pattern, main, trim, back)
-            neckline(k, z, trim)
+            shirt_zone(k, z, main, trim, pattern and (lambda: cup_pattern(k, z[0], pattern, main, trim, back)))
         collar_zone(k, trim)
         # Вместо эмблемы — простой геометрический знак клуба.
         x0, y0, _, _ = Z_FRONT
         if emblem:
             for color, pts in emblem:
-                k.poly([(x0+6.3+x*.054, y0+24.2-y*.054) for x,y in pts], color)
+                k.poly([(x0+6.1+x*.058, y0+21.5+(50-y)*.058*FLAT) for x,y in pts], color)
         else:
             crest_shield(k, x0 + 9.0, y0 + 21.5, 2.4, trim, shade(main, 0.80), trim)
         sleeve_zone(k, trim if pattern == 'sleeves' else main, cuff=main if pattern == 'sleeves' else trim)
-        side_zone(k, main, seam)
+        side_zone(k, main, trim)
         shorts_zone(k, shorts, trim=trim, waist=shade(shorts, 0.86),
                     hem=shade(shorts, 0.80))
         sock_zone(k, sock, turn=sock_turn)
@@ -995,10 +847,11 @@ def cup_pattern(k, x, pattern, main, trim, back):
         for offset in (0, 30):
             box(offset, 32, 2, 32, trim)
     elif pattern == 'checks':
+        rows, tall = 12, 32/12
         for i in range(8):
-            for j in range(8):
-                if (i+j)%2 and (not back or i in (0, 7) or j in (0, 7)):
-                    box(4*i, 32+4*j, 4, 4, '#db1b31')
+            for j in range(rows):
+                if (i+j)%2 and (not back or i in (0, 7) or j in (0, 1, rows-1)):
+                    box(4*i, 32+tall*j, 4, tall, '#db1b31')
     elif pattern == 'stripes':
         for i in range(0, 32, 8):
             if back and i in (8, 16):
@@ -1031,9 +884,11 @@ def cup_pattern(k, x, pattern, main, trim, back):
     elif pattern == 'tartan':
         for i in range(2, 32, 6):
             box(i, 32, 1.42, 32, shade(main, .71))
-            box(.0, 32+i, 32, .9, shade(main, .76))
             box(i+1.4, 32, .16, 32, mix(main, trim, .16))
-            box(.0, 33+i, 32, .14, mix(main, trim, .21))
+        for i in range(8):
+            y = 32+(2+6*i)*FLAT
+            box(0, y, 32, 1.42*FLAT, shade(main, .76))
+            box(0, y+1.4*FLAT, 32, .16*FLAT, mix(main, trim, .21))
     elif pattern in ('grecas', 'mosaic', 'diamonds', 'lozenge'):
         # Орнамент из отдельных ромбов уходит к боковому шву.
         step = 3.3 if pattern in ('grecas', 'mosaic') else 4.6
@@ -1043,15 +898,15 @@ def cup_pattern(k, x, pattern, main, trim, back):
                 continue
             if pattern == 'diamonds' and col > 1:
                 continue
-            for row in range(5):
-                b = 60 - row*step
-                r = step * .47
+            for row in range(8):
+                b = 60 - row*step*FLAT
+                r, t = step*.47, step*.47*FLAT
                 shade_k = (.23 if row % 2 else .12) if pattern != 'diamonds' else (.82 if row % 2 else .28)
                 ink = mix(main, trim, shade_k)
-                k.poly([(x+a-r,b), (x+a,b+r), (x+a+r,b), (x+a,b-r)], ink)
+                k.poly([(x+a-r,b), (x+a,b+t), (x+a+r,b), (x+a,b-t)], ink)
                 if pattern in ('grecas', 'mosaic'):
-                    k.line([(x+a-r,b), (x+a,b-r), (x+a+r*.55,b-r*.45),
-                            (x+a,b+r*.1), (x+a-r*.4,b-r*.3)], main, .32)
+                    k.line([(x+a-r,b), (x+a,b-t), (x+a+r*.55,b-t*.45),
+                            (x+a,b+t*.1), (x+a-r*.4,b-t*.3)], main, .32)
         if pattern == 'lozenge':
             box(0, 59, 32, .65, '#efbc37')
     elif pattern == 'sash':
@@ -1101,7 +956,7 @@ def cup_pattern(k, x, pattern, main, trim, back):
         for i in range(9):
             # Собственная полоса с маленькими звёздами над фамилией.
             k.poly([(x+2+i*3.5+math.sin(j*math.pi/5)*(.52 if j%2 else 1.31),
-                     61+math.cos(j*math.pi/5)*(.52 if j%2 else 1.31)) for j in range(10)], trim)
+                     61+math.cos(j*math.pi/5)*FLAT*(.52 if j%2 else 1.31)) for j in range(10)], trim)
     elif pattern not in ('band', None):
         raise ValueError('Неизвестный узор сборной: ' + pattern)
 
@@ -1140,9 +995,8 @@ def officials():
     k = Kit(C['empty'])
     main, seam = hex2rgb('292932'), hex2rgb('15171f')
     white, silver = hex2rgb('eeebe0'), hex2rgb('878998')
-    for zone, back in ((Z_FRONT, False), (Z_BACK, True)):
-        shirt_zone(k, zone, main, seam, back=back)
-        neckline(k, zone, white, seam)
+    for zone in (Z_FRONT, Z_BACK):
+        shirt_zone(k, zone, main)
         for x in (zone[0]+1.3, zone[2]-1.3):
             k.line([(x,55),(x,63.8)], silver, .36)
     # Два кармана с клапанами. Под левым маленький знак с мячом.
@@ -1163,7 +1017,7 @@ def officials():
         k.poly([(16+d*.56,60.5),(16+d*4.8,63.9),(16+d*3.6,58.2)],white)
     collar_zone(k,white)
     sleeve_zone(k,main,cuff=white)
-    side_zone(k,main,seam)
+    side_zone(k,main)
     shorts_zone(k,shade(main,.82),trim=seam,waist=seam,hem=main)
     sock_zone(k,main,turn=white,turn2=main,band=(white,.763,.787))
     boots(k)
@@ -1176,9 +1030,8 @@ def studio():
     k = Kit(C['empty'])
     red, white = hex2rgb('ce142c'), hex2rgb('f5f6fb')
     dark, binding = hex2rgb('97152c'), hex2rgb('a51a2e')
-    for z, back in ((Z_FRONT, False), (Z_BACK, True)):
-        shirt_zone(k, z, red, dark, back=back)
-        neckline(k, z, white)
+    for z in (Z_FRONT, Z_BACK):
+        shirt_zone(k, z, red)
         # Короткий кант идёт от внешнего шва вперёд по косой.
         x = z[0]
         # Кокетка до горловины. Шов плавно сходит под мышку,
@@ -1193,7 +1046,7 @@ def studio():
             k.line([(start,35.5),(end,34.35)], white, .44)
     collar_zone(k, white)
     sleeve_zone(k, white, cuff=red)
-    side_zone(k, red, dark)
+    side_zone(k, red)
     k.rect(16,26.75,32,32,white)
     crest_shield(k, 23, 54.2, 1.82, hex2rgb('f6d696'), dark, white)
     shorts_zone(k, white, waist=shade(white,.92), hem=shade(white,.975))
