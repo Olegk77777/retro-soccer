@@ -395,6 +395,7 @@ export class Match {
       this.lastFrameHit=this.ball.frameImpact;
       for (const t of this.teams) {
         t.plan='auto';
+        t.coach.reset();
         t.memory.reset();
       }
       this._note=null;

@@ -2391,7 +2391,7 @@ export const CONFIG = {
       // Момент распознавания паса, горизонт и ширина поиска адресата.
       readPass: { reaction: .58, horizon: 1.26, lead: .38, near: 2.1,
         base: 1.25, stride: 2.8, width: 3.8, timeCost: 1.6 },
-      weight: .84, press: 3.9, retreat: 12, highLine: 24, lowLine: -15,
+      weight: .95, press: 3.9, retreat: 12, highLine: 24, lowLine: -15,
       width: .82, depth: .71, screen: 1.28, chase: .76,
       min: 5, max: 22, back: 6, look: .28, close: 2.6, radius: 13, fresh: .33, keep: 3.1,
     },
@@ -2406,6 +2406,14 @@ export const CONFIG = {
       base: .10, near: 1, far: 3.2, rush: 1, twist: .2, turn: .17, tired: .25,
       even: .35, worst: 3, cap: .28, power: 1, human: .6, level: 1, miss: .07,
     },
+    // План команды компьютера на матч (src/ai/coach-plan.js), в минутах:
+    // держим не меньше keep и меняем не больше swaps раз. До минуты start
+    // прессингуют те, чей стиль активнее keen, с chase отыгрываются (если у ног
+    // осталось legs сил), с hold берегут счёт. Прошли прессинг entries раз
+    // подряд или breaks раз за спину (past метров) — отдыхаем rest минут.
+    // swaps 0 оставляет обычную игру весь матч.
+    coach: { swaps: 4, keep: 6, start: 12, keen: 1.05, chase: 55, hold: 68, legs: .55,
+      entries: 4, breaks: 2, rest: 15, past: 2 },
     // Память о приёмах человека (src/ai/memory.js). power — сила ответа,
     // её даёт уровень: в общих числах 0, помнит только соперник человека.
     memory: {

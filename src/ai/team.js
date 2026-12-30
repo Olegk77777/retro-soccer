@@ -23,6 +23,7 @@ import {
 import { setPieces, spotToWorld } from '../setpieces.js';
 import { rebuildTeam, NEUTRAL_MODS } from '../roles.js';
 import { foeLayer } from '../difficulty.js';
+import { CoachPlan } from './coach-plan.js';
 import { Memory } from './memory.js';
 
 // У лицевой остаётся время на одно подключение. Считаем по движению
@@ -64,6 +65,7 @@ export class Team {
     this.passAge = 0;
     this.recovery = 0;
     this.plan = 'auto';
+    this.coach = new CoachPlan();   // план компьютера на матч
     this.memory = new Memory();     // приёмы живого соперника
     this.trap = null;
     this.wingRead=0;
@@ -180,6 +182,7 @@ export class Team {
   }
 
   readPlan() {
+    this.coach.think(this);
     this.memory.think(this);
     this.urgency = intent(this.plan, this.gameUrgency());
   }
