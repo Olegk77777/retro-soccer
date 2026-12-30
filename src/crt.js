@@ -544,6 +544,8 @@ export class CRTPipeline {
     this.target.setSize(w, h);
     this.target.texture.magFilter = this.target.texture.minFilter = filter;
     this.history.setSize(w, h);
+    // В копию никто не рисует, поэтому место под неё выделяем сами.
+    this.renderer.initRenderTarget(this.history);
 
     const u = this.material.uniforms;
     u.uTexel.value.set(1 / w, 1 / h);
@@ -665,7 +667,7 @@ export class CRTPipeline {
     // отстоит от новой уже на десятки пикселей.
     u.uHistory.value = this._cut > 0 || dt < 0 ? 0 : Math.exp(-Math.max(0, dt * 60 - 1) * .97);
     if (this._cut > 0) this._cut--;
-    aimGlare(camera,light?.flood ?? 0,light?.glare ?? 0);
+    aimGlare(camera,light?.lamp ?? 0,light?.glare ?? 0);
 
     this.renderer.setRenderTarget(cur);
     this.renderer.render(scene, camera);

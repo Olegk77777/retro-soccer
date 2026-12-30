@@ -623,7 +623,7 @@ export class GroundShadows {
     this.ball=ball;
     this.solar.update(sun,this.casters,ball);
     const flood=sun ? lightRig.uFlood.value : 1;
-    if(flood>0) this.night.update(camera,this.casters,ball);
+    if(lightRig.uLamps.value>0) this.night.update(camera,this.casters,ball);
     else this.night.off();
     const S = this.cfg;
     const d = this._dummy;

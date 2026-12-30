@@ -79,6 +79,8 @@ export function skyDome(scene) {
         vapor=mix(vapor,vec3(.39,.45,.52)*(1.03-.56*sheet),uAir.z);
         vapor=mix(vapor,vec3(.026,.035,.073)*(.63+.7*sheet),uFlood*(1.-uAir.w*.4));
         sky=mix(sky,vapor,cloud*.80*smoothstep(.035,.23,h));
+        // Дневное небо светлее травы под ним, иначе полдень похож на вечер.
+        sky*=mix(1.50,1.,max(uFlood,.6*uAir.z));
         vec3 warmth=mix(vec3(1.,.89,.67),vec3(1.,.54,.26),uAir.y);
         // Яркая сердцевина проявляется только в просвете и даёт ореол
         // через существующую оптику телевизора, когда солнце в кадре.
@@ -173,22 +175,30 @@ export const mistGLSL=roofGLSL+/* glsl */`
     vec3 sum=vec3(0.);
     // Сдвиг проб случайный и меняется с полем кадра. Остаток читается
     // обычным шумом камеры, а не сеткой.
-    float dither=fract(sin(dot(gl_FragCoord.xy+fract(uTime*7.13)*61.,vec2(12.9898,78.233)))*43758.5453);
+    float dither=.32+.36*fract(sin(dot(gl_FragCoord.xy+fract(uTime*7.13)*61.,vec2(12.9898,78.233)))*43758.5453);
     for(int i=0;i<4;i++) {
       vec3 m=uFloods[i]-uEye;
       float b=dot(m,ray), d=sqrt(max(.8,dot(m,m)-b*b));
       float from=atan(-b/d), arc=atan((len-b)/d)-from;
       vec2 inward=-normalize(uFloods[i].xz);
       float lit=0.;
-      for(int j=0;j<6;j++) {
-        vec3 q=ray*(b+d*tan(from+arc*(float(j)+dither)/6.))-m;
+      for(int j=0;j<8;j++) {
+        vec3 q=ray*(b+d*tan(from+arc*(float(j)+dither)*.125))-m;
         vec3 dir=normalize(q);
         float side=smoothstep(.28,.86,dot(normalize(dir.xz+1.e-4),inward));
         lit+=.05+side*smoothstep(.035,.20,-dir.y)*(1.-.55*smoothstep(.5,.95,-dir.y));
       }
       vec3 mid=uEye+ray*min(len,max(0.,b+d*tan(from+arc*.5)));
       float smoke=textureLod(uCloudMap,(mid.xz+mid.y*.6)*vec2(.0065,.0091)-uFront.xy*.0045,1.).r;
-      sum+=uMastTint[i]*uMastLevel[i]*(arc/d*lit/6.*(.45+1.1*smoke));
+      float body=.45+1.1*smoke;
+      if(uAir.z>.5) {
+        // Ливень идёт порывами. Полотна воды проходят сквозь луч, то
+        // вспыхивая, то редея, и падают быстрее, чем их несёт ветром.
+        vec2 n=vec2(mid.x*.7+mid.z*.7,mid.y*.42+uWinter.z*7.)*.021+uWinter.z*vec2(.021,0.);
+        float w=.62*textureLod(uCloudMap,n,0.).r+.38*textureLod(uCloudMap,n*vec2(2.7,1.3)+.31,0.).r;
+        body*=mix(1.,smoothstep(.34,.74,w)*1.7+.55,1.-.55*smoothstep(8.,24.,uEye.y));
+      }
+      sum+=uMastTint[i]*uMastLevel[i]*(arc/d*lit*.125*body);
     }
     return sum*uLampAir;
   }
@@ -206,10 +216,20 @@ export const mistGLSL=roofGLSL+/* glsl */`
     float low=1.-smoothstep(1.,18.,a.y+ray.y*span*.72);
     float bank=textureLod(uCloudMap,(a.xz+ray.xz*span*.82-wind)*vec2(.017,.006),1.).r;
     float density=.39+.61*coarse+.42*ribbon+.30*bank;
-    float k=uWinter.y>.0 ? mix(.023,.0108,high)*(.86+.34*low) : .0036;
+    float k=uWinter.y>.0 ? mix(.021,.0084,high)*(.86+.34*low) : .0030;
     float tau=k*density*span*(.65+.81*smoothstep(8.,89.,span));
+    if(uWinter.y>.0 && high>.0 && ray.y<-.02) {
+      // С трибуны туман виден сверху: это слой в рост человека и выше,
+      // который ветер собирает в гряды. Между ними трава чистая.
+      vec3 foot=uEye+ray*lengthToSurface;
+      vec2 q=foot.xz-wind*1.4;
+      float puff=.62*textureLod(uCloudMap,q*.0102,0.).r+.38*textureLod(uCloudMap,q*.0247+.37,0.).r;
+      float away=smoothstep(48.,112.,lengthToSurface);
+      float bed=(1.-exp(-3.2*max(0.,1.-foot.y/7.)))/max(.16,-ray.y);
+      tau=mix(tau,tau*.34+bed*.115*(.22+1.9*smoothstep(.40,.72,puff))*(.38+1.25*away),high);
+    }
     float fade=1.-exp(-tau);
-    vec3 scatter=mix(vec3(.368,.405,.437),vec3(.094,.110,.132),uFlood);
+    vec3 scatter=mix(vec3(.47,.51,.545),vec3(.050,.062,.084),uFlood);
     vec3 sun=normalize(vec3(uRoof.x,1.,uRoof.y));
     float forward=max(.0,dot(ray,sun));
     scatter+=uAir.y*vec3(.115,.054,.012)*(.26+.74*pow(forward,5.));

@@ -4054,11 +4054,11 @@ export const CONFIG = {
       dusk:['#28284a','#815d89','#ef8c73','#ffbc7e'],
       modes: {
         morning: {
-          label:'УТРО', sun:[-1.22,-2.61], until:[-1.33,-1.13], direct:4.42, tint:0xffdc9f,
+          label:'УТРО', sun:[-1.22,-2.61], until:[-1.33,-1.13], direct:4.42, tint:0xffe6bd,
           ambient:1.43, sky:0xd3def2, ground:0xada385, exposure:1.38,
-          horizon:['#6785ae','#bec1c3','#ffe0af','#fff2db'],
-          fog:0xebd7be, near:47, far:258, crowd:.59,
-          turf:[2.04,1.42,1.04], shade:[.204,.241,.48], grade:[.85,1.07,.56,.6], levels:[.02,.94],
+          horizon:['#5f8fc6','#a9cbe0','#eee9d8','#fff4e0'],
+          fog:0xdfe0da, near:47, far:258, crowd:.59,
+          turf:[2.20,1.68,1.46], shade:[.27,.31,.52], grade:[.96,1.12,.34,.6], levels:[.02,.94],
           shadow:.78,
         },
         day: {
@@ -4067,15 +4067,15 @@ export const CONFIG = {
           horizon:['#568cc2','#95c3e4','#e5f2ee','#fff4d4'],
           fog:0xc5c9c9, near:51, far:288, crowd:.69,
           // Солнце, свет в тени, передача цвета, контраст, тепло и виньетка.
-          turf:[1.64,1.39,1.53], shade:[.28,.35,.52], grade:[.92,1.08,.26,.48], levels:[.02,.94],
+          turf:[2.42,1.80,1.66], shade:[.46,.42,.50], grade:[.94,1.12,.26,.48], levels:[.02,.94],
           shadow:.79,
         },
         evening: {
           label: 'ВЕЧЕР', sun:[-.68,1.74], until:[.16,3.34], direct:3.9, tint:0xffe4c3,
           ambient:1.83, sky:0xc1d6ff, ground:0xa9a581, exposure:1.39,
-          horizon:['#556f9f','#c1acaf','#ffcfa2','#fff2bd'],
+          horizon:['#4c5f95','#b0909c','#ffb37c','#ffdf9c'],
           fog:0xd2ae94, near:46, far:265, crowd:.59,
-          turf:[1.77,1.26,1.08], shade:[.212,.312,.62], grade:[.92,1.09,.5,.68], levels:[.02,.93],
+          turf:[2.34,1.56,1.18], shade:[.27,.32,.60], grade:[1.0,1.13,.5,.68], levels:[.02,.93],
           shadow:.75,
         },
         night: {
