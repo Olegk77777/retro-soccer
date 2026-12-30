@@ -16,13 +16,23 @@ function scale(node,root) {
   }
   return k;
 }
-function onTop(node) {
-  const r=node.getBoundingClientRect();
-  if(!r.width || !r.height)return false;
-  const x=r.left+r.width/2,y=r.top+r.height/2;
+// Точка видна, если её не увёл прокрутка или край экрана.
+function visible(node,x,y) {
   if(x<0 || y<0 || x>innerWidth || y>innerHeight)return false;
+  for(let n=node.parentElement;n;n=n.parentElement){
+    if(getComputedStyle(n).overflow==='visible')continue;
+    const r=n.getBoundingClientRect();
+    if(x<r.left || y<r.top || x>r.right || y>r.bottom)return false;
+  }
+  return true;
+}
+function owns(node,x,y) {
   const top=document.elementFromPoint(x,y);
   return !!top && (node===top || node.contains(top) || top.contains(node));
+}
+function onTop(node) {
+  const r=node.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+  return !!r.width && !!r.height && visible(node,x,y) && owns(node,x,y);
 }
 
 export function measure(touch=document.body.classList.contains('touch')) {
@@ -33,14 +43,17 @@ export function measure(touch=document.body.classList.contains('touch')) {
     // Полоска страны на наклейке — печать, её повторяет флаг.
     if(!text || seen.has(p) || p.closest('svg,style,script,.country'))continue;
     seen.add(p);
-    const css=getComputedStyle(p);
-    if(css.visibility==='hidden' || +css.opacity===0 || !onTop(p))continue;
+    // Заголовок только для чтения с экрана сжат в точку.
+    const css=getComputedStyle(p),have=p.getBoundingClientRect().width;
+    if(have<4 || css.visibility==='hidden' || +css.opacity===0 || !onTop(p))continue;
     const size=parseFloat(css.fontSize)*scale(p,root);
     if(size<LETTER-.05)bad.push('буквы '+size.toFixed(1)+' «'+text.slice(0,24)+'»');
     // Сравниваем саму строку с её местом: тени и подложки шире текста по делу.
     line.selectNodeContents(walk.currentNode);
-    const need=line.getBoundingClientRect().width,have=p.getBoundingClientRect().width;
-    if(have>4 && need>have+2)bad.push((css.overflowX==='visible'?'выпирает':'обрезано')+' «'+text.slice(0,28)+'»');
+    const box=line.getBoundingClientRect(),name=' «'+text.slice(0,28)+'»';
+    if(box.width>have+2)bad.push((css.overflowX==='visible'?'выпирает':'обрезано')+name);
+    const y=box.top+box.height/2;
+    if([box.left+3,box.right-3].some(x=>visible(p,x,y) && !owns(p,x,y)))bad.push('перекрыто'+name);
   }
   if(touch)for(const b of root.querySelectorAll('button,input,select,a[href]')){
     if(!onTop(b))continue;

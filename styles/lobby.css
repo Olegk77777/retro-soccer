@@ -24,7 +24,7 @@
 .veil {
   z-index:-1;
   background:
-    linear-gradient(90deg,#050c1ff5 0,#060f26ed 18%,#071230b8 34%,#0712302e 47%,transparent 57%),
+    linear-gradient(90deg,#050c1ff7 0,#060f26f2 20%,#071230d9 34%,#07123042 47%,transparent 57%),
     linear-gradient(0deg,#050c1ff2 0,#050c1fa8 13%,#050c1f33 27%,transparent 38%),
     linear-gradient(180deg,#050c1fb8 0,transparent 19%);
 }
@@ -198,7 +198,7 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
 .column-page header button { width:var(--hit); height:var(--hit); border:1px solid var(--line); border-radius:var(--r); background:#0b1a40cc; }
 .page-body { flex:0 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent; }
 .page-body h3 { margin:1.05em 0 .4em; font:600 max(12px,.82em)/1.2 var(--ui); color:var(--muted); }
-.page-body h3:first-child { margin-top:0; }
+.page-body>h3:first-child { margin-top:0; }
 .page-body p { margin:0 0 1.3em; line-height:1.5; color:#dbe6fb; }
 :is(#level-modes,#duration-modes,#light-modes,#weather-modes) { display:grid; gap:4px; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
 .page-body :is(#level-modes,#duration-modes,#light-modes,#weather-modes) button, #random-conditions {
@@ -308,6 +308,8 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
     box-sizing:border-box; background:#0b1a40f5; box-shadow:20px 0 60px #0207168f;
   }
   .column-page header { margin-bottom:6px; }
+  /* Уровень и время переключаются плитками на обложке, здесь им нет места. */
+  #quick-menu .page-body>:not(#conditions-modes) { display:none; }
   .page-body #level-modes button { padding-inline:.1em; font-size:min(1em,1.92cqw); }
 }
 @container (max-width:700px) and (max-aspect-ratio:1/1) {

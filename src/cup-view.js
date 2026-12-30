@@ -256,9 +256,9 @@ export function mountCupView(teams,pair,ctrl) {
       else if(i===1)schedule(details,cup,group);
       else knockouts(details,cup);
     }
-    views.append(...buttons);
+    views.append(...buttons,tag('span','cup-note cup-saved',ctrl.note));
     if(game)views.append(reset);
-    main.append(hero,views,details,tag('p','cup-note',ctrl.note));
+    main.append(hero,views,details);
     select(cup.round>=(clubs?6:3)?2:0);
     focus(primary);
   }

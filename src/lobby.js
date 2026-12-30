@@ -119,6 +119,7 @@ function openPage(page,button,first) {
   owner=button;
   column.classList.add('away');
   button.setAttribute('aria-expanded','true');
+  note();
   page.hidden=false;
   page.querySelector('.page-body').scrollTop=0;
   first?.focus({preventScroll:true});

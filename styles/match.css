@@ -139,7 +139,8 @@ body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz
   .plan-options button:not([aria-pressed=true]):hover,.plan-actions button:not(#plan-done,#sub-confirm):hover { background:var(--raise); }
   :is(#plan-done,#sub-confirm):hover::before { background:#ffea73; }
 }
-@container (min-aspect-ratio:1/1) { .plan-legend b { margin-left:0; } }
+/* На широком экране направление атаки подписано в углу самой доски. */
+@container (min-aspect-ratio:1/1) { .plan-legend b { position:absolute; right:2.3em; bottom:2.1em; color:#ddfbd3; } }
 @container (max-aspect-ratio:1/1) {
   #tactics { font-size:max(14px,min(1.95cqw,1.7cqh)); grid-template:"head" auto "plans" auto "board" auto "legend" auto "info" auto "acts" auto / minmax(0,1fr); padding:1em; width:min(94%,46em); }
   .plan-options { grid-template-columns:repeat(3,1fr); }
@@ -169,6 +170,12 @@ body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz
   #plan-info { min-height:0; line-height:1.28; }
   .plan-actions { gap:4px; grid-template-columns:1fr 1fr; }
   .plan-actions button { padding:0 .3em; }
+}
+/* Самый узкий телефон на боку: доске отдаём ширину, иначе фамилии соседних
+   линий ложатся друг на друга. */
+@container (max-height:495px) and (max-width:760px) and (min-aspect-ratio:1/1) {
+  #tactics { grid-template-columns:14em minmax(0,1fr); gap:.4em .8em; }
+  #plan-board small { min-width:0; padding-inline:.18em; letter-spacing:-.01em; }
 }
 
 /* Замены. Строки те же, что в составах. На телефоне прокручиваются только

@@ -120,7 +120,7 @@
   grid-column:1/-1; justify-content:space-between; gap:.5em;
   font:700 min(4.1cqh,4.1cqw)/1.18 var(--tv-font); letter-spacing:.02em;
 }
-#album-team { gap:.45em; transform:skewX(var(--tv-skew)); min-width:0; white-space:nowrap; }
+#album-team { gap:.45em; transform:skewX(var(--tv-skew)); min-width:0; line-height:1.02; }
 #album-team .album-name { padding-right:.1em; }
 #album-team .flag { transform:skewX(11deg); }
 #album-switch { transform:skewX(var(--tv-skew)); gap:3px; }
@@ -209,7 +209,6 @@
   #roster h2 { font-size:clamp(14px,4.1cqw,17px); padding:.6em .5em; }
   .album-page { width:92%; gap:14px; }
   .album-page header { font-size:clamp(18px,5.2cqw,26px); }
-  #album-team { white-space:normal; line-height:1.02; }
   #album { align-items:start; }
   #album-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 4%; }
 }

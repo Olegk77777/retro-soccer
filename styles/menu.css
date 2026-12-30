@@ -98,7 +98,7 @@
 
 /* Справка. Рисунок с главными кнопками, под ним остальные приёмы. */
 #guide-topic { margin:.4em 0 1em; }
-#guide-list > div { display:flex; align-items:center; justify-content:space-between; gap:1em; min-height:3em; border-bottom:1px solid var(--hair); line-height:1.2; }
+#guide-list > div { display:flex; align-items:center; justify-content:space-between; gap:1em; min-height:2.72em; border-bottom:1px solid var(--hair); line-height:1.2; }
 .caps { flex:none; max-width:56%; display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:.2em .36em; color:var(--muted); text-align:right; }
 #tv-screen :where(#settings,#coach) kbd {
   display:inline-grid; place-items:center; min-width:1.9em; height:1.9em; padding:0 .45em; box-sizing:border-box;
