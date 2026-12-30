@@ -43,21 +43,23 @@ export async function gradeTurf(ctx,kind,scale) {
   avg/=w*h;
   warm/=w*h;
   const k=kind==='clean' ? 0 : kind==='worn' ? 1 : .32;
-  const contrast=T.contrast*(kind==='clean' ? .49 : 1);
+  const contrast=T.contrast*(kind==='clean' ? .58 : 1);
   const moisture=patches(w,h,scale*4.2,scale*3.3,725);
-  const shoots=patches(w,h,scale*.38,scale*.93,843);
+  const shoots=patches(w,h,scale*.42,scale*.78,843);
+  const growth=patches(w,h,scale*1.45,scale*1.07,1685);
   // Четыре карты могут прийти в один кадр. Красим полосами в памяти,
   // давая браузеру принять нажатие. На поле выводим только готовую карту.
   for(let y=0,i=0;y<h;y++) {
     if(y && y%48===0)await yieldUI();
     for(let x=0;x<w;x++,i+=4) {
       const tufts=shoots(x,y);
-      const dry=moisture(x+(.5+.5*tufts)*scale,y)+.37*tufts;
-      const delta=(pixels[i+1]-avg)*contrast+tufts*3.4;
+      const crown=growth(x+(.5+.5*tufts)*scale,y);
+      const dry=moisture(x+(.85+.85*crown)*scale,y)+.35*crown+.24*tufts;
+      const delta=(pixels[i+1]-avg)*contrast+tufts*2.5+crown*3.9;
       const soil=k*Math.min(1,Math.max(0,(pixels[i]-pixels[i+1]-warm-3)*.086));
-      pixels[i]=T.green[0]+delta+soil*42+dry*7.1;
-      pixels[i+1]=T.green[1]+delta-soil*8+dry*2.7;
-      pixels[i+2]=T.green[2]+delta*.86-soil*11-dry*3.5;
+      pixels[i]=T.green[0]+delta+soil*28+dry*5.8;
+      pixels[i+1]=T.green[1]+delta-soil*24+dry*2.1;
+      pixels[i+2]=T.green[2]+delta*.65-soil*13-dry*2.4;
     }
   }
   ctx.putImageData(image,0,0);
@@ -108,6 +110,28 @@ function paintWear(ctx,w,h,scale,wear) {
       cluster(x,lane,.65+rand()*3.4,.14+rand()*.8,5+rand()**2*87,false);
     }
   }
+  // Остатки рывков и торможений. Видны парами и короткими цепочками,
+  // с разрывами. Ближняя губа старого среза успевает подсохнуть.
+  for(let i=0;i<390;i++) {
+    const cx=(rand()-.5)*F.length,cz=(rand()-.5)*F.width;
+    const a=rand()*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);
+    const steps=2+Math.floor(rand()*6),stride=.81+.46*rand();
+    for(let j=0;j<steps;j++) {
+      const side=(j%2?1:-1)*(.08+.14*rand()), along=j*stride+rand()*.15;
+      const x=cx+dx*along-dz*side, z=cz+dz*along+dx*side;
+      const bite=rand(),size=.045+.114*bite;
+      if(bite<.35)continue;
+      ctx.globalAlpha=(.21+.63*wear)*bite;
+      ctx.fillStyle=bite>.81?'#342e1e':'#364e28';
+      ctx.beginPath();
+      ctx.ellipse(x,z,size,.28*size,a,0,2*Math.PI);
+      ctx.fill();
+      ctx.fillStyle='#b4a460';
+      ctx.beginPath();
+      ctx.ellipse(x+size*dx,z+size*dz,size*.42,size*.29,a+.7,0,2*Math.PI);
+      ctx.fill();
+    }
+  }
   ctx.restore();
 }
 
@@ -122,19 +146,24 @@ export function mow(ctx,pattern,scale) {
   ctx.translate(ctx.canvas.width/2,ctx.canvas.height/2);
   ctx.scale(scale,scale);
   const count=rings ? Math.ceil(Math.hypot(F.length,F.width)*.5/span) : pattern.tones.length;
-  const strip=(left,width,tone)=>{
+  const strip=(left,width,tone,start,end)=>{
     ctx.fillStyle=ctx.strokeStyle=tone<0?'#091d16':'#e3f6cb';
     ctx.globalAlpha=Math.abs(tone);
     ctx.beginPath();
     if(rings) {
-      ctx.arc(0,0,Math.max(.001,left+width*.5),0,Math.PI*2);
+      const r=left+width*.5;
+      ctx.arc(0,0,r,(start??0)/r,end==null?Math.PI*2:end/r);
       ctx.lineWidth=width;
       ctx.stroke();
     } else {
+      start??=-F.width*.5-1;
+      end??=F.width*.5+1;
       const x=left-F.length*.5;
-      const offset=z=>.056*Math.sin(z*.24+left*.15)+.032*Math.cos(z*.56);
-      for(let z=-36;z<=36;z+=2) ctx.lineTo(x+offset(z),z);
-      for(let z=36;z>=-36;z-=2) ctx.lineTo(x+width+offset(z),z);
+      const offset=z=>.042*Math.sin(z*.24+left*.15)+.016*Math.cos(z*.56);
+      for(let z=start;z<end;z+=2) ctx.lineTo(x+offset(z),z);
+      ctx.lineTo(x+offset(end),end);
+      for(let z=end;z>start;z-=2) ctx.lineTo(x+width+offset(z),z);
+      ctx.lineTo(x+width+offset(start),start);
       ctx.closePath();
       ctx.fill();
     }
@@ -142,16 +171,26 @@ export function mow(ctx,pattern,scale) {
   for(let i=0;i<count;i++){
     const base=i*span, tone=pattern.tones[i%pattern.tones.length]*T.mow;
     strip(base,span,tone);
-    for(let j=0;j<3;j++) {
-      const x=base+j*span/3;
-      strip(x,span/3,(rand()-.5)*.044);
-      // Колёса катка приминают траву по обеим сторонам прохода.
-      for(const offset of [.13,span/3-.26]){
-        strip(x+offset,.085+rand()*.065,-.032);
-        strip(x+offset+.125,.065,.017);
+    const passes=Math.round(span/2.5), step=span/passes;
+    for(let j=0;j<passes;j++) {
+      const x=base+j*step;
+      strip(x,step,(rand()-.5)*.038);
+      // Каток не оставляет две чёрные рельсы по всей длине поля.
+      // Вмятина и блик на её краю видны лишь на части прохода.
+      for(const offset of [.12,step-.24]){
+        strip(x+offset,.105,-.015);
+        for(let k=0;k<4;k++){
+          const a=rings?rand()*Math.PI*2*(x+offset):rand()*66-35;
+          const b=a+3+rand()*15;
+          strip(x+offset,.093+rand()*.065,-.014-rand()*.041,a,b);
+          strip(x+offset+.128,.062,.019,a,b);
+        }
+      }
+      for(let k=0;k<14;k++) {
+        const pos=x+step*rand(),a=rings?rand()*Math.PI*2*pos:rand()*69-35;
+        strip(pos,.04+rand()*.17,(rand()-.5)*.044,a,a+rand()*25+2);
       }
     }
-    for(let j=0;j<37;j++) strip(base+span*rand(),.035+rand()*.22,(rand()-.5)*.043);
   }
   ctx.restore();
 }
@@ -174,6 +213,50 @@ export function grassFibre(n) {
   }
   return a;
 }
+
+// У микроскопических волокон и метровых пятен разный рисунок.
+// R — освещённость среза, G — боковой уклон, B и A — плотность
+// и мелкие перепады высоты. Все четыре канала фильтруются вместе.
+export function turfGrain(n) {
+  const fibre=grassFibre(n), data=new Uint8ClampedArray(n*n*4);
+  const rand=generator(9723);
+  const noise=new Float32Array(n*n);
+  for(let i=0;i<noise.length;i++)noise[i]=rand()*2-1;
+  // Размеры плитки и ячеек — степени двойки. Интерполируем через границу.
+  function layer(x,y,size) {
+    const mask=n/size-1, i=x/size|0, j=y/size|0;
+    const next=(i+1)&mask, row=j*n, below=((j+1)&mask)*n;
+    const tx=x/size-i, ty=y/size-j;
+    const u=tx*tx*(3-2*tx),v=ty*ty*(3-2*ty);
+    return (noise[row+i]*(1-u)+noise[row+next]*u)*(1-v)
+      +(noise[below+i]*(1-u)+noise[below+next]*u)*v;
+  }
+  for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++,i++) {
+    data[4*i]=fibre[i];
+    data[4*i+1]=128+.71*(fibre[y*n+((x-1)&(n-1))]-fibre[y*n+((x+1)&(n-1))]);
+    data[4*i+2]=128+78*layer(x,y,16)+52*layer(x,y,8)+36*layer(x,y,4);
+    data[4*i+3]=128+88*layer(x,y,2)+44*layer(x,y,4)+26*noise[i];
+  }
+  return new Uint8Array(data.buffer);
+}
+
+// Плоскость и стебли используют одно направление прохода. У колец
+// ось касательная, в самой центральной точке у неё нулевая длина.
+export const mowerGLSL=/* glsl */`
+  uniform float uMowing;
+  float swath(vec2 p,float halfLength,float scatter,out vec2 nap) {
+    float track=p.x+halfLength;
+    nap=vec2(0.,1.);
+    if(uMowing<0.) {
+      track=length(p);
+      nap=vec2(-p.y,p.x)/max(.1,track);
+    } else {
+      track-=.042*sin(p.y*.24+track*.15)+.016*cos(p.y*.56);
+    }
+    float roll=sin((track+scatter)*3.141593/abs(uMowing));
+    return smoothstep(-.061,.061,roll)*2.-1.;
+  }
+`;
 
 // Расстояние до ближайшей полосы, в метрах. Линия не размазывается
 // в крупном плане и не прерывается на дальней бровке. Наружная кромка

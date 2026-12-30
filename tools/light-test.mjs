@@ -46,7 +46,7 @@ test('геометрия козырька покрывает овальную ч
   assert.ok(Math.abs(cut('evening'))<4);
 });
 
-import {grassFibre, gradeTurf} from '../src/turf.js';
+import {grassFibre, gradeTurf, strikeTrace, turfGrain} from '../src/turf.js';
 test('трава воспроизводится без случайности матча и сохраняет полутона', () => {
   const a=grassFibre(128);
   assert.deepEqual(a,grassFibre(128));
@@ -76,7 +76,6 @@ test('оттенки зелени меняются участками, сохр�
   assert.ok(slope*4/a.length<2);
 });
 
-import { strikeTrace } from '../src/turf.js';
 test('След от удара остаётся за мячом только при контакте с газоном',()=>{
   const kick=(v,y=CONFIG.ball.radius,x=3,z=-2)=>strikeTrace({x,y,z},{x:v,z:0});
   assert.equal(kick(5),null);
@@ -87,4 +86,29 @@ test('След от удара остаётся за мячом только п�
   assert.equal(right.strength,left.strength);
   assert.ok(right.strength>kick(18).strength);
   assert.ok(kick(50).strength<=1);
+});
+
+test('микрорельеф травы бесшовный, на расстоянии сохраняются пятна роста без направленных штрихов', () => {
+  const n=256, map=turfGrain(n);
+  assert.equal(map.length,n*n*4);
+  assert.deepEqual(map,turfGrain(n));
+  // Проверяем стык с соседней плиткой по обеим осям, а не только
+  // совпадение средних. При заливке случайными числами этот тест не пройдёт.
+  function change(channel,dx,dy,edge=false) {
+    let sum=0,count=0;
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++) {
+      if(edge && (dx?x:y)!==n-1)continue;
+      const index=(x,y)=>4*((y%n)*n+x%n)+channel;
+      sum+=Math.abs(map[index(x,y)]-map[index(x+dx,y+dy)]);
+      count++;
+    }
+    return sum/count;
+  }
+  for(const c of [2,3]) {
+    const x=change(c,1,0),y=change(c,0,1);
+    assert.ok(x/y>.8 && x/y<1.25);
+    assert.ok(change(c,1,0,true)<x*1.5 && change(c,0,1,true)<y*1.5);
+    assert.ok(change(c,19,9)>x*1.5);
+  }
+  assert.ok(change(2,1,0)<change(3,1,0)*.6);
 });

@@ -6,7 +6,7 @@ import { lightSources } from './daylight.js';
 import { sunRig, roofGLSL } from './canopy.js';
 import { environmentGLSL, ballGLSL } from './material-light.js';
 import { filmGLSL, loadRelief, waterRig } from './wet-grass.js';
-import { chalkGLSL, grassFibre } from './turf.js';
+import { chalkGLSL, mowerGLSL, turfGrain } from './turf.js';
 import { airRig, airState } from './stadium-air.js';
 import { sunlightTime } from './solar-cycle.js';
 import { matchClimate, snowCover } from './conditions.js';
@@ -14,11 +14,11 @@ import { trackRig, snowGLSL } from './winter.js';
 import { damageRig, marksGLSL } from './ground-marks.js';
 import { LightScore } from './light-score.js';
 
-// Мелкие пучки в один канал. Карта замыкается по обоим краям.
+// Волокна, наклон и плотность травы. Карта замыкается по обоим краям.
 // Собственный генератор не вмешивается в случайный выбор передач.
 function turf() {
-  const n=512,map=grassFibre(n);
-  const texture = new THREE.DataTexture(map, n, n, THREE.RedFormat);
+  const n=512,map=turfGrain(n);
+  const texture = new THREE.DataTexture(map, n, n, THREE.RGBAFormat);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -145,7 +145,7 @@ export function surfaceLight(shader, kind) {
     shader.uniforms.uLine={value:CONFIG.atmosphere.pitchTexture.line};
     shader.uniforms.uPitch={value:new THREE.Vector4(F.length/2,F.width/2,F.boxDepth,F.boxHalfWidth)};
     shader.uniforms.uBlades = { value: CONFIG.atmosphere.pitchTexture.grain };
-    shader.fragmentShader = chalkGLSL+marksGLSL+filmGLSL+snowGLSL+'uniform float uBlades,uMowing;\n' + shader.fragmentShader;
+    shader.fragmentShader = mowerGLSL+chalkGLSL+marksGLSL+filmGLSL+snowGLSL+'uniform float uBlades;\n' + shader.fragmentShader;
   }
   // Только прямой свет скрывается за крышей. Небо и отражение от газона
   // остаются даже на тёмной половине. Мяч сохраняет яркость на дальнем плане.
@@ -219,9 +219,11 @@ export function surfaceLight(shader, kind) {
       outgoingLight+=spill(vStadium)*(.09+diffuseColor.rgb);`,
     apron:`
       float verge=smoothstep(.0,.048,outgoingLight.g-outgoingLight.r);
-      float clump=texture2D(uTurf,vStadium.xz*vec2(.035,.047)).r-.46;
+      float clump=texture2D(uTurf,vStadium.xz*vec2(.035,.047)).a-.5;
       float grain=texture2D(uTurf,vStadium.xz*.75).r-.46;
-      outgoingLight*=1.+verge*(.49*clump+1.1*grain);
+      outgoingLight*=1.+verge*(.44*clump+1.1*grain);
+      float edgeTone=dot(outgoingLight,vec3(.24,.65,.11));
+      outgoingLight=mix(outgoingLight,vec3(edgeTone),.16*verge);
       vec3 tint=mix(vec3(1.04),uTurfDay*.94,verge);
       vec3 apron=tint*mix(uTurfShade*uDiffuse*skyLight(vStadium),vec3(1.),daylight(vStadium));
       outgoingLight*=mix(apron,fieldLight(vStadium.xz)*vec3(.68,.75,.91),uFlood);
@@ -238,43 +240,67 @@ export function surfaceLight(shader, kind) {
       float dist=distance(cameraPosition,vStadium);
       vec4 soil=texture2D(uRelief,.5+p/(2.*uPitch.xy));
       vec2 warp=soil.ba-.5;
-      vec2 uv=p*.78+.16*warp;
-      float fine=texture2D(uTurf,uv).r-.46;
-      float clump=texture2D(uTurf,mat2(.152,.052,-.038,.179)*uv).r-.46;
-      float rough=texture2D(uTurf,mat2(.037,.029,-.021,.038)*p+warp*.092).r-.46;
-      float tuft=texture2D(uTurf,mat2(.022,.012,-.018,.059)*p+.26-warp*.061).r-.46;
-      float nearGrass=1.-smoothstep(5.,25.,dist);
-      float blades=(fine*1.6+clump*.60)*nearGrass+rough*.29+tuft*.32;
-      // Стебли ложатся вдоль прохода катка. С противоположной трибуны
-      // светлая и тёмная полосы меняются местами. На линии блика нет.
+      // По мере удаления короткий срез уходит в средний тон. Издали
+      // видны отдельные куртины и плотность травы, без увеличенных лезвий.
+      vec4 blade=texture2D(uTurf,p*.93+.016*warp);
+      vec4 crown=texture2D(uTurf,mat2(.25,.093,-.107,.294)*p+warp*.009);
+      vec4 sod=texture2D(uTurf,mat2(.048,.024,-.028,.058)*p+.005*warp);
+      vec4 bed=texture2D(uTurf,mat2(.021,-.009,.012,.027)*p+.38-warp*.002);
+      float fine=blade.r-.46;
+      float clump=crown.a-.5, rough=sod.a-.5, tuft=bed.a-.5;
+      float nearGrass=1.-smoothstep(4.,19.,dist);
+      float grazing=1.-smoothstep(.08,.47,cameraPosition.y/max(.1,dist));
+      float blades=(fine*1.82+clump*.84+(blade.g-.5)*.54)*nearGrass
+        +rough*.33+tuft*.15+(crown.b-.5)*.38;
       vec2 view=(cameraPosition.xz-p)/max(.01,dist);
-      vec2 nap=vec2(0.,1.);
-      float track=p.x+uPitch.x;
-      if(uMowing<0.) {
-        track=length(p);
-        nap=vec2(-p.y,p.x)/max(.1,track);
-      }
-      float roll=sin((track+.044*sin(p.y*.24)+tuft*.29)*3.141593/abs(uMowing));
-      float glint=dot(nap,view)*(.184+.036*nearGrass+tuft*.16)*(smoothstep(-.09,.09,roll)-.5);
-      // На дальнем плане остаются участки разного цвета. У ближней
-      // бровки скользящий свет выделяет кончики стеблей на каждом проходе.
+      vec2 nap;
+      float laySign=swath(p,uPitch.x,.16*rough+.09*clump,nap);
       float sweep=dot(view,view);
-      // Сырая земля между пучками темнее, освещённые семена блестят
-      // по направлению к камере. Крупный разнотон остаётся и на общем плане.
+      // В зазорах под стеблями остаётся рельеф. При малом угле луч
+      // проходит несколько пучков. Их тени перекрываются и гасят блеск.
+      #ifndef GRASS_TIPS
+        float cover=nearGrass*grazing;
+        vec2 q=mat2(.083,-.132,.132,.083)*p;
+        vec2 dx=dFdx(q),dy=dFdy(q);
+        if(cover>.001) {
+          vec2 along=mat2(.083,-.132,.132,.083)*view;
+          vec4 roots=textureGrad(uTurf,q,dx,dy);
+          vec4 ends=textureGrad(uTurf,q+along*(.012+.025*roots.b),dx,dy);
+          blades+=cover*(.83*(roots.r-.46)+1.14*(ends.a-.5)+.61*(ends.b-.5)-.06);
+        }
+      #else
+        blades*=.58;
+      #endif
+      float facing=dot(nap,view);
+      // Там, где чаще разворачиваются, ворс уже не лежит по катку.
+      float scuff=smoothstep(.12,.54,soil.g+.21*rough+.15*tuft)*uWear;
+      // Сверху лучше видны следы валика, с трибуны — наклон листа.
+      // У обратной трибуны отблеск должен ещё перекрыть исходный тон полосы.
+      float toward=facing+.097*(1.-sweep)+.76*min(0.,facing);
+      float glint=toward*laySign*(.113+.023*soil.b+.11*(bed.b-.5))*(1.-.86*scuff);
       float darkPatch=.88-.77*soil.b;
-      float straw=clamp(.52+1.15*rough+tuft*1.2-.5*darkPatch,0.,1.);
+      float young=bed.b-.5;
+      float straw=clamp(.20+.35*rough+.20*tuft-.51*young+.35*darkPatch,0.,1.);
       vec3 grass=outgoingLight;
       float grey=dot(grass,vec3(.24,.65,.11));
-      grass=mix(grass,vec3(grey),.14+.16*uWet+.10*uAir.y);
-      grass*=mix(vec3(.83,.91,.89),vec3(1.26,1.07,.88),straw);
-      outgoingLight=grass*(.85+.23*darkPatch);
-      outgoingLight*=1.-glint+sweep*(.032+.045*nearGrass);
-      outgoingLight+=vec3(.008,.013,.006)*sweep*sweep*(1.+rough);
+      grass=mix(grass,vec3(grey),.165+.10*uWet+.06*uAir.y+.037*uFlood);
+      grass*=mix(vec3(.88,.96,.96),vec3(1.21,1.05,.78),straw);
+      outgoingLight=grass*(.855+.245*darkPatch+.13*(sod.b-.5)+.12*young);
+      // Остаток предыдущего поперечного покоса. Видны только короткие
+      // участки там, где сохранился старый наклон травы.
+      float crossCut=sin((p.y+.16*soil.b+uPitch.y)*.5544);
+      float oldNap=(smoothstep(-.16,.16,crossCut)-.5)*(.018+.084*soil.b)*step(0.,uMowing);
+      outgoingLight*=1.-glint+sweep*.05+oldNap*(1.-scuff);
+      outgoingLight*=mix(1.067,.898,smoothstep(32.,82.,dist));
+      outgoingLight*=mix(vec3(1.),vec3(1.13,.78,.70),scuff);
+      // Скользящий взгляд открывает светлую изнанку. С другой стороны
+      // того же прохода видны тёмные промежутки у корней.
+      outgoingLight+=vec3(.012,.017,.011)*sweep*sweep*(1.-.40*facing*laySign)*(1.+rough);
       // На истёртых склонах проступают корни и глина. Вода собирается
       // ниже, а соседняя трава темнеет постепенно по мере увлажнения.
       float scrape=smoothstep(.38,.85,soil.g+(rough+fine*.64+clump)*.18);
       float bare=scrape*mix(.07,.88,uWear)*(.74+.26*uWet);
-      vec3 clay=mix(vec3(.146,.092,.044),vec3(.084,.057,.034),soil.b);
+      vec3 clay=mix(vec3(.159,.111,.055),vec3(.092,.061,.038),soil.b);
       outgoingLight=mix(outgoingLight,clay*(.95+rough+.58*fine),bare);
       // Частые опоры сначала меняют направление ворса. Когда рвутся
       // корни, проступает грунт. В борозде пятки он виден уже с первого срыва.
@@ -283,7 +309,7 @@ export function surfaceLight(shader, kind) {
       if(uMarked>.5) {
         // На масштабе кадра остаётся светлая солома. Лишь в местах,
         // где шипы много раз прошли по раскисшей кочке, видна сама почва.
-        float gaps=texture2D(uTurf,mat2(.011,.014,-.012,.016)*p+.083*warp).r-.46;
+        float gaps=texture2D(uTurf,mat2(.011,.014,-.012,.016)*p+.083*warp).a-.5;
         float fleck=1.29*clump+.58*fine+1.68*tuft+1.38*rough+1.24*gaps;
         float fragile=.93*soil.g+.38*soil.b+1.04*(soil.a-.5)+fleck;
         float pressure=damage.r*(.71+.4*uWear);
@@ -312,8 +338,13 @@ export function surfaceLight(shader, kind) {
         outgoingLight=mix(outgoingLight,mud,torn);
         outgoingLight*=1.-.31*broken*(1.-yellow);
       }
-      float white=chalk(p,clump+fine*.72)*(1.-.12*laid-.29*torn);
-      vec3 chalkColor=vec3(.76,.78,.748)*(.93+.18*clump);
+      float white=chalk(p,clump+fine*.84+rough*.51)*(1.-.12*laid-.29*torn);
+      // Краска покрывает концы. В просветах и на срывах видны корни.
+      white*=clamp(.953+.17*rough+nearGrass*(.27*clump+.28*fine),.52,1.);
+      #ifdef GRASS_TIPS
+        white*=.45+.55*smoothstep(.0,.68,vLeaf.z);
+      #endif
+      vec3 chalkColor=vec3(.70,.73,.69)*(.91+.23*clump);
       outgoingLight=mix(outgoingLight,chalkColor,white);
       outgoingLight*=max(.12,1.+blades*uBlades*(1.-.71*torn));
       if(uWinter.x>.0)outgoingLight=snowOnGrass(outgoingLight,p,soil,white,fine,rough,tuft,clump);
@@ -325,19 +356,30 @@ export function surfaceLight(shader, kind) {
         // крыши пересекает и известь, и блик, и саму фактуру дёрна.
         vec3 ray=normalize(vec3(uRoof.x,1.,uRoof.y));
         float back=clamp(-dot(ray.xz,view),0.,1.);
-        float lean=roll*dot(ray.xz,nap);
+        float lean=laySign*dot(ray.xz,nap);
         float flash=max(.0,fine+rough*.48+clump*.62);
-        float tips=(.028+.32*back*back)*(.55+.34*lean+rough*.67+tuft*.75+flash*flash*5.);
+        float tips=(.038+.34*back*back)*(.61-.14*lean+rough*.59+tuft*.58+flash*flash*4.);
+        // Когда смотрим вдоль солнечных лучей, стебли заслоняют
+        // собственные тени. Светлое пятно смещается вместе с ракурсом.
+        float faceSun=max(.0,dot(ray,(cameraPosition-vStadium)/max(.01,dist)));
+        float gleam=faceSun*faceSun;
+        gleam*=gleam;
+        gleam*=gleam;
+        float cut=(.64+.5*soil.b-.28*glint+.82*rough+.78*clump)*(1.-bare);
+        tips+=.41*gleam*cut;
+        // Небольшой изгиб травы вокруг следов даёт боковой свет на солнце.
+        float slope=dot(ray.xz,vec2(sod.b-.5,crown.b-.5));
+        outgoingLight*=1.+sun*(1.-white)*(.24*slope-.018*lean);
         vec3 sky=mix(uTurfShade*uDiffuse,vec3(.35,.43,.57)*uDiffuse,white);
         sky+=vec3(.042,.034,.06)*(darkPatch-.31);
         sky*=skyLight(vStadium);
         lit=tint*mix(sky,vec3(1.03,1.,.96),sun);
-        outgoingLight+=vec3(.196,.15,.068)*tips*sun*(1.-white)*(1.-torn);
+        outgoingLight+=vec3(.133,.179,.084)*tips*sun*(1.-white)*(1.-torn);
       } else lit=vec3(0.);
       if(uFlood>0.) {
-        vec3 night=fieldLight(p)*mix(vec3(.79,.92,.84),vec3(.95,1.,1.04),white);
+        vec3 night=fieldLight(p)*mix(vec3(.909,.94,.79),vec3(.95,1.,1.04),white);
         float rim=smoothstep(.2,1.1,length(p*vec2(.014,.021)));
-        night*=mix(vec3(1.29,1.31,1.56),vec3(.83,.85,1.03),rim)*(1.-white)+white;
+        night*=mix(vec3(1.32,1.34,1.52),vec3(.84,.86,.98),rim)*(1.-white)+white;
         lit=mix(lit,night,uFlood);
       }
       if(uWet>.5) {
@@ -354,7 +396,7 @@ export function surfaceLight(shader, kind) {
       if(uWet>.5) {
         float streak=texture2D(uTurf,mat2(.012,.036,-.007,.092)*p+.72+.12*warp).r-.46;
         float film=clamp(.48*soil.b+.44*soil.r+.21*soil.a-.025,0.,1.);
-        float lay=roll*(1.-.52*bare)*(1.-laid);
+        float lay=laySign*(1.-.52*bare)*(1.-laid);
         float fibre=rough+fine*.83+streak*.7+.19*(soil.a-.5);
         vec3 bounce=wetLight(vStadium,fibre,clump+tuft+streak,nap,film,lay);
         outgoingLight+=bounce*(1.-.84*white)*(1.-.32*torn-.07*laid);

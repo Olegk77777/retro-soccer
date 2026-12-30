@@ -1,6 +1,6 @@
 // Испытание модели в студии. Таблица движений загружается только по запросу.
-import {loadClip,sampleClip} from './gnm-clip.js?v=cup136';
-import {bindRig,readRig,withHeadPose} from './gnm-face.js?v=cup136';
+import {loadClip,sampleClip} from './gnm-clip.js?v=grass138';
+import {bindRig,readRig,withHeadPose} from './gnm-face.js?v=grass138';
 
 const $=id=>document.getElementById(id);
 const DEMO_FPS=30, DEMO_LENGTH=8;
@@ -80,7 +80,7 @@ export function makePanel(play,selected) {
     if(table)return;
     info.textContent='Загружаем движения…';
     try {
-      const response=await (pending??=fetch('./models/gnm-face.bin?v=cup136').then(r=>{
+      const response=await (pending??=fetch('./models/gnm-face.bin?v=grass138').then(r=>{
         if(!r.ok)throw Error('Не удалось открыть таблицу GNM');
         return r.arrayBuffer();
       }));
@@ -104,9 +104,9 @@ export function makePanel(play,selected) {
     if(demo)for(let i=0;i<count;i++)sampleDemo(i/fps,table,motion.values.subarray(i*68,i*68+68));
     save.disabled=true;
     try {
-      const {archive,makeHead}=await import('./gnm-export.js?v=cup136');
+      const {archive,makeHead}=await import('./gnm-export.js?v=grass138');
       if(!toHead) {
-        const r=await fetch('./models/gnm-head.bin?v=cup136');
+        const r=await fetch('./models/gnm-head.bin?v=grass138');
         if(!r.ok)throw Error('Не удалось открыть таблицу GNM Head');
         toHead=makeHead(await r.arrayBuffer());
       }

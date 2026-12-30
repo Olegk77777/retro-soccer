@@ -45,7 +45,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=cup136')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=grass138')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
