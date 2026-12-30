@@ -93,4 +93,4 @@ writeJSON(resolve(PACKS, TARGET, 'pack.json'), {
 
 console.log(`Готово: пак ${TARGET} собран из ${aliases.source}.`);
 console.log('  сборных в Кубке мира',cup.teams.length);
-console.log('  псевдонимов в десяти новых заявках',Object.values(squads).reduce((n,t)=>n+t.squad.length+t.bench.length,0));
+console.log('  псевдонимов в дополнительных заявках',Object.values(squads).reduce((n,t)=>n+t.squad.length+t.bench.length,0));

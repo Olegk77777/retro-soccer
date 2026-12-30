@@ -28,16 +28,16 @@
   },
   "teams": {
     "home": {
-      "name": "БРАЗИЛИА",
-      "short": "БРЗ",
+      "name": "БРАЗИЛИЯ",
+      "short": "БРА",
       "kits": {
         "home": "./textures/kits/legends-gold-home.png",
         "goalkeeper": "./textures/kits/legends-gold-gk.png"
       }
     },
     "away": {
-      "name": "ГАЛЛИЯ",
-      "short": "ГАЛ",
+      "name": "ФРАНЦИЯ",
+      "short": "ФРА",
       "kits": {
         "home": "./textures/kits/legends-blue-home.png",
         "goalkeeper": "./textures/kits/legends-blue-gk.png"

@@ -106,7 +106,14 @@ export function specialist(team,type,x,z) {
   let key;
   if(type==='corner') key=z*team.side>0?'right':'left';
   else if(type==='penalty') key='penalty';
-  else if(type==='free' && dist<36) key=dist>26?'distant':'free';
+  else if(type==='free' && dist<36) {
+    // На ударную позицию выходит только специалист. У бровки и после
+    // его замены остаются обычные подающие из командной схемы.
+    const gk=team.keeper, k=CONFIG.restart.free;
+    if(gk?.ability?.traits.keeperKick && !gk.sentOff && !(gk.downT>0) &&
+       dist<=k.shotRange && CONFIG.field.length/2-team.side*x>=dist*k.angle)return gk;
+    key=dist>26?'distant':'free';
+  }
   else return null;
   const p=(team.roster||team.players)[d[key]];
   return p && !p.sentOff && !p.isKeeper && !(p.downT>0) ? p : null;

@@ -42,6 +42,7 @@ function position(player,index) {
 function teamSheet(team, openPlayer, style) {
   const panel = document.createElement('section');
   const title = document.createElement('h2');
+  if (team.name.length > 12) title.className = 'long';
   title.append(flag(team), span(caption(team.name), 'tv-caption'));
   if(openPlayer)title.append(span(formation(style.tactics),'roster-formation'));
   panel.append(title);
@@ -49,7 +50,7 @@ function teamSheet(team, openPlayer, style) {
     const row = openPlayer
       ? button('', () => openPlayer(i), `${player.number} · ${player.name}`)
       : document.createElement('div');
-    row.className = 'roster-row';
+    row.className = player.name.length > 9 ? 'roster-row long' : 'roster-row';
     row.append(span(player.number, 'roster-num'), span(caption(player.name), 'tv-caption'));
     if(openPlayer){
       const role=position(player,i);

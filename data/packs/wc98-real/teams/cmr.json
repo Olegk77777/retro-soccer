@@ -1,0 +1,1638 @@
+{
+  "name": "КАМЕРУН",
+  "cover": 10,
+  "style": "cmr98",
+  "study": {
+    "period": "ЧМ-1998",
+    "searchName": "Cameroon World Cup 1998",
+    "plan": {
+      "lines": [
+        [
+          4,
+          5,
+          6
+        ],
+        [
+          3,
+          20,
+          8,
+          10,
+          15
+        ],
+        [
+          7,
+          21
+        ]
+      ],
+      "route": "mixed",
+      "backs": "both",
+      "press": "high",
+      "pace": "fast",
+      "kickoff": [
+        7,
+        21
+      ],
+      "setPieces": {
+        "right": 3,
+        "left": 15,
+        "near": 7,
+        "penalty": 10,
+        "free": 10,
+        "distant": 3
+      }
+    },
+    "sources": {
+      "rsssf": "https://www.rsssf.org/tables/98full.html#cam",
+      "numbers": "https://www.planetworldcup.com/CUPS/1998/squad_cmr98.html",
+      "size": "https://footballsquads.co.uk/national/worldcup/wc1998/cameroon.htm",
+      "match1": "https://www.planetworldcup.com/CUPS/1998/groupb_cmr_v_aut.html",
+      "match2": "https://www.planetworldcup.com/CUPS/1998/groupb_ita_v_cmr.html",
+      "match3": "https://www.planetworldcup.com/CUPS/1998/groupb_chi_v_cmr.html",
+      "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/cdss2jypfpayjhdbkpom-compressed.pdf#page=43",
+      "press": "https://www.the-independent.com/sport/football-polster-averts-cameroon-upset-1164494.html",
+      "foot4": "https://www.transfermarkt.com/cameroon/kader/verein/3434/saison_id/1998/plus/1",
+      "foot5": "https://www.transfermarkt.co.uk/cameroon/kader/verein/3434/saison_id/1998/plus/1",
+      "foot3": "https://www.sofascore.com/football/player/pierre-wome/1901",
+      "left": "https://iol.co.za/capeargus/sport/2002-01-21-mboma-magic-seals-1-0-win-for-cameroon/"
+    },
+    "note": "Схема из отчёта до удаления №5. Быстрый №21 выбран в пару капитану по третьему туру. Вариант первых игр — более мощный №18. №10 начинает позади дуэта. Оценки, индивидуальные приёмы и часть назначений на стандарты реконструированы. Когда в источниках нет рабочей ноги, выбор в игре сделан по позиции и характеру действий.",
+    "confidence": "medium"
+  },
+  "squad": [
+    {
+      "name": "CMR-1",
+      "number": 1,
+      "height": 183,
+      "build": 1,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Опыт в воротах",
+        "detail": "Не реагирует на первый замах. Придержи мяч, если крайние ещё не успели разойтись.",
+        "traits": [
+          "line",
+          "launch"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report"
+        ],
+        "level": 85,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В обзоре особо отмечено спокойствие вратаря на его третьем турнире."
+      },
+      "skills": {
+        "speed": 2,
+        "acceleration": 9,
+        "agility": 16,
+        "strength": 23,
+        "stamina": 9,
+        "control": 7,
+        "dribble": 1,
+        "shortPass": 13,
+        "longPass": 22,
+        "crossing": 3,
+        "finishing": 1,
+        "longShot": 3,
+        "power": 21,
+        "heading": 3,
+        "setPiece": 2,
+        "tackle": 1,
+        "marking": 2,
+        "interception": 2,
+        "positioning": 89,
+        "aerial": 24,
+        "vision": 14,
+        "movement": 1,
+        "instinct": 1,
+        "composure": 94,
+        "leadership": 94,
+        "reflexes": 92,
+        "handling": 88,
+        "rushing": 77
+      },
+      "face": "p02",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.15,
+        "long": -0.38,
+        "jaw": 0.37,
+        "profile": -0.06,
+        "cheek": 0.3,
+        "wing": 0.22,
+        "orbit": -0.24,
+        "lips": 0.29,
+        "chin": -0.06,
+        "mouth": 0.06,
+        "asymmetry": 0.03,
+        "lids": [
+          0.2,
+          0.2
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#0c7047"
+    },
+    {
+      "name": "CMR-4",
+      "number": 4,
+      "height": 183,
+      "build": 0.99,
+      "skin": "#512e22",
+      "hair": "long",
+      "hairColor": "#15110f",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Отбор в движении",
+        "detail": "Ускоряется навстречу приёму и выбивает мяч до разворота. Если не успел, дай либеро время.",
+        "traits": [
+          "stop",
+          "cover"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot4"
+        ],
+        "level": 85,
+        "confidence": "high",
+        "basis": "В старте 3 из 3. В отчёте отмечены персональная опека и сила в воздухе."
+      },
+      "skills": {
+        "speed": 88,
+        "acceleration": 90,
+        "agility": 67,
+        "strength": 81,
+        "stamina": 78,
+        "control": 71,
+        "dribble": 63,
+        "shortPass": 76,
+        "longPass": 72,
+        "crossing": 55,
+        "finishing": 43,
+        "longShot": 59,
+        "power": 72,
+        "heading": 81,
+        "setPiece": 52,
+        "tackle": 94,
+        "marking": 89,
+        "interception": 82,
+        "positioning": 79,
+        "aerial": 92,
+        "vision": 69,
+        "movement": 59,
+        "instinct": 49,
+        "composure": 79,
+        "leadership": 78,
+        "reflexes": 13,
+        "handling": 3,
+        "rushing": 12
+      },
+      "face": "p01",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.04,
+        "long": -0.51,
+        "jaw": -0.34,
+        "profile": -0.11,
+        "cheek": -0.07,
+        "wing": -0.2,
+        "orbit": -0.29,
+        "lips": 0.2,
+        "chin": -0.3,
+        "mouth": -0.12,
+        "asymmetry": -0.2,
+        "lids": [
+          0.19,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "CMR-5",
+      "number": 5,
+      "height": 193,
+      "build": 1.07,
+      "skin": "#512e22",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Либеро в глубине",
+        "detail": "Отступает за партнёрами. Заставь соперника поднять мяч и забери его головой.",
+        "traits": [
+          "cover",
+          "screen"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "report",
+          "foot5"
+        ],
+        "level": 81,
+        "confidence": "high",
+        "basis": "В старте 2 из 3. Начинал свободным защитником до удаления во втором туре."
+      },
+      "skills": {
+        "speed": 63,
+        "acceleration": 66,
+        "agility": 56,
+        "strength": 96,
+        "stamina": 70,
+        "control": 63,
+        "dribble": 58,
+        "shortPass": 70,
+        "longPass": 74,
+        "crossing": 50,
+        "finishing": 39,
+        "longShot": 52,
+        "power": 66,
+        "heading": 93,
+        "setPiece": 46,
+        "tackle": 76,
+        "marking": 74,
+        "interception": 83,
+        "positioning": 77,
+        "aerial": 88,
+        "vision": 64,
+        "movement": 53,
+        "instinct": 40,
+        "composure": 72,
+        "leadership": 72,
+        "reflexes": 5,
+        "handling": 2,
+        "rushing": 1
+      },
+      "face": "p08",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.26,
+        "long": -0.56,
+        "jaw": -0.25,
+        "profile": 0.17,
+        "cheek": 0.33,
+        "wing": 0.25,
+        "orbit": -0.03,
+        "lips": -0.07,
+        "chin": -0.37,
+        "mouth": 0.07,
+        "asymmetry": 0.22,
+        "lids": [
+          0.18,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "CMR-6",
+      "number": 6,
+      "height": 180,
+      "build": 1.07,
+      "skin": "#512e22",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "B",
+        "style": "Забег из обороны",
+        "detail": "Отбери и пробуй пройти через весь свободный центр. На скорости бьёт с обеих ног.",
+        "traits": [
+          "stop",
+          "burst",
+          "late"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot4"
+        ],
+        "level": 82,
+        "confidence": "high",
+        "basis": "В старте 3 из 3. Забил Австрии после прохода из глубины. В последней встрече страховал сзади."
+      },
+      "skills": {
+        "speed": 88,
+        "acceleration": 66,
+        "agility": 63,
+        "strength": 93,
+        "stamina": 76,
+        "control": 84,
+        "dribble": 86,
+        "shortPass": 72,
+        "longPass": 66,
+        "crossing": 50,
+        "finishing": 75,
+        "longShot": 52,
+        "power": 92,
+        "heading": 83,
+        "setPiece": 47,
+        "tackle": 88,
+        "marking": 79,
+        "interception": 78,
+        "positioning": 79,
+        "aerial": 77,
+        "vision": 65,
+        "movement": 57,
+        "instinct": 47,
+        "composure": 74,
+        "leadership": 70,
+        "reflexes": 10,
+        "handling": 1,
+        "rushing": 10
+      },
+      "face": "p15",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.2,
+        "long": -0.05,
+        "jaw": -0.47,
+        "profile": 0.42,
+        "cheek": -0.1,
+        "wing": -0.41,
+        "orbit": -0.1,
+        "lips": -0.1,
+        "chin": 0.27,
+        "mouth": 0.31,
+        "asymmetry": 0.35,
+        "lids": [
+          0.17,
+          0.18
+        ]
+      }
+    },
+    {
+      "name": "CMR-3",
+      "number": 3,
+      "height": 178,
+      "build": 1.03,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "wingback",
+      "profile": {
+        "position": "FB",
+        "foot": "L",
+        "style": "Плотный удар слева",
+        "detail": "Подхвати отскок на краю и пробей с дальней дистанции. Под лицевой ищи силовой прострел.",
+        "traits": [
+          "overlap",
+          "cross",
+          "stop"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot3"
+        ],
+        "level": 80,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В схеме команды — плотный удар слева."
+      },
+      "skills": {
+        "speed": 80,
+        "acceleration": 88,
+        "agility": 76,
+        "strength": 74,
+        "stamina": 92,
+        "control": 78,
+        "dribble": 75,
+        "shortPass": 77,
+        "longPass": 76,
+        "crossing": 88,
+        "finishing": 56,
+        "longShot": 67,
+        "power": 95,
+        "heading": 65,
+        "setPiece": 90,
+        "tackle": 78,
+        "marking": 75,
+        "interception": 78,
+        "positioning": 69,
+        "aerial": 73,
+        "vision": 77,
+        "movement": 75,
+        "instinct": 58,
+        "composure": 79,
+        "leadership": 74,
+        "reflexes": 6,
+        "handling": 4,
+        "rushing": 8
+      },
+      "face": "p16",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.35,
+        "long": -0.47,
+        "jaw": -0.42,
+        "profile": -0.39,
+        "cheek": 0.32,
+        "wing": 0.24,
+        "orbit": 0.28,
+        "lips": -0.23,
+        "chin": -0.22,
+        "mouth": -0.3,
+        "asymmetry": 0.13,
+        "lids": [
+          0.19,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "CMR-20",
+      "number": 20,
+      "height": 170,
+      "build": 0.95,
+      "skin": "#693c29",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "insideFwd",
+      "profile": {
+        "position": "AM",
+        "foot": "L",
+        "style": "Внутрь с левой",
+        "detail": "Рядом с высоким партнёром выскакивает на короткую скидку. Защиту проходи на резкой смене хода.",
+        "traits": [
+          "burst",
+          "link",
+          "cutIn"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "half",
+          "sprint": "double"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot4"
+        ],
+        "level": 79,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. Выходов на замену — 1. В схеме команды — внутрь с левой."
+      },
+      "skills": {
+        "speed": 73,
+        "acceleration": 95,
+        "agility": 94,
+        "strength": 64,
+        "stamina": 66,
+        "control": 85,
+        "dribble": 90,
+        "shortPass": 82,
+        "longPass": 74,
+        "crossing": 74,
+        "finishing": 71,
+        "longShot": 71,
+        "power": 69,
+        "heading": 50,
+        "setPiece": 73,
+        "tackle": 41,
+        "marking": 36,
+        "interception": 51,
+        "positioning": 57,
+        "aerial": 55,
+        "vision": 79,
+        "movement": 75,
+        "instinct": 69,
+        "composure": 75,
+        "leadership": 65,
+        "reflexes": 1,
+        "handling": 1,
+        "rushing": 2
+      },
+      "face": "p03",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.32,
+        "long": 0.46,
+        "jaw": -0.05,
+        "profile": 0.05,
+        "cheek": -0.02,
+        "wing": 0.03,
+        "orbit": -0.09,
+        "lips": -0.17,
+        "chin": 0.11,
+        "mouth": 0.14,
+        "asymmetry": -0.06,
+        "lids": [
+          0.23,
+          0.22
+        ]
+      }
+    },
+    {
+      "name": "CMR-8",
+      "number": 8,
+      "height": 183,
+      "build": 0.98,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "destroyer",
+      "profile": {
+        "position": "DM",
+        "foot": "R",
+        "style": "Один перед тройкой",
+        "detail": "Не уводи его из центрального коридора. Ждёт и перекрывает передачу за спину.",
+        "traits": [
+          "screen",
+          "stop"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot4"
+        ],
+        "level": 78,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. Выходов на замену — 1. В схеме команды — один перед тройкой."
+      },
+      "skills": {
+        "speed": 61,
+        "acceleration": 65,
+        "agility": 60,
+        "strength": 70,
+        "stamina": 91,
+        "control": 68,
+        "dribble": 60,
+        "shortPass": 71,
+        "longPass": 70,
+        "crossing": 58,
+        "finishing": 43,
+        "longShot": 63,
+        "power": 68,
+        "heading": 63,
+        "setPiece": 61,
+        "tackle": 87,
+        "marking": 73,
+        "interception": 87,
+        "positioning": 77,
+        "aerial": 65,
+        "vision": 68,
+        "movement": 59,
+        "instinct": 46,
+        "composure": 70,
+        "leadership": 72,
+        "reflexes": 2,
+        "handling": 2,
+        "rushing": 2
+      },
+      "face": "p07",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.46,
+        "long": 0.01,
+        "jaw": 0.15,
+        "profile": -0.09,
+        "cheek": -0.13,
+        "wing": -0.06,
+        "orbit": -0.27,
+        "lips": 0.25,
+        "chin": -0.08,
+        "mouth": -0.03,
+        "asymmetry": -0.35,
+        "lids": [
+          0.19,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "CMR-10",
+      "number": 10,
+      "height": 185,
+      "build": 1.05,
+      "skin": "#512e22",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "playmaker10",
+      "profile": {
+        "position": "AM",
+        "foot": "L",
+        "style": "Левая из глубины",
+        "detail": "Открывается перед штрафной. Можно пробить с лёта левой или подключиться на дальнюю головой.",
+        "traits": [
+          "late",
+          "creator",
+          "target"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "half",
+          "sprint": "double"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "left"
+        ],
+        "level": 86,
+        "confidence": "high",
+        "basis": "В старте 3 из 3. Гол Чили после передачи №7. В отчёте играет под форвардами, в справочнике форвард. Ведущая нога в источниках расходится."
+      },
+      "skills": {
+        "speed": 77,
+        "acceleration": 74,
+        "agility": 79,
+        "strength": 96,
+        "stamina": 72,
+        "control": 89,
+        "dribble": 88,
+        "shortPass": 84,
+        "longPass": 81,
+        "crossing": 79,
+        "finishing": 92,
+        "longShot": 96,
+        "power": 99,
+        "heading": 94,
+        "setPiece": 79,
+        "tackle": 47,
+        "marking": 44,
+        "interception": 61,
+        "positioning": 62,
+        "aerial": 63,
+        "vision": 87,
+        "movement": 84,
+        "instinct": 72,
+        "composure": 82,
+        "leadership": 73,
+        "reflexes": 6,
+        "handling": 1,
+        "rushing": 6
+      },
+      "face": "p21",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.32,
+        "long": 0.31,
+        "jaw": -0.23,
+        "profile": -0.36,
+        "cheek": 0.29,
+        "wing": 0.17,
+        "orbit": -0.19,
+        "lips": 0.01,
+        "chin": -0.14,
+        "mouth": -0.36,
+        "asymmetry": -0.06,
+        "lids": [
+          0.19,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "CMR-15",
+      "number": 15,
+      "height": 180,
+      "build": 0.99,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "wingback",
+      "profile": {
+        "position": "FB",
+        "foot": "R",
+        "style": "Пас с правой бровки",
+        "detail": "Сначала смещается внутрь и оценивает рывок. Если низ закрыт, режет подачу к вратарской.",
+        "traits": [
+          "cross",
+          "creator",
+          "overlap"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot4"
+        ],
+        "level": 79,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В схеме команды — пас с правой бровки."
+      },
+      "skills": {
+        "speed": 78,
+        "acceleration": 79,
+        "agility": 79,
+        "strength": 71,
+        "stamina": 84,
+        "control": 88,
+        "dribble": 75,
+        "shortPass": 88,
+        "longPass": 74,
+        "crossing": 90,
+        "finishing": 56,
+        "longShot": 70,
+        "power": 76,
+        "heading": 66,
+        "setPiece": 68,
+        "tackle": 68,
+        "marking": 69,
+        "interception": 79,
+        "positioning": 76,
+        "aerial": 75,
+        "vision": 86,
+        "movement": 78,
+        "instinct": 59,
+        "composure": 79,
+        "leadership": 74,
+        "reflexes": 7,
+        "handling": 4,
+        "rushing": 10
+      },
+      "face": "p12",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.01,
+        "long": 0.17,
+        "jaw": -0.36,
+        "profile": 0.3,
+        "cheek": 0.4,
+        "wing": 0.32,
+        "orbit": 0.08,
+        "lips": 0.06,
+        "chin": -0.28,
+        "mouth": -0.28,
+        "asymmetry": -0.06,
+        "lids": [
+          0.12,
+          0.13
+        ]
+      }
+    },
+    {
+      "name": "CMR-7",
+      "number": 7,
+      "height": 185,
+      "build": 1,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "target",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Прыжок капитана",
+        "detail": "Уходит за спину опекуну в момент подачи. Даже под прессингом может сбросить десятке.",
+        "traits": [
+          "target",
+          "post",
+          "link"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot4"
+        ],
+        "level": 85,
+        "confidence": "high",
+        "basis": "Капитан. В старте 3 из 3. Капитан во всех встречах. В отчёте отмечена игра головой и обводка, в третьем туре сделал голевой пас."
+      },
+      "skills": {
+        "speed": 72,
+        "acceleration": 79,
+        "agility": 72,
+        "strength": 92,
+        "stamina": 77,
+        "control": 81,
+        "dribble": 86,
+        "shortPass": 77,
+        "longPass": 64,
+        "crossing": 60,
+        "finishing": 84,
+        "longShot": 79,
+        "power": 84,
+        "heading": 98,
+        "setPiece": 72,
+        "tackle": 33,
+        "marking": 28,
+        "interception": 41,
+        "positioning": 50,
+        "aerial": 99,
+        "vision": 76,
+        "movement": 85,
+        "instinct": 85,
+        "composure": 89,
+        "leadership": 94,
+        "reflexes": 6,
+        "handling": 4,
+        "rushing": 11
+      },
+      "face": "p22",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.1,
+        "long": -0.25,
+        "jaw": 0.43,
+        "profile": -0.09,
+        "cheek": -0.1,
+        "wing": 0.37,
+        "orbit": 0.23,
+        "lips": -0.22,
+        "chin": 0.07,
+        "mouth": 0.26,
+        "asymmetry": -0.28,
+        "lids": [
+          0.14,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "CMR-21",
+      "number": 21,
+      "height": 178,
+      "build": 0.95,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Рывок из-за плеча",
+        "detail": "Бежит по ломаной линии между двумя защитниками. Проси пас до последнего шага.",
+        "traits": [
+          "poach",
+          "burst"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot4"
+        ],
+        "level": 80,
+        "confidence": "medium",
+        "basis": "В старте 1 из 3. Выходов на замену — 2. Две замены, затем выход в старте. Отмечены скорость и неожиданные перемещения."
+      },
+      "skills": {
+        "speed": 94,
+        "acceleration": 96,
+        "agility": 70,
+        "strength": 65,
+        "stamina": 64,
+        "control": 74,
+        "dribble": 86,
+        "shortPass": 64,
+        "longPass": 58,
+        "crossing": 55,
+        "finishing": 80,
+        "longShot": 70,
+        "power": 72,
+        "heading": 66,
+        "setPiece": 62,
+        "tackle": 23,
+        "marking": 19,
+        "interception": 31,
+        "positioning": 41,
+        "aerial": 69,
+        "vision": 64,
+        "movement": 89,
+        "instinct": 76,
+        "composure": 74,
+        "leadership": 66,
+        "reflexes": 3,
+        "handling": 1,
+        "rushing": 1
+      },
+      "face": "p10",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.37,
+        "long": -0.11,
+        "jaw": 0.15,
+        "profile": 0.2,
+        "cheek": -0.34,
+        "wing": 0.37,
+        "orbit": -0.02,
+        "lips": -0.14,
+        "chin": 0.13,
+        "mouth": 0.11,
+        "asymmetry": 0.22,
+        "lids": [
+          0.21,
+          0.22
+        ]
+      }
+    }
+  ],
+  "bench": [
+    {
+      "name": "CMR-16",
+      "number": 16,
+      "height": 185,
+      "build": 1.08,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Закрывает створ",
+        "detail": "Лучше действует в воротах, чем под высокой подачей. Подстрахуй выход.",
+        "traits": [
+          "line"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "foot4"
+        ],
+        "level": 75,
+        "confidence": "low",
+        "basis": "В заявке без выхода на поле. Игровая роль предположительна. В схеме команды — закрывает створ."
+      },
+      "skills": {
+        "speed": 46,
+        "acceleration": 54,
+        "agility": 61,
+        "strength": 92,
+        "stamina": 62,
+        "control": 52,
+        "dribble": 33,
+        "shortPass": 56,
+        "longPass": 66,
+        "crossing": 29,
+        "finishing": 8,
+        "longShot": 12,
+        "power": 65,
+        "heading": 26,
+        "setPiece": 29,
+        "tackle": 20,
+        "marking": 27,
+        "interception": 49,
+        "positioning": 74,
+        "aerial": 73,
+        "vision": 61,
+        "movement": 31,
+        "instinct": 7,
+        "composure": 77,
+        "leadership": 74,
+        "reflexes": 82,
+        "handling": 76,
+        "rushing": 66
+      },
+      "face": "p19",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.31,
+        "long": -0.39,
+        "jaw": -0.01,
+        "profile": -0.14,
+        "cheek": 0.36,
+        "wing": -0.32,
+        "orbit": -0.36,
+        "lips": -0.01,
+        "chin": 0.44,
+        "mouth": -0.13,
+        "asymmetry": -0.34,
+        "lids": [
+          0.19,
+          0.2
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#0c7047"
+    },
+    {
+      "name": "CMR-17",
+      "number": 17,
+      "height": 193,
+      "build": 1.04,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Добавить роста",
+        "detail": "Против навесов встречает мяч над головой нападающего. Сложнее прикрыть быстрый прострел.",
+        "traits": [
+          "stop",
+          "post"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match3",
+          "report",
+          "foot5"
+        ],
+        "level": 77,
+        "confidence": "medium",
+        "basis": "В старте 1 из 3. В схеме команды — добавить роста."
+      },
+      "skills": {
+        "speed": 60,
+        "acceleration": 61,
+        "agility": 55,
+        "strength": 92,
+        "stamina": 66,
+        "control": 61,
+        "dribble": 53,
+        "shortPass": 65,
+        "longPass": 58,
+        "crossing": 41,
+        "finishing": 31,
+        "longShot": 44,
+        "power": 64,
+        "heading": 91,
+        "setPiece": 38,
+        "tackle": 73,
+        "marking": 75,
+        "interception": 74,
+        "positioning": 71,
+        "aerial": 88,
+        "vision": 58,
+        "movement": 47,
+        "instinct": 39,
+        "composure": 66,
+        "leadership": 68,
+        "reflexes": 1,
+        "handling": 3,
+        "rushing": 1
+      },
+      "face": "p04",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.21,
+        "long": -0.01,
+        "jaw": 0.47,
+        "profile": 0.32,
+        "cheek": -0.18,
+        "wing": 0.23,
+        "orbit": 0.39,
+        "lips": 0.16,
+        "chin": 0.06,
+        "mouth": -0.38,
+        "asymmetry": -0.28,
+        "lids": [
+          0.19,
+          0.18
+        ]
+      }
+    },
+    {
+      "name": "CMR-12",
+      "number": 12,
+      "height": 180,
+      "build": 0.97,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "B",
+        "style": "Выход из давления",
+        "detail": "Разворачивается на любой ноге, чтобы отдать в стенку и ускориться.",
+        "traits": [
+          "overlap",
+          "link"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match3",
+          "report",
+          "foot4"
+        ],
+        "level": 79,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 1. В схеме команды — выход из давления."
+      },
+      "skills": {
+        "speed": 78,
+        "acceleration": 90,
+        "agility": 75,
+        "strength": 70,
+        "stamina": 92,
+        "control": 72,
+        "dribble": 84,
+        "shortPass": 84,
+        "longPass": 73,
+        "crossing": 74,
+        "finishing": 51,
+        "longShot": 66,
+        "power": 70,
+        "heading": 61,
+        "setPiece": 59,
+        "tackle": 74,
+        "marking": 71,
+        "interception": 76,
+        "positioning": 70,
+        "aerial": 70,
+        "vision": 70,
+        "movement": 72,
+        "instinct": 58,
+        "composure": 73,
+        "leadership": 69,
+        "reflexes": 7,
+        "handling": 2,
+        "rushing": 6
+      },
+      "face": "p13",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.29,
+        "long": 0.43,
+        "jaw": 0.39,
+        "profile": -0.06,
+        "cheek": -0.1,
+        "wing": 0.16,
+        "orbit": 0.12,
+        "lips": 0.01,
+        "chin": -0.07,
+        "mouth": 0.15,
+        "asymmetry": 0.15,
+        "lids": [
+          0.2,
+          0.21
+        ]
+      }
+    },
+    {
+      "name": "CMR-19",
+      "number": 19,
+      "height": 178,
+      "build": 1.04,
+      "skin": "#512e22",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "destroyer",
+      "profile": {
+        "position": "DM",
+        "foot": "R",
+        "style": "Удержать центр",
+        "detail": "Держится за атакующим партнёром и останавливает ответный выпад первым шагом.",
+        "traits": [
+          "screen",
+          "cover"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match3",
+          "report"
+        ],
+        "level": 76,
+        "confidence": "medium",
+        "basis": "В старте 1 из 3. В схеме команды — удержать центр."
+      },
+      "skills": {
+        "speed": 61,
+        "acceleration": 63,
+        "agility": 63,
+        "strength": 88,
+        "stamina": 90,
+        "control": 70,
+        "dribble": 62,
+        "shortPass": 74,
+        "longPass": 69,
+        "crossing": 57,
+        "finishing": 46,
+        "longShot": 63,
+        "power": 71,
+        "heading": 64,
+        "setPiece": 59,
+        "tackle": 85,
+        "marking": 72,
+        "interception": 76,
+        "positioning": 75,
+        "aerial": 65,
+        "vision": 72,
+        "movement": 60,
+        "instinct": 46,
+        "composure": 70,
+        "leadership": 68,
+        "reflexes": 2,
+        "handling": 3,
+        "rushing": 4
+      },
+      "face": "p18",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.01,
+        "long": -0.45,
+        "jaw": -0.47,
+        "profile": 0.33,
+        "cheek": 0.31,
+        "wing": 0.44,
+        "orbit": 0.24,
+        "lips": -0.18,
+        "chin": 0.16,
+        "mouth": -0.14,
+        "asymmetry": -0.17,
+        "lids": [
+          0.18,
+          0.18
+        ]
+      }
+    },
+    {
+      "name": "CMR-18",
+      "number": 18,
+      "height": 183,
+      "build": 1.06,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "target",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Контакт в штрафной",
+        "detail": "Остаётся у ворот и удерживает опекуна спиной. Старайся бить сразу.",
+        "traits": [
+          "target",
+          "post"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "hook"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "report"
+        ],
+        "level": 78,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. В схеме команды — контакт в штрафной."
+      },
+      "skills": {
+        "speed": 74,
+        "acceleration": 72,
+        "agility": 66,
+        "strength": 93,
+        "stamina": 71,
+        "control": 76,
+        "dribble": 69,
+        "shortPass": 69,
+        "longPass": 59,
+        "crossing": 59,
+        "finishing": 78,
+        "longShot": 74,
+        "power": 91,
+        "heading": 85,
+        "setPiece": 67,
+        "tackle": 27,
+        "marking": 26,
+        "interception": 37,
+        "positioning": 44,
+        "aerial": 78,
+        "vision": 69,
+        "movement": 82,
+        "instinct": 80,
+        "composure": 69,
+        "leadership": 67,
+        "reflexes": 3,
+        "handling": 3,
+        "rushing": 8
+      },
+      "face": "p11",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.03,
+        "long": -0.12,
+        "jaw": 0.29,
+        "profile": -0.01,
+        "cheek": -0.06,
+        "wing": 0.05,
+        "orbit": -0.12,
+        "lips": 0.33,
+        "chin": 0.38,
+        "mouth": -0.31,
+        "asymmetry": 0.13,
+        "lids": [
+          0.16,
+          0.15
+        ]
+      }
+    },
+    {
+      "name": "CMR-9",
+      "number": 9,
+      "height": 183,
+      "build": 1.04,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "На прострел",
+        "detail": "Заранее отходит от ближней штанги, чтобы в последний момент вернуться перед защитником.",
+        "traits": [
+          "post",
+          "late"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report"
+        ],
+        "level": 79,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 3. В схеме команды — на прострел."
+      },
+      "skills": {
+        "speed": 76,
+        "acceleration": 69,
+        "agility": 71,
+        "strength": 89,
+        "stamina": 68,
+        "control": 77,
+        "dribble": 68,
+        "shortPass": 69,
+        "longPass": 58,
+        "crossing": 55,
+        "finishing": 85,
+        "longShot": 71,
+        "power": 75,
+        "heading": 75,
+        "setPiece": 63,
+        "tackle": 27,
+        "marking": 25,
+        "interception": 38,
+        "positioning": 44,
+        "aerial": 72,
+        "vision": 71,
+        "movement": 84,
+        "instinct": 87,
+        "composure": 77,
+        "leadership": 67,
+        "reflexes": 1,
+        "handling": 1,
+        "rushing": 5
+      },
+      "face": "p14",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.11,
+        "long": 0.56,
+        "jaw": 0.41,
+        "profile": 0.26,
+        "cheek": 0.21,
+        "wing": 0.27,
+        "orbit": 0.15,
+        "lips": 0.15,
+        "chin": -0.38,
+        "mouth": 0.13,
+        "asymmetry": 0.04,
+        "lids": [
+          0.22,
+          0.21
+        ]
+      }
+    },
+    {
+      "name": "CMR-11",
+      "number": 11,
+      "height": 180,
+      "build": 0.95,
+      "skin": "#512e22",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "B",
+        "style": "Юный спринтер",
+        "detail": "Свежим способен обогнать линию с нескольких шагов. Нужен простор, в плотной опеке пока неустойчив.",
+        "traits": [
+          "burst",
+          "poach"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match2",
+          "report",
+          "foot4"
+        ],
+        "level": 77,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 1. Выходил на замену во втором туре. Оценка на год дебюта на чемпионате мира."
+      },
+      "skills": {
+        "speed": 95,
+        "acceleration": 97,
+        "agility": 90,
+        "strength": 62,
+        "stamina": 64,
+        "control": 74,
+        "dribble": 86,
+        "shortPass": 65,
+        "longPass": 55,
+        "crossing": 53,
+        "finishing": 78,
+        "longShot": 70,
+        "power": 71,
+        "heading": 63,
+        "setPiece": 62,
+        "tackle": 22,
+        "marking": 22,
+        "interception": 31,
+        "positioning": 39,
+        "aerial": 68,
+        "vision": 64,
+        "movement": 78,
+        "instinct": 77,
+        "composure": 65,
+        "leadership": 63,
+        "reflexes": 1,
+        "handling": 1,
+        "rushing": 1
+      },
+      "face": "p06",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.31,
+        "long": -0.12,
+        "jaw": 0.28,
+        "profile": 0.23,
+        "cheek": 0.11,
+        "wing": 0.4,
+        "orbit": 0.25,
+        "lips": -0.05,
+        "chin": -0.39,
+        "mouth": -0.01,
+        "asymmetry": -0.27,
+        "lids": [
+          0.15,
+          0.14
+        ]
+      }
+    }
+  ]
+}

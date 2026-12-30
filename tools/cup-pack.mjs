@@ -1,6 +1,7 @@
 // Заявки расширения хранятся по номеру футболки. У открытого пака
 // нет запасного варианта с исторической фамилией при пропуске псевдонима.
 import {readFileSync} from 'node:fs';
+import {cupPortrait,dressTeams} from '../src/strips.js';
 import {auditTeam} from './scout.mjs';
 import {rate} from '../src/skills.js';
 import {formation} from '../src/lineup.js';
@@ -28,7 +29,7 @@ export function cupPack(base) {
         used.add(alias);
         return {name:alias,...data};
       }
-      team=squads[id]={name:entry.name,short:entry.short,flag:'./textures/tv/cup-'+id+'.svg',
+      team=squads[id]={name:country.toUpperCase(),short:entry.short,flag:'./textures/tv/cup-'+id+'.svg',
         cover:raw.cover,style:raw.style,colors:{primary:color(entry.shirt),gk:keepers[0].color},
         kits:{home:file(id),goalkeeper:keepers[0].path},squad:raw.squad.map(player),bench:raw.bench.map(player)};
     }
@@ -41,5 +42,17 @@ export function cupPack(base) {
       attack:line(['ST','AM']),middle:line(['CM','DM','AM']),defence:line(['CB','FB','GK']),
       keeper:line(['GK']),spot:mean(squad.slice(1).map(p=>mean([p.skills.composure,p.skills.setPiece,p.skills.finishing])).sort((a,b)=>b-a).slice(0,5))};
   });
+  // Снимок для выбора берём из той же афиши, что доступна в матче.
+  for(const t of teams) {
+    const model=base[t.file]||squads[t.id];
+    for(const opp of teams) {
+      if(opp===t)continue;
+      const pair=[t,opp], dressed=pair.map(p=>({colors:{...p.colors},kits:{}}));
+      dressTeams(dressed,pair,keepers);
+      if(dressed[0].kits.home)continue;
+      t.portrait=cupPortrait(t.id,{...model,kits:{...model.kits,...dressed[0].kits}},0);
+      break;
+    }
+  }
   return {squads,cup:{teams,keepers}};
 }

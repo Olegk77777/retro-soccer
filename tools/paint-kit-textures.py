@@ -997,6 +997,90 @@ def cup_pattern(k, x, pattern, main, trim, back):
             y = 56+j*2
             k.line([(x, y+3), (x+8, y), (x+16, y+3), (x+24, y), (x+32, y+3)], trim, .9)
 
+    elif pattern == 'bars':
+        for i in (3, 11, 19, 27):
+            if back and 4 < i < 26:
+                box(i-2, 32, 4, 4, trim)
+                box(i-2, 58, 4, 6, trim)
+            else:
+                box(i-2, 32, 4, 32, trim)
+    elif pattern == 'tartan':
+        for i in range(2, 32, 6):
+            box(i, 32, 1.42, 32, shade(main, .71))
+            box(.0, 32+i, 32, .9, shade(main, .76))
+            box(i+1.4, 32, .16, 32, mix(main, trim, .16))
+            box(.0, 33+i, 32, .14, mix(main, trim, .21))
+    elif pattern in ('grecas', 'mosaic', 'diamonds', 'lozenge'):
+        # Орнамент из отдельных ромбов уходит к боковому шву.
+        step = 3.3 if pattern in ('grecas', 'mosaic') else 4.6
+        for col in range(6):
+            a = step/2 + col * step
+            if a + step/2 >= 32 or back and 1 < col < 5:
+                continue
+            if pattern == 'diamonds' and col > 1:
+                continue
+            for row in range(5):
+                b = 60 - row*step
+                r = step * .47
+                shade_k = (.23 if row % 2 else .12) if pattern != 'diamonds' else (.82 if row % 2 else .28)
+                ink = mix(main, trim, shade_k)
+                k.poly([(x+a-r,b), (x+a,b+r), (x+a+r,b), (x+a,b-r)], ink)
+                if pattern in ('grecas', 'mosaic'):
+                    k.line([(x+a-r,b), (x+a,b-r), (x+a+r*.55,b-r*.45),
+                            (x+a,b+r*.1), (x+a-r*.4,b-r*.3)], main, .32)
+        if pattern == 'lozenge':
+            box(0, 59, 32, .65, '#efbc37')
+    elif pattern == 'sash':
+        for y in (56, 58):
+            if not back:
+                box(0, y, 32, 1, trim)
+            else:
+                for a in (0, 26):
+                    box(a, y, 6, 1, trim)
+    elif pattern in ('sun', 'rays', 'palms', 'wings'):
+        # Тональный веер. Контрастную кромку оставляем в стороне от печати.
+        for edge in (0, 32):
+            d = 1 if not edge else -1
+            for i in range(6):
+                width = 1 + (5-i) * (1 if back else 2.65)
+                top = 60 if pattern in ('rays', 'wings') else 35
+                y = top+(-1 if top==60 else 1)*(3*i+1)
+                c = mix(main, trim, .16 if i%2 else .35)
+                k.poly([(x+edge,top), (x+edge+d*width,y), (x+edge+d*width,y+1)], c)
+            box(edge if not edge else 31, 33, 1, 27, trim)
+        if pattern == 'wings':
+            box(0, 58, 32, .72, '#be2335')
+    elif pattern in ('flames', 'claw', 'wave', 'arches'):
+        for a in (0, 32):
+            d = 1 if not a else -1
+            for j in range(3):
+                y = 35+j*6.4
+                c = mix(main,trim,.47+j*.19)
+                if pattern == 'flames':
+                    k.poly([(x+a,y),(x+a+d*5,y+9),(x+a+d*2,y+7),(x+a+d*3,y+11),(x+a,y+8)],c)
+                    k.line([(x+a,y),(x+a+d*5,y+9)], '#ffdb7c', .31)
+                elif pattern == 'claw':
+                    k.poly([(x+a,y),(x+a+d*(5 if back else 9),y+7),(x+a,y+3)],c)
+                else:
+                    k.line([(x+a+d*i/3,y+2*math.sin(i/5)+i*.22) for i in range(16 if back else 25)], c, .67)
+    elif pattern in ('peaks', 'pulse', 'ridge', 'fjord'):
+        for a in (0,32):
+            d = 1 if not a else -1
+            for i in range(2):
+                y = 57+i*1.65
+                end = 5 if back else 14
+                k.line([(x+a,y), (x+a+d*4,y-3), (x+a+d*end,y+2.4)],trim, .81)
+        if pattern == 'fjord':
+            box(0, 60, 32, 1.1, '#203667')
+    elif pattern == 'stars':
+        box(0, 57.4, 32, 1.65, '#b6273a')
+        for i in range(9):
+            # Собственная полоса с маленькими звёздами над фамилией.
+            k.poly([(x+2+i*3.5+math.sin(j*math.pi/5)*(.52 if j%2 else 1.31),
+                     61+math.cos(j*math.pi/5)*(.52 if j%2 else 1.31)) for j in range(10)], trim)
+    elif pattern not in ('band', None):
+        raise ValueError('Неизвестный узор сборной: ' + pattern)
+
 
 def cup_kits():
     with open(os.path.join(ROOT, 'data/cup98.json'), encoding='utf8') as source:

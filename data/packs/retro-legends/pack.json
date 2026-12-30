@@ -4,9 +4,9 @@
       {
         "id": "fra",
         "country": "Франция",
-        "name": "ГАЛЛИЯ",
+        "name": "ФРАНЦИЯ",
         "flag": "./textures/tv/tricolour.svg",
-        "short": "ГАЛ",
+        "short": "ФРА",
         "colors": {
           "primary": "#173b8f",
           "gk": "#17191c"
@@ -25,14 +25,15 @@
         "middle": 94,
         "defence": 93,
         "keeper": 93,
-        "spot": 89
+        "spot": 89,
+        "portrait": "./textures/tv/cup-fra-0.webp"
       },
       {
         "id": "bra",
         "country": "Бразилия",
-        "name": "БРАЗИЛИА",
+        "name": "БРАЗИЛИЯ",
         "flag": "./textures/tv/canary.svg",
-        "short": "БРЗ",
+        "short": "БРА",
         "colors": {
           "primary": "#f6cf19",
           "gk": "#155c38"
@@ -51,12 +52,13 @@
         "middle": 92,
         "defence": 90,
         "keeper": 91,
-        "spot": 90
+        "spot": 90,
+        "portrait": "./textures/tv/cup-bra-0.webp"
       },
       {
         "id": "cro",
         "country": "Хорватия",
-        "name": "КРОАЦИЯ",
+        "name": "ХОРВАТИЯ",
         "flag": "./textures/tv/cup-cro.svg",
         "short": "ХОР",
         "colors": {
@@ -77,12 +79,13 @@
         "middle": 93,
         "defence": 91,
         "keeper": 90,
-        "spot": 90
+        "spot": 90,
+        "portrait": "./textures/tv/cup-cro-0.webp"
       },
       {
         "id": "ned",
         "country": "Нидерланды",
-        "name": "ГОЛЛАНДИЯ",
+        "name": "НИДЕРЛАНДЫ",
         "flag": "./textures/tv/cup-ned.svg",
         "short": "НИД",
         "colors": {
@@ -103,12 +106,13 @@
         "middle": 91,
         "defence": 91,
         "keeper": 94,
-        "spot": 86
+        "spot": 86,
+        "portrait": "./textures/tv/cup-ned-0.webp"
       },
       {
         "id": "ita",
         "country": "Италия",
-        "name": "АЗЗУРРИ",
+        "name": "ИТАЛИЯ",
         "flag": "./textures/tv/cup-ita.svg",
         "short": "ИТА",
         "colors": {
@@ -129,7 +133,8 @@
         "middle": 89,
         "defence": 94,
         "keeper": 93,
-        "spot": 84
+        "spot": 84,
+        "portrait": "./textures/tv/cup-ita-0.webp"
       },
       {
         "id": "arg",
@@ -155,7 +160,8 @@
         "middle": 92,
         "defence": 91,
         "keeper": 90,
-        "spot": 87
+        "spot": 87,
+        "portrait": "./textures/tv/cup-arg-0.webp"
       },
       {
         "id": "ger",
@@ -181,7 +187,8 @@
         "middle": 90,
         "defence": 89,
         "keeper": 91,
-        "spot": 87
+        "spot": 87,
+        "portrait": "./textures/tv/cup-ger-0.webp"
       },
       {
         "id": "den",
@@ -207,12 +214,13 @@
         "middle": 88,
         "defence": 88,
         "keeper": 97,
-        "spot": 84
+        "spot": 84,
+        "portrait": "./textures/tv/cup-den-0.webp"
       },
       {
         "id": "eng",
         "country": "Англия",
-        "name": "АЛЬБИОН",
+        "name": "АНГЛИЯ",
         "flag": "./textures/tv/cup-eng.svg",
         "short": "АНГ",
         "colors": {
@@ -233,7 +241,8 @@
         "middle": 91,
         "defence": 90,
         "keeper": 92,
-        "spot": 88
+        "spot": 88,
+        "portrait": "./textures/tv/cup-eng-0.webp"
       },
       {
         "id": "yug",
@@ -259,7 +268,8 @@
         "middle": 91,
         "defence": 86,
         "keeper": 85,
-        "spot": 88
+        "spot": 88,
+        "portrait": "./textures/tv/cup-yug-0.webp"
       },
       {
         "id": "rou",
@@ -285,7 +295,8 @@
         "middle": 89,
         "defence": 88,
         "keeper": 88,
-        "spot": 86
+        "spot": 86,
+        "portrait": "./textures/tv/cup-rou-0.webp"
       },
       {
         "id": "nga",
@@ -311,7 +322,548 @@
         "middle": 90,
         "defence": 86,
         "keeper": 78,
-        "spot": 84
+        "spot": 84,
+        "portrait": "./textures/tv/cup-nga-0.webp"
+      },
+      {
+        "id": "mex",
+        "country": "Мексика",
+        "name": "МЕКСИКА",
+        "flag": "./textures/tv/cup-mex.svg",
+        "short": "МЕК",
+        "colors": {
+          "primary": "#087353",
+          "gk": "#803c9c"
+        },
+        "file": "mex",
+        "change": {
+          "path": "./textures/kits/legends-mex-away.png",
+          "color": "#f4f1e5"
+        },
+        "scheme": "4–3–3",
+        "title": "Треугольники на краях",
+        "description": "№11 смещается с левого фланга, №7 обегает его. После стенки с №8 ищи рывок №15 между защитниками.",
+        "star": "ЭРНАНДЕСО",
+        "number": 15,
+        "attack": 88,
+        "middle": 85,
+        "defence": 86,
+        "keeper": 87,
+        "spot": 81,
+        "portrait": "./textures/tv/cup-mex-0.webp"
+      },
+      {
+        "id": "par",
+        "country": "Парагвай",
+        "name": "ПАРАГВАЙ",
+        "flag": "./textures/tv/cup-par.svg",
+        "short": "ПАР",
+        "colors": {
+          "primary": "#cb1731",
+          "gk": "#803c9c"
+        },
+        "file": "par",
+        "change": {
+          "path": "./textures/kits/legends-par-away.png",
+          "color": "#193776"
+        },
+        "scheme": "3–5–2",
+        "title": "Заслон у штрафной",
+        "description": "Первый пас на №15 или сразу за спину на №9. Если коридора нет, №2 может навесить из глубины на высоких партнёров.",
+        "star": "ЧИЛАВЕРТЕ",
+        "number": 1,
+        "attack": 85,
+        "middle": 84,
+        "defence": 88,
+        "keeper": 94,
+        "spot": 79,
+        "portrait": "./textures/tv/cup-par-gk-ice-0.webp"
+      },
+      {
+        "id": "nor",
+        "country": "Норвегия",
+        "name": "НОРВЕГИЯ",
+        "flag": "./textures/tv/cup-nor.svg",
+        "short": "НОР",
+        "colors": {
+          "primary": "#ca1734",
+          "gk": "#803c9c"
+        },
+        "file": "nor",
+        "change": {
+          "path": "./textures/kits/legends-nor-away.png",
+          "color": "#f4f3ef"
+        },
+        "scheme": "4–5–1",
+        "title": "Длинная на форварда",
+        "description": "№5 сразу ищет высокого №9. Когда тот смещается вправо, №8 занимает пустой центр, а №17 идёт на скидку с другого края.",
+        "star": "Т. А. ФЛУ",
+        "number": 9,
+        "attack": 88,
+        "middle": 83,
+        "defence": 86,
+        "keeper": 85,
+        "spot": 80,
+        "portrait": "./textures/tv/cup-nor-0.webp"
+      },
+      {
+        "id": "chi",
+        "country": "Чили",
+        "name": "ЧИЛИ",
+        "flag": "./textures/tv/cup-chi.svg",
+        "short": "ЧИЛ",
+        "colors": {
+          "primary": "#d11f36",
+          "gk": "#803c9c"
+        },
+        "file": "chi",
+        "change": {
+          "path": "./textures/kits/legends-chi-away.png",
+          "color": "#f9f5ee"
+        },
+        "scheme": "3–4–1–2",
+        "title": "Скидка для левой",
+        "description": "№9 навязывает верховую борьбу, №11 подбирает скидку под левую. Десятка остаётся у дуги под обратный пас.",
+        "star": "САЛОС",
+        "number": 11,
+        "attack": 89,
+        "middle": 84,
+        "defence": 82,
+        "keeper": 82,
+        "spot": 79,
+        "portrait": "./textures/tv/cup-chi-0.webp"
+      },
+      {
+        "id": "esp",
+        "country": "Испания",
+        "name": "ИСПАНИЯ",
+        "flag": "./textures/tv/cup-esp.svg",
+        "short": "ИСП",
+        "colors": {
+          "primary": "#cc1833",
+          "gk": "#803c9c"
+        },
+        "file": "esp",
+        "change": {
+          "path": "./textures/kits/legends-esp-away.png",
+          "color": "#f6f2e7"
+        },
+        "scheme": "4–2–3–1",
+        "title": "Через опорную пару",
+        "description": "№6 задаёт направление атаки из глубины. Крайние разыгрывают стенки, №10 меняется местами с центрфорвардом.",
+        "star": "РАУЛЬО",
+        "number": 10,
+        "attack": 89,
+        "middle": 88,
+        "defence": 85,
+        "keeper": 85,
+        "spot": 85,
+        "portrait": "./textures/tv/cup-esp-0.webp"
+      },
+      {
+        "id": "mar",
+        "country": "Марокко",
+        "name": "МАРОККО",
+        "flag": "./textures/tv/cup-mar.svg",
+        "short": "МАР",
+        "colors": {
+          "primary": "#b82035",
+          "gk": "#803c9c"
+        },
+        "file": "mar",
+        "change": {
+          "path": "./textures/kits/legends-mar-away.png",
+          "color": "#f7f4e9"
+        },
+        "scheme": "4–4–2",
+        "title": "Скрытый пас за спину",
+        "description": "№20 пропускает среднюю линию длинным пасом. №14 отходит за мячом и тут же стартует, №7 обыгрывает один в один.",
+        "star": "ХАДЖИН",
+        "number": 7,
+        "attack": 86,
+        "middle": 85,
+        "defence": 83,
+        "keeper": 78,
+        "spot": 76,
+        "portrait": "./textures/tv/cup-mar-0.webp"
+      },
+      {
+        "id": "bel",
+        "country": "Бельгия",
+        "name": "БЕЛЬГИЯ",
+        "flag": "./textures/tv/cup-bel.svg",
+        "short": "БЕЛ",
+        "colors": {
+          "primary": "#c72237",
+          "gk": "#803c9c"
+        },
+        "file": "bel",
+        "change": {
+          "path": "./textures/kits/legends-bel-away.png",
+          "color": "#faf7ef"
+        },
+        "scheme": "4–4–2",
+        "title": "Пауза перед рывком",
+        "description": "№14 меняет темп и ищет №10, который отходит за мячом. В свободную штрафную мощно врывается №7.",
+        "star": "ВИЛЬМОС",
+        "number": 7,
+        "attack": 86,
+        "middle": 85,
+        "defence": 83,
+        "keeper": 84,
+        "spot": 81,
+        "portrait": "./textures/tv/cup-bel-0.webp"
+      },
+      {
+        "id": "irn",
+        "country": "Иран",
+        "name": "ИРАН",
+        "flag": "./textures/tv/cup-irn.svg",
+        "short": "ИРН",
+        "colors": {
+          "primary": "#f6f3e9",
+          "gk": "#803c9c"
+        },
+        "file": "irn",
+        "change": {
+          "path": "./textures/kits/legends-irn-away.png",
+          "color": "#c62036"
+        },
+        "scheme": "3–5–2",
+        "title": "Ответ в три паса",
+        "description": "№10 цепляется за вынос и отпускает быстрого №2 по правому краю. №11 открывается для короткой стенки.",
+        "star": "ДАЙЕР",
+        "number": 10,
+        "attack": 85,
+        "middle": 85,
+        "defence": 82,
+        "keeper": 85,
+        "spot": 79,
+        "portrait": "./textures/tv/cup-irn-0.webp"
+      },
+      {
+        "id": "col",
+        "country": "Колумбия",
+        "name": "КОЛУМБИЯ",
+        "flag": "./textures/tv/cup-col.svg",
+        "short": "КОЛ",
+        "colors": {
+          "primary": "#ffcd23",
+          "gk": "#803c9c"
+        },
+        "file": "col",
+        "change": {
+          "path": "./textures/kits/legends-col-away.png",
+          "color": "#183e89"
+        },
+        "scheme": "4–4–1–1",
+        "title": "Мяч через десятку",
+        "description": "№10 сам выбирает момент передачи. №19 врывается из глубины, а оттянутый №11 предлагает стенку или обводку.",
+        "star": "ВАЛЬДЕРАН",
+        "number": 10,
+        "attack": 87,
+        "middle": 86,
+        "defence": 83,
+        "keeper": 87,
+        "spot": 78,
+        "portrait": "./textures/tv/cup-col-0.webp"
+      },
+      {
+        "id": "jam",
+        "country": "Ямайка",
+        "name": "ЯМАЙКА",
+        "flag": "./textures/tv/cup-jam.svg",
+        "short": "ЯМА",
+        "colors": {
+          "primary": "#f8cd21",
+          "gk": "#803c9c"
+        },
+        "file": "jam",
+        "change": {
+          "path": "./textures/kits/legends-jam-away.png",
+          "color": "#147047"
+        },
+        "scheme": "3–5–2",
+        "title": "Из глубины через центр",
+        "description": "№6 и №11 разворачивают контратаку. Если пас в центр закрыт, длинная передача на край выводит №15 к лицевой.",
+        "star": "УИТМОРС",
+        "number": 11,
+        "attack": 80,
+        "middle": 79,
+        "defence": 78,
+        "keeper": 76,
+        "spot": 69,
+        "portrait": "./textures/tv/cup-jam-0.webp"
+      },
+      {
+        "id": "aut",
+        "country": "Австрия",
+        "name": "АВСТРИЯ",
+        "flag": "./textures/tv/cup-aut.svg",
+        "short": "АВС",
+        "colors": {
+          "primary": "#f7f4ed",
+          "gk": "#803c9c"
+        },
+        "file": "aut",
+        "change": {
+          "path": "./textures/kits/legends-aut-away.png",
+          "color": "#dc2435"
+        },
+        "scheme": "3–5–2",
+        "title": "Либеро и две цели",
+        "description": "№5 начинает из глубины. №22 связывает линии, пока №19 ставит корпус, а №9 опускается под удар издали.",
+        "star": "ПОЛСТЕН",
+        "number": 19,
+        "attack": 84,
+        "middle": 82,
+        "defence": 82,
+        "keeper": 85,
+        "spot": 78,
+        "portrait": "./textures/tv/cup-aut-0.webp"
+      },
+      {
+        "id": "rsa",
+        "country": "ЮАР",
+        "name": "ЮАР",
+        "flag": "./textures/tv/cup-rsa.svg",
+        "short": "ЮАР",
+        "colors": {
+          "primary": "#f5bd16",
+          "gk": "#803c9c"
+        },
+        "file": "rsa",
+        "change": {
+          "path": "./textures/kits/legends-rsa-away.png",
+          "color": "#0e6c4b"
+        },
+        "scheme": "3–4–1–2",
+        "title": "В коридор за нападающим",
+        "description": "№9 уводит защитника, №17 меняет направление. №10 врывается в образовавшееся окно, оба фланга поддерживают атаку.",
+        "star": "МАККАРТИО",
+        "number": 17,
+        "attack": 82,
+        "middle": 80,
+        "defence": 80,
+        "keeper": 77,
+        "spot": 74,
+        "portrait": "./textures/tv/cup-rsa-0.webp"
+      },
+      {
+        "id": "cmr",
+        "country": "Камерун",
+        "name": "КАМЕРУН",
+        "flag": "./textures/tv/cup-cmr.svg",
+        "short": "КАМ",
+        "colors": {
+          "primary": "#0c7047",
+          "gk": "#803c9c"
+        },
+        "file": "cmr",
+        "change": {
+          "path": "./textures/kits/legends-cmr-away.png",
+          "color": "#f9d12e"
+        },
+        "scheme": "3–5–2",
+        "title": "Прорыв второй волной",
+        "description": "Оба края поднимаются, №10 подключается к двум нападающим. Дай №6 выйти из глубины с мячом, если открылся коридор.",
+        "star": "МБОМЕ",
+        "number": 10,
+        "attack": 83,
+        "middle": 82,
+        "defence": 82,
+        "keeper": 85,
+        "spot": 77,
+        "portrait": "./textures/tv/cup-cmr-0.webp"
+      },
+      {
+        "id": "tun",
+        "country": "Тунис",
+        "name": "ТУНИС",
+        "flag": "./textures/tv/cup-tun.svg",
+        "short": "ТУН",
+        "colors": {
+          "primary": "#f6f2ed",
+          "gk": "#803c9c"
+        },
+        "file": "tun",
+        "change": {
+          "path": "./textures/kits/legends-tun-away.png",
+          "color": "#cf1730"
+        },
+        "scheme": "4–4–2",
+        "title": "Ромб с подстраховкой",
+        "description": "№8 и №15 сходятся в центре под короткую передачу. Ближний нападающий опускается к ним, второй ждёт в разрыве.",
+        "star": "СУАЙЕН",
+        "number": 15,
+        "attack": 81,
+        "middle": 80,
+        "defence": 80,
+        "keeper": 85,
+        "spot": 75,
+        "portrait": "./textures/tv/cup-tun-0.webp"
+      },
+      {
+        "id": "sco",
+        "country": "Шотландия",
+        "name": "ШОТЛАНДИЯ",
+        "flag": "./textures/tv/cup-sco.svg",
+        "short": "ШОТ",
+        "colors": {
+          "primary": "#152244",
+          "gk": "#803c9c"
+        },
+        "file": "sco",
+        "change": {
+          "path": "./textures/kits/legends-sco-away.png",
+          "color": "#efeada"
+        },
+        "scheme": "3–5–2",
+        "title": "Прессинг с первого паса",
+        "description": "№11 меняет направление, №8 идёт из глубины под передачу за линию. №9 держит мяч для рывка №7.",
+        "star": "КОЛЛЕНС",
+        "number": 11,
+        "attack": 81,
+        "middle": 84,
+        "defence": 81,
+        "keeper": 81,
+        "spot": 78,
+        "portrait": "./textures/tv/cup-sco-0.webp"
+      },
+      {
+        "id": "ksa",
+        "country": "Саудовская Аравия",
+        "name": "САУДОВСКАЯ АРАВИЯ",
+        "flag": "./textures/tv/cup-ksa.svg",
+        "short": "КСА",
+        "colors": {
+          "primary": "#f6f3ed",
+          "gk": "#803c9c"
+        },
+        "file": "ksa",
+        "change": {
+          "path": "./textures/kits/legends-ksa-away.png",
+          "color": "#086e4a"
+        },
+        "scheme": "4–4–1–1",
+        "title": "С места в контратаку",
+        "description": "№6 старается сразу доставить мяч под рывок №10. Вторая цель — №9 между крайним и центральным.",
+        "star": "АЛЬ-ДЖАБЕН",
+        "number": 9,
+        "attack": 80,
+        "middle": 78,
+        "defence": 78,
+        "keeper": 84,
+        "spot": 77,
+        "portrait": "./textures/tv/cup-ksa-0.webp"
+      },
+      {
+        "id": "bul",
+        "country": "Болгария",
+        "name": "БОЛГАРИЯ",
+        "flag": "./textures/tv/cup-bul.svg",
+        "short": "БОЛ",
+        "colors": {
+          "primary": "#f6f5f0",
+          "gk": "#803c9c"
+        },
+        "file": "bul",
+        "change": {
+          "path": "./textures/kits/legends-bul-away.png",
+          "color": "#bd2936"
+        },
+        "scheme": "4–4–2",
+        "title": "Момент для левой",
+        "description": "№10 ищет смещение №8 с края под удар. №14 атакует дальнюю, если защита перекрыла центр.",
+        "star": "СТОЙЧЕН",
+        "number": 8,
+        "attack": 86,
+        "middle": 82,
+        "defence": 80,
+        "keeper": 82,
+        "spot": 78,
+        "portrait": "./textures/tv/cup-bul-0.webp"
+      },
+      {
+        "id": "kor",
+        "country": "Южная Корея",
+        "name": "ЮЖНАЯ КОРЕЯ",
+        "flag": "./textures/tv/cup-kor.svg",
+        "short": "КОР",
+        "colors": {
+          "primary": "#ca2340",
+          "gk": "#803c9c"
+        },
+        "file": "kor",
+        "change": {
+          "path": "./textures/kits/legends-kor-away.png",
+          "color": "#f8f4ec"
+        },
+        "scheme": "3–5–2",
+        "title": "Разгон после отбора",
+        "description": "№20 выносит мяч из глубины. №11 стартует в свободную зону, №6 успевает к дуге, а №17 подаёт с левой.",
+        "star": "ЮН САН",
+        "number": 6,
+        "attack": 82,
+        "middle": 78,
+        "defence": 81,
+        "keeper": 81,
+        "spot": 74,
+        "portrait": "./textures/tv/cup-kor-0.webp"
+      },
+      {
+        "id": "jpn",
+        "country": "Япония",
+        "name": "ЯПОНИЯ",
+        "flag": "./textures/tv/cup-jpn.svg",
+        "short": "ЯПО",
+        "colors": {
+          "primary": "#143e9c",
+          "gk": "#803c9c"
+        },
+        "file": "jpn",
+        "change": {
+          "path": "./textures/kits/legends-jpn-away.png",
+          "color": "#f3f1ea"
+        },
+        "scheme": "3–4–1–2",
+        "title": "Смена мест на скорости",
+        "description": "№8 ведёт розыгрыш за спинами двух форвардов. Если один опустился, №10 меняется с ним, оба края идут вперёд.",
+        "star": "НАКАТО",
+        "number": 8,
+        "attack": 82,
+        "middle": 84,
+        "defence": 80,
+        "keeper": 82,
+        "spot": 70,
+        "portrait": "./textures/tv/cup-jpn-0.webp"
+      },
+      {
+        "id": "usa",
+        "country": "США",
+        "name": "США",
+        "flag": "./textures/tv/cup-usa.svg",
+        "short": "США",
+        "colors": {
+          "primary": "#f7f5ec",
+          "gk": "#803c9c"
+        },
+        "file": "usa",
+        "change": {
+          "path": "./textures/kits/legends-usa-away.png",
+          "color": "#142957"
+        },
+        "scheme": "3–5–2",
+        "title": "Поток подач",
+        "description": "№21 раздаёт по краям. №2 и №13 бегут за спины защитникам и ищут №20 в воздухе. Из глубины подключается №9.",
+        "star": "МАКБРАЙН",
+        "number": 20,
+        "attack": 81,
+        "middle": 82,
+        "defence": 81,
+        "keeper": 85,
+        "spot": 77,
+        "portrait": "./textures/tv/cup-usa-0.webp"
       }
     ],
     "keepers": [
@@ -330,6 +882,22 @@
       {
         "color": "#c4ea38",
         "path": "./textures/kits/legends-gk-lime.png"
+      },
+      {
+        "color": "#f6920a",
+        "path": "./textures/kits/legends-gk-amber.png"
+      },
+      {
+        "color": "#fc2189",
+        "path": "./textures/kits/legends-gk-pink.png"
+      },
+      {
+        "color": "#f4ede6",
+        "path": "./textures/kits/legends-gk-silver.png"
+      },
+      {
+        "color": "#0fc088",
+        "path": "./textures/kits/legends-gk-jade.png"
       }
     ]
   },

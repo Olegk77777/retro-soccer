@@ -1,0 +1,1636 @@
+{
+  "name": "САУДОВСКАЯ АРАВИЯ",
+  "cover": 9,
+  "style": "ksa98",
+  "study": {
+    "period": "ЧМ-1998",
+    "searchName": "Saudi Arabia World Cup 1998",
+    "plan": {
+      "lines": [
+        [
+          13,
+          3,
+          4,
+          2
+        ],
+        [
+          14,
+          16,
+          6,
+          7
+        ],
+        [
+          10
+        ],
+        [
+          9
+        ]
+      ],
+      "route": "centre",
+      "backs": "hold",
+      "press": "centre",
+      "pace": "fast",
+      "kickoff": [
+        9,
+        10
+      ],
+      "setPieces": {
+        "right": 14,
+        "left": 6,
+        "near": 9,
+        "penalty": 9,
+        "free": 6,
+        "distant": 14
+      }
+    },
+    "sources": {
+      "rsssf": "https://www.rsssf.org/tables/98full.html#sau",
+      "numbers": "https://www.planetworldcup.com/CUPS/1998/squad_ksa98.html",
+      "size": "https://footballsquads.co.uk/national/worldcup/wc1998/saudi.htm",
+      "match1": "https://www.planetworldcup.com/CUPS/1998/groupc_ksa_v_den.html",
+      "match2": "https://www.planetworldcup.com/CUPS/1998/groupc_fra_v_ksa.html",
+      "match3": "https://www.planetworldcup.com/CUPS/1998/groupc_rsa_v_ksa.html",
+      "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/cdss2jypfpayjhdbkpom-compressed.pdf#page=49",
+      "press": "https://www.the-independent.com/sport/football-equality-no-use-to-south-africans-1167461.html",
+      "foot13": "https://www.transfermarkt.com/saujiarabia/kader/verein/3807/saison_id/1996/plus/1/sort/nationalTeamDebutTimestamp.desc",
+      "foot14": "https://www.transfermarkt.com/arabia-saudita/kader/verein/3807/saison_id/1994/plus/1/galerie/0",
+      "foot12": "https://www.transfermarkt.com/ibrahim-al-harbi/profil/spieler/921071",
+      "foot10": "https://www.footalist.com/saeed-al-owairan-17226.html",
+      "foot18": "https://www.sofascore.com/football/player/nawaf-al-temyat/15612",
+      "foot7": "https://www.zerozero.pt/jogador/ibrahim-al-shahrani/58325"
+    },
+    "note": "Выбран стартовый состав против Дании. Основная ставка на плотный отбор и быстрый ответ. В третьем туре капитан №15 дал ещё один вариант для пенальти. Оценки, индивидуальные приёмы и часть назначений на стандарты реконструированы. Когда в источниках нет рабочей ноги, выбор в игре сделан по позиции и характеру действий.",
+    "confidence": "medium"
+  },
+  "squad": [
+    {
+      "name": "KSA-1",
+      "number": 1,
+      "height": 188,
+      "build": 0.95,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Реакция в упор",
+        "detail": "Успевает второй раз броситься за отскоком. После удара помоги ему выбить мяч подальше.",
+        "traits": [
+          "line",
+          "sweep"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report"
+        ],
+        "level": 84,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В отчёте отмечены спасения против Франции после удаления у защитников."
+      },
+      "skills": {
+        "speed": 36,
+        "acceleration": 48,
+        "agility": 90,
+        "strength": 62,
+        "stamina": 52,
+        "control": 46,
+        "dribble": 27,
+        "shortPass": 52,
+        "longPass": 56,
+        "crossing": 16,
+        "finishing": 2,
+        "longShot": 3,
+        "power": 58,
+        "heading": 18,
+        "setPiece": 16,
+        "tackle": 10,
+        "marking": 17,
+        "interception": 39,
+        "positioning": 83,
+        "aerial": 63,
+        "vision": 52,
+        "movement": 22,
+        "instinct": 1,
+        "composure": 87,
+        "leadership": 65,
+        "reflexes": 95,
+        "handling": 79,
+        "rushing": 87
+      },
+      "face": "p15",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.35,
+        "long": -0.23,
+        "jaw": -0.06,
+        "profile": -0.04,
+        "cheek": -0.33,
+        "wing": 0.06,
+        "orbit": 0.13,
+        "lips": 0.21,
+        "chin": 0.39,
+        "mouth": -0.01,
+        "asymmetry": 0.34,
+        "lids": [
+          0.13,
+          0.14
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#f6f3ed"
+    },
+    {
+      "name": "KSA-13",
+      "number": 13,
+      "height": 173,
+      "build": 0.96,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "wingback",
+      "profile": {
+        "position": "FB",
+        "foot": "L",
+        "style": "Активно слева",
+        "detail": "Идёт на ход по краю и подаёт с левой. Не увлекайся дриблингом на своей половине.",
+        "traits": [
+          "overlap",
+          "cross"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "half",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot13"
+        ],
+        "level": 78,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В схеме команды — активно слева."
+      },
+      "skills": {
+        "speed": 77,
+        "acceleration": 88,
+        "agility": 72,
+        "strength": 69,
+        "stamina": 90,
+        "control": 72,
+        "dribble": 71,
+        "shortPass": 73,
+        "longPass": 74,
+        "crossing": 87,
+        "finishing": 54,
+        "longShot": 64,
+        "power": 73,
+        "heading": 59,
+        "setPiece": 84,
+        "tackle": 71,
+        "marking": 71,
+        "interception": 73,
+        "positioning": 71,
+        "aerial": 69,
+        "vision": 70,
+        "movement": 72,
+        "instinct": 57,
+        "composure": 73,
+        "leadership": 67,
+        "reflexes": 4,
+        "handling": 1,
+        "rushing": 5
+      },
+      "face": "p11",
+      "iris": "#654638",
+      "head": {
+        "wide": 0,
+        "long": 0.41,
+        "jaw": 0.01,
+        "profile": -0.24,
+        "cheek": -0.25,
+        "wing": 0.15,
+        "orbit": -0.07,
+        "lips": -0.19,
+        "chin": 0.33,
+        "mouth": 0.02,
+        "asymmetry": 0.15,
+        "lids": [
+          0.18,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "KSA-3",
+      "number": 3,
+      "height": 183,
+      "build": 0.97,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "L",
+        "style": "Резкий отбор",
+        "detail": "Атакует принимающего сразу. Если опоздал на первый шаг, сохраняй стойку.",
+        "traits": [
+          "stop",
+          "cover"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "report",
+          "foot13"
+        ],
+        "level": 77,
+        "confidence": "high",
+        "basis": "В старте 2 из 3. Вышел в первых двух турах, рано удалён против Франции."
+      },
+      "skills": {
+        "speed": 58,
+        "acceleration": 75,
+        "agility": 57,
+        "strength": 87,
+        "stamina": 68,
+        "control": 59,
+        "dribble": 53,
+        "shortPass": 63,
+        "longPass": 63,
+        "crossing": 47,
+        "finishing": 33,
+        "longShot": 46,
+        "power": 64,
+        "heading": 70,
+        "setPiece": 42,
+        "tackle": 87,
+        "marking": 82,
+        "interception": 72,
+        "positioning": 73,
+        "aerial": 70,
+        "vision": 61,
+        "movement": 49,
+        "instinct": 38,
+        "composure": 61,
+        "leadership": 68,
+        "reflexes": 1,
+        "handling": 3,
+        "rushing": 1
+      },
+      "face": "p07",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.3,
+        "long": 0.15,
+        "jaw": -0.39,
+        "profile": -0.41,
+        "cheek": 0.09,
+        "wing": -0.17,
+        "orbit": 0.37,
+        "lips": 0.22,
+        "chin": -0.4,
+        "mouth": -0.33,
+        "asymmetry": -0.28,
+        "lids": [
+          0.21,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "KSA-4",
+      "number": 4,
+      "height": 180,
+      "build": 1.01,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Глубокая опека",
+        "detail": "Придерживается ближе к воротам, встречает вторую передачу соперника.",
+        "traits": [
+          "cover",
+          "screen"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report"
+        ],
+        "level": 76,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В схеме команды — глубокая опека."
+      },
+      "skills": {
+        "speed": 60,
+        "acceleration": 61,
+        "agility": 56,
+        "strength": 73,
+        "stamina": 65,
+        "control": 62,
+        "dribble": 57,
+        "shortPass": 66,
+        "longPass": 63,
+        "crossing": 50,
+        "finishing": 37,
+        "longShot": 51,
+        "power": 68,
+        "heading": 72,
+        "setPiece": 47,
+        "tackle": 74,
+        "marking": 72,
+        "interception": 83,
+        "positioning": 84,
+        "aerial": 83,
+        "vision": 63,
+        "movement": 50,
+        "instinct": 40,
+        "composure": 73,
+        "leadership": 71,
+        "reflexes": 2,
+        "handling": 3,
+        "rushing": 1
+      },
+      "face": "p14",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.23,
+        "long": -0.1,
+        "jaw": 0.06,
+        "profile": -0.39,
+        "cheek": 0.12,
+        "wing": 0.08,
+        "orbit": 0.12,
+        "lips": -0.1,
+        "chin": 0.14,
+        "mouth": 0.2,
+        "asymmetry": -0.12,
+        "lids": [
+          0.14,
+          0.15
+        ]
+      }
+    },
+    {
+      "name": "KSA-2",
+      "number": 2,
+      "height": 175,
+      "build": 0.91,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "R",
+        "style": "Остаться сзади",
+        "detail": "Сохраняет позицию на бровке и подаёт мяч в ноги правому крайнему.",
+        "traits": [
+          "cover",
+          "link"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "hook",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot13"
+        ],
+        "level": 74,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В схеме команды — остаться сзади."
+      },
+      "skills": {
+        "speed": 72,
+        "acceleration": 86,
+        "agility": 71,
+        "strength": 63,
+        "stamina": 86,
+        "control": 70,
+        "dribble": 67,
+        "shortPass": 68,
+        "longPass": 65,
+        "crossing": 65,
+        "finishing": 47,
+        "longShot": 60,
+        "power": 64,
+        "heading": 53,
+        "setPiece": 53,
+        "tackle": 79,
+        "marking": 66,
+        "interception": 73,
+        "positioning": 70,
+        "aerial": 65,
+        "vision": 65,
+        "movement": 70,
+        "instinct": 46,
+        "composure": 72,
+        "leadership": 67,
+        "reflexes": 2,
+        "handling": 1,
+        "rushing": 1
+      },
+      "face": "p22",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.26,
+        "long": 0.04,
+        "jaw": 0.27,
+        "profile": 0.03,
+        "cheek": -0.31,
+        "wing": 0.44,
+        "orbit": -0.14,
+        "lips": 0.28,
+        "chin": 0.26,
+        "mouth": -0.01,
+        "asymmetry": -0.03,
+        "lids": [
+          0.17,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "KSA-14",
+      "number": 14,
+      "height": 180,
+      "build": 0.99,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "winger",
+      "profile": {
+        "position": "CM",
+        "foot": "L",
+        "style": "Левый распасовщик",
+        "detail": "Забирает мяч у бровки, переносит на другую сторону. Пробуй длинный пас до сближения.",
+        "traits": [
+          "link",
+          "switch"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "hook",
+          "sprint": "double"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "report",
+          "foot14"
+        ],
+        "level": 77,
+        "confidence": "medium",
+        "basis": "В старте 1 из 3. Выходов на замену — 1. В схеме команды — левый распасовщик."
+      },
+      "skills": {
+        "speed": 76,
+        "acceleration": 69,
+        "agility": 73,
+        "strength": 68,
+        "stamina": 81,
+        "control": 77,
+        "dribble": 73,
+        "shortPass": 85,
+        "longPass": 86,
+        "crossing": 82,
+        "finishing": 64,
+        "longShot": 76,
+        "power": 77,
+        "heading": 60,
+        "setPiece": 71,
+        "tackle": 67,
+        "marking": 66,
+        "interception": 70,
+        "positioning": 70,
+        "aerial": 66,
+        "vision": 76,
+        "movement": 72,
+        "instinct": 64,
+        "composure": 75,
+        "leadership": 66,
+        "reflexes": 5,
+        "handling": 1,
+        "rushing": 6
+      },
+      "face": "p18",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.34,
+        "long": 0.12,
+        "jaw": 0.06,
+        "profile": 0.12,
+        "cheek": -0.23,
+        "wing": 0.22,
+        "orbit": 0.21,
+        "lips": 0.24,
+        "chin": 0.29,
+        "mouth": -0.2,
+        "asymmetry": -0.05,
+        "lids": [
+          0.21,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "KSA-16",
+      "number": 16,
+      "height": 178,
+      "build": 1.01,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "destroyer",
+      "profile": {
+        "position": "DM",
+        "foot": "R",
+        "style": "Забрать середину",
+        "detail": "Выходит к чужой десятке и мешает развернуться. Следующим касанием передавай капитану.",
+        "traits": [
+          "screen",
+          "stop"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot13"
+        ],
+        "level": 76,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В схеме команды — забрать середину."
+      },
+      "skills": {
+        "speed": 59,
+        "acceleration": 65,
+        "agility": 61,
+        "strength": 86,
+        "stamina": 82,
+        "control": 66,
+        "dribble": 62,
+        "shortPass": 69,
+        "longPass": 69,
+        "crossing": 56,
+        "finishing": 42,
+        "longShot": 63,
+        "power": 71,
+        "heading": 60,
+        "setPiece": 58,
+        "tackle": 88,
+        "marking": 69,
+        "interception": 85,
+        "positioning": 75,
+        "aerial": 64,
+        "vision": 66,
+        "movement": 57,
+        "instinct": 44,
+        "composure": 70,
+        "leadership": 68,
+        "reflexes": 3,
+        "handling": 2,
+        "rushing": 2
+      },
+      "face": "p10",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.25,
+        "long": 0.33,
+        "jaw": -0.3,
+        "profile": 0.14,
+        "cheek": -0.22,
+        "wing": -0.11,
+        "orbit": -0.41,
+        "lips": 0.11,
+        "chin": -0.14,
+        "mouth": -0.11,
+        "asymmetry": 0.2,
+        "lids": [
+          0.16,
+          0.15
+        ]
+      }
+    },
+    {
+      "name": "KSA-6",
+      "number": 6,
+      "height": 178,
+      "build": 0.95,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "regista",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "Лидер розыгрыша",
+        "detail": "Находит свободного за первой линией. Когда нападающие увели защиту, может пробить издали.",
+        "traits": [
+          "creator",
+          "switch",
+          "late"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "half",
+          "sprint": "hook"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot13"
+        ],
+        "level": 82,
+        "confidence": "high",
+        "basis": "Капитан. В старте 3 из 3. Капитан в двух первых встречах. Начинал все три матча."
+      },
+      "skills": {
+        "speed": 72,
+        "acceleration": 77,
+        "agility": 75,
+        "strength": 71,
+        "stamina": 76,
+        "control": 79,
+        "dribble": 75,
+        "shortPass": 89,
+        "longPass": 89,
+        "crossing": 80,
+        "finishing": 71,
+        "longShot": 89,
+        "power": 80,
+        "heading": 65,
+        "setPiece": 91,
+        "tackle": 71,
+        "marking": 68,
+        "interception": 78,
+        "positioning": 74,
+        "aerial": 72,
+        "vision": 91,
+        "movement": 80,
+        "instinct": 73,
+        "composure": 79,
+        "leadership": 93,
+        "reflexes": 10,
+        "handling": 3,
+        "rushing": 12
+      },
+      "face": "p06",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.06,
+        "long": 0.44,
+        "jaw": 0.06,
+        "profile": -0.36,
+        "cheek": 0.33,
+        "wing": -0.39,
+        "orbit": 0.06,
+        "lips": -0.22,
+        "chin": -0.21,
+        "mouth": 0.22,
+        "asymmetry": -0.02,
+        "lids": [
+          0.24,
+          0.25
+        ]
+      }
+    },
+    {
+      "name": "KSA-7",
+      "number": 7,
+      "height": 173,
+      "build": 0.89,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "winger",
+      "profile": {
+        "position": "AM",
+        "foot": "R",
+        "style": "Рывок в зазор",
+        "detail": "Владея на бровке, дождись шага защитника. Уводи мяч между ним и опорником.",
+        "traits": [
+          "burst",
+          "cutIn"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "half",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot7"
+        ],
+        "level": 76,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. Выходов на замену — 1. В схеме команды — рывок в зазор."
+      },
+      "skills": {
+        "speed": 89,
+        "acceleration": 88,
+        "agility": 77,
+        "strength": 61,
+        "stamina": 68,
+        "control": 77,
+        "dribble": 86,
+        "shortPass": 78,
+        "longPass": 75,
+        "crossing": 75,
+        "finishing": 70,
+        "longShot": 70,
+        "power": 70,
+        "heading": 56,
+        "setPiece": 74,
+        "tackle": 38,
+        "marking": 33,
+        "interception": 48,
+        "positioning": 54,
+        "aerial": 56,
+        "vision": 76,
+        "movement": 74,
+        "instinct": 68,
+        "composure": 71,
+        "leadership": 67,
+        "reflexes": 1,
+        "handling": 3,
+        "rushing": 2
+      },
+      "face": "p13",
+      "iris": "#57402a",
+      "head": {
+        "wide": -0.47,
+        "long": 0.57,
+        "jaw": -0.14,
+        "profile": -0.38,
+        "cheek": 0.11,
+        "wing": 0.05,
+        "orbit": -0.06,
+        "lips": -0.02,
+        "chin": -0.39,
+        "mouth": -0.15,
+        "asymmetry": 0.22,
+        "lids": [
+          0.22,
+          0.22
+        ]
+      }
+    },
+    {
+      "name": "KSA-10",
+      "number": 10,
+      "height": 183,
+      "build": 0.97,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "false9",
+      "profile": {
+        "position": "ST",
+        "foot": "L",
+        "style": "Длинный дриблинг",
+        "detail": "Принимай на ходу. Может протащить мяч через центр, но точнее завершает с близкой дистанции.",
+        "traits": [
+          "burst",
+          "drop",
+          "cutIn"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "report",
+          "foot10"
+        ],
+        "level": 82,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. Начал первые две встречи. Оценка учитывает разгон, завершение на этом турнире скромное."
+      },
+      "skills": {
+        "speed": 93,
+        "acceleration": 92,
+        "agility": 76,
+        "strength": 67,
+        "stamina": 71,
+        "control": 87,
+        "dribble": 91,
+        "shortPass": 81,
+        "longPass": 66,
+        "crossing": 63,
+        "finishing": 77,
+        "longShot": 88,
+        "power": 78,
+        "heading": 66,
+        "setPiece": 69,
+        "tackle": 30,
+        "marking": 28,
+        "interception": 42,
+        "positioning": 44,
+        "aerial": 71,
+        "vision": 76,
+        "movement": 83,
+        "instinct": 83,
+        "composure": 79,
+        "leadership": 68,
+        "reflexes": 3,
+        "handling": 1,
+        "rushing": 6
+      },
+      "face": "p12",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.03,
+        "long": 0.21,
+        "jaw": 0.16,
+        "profile": 0.39,
+        "cheek": -0.17,
+        "wing": -0.17,
+        "orbit": 0.09,
+        "lips": -0.2,
+        "chin": 0.01,
+        "mouth": -0.17,
+        "asymmetry": -0.29,
+        "lids": [
+          0.16,
+          0.17
+        ]
+      }
+    },
+    {
+      "name": "KSA-9",
+      "number": 9,
+      "height": 175,
+      "build": 0.95,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Ускользнуть за спину",
+        "detail": "Сдвигается по линии и выбирает момент ухода. Может обыграться с партнёром накоротке.",
+        "traits": [
+          "poach",
+          "link",
+          "burst"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot13"
+        ],
+        "level": 83,
+        "confidence": "high",
+        "basis": "В старте 3 из 3. Забил с пенальти в матче с ЮАР."
+      },
+      "skills": {
+        "speed": 68,
+        "acceleration": 90,
+        "agility": 64,
+        "strength": 70,
+        "stamina": 61,
+        "control": 66,
+        "dribble": 66,
+        "shortPass": 57,
+        "longPass": 51,
+        "crossing": 49,
+        "finishing": 85,
+        "longShot": 63,
+        "power": 65,
+        "heading": 72,
+        "setPiece": 89,
+        "tackle": 15,
+        "marking": 16,
+        "interception": 28,
+        "positioning": 32,
+        "aerial": 63,
+        "vision": 59,
+        "movement": 93,
+        "instinct": 88,
+        "composure": 91,
+        "leadership": 58,
+        "reflexes": 2,
+        "handling": 2,
+        "rushing": 1
+      },
+      "face": "p05",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.55,
+        "long": 0.27,
+        "jaw": -0.1,
+        "profile": 0.42,
+        "cheek": -0.24,
+        "wing": 0.44,
+        "orbit": -0.33,
+        "lips": 0.14,
+        "chin": -0.27,
+        "mouth": 0.11,
+        "asymmetry": -0.22,
+        "lids": [
+          0.21,
+          0.21
+        ]
+      }
+    }
+  ],
+  "bench": [
+    {
+      "name": "KSA-21",
+      "number": 21,
+      "height": 183,
+      "build": 1.01,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Играть проще",
+        "detail": "Ближе к воротам реагирует увереннее. Не затягивай ввод под давлением.",
+        "traits": [
+          "line"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size"
+        ],
+        "level": 73,
+        "confidence": "low",
+        "basis": "В заявке без выхода на поле. Игровая роль предположительна. В схеме команды — играть проще."
+      },
+      "skills": {
+        "speed": 41,
+        "acceleration": 49,
+        "agility": 55,
+        "strength": 66,
+        "stamina": 55,
+        "control": 46,
+        "dribble": 25,
+        "shortPass": 53,
+        "longPass": 64,
+        "crossing": 20,
+        "finishing": 1,
+        "longShot": 4,
+        "power": 61,
+        "heading": 14,
+        "setPiece": 20,
+        "tackle": 11,
+        "marking": 19,
+        "interception": 43,
+        "positioning": 69,
+        "aerial": 67,
+        "vision": 58,
+        "movement": 28,
+        "instinct": 1,
+        "composure": 67,
+        "leadership": 67,
+        "reflexes": 81,
+        "handling": 78,
+        "rushing": 67
+      },
+      "face": "p01",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.31,
+        "long": 0.32,
+        "jaw": -0.27,
+        "profile": 0.18,
+        "cheek": 0.37,
+        "wing": -0.34,
+        "orbit": -0.3,
+        "lips": 0.11,
+        "chin": -0.25,
+        "mouth": -0.33,
+        "asymmetry": 0.06,
+        "lids": [
+          0.18,
+          0.17
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#f6f3ed"
+    },
+    {
+      "name": "KSA-19",
+      "number": 19,
+      "height": 175,
+      "build": 0.97,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "L",
+        "style": "Резерв на фланге",
+        "detail": "Даёт выход из обороны через бровку. Сыграй в ближнего под растяжку.",
+        "traits": [
+          "cover",
+          "overlap"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size"
+        ],
+        "level": 70,
+        "confidence": "low",
+        "basis": "В заявке без выхода на поле. Игровая роль предположительна. В схеме команды — резерв на фланге."
+      },
+      "skills": {
+        "speed": 81,
+        "acceleration": 69,
+        "agility": 65,
+        "strength": 61,
+        "stamina": 83,
+        "control": 64,
+        "dribble": 63,
+        "shortPass": 66,
+        "longPass": 62,
+        "crossing": 66,
+        "finishing": 41,
+        "longShot": 57,
+        "power": 63,
+        "heading": 51,
+        "setPiece": 50,
+        "tackle": 63,
+        "marking": 70,
+        "interception": 67,
+        "positioning": 66,
+        "aerial": 62,
+        "vision": 62,
+        "movement": 63,
+        "instinct": 44,
+        "composure": 67,
+        "leadership": 60,
+        "reflexes": 1,
+        "handling": 1,
+        "rushing": 1
+      },
+      "face": "p09",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.51,
+        "long": -0.43,
+        "jaw": -0.29,
+        "profile": 0.17,
+        "cheek": -0.12,
+        "wing": 0.33,
+        "orbit": -0.16,
+        "lips": -0.24,
+        "chin": -0.36,
+        "mouth": 0.16,
+        "asymmetry": -0.05,
+        "lids": [
+          0.19,
+          0.21
+        ]
+      }
+    },
+    {
+      "name": "KSA-20",
+      "number": 20,
+      "height": 183,
+      "build": 0.95,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "destroyer",
+      "profile": {
+        "position": "DM",
+        "foot": "R",
+        "style": "Добавить опорного",
+        "detail": "Держится немного глубже напарника. Предлагает спокойный первый пас.",
+        "traits": [
+          "screen",
+          "cover"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report"
+        ],
+        "level": 75,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. Выходов на замену — 1. В схеме команды — добавить опорного."
+      },
+      "skills": {
+        "speed": 60,
+        "acceleration": 67,
+        "agility": 61,
+        "strength": 83,
+        "stamina": 77,
+        "control": 65,
+        "dribble": 59,
+        "shortPass": 72,
+        "longPass": 68,
+        "crossing": 59,
+        "finishing": 41,
+        "longShot": 60,
+        "power": 70,
+        "heading": 58,
+        "setPiece": 56,
+        "tackle": 71,
+        "marking": 69,
+        "interception": 85,
+        "positioning": 85,
+        "aerial": 62,
+        "vision": 67,
+        "movement": 60,
+        "instinct": 47,
+        "composure": 72,
+        "leadership": 67,
+        "reflexes": 2,
+        "handling": 1,
+        "rushing": 2
+      },
+      "face": "p16",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.41,
+        "long": -0.06,
+        "jaw": 0.2,
+        "profile": -0.27,
+        "cheek": 0.12,
+        "wing": -0.01,
+        "orbit": -0.23,
+        "lips": -0.06,
+        "chin": 0.14,
+        "mouth": -0.08,
+        "asymmetry": 0,
+        "lids": [
+          0.19,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "KSA-12",
+      "number": 12,
+      "height": 178,
+      "build": 0.98,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "box2box",
+      "profile": {
+        "position": "CM",
+        "foot": "L",
+        "style": "Левый баланс",
+        "detail": "Идёт навстречу сопернику, коротко отдаёт в центр под контроль.",
+        "traits": [
+          "link",
+          "stop"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "drag",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match2",
+          "match3",
+          "report",
+          "foot12"
+        ],
+        "level": 74,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 2. В схеме команды — левый баланс."
+      },
+      "skills": {
+        "speed": 64,
+        "acceleration": 65,
+        "agility": 69,
+        "strength": 65,
+        "stamina": 85,
+        "control": 70,
+        "dribble": 65,
+        "shortPass": 79,
+        "longPass": 69,
+        "crossing": 65,
+        "finishing": 57,
+        "longShot": 67,
+        "power": 69,
+        "heading": 59,
+        "setPiece": 59,
+        "tackle": 82,
+        "marking": 61,
+        "interception": 67,
+        "positioning": 69,
+        "aerial": 65,
+        "vision": 70,
+        "movement": 70,
+        "instinct": 60,
+        "composure": 67,
+        "leadership": 62,
+        "reflexes": 1,
+        "handling": 1,
+        "rushing": 2
+      },
+      "face": "p04",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.09,
+        "long": 0.52,
+        "jaw": 0.13,
+        "profile": -0.33,
+        "cheek": -0.27,
+        "wing": 0.04,
+        "orbit": 0.35,
+        "lips": -0.08,
+        "chin": -0.3,
+        "mouth": -0.31,
+        "asymmetry": 0.32,
+        "lids": [
+          0.23,
+          0.24
+        ]
+      }
+    },
+    {
+      "name": "KSA-18",
+      "number": 18,
+      "height": 183,
+      "build": 0.97,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "playmaker10",
+      "profile": {
+        "position": "AM",
+        "foot": "B",
+        "style": "Темп в концовке",
+        "detail": "Меняет ритм на втором касании и играет на обострение с фланга в центр.",
+        "traits": [
+          "creator",
+          "burst"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match3",
+          "report",
+          "foot18"
+        ],
+        "level": 78,
+        "confidence": "medium",
+        "basis": "В старте 1 из 3. В схеме команды — темп в концовке."
+      },
+      "skills": {
+        "speed": 66,
+        "acceleration": 86,
+        "agility": 72,
+        "strength": 57,
+        "stamina": 66,
+        "control": 86,
+        "dribble": 89,
+        "shortPass": 72,
+        "longPass": 73,
+        "crossing": 69,
+        "finishing": 64,
+        "longShot": 71,
+        "power": 66,
+        "heading": 50,
+        "setPiece": 72,
+        "tackle": 37,
+        "marking": 33,
+        "interception": 50,
+        "positioning": 50,
+        "aerial": 56,
+        "vision": 85,
+        "movement": 73,
+        "instinct": 64,
+        "composure": 70,
+        "leadership": 63,
+        "reflexes": 1,
+        "handling": 2,
+        "rushing": 1
+      },
+      "face": "p02",
+      "iris": "#654638",
+      "head": {
+        "wide": 0.16,
+        "long": 0.54,
+        "jaw": 0.31,
+        "profile": 0.15,
+        "cheek": -0.2,
+        "wing": 0.44,
+        "orbit": -0.22,
+        "lips": -0.01,
+        "chin": 0.3,
+        "mouth": -0.01,
+        "asymmetry": -0.32,
+        "lids": [
+          0.23,
+          0.22
+        ]
+      }
+    },
+    {
+      "name": "KSA-15",
+      "number": 15,
+      "height": 175,
+      "build": 1,
+      "skin": "#a76540",
+      "hair": "thin",
+      "hairColor": "#15110f",
+      "role": "playmaker10",
+      "profile": {
+        "position": "AM",
+        "foot": "R",
+        "style": "Хитрость ветерана",
+        "detail": "Подержи мяч на подошве. Обыгрывает паузой и отдаёт в ноги, с точки бьёт хладнокровно.",
+        "traits": [
+          "creator",
+          "link",
+          "drop"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "half",
+          "sprint": "double"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match3",
+          "report",
+          "foot13"
+        ],
+        "level": 82,
+        "confidence": "medium",
+        "basis": "Капитан. В старте 1 из 3. Выходов на замену — 1. Капитан и автор второго пенальти в последнем туре."
+      },
+      "skills": {
+        "speed": 64,
+        "acceleration": 61,
+        "agility": 67,
+        "strength": 45,
+        "stamina": 61,
+        "control": 94,
+        "dribble": 87,
+        "shortPass": 91,
+        "longPass": 66,
+        "crossing": 63,
+        "finishing": 55,
+        "longShot": 63,
+        "power": 60,
+        "heading": 39,
+        "setPiece": 93,
+        "tackle": 30,
+        "marking": 28,
+        "interception": 42,
+        "positioning": 46,
+        "aerial": 46,
+        "vision": 93,
+        "movement": 63,
+        "instinct": 59,
+        "composure": 95,
+        "leadership": 70,
+        "reflexes": 2,
+        "handling": 2,
+        "rushing": 1
+      },
+      "face": "p03",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.42,
+        "long": -0.07,
+        "jaw": -0.43,
+        "profile": 0.22,
+        "cheek": 0.17,
+        "wing": 0.34,
+        "orbit": -0.29,
+        "lips": 0.18,
+        "chin": -0.37,
+        "mouth": -0.1,
+        "asymmetry": 0.13,
+        "lids": [
+          0.16,
+          0.14
+        ]
+      }
+    },
+    {
+      "name": "KSA-11",
+      "number": 11,
+      "height": 170,
+      "build": 0.94,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "insideFwd",
+      "profile": {
+        "position": "ST",
+        "foot": "B",
+        "style": "Быстрая смена ног",
+        "detail": "Обходит соперника с любой стороны и быстро готовит удар, уступает в силе.",
+        "traits": [
+          "poach",
+          "burst"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "half",
+          "sprint": "double"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match3",
+          "report",
+          "foot13"
+        ],
+        "level": 75,
+        "confidence": "medium",
+        "basis": "В старте 1 из 3. В схеме команды — быстрая смена ног."
+      },
+      "skills": {
+        "speed": 73,
+        "acceleration": 91,
+        "agility": 89,
+        "strength": 61,
+        "stamina": 64,
+        "control": 74,
+        "dribble": 70,
+        "shortPass": 62,
+        "longPass": 55,
+        "crossing": 53,
+        "finishing": 74,
+        "longShot": 66,
+        "power": 69,
+        "heading": 58,
+        "setPiece": 59,
+        "tackle": 23,
+        "marking": 18,
+        "interception": 33,
+        "positioning": 39,
+        "aerial": 65,
+        "vision": 63,
+        "movement": 82,
+        "instinct": 73,
+        "composure": 71,
+        "leadership": 62,
+        "reflexes": 3,
+        "handling": 1,
+        "rushing": 2
+      },
+      "face": "p19",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.46,
+        "long": -0.2,
+        "jaw": 0.11,
+        "profile": -0.35,
+        "cheek": 0.14,
+        "wing": 0.28,
+        "orbit": 0.33,
+        "lips": -0.27,
+        "chin": -0.38,
+        "mouth": 0.03,
+        "asymmetry": -0.05,
+        "lids": [
+          0.23,
+          0.24
+        ]
+      }
+    }
+  ]
+}

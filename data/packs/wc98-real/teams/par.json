@@ -1,0 +1,1654 @@
+{
+  "name": "ПАРАГВАЙ",
+  "cover": 1,
+  "style": "par98",
+  "study": {
+    "period": "ЧМ-1998",
+    "searchName": "Paraguay World Cup 1998",
+    "plan": {
+      "lines": [
+        [
+          4,
+          5,
+          11
+        ],
+        [
+          20,
+          13,
+          16,
+          10,
+          2
+        ],
+        [
+          9,
+          15
+        ]
+      ],
+      "route": "centre",
+      "backs": "hold",
+      "press": "centre",
+      "pace": "fast",
+      "kickoff": [
+        9,
+        15
+      ],
+      "setPieces": {
+        "right": 2,
+        "left": 2,
+        "near": 5,
+        "penalty": 9,
+        "free": 2,
+        "distant": 10
+      }
+    },
+    "sources": {
+      "rsssf": "https://www.rsssf.org/tables/98full.html#par",
+      "numbers": "https://www.planetworldcup.com/CUPS/1998/squad_par98.html",
+      "size": "https://footballsquads.co.uk/national/worldcup/wc1998/paraguay.htm",
+      "match1": "https://www.planetworldcup.com/CUPS/1998/groupd_par_v_bul.html",
+      "match2": "https://www.planetworldcup.com/CUPS/1998/groupd_spa_v_par.html",
+      "match3": "https://www.planetworldcup.com/CUPS/1998/groupd_ngr_v_par.html",
+      "match4": "https://www.planetworldcup.com/CUPS/1998/r2_fra_v_par.html",
+      "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/zauhenrg5nnnhxeurhlh-compressed.pdf#page=36",
+      "press": "https://www.latimes.com/archives/la-xpm-1998-jun-29-sp-64752-story.html",
+      "foot1": "https://www.transfermarkt.com/paraguay/kader/verein/3581/saison_id/1998/plus/1",
+      "free": "https://inside.fifa.com/tournaments/mens/worldcup/2002korea-japan/news/chilavert-goes-for-goal-in-jeju-2925877",
+      "foot16": "https://www.zerozero.pe/jugador/julio-cesar-enciso/58229"
+    },
+    "note": "Костяк из трёх центральных повторяется в четырёх матчах. С двух сторон помогают полузащитники, из середины вперёд идёт один. Сочетание с №20 и №2, против Нигерии результат дали отборы и стандарты. Оценки, индивидуальные приёмы и часть назначений на стандарты реконструированы. Когда в источниках нет рабочей ноги, выбор в игре сделан по позиции и характеру действий.",
+    "confidence": "medium"
+  },
+  "squad": [
+    {
+      "name": "PAR-1",
+      "number": 1,
+      "height": 188,
+      "build": 1.08,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "profile": {
+        "position": "GK",
+        "foot": "L",
+        "style": "Капитан в перчатках",
+        "detail": "Ловит наверху и быстро начинает атаки длинным пасом. Выходит бить штрафные левой. Если мяч отскочит от стенки, ворота открыты.",
+        "traits": [
+          "line",
+          "launch",
+          "keeperKick"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1",
+          "free"
+        ],
+        "level": 93,
+        "confidence": "high",
+        "basis": "Капитан во всех четырёх матчах. Прямой удар со штрафного против Болгарии пришёлся в створ. Для игры взяты позиции по центру в пределах дальности прямого удара."
+      },
+      "skills": {
+        "speed": 66,
+        "acceleration": 76,
+        "agility": 82,
+        "strength": 97,
+        "stamina": 77,
+        "control": 73,
+        "dribble": 51,
+        "shortPass": 76,
+        "longPass": 91,
+        "crossing": 46,
+        "finishing": 25,
+        "longShot": 91,
+        "power": 98,
+        "heading": 47,
+        "setPiece": 96,
+        "tackle": 36,
+        "marking": 45,
+        "interception": 66,
+        "positioning": 96,
+        "aerial": 92,
+        "vision": 83,
+        "movement": 50,
+        "instinct": 27,
+        "composure": 96,
+        "leadership": 100,
+        "reflexes": 95,
+        "handling": 93,
+        "rushing": 88
+      },
+      "face": "p13",
+      "iris": "#654638",
+      "head": {
+        "wide": 0.08,
+        "long": 0.53,
+        "jaw": 0.41,
+        "profile": 0,
+        "cheek": 0.11,
+        "wing": -0.37,
+        "orbit": 0.27,
+        "lips": 0.2,
+        "chin": 0.02,
+        "mouth": -0.34,
+        "asymmetry": 0.32,
+        "lids": [
+          0.15,
+          0.17
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#cb1731"
+    },
+    {
+      "name": "PAR-4",
+      "number": 4,
+      "height": 180,
+      "build": 1.03,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Чистый отбор",
+        "detail": "Не выбрасывается под замах. Закрывает линию передачи и забирает мяч первым шагом без подката.",
+        "traits": [
+          "cover",
+          "link"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 92,
+        "confidence": "high",
+        "basis": "В старте 4 из 4. В отчёте отмечена хладнокровная работа пары №4 и №5 при обмене подопечными."
+      },
+      "skills": {
+        "speed": 75,
+        "acceleration": 87,
+        "agility": 75,
+        "strength": 84,
+        "stamina": 85,
+        "control": 86,
+        "dribble": 70,
+        "shortPass": 84,
+        "longPass": 82,
+        "crossing": 65,
+        "finishing": 49,
+        "longShot": 64,
+        "power": 79,
+        "heading": 87,
+        "setPiece": 62,
+        "tackle": 96,
+        "marking": 97,
+        "interception": 98,
+        "positioning": 98,
+        "aerial": 86,
+        "vision": 79,
+        "movement": 63,
+        "instinct": 55,
+        "composure": 84,
+        "leadership": 87,
+        "reflexes": 19,
+        "handling": 11,
+        "rushing": 19
+      },
+      "face": "p12",
+      "iris": "#4e3727",
+      "head": {
+        "wide": -0.14,
+        "long": -0.08,
+        "jaw": 0.44,
+        "profile": -0.36,
+        "cheek": 0.15,
+        "wing": -0.41,
+        "orbit": 0.07,
+        "lips": 0.3,
+        "chin": 0.29,
+        "mouth": 0.05,
+        "asymmetry": -0.1,
+        "lids": [
+          0.18,
+          0.18
+        ]
+      }
+    },
+    {
+      "name": "PAR-5",
+      "number": 5,
+      "height": 185,
+      "build": 1.03,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Опора тройки",
+        "detail": "Защищает центр в воздухе. На угловом оторвись от опекуна у ближней штанги.",
+        "traits": [
+          "stop",
+          "post",
+          "cover"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 89,
+        "confidence": "high",
+        "basis": "В старте 4 из 4. Открыл счёт против Нигерии с подачи №2."
+      },
+      "skills": {
+        "speed": 75,
+        "acceleration": 74,
+        "agility": 71,
+        "strength": 93,
+        "stamina": 82,
+        "control": 76,
+        "dribble": 67,
+        "shortPass": 80,
+        "longPass": 75,
+        "crossing": 61,
+        "finishing": 47,
+        "longShot": 60,
+        "power": 78,
+        "heading": 95,
+        "setPiece": 62,
+        "tackle": 84,
+        "marking": 93,
+        "interception": 85,
+        "positioning": 87,
+        "aerial": 94,
+        "vision": 73,
+        "movement": 64,
+        "instinct": 53,
+        "composure": 82,
+        "leadership": 81,
+        "reflexes": 14,
+        "handling": 6,
+        "rushing": 13
+      },
+      "face": "p19",
+      "iris": "#57402a",
+      "head": {
+        "wide": 0.24,
+        "long": 0.5,
+        "jaw": -0.29,
+        "profile": 0.4,
+        "cheek": 0.06,
+        "wing": -0.34,
+        "orbit": -0.28,
+        "lips": 0.01,
+        "chin": 0.02,
+        "mouth": 0.07,
+        "asymmetry": 0.35,
+        "lids": [
+          0.16,
+          0.18
+        ]
+      }
+    },
+    {
+      "name": "PAR-11",
+      "number": 11,
+      "height": 180,
+      "build": 1.01,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Закрывает разрыв",
+        "detail": "Сдвигается к бровке за партнёром. Держи его между мячом и воротами.",
+        "traits": [
+          "cover",
+          "screen"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 85,
+        "confidence": "medium",
+        "basis": "В старте 4 из 4. В схеме команды — закрывает разрыв."
+      },
+      "skills": {
+        "speed": 71,
+        "acceleration": 84,
+        "agility": 70,
+        "strength": 86,
+        "stamina": 82,
+        "control": 78,
+        "dribble": 69,
+        "shortPass": 81,
+        "longPass": 77,
+        "crossing": 63,
+        "finishing": 50,
+        "longShot": 63,
+        "power": 77,
+        "heading": 84,
+        "setPiece": 57,
+        "tackle": 86,
+        "marking": 85,
+        "interception": 88,
+        "positioning": 90,
+        "aerial": 81,
+        "vision": 76,
+        "movement": 63,
+        "instinct": 52,
+        "composure": 84,
+        "leadership": 85,
+        "reflexes": 16,
+        "handling": 5,
+        "rushing": 12
+      },
+      "face": "p17",
+      "iris": "#654638",
+      "head": {
+        "wide": 0.21,
+        "long": 0.28,
+        "jaw": 0.35,
+        "profile": 0.06,
+        "cheek": -0.24,
+        "wing": -0.39,
+        "orbit": -0.3,
+        "lips": 0.38,
+        "chin": -0.3,
+        "mouth": -0.14,
+        "asymmetry": 0.27,
+        "lids": [
+          0.16,
+          0.14
+        ]
+      }
+    },
+    {
+      "name": "PAR-20",
+      "number": 20,
+      "height": 175,
+      "build": 0.98,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "role": "cover",
+      "profile": {
+        "position": "FB",
+        "foot": "L",
+        "style": "Челнок до центра",
+        "detail": "Успевает закрыть всю левую бровку, но подключается с оглядкой. Сыграй внутрь при первом давлении.",
+        "traits": [
+          "cover",
+          "overlap"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 80,
+        "confidence": "medium",
+        "basis": "В старте 2 из 4. Выходов на замену — 2. В схеме команды — челнок до центра."
+      },
+      "skills": {
+        "speed": 87,
+        "acceleration": 77,
+        "agility": 76,
+        "strength": 72,
+        "stamina": 94,
+        "control": 74,
+        "dribble": 73,
+        "shortPass": 74,
+        "longPass": 74,
+        "crossing": 72,
+        "finishing": 52,
+        "longShot": 66,
+        "power": 74,
+        "heading": 61,
+        "setPiece": 64,
+        "tackle": 84,
+        "marking": 72,
+        "interception": 74,
+        "positioning": 76,
+        "aerial": 72,
+        "vision": 73,
+        "movement": 77,
+        "instinct": 56,
+        "composure": 74,
+        "leadership": 70,
+        "reflexes": 6,
+        "handling": 3,
+        "rushing": 9
+      },
+      "face": "p14",
+      "iris": "#57402a",
+      "head": {
+        "wide": -0.18,
+        "long": 0.04,
+        "jaw": 0.19,
+        "profile": -0.31,
+        "cheek": 0.21,
+        "wing": 0.33,
+        "orbit": 0.16,
+        "lips": -0.17,
+        "chin": -0.05,
+        "mouth": -0.09,
+        "asymmetry": 0.25,
+        "lids": [
+          0.22,
+          0.23
+        ]
+      }
+    },
+    {
+      "name": "PAR-13",
+      "number": 13,
+      "height": 178,
+      "build": 1.03,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "box2box",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "Подбор выше мяча",
+        "detail": "Выгрызает отскок уже на чужой половине. Быстро возвращает мяч нападающим.",
+        "traits": [
+          "late",
+          "stop",
+          "link"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 82,
+        "confidence": "high",
+        "basis": "В старте 3 из 4. Выходов на замену — 1. Передача на решающий мяч №15 против Нигерии."
+      },
+      "skills": {
+        "speed": 72,
+        "acceleration": 73,
+        "agility": 76,
+        "strength": 74,
+        "stamina": 92,
+        "control": 75,
+        "dribble": 72,
+        "shortPass": 85,
+        "longPass": 75,
+        "crossing": 74,
+        "finishing": 75,
+        "longShot": 75,
+        "power": 77,
+        "heading": 69,
+        "setPiece": 68,
+        "tackle": 86,
+        "marking": 68,
+        "interception": 88,
+        "positioning": 76,
+        "aerial": 73,
+        "vision": 77,
+        "movement": 80,
+        "instinct": 72,
+        "composure": 75,
+        "leadership": 72,
+        "reflexes": 6,
+        "handling": 2,
+        "rushing": 13
+      },
+      "face": "p09",
+      "iris": "#725338",
+      "head": {
+        "wide": 0.12,
+        "long": 0.49,
+        "jaw": -0.01,
+        "profile": 0.08,
+        "cheek": -0.22,
+        "wing": 0.16,
+        "orbit": -0.11,
+        "lips": 0.26,
+        "chin": 0.15,
+        "mouth": -0.05,
+        "asymmetry": -0.24,
+        "lids": [
+          0.23,
+          0.22
+        ]
+      }
+    },
+    {
+      "name": "PAR-16",
+      "number": 16,
+      "height": 173,
+      "build": 1.03,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "destroyer",
+      "profile": {
+        "position": "DM",
+        "foot": "L",
+        "style": "Сторож перед тройкой",
+        "detail": "Перемещается поперёк атаки и перекрывает пас к дуге. Из-под прессинга выходит короткой скидкой.",
+        "traits": [
+          "screen",
+          "cover",
+          "stop"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot16"
+        ],
+        "level": 83,
+        "confidence": "medium",
+        "basis": "В старте 4 из 4. В схеме команды — сторож перед тройкой. В карточке опорного полузащитника 1974 года рождения указана левая нога."
+      },
+      "skills": {
+        "speed": 65,
+        "acceleration": 69,
+        "agility": 65,
+        "strength": 71,
+        "stamina": 95,
+        "control": 70,
+        "dribble": 64,
+        "shortPass": 72,
+        "longPass": 71,
+        "crossing": 61,
+        "finishing": 45,
+        "longShot": 64,
+        "power": 71,
+        "heading": 62,
+        "setPiece": 59,
+        "tackle": 92,
+        "marking": 76,
+        "interception": 92,
+        "positioning": 88,
+        "aerial": 69,
+        "vision": 70,
+        "movement": 59,
+        "instinct": 50,
+        "composure": 74,
+        "leadership": 73,
+        "reflexes": 6,
+        "handling": 2,
+        "rushing": 6
+      },
+      "face": "p08",
+      "iris": "#654638",
+      "head": {
+        "wide": 0,
+        "long": -0.38,
+        "jaw": -0.06,
+        "profile": -0.34,
+        "cheek": 0.18,
+        "wing": 0.11,
+        "orbit": -0.23,
+        "lips": 0.07,
+        "chin": -0.06,
+        "mouth": -0.28,
+        "asymmetry": -0.24,
+        "lids": [
+          0.21,
+          0.21
+        ]
+      }
+    },
+    {
+      "name": "PAR-10",
+      "number": 10,
+      "height": 178,
+      "build": 1,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "regista",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "Тяжёлый удар",
+        "detail": "Получив мяч лицом к воротам, может перевести его на край или пробить с двадцати пяти метров.",
+        "traits": [
+          "switch",
+          "late",
+          "creator"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "half",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 85,
+        "confidence": "medium",
+        "basis": "В старте 3 из 4. Выходов на замену — 1. В схеме команды — тяжёлый удар."
+      },
+      "skills": {
+        "speed": 78,
+        "acceleration": 74,
+        "agility": 77,
+        "strength": 77,
+        "stamina": 86,
+        "control": 82,
+        "dribble": 80,
+        "shortPass": 89,
+        "longPass": 91,
+        "crossing": 81,
+        "finishing": 71,
+        "longShot": 92,
+        "power": 94,
+        "heading": 72,
+        "setPiece": 78,
+        "tackle": 85,
+        "marking": 70,
+        "interception": 78,
+        "positioning": 78,
+        "aerial": 73,
+        "vision": 86,
+        "movement": 83,
+        "instinct": 72,
+        "composure": 84,
+        "leadership": 77,
+        "reflexes": 11,
+        "handling": 6,
+        "rushing": 14
+      },
+      "face": "p10",
+      "iris": "#57402a",
+      "head": {
+        "wide": -0.45,
+        "long": 0.27,
+        "jaw": 0.14,
+        "profile": 0.03,
+        "cheek": -0.3,
+        "wing": 0.14,
+        "orbit": 0.18,
+        "lips": 0.07,
+        "chin": -0.37,
+        "mouth": 0.27,
+        "asymmetry": 0.21,
+        "lids": [
+          0.13,
+          0.12
+        ]
+      }
+    },
+    {
+      "name": "PAR-2",
+      "number": 2,
+      "height": 178,
+      "build": 1.02,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "wingback",
+      "profile": {
+        "position": "FB",
+        "foot": "R",
+        "style": "Подача из глубины",
+        "detail": "Необязательно обыгрывать защитника. Дай ему метр, чтобы вырезать мяч в створ ворот правой.",
+        "traits": [
+          "cross",
+          "switch",
+          "cover"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 86,
+        "confidence": "high",
+        "basis": "В старте 3 из 4. Отмеченные в отчёте точные навесы и дальние передачи. В этой расстановке занял правый край, №20 слева."
+      },
+      "skills": {
+        "speed": 80,
+        "acceleration": 84,
+        "agility": 86,
+        "strength": 82,
+        "stamina": 89,
+        "control": 85,
+        "dribble": 83,
+        "shortPass": 85,
+        "longPass": 94,
+        "crossing": 97,
+        "finishing": 63,
+        "longShot": 77,
+        "power": 86,
+        "heading": 72,
+        "setPiece": 97,
+        "tackle": 82,
+        "marking": 80,
+        "interception": 86,
+        "positioning": 86,
+        "aerial": 82,
+        "vision": 86,
+        "movement": 84,
+        "instinct": 67,
+        "composure": 86,
+        "leadership": 79,
+        "reflexes": 16,
+        "handling": 11,
+        "rushing": 18
+      },
+      "face": "p20",
+      "iris": "#5e5139",
+      "head": {
+        "wide": 0.43,
+        "long": -0.55,
+        "jaw": 0.41,
+        "profile": -0.44,
+        "cheek": -0.36,
+        "wing": 0.08,
+        "orbit": -0.23,
+        "lips": 0.11,
+        "chin": 0.26,
+        "mouth": 0.25,
+        "asymmetry": -0.17,
+        "lids": [
+          0.18,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "PAR-9",
+      "number": 9,
+      "height": 180,
+      "build": 1.05,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "role": "target",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Цель контратаки",
+        "detail": "Ставит корпус под вынос. После скидки разворачивается и спешит на прострел.",
+        "traits": [
+          "target",
+          "poach",
+          "post"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 85,
+        "confidence": "high",
+        "basis": "В старте 3 из 4. Завершил выход после передачи №8 против Нигерии."
+      },
+      "skills": {
+        "speed": 72,
+        "acceleration": 75,
+        "agility": 73,
+        "strength": 88,
+        "stamina": 73,
+        "control": 79,
+        "dribble": 74,
+        "shortPass": 72,
+        "longPass": 61,
+        "crossing": 57,
+        "finishing": 90,
+        "longShot": 74,
+        "power": 80,
+        "heading": 90,
+        "setPiece": 68,
+        "tackle": 30,
+        "marking": 27,
+        "interception": 39,
+        "positioning": 48,
+        "aerial": 78,
+        "vision": 71,
+        "movement": 88,
+        "instinct": 92,
+        "composure": 78,
+        "leadership": 73,
+        "reflexes": 2,
+        "handling": 2,
+        "rushing": 4
+      },
+      "face": "p03",
+      "iris": "#4e3727",
+      "head": {
+        "wide": 0.36,
+        "long": 0.32,
+        "jaw": 0.05,
+        "profile": -0.25,
+        "cheek": 0.08,
+        "wing": -0.31,
+        "orbit": -0.07,
+        "lips": 0.33,
+        "chin": -0.29,
+        "mouth": 0.08,
+        "asymmetry": -0.22,
+        "lids": [
+          0.14,
+          0.14
+        ]
+      }
+    },
+    {
+      "name": "PAR-15",
+      "number": 15,
+      "height": 170,
+      "build": 0.98,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "false9",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Свободный между линиями",
+        "detail": "Принимает вполоборота, ведёт по диагонали. Дай пас в ответ после короткой стенки.",
+        "traits": [
+          "drop",
+          "creator",
+          "burst"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 85,
+        "confidence": "high",
+        "basis": "В старте 4 из 4. Отмечен как созидатель в центре. Вывел команду вперёд против Нигерии."
+      },
+      "skills": {
+        "speed": 86,
+        "acceleration": 91,
+        "agility": 94,
+        "strength": 68,
+        "stamina": 78,
+        "control": 84,
+        "dribble": 91,
+        "shortPass": 88,
+        "longPass": 71,
+        "crossing": 68,
+        "finishing": 86,
+        "longShot": 79,
+        "power": 81,
+        "heading": 63,
+        "setPiece": 74,
+        "tackle": 36,
+        "marking": 30,
+        "interception": 44,
+        "positioning": 52,
+        "aerial": 76,
+        "vision": 91,
+        "movement": 88,
+        "instinct": 85,
+        "composure": 83,
+        "leadership": 72,
+        "reflexes": 11,
+        "handling": 5,
+        "rushing": 10
+      },
+      "face": "p01",
+      "iris": "#57402a",
+      "head": {
+        "wide": 0.39,
+        "long": -0.02,
+        "jaw": 0.03,
+        "profile": -0.38,
+        "cheek": -0.27,
+        "wing": 0.12,
+        "orbit": -0.26,
+        "lips": -0.08,
+        "chin": 0.12,
+        "mouth": 0.07,
+        "asymmetry": -0.26,
+        "lids": [
+          0.14,
+          0.14
+        ]
+      }
+    }
+  ],
+  "bench": [
+    {
+      "name": "PAR-12",
+      "number": 12,
+      "height": 185,
+      "build": 1.02,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "На ленточке",
+        "detail": "Дожидается самого удара. Вводит мяч через ближнего защитника.",
+        "traits": [
+          "line"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size"
+        ],
+        "level": 76,
+        "confidence": "low",
+        "basis": "В заявке без выхода на поле. Игровая роль предположительна. В схеме команды — на ленточке."
+      },
+      "skills": {
+        "speed": 46,
+        "acceleration": 53,
+        "agility": 64,
+        "strength": 72,
+        "stamina": 60,
+        "control": 52,
+        "dribble": 31,
+        "shortPass": 60,
+        "longPass": 67,
+        "crossing": 25,
+        "finishing": 7,
+        "longShot": 13,
+        "power": 68,
+        "heading": 22,
+        "setPiece": 28,
+        "tackle": 18,
+        "marking": 27,
+        "interception": 47,
+        "positioning": 73,
+        "aerial": 72,
+        "vision": 64,
+        "movement": 32,
+        "instinct": 6,
+        "composure": 77,
+        "leadership": 74,
+        "reflexes": 83,
+        "handling": 79,
+        "rushing": 70
+      },
+      "face": "p02",
+      "iris": "#5e5139",
+      "head": {
+        "wide": 0.36,
+        "long": -0.38,
+        "jaw": -0.39,
+        "profile": 0.13,
+        "cheek": -0.08,
+        "wing": 0.24,
+        "orbit": 0.3,
+        "lips": -0.02,
+        "chin": 0.37,
+        "mouth": 0,
+        "asymmetry": -0.23,
+        "lids": [
+          0.2,
+          0.21
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#cb1731"
+    },
+    {
+      "name": "PAR-14",
+      "number": 14,
+      "height": 173,
+      "build": 1.03,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "R",
+        "style": "Закрыть бровку",
+        "detail": "Садится глубже обычного крайнего. Поможет сохранить перевес против свежего вингера.",
+        "traits": [
+          "cover",
+          "screen"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "foot1"
+        ],
+        "level": 78,
+        "confidence": "low",
+        "basis": "В заявке без выхода на поле. Игровая роль предположительна. В схеме команды — закрыть бровку."
+      },
+      "skills": {
+        "speed": 77,
+        "acceleration": 76,
+        "agility": 74,
+        "strength": 70,
+        "stamina": 82,
+        "control": 75,
+        "dribble": 71,
+        "shortPass": 76,
+        "longPass": 74,
+        "crossing": 66,
+        "finishing": 52,
+        "longShot": 63,
+        "power": 73,
+        "heading": 63,
+        "setPiece": 60,
+        "tackle": 86,
+        "marking": 85,
+        "interception": 76,
+        "positioning": 84,
+        "aerial": 73,
+        "vision": 76,
+        "movement": 74,
+        "instinct": 53,
+        "composure": 77,
+        "leadership": 72,
+        "reflexes": 8,
+        "handling": 3,
+        "rushing": 7
+      },
+      "face": "p16",
+      "iris": "#4e3727",
+      "head": {
+        "wide": 0.56,
+        "long": 0.37,
+        "jaw": -0.37,
+        "profile": 0.15,
+        "cheek": 0.41,
+        "wing": 0.45,
+        "orbit": 0.16,
+        "lips": 0.33,
+        "chin": -0.4,
+        "mouth": 0.24,
+        "asymmetry": -0.12,
+        "lids": [
+          0.19,
+          0.17
+        ]
+      }
+    },
+    {
+      "name": "PAR-19",
+      "number": 19,
+      "height": 178,
+      "build": 0.97,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "role": "regista",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "Мяч под контролем",
+        "detail": "Даёт ближний вариант, разворачивает атаку через центр без лишних рывков.",
+        "traits": [
+          "link",
+          "switch"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "half",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "report"
+        ],
+        "level": 78,
+        "confidence": "medium",
+        "basis": "В старте 1 из 4. В схеме команды — мяч под контролем."
+      },
+      "skills": {
+        "speed": 71,
+        "acceleration": 74,
+        "agility": 74,
+        "strength": 70,
+        "stamina": 74,
+        "control": 77,
+        "dribble": 72,
+        "shortPass": 85,
+        "longPass": 84,
+        "crossing": 74,
+        "finishing": 66,
+        "longShot": 75,
+        "power": 76,
+        "heading": 61,
+        "setPiece": 74,
+        "tackle": 68,
+        "marking": 64,
+        "interception": 72,
+        "positioning": 69,
+        "aerial": 68,
+        "vision": 78,
+        "movement": 74,
+        "instinct": 67,
+        "composure": 85,
+        "leadership": 70,
+        "reflexes": 4,
+        "handling": 2,
+        "rushing": 8
+      },
+      "face": "p07",
+      "iris": "#4e3727",
+      "head": {
+        "wide": -0.06,
+        "long": -0.14,
+        "jaw": 0.15,
+        "profile": -0.26,
+        "cheek": 0.07,
+        "wing": -0.35,
+        "orbit": -0.21,
+        "lips": -0.18,
+        "chin": 0.32,
+        "mouth": -0.26,
+        "asymmetry": 0.15,
+        "lids": [
+          0.17,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "PAR-21",
+      "number": 21,
+      "height": 175,
+      "build": 0.97,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "insideFwd",
+      "profile": {
+        "position": "AM",
+        "foot": "L",
+        "style": "Левая из глубины",
+        "detail": "Стартует с фланга и резко уходит внутрь. Открой ему коридор для удара низом.",
+        "traits": [
+          "cutIn",
+          "cross",
+          "burst"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "drag",
+          "sprint": "hook"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 81,
+        "confidence": "medium",
+        "basis": "В старте 3 из 4. В схеме команды — левая из глубины."
+      },
+      "skills": {
+        "speed": 78,
+        "acceleration": 89,
+        "agility": 89,
+        "strength": 70,
+        "stamina": 73,
+        "control": 86,
+        "dribble": 84,
+        "shortPass": 78,
+        "longPass": 78,
+        "crossing": 82,
+        "finishing": 78,
+        "longShot": 74,
+        "power": 75,
+        "heading": 52,
+        "setPiece": 79,
+        "tackle": 45,
+        "marking": 42,
+        "interception": 57,
+        "positioning": 60,
+        "aerial": 62,
+        "vision": 83,
+        "movement": 81,
+        "instinct": 71,
+        "composure": 80,
+        "leadership": 69,
+        "reflexes": 6,
+        "handling": 1,
+        "rushing": 6
+      },
+      "face": "p21",
+      "iris": "#654638",
+      "head": {
+        "wide": -0.22,
+        "long": 0.15,
+        "jaw": -0.47,
+        "profile": 0.14,
+        "cheek": -0.17,
+        "wing": -0.27,
+        "orbit": -0.15,
+        "lips": -0.23,
+        "chin": 0.17,
+        "mouth": 0.32,
+        "asymmetry": 0,
+        "lids": [
+          0.14,
+          0.15
+        ]
+      }
+    },
+    {
+      "name": "PAR-17",
+      "number": 17,
+      "height": 178,
+      "build": 0.96,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "role": "insideFwd",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Свежие ноги",
+        "detail": "Начинает ускорение с правого плеча защитника. Сыграй вразрез до контакта.",
+        "traits": [
+          "burst",
+          "post"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "half",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match3",
+          "report",
+          "foot1"
+        ],
+        "level": 79,
+        "confidence": "medium",
+        "basis": "В старте 1 из 4. В схеме команды — свежие ноги."
+      },
+      "skills": {
+        "speed": 88,
+        "acceleration": 90,
+        "agility": 72,
+        "strength": 69,
+        "stamina": 69,
+        "control": 75,
+        "dribble": 72,
+        "shortPass": 68,
+        "longPass": 62,
+        "crossing": 55,
+        "finishing": 76,
+        "longShot": 69,
+        "power": 75,
+        "heading": 70,
+        "setPiece": 66,
+        "tackle": 27,
+        "marking": 25,
+        "interception": 38,
+        "positioning": 42,
+        "aerial": 74,
+        "vision": 69,
+        "movement": 85,
+        "instinct": 79,
+        "composure": 75,
+        "leadership": 66,
+        "reflexes": 1,
+        "handling": 2,
+        "rushing": 1
+      },
+      "face": "p15",
+      "iris": "#5e5139",
+      "head": {
+        "wide": -0.26,
+        "long": 0.3,
+        "jaw": 0.13,
+        "profile": -0.28,
+        "cheek": 0.36,
+        "wing": 0.32,
+        "orbit": -0.06,
+        "lips": 0.17,
+        "chin": 0.21,
+        "mouth": 0.23,
+        "asymmetry": 0.04,
+        "lids": [
+          0.17,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "PAR-8",
+      "number": 8,
+      "height": 180,
+      "build": 1.03,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "target",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Навязать борьбу",
+        "detail": "Снимает верх и делает скидку чуть в сторону от себя. Удобен против высокой линии.",
+        "traits": [
+          "target",
+          "link"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "hook"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match2",
+          "match3",
+          "match4",
+          "report"
+        ],
+        "level": 80,
+        "confidence": "medium",
+        "basis": "В старте 1 из 4. Выходов на замену — 2. Передача на №9 в третьем туре."
+      },
+      "skills": {
+        "speed": 75,
+        "acceleration": 70,
+        "agility": 74,
+        "strength": 91,
+        "stamina": 72,
+        "control": 81,
+        "dribble": 73,
+        "shortPass": 80,
+        "longPass": 64,
+        "crossing": 60,
+        "finishing": 80,
+        "longShot": 74,
+        "power": 81,
+        "heading": 88,
+        "setPiece": 68,
+        "tackle": 31,
+        "marking": 30,
+        "interception": 42,
+        "positioning": 49,
+        "aerial": 77,
+        "vision": 74,
+        "movement": 83,
+        "instinct": 81,
+        "composure": 76,
+        "leadership": 68,
+        "reflexes": 5,
+        "handling": 1,
+        "rushing": 8
+      },
+      "face": "p18",
+      "iris": "#725338",
+      "head": {
+        "wide": -0.03,
+        "long": 0.5,
+        "jaw": -0.42,
+        "profile": 0.1,
+        "cheek": -0.27,
+        "wing": -0.18,
+        "orbit": -0.22,
+        "lips": -0.03,
+        "chin": 0.16,
+        "mouth": 0.25,
+        "asymmetry": 0.31,
+        "lids": [
+          0.22,
+          0.21
+        ]
+      }
+    },
+    {
+      "name": "PAR-7",
+      "number": 7,
+      "height": 170,
+      "build": 0.9,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "На добивание",
+        "detail": "Резко отскакивает от опекуна в момент удара партнёра и играет на втором мяче.",
+        "traits": [
+          "poach",
+          "burst"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report"
+        ],
+        "level": 79,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 4. Появился с лавки во всех четырёх играх."
+      },
+      "skills": {
+        "speed": 76,
+        "acceleration": 91,
+        "agility": 93,
+        "strength": 59,
+        "stamina": 69,
+        "control": 75,
+        "dribble": 73,
+        "shortPass": 70,
+        "longPass": 59,
+        "crossing": 58,
+        "finishing": 79,
+        "longShot": 70,
+        "power": 73,
+        "heading": 61,
+        "setPiece": 63,
+        "tackle": 28,
+        "marking": 25,
+        "interception": 36,
+        "positioning": 42,
+        "aerial": 73,
+        "vision": 67,
+        "movement": 82,
+        "instinct": 85,
+        "composure": 75,
+        "leadership": 66,
+        "reflexes": 1,
+        "handling": 1,
+        "rushing": 2
+      },
+      "face": "p11",
+      "iris": "#5e5139",
+      "head": {
+        "wide": 0.38,
+        "long": -0.14,
+        "jaw": 0.1,
+        "profile": 0.03,
+        "cheek": -0.26,
+        "wing": 0.27,
+        "orbit": 0.13,
+        "lips": -0.06,
+        "chin": -0.31,
+        "mouth": -0.32,
+        "asymmetry": -0.22,
+        "lids": [
+          0.15,
+          0.16
+        ]
+      }
+    }
+  ]
+}

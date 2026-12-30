@@ -1,3 +1,4 @@
+import {cupPortrait} from './strips.js';
 // Первый экран работает без WebGL, модели футболиста и даже без ответа
 // сервера о составе. Матч подхватывает уже сделанный выбор при подключении.
 import {el,active,pressed,icon,label,stepFocus,spatialFocus,focusable,cycle} from './menu-ui.js';
@@ -102,12 +103,14 @@ function teams(pack) {
   el('sg-venue').textContent=pack.venue;
   if(pack.pair && query.has('pair')) {
     for(const [i,id] of pack.pair.entries()){
-      const alt=pack.teams[i].kits.home.endsWith('-away.png')?'-alt':'';
       const photo=gate.querySelector('.runner.'+sides[i]);
       photo.classList.remove('arrived');
-      photo.src='./textures/tv/cup-'+id+alt+'-'+i+'.webp';
+      photo.src=cupPortrait(id,pack.teams[i],i)+new URL(import.meta.url).search;
     }
   }
+  // Оставляем место под плашку «Вы» и соседнюю кнопку зрителя при повороте экрана.
+  const longest=Math.max(...pack.teams.map(t=>t.name.length));
+  el('side-modes').dataset.width=longest>13?'wide':longest>8?'medium':'normal';
   el('sg-teams').textContent=pack.teams.map(team=>team.name).join(' — ');
   el('kick-pair').textContent=el('sg-teams').textContent;
   for(const [i,team] of pack.teams.entries()) {
@@ -261,7 +264,7 @@ quick.onclick=e=>{if(e.target===quick)closeQuick();};
 let requestedCup='';
 el('sg-cup').onclick=()=>{requestedCup='cup';};
 el('sg-pair').onclick=()=>{requestedCup='friendly';};
-el('sg-match').onclick=()=>mode(false);
+el('sg-match').onclick=()=>{requestedCup='friendly';};
 el('sg-penalties').onclick=()=>mode(true);
 el('sg-roster').onclick=e=>request('showRoster',e.currentTarget);
 el('sg-album').onclick=e=>request('showCards',e.currentTarget);
@@ -322,7 +325,10 @@ const pack=Promise.all([import('./pack.js'),import('./competition.js')]).then(([
   if(PACK.catalog) {
     lobby.cup=mountCompetition(lobby,PACK,{side,mode});
     if(requestedCup && !pending)lobby.cup.show(requestedCup);
-  } else el('sg-pair').hidden=el('sg-cup').hidden=true;
+  } else {
+    el('sg-pair').hidden=el('sg-cup').hidden=true;
+    el('sg-match').onclick=()=>mode(false);
+  }
 });
 const album=Promise.all([pack,import('./album.js')]).then(([,module])=>{
   lobby.album=module.mountAlbum(lobby);

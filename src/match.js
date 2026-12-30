@@ -30,7 +30,7 @@ import { presentReport } from './match-report.js';
 import { Player, setLookTarget } from './player.js';
 import { Team } from './ai/team.js';
 import { updateFieldPlayer } from './ai/fieldplayer.js';
-import { updateKeeper } from './ai/goalkeeper.js';
+import { updateKeeper, returnFromKick } from './ai/goalkeeper.js';
 import { distToBall, freeSpace, passPower, passTime } from './ai/steering.js';
 import { solveSpacePass } from './ai/passing.js';
 import { specialist } from './ai/patterns.js';
@@ -769,7 +769,8 @@ export class Match {
   }
 
   setControlled(p, cd = CONFIG.ai.switch.cooldown) {
-    if (!p || (p.isKeeper && !p.ai?.holding)) return;
+    const taking=this.restart?.type==='free' && this.restart.taker===p;
+    if (!p || (p.isKeeper && !p.ai?.holding && !taking)) return;
     if (p === this.controlled) {
       this.switchCd = cd;
       this.armControlledApproach(p);
@@ -1782,6 +1783,11 @@ export class Match {
       if (r.t<CONFIG.restart.outDelay) return;
       this._placeBall(r.x,r.z);
       this.replay.stop();
+      // Между свистком и установкой мяча можно заменить голкипера.
+      if(r.type==='free' && r.taker.isKeeper && !r.taker.ability.traits.keeperKick){
+        r.taker=specialist(r.team,r.type,r.x,r.z) || this.nearestToPoint(r.team.fieldPlayers,r.x,r.z);
+        if(human)this.setControlled(r.taker);
+      }
       r.axis=kickAxis(r);
       for (const [p,a] of positionsForKick(r,foe)) {
         p.reset(a.x,a.z,Math.atan2(r.x-a.x,r.z-a.z));
@@ -1847,7 +1853,7 @@ export class Match {
       const P=CONFIG.match.penalties;
       const delay=r.series ? (humanKeeper ? P.humanPause : P.aiPause) : CONFIG.restart.aiDelay;
       if(r.t<delay) return;
-      if (!penalty && (r.axis.dist>K.shotRange || Math.abs(r.axis.x)<K.angle ||
+      if (!penalty && !r.taker.isKeeper && (r.axis.dist>K.shotRange || Math.abs(r.axis.x)<K.angle ||
           matchRandom.next()>K.shootChance)) {
         this.executeAIRestart(r);
         return;
@@ -1977,6 +1983,11 @@ export class Match {
 
   _finishRestart() {
     if (this.restart?.direct) this._restoreHint();
+    const r=this.restart;
+    if(r?.type==='free' && r.taker.isKeeper) {
+      returnFromKick(r.taker);
+      if(this.controlled===r.taker)this.setControlled(r.team.receiver || this.nearestFieldPlayer(r.team),.24);
+    }
     this.restart = null;
     this.state = 'play';
   }

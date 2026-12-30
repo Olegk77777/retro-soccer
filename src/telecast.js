@@ -1,5 +1,6 @@
 // Подписи для титров и альбома. Получают данные матча, не меняют состав.
 export function caption(text) {
+  if (text === 'США' || text === 'ЮАР') return text;
   return text.toLowerCase().replace(/(^|[\s.-])\p{L}/gu, s => s.toUpperCase());
 }
 

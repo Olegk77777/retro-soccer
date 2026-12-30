@@ -1,0 +1,1643 @@
+{
+  "name": "МАРОККО",
+  "cover": 7,
+  "style": "mar98",
+  "study": {
+    "period": "ЧМ-1998",
+    "searchName": "Morocco World Cup 1998",
+    "plan": {
+      "lines": [
+        [
+          3,
+          6,
+          4,
+          2
+        ],
+        [
+          18,
+          20,
+          7,
+          8
+        ],
+        [
+          14,
+          9
+        ]
+      ],
+      "route": "centre",
+      "backs": "alternate",
+      "press": "standard",
+      "pace": "fast",
+      "kickoff": [
+        14,
+        9
+      ],
+      "setPieces": {
+        "right": 18,
+        "left": 7,
+        "near": 9,
+        "penalty": 14,
+        "free": 7,
+        "distant": 20
+      }
+    },
+    "sources": {
+      "rsssf": "https://www.rsssf.org/tables/98full.html#mor",
+      "numbers": "https://www.planetworldcup.com/CUPS/1998/squad_mor98.html",
+      "size": "https://footballsquads.co.uk/national/worldcup/wc1998/morocco.htm",
+      "match1": "https://www.planetworldcup.com/CUPS/1998/groupa_mor_v_nor.html",
+      "match2": "https://www.planetworldcup.com/CUPS/1998/groupa_bra_v_mor.html",
+      "match3": "https://www.planetworldcup.com/CUPS/1998/groupa_mor_v_sco.html",
+      "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/cdss2jypfpayjhdbkpom-compressed.pdf#page=41",
+      "press": "https://www.latimes.com/archives/la-xpm-1998-jun-24-sp-63142-story.html",
+      "foot12": "https://www.transfermarkt.com/morocco/kader/verein/3575/saison_id/1997/plus/1",
+      "foot3": "https://www.transfermarkt.co.uk/morocco/kader/verein/3575/saison_id/1998/plus/1",
+      "foot7": "https://www.sofascore.com/football/player/mustapha-hadji/1421403",
+      "foot9": "https://www.playmakerstats.com/player/abdeljalil-hadda/58207?epoca_id=131",
+      "foot15": "https://www.zerozero.pt/jogador/lahcen-abrami/58205?edicao_id=322",
+      "foot19": "https://www.zerozero.pt/jogador/jamal-sellami/58206?edicao_id=19"
+    },
+    "note": "Та же основа, что в первых двух матчах. Неровный ромб в середине, впереди свободный дриблёр и пара форвардов. Уязвимы при подачах на вратаря. Оценки, индивидуальные приёмы и часть назначений на стандарты реконструированы. Когда в источниках нет рабочей ноги, выбор в игре сделан по позиции и характеру действий.",
+    "confidence": "medium"
+  },
+  "squad": [
+    {
+      "name": "MAR-12",
+      "number": 12,
+      "height": 183,
+      "build": 1,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Бросок с линии",
+        "detail": "Хорошо реагирует на удар в угол. Под навесом уязвим, прикрой зону перед ним высоким защитником.",
+        "traits": [
+          "line"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot12"
+        ],
+        "level": 78,
+        "confidence": "high",
+        "basis": "В старте 3 из 3. В отчёте отмечены реакция в воротах и проблемы с контролем площади."
+      },
+      "skills": {
+        "speed": 50,
+        "acceleration": 59,
+        "agility": 64,
+        "strength": 75,
+        "stamina": 61,
+        "control": 56,
+        "dribble": 33,
+        "shortPass": 62,
+        "longPass": 72,
+        "crossing": 32,
+        "finishing": 9,
+        "longShot": 16,
+        "power": 68,
+        "heading": 26,
+        "setPiece": 31,
+        "tackle": 21,
+        "marking": 26,
+        "interception": 51,
+        "positioning": 81,
+        "aerial": 77,
+        "vision": 66,
+        "movement": 37,
+        "instinct": 7,
+        "composure": 80,
+        "leadership": 76,
+        "reflexes": 89,
+        "handling": 74,
+        "rushing": 65
+      },
+      "face": "p12",
+      "iris": "#57402a",
+      "head": {
+        "wide": -0.39,
+        "long": 0.08,
+        "jaw": 0.03,
+        "profile": 0.14,
+        "cheek": -0.29,
+        "wing": -0.17,
+        "orbit": -0.2,
+        "lips": 0.33,
+        "chin": 0.41,
+        "mouth": -0.31,
+        "asymmetry": -0.07,
+        "lids": [
+          0.17,
+          0.17
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#b82035"
+    },
+    {
+      "name": "MAR-3",
+      "number": 3,
+      "height": 178,
+      "build": 0.96,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "L",
+        "style": "Ранняя подача",
+        "detail": "Держится ниже левого полузащитника. Прими мяч лицом к полю и подай с места.",
+        "traits": [
+          "cover",
+          "cross"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "hook",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "report",
+          "foot3"
+        ],
+        "level": 80,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. В схеме команды — ранняя подача."
+      },
+      "skills": {
+        "speed": 76,
+        "acceleration": 78,
+        "agility": 76,
+        "strength": 74,
+        "stamina": 86,
+        "control": 76,
+        "dribble": 76,
+        "shortPass": 78,
+        "longPass": 85,
+        "crossing": 87,
+        "finishing": 54,
+        "longShot": 66,
+        "power": 77,
+        "heading": 63,
+        "setPiece": 65,
+        "tackle": 77,
+        "marking": 74,
+        "interception": 75,
+        "positioning": 83,
+        "aerial": 71,
+        "vision": 75,
+        "movement": 78,
+        "instinct": 59,
+        "composure": 77,
+        "leadership": 71,
+        "reflexes": 8,
+        "handling": 4,
+        "rushing": 9
+      },
+      "face": "p15",
+      "iris": "#654638",
+      "head": {
+        "wide": -0.01,
+        "long": 0.32,
+        "jaw": 0.19,
+        "profile": -0.37,
+        "cheek": 0.04,
+        "wing": -0.01,
+        "orbit": 0.15,
+        "lips": 0.19,
+        "chin": 0.16,
+        "mouth": -0.35,
+        "asymmetry": -0.05,
+        "lids": [
+          0.23,
+          0.24
+        ]
+      }
+    },
+    {
+      "name": "MAR-6",
+      "number": 6,
+      "height": 186,
+      "build": 0.98,
+      "skin": "#bd8156",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Руководит зоной",
+        "detail": "Держит нападающего перед собой, передаёт его соседу и перекрывает продолжение в штрафную.",
+        "traits": [
+          "cover",
+          "screen"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot3"
+        ],
+        "level": 89,
+        "confidence": "high",
+        "basis": "Капитан. В старте 3 из 3. Капитан и организатор зонной защиты во всех турах."
+      },
+      "skills": {
+        "speed": 73,
+        "acceleration": 70,
+        "agility": 69,
+        "strength": 85,
+        "stamina": 81,
+        "control": 75,
+        "dribble": 67,
+        "shortPass": 86,
+        "longPass": 79,
+        "crossing": 61,
+        "finishing": 49,
+        "longShot": 65,
+        "power": 80,
+        "heading": 83,
+        "setPiece": 60,
+        "tackle": 90,
+        "marking": 93,
+        "interception": 94,
+        "positioning": 95,
+        "aerial": 83,
+        "vision": 77,
+        "movement": 64,
+        "instinct": 53,
+        "composure": 86,
+        "leadership": 97,
+        "reflexes": 12,
+        "handling": 6,
+        "rushing": 13
+      },
+      "face": "p14",
+      "iris": "#4e3727",
+      "head": {
+        "wide": 0.25,
+        "long": -0.15,
+        "jaw": -0.45,
+        "profile": 0.11,
+        "cheek": 0.13,
+        "wing": -0.4,
+        "orbit": -0.08,
+        "lips": 0.09,
+        "chin": -0.04,
+        "mouth": -0.08,
+        "asymmetry": 0.18,
+        "lids": [
+          0.14,
+          0.14
+        ]
+      }
+    },
+    {
+      "name": "MAR-4",
+      "number": 4,
+      "height": 180,
+      "build": 1.04,
+      "skin": "#a76540",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Ближний контакт",
+        "detail": "Сокращает дистанцию до форварда при передаче ему в ноги. Не веди мяч в толпу после отбора.",
+        "traits": [
+          "stop",
+          "cover"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot3"
+        ],
+        "level": 81,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. Выходов на замену — 1. В схеме команды — ближний контакт."
+      },
+      "skills": {
+        "speed": 66,
+        "acceleration": 64,
+        "agility": 61,
+        "strength": 89,
+        "stamina": 74,
+        "control": 67,
+        "dribble": 61,
+        "shortPass": 69,
+        "longPass": 68,
+        "crossing": 54,
+        "finishing": 37,
+        "longShot": 51,
+        "power": 70,
+        "heading": 76,
+        "setPiece": 47,
+        "tackle": 87,
+        "marking": 85,
+        "interception": 77,
+        "positioning": 77,
+        "aerial": 77,
+        "vision": 66,
+        "movement": 53,
+        "instinct": 43,
+        "composure": 73,
+        "leadership": 72,
+        "reflexes": 6,
+        "handling": 1,
+        "rushing": 6
+      },
+      "face": "p22",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.4,
+        "long": -0.57,
+        "jaw": 0.1,
+        "profile": -0.44,
+        "cheek": 0.25,
+        "wing": -0.15,
+        "orbit": 0.08,
+        "lips": 0.34,
+        "chin": 0.12,
+        "mouth": -0.32,
+        "asymmetry": 0.24,
+        "lids": [
+          0.17,
+          0.18
+        ]
+      }
+    },
+    {
+      "name": "MAR-2",
+      "number": 2,
+      "height": 183,
+      "build": 1,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "wingback",
+      "profile": {
+        "position": "FB",
+        "foot": "R",
+        "style": "Правый прорыв",
+        "detail": "Запусти его в освободившийся коридор. Ускоряется мимо первого и отдаёт с края штрафной.",
+        "traits": [
+          "overlap",
+          "burst",
+          "cross"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "half",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot12"
+        ],
+        "level": 84,
+        "confidence": "high",
+        "basis": "В старте 3 из 3. По отчёту чаще других защитников поддерживал атаки."
+      },
+      "skills": {
+        "speed": 91,
+        "acceleration": 90,
+        "agility": 80,
+        "strength": 77,
+        "stamina": 95,
+        "control": 81,
+        "dribble": 86,
+        "shortPass": 80,
+        "longPass": 79,
+        "crossing": 88,
+        "finishing": 61,
+        "longShot": 72,
+        "power": 79,
+        "heading": 69,
+        "setPiece": 69,
+        "tackle": 81,
+        "marking": 76,
+        "interception": 81,
+        "positioning": 76,
+        "aerial": 78,
+        "vision": 77,
+        "movement": 83,
+        "instinct": 63,
+        "composure": 78,
+        "leadership": 76,
+        "reflexes": 11,
+        "handling": 9,
+        "rushing": 12
+      },
+      "face": "p08",
+      "iris": "#57402a",
+      "head": {
+        "wide": 0.13,
+        "long": 0.04,
+        "jaw": 0.17,
+        "profile": -0.12,
+        "cheek": 0.1,
+        "wing": -0.43,
+        "orbit": -0.29,
+        "lips": -0.24,
+        "chin": 0.27,
+        "mouth": -0.09,
+        "asymmetry": -0.01,
+        "lids": [
+          0.16,
+          0.17
+        ]
+      }
+    },
+    {
+      "name": "MAR-18",
+      "number": 18,
+      "height": 180,
+      "build": 1,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "box2box",
+      "profile": {
+        "position": "CM",
+        "foot": "L",
+        "style": "Баланс слева",
+        "detail": "Перекрывает линию передачи на фланге. После перехвата ищет дальнего партнёра левой.",
+        "traits": [
+          "screen",
+          "switch",
+          "cover"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot3"
+        ],
+        "level": 83,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В схеме команды — баланс слева."
+      },
+      "skills": {
+        "speed": 72,
+        "acceleration": 73,
+        "agility": 74,
+        "strength": 75,
+        "stamina": 93,
+        "control": 78,
+        "dribble": 73,
+        "shortPass": 87,
+        "longPass": 87,
+        "crossing": 78,
+        "finishing": 66,
+        "longShot": 78,
+        "power": 78,
+        "heading": 70,
+        "setPiece": 71,
+        "tackle": 88,
+        "marking": 71,
+        "interception": 75,
+        "positioning": 76,
+        "aerial": 71,
+        "vision": 81,
+        "movement": 75,
+        "instinct": 69,
+        "composure": 79,
+        "leadership": 72,
+        "reflexes": 8,
+        "handling": 3,
+        "rushing": 9
+      },
+      "face": "p10",
+      "iris": "#654638",
+      "head": {
+        "wide": 0.46,
+        "long": -0.48,
+        "jaw": -0.07,
+        "profile": 0.19,
+        "cheek": -0.25,
+        "wing": -0.28,
+        "orbit": 0.38,
+        "lips": -0.04,
+        "chin": -0.02,
+        "mouth": -0.03,
+        "asymmetry": -0.09,
+        "lids": [
+          0.13,
+          0.14
+        ]
+      }
+    },
+    {
+      "name": "MAR-20",
+      "number": 20,
+      "height": 188,
+      "build": 1.05,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "regista",
+      "profile": {
+        "position": "DM",
+        "foot": "R",
+        "style": "Дальний пас в темп",
+        "detail": "Выдержи паузу перед розыгрышем. Как только форвард поменяет направление, отдай длинную передачу на ход.",
+        "traits": [
+          "switch",
+          "creator",
+          "screen"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "half",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot3"
+        ],
+        "level": 85,
+        "confidence": "high",
+        "basis": "В старте 3 из 3. Подготовил оба мяча против Норвегии и первый в третьем туре."
+      },
+      "skills": {
+        "speed": 67,
+        "acceleration": 68,
+        "agility": 67,
+        "strength": 90,
+        "stamina": 86,
+        "control": 76,
+        "dribble": 71,
+        "shortPass": 88,
+        "longPass": 97,
+        "crossing": 68,
+        "finishing": 56,
+        "longShot": 73,
+        "power": 80,
+        "heading": 90,
+        "setPiece": 71,
+        "tackle": 82,
+        "marking": 81,
+        "interception": 82,
+        "positioning": 84,
+        "aerial": 74,
+        "vision": 94,
+        "movement": 70,
+        "instinct": 56,
+        "composure": 82,
+        "leadership": 79,
+        "reflexes": 7,
+        "handling": 4,
+        "rushing": 10
+      },
+      "face": "p02",
+      "iris": "#725338",
+      "head": {
+        "wide": 0.11,
+        "long": 0.4,
+        "jaw": -0.22,
+        "profile": -0.41,
+        "cheek": 0.22,
+        "wing": -0.29,
+        "orbit": 0.23,
+        "lips": -0.14,
+        "chin": -0.25,
+        "mouth": 0.32,
+        "asymmetry": 0.08,
+        "lids": [
+          0.18,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "MAR-7",
+      "number": 7,
+      "height": 183,
+      "build": 0.97,
+      "skin": "#bd8156",
+      "hair": "long",
+      "hairColor": "#15110f",
+      "role": "playmaker10",
+      "profile": {
+        "position": "AM",
+        "foot": "R",
+        "style": "Дриблинг из глубины",
+        "detail": "Покажи уход вправо и верни мяч той же стопой. На открытом пространстве ищи двойной переступ или последний пас.",
+        "traits": [
+          "burst",
+          "creator",
+          "cutIn"
+        ],
+        "moves": {
+          "side": "elastic",
+          "back": "half",
+          "sprint": "double"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot7"
+        ],
+        "level": 88,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. Забил Норвегии, отдал передачу №9 с Шотландией. Освобождён от глубокой опеки."
+      },
+      "skills": {
+        "speed": 77,
+        "acceleration": 91,
+        "agility": 95,
+        "strength": 72,
+        "stamina": 73,
+        "control": 95,
+        "dribble": 97,
+        "shortPass": 85,
+        "longPass": 81,
+        "crossing": 80,
+        "finishing": 84,
+        "longShot": 81,
+        "power": 78,
+        "heading": 61,
+        "setPiece": 83,
+        "tackle": 45,
+        "marking": 43,
+        "interception": 58,
+        "positioning": 60,
+        "aerial": 63,
+        "vision": 91,
+        "movement": 84,
+        "instinct": 75,
+        "composure": 82,
+        "leadership": 75,
+        "reflexes": 8,
+        "handling": 1,
+        "rushing": 10
+      },
+      "face": "p21",
+      "iris": "#57402a",
+      "head": {
+        "wide": -0.43,
+        "long": 0.6,
+        "jaw": -0.16,
+        "profile": -0.36,
+        "cheek": 0.39,
+        "wing": -0.31,
+        "orbit": 0.03,
+        "lips": 0.21,
+        "chin": -0.27,
+        "mouth": -0.14,
+        "asymmetry": 0.13,
+        "lids": [
+          0.21,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "MAR-8",
+      "number": 8,
+      "height": 183,
+      "build": 0.93,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "box2box",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "Рывок из второй линии",
+        "detail": "Стягивается к десятке и оставляет ширину защитнику. После передачи бежит на подбор.",
+        "traits": [
+          "link",
+          "late",
+          "cross"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "half",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "report"
+        ],
+        "level": 81,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. В схеме команды — рывок из второй линии."
+      },
+      "skills": {
+        "speed": 76,
+        "acceleration": 74,
+        "agility": 75,
+        "strength": 76,
+        "stamina": 91,
+        "control": 80,
+        "dribble": 77,
+        "shortPass": 85,
+        "longPass": 79,
+        "crossing": 79,
+        "finishing": 68,
+        "longShot": 84,
+        "power": 78,
+        "heading": 66,
+        "setPiece": 73,
+        "tackle": 72,
+        "marking": 70,
+        "interception": 75,
+        "positioning": 76,
+        "aerial": 72,
+        "vision": 78,
+        "movement": 88,
+        "instinct": 73,
+        "composure": 78,
+        "leadership": 73,
+        "reflexes": 9,
+        "handling": 3,
+        "rushing": 9
+      },
+      "face": "p06",
+      "iris": "#654638",
+      "head": {
+        "wide": -0.22,
+        "long": -0.34,
+        "jaw": -0.22,
+        "profile": 0.11,
+        "cheek": -0.32,
+        "wing": -0.39,
+        "orbit": 0.23,
+        "lips": -0.11,
+        "chin": 0.4,
+        "mouth": 0.25,
+        "asymmetry": 0.19,
+        "lids": [
+          0.15,
+          0.13
+        ]
+      }
+    },
+    {
+      "name": "MAR-14",
+      "number": 14,
+      "height": 173,
+      "build": 1,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "insideFwd",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Отскок и ускорение",
+        "detail": "Покажи, что идёшь за передачей в ноги, и сразу развернись за спину. В штрафной бей низом.",
+        "traits": [
+          "drop",
+          "burst",
+          "poach"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "hook"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot12"
+        ],
+        "level": 85,
+        "confidence": "high",
+        "basis": "В старте 3 из 3. Дубль в третьем туре. Отход и быстрый разгон выделены в разборе."
+      },
+      "skills": {
+        "speed": 93,
+        "acceleration": 95,
+        "agility": 74,
+        "strength": 66,
+        "stamina": 68,
+        "control": 75,
+        "dribble": 74,
+        "shortPass": 69,
+        "longPass": 59,
+        "crossing": 58,
+        "finishing": 90,
+        "longShot": 71,
+        "power": 75,
+        "heading": 68,
+        "setPiece": 62,
+        "tackle": 25,
+        "marking": 25,
+        "interception": 39,
+        "positioning": 43,
+        "aerial": 70,
+        "vision": 69,
+        "movement": 91,
+        "instinct": 91,
+        "composure": 78,
+        "leadership": 67,
+        "reflexes": 2,
+        "handling": 1,
+        "rushing": 2
+      },
+      "face": "p04",
+      "iris": "#5e5139",
+      "head": {
+        "wide": 0.49,
+        "long": -0.51,
+        "jaw": 0.23,
+        "profile": -0.31,
+        "cheek": 0.18,
+        "wing": -0.34,
+        "orbit": 0.33,
+        "lips": 0.06,
+        "chin": 0.22,
+        "mouth": -0.06,
+        "asymmetry": -0.2,
+        "lids": [
+          0.21,
+          0.22
+        ]
+      }
+    },
+    {
+      "name": "MAR-9",
+      "number": 9,
+      "height": 178,
+      "build": 1,
+      "skin": "#bd8156",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "До самого конца",
+        "detail": "Держится у плеча центрального. Поджидает прострел, при рывке партнёра может и сам откатить.",
+        "traits": [
+          "poach",
+          "post",
+          "link"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot9"
+        ],
+        "level": 84,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. Голы в первом и третьем турах, передача под второй гол №14."
+      },
+      "skills": {
+        "speed": 72,
+        "acceleration": 77,
+        "agility": 73,
+        "strength": 72,
+        "stamina": 93,
+        "control": 77,
+        "dribble": 73,
+        "shortPass": 68,
+        "longPass": 59,
+        "crossing": 68,
+        "finishing": 89,
+        "longShot": 71,
+        "power": 78,
+        "heading": 75,
+        "setPiece": 65,
+        "tackle": 29,
+        "marking": 25,
+        "interception": 35,
+        "positioning": 46,
+        "aerial": 77,
+        "vision": 71,
+        "movement": 91,
+        "instinct": 93,
+        "composure": 77,
+        "leadership": 71,
+        "reflexes": 1,
+        "handling": 2,
+        "rushing": 3
+      },
+      "face": "p13",
+      "iris": "#5e5139",
+      "head": {
+        "wide": -0.27,
+        "long": -0.24,
+        "jaw": 0.09,
+        "profile": -0.33,
+        "cheek": 0.08,
+        "wing": -0.12,
+        "orbit": -0.08,
+        "lips": -0.18,
+        "chin": -0.26,
+        "mouth": -0.08,
+        "asymmetry": -0.07,
+        "lids": [
+          0.19,
+          0.18
+        ]
+      }
+    }
+  ],
+  "bench": [
+    {
+      "name": "MAR-1",
+      "number": 1,
+      "height": 183,
+      "build": 1.01,
+      "skin": "#bd8156",
+      "hair": "thin",
+      "hairColor": "#15110f",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "На опыте",
+        "detail": "Сужает угол до удара и начинает ответ длинным выносом.",
+        "traits": [
+          "line",
+          "launch"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size"
+        ],
+        "level": 75,
+        "confidence": "low",
+        "basis": "В заявке без выхода на поле. Игровая роль предположительна. В схеме команды — на опыте."
+      },
+      "skills": {
+        "speed": 41,
+        "acceleration": 53,
+        "agility": 62,
+        "strength": 69,
+        "stamina": 55,
+        "control": 52,
+        "dribble": 30,
+        "shortPass": 56,
+        "longPass": 81,
+        "crossing": 24,
+        "finishing": 1,
+        "longShot": 11,
+        "power": 65,
+        "heading": 22,
+        "setPiece": 25,
+        "tackle": 18,
+        "marking": 22,
+        "interception": 45,
+        "positioning": 71,
+        "aerial": 70,
+        "vision": 60,
+        "movement": 30,
+        "instinct": 4,
+        "composure": 72,
+        "leadership": 69,
+        "reflexes": 79,
+        "handling": 78,
+        "rushing": 71
+      },
+      "face": "p01",
+      "iris": "#4e3727",
+      "head": {
+        "wide": 0.1,
+        "long": -0.51,
+        "jaw": -0.4,
+        "profile": -0.02,
+        "cheek": 0.3,
+        "wing": -0.02,
+        "orbit": 0.3,
+        "lips": -0.18,
+        "chin": 0.4,
+        "mouth": -0.31,
+        "asymmetry": 0.08,
+        "lids": [
+          0.19,
+          0.21
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#b82035"
+    },
+    {
+      "name": "MAR-5",
+      "number": 5,
+      "height": 180,
+      "build": 1,
+      "skin": "#a76540",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Стоппер",
+        "detail": "Придерживает форварда у дуги, не уходит за ним на край.",
+        "traits": [
+          "stop",
+          "screen"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match3",
+          "report"
+        ],
+        "level": 79,
+        "confidence": "medium",
+        "basis": "В старте 1 из 3. В схеме команды — стоппер."
+      },
+      "skills": {
+        "speed": 62,
+        "acceleration": 68,
+        "agility": 60,
+        "strength": 74,
+        "stamina": 71,
+        "control": 61,
+        "dribble": 53,
+        "shortPass": 65,
+        "longPass": 63,
+        "crossing": 46,
+        "finishing": 35,
+        "longShot": 49,
+        "power": 66,
+        "heading": 72,
+        "setPiece": 41,
+        "tackle": 86,
+        "marking": 86,
+        "interception": 74,
+        "positioning": 85,
+        "aerial": 73,
+        "vision": 60,
+        "movement": 49,
+        "instinct": 39,
+        "composure": 68,
+        "leadership": 69,
+        "reflexes": 5,
+        "handling": 1,
+        "rushing": 3
+      },
+      "face": "p07",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.49,
+        "long": -0.2,
+        "jaw": -0.37,
+        "profile": 0.01,
+        "cheek": -0.28,
+        "wing": 0.39,
+        "orbit": 0.01,
+        "lips": -0.17,
+        "chin": -0.26,
+        "mouth": 0.17,
+        "asymmetry": 0.3,
+        "lids": [
+          0.17,
+          0.17
+        ]
+      }
+    },
+    {
+      "name": "MAR-15",
+      "number": 15,
+      "height": 168,
+      "build": 0.96,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "R",
+        "style": "Подвижная страховка",
+        "detail": "Разворачивается на коротком шаге. Подстрахуй центр, когда партнёр вышел в отбор.",
+        "traits": [
+          "cover",
+          "overlap"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "hook",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match2",
+          "match3",
+          "report",
+          "foot15"
+        ],
+        "level": 77,
+        "confidence": "medium",
+        "basis": "В старте 1 из 3. Выходов на замену — 1. В схеме команды — подвижная страховка. Справочники о футболисте расходятся на сутки в дате рождения. В архиве Zerozero у игрока сборной Марокко указана правая нога."
+      },
+      "skills": {
+        "speed": 76,
+        "acceleration": 89,
+        "agility": 90,
+        "strength": 62,
+        "stamina": 81,
+        "control": 73,
+        "dribble": 73,
+        "shortPass": 75,
+        "longPass": 74,
+        "crossing": 77,
+        "finishing": 51,
+        "longShot": 64,
+        "power": 74,
+        "heading": 56,
+        "setPiece": 62,
+        "tackle": 81,
+        "marking": 73,
+        "interception": 73,
+        "positioning": 76,
+        "aerial": 72,
+        "vision": 70,
+        "movement": 74,
+        "instinct": 55,
+        "composure": 74,
+        "leadership": 70,
+        "reflexes": 7,
+        "handling": 2,
+        "rushing": 6
+      },
+      "face": "p11",
+      "iris": "#725338",
+      "head": {
+        "wide": 0.37,
+        "long": -0.02,
+        "jaw": -0.28,
+        "profile": 0.09,
+        "cheek": -0.18,
+        "wing": -0.32,
+        "orbit": 0.1,
+        "lips": 0.19,
+        "chin": 0.28,
+        "mouth": -0.1,
+        "asymmetry": 0.09,
+        "lids": [
+          0.12,
+          0.12
+        ]
+      }
+    },
+    {
+      "name": "MAR-17",
+      "number": 17,
+      "height": 178,
+      "build": 0.96,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "winger",
+      "profile": {
+        "position": "CM",
+        "foot": "L",
+        "style": "Встречный бег",
+        "detail": "Приходит под скидку с фланга и сразу подаёт. Может подключиться на любом краю.",
+        "traits": [
+          "cross",
+          "late"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot3"
+        ],
+        "level": 80,
+        "confidence": "medium",
+        "basis": "В старте 1 из 3. Выходов на замену — 2. В схеме команды — встречный бег."
+      },
+      "skills": {
+        "speed": 77,
+        "acceleration": 86,
+        "agility": 76,
+        "strength": 72,
+        "stamina": 92,
+        "control": 77,
+        "dribble": 78,
+        "shortPass": 79,
+        "longPass": 77,
+        "crossing": 87,
+        "finishing": 71,
+        "longShot": 80,
+        "power": 82,
+        "heading": 67,
+        "setPiece": 74,
+        "tackle": 71,
+        "marking": 68,
+        "interception": 77,
+        "positioning": 72,
+        "aerial": 72,
+        "vision": 79,
+        "movement": 84,
+        "instinct": 70,
+        "composure": 77,
+        "leadership": 73,
+        "reflexes": 11,
+        "handling": 5,
+        "rushing": 12
+      },
+      "face": "p03",
+      "iris": "#57402a",
+      "head": {
+        "wide": -0.54,
+        "long": -0.46,
+        "jaw": -0.27,
+        "profile": 0.1,
+        "cheek": 0.31,
+        "wing": -0.11,
+        "orbit": -0.05,
+        "lips": -0.15,
+        "chin": 0.39,
+        "mouth": 0.14,
+        "asymmetry": 0.2,
+        "lids": [
+          0.23,
+          0.24
+        ]
+      }
+    },
+    {
+      "name": "MAR-16",
+      "number": 16,
+      "height": 180,
+      "build": 1.02,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "role": "box2box",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "К мячу в центре",
+        "detail": "Найди его в промежутке между линиями под короткий розыгрыш с форвардом.",
+        "traits": [
+          "link",
+          "late"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "drag",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match3",
+          "report",
+          "foot3"
+        ],
+        "level": 78,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 2. В схеме команды — к мячу в центре."
+      },
+      "skills": {
+        "speed": 69,
+        "acceleration": 73,
+        "agility": 73,
+        "strength": 72,
+        "stamina": 80,
+        "control": 86,
+        "dribble": 74,
+        "shortPass": 79,
+        "longPass": 73,
+        "crossing": 74,
+        "finishing": 74,
+        "longShot": 74,
+        "power": 77,
+        "heading": 64,
+        "setPiece": 70,
+        "tackle": 76,
+        "marking": 67,
+        "interception": 72,
+        "positioning": 70,
+        "aerial": 71,
+        "vision": 75,
+        "movement": 85,
+        "instinct": 67,
+        "composure": 74,
+        "leadership": 68,
+        "reflexes": 6,
+        "handling": 2,
+        "rushing": 8
+      },
+      "face": "p18",
+      "iris": "#4e3727",
+      "head": {
+        "wide": 0.47,
+        "long": 0.35,
+        "jaw": 0.21,
+        "profile": -0.35,
+        "cheek": 0.06,
+        "wing": 0.22,
+        "orbit": 0.03,
+        "lips": 0.37,
+        "chin": -0.1,
+        "mouth": -0.35,
+        "asymmetry": 0.15,
+        "lids": [
+          0.24,
+          0.23
+        ]
+      }
+    },
+    {
+      "name": "MAR-19",
+      "number": 19,
+      "height": 183,
+      "build": 1.01,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "destroyer",
+      "profile": {
+        "position": "DM",
+        "foot": "R",
+        "style": "Прикрыть счёт",
+        "detail": "Прижми его к центральным защитникам, чтобы ограничить подборы соперника.",
+        "traits": [
+          "screen",
+          "stop"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match3",
+          "report",
+          "foot19"
+        ],
+        "level": 77,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 1. В схеме команды — прикрыть счёт."
+      },
+      "skills": {
+        "speed": 62,
+        "acceleration": 62,
+        "agility": 64,
+        "strength": 88,
+        "stamina": 77,
+        "control": 66,
+        "dribble": 62,
+        "shortPass": 72,
+        "longPass": 73,
+        "crossing": 58,
+        "finishing": 44,
+        "longShot": 63,
+        "power": 69,
+        "heading": 62,
+        "setPiece": 58,
+        "tackle": 84,
+        "marking": 72,
+        "interception": 85,
+        "positioning": 76,
+        "aerial": 66,
+        "vision": 71,
+        "movement": 58,
+        "instinct": 48,
+        "composure": 71,
+        "leadership": 69,
+        "reflexes": 4,
+        "handling": 1,
+        "rushing": 2
+      },
+      "face": "p17",
+      "iris": "#5e5139",
+      "head": {
+        "wide": -0.35,
+        "long": 0.29,
+        "jaw": -0.25,
+        "profile": 0.12,
+        "cheek": 0.02,
+        "wing": 0.1,
+        "orbit": -0.19,
+        "lips": 0.2,
+        "chin": -0.38,
+        "mouth": -0.35,
+        "asymmetry": 0.31,
+        "lids": [
+          0.22,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "MAR-11",
+      "number": 11,
+      "height": 175,
+      "build": 1,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Уход за линию",
+        "detail": "Проси пас на ход. Быстро разгоняется, но легко теряет мяч плечом к плечу.",
+        "traits": [
+          "poach",
+          "burst"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "half",
+          "sprint": "hook"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "report",
+          "foot12"
+        ],
+        "level": 78,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 2. В схеме команды — уход за линию."
+      },
+      "skills": {
+        "speed": 76,
+        "acceleration": 91,
+        "agility": 91,
+        "strength": 64,
+        "stamina": 69,
+        "control": 77,
+        "dribble": 74,
+        "shortPass": 67,
+        "longPass": 56,
+        "crossing": 54,
+        "finishing": 81,
+        "longShot": 71,
+        "power": 75,
+        "heading": 66,
+        "setPiece": 61,
+        "tackle": 23,
+        "marking": 21,
+        "interception": 33,
+        "positioning": 40,
+        "aerial": 72,
+        "vision": 67,
+        "movement": 81,
+        "instinct": 76,
+        "composure": 75,
+        "leadership": 64,
+        "reflexes": 2,
+        "handling": 3,
+        "rushing": 1
+      },
+      "face": "p05",
+      "iris": "#4e3727",
+      "head": {
+        "wide": -0.03,
+        "long": -0.33,
+        "jaw": -0.32,
+        "profile": 0.06,
+        "cheek": 0.4,
+        "wing": 0.14,
+        "orbit": 0.39,
+        "lips": 0.18,
+        "chin": 0.06,
+        "mouth": 0.16,
+        "asymmetry": -0.13,
+        "lids": [
+          0.14,
+          0.13
+        ]
+      }
+    }
+  ]
+}

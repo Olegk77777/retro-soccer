@@ -303,7 +303,13 @@ export class Commentary {
       const great=(last?.rel||0)>=CONFIG.audio.events.saveReach;
       const call=held ? (great?'save':'hold') : (great && this.rng()<.5?'save':'parry');
       if (!held) this.returned={team:this.shot?.team,time:this.age};
-      this.call(call,3,.14,.95);
+      // После надёжной ловли в прыжке есть время на фамилию. Если мяч
+      // отбит в поле, следующее слово оставляем под возможное добивание.
+      const name=held && great && this.mic.name(keeper,true);
+      if(name && this.until-now<.65 && !this.recent(name,34) && !this.recent(this.mic.name(keeper,false),6)){
+        this.call(name,3,.14,.7);
+        this.call(call,2,1.18,1.05);
+      } else this.call(call,3,.14,.95);
       this.shot=this.viaFrame=null;
     } else if (sum(s.block)>this.blocks) {
       this.call('block',3,.17,.8);

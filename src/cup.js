@@ -1,10 +1,19 @@
-// Кубок на двенадцать команд. Жеребьёвка и чужие матчи не расходуют
+// Жеребьёвка и параллельные матчи не расходуют
 // случайные числа с поля. Для восстановления достаточно номера жеребьёвки
 // и фактических результатов игрока. Силу линий фиксируем до первого тура.
 import {sequence} from './match-random.js';
 import {Series} from './penalties.js';
 
-export const stages=['1-й тур','2-й тур','3-й тур','Четвертьфинал','Полуфинал','Финал'];
+import {draw98, groups98, last16, july98} from '../data/france98.js';
+
+const letters='ABCDEFGH';
+const rounds=['1-й тур','2-й тур','3-й тур'];
+const finalStages=['Четвертьфинал','Полуфинал','Финал'];
+const classic=[...rounds,...finalStages];
+export const stages=[...rounds,'1/8 финала',...finalStages];
+export const stagesFor=cup=>cup.version===1 ? classic : stages;
+export const whenAndWhere=game=>game.city ?
+  game.day+(game.group!=null || game.day>=27?' июня':' июля')+' · '+game.city : '';
 
 function shuffle(list,roll) {
   for(let i=list.length-1;i>0;i--) {
@@ -14,18 +23,36 @@ function shuffle(list,roll) {
   return list;
 }
 
-export function createCup(teams,player,seed) {
-  const ids=teams.map(t=>t.id);
-  if(ids.length!==12 || new Set(ids).size!==12 || !ids.includes(player) ||
-    !Number.isInteger(seed) || seed<0 || seed>4294967295)throw Error('Неверная заявка Кубка');
-  const roll=sequence(seed^0x1998);
+// Сохранённый до расширения турнир сохраняет прежнюю жеребьёвку и ход расчёта.
+function smallCup(ids,roll) {
   const groups=[[],[],[]];
   for(let k=0;k<12;k+=3)
     shuffle(ids.slice(k,k+3),roll).forEach((id,i)=>groups[i].push(id));
   const rounds=[[[0,3],[1,2]],[[2,0],[3,1]],[[0,1],[2,3]]].map(pairs=>
     groups.flatMap((g,group)=>pairs.map(([i,j])=>({a:g[i],b:g[j],group}))));
-  const ratings=teams.map(({id,attack,defence,keeper,spot})=>({id,attack,defence,keeper,spot}));
-  return {seed,player,groups,rounds,ratings,round:0,lot:shuffle(ids,roll),results:[]};
+  return {groups,rounds};
+}
+
+function france98(){
+  const groups=draw98.map(row=>row.slice());
+  const rounds=Array.from({length:3},(_,i)=>groups.flatMap((g,group)=>
+    groups98[group].slice(i*2,i*2+2).map(([a,b,day,city])=>({a:g[a],b:g[b],group,day,city}))));
+  return {groups,rounds};
+}
+
+export function createCup(teams,player,seed) {
+  const ids=teams.map(t=>t.id);
+  const full=ids.length===32;
+  if((!full && ids.length!==12) || new Set(ids).size!==ids.length || !ids.includes(player) ||
+    (full && !draw98.flat().every(id=>ids.includes(id))) ||
+    !Number.isInteger(seed) || seed<0 || seed>4294967295)throw Error('Неверная заявка Кубка');
+  const roll=sequence(seed^0x1998);
+  const {groups,rounds}=full ? france98() : smallCup(ids,roll);
+  const ratings=teams.map(({id,attack,middle,defence,keeper,spot})=>full
+    ? {id,attack,middle:middle??Math.round((attack+defence)/2),defence,keeper,spot}
+    : {id,attack,defence,keeper,spot});
+  const lot=shuffle(full ? groups.flat() : ids,roll);
+  return {version:full?2:1,seed,player,groups,rounds,ratings,round:0,lot,results:[]};
 }
 
 export function currentGame(cup) {
@@ -53,6 +80,7 @@ export function standings(cup,group) {
   const rows=table(cup,group,cup.groups[group]);
   // При равенстве трёх общих показателей учитываем всю связанную
   // подгруппу, чтобы три победы по кругу не ломали порядок сортировки.
+  if(cup.version===2 && rows.every(t=>!t.played))return rows;
   const tied=new Map();
   for(const t of rows) {
     const peers=rows.filter(row=>!compare(t,row));
@@ -80,16 +108,39 @@ export function winner(m) {
 }
 const loser=m=>winner(m)===m.a?m.b:m.a;
 export function podium(cup){
-  const last=cup.rounds[5];
+  const last=cup.rounds[stagesFor(cup).length-1];
   return last && winner(last[1])?[winner(last[1]),loser(last[1]),winner(last[0])]:[];
+}
+
+function nextStage(cup,previous){
+  const i=cup.round;
+  if(i===3) {
+    if(cup.version===1)return quarters(cup);
+    const best=cup.groups.map((_,g)=>standings(cup,g));
+    return last16.map(([a,b,day,city])=>({
+      a:best[letters.indexOf(a)][0].id,b:best[letters.indexOf(b)][1].id,day,city,
+    }));
+  }
+  const medals=i===stagesFor(cup).length-1;
+  const pairs=medals
+    ? [{a:loser(previous[0]),b:loser(previous[1]),bronze:true},
+       {a:winner(previous[0]),b:winner(previous[1])}]
+    : Array.from({length:previous.length/2},(_,j)=>({a:winner(previous[2*j]),b:winner(previous[2*j+1])}));
+  if(cup.version===2)pairs.forEach((m,j)=>{[m.day,m.city]=july98[i-4][j];});
+  return pairs;
 }
 
 // Упрощённая модель для параллельных матчей. Сила линий получается
 // из карточек основы. Овертайм завершается первым же голом.
 function simulate(m,teams,roll) {
   const sides=[m.a,m.b].map(id=>teams.find(t=>t.id===id));
-  const chances=sides.map((t,i)=>Math.max(.45,Math.min(2.25,
-    1.16+(t.attack-sides[1-i].defence)*.046)));
+  const chances=sides.map((t,i)=>{
+    const other=sides[1-i];
+    const attack=1.16+(t.attack-other.defence)*.046;
+    // В старой версии центр не сохранялся. Сохраняем её результаты побитно.
+    const build=t.middle==null ? 0 : (t.middle-other.middle)*.024+(other.defence-other.keeper)*.009;
+    return Math.max(.45,Math.min(2.25,attack+build));
+  });
   m.score=[0,0];
   for(let minute=0;minute<120;minute++){
     if(minute>=90 && (m.group!=null || winner(m)))return;
@@ -128,20 +179,19 @@ export function recordGame(cup,{score,pens,golden,forfeit}) {
     const roll=sequence(cup.seed^Math.imul(cup.round+1,0x9e3779b9));
     for(const m of games)if(!m.score)simulate(m,cup.ratings,roll);
     cup.round++;
-    if(cup.round===3)cup.rounds.push(quarters(cup));
-    if(cup.round===4)cup.rounds.push([0,2].map(i=>({a:winner(games[i]),b:winner(games[i+1])})));
-    if(cup.round===5)cup.rounds.push([{a:loser(games[0]),b:loser(games[1]),bronze:true},
-      {a:winner(games[0]),b:winner(games[1])}]);
-  } while(cup.round<6 && !currentGame(cup));
+    if(cup.round>=3 && cup.round<stagesFor(cup).length)cup.rounds.push(nextStage(cup,games));
+  } while(cup.round<stagesFor(cup).length && !currentGame(cup));
 }
 
-export const saveData=({seed,player,results,ratings})=>({version:1,seed,player,results,ratings});
+export const saveData=({version,seed,player,results,ratings})=>({version,seed,player,results,ratings});
 export function restoreCup(teams,data) {
-  if(data?.version!==1 || !Array.isArray(data.results) || data.results.length>6)return null;
+  if(![1,2].includes(data?.version) || !Array.isArray(data.results) || data.results.length>stagesFor(data).length)return null;
   try {
     const ids=new Set(teams.map(t=>t.id));
-    if(!Array.isArray(data.ratings) || !data.ratings.every(t=>ids.has(t.id) &&
-      [t.attack,t.defence,t.keeper,t.spot].every(v=>Number.isFinite(v) && v>=1 && v<=100)))return null;
+    const validRating=v=>Number.isFinite(v) && v>=1 && v<=100;
+    if(!Array.isArray(data.ratings) || data.ratings.length!==(data.version===2?32:12) ||
+      !data.ratings.every(t=>ids.has(t.id) && (data.version===1 || validRating(t.middle)) &&
+        [t.attack,t.defence,t.keeper,t.spot].every(validRating)))return null;
     const cup=createCup(data.ratings,data.player,data.seed);
     for(const result of data.results)recordGame(cup,result);
     return cup;

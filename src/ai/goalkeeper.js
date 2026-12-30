@@ -397,6 +397,12 @@ function homeSpot(p, ball, K) {
   return t;
 }
 
+// После своего штрафного голкипер разворачивается и бежит к воротам.
+// Следующая расстановка очищает это состояние вместе с остальными решениями.
+export function returnFromKick(p) {
+  gkState(p).returning=true;
+}
+
 // ===== Главная функция =====
 
 export function updateKeeper(p, dt, ball) {
@@ -410,6 +416,14 @@ export function updateKeeper(p, dt, ball) {
   const goalX = team.ownGoalX;
   if (!p.ai) p.ai = {};
 
+  if (gk.returning) {
+    if ((pos.x-goalX)*team.side>CONFIG.field.boxDepth || Math.abs(pos.z)>CONFIG.field.boxHalfWidth) {
+      const move=arrive(pos.x,pos.z,goalX,0);
+      p.aiUpdate(dt,move,{speedCap:K.orderSpeed});
+      return;
+    }
+    gk.returning=false;
+  }
   if (gk.saveCd > 0) gk.saveCd -= dt;
   // Приказ человека «на выход» (W / клавиша Y на геймпаде) держится ещё
   // немного после отпускания: иначе выход срывается на дрожании пальца

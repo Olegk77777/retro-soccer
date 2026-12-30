@@ -18,7 +18,18 @@ export function checkHome({match:m,input}=window.DBG) {
   const quiet=active(el('sg-sound'));
   const volume=el('set-voice').value;
   if(quiet)click('sg-sound');
-  click('sg-match');
+  const confirmPair=id=>{
+    click(id);
+    const panel=el('competitions');
+    check(!panel.hidden && active(el('friendly-tab')) && panel.querySelectorAll('[data-team]').length===32,'Выбор сборных · '+id);
+    const confirm=()=>panel.querySelector('.cup-scout .primary').click();
+    const home=panel.querySelector('[data-team][aria-pressed=true]').dataset.team;
+    confirm();
+    check(panel.querySelector('[data-team]:disabled')?.dataset.team===home && panel.querySelectorAll('[data-team]:enabled').length===31,'Выбор соперника');
+    confirm();
+    check(panel.hidden && active(el('sg-match')) && !lobby.series,'Возврат с выбранной парой');
+  };
+  confirmPair('sg-match');
   click('sg-yes');
   check(!lobby.open && !input.suspended && el('set-duration').disabled,'Первый выход на поле');
   m.score[0]=2;
@@ -43,7 +54,7 @@ export function checkHome({match:m,input}=window.DBG) {
   click('pause-exit');
   click('leave-confirm');
   check(clean() && el('penalty-tv').hidden && !document.body.classList.contains('shootout'),'Выход из серии');
-  click('sg-match');
+  confirmPair('sg-pair');
   el('side-modes').children[0].click();
   click('sg-yes');
   m.fullTime();

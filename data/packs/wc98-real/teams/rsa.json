@@ -1,0 +1,1650 @@
+{
+  "name": "ЮАР",
+  "cover": 17,
+  "style": "rsa98",
+  "study": {
+    "period": "ЧМ-1998",
+    "searchName": "South Africa World Cup 1998",
+    "plan": {
+      "lines": [
+        [
+          21,
+          19,
+          5
+        ],
+        [
+          3,
+          7,
+          12,
+          11
+        ],
+        [
+          10
+        ],
+        [
+          17,
+          9
+        ]
+      ],
+      "route": "wide",
+      "backs": "both",
+      "press": "standard",
+      "pace": "fast",
+      "kickoff": [
+        9,
+        17
+      ],
+      "setPieces": {
+        "right": 7,
+        "left": 10,
+        "near": 5,
+        "penalty": 9,
+        "free": 7,
+        "distant": 17
+      }
+    },
+    "sources": {
+      "rsssf": "https://www.rsssf.org/tables/98full.html#sa",
+      "numbers": "https://www.planetworldcup.com/CUPS/1998/squad_rsa98.html",
+      "size": "https://footballsquads.co.uk/national/worldcup/wc1998/sthafr.htm",
+      "match1": "https://www.planetworldcup.com/CUPS/1998/groupc_fra_v_rsa.html",
+      "match2": "https://www.planetworldcup.com/CUPS/1998/groupc_rsa_v_den.html",
+      "match3": "https://www.planetworldcup.com/CUPS/1998/groupc_rsa_v_ksa.html",
+      "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/cdss2jypfpayjhdbkpom-compressed.pdf#page=42",
+      "press": "https://www.independent.co.uk/sport/football-world-cup-referee-goes-card-crazy-1166043.html",
+      "foot19": "https://www.sofascore.com/football/player/lucas-radebe/1421797",
+      "foot5": "https://www.sofascore.com/football/player/mark-fish/1274",
+      "foot3": "https://www.sofascore.com/football/player/david-nyathi/1421800",
+      "foot7": "https://www.besoccer.com/player/fortune-258422",
+      "foot10": "https://www.sofascore.com/football/player/john-moshoeu/1421803",
+      "foot9": "https://www.sofascore.com/football/player/shaun-bartlett/1421808",
+      "foot1": "https://www.soccerzz.com/player/hans-vonk/9722?epoca_id=139",
+      "foot21": "https://www.sofascore.com/football/player/pierre-issa/14601",
+      "foot11": "https://www.transfermarkt.co.za/helman-mkhalele/profil/spieler/10131",
+      "foot17": "https://www.transfermarkt.com/benni-mccarthy/profil/spieler/3091",
+      "foot13": "https://www.sofascore.com/football/player/delron-sebastian-buckley/785841",
+      "foot15": "https://www.footalist.com/doctor-khumalo-17857.html",
+      "foot16": "https://www.zerozero.pt/jogador/brian-baloyi/58380",
+      "foot14": "https://iol.co.za/sport/soccer/2013-11-10-sikhosana-pirates-needs-new-heroes/"
+    },
+    "note": "Вариант второй игры с Данией. Три центральных, №10 под нападающими, агрессивный левый край. Высокая пара в центре хорошо снимает навес, но не всегда успевает сменить опеку. Оценки, индивидуальные приёмы и часть назначений на стандарты реконструированы. Когда в источниках нет рабочей ноги, выбор в игре сделан по позиции и характеру действий.",
+    "confidence": "medium"
+  },
+  "squad": [
+    {
+      "name": "RSA-1",
+      "number": 1,
+      "height": 196,
+      "build": 0.97,
+      "skin": "#e6b88f",
+      "hair": "short",
+      "hairColor": "#7c572e",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Длинные руки",
+        "detail": "Встречает верх в толпе. Труднее успеть на низкий мяч сразу после смены угла.",
+        "traits": [
+          "line",
+          "launch"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot1"
+        ],
+        "level": 78,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В схеме команды — длинные руки."
+      },
+      "skills": {
+        "speed": 45,
+        "acceleration": 62,
+        "agility": 63,
+        "strength": 69,
+        "stamina": 57,
+        "control": 53,
+        "dribble": 31,
+        "shortPass": 57,
+        "longPass": 63,
+        "crossing": 23,
+        "finishing": 2,
+        "longShot": 11,
+        "power": 61,
+        "heading": 21,
+        "setPiece": 27,
+        "tackle": 15,
+        "marking": 21,
+        "interception": 44,
+        "positioning": 73,
+        "aerial": 67,
+        "vision": 60,
+        "movement": 29,
+        "instinct": 3,
+        "composure": 70,
+        "leadership": 69,
+        "reflexes": 81,
+        "handling": 84,
+        "rushing": 81
+      },
+      "face": "p05",
+      "iris": "#65777b",
+      "head": {
+        "wide": 0.34,
+        "long": 0.24,
+        "jaw": -0.38,
+        "profile": -0.06,
+        "cheek": -0.26,
+        "wing": 0.22,
+        "orbit": -0.24,
+        "lips": 0.33,
+        "chin": 0.44,
+        "mouth": 0.16,
+        "asymmetry": 0.32,
+        "lids": [
+          0.17,
+          0.19
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#f5bd16"
+    },
+    {
+      "name": "RSA-21",
+      "number": 21,
+      "height": 196,
+      "build": 0.98,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Высота в штрафной",
+        "detail": "Уводи его под навесы. При игре низом оставляй подстраховку на случай рикошета.",
+        "traits": [
+          "stop",
+          "post"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot21"
+        ],
+        "level": 76,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. Передача на первый гол №9 в заключительном туре, автогол в первой игре."
+      },
+      "skills": {
+        "speed": 61,
+        "acceleration": 66,
+        "agility": 60,
+        "strength": 91,
+        "stamina": 69,
+        "control": 62,
+        "dribble": 54,
+        "shortPass": 62,
+        "longPass": 61,
+        "crossing": 43,
+        "finishing": 34,
+        "longShot": 44,
+        "power": 62,
+        "heading": 91,
+        "setPiece": 36,
+        "tackle": 72,
+        "marking": 75,
+        "interception": 71,
+        "positioning": 70,
+        "aerial": 86,
+        "vision": 60,
+        "movement": 47,
+        "instinct": 38,
+        "composure": 66,
+        "leadership": 64,
+        "reflexes": 3,
+        "handling": 1,
+        "rushing": 1
+      },
+      "face": "p13",
+      "iris": "#654638",
+      "head": {
+        "wide": 0.53,
+        "long": -0.55,
+        "jaw": -0.02,
+        "profile": -0.1,
+        "cheek": 0.13,
+        "wing": -0.17,
+        "orbit": -0.42,
+        "lips": 0.12,
+        "chin": -0.31,
+        "mouth": -0.36,
+        "asymmetry": 0.37,
+        "lids": [
+          0.15,
+          0.14
+        ]
+      }
+    },
+    {
+      "name": "RSA-19",
+      "number": 19,
+      "height": 180,
+      "build": 0.99,
+      "skin": "#512e22",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Капитан на подстраховке",
+        "detail": "Читает полёт и меняет направление раньше форварда. После перехвата выводит мяч через полузащиту.",
+        "traits": [
+          "cover",
+          "screen"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot19"
+        ],
+        "level": 87,
+        "confidence": "high",
+        "basis": "Капитан. В старте 3 из 3. Капитан во всех матчах. В модели отвечает за глубину между двумя стопперами."
+      },
+      "skills": {
+        "speed": 66,
+        "acceleration": 86,
+        "agility": 63,
+        "strength": 79,
+        "stamina": 74,
+        "control": 67,
+        "dribble": 63,
+        "shortPass": 81,
+        "longPass": 72,
+        "crossing": 54,
+        "finishing": 40,
+        "longShot": 57,
+        "power": 73,
+        "heading": 77,
+        "setPiece": 51,
+        "tackle": 92,
+        "marking": 93,
+        "interception": 94,
+        "positioning": 94,
+        "aerial": 79,
+        "vision": 71,
+        "movement": 55,
+        "instinct": 44,
+        "composure": 79,
+        "leadership": 98,
+        "reflexes": 8,
+        "handling": 1,
+        "rushing": 7
+      },
+      "face": "p21",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.15,
+        "long": -0.09,
+        "jaw": -0.37,
+        "profile": -0.2,
+        "cheek": 0.24,
+        "wing": 0.11,
+        "orbit": -0.19,
+        "lips": -0.03,
+        "chin": -0.11,
+        "mouth": -0.17,
+        "asymmetry": 0.02,
+        "lids": [
+          0.18,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "RSA-5",
+      "number": 5,
+      "height": 188,
+      "build": 1.04,
+      "skin": "#e6b88f",
+      "hair": "short",
+      "hairColor": "#7c572e",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Стоппер с рывком",
+        "detail": "Плотно отбирает и сам делает несколько шагов в атаку. Полезен у ближней на угловом.",
+        "traits": [
+          "stop",
+          "post",
+          "late"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot5"
+        ],
+        "level": 84,
+        "confidence": "high",
+        "basis": "В старте 3 из 3. В отчёте отмечены отбор, верх и подключения."
+      },
+      "skills": {
+        "speed": 64,
+        "acceleration": 61,
+        "agility": 67,
+        "strength": 94,
+        "stamina": 75,
+        "control": 66,
+        "dribble": 56,
+        "shortPass": 68,
+        "longPass": 81,
+        "crossing": 51,
+        "finishing": 40,
+        "longShot": 85,
+        "power": 68,
+        "heading": 93,
+        "setPiece": 45,
+        "tackle": 92,
+        "marking": 77,
+        "interception": 78,
+        "positioning": 77,
+        "aerial": 92,
+        "vision": 63,
+        "movement": 58,
+        "instinct": 44,
+        "composure": 73,
+        "leadership": 72,
+        "reflexes": 8,
+        "handling": 3,
+        "rushing": 8
+      },
+      "face": "p11",
+      "iris": "#65777b",
+      "head": {
+        "wide": -0.52,
+        "long": 0.06,
+        "jaw": 0.15,
+        "profile": -0.41,
+        "cheek": -0.07,
+        "wing": 0,
+        "orbit": -0.28,
+        "lips": 0.4,
+        "chin": 0.19,
+        "mouth": 0.02,
+        "asymmetry": 0.37,
+        "lids": [
+          0.15,
+          0.17
+        ]
+      }
+    },
+    {
+      "name": "RSA-3",
+      "number": 3,
+      "height": 175,
+      "build": 1.07,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "wingback",
+      "profile": {
+        "position": "FB",
+        "foot": "L",
+        "style": "Левая бровка",
+        "detail": "Сам идёт за отскоком и незамедлительно включается в атаку. Ищи его на второй передаче.",
+        "traits": [
+          "overlap",
+          "stop",
+          "cross"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot3"
+        ],
+        "level": 80,
+        "confidence": "high",
+        "basis": "В старте 3 из 3. Агрессивная игра на левом фланге выделена в отчёте."
+      },
+      "skills": {
+        "speed": 74,
+        "acceleration": 87,
+        "agility": 72,
+        "strength": 86,
+        "stamina": 93,
+        "control": 75,
+        "dribble": 71,
+        "shortPass": 76,
+        "longPass": 71,
+        "crossing": 82,
+        "finishing": 52,
+        "longShot": 68,
+        "power": 74,
+        "heading": 61,
+        "setPiece": 63,
+        "tackle": 88,
+        "marking": 72,
+        "interception": 76,
+        "positioning": 74,
+        "aerial": 72,
+        "vision": 72,
+        "movement": 73,
+        "instinct": 55,
+        "composure": 73,
+        "leadership": 68,
+        "reflexes": 3,
+        "handling": 2,
+        "rushing": 6
+      },
+      "face": "p19",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.56,
+        "long": 0.28,
+        "jaw": 0.36,
+        "profile": 0.2,
+        "cheek": 0.01,
+        "wing": -0.3,
+        "orbit": -0.12,
+        "lips": 0.03,
+        "chin": 0.22,
+        "mouth": -0.04,
+        "asymmetry": 0.28,
+        "lids": [
+          0.14,
+          0.13
+        ]
+      }
+    },
+    {
+      "name": "RSA-7",
+      "number": 7,
+      "height": 180,
+      "build": 0.99,
+      "skin": "#865333",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "box2box",
+      "profile": {
+        "position": "CM",
+        "foot": "L",
+        "style": "Передачи левой",
+        "detail": "Вырезает диагональ в темп правому крайнему. Может закрутить стандарт мимо стенки.",
+        "traits": [
+          "switch",
+          "creator",
+          "screen"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "drag",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot7"
+        ],
+        "level": 82,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В схеме команды — передачи левой."
+      },
+      "skills": {
+        "speed": 70,
+        "acceleration": 76,
+        "agility": 72,
+        "strength": 70,
+        "stamina": 89,
+        "control": 79,
+        "dribble": 76,
+        "shortPass": 89,
+        "longPass": 90,
+        "crossing": 90,
+        "finishing": 73,
+        "longShot": 81,
+        "power": 79,
+        "heading": 66,
+        "setPiece": 91,
+        "tackle": 70,
+        "marking": 67,
+        "interception": 74,
+        "positioning": 71,
+        "aerial": 71,
+        "vision": 79,
+        "movement": 75,
+        "instinct": 70,
+        "composure": 80,
+        "leadership": 72,
+        "reflexes": 10,
+        "handling": 1,
+        "rushing": 8
+      },
+      "face": "p03",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.44,
+        "long": 0.09,
+        "jaw": -0.26,
+        "profile": 0.43,
+        "cheek": 0.04,
+        "wing": -0.27,
+        "orbit": 0.09,
+        "lips": 0.35,
+        "chin": -0.09,
+        "mouth": -0.03,
+        "asymmetry": -0.29,
+        "lids": [
+          0.23,
+          0.25
+        ]
+      }
+    },
+    {
+      "name": "RSA-12",
+      "number": 12,
+      "height": 178,
+      "build": 1.02,
+      "skin": "#693c29",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "box2box",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "Поддержка атаки",
+        "detail": "Открывается под второй пас в центре. Лучше сохранить мяч через стенку, чем драться за верх.",
+        "traits": [
+          "link",
+          "late"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "report"
+        ],
+        "level": 76,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. В схеме команды — поддержка атаки."
+      },
+      "skills": {
+        "speed": 70,
+        "acceleration": 70,
+        "agility": 72,
+        "strength": 69,
+        "stamina": 75,
+        "control": 84,
+        "dribble": 69,
+        "shortPass": 81,
+        "longPass": 73,
+        "crossing": 70,
+        "finishing": 63,
+        "longShot": 70,
+        "power": 76,
+        "heading": 63,
+        "setPiece": 65,
+        "tackle": 68,
+        "marking": 63,
+        "interception": 72,
+        "positioning": 71,
+        "aerial": 66,
+        "vision": 72,
+        "movement": 83,
+        "instinct": 64,
+        "composure": 72,
+        "leadership": 65,
+        "reflexes": 1,
+        "handling": 3,
+        "rushing": 6
+      },
+      "face": "p16",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.13,
+        "long": 0.21,
+        "jaw": 0.07,
+        "profile": -0.41,
+        "cheek": 0.21,
+        "wing": -0.27,
+        "orbit": -0.4,
+        "lips": 0.35,
+        "chin": 0.25,
+        "mouth": 0.3,
+        "asymmetry": -0.21,
+        "lids": [
+          0.18,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "RSA-11",
+      "number": 11,
+      "height": 180,
+      "build": 0.94,
+      "skin": "#512e22",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "wingback",
+      "profile": {
+        "position": "FB",
+        "foot": "R",
+        "style": "Порыв справа",
+        "detail": "Поймав мяч на ходу, смело иди на защитника. Если потеряешь, придётся бежать за спину.",
+        "traits": [
+          "burst",
+          "overlap",
+          "cross"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "half",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot11"
+        ],
+        "level": 78,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. Выходов на замену — 1. В схеме команды — порыв справа."
+      },
+      "skills": {
+        "speed": 95,
+        "acceleration": 94,
+        "agility": 71,
+        "strength": 68,
+        "stamina": 81,
+        "control": 74,
+        "dribble": 89,
+        "shortPass": 73,
+        "longPass": 71,
+        "crossing": 85,
+        "finishing": 54,
+        "longShot": 65,
+        "power": 71,
+        "heading": 56,
+        "setPiece": 63,
+        "tackle": 65,
+        "marking": 68,
+        "interception": 73,
+        "positioning": 66,
+        "aerial": 71,
+        "vision": 71,
+        "movement": 74,
+        "instinct": 56,
+        "composure": 74,
+        "leadership": 69,
+        "reflexes": 4,
+        "handling": 1,
+        "rushing": 5
+      },
+      "face": "p09",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.32,
+        "long": -0.09,
+        "jaw": 0.08,
+        "profile": -0.23,
+        "cheek": 0.06,
+        "wing": -0.24,
+        "orbit": 0.3,
+        "lips": -0.01,
+        "chin": -0.41,
+        "mouth": -0.02,
+        "asymmetry": -0.1,
+        "lids": [
+          0.21,
+          0.21
+        ]
+      }
+    },
+    {
+      "name": "RSA-10",
+      "number": 10,
+      "height": 178,
+      "build": 0.97,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "playmaker10",
+      "profile": {
+        "position": "AM",
+        "foot": "R",
+        "style": "Между форвардами",
+        "detail": "Замечает рывок и мягко прокатывает за линию. При свободной зоне добегает до штрафной сам.",
+        "traits": [
+          "creator",
+          "drop",
+          "late"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot10"
+        ],
+        "level": 82,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. В схеме команды — между форвардами."
+      },
+      "skills": {
+        "speed": 73,
+        "acceleration": 67,
+        "agility": 88,
+        "strength": 54,
+        "stamina": 70,
+        "control": 92,
+        "dribble": 89,
+        "shortPass": 89,
+        "longPass": 72,
+        "crossing": 67,
+        "finishing": 66,
+        "longShot": 67,
+        "power": 67,
+        "heading": 49,
+        "setPiece": 69,
+        "tackle": 38,
+        "marking": 33,
+        "interception": 51,
+        "positioning": 52,
+        "aerial": 53,
+        "vision": 91,
+        "movement": 73,
+        "instinct": 63,
+        "composure": 73,
+        "leadership": 68,
+        "reflexes": 1,
+        "handling": 2,
+        "rushing": 3
+      },
+      "face": "p02",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.33,
+        "long": 0.52,
+        "jaw": -0.04,
+        "profile": -0.02,
+        "cheek": 0.37,
+        "wing": -0.4,
+        "orbit": 0.16,
+        "lips": 0.1,
+        "chin": 0.27,
+        "mouth": -0.31,
+        "asymmetry": -0.19,
+        "lids": [
+          0.22,
+          0.23
+        ]
+      }
+    },
+    {
+      "name": "RSA-17",
+      "number": 17,
+      "height": 183,
+      "build": 0.98,
+      "skin": "#693c29",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "insideFwd",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Смена направления",
+        "detail": "Сначала дёрнись в сторону, затем прими на скорости в штрафной. Бросается на любой отскок.",
+        "traits": [
+          "burst",
+          "cutIn",
+          "poach"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "hook"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot17"
+        ],
+        "level": 83,
+        "confidence": "medium",
+        "basis": "В старте 3 из 3. Гол в игре с Данией. Отмечены подвижность и техника."
+      },
+      "skills": {
+        "speed": 75,
+        "acceleration": 92,
+        "agility": 69,
+        "strength": 63,
+        "stamina": 64,
+        "control": 88,
+        "dribble": 90,
+        "shortPass": 68,
+        "longPass": 56,
+        "crossing": 57,
+        "finishing": 87,
+        "longShot": 69,
+        "power": 73,
+        "heading": 62,
+        "setPiece": 60,
+        "tackle": 24,
+        "marking": 20,
+        "interception": 34,
+        "positioning": 39,
+        "aerial": 68,
+        "vision": 68,
+        "movement": 90,
+        "instinct": 76,
+        "composure": 76,
+        "leadership": 65,
+        "reflexes": 1,
+        "handling": 1,
+        "rushing": 1
+      },
+      "face": "p07",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.42,
+        "long": -0.37,
+        "jaw": -0.37,
+        "profile": -0.33,
+        "cheek": 0.11,
+        "wing": -0.2,
+        "orbit": 0.2,
+        "lips": -0.21,
+        "chin": 0,
+        "mouth": -0.37,
+        "asymmetry": 0.18,
+        "lids": [
+          0.18,
+          0.18
+        ]
+      }
+    },
+    {
+      "name": "RSA-9",
+      "number": 9,
+      "height": 183,
+      "build": 1.03,
+      "skin": "#865333",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "target",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Под сброс",
+        "detail": "Принимает верх спиной, скидывает в ход и открывается сам. Не боится пенальти в концовке.",
+        "traits": [
+          "target",
+          "post",
+          "link"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "shield",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot9"
+        ],
+        "level": 82,
+        "confidence": "high",
+        "basis": "В старте 2 из 3. Выходов на замену — 1. Дубль против Саудовской Аравии и голевая передача против Дании."
+      },
+      "skills": {
+        "speed": 70,
+        "acceleration": 73,
+        "agility": 71,
+        "strength": 88,
+        "stamina": 70,
+        "control": 76,
+        "dribble": 70,
+        "shortPass": 81,
+        "longPass": 58,
+        "crossing": 59,
+        "finishing": 87,
+        "longShot": 74,
+        "power": 79,
+        "heading": 91,
+        "setPiece": 64,
+        "tackle": 27,
+        "marking": 25,
+        "interception": 39,
+        "positioning": 45,
+        "aerial": 75,
+        "vision": 72,
+        "movement": 79,
+        "instinct": 85,
+        "composure": 89,
+        "leadership": 67,
+        "reflexes": 1,
+        "handling": 2,
+        "rushing": 4
+      },
+      "face": "p17",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.38,
+        "long": 0.19,
+        "jaw": 0,
+        "profile": -0.1,
+        "cheek": 0.13,
+        "wing": 0.03,
+        "orbit": -0.26,
+        "lips": -0.12,
+        "chin": -0.27,
+        "mouth": -0.25,
+        "asymmetry": 0.38,
+        "lids": [
+          0.16,
+          0.15
+        ]
+      }
+    }
+  ],
+  "bench": [
+    {
+      "name": "RSA-16",
+      "number": 16,
+      "height": 183,
+      "build": 1.03,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Выпад вперёд",
+        "detail": "Сокращает дистанцию при передаче за линию, играет в ногах нападающего.",
+        "traits": [
+          "sweep"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "foot16"
+        ],
+        "level": 76,
+        "confidence": "low",
+        "basis": "В заявке без выхода на поле. Игровая роль предположительна. В схеме команды — выпад вперёд."
+      },
+      "skills": {
+        "speed": 45,
+        "acceleration": 51,
+        "agility": 57,
+        "strength": 65,
+        "stamina": 54,
+        "control": 50,
+        "dribble": 32,
+        "shortPass": 56,
+        "longPass": 63,
+        "crossing": 24,
+        "finishing": 5,
+        "longShot": 9,
+        "power": 62,
+        "heading": 23,
+        "setPiece": 20,
+        "tackle": 13,
+        "marking": 17,
+        "interception": 48,
+        "positioning": 70,
+        "aerial": 65,
+        "vision": 58,
+        "movement": 30,
+        "instinct": 5,
+        "composure": 69,
+        "leadership": 67,
+        "reflexes": 86,
+        "handling": 73,
+        "rushing": 83
+      },
+      "face": "p22",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.52,
+        "long": 0.4,
+        "jaw": -0.39,
+        "profile": 0.22,
+        "cheek": -0.02,
+        "wing": 0.01,
+        "orbit": 0.05,
+        "lips": 0.24,
+        "chin": -0.27,
+        "mouth": 0.26,
+        "asymmetry": -0.38,
+        "lids": [
+          0.15,
+          0.14
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#f5bd16"
+    },
+    {
+      "name": "RSA-4",
+      "number": 4,
+      "height": 178,
+      "build": 1.01,
+      "skin": "#865333",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "R",
+        "style": "Крайний для защиты",
+        "detail": "Закрывает прямую дорогу к воротам. С мячом выбирает ближайшего партнёра.",
+        "traits": [
+          "cover",
+          "stop"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match3",
+          "report"
+        ],
+        "level": 74,
+        "confidence": "medium",
+        "basis": "В старте 2 из 3. В схеме команды — крайний для защиты."
+      },
+      "skills": {
+        "speed": 74,
+        "acceleration": 72,
+        "agility": 74,
+        "strength": 85,
+        "stamina": 83,
+        "control": 74,
+        "dribble": 69,
+        "shortPass": 72,
+        "longPass": 73,
+        "crossing": 63,
+        "finishing": 50,
+        "longShot": 64,
+        "power": 70,
+        "heading": 62,
+        "setPiece": 57,
+        "tackle": 83,
+        "marking": 72,
+        "interception": 72,
+        "positioning": 73,
+        "aerial": 70,
+        "vision": 71,
+        "movement": 69,
+        "instinct": 50,
+        "composure": 71,
+        "leadership": 67,
+        "reflexes": 4,
+        "handling": 1,
+        "rushing": 4
+      },
+      "face": "p04",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.52,
+        "long": -0.53,
+        "jaw": 0.46,
+        "profile": 0.13,
+        "cheek": 0.17,
+        "wing": -0.36,
+        "orbit": 0.1,
+        "lips": 0.22,
+        "chin": -0.04,
+        "mouth": 0.29,
+        "asymmetry": -0.28,
+        "lids": [
+          0.2,
+          0.21
+        ]
+      }
+    },
+    {
+      "name": "RSA-2",
+      "number": 2,
+      "height": 170,
+      "build": 1.02,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Догнать и отнять",
+        "detail": "Делает ставку на скорость. При подаче помоги высоким центральным.",
+        "traits": [
+          "cover",
+          "stop"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size"
+        ],
+        "level": 72,
+        "confidence": "low",
+        "basis": "В заявке без выхода на поле. Игровая роль предположительна. В схеме команды — догнать и отнять."
+      },
+      "skills": {
+        "speed": 87,
+        "acceleration": 90,
+        "agility": 59,
+        "strength": 68,
+        "stamina": 66,
+        "control": 61,
+        "dribble": 52,
+        "shortPass": 66,
+        "longPass": 60,
+        "crossing": 44,
+        "finishing": 33,
+        "longShot": 49,
+        "power": 63,
+        "heading": 61,
+        "setPiece": 41,
+        "tackle": 73,
+        "marking": 72,
+        "interception": 79,
+        "positioning": 71,
+        "aerial": 71,
+        "vision": 60,
+        "movement": 49,
+        "instinct": 37,
+        "composure": 66,
+        "leadership": 64,
+        "reflexes": 2,
+        "handling": 1,
+        "rushing": 2
+      },
+      "face": "p12",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.32,
+        "long": -0.09,
+        "jaw": 0.44,
+        "profile": 0.11,
+        "cheek": -0.32,
+        "wing": 0.31,
+        "orbit": 0.25,
+        "lips": -0.13,
+        "chin": -0.15,
+        "mouth": 0.04,
+        "asymmetry": 0.37,
+        "lids": [
+          0.21,
+          0.21
+        ]
+      }
+    },
+    {
+      "name": "RSA-13",
+      "number": 13,
+      "height": 178,
+      "build": 0.98,
+      "skin": "#865333",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "winger",
+      "profile": {
+        "position": "CM",
+        "foot": "L",
+        "style": "Быстрый левша",
+        "detail": "Оставляет защитника на первом шаге и подаёт на дальнюю с левой ноги.",
+        "traits": [
+          "burst",
+          "cross"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "half",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match2",
+          "match3",
+          "report",
+          "foot13"
+        ],
+        "level": 77,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 2. В схеме команды — быстрый левша."
+      },
+      "skills": {
+        "speed": 94,
+        "acceleration": 91,
+        "agility": 77,
+        "strength": 68,
+        "stamina": 83,
+        "control": 81,
+        "dribble": 75,
+        "shortPass": 79,
+        "longPass": 78,
+        "crossing": 84,
+        "finishing": 69,
+        "longShot": 76,
+        "power": 80,
+        "heading": 63,
+        "setPiece": 77,
+        "tackle": 67,
+        "marking": 63,
+        "interception": 72,
+        "positioning": 71,
+        "aerial": 72,
+        "vision": 79,
+        "movement": 80,
+        "instinct": 72,
+        "composure": 75,
+        "leadership": 68,
+        "reflexes": 9,
+        "handling": 3,
+        "rushing": 13
+      },
+      "face": "p01",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.17,
+        "long": 0.32,
+        "jaw": 0.37,
+        "profile": 0.04,
+        "cheek": -0.18,
+        "wing": 0.01,
+        "orbit": 0.11,
+        "lips": 0.29,
+        "chin": -0.41,
+        "mouth": -0.03,
+        "asymmetry": 0.29,
+        "lids": [
+          0.21,
+          0.22
+        ]
+      }
+    },
+    {
+      "name": "RSA-15",
+      "number": 15,
+      "height": 185,
+      "build": 1.02,
+      "skin": "#693c29",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "playmaker10",
+      "profile": {
+        "position": "AM",
+        "foot": "L",
+        "style": "Техника со скамейки",
+        "detail": "Выпускай к уставшим соперникам. Укрой мяч подошвой и найди форварда коротким пасом.",
+        "traits": [
+          "creator",
+          "link",
+          "drop"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "half",
+          "sprint": "double"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match3",
+          "report",
+          "foot15"
+        ],
+        "level": 81,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 1. В схеме команды — техника со скамейки."
+      },
+      "skills": {
+        "speed": 72,
+        "acceleration": 61,
+        "agility": 65,
+        "strength": 52,
+        "stamina": 62,
+        "control": 92,
+        "dribble": 92,
+        "shortPass": 89,
+        "longPass": 70,
+        "crossing": 67,
+        "finishing": 62,
+        "longShot": 67,
+        "power": 64,
+        "heading": 46,
+        "setPiece": 67,
+        "tackle": 35,
+        "marking": 32,
+        "interception": 48,
+        "positioning": 50,
+        "aerial": 46,
+        "vision": 90,
+        "movement": 67,
+        "instinct": 60,
+        "composure": 67,
+        "leadership": 61,
+        "reflexes": 1,
+        "handling": 3,
+        "rushing": 1
+      },
+      "face": "p15",
+      "iris": "#493227",
+      "head": {
+        "wide": -0.2,
+        "long": -0.27,
+        "jaw": 0.42,
+        "profile": 0,
+        "cheek": 0.09,
+        "wing": -0.21,
+        "orbit": -0.32,
+        "lips": 0.32,
+        "chin": 0.16,
+        "mouth": -0.01,
+        "asymmetry": 0.09,
+        "lids": [
+          0.19,
+          0.18
+        ]
+      }
+    },
+    {
+      "name": "RSA-6",
+      "number": 6,
+      "height": 188,
+      "build": 1.03,
+      "skin": "#512e22",
+      "hair": "buzz",
+      "hairColor": "#15110f",
+      "role": "target",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Ещё один столб",
+        "detail": "Когда нужны навесы, ставь к высокой паре защитников. Хорошо принимает мяч грудью.",
+        "traits": [
+          "target",
+          "post"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "shield",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "report"
+        ],
+        "level": 81,
+        "confidence": "medium",
+        "basis": "В старте 1 из 3. Выходов на замену — 1. В схеме команды — ещё один столб."
+      },
+      "skills": {
+        "speed": 76,
+        "acceleration": 70,
+        "agility": 73,
+        "strength": 94,
+        "stamina": 72,
+        "control": 78,
+        "dribble": 74,
+        "shortPass": 73,
+        "longPass": 65,
+        "crossing": 58,
+        "finishing": 81,
+        "longShot": 75,
+        "power": 88,
+        "heading": 94,
+        "setPiece": 67,
+        "tackle": 30,
+        "marking": 27,
+        "interception": 40,
+        "positioning": 50,
+        "aerial": 90,
+        "vision": 73,
+        "movement": 82,
+        "instinct": 83,
+        "composure": 80,
+        "leadership": 74,
+        "reflexes": 5,
+        "handling": 2,
+        "rushing": 10
+      },
+      "face": "p18",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.13,
+        "long": -0.42,
+        "jaw": 0.18,
+        "profile": 0.43,
+        "cheek": 0.17,
+        "wing": -0.16,
+        "orbit": -0.16,
+        "lips": 0.03,
+        "chin": -0.21,
+        "mouth": 0.02,
+        "asymmetry": -0.2,
+        "lids": [
+          0.22,
+          0.21
+        ]
+      }
+    },
+    {
+      "name": "RSA-14",
+      "number": 14,
+      "height": 175,
+      "build": 1,
+      "skin": "#512e22",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "На последние минуты",
+        "detail": "Покажи рывок в сторону углового и резко вернись в коридор между защитниками.",
+        "traits": [
+          "poach",
+          "burst"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "half",
+          "sprint": "hook"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match3",
+          "report",
+          "foot14"
+        ],
+        "level": 75,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 1. В схеме команды — на последние минуты."
+      },
+      "skills": {
+        "speed": 72,
+        "acceleration": 91,
+        "agility": 66,
+        "strength": 57,
+        "stamina": 64,
+        "control": 67,
+        "dribble": 67,
+        "shortPass": 62,
+        "longPass": 50,
+        "crossing": 48,
+        "finishing": 68,
+        "longShot": 64,
+        "power": 67,
+        "heading": 58,
+        "setPiece": 57,
+        "tackle": 21,
+        "marking": 13,
+        "interception": 30,
+        "positioning": 35,
+        "aerial": 64,
+        "vision": 62,
+        "movement": 83,
+        "instinct": 81,
+        "composure": 70,
+        "leadership": 58,
+        "reflexes": 3,
+        "handling": 1,
+        "rushing": 1
+      },
+      "face": "p08",
+      "iris": "#493227",
+      "head": {
+        "wide": 0.4,
+        "long": -0.35,
+        "jaw": -0.41,
+        "profile": 0.2,
+        "cheek": 0.27,
+        "wing": -0.2,
+        "orbit": 0.19,
+        "lips": -0.11,
+        "chin": -0.38,
+        "mouth": 0.02,
+        "asymmetry": 0.27,
+        "lids": [
+          0.16,
+          0.18
+        ]
+      }
+    }
+  ]
+}

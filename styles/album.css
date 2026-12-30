@@ -126,7 +126,7 @@
   font:650 1.16em/1.2 var(--sport); text-transform:uppercase; text-shadow:none;
 }
 #roster .roster-formation {
-  margin-left:auto; font:600 .77em/1 var(--sport); color:var(--lemon); letter-spacing:.04em;
+  margin-left:auto; white-space:nowrap; font:600 .77em/1 var(--sport); color:var(--lemon); letter-spacing:.04em;
 }
 #match-book #roster button {
   position:relative; grid-template-columns:1.89em 1fr auto 1.94em; gap:.44em;

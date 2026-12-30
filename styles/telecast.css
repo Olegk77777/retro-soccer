@@ -258,6 +258,7 @@ body.replaying #tv-screen::after {
   gap:.56em; justify-content:center;
 }
 #mc-teams .flag { width:1.39em; }
+#mc-home, #mc-away { max-width:32cqw; white-space:normal; }
 .mc-dash { color:var(--tv-gold); }
 #mc-venue {
   background:var(--tv-head); color:var(--tv-white); padding:.3em .9em;
@@ -302,10 +303,11 @@ body[data-match=intro] #hint:not(:empty) { top:var(--safe); }
   white-space:nowrap; animation:reveal-teams .32s steps(12,end) both;
 }
 #lineups section {
-  display:grid; grid-template-rows:auto repeat(11,minmax(0,1fr));
+  display:grid; grid-template-rows:2.72em repeat(11,minmax(0,1fr)); grid-template-columns:minmax(0,1fr);
   background-color:rgba(26,55,148,.81);
 }
-#lineups h2 { font-size:1.53em; }
+#lineups h2 { font-size:1.48em; white-space:normal; line-height:1; padding-block:.04em .12em; }
+#lineups h2.long { font-size:1.1em; }
 #lineups .roster-row { background:none; line-height:1.04; }
 #lineups .roster-row .tv-caption {
   font-size:1.31em; transform:skewX(var(--tv-skew)) scaleX(1.075); transform-origin:left;
@@ -331,7 +333,9 @@ body[data-match=intro] #tv-screen:has(#lineups.show) #channel-logo {
 @container (max-aspect-ratio: 1/1) {
   #lineups .team-sheet { width:94%; }
   #lineups section { padding-inline:.43em; }
-  #lineups .roster-row .tv-caption { font-size:1.25em; transform:skewX(var(--tv-skew)); }
+  #lineups h2 { font-size:1.12em; padding-inline:.14em; gap:.4em; }
+  #lineups .roster-row .tv-caption { font-size:1.18em; transform:skewX(var(--tv-skew)); }
+  #lineups .roster-row.long .tv-caption { font-size:1.02em; }
   #lineups .roster-num { padding-right:.64em; }
 }
 

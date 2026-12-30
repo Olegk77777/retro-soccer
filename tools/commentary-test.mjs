@@ -61,6 +61,19 @@ test('Спокойная ловля, трудный сейв и вынос ку�
   const {m,run,log}=game();m.teams[1].keeper.gk.last={outcome:'parry',rel:.9};run(1);
   assert.deepEqual(log,[]);
 });
+test('После сложной ловли диктор успевает назвать вратаря, при добивании оставляет эфир игре',()=>{
+  const {m,run,shot,save,log}=game();
+  m.teams[1].keeper.name='Keeper';
+  shot();run(.86);save('catch',.96);run(3);
+  assert.deepEqual(log,['shot','name/Keeper','save']);
+  shot();run(.86);save('catch',.96);run(2);
+  assert.equal(log.filter(k=>k==='name/Keeper').length,1);
+  const parry=game();
+  parry.m.teams[1].keeper.name='Keeper';
+  parry.shot();parry.run(.12);parry.save('parry',.9);parry.run(2);
+  assert.ok(!parry.log.includes('name/Keeper'));
+});
+
 test('Отбитый удар, добивание, автор, счёт, один разбор на все ракурсы',()=>{
   const {m,run,log,shot,save,goal}=game();
   shot();run(.18);save('parry',.86);run(1.2);shot();run(.23);goal();run(1.9);
@@ -152,7 +165,7 @@ test('Один и тот же гол не переигрывается на ка
   assert.equal(log.filter(k=>k==='s10').length,1);
 });
 
-test('Эфир обладает полным набором фамилий, варианты голоса и их файлы не смешаны',async()=>{
+test('Эфир знает лидеров всех 32 сборных, записи соответствуют стартовым составам',async()=>{
   const {readFileSync,statSync}=await import('node:fs');
   const root=new URL('../',import.meta.url);
   const load=path=>JSON.parse(readFileSync(new URL(path,root),'utf8'));
@@ -162,8 +175,25 @@ test('Эфир обладает полным набором фамилий, ва
   const teams=['home','away'].map(side=>load('data/packs/'+id+'/teams/'+side+'.json'));
   assert.equal(pack.pack,id);
   assert.deepEqual(pack.teams,teams.map(t=>t.name));
-  assert.equal(pack.players.length,22);
-  assert.equal(new Set(pack.players.map(p=>p.file)).size,22);
+  const catalog=load('data/packs/'+id+'/pack.json').cup.teams;
+  const names=new Map(pack.players.map(p=>[p.name,p]));
+  assert.equal(pack.players.length,292);
+  assert.equal(names.size,292);
+  assert.equal(new Set(pack.players.map(p=>p.file)).size,292);
+  for(const t of catalog){
+    const {squad}=load('data/packs/'+id+'/teams/'+t.file+'.json');
+    const called=squad.filter(p=>names.has(p.name));
+    assert.equal(called.length,['home','away'].includes(t.file)?11:9,t.country);
+    assert.ok(names.has(t.star) && names.has(squad[0].name),t.country);
+    for(const p of called){
+      const r=names.get(p.name);
+      assert.ok(r.cues.some(c=>c.cue==='name/'+p.name),p.name);
+      // В первых двух банках остались номера старой заявки. Ключом служит имя.
+      if(t.file==='home'||t.file==='away')continue;
+      const file='en-'+t.file+'-'+String(p.number).padStart(2,'0')+'.mp3';
+      assert.ok(r.file.includes('/'+file),file);
+    }
+  }
   for(const p of teams.flatMap(t=>t.squad)){
     const record=pack.players.find(x=>x.name===p.name);
     assert.ok(record,p.name);

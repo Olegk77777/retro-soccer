@@ -1,6 +1,6 @@
 // В памяти остаётся только одна пара из 36 футболистов. При смене пары
 // загружаем новую афишу, сохраняя настройки и ход розыгрыша независимо.
-import {createCup,currentGame,restoreCup,saveData,recordGame,stages} from './cup.js';
+import {createCup,currentGame,restoreCup,saveData,recordGame,stagesFor,whenAndWhere} from './cup.js';
 import {mountCupView} from './cup-view.js';
 import {el,pressed,active} from './menu-ui.js';
 
@@ -41,11 +41,11 @@ export function mountCompetition(menu,pack,{side,mode}) {
   const venue=pack.venue;
   const update=(game=null)=>{
     live=game;
-    const stage=game?.bronze?'Матч за 3-е место':game && stages[cup.round];
-    const title=game?'Кубок мира · '+stage:venue;
+    const stage=game?.bronze?'Матч за 3-е место':game && stagesFor(cup)[cup.round];
+    const title=game?['Кубок мира',stage,whenAndWhere(game)].filter(Boolean).join(' · '):venue;
     pack.venue=title;
     el('mc-venue').textContent=el('sg-venue').textContent=title;
-    pick.textContent=game?'К таблице':'Сменить сборные';
+    pick.textContent=game?'К таблице':'Выбрать сборные';
     gate.classList.toggle('cup-fixture',!!game);
     for(const [i,b] of [...el('side-modes').children].entries())
       b.disabled=!!game && i<2 && pair[i]!==cup.player;
@@ -57,16 +57,18 @@ export function mountCompetition(menu,pack,{side,mode}) {
       side(pair[0]===cup.player?'home':'away');
     }
   };
-  const detach=()=>{
-    if(!live)return;
-    update();
+  const detach=(board=false)=>{
+    if(live)update();
     const url=new URL(location.href);
-    url.searchParams.delete('cup');
+    url.searchParams.delete('friendly');
+    url.searchParams.delete('mode');
+    if(board)url.searchParams.set('cup','1');else url.searchParams.delete('cup');
     history.replaceState(null,'',url);
   };
   const navigate=(ids,token)=>{
     const url=new URL(location.href);
     url.searchParams.set('pair',ids.join('-'));
+    url.searchParams.delete('friendly');
     url.searchParams.delete('side');
     url.searchParams.delete('mode');
     url.searchParams.set('sound',active(el('sg-sound'))?'1':'0');
@@ -80,7 +82,7 @@ export function mountCompetition(menu,pack,{side,mode}) {
       temporary?'Сохранение действует в этой вкладке':'Автосохранение после каждого матча',
     create(id) {
       const next=createCup(teams,id,Math.floor(Math.random()*4294967296));
-      if(save(next)){warning='';detach();}
+      if(save(next)){warning='';detach(true);}
       view.show('cup');
     },
     friendly(ids) {
@@ -88,11 +90,13 @@ export function mountCompetition(menu,pack,{side,mode}) {
       detach();
       mode(false);
       view.close();
+      el('sg-yes').focus({preventScroll:true});
     },
     prepare(){
       const game=currentGame(cup);
       if(game.a!==pair[0] || game.b!==pair[1])return navigate([game.a,game.b],ticket(cup));
       const url=new URL(location.href);
+      url.searchParams.delete('friendly');
       url.searchParams.set('cup',ticket(cup));
       history.replaceState(null,'',url);
       update(game);
@@ -107,11 +111,12 @@ export function mountCompetition(menu,pack,{side,mode}) {
   }
   open.onclick=()=>show();
   pick.onclick=()=>show(live?'cup':'friendly');
-  el('sg-match').onclick=()=>{detach();mode(false);};
+  el('sg-match').onclick=()=>show('friendly');
   el('sg-penalties').onclick=()=>{detach();mode(true);};
   const game=cup && currentGame(cup);
   if(game && q.get('cup')===ticket(cup) && game.a===pair[0] && game.b===pair[1])update(game);
   else if(q.has('cup'))show();
+  else if(q.has('friendly'))show('friendly');
   return {
     view, show,
     begin(){

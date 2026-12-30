@@ -52,6 +52,21 @@ export async function checkPadMenu({match:m,input}=window.DBG,frame=()=>new Prom
       if(prev.value==='watch')await press(12);
     }
     for(let i=0;i<2 && !el('cover-links').contains(document.activeElement);i++)await press(12);
+    if(!el('sg-pair').hidden) {
+      for(let i=0;i<5 && !focus('sg-match');i++)await press(14);
+      await press(0,3);
+      const host=document.activeElement.dataset.team;
+      ok(host && el('competitions').querySelectorAll('[data-team]').length===32,'Выбор из 32 хозяев');
+      await press(0);
+      ok(document.activeElement.matches('.cup-scout .primary'),'Подтверждение с геймпада');
+      await press(0,4);
+      ok(el('competitions').querySelector('[data-team]:disabled')?.dataset.team===host &&
+        document.activeElement.dataset.team!==host,'Гости отличаются от хозяев');
+      await press(0);await press(1);
+      ok(document.activeElement.dataset.team===host,'B возвращает к хозяевам');
+      await press(1);
+      ok(focus('sg-match') && el('competitions').hidden,'B возвращает на афишу');
+    }
     for(let i=0;i<2 && !focus('sg-roster');i++)await press(15);
     await press(0);
     ok(!el('roster').hidden && !el('match-book').hidden,'Переход к составам');

@@ -1,0 +1,1658 @@
+{
+  "name": "ЧИЛИ",
+  "cover": 11,
+  "style": "chi98",
+  "study": {
+    "period": "ЧМ-1998",
+    "searchName": "Chile World Cup 1998",
+    "plan": {
+      "lines": [
+        [
+          5,
+          3,
+          6
+        ],
+        [
+          4,
+          7,
+          8,
+          15
+        ],
+        [
+          10
+        ],
+        [
+          11,
+          9
+        ]
+      ],
+      "route": "mixed",
+      "backs": "alternate",
+      "press": "standard",
+      "pace": "fast",
+      "kickoff": [
+        9,
+        11
+      ],
+      "setPieces": {
+        "right": 10,
+        "left": 8,
+        "near": 9,
+        "penalty": 9,
+        "free": 10,
+        "distant": 10
+      }
+    },
+    "sources": {
+      "rsssf": "https://www.rsssf.org/tables/98full.html#chi",
+      "numbers": "https://www.planetworldcup.com/CUPS/1998/squad_chi98.html",
+      "size": "https://footballsquads.co.uk/national/worldcup/wc1998/chile.htm",
+      "match1": "https://www.planetworldcup.com/CUPS/1998/groupb_ita_v_chi.html",
+      "match2": "https://www.planetworldcup.com/CUPS/1998/groupb_chi_v_aut.html",
+      "match3": "https://www.planetworldcup.com/CUPS/1998/groupb_chi_v_cmr.html",
+      "match4": "https://www.planetworldcup.com/CUPS/1998/r2_bra_v_chi.html",
+      "report": "https://www.ussoccerhistory.org/wp-content/uploads/2025/01/zauhenrg5nnnhxeurhlh-compressed.pdf#page=12",
+      "press": "https://www.the-independent.com/sport/football-salas-exposes-the-game-s-defensive-frailties-1164730.html",
+      "foot1": "https://www.transfermarkt.com/chile/kader/verein/3700/saison_id/1994/plus/1",
+      "foot8": "https://www.sofascore.com/es/football/player/clarence-acuna/1421686",
+      "foot16": "https://www.sofascore.com/football/player/mauricio-aros/1421690",
+      "foot19": "https://www.sofascore.com/football/player/fernando-cornejo/1421693",
+      "foot13": "https://www.scorestv.com/en/player/manuel-neira-327992",
+      "foot4": "https://www.sofascore.com/football/player/francisco-rojas/2326519",
+      "other4": "https://en.wikipedia.org/wiki/Francisco_Rojas_%28footballer%2C_born_1974%29"
+    },
+    "note": "Состав третьего тура. В варианте 3–5–2 один полузащитник стоит выше остальных. №10 даёт штрафные с левой, №20 со скамейки меняет направление игры. Оценки, индивидуальные приёмы и часть назначений на стандарты реконструированы. Когда в источниках нет рабочей ноги, выбор в игре сделан по позиции и характеру действий.",
+    "confidence": "medium"
+  },
+  "squad": [
+    {
+      "name": "CHI-1",
+      "number": 1,
+      "height": 183,
+      "build": 1.01,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Реакция в створе",
+        "detail": "Поздно переносит вес и ногой успевает достать низкий удар. Сразу ищет капитана выносом.",
+        "traits": [
+          "line",
+          "launch"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 82,
+        "confidence": "medium",
+        "basis": "В старте 4 из 4. В схеме команды — реакция в створе."
+      },
+      "skills": {
+        "speed": 49,
+        "acceleration": 86,
+        "agility": 66,
+        "strength": 73,
+        "stamina": 65,
+        "control": 58,
+        "dribble": 36,
+        "shortPass": 62,
+        "longPass": 85,
+        "crossing": 31,
+        "finishing": 11,
+        "longShot": 17,
+        "power": 68,
+        "heading": 26,
+        "setPiece": 33,
+        "tackle": 23,
+        "marking": 30,
+        "interception": 52,
+        "positioning": 79,
+        "aerial": 74,
+        "vision": 66,
+        "movement": 36,
+        "instinct": 10,
+        "composure": 80,
+        "leadership": 76,
+        "reflexes": 89,
+        "handling": 83,
+        "rushing": 75
+      },
+      "face": "p07",
+      "iris": "#57402a",
+      "head": {
+        "wide": 0.36,
+        "long": -0.34,
+        "jaw": -0.1,
+        "profile": -0.2,
+        "cheek": -0.14,
+        "wing": 0.35,
+        "orbit": -0.25,
+        "lips": 0.31,
+        "chin": 0.36,
+        "mouth": -0.15,
+        "asymmetry": -0.26,
+        "lids": [
+          0.24,
+          0.24
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#d11f36"
+    },
+    {
+      "name": "CHI-5",
+      "number": 5,
+      "height": 185,
+      "build": 1.06,
+      "skin": "#bd8156",
+      "hair": "long",
+      "hairColor": "#a37846",
+      "groom": "loose",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Плечом к плечу",
+        "detail": "Не даёт форварду развернуться. Подключай к подаче, когда в штрафной нужен второй высокий.",
+        "traits": [
+          "stop",
+          "post"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 83,
+        "confidence": "medium",
+        "basis": "В старте 4 из 4. В схеме команды — плечом к плечу."
+      },
+      "skills": {
+        "speed": 74,
+        "acceleration": 66,
+        "agility": 66,
+        "strength": 91,
+        "stamina": 74,
+        "control": 69,
+        "dribble": 61,
+        "shortPass": 68,
+        "longPass": 66,
+        "crossing": 52,
+        "finishing": 40,
+        "longShot": 54,
+        "power": 70,
+        "heading": 88,
+        "setPiece": 46,
+        "tackle": 90,
+        "marking": 79,
+        "interception": 80,
+        "positioning": 78,
+        "aerial": 80,
+        "vision": 65,
+        "movement": 56,
+        "instinct": 48,
+        "composure": 73,
+        "leadership": 87,
+        "reflexes": 6,
+        "handling": 3,
+        "rushing": 7
+      },
+      "face": "p13",
+      "iris": "#65777b",
+      "head": {
+        "wide": 0.19,
+        "long": 0.09,
+        "jaw": 0.14,
+        "profile": -0.17,
+        "cheek": -0.11,
+        "wing": -0.31,
+        "orbit": 0.14,
+        "lips": 0.06,
+        "chin": 0.37,
+        "mouth": 0.03,
+        "asymmetry": 0.24,
+        "lids": [
+          0.13,
+          0.14
+        ]
+      }
+    },
+    {
+      "name": "CHI-3",
+      "number": 3,
+      "height": 175,
+      "build": 1.03,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Последний защитник",
+        "detail": "Читает диагональ за спину партнёру. После перехвата сразу может послать мяч за линию.",
+        "traits": [
+          "cover",
+          "switch"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 83,
+        "confidence": "high",
+        "basis": "В старте 4 из 4. В отчёте отмечен как либеро. Подготовил второй гол в матче с Италией."
+      },
+      "skills": {
+        "speed": 68,
+        "acceleration": 68,
+        "agility": 68,
+        "strength": 79,
+        "stamina": 77,
+        "control": 74,
+        "dribble": 66,
+        "shortPass": 75,
+        "longPass": 88,
+        "crossing": 57,
+        "finishing": 45,
+        "longShot": 62,
+        "power": 78,
+        "heading": 80,
+        "setPiece": 55,
+        "tackle": 81,
+        "marking": 85,
+        "interception": 91,
+        "positioning": 91,
+        "aerial": 73,
+        "vision": 76,
+        "movement": 57,
+        "instinct": 50,
+        "composure": 81,
+        "leadership": 80,
+        "reflexes": 13,
+        "handling": 5,
+        "rushing": 10
+      },
+      "face": "p21",
+      "iris": "#5e5139",
+      "head": {
+        "wide": 0.27,
+        "long": -0.12,
+        "jaw": -0.46,
+        "profile": -0.19,
+        "cheek": -0.12,
+        "wing": 0.02,
+        "orbit": -0.06,
+        "lips": 0.19,
+        "chin": -0.08,
+        "mouth": -0.06,
+        "asymmetry": -0.01,
+        "lids": [
+          0.18,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "CHI-6",
+      "number": 6,
+      "height": 183,
+      "build": 1.04,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "stopper",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Встречает навес",
+        "detail": "Идёт под подачу раньше нападающего и направляет мяч на свободный фланг.",
+        "traits": [
+          "stop",
+          "cover"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 83,
+        "confidence": "high",
+        "basis": "В старте 4 из 4. Скидка перед первым голом №11 в матче с Италией."
+      },
+      "skills": {
+        "speed": 65,
+        "acceleration": 68,
+        "agility": 65,
+        "strength": 80,
+        "stamina": 73,
+        "control": 68,
+        "dribble": 61,
+        "shortPass": 71,
+        "longPass": 70,
+        "crossing": 54,
+        "finishing": 40,
+        "longShot": 54,
+        "power": 70,
+        "heading": 92,
+        "setPiece": 47,
+        "tackle": 88,
+        "marking": 82,
+        "interception": 86,
+        "positioning": 80,
+        "aerial": 89,
+        "vision": 70,
+        "movement": 54,
+        "instinct": 45,
+        "composure": 77,
+        "leadership": 73,
+        "reflexes": 9,
+        "handling": 1,
+        "rushing": 7
+      },
+      "face": "p20",
+      "iris": "#57402a",
+      "head": {
+        "wide": 0.14,
+        "long": 0.19,
+        "jaw": 0.45,
+        "profile": 0.28,
+        "cheek": 0.28,
+        "wing": -0.03,
+        "orbit": -0.17,
+        "lips": 0,
+        "chin": -0.29,
+        "mouth": -0.29,
+        "asymmetry": -0.01,
+        "lids": [
+          0.16,
+          0.17
+        ]
+      }
+    },
+    {
+      "name": "CHI-4",
+      "number": 4,
+      "height": 168,
+      "build": 0.97,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "wingback",
+      "profile": {
+        "position": "FB",
+        "foot": "B",
+        "style": "Рывок слева",
+        "detail": "Открывается у бровки, чтобы принять на ход. Прострели низом под откат.",
+        "traits": [
+          "overlap",
+          "burst"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "half",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot4",
+          "other4"
+        ],
+        "level": 80,
+        "confidence": "medium",
+        "basis": "В старте 3 из 4. В схеме команды — рывок слева. Фланг слева. В сводке о карьере отмечена правая нога, в SofaScore обе, а день рождения отличается на двое суток. Взяты обе с умеренной уверенностью."
+      },
+      "skills": {
+        "speed": 90,
+        "acceleration": 91,
+        "agility": 74,
+        "strength": 68,
+        "stamina": 92,
+        "control": 72,
+        "dribble": 73,
+        "shortPass": 72,
+        "longPass": 72,
+        "crossing": 80,
+        "finishing": 56,
+        "longShot": 66,
+        "power": 71,
+        "heading": 57,
+        "setPiece": 63,
+        "tackle": 76,
+        "marking": 71,
+        "interception": 75,
+        "positioning": 74,
+        "aerial": 70,
+        "vision": 70,
+        "movement": 76,
+        "instinct": 55,
+        "composure": 72,
+        "leadership": 68,
+        "reflexes": 6,
+        "handling": 1,
+        "rushing": 7
+      },
+      "face": "p06",
+      "iris": "#725338",
+      "head": {
+        "wide": 0.23,
+        "long": -0.02,
+        "jaw": -0.16,
+        "profile": 0.27,
+        "cheek": 0.27,
+        "wing": 0.29,
+        "orbit": -0.37,
+        "lips": 0.13,
+        "chin": 0.14,
+        "mouth": -0.38,
+        "asymmetry": -0.26,
+        "lids": [
+          0.22,
+          0.23
+        ]
+      }
+    },
+    {
+      "name": "CHI-7",
+      "number": 7,
+      "height": 183,
+      "build": 0.98,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "destroyer",
+      "profile": {
+        "position": "DM",
+        "foot": "R",
+        "style": "Разрушитель",
+        "detail": "Закрывает зону десятки соперника. Отбирай на шаге и сразу передавай соседу.",
+        "traits": [
+          "screen",
+          "stop"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "shield",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report",
+          "foot1"
+        ],
+        "level": 82,
+        "confidence": "high",
+        "basis": "В старте 3 из 4. В техническом разборе отмечены жёсткие отборы в поддержку №8."
+      },
+      "skills": {
+        "speed": 68,
+        "acceleration": 72,
+        "agility": 70,
+        "strength": 87,
+        "stamina": 90,
+        "control": 72,
+        "dribble": 69,
+        "shortPass": 79,
+        "longPass": 76,
+        "crossing": 63,
+        "finishing": 51,
+        "longShot": 72,
+        "power": 78,
+        "heading": 69,
+        "setPiece": 65,
+        "tackle": 94,
+        "marking": 81,
+        "interception": 82,
+        "positioning": 84,
+        "aerial": 72,
+        "vision": 73,
+        "movement": 67,
+        "instinct": 51,
+        "composure": 78,
+        "leadership": 75,
+        "reflexes": 7,
+        "handling": 4,
+        "rushing": 9
+      },
+      "face": "p05",
+      "iris": "#654638",
+      "head": {
+        "wide": 0.1,
+        "long": 0.3,
+        "jaw": -0.21,
+        "profile": -0.16,
+        "cheek": -0.1,
+        "wing": 0.24,
+        "orbit": 0.33,
+        "lips": -0.06,
+        "chin": -0.07,
+        "mouth": 0.13,
+        "asymmetry": -0.27,
+        "lids": [
+          0.2,
+          0.22
+        ]
+      }
+    },
+    {
+      "name": "CHI-8",
+      "number": 8,
+      "height": 175,
+      "build": 1.01,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "role": "regista",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "Связь линий",
+        "detail": "Не держи мяч долго. Одним касанием возвращает назад, следующим запускает забегание.",
+        "traits": [
+          "switch",
+          "link",
+          "creator"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "half",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot8"
+        ],
+        "level": 84,
+        "confidence": "medium",
+        "basis": "В старте 4 из 4. В схеме команды — связь линий."
+      },
+      "skills": {
+        "speed": 71,
+        "acceleration": 76,
+        "agility": 77,
+        "strength": 73,
+        "stamina": 91,
+        "control": 79,
+        "dribble": 75,
+        "shortPass": 92,
+        "longPass": 89,
+        "crossing": 77,
+        "finishing": 67,
+        "longShot": 80,
+        "power": 77,
+        "heading": 69,
+        "setPiece": 78,
+        "tackle": 68,
+        "marking": 64,
+        "interception": 77,
+        "positioning": 73,
+        "aerial": 71,
+        "vision": 91,
+        "movement": 79,
+        "instinct": 68,
+        "composure": 78,
+        "leadership": 70,
+        "reflexes": 5,
+        "handling": 4,
+        "rushing": 10
+      },
+      "face": "p12",
+      "iris": "#5e5139",
+      "head": {
+        "wide": 0.46,
+        "long": 0.06,
+        "jaw": 0.32,
+        "profile": 0.07,
+        "cheek": 0.3,
+        "wing": 0.31,
+        "orbit": -0.36,
+        "lips": 0.08,
+        "chin": -0.2,
+        "mouth": 0.09,
+        "asymmetry": -0.18,
+        "lids": [
+          0.13,
+          0.14
+        ]
+      }
+    },
+    {
+      "name": "CHI-15",
+      "number": 15,
+      "height": 170,
+      "build": 1,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "wingback",
+      "profile": {
+        "position": "FB",
+        "foot": "R",
+        "style": "Забегание справа",
+        "detail": "Пас в ногу и сразу на ход. Выигрывает время для подачи на дальнюю.",
+        "traits": [
+          "cross",
+          "overlap"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "report"
+        ],
+        "level": 79,
+        "confidence": "medium",
+        "basis": "В старте 3 из 4. В схеме команды — забегание справа."
+      },
+      "skills": {
+        "speed": 78,
+        "acceleration": 88,
+        "agility": 74,
+        "strength": 66,
+        "stamina": 95,
+        "control": 75,
+        "dribble": 73,
+        "shortPass": 77,
+        "longPass": 73,
+        "crossing": 84,
+        "finishing": 55,
+        "longShot": 64,
+        "power": 72,
+        "heading": 59,
+        "setPiece": 63,
+        "tackle": 74,
+        "marking": 73,
+        "interception": 75,
+        "positioning": 72,
+        "aerial": 71,
+        "vision": 74,
+        "movement": 73,
+        "instinct": 57,
+        "composure": 73,
+        "leadership": 70,
+        "reflexes": 7,
+        "handling": 1,
+        "rushing": 8
+      },
+      "face": "p17",
+      "iris": "#4e3727",
+      "head": {
+        "wide": -0.24,
+        "long": -0.05,
+        "jaw": 0.29,
+        "profile": -0.09,
+        "cheek": -0.05,
+        "wing": -0.2,
+        "orbit": 0.29,
+        "lips": 0.14,
+        "chin": -0.05,
+        "mouth": -0.25,
+        "asymmetry": -0.03,
+        "lids": [
+          0.22,
+          0.22
+        ]
+      }
+    },
+    {
+      "name": "CHI-10",
+      "number": 10,
+      "height": 173,
+      "build": 1.01,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "role": "playmaker10",
+      "profile": {
+        "position": "AM",
+        "foot": "L",
+        "style": "Штрафной левой",
+        "detail": "Замедли атаку, чтобы найти просвет между крайним и центральным. С линии штрафной крути поверх стенки.",
+        "traits": [
+          "creator",
+          "switch",
+          "drop"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 86,
+        "confidence": "high",
+        "basis": "В старте 2 из 4. Выходов на замену — 2. Штрафной против Камеруна. В первых турах выходил вместо основного распасовщика."
+      },
+      "skills": {
+        "speed": 70,
+        "acceleration": 72,
+        "agility": 79,
+        "strength": 62,
+        "stamina": 70,
+        "control": 83,
+        "dribble": 82,
+        "shortPass": 92,
+        "longPass": 94,
+        "crossing": 80,
+        "finishing": 75,
+        "longShot": 93,
+        "power": 74,
+        "heading": 54,
+        "setPiece": 98,
+        "tackle": 45,
+        "marking": 42,
+        "interception": 57,
+        "positioning": 61,
+        "aerial": 61,
+        "vision": 94,
+        "movement": 81,
+        "instinct": 71,
+        "composure": 81,
+        "leadership": 78,
+        "reflexes": 2,
+        "handling": 1,
+        "rushing": 6
+      },
+      "face": "p04",
+      "iris": "#4e3727",
+      "head": {
+        "wide": -0.05,
+        "long": -0.56,
+        "jaw": -0.04,
+        "profile": -0.04,
+        "cheek": -0.35,
+        "wing": -0.23,
+        "orbit": 0.29,
+        "lips": 0.3,
+        "chin": 0.2,
+        "mouth": 0.18,
+        "asymmetry": -0.33,
+        "lids": [
+          0.12,
+          0.11
+        ]
+      }
+    },
+    {
+      "name": "CHI-11",
+      "number": 11,
+      "height": 173,
+      "build": 1.02,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "L",
+        "style": "В одно касание",
+        "detail": "Уходит под дальнее плечо, бьёт левой с полулёта. Даже высокий мяч можно замкнуть в прыжке.",
+        "traits": [
+          "poach",
+          "post",
+          "burst"
+        ],
+        "moves": {
+          "side": "vcut",
+          "back": "shield",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 92,
+        "confidence": "high",
+        "basis": "В старте 4 из 4. Четыре гола за четыре матча, в том числе дубль против Италии."
+      },
+      "skills": {
+        "speed": 81,
+        "acceleration": 92,
+        "agility": 77,
+        "strength": 81,
+        "stamina": 72,
+        "control": 81,
+        "dribble": 74,
+        "shortPass": 70,
+        "longPass": 61,
+        "crossing": 62,
+        "finishing": 97,
+        "longShot": 76,
+        "power": 80,
+        "heading": 91,
+        "setPiece": 68,
+        "tackle": 28,
+        "marking": 26,
+        "interception": 38,
+        "positioning": 45,
+        "aerial": 96,
+        "vision": 71,
+        "movement": 96,
+        "instinct": 98,
+        "composure": 94,
+        "leadership": 70,
+        "reflexes": 5,
+        "handling": 3,
+        "rushing": 8
+      },
+      "face": "p11",
+      "iris": "#57402a",
+      "head": {
+        "wide": 0.53,
+        "long": 0.57,
+        "jaw": 0.23,
+        "profile": -0.08,
+        "cheek": -0.28,
+        "wing": 0.04,
+        "orbit": -0.11,
+        "lips": -0.04,
+        "chin": -0.41,
+        "mouth": -0.1,
+        "asymmetry": 0.36,
+        "lids": [
+          0.19,
+          0.19
+        ]
+      }
+    },
+    {
+      "name": "CHI-9",
+      "number": 9,
+      "height": 178,
+      "build": 1.02,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "target",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Воздушный капитан",
+        "detail": "Прыгает с разбега между центральными. Из неудобной позиции лучше скинуть налево под удар №11.",
+        "traits": [
+          "target",
+          "post",
+          "link"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "shield",
+          "sprint": "hook"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 90,
+        "confidence": "high",
+        "basis": "Капитан. В старте 4 из 4. В отчёте отмечены действия в паре, передача под гол Австрии."
+      },
+      "skills": {
+        "speed": 80,
+        "acceleration": 86,
+        "agility": 84,
+        "strength": 92,
+        "stamina": 81,
+        "control": 89,
+        "dribble": 81,
+        "shortPass": 87,
+        "longPass": 74,
+        "crossing": 68,
+        "finishing": 90,
+        "longShot": 84,
+        "power": 89,
+        "heading": 99,
+        "setPiece": 76,
+        "tackle": 41,
+        "marking": 39,
+        "interception": 51,
+        "positioning": 59,
+        "aerial": 99,
+        "vision": 88,
+        "movement": 91,
+        "instinct": 92,
+        "composure": 87,
+        "leadership": 96,
+        "reflexes": 15,
+        "handling": 9,
+        "rushing": 15
+      },
+      "face": "p19",
+      "iris": "#725338",
+      "head": {
+        "wide": 0.48,
+        "long": -0.5,
+        "jaw": -0.3,
+        "profile": -0.01,
+        "cheek": 0.36,
+        "wing": 0.37,
+        "orbit": -0.13,
+        "lips": -0.05,
+        "chin": -0.08,
+        "mouth": -0.27,
+        "asymmetry": -0.26,
+        "lids": [
+          0.17,
+          0.19
+        ]
+      }
+    }
+  ],
+  "bench": [
+    {
+      "name": "CHI-12",
+      "number": 12,
+      "height": 185,
+      "build": 1.02,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "profile": {
+        "position": "GK",
+        "foot": "R",
+        "style": "Хватка на линии",
+        "detail": "Справляется с ударом на средней высоте, выходи на навес только вблизи.",
+        "traits": [
+          "line"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "outside"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size"
+        ],
+        "level": 79,
+        "confidence": "low",
+        "basis": "В заявке без выхода на поле. Игровая роль предположительна. В схеме команды — хватка на линии."
+      },
+      "skills": {
+        "speed": 46,
+        "acceleration": 56,
+        "agility": 64,
+        "strength": 74,
+        "stamina": 58,
+        "control": 55,
+        "dribble": 33,
+        "shortPass": 61,
+        "longPass": 71,
+        "crossing": 27,
+        "finishing": 5,
+        "longShot": 15,
+        "power": 66,
+        "heading": 25,
+        "setPiece": 28,
+        "tackle": 21,
+        "marking": 26,
+        "interception": 48,
+        "positioning": 77,
+        "aerial": 75,
+        "vision": 63,
+        "movement": 34,
+        "instinct": 9,
+        "composure": 84,
+        "leadership": 72,
+        "reflexes": 85,
+        "handling": 84,
+        "rushing": 68
+      },
+      "face": "p18",
+      "iris": "#654638",
+      "head": {
+        "wide": -0.34,
+        "long": 0.43,
+        "jaw": 0.37,
+        "profile": 0.32,
+        "cheek": -0.1,
+        "wing": -0.42,
+        "orbit": 0.31,
+        "lips": 0.17,
+        "chin": 0.03,
+        "mouth": -0.05,
+        "asymmetry": -0.15,
+        "lids": [
+          0.17,
+          0.18
+        ]
+      },
+      "gloves": "#ebe6df",
+      "glovesCuff": "#d11f36"
+    },
+    {
+      "name": "CHI-14",
+      "number": 14,
+      "height": 175,
+      "build": 1.01,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "cover",
+      "profile": {
+        "position": "CB",
+        "foot": "R",
+        "style": "Глубокая страховка",
+        "detail": "По первому движению начинает отходить под заброс за линию.",
+        "traits": [
+          "cover",
+          "screen"
+        ],
+        "moves": {
+          "side": "hook",
+          "back": "drag",
+          "sprint": "body"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 80,
+        "confidence": "medium",
+        "basis": "В старте 1 из 4. Выходов на замену — 2. В схеме команды — глубокая страховка."
+      },
+      "skills": {
+        "speed": 63,
+        "acceleration": 63,
+        "agility": 64,
+        "strength": 77,
+        "stamina": 69,
+        "control": 68,
+        "dribble": 59,
+        "shortPass": 67,
+        "longPass": 68,
+        "crossing": 52,
+        "finishing": 37,
+        "longShot": 53,
+        "power": 69,
+        "heading": 75,
+        "setPiece": 51,
+        "tackle": 85,
+        "marking": 78,
+        "interception": 87,
+        "positioning": 88,
+        "aerial": 74,
+        "vision": 68,
+        "movement": 54,
+        "instinct": 42,
+        "composure": 75,
+        "leadership": 73,
+        "reflexes": 5,
+        "handling": 3,
+        "rushing": 5
+      },
+      "face": "p10",
+      "iris": "#725338",
+      "head": {
+        "wide": -0.14,
+        "long": -0.01,
+        "jaw": 0.39,
+        "profile": 0.34,
+        "cheek": 0.38,
+        "wing": -0.21,
+        "orbit": 0.16,
+        "lips": -0.17,
+        "chin": 0.14,
+        "mouth": 0.2,
+        "asymmetry": -0.04,
+        "lids": [
+          0.16,
+          0.14
+        ]
+      }
+    },
+    {
+      "name": "CHI-16",
+      "number": 16,
+      "height": 178,
+      "build": 0.99,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "fullback",
+      "profile": {
+        "position": "FB",
+        "foot": "L",
+        "style": "Свежая левая",
+        "detail": "Включай после перерыва. Касание вдоль линии и подача во вратарскую.",
+        "traits": [
+          "overlap",
+          "cross"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "drag",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match4",
+          "report",
+          "foot16"
+        ],
+        "level": 78,
+        "confidence": "medium",
+        "basis": "В старте 1 из 4. В схеме команды — свежая левая."
+      },
+      "skills": {
+        "speed": 86,
+        "acceleration": 76,
+        "agility": 72,
+        "strength": 71,
+        "stamina": 87,
+        "control": 74,
+        "dribble": 70,
+        "shortPass": 76,
+        "longPass": 71,
+        "crossing": 86,
+        "finishing": 52,
+        "longShot": 68,
+        "power": 74,
+        "heading": 58,
+        "setPiece": 63,
+        "tackle": 74,
+        "marking": 71,
+        "interception": 76,
+        "positioning": 73,
+        "aerial": 70,
+        "vision": 74,
+        "movement": 72,
+        "instinct": 55,
+        "composure": 74,
+        "leadership": 69,
+        "reflexes": 5,
+        "handling": 2,
+        "rushing": 5
+      },
+      "face": "p02",
+      "iris": "#57402a",
+      "head": {
+        "wide": 0.06,
+        "long": -0.45,
+        "jaw": 0.41,
+        "profile": 0.35,
+        "cheek": 0.09,
+        "wing": 0,
+        "orbit": 0.02,
+        "lips": 0.18,
+        "chin": 0.25,
+        "mouth": -0.3,
+        "asymmetry": 0.07,
+        "lids": [
+          0.15,
+          0.14
+        ]
+      }
+    },
+    {
+      "name": "CHI-19",
+      "number": 19,
+      "height": 170,
+      "build": 1.05,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "box2box",
+      "profile": {
+        "position": "CM",
+        "foot": "R",
+        "style": "Между штрафными",
+        "detail": "Встречает вынос чуть за дугой. Сместись под ответную передачу.",
+        "traits": [
+          "late",
+          "stop"
+        ],
+        "moves": {
+          "side": "body",
+          "back": "half",
+          "sprint": "stop"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match3",
+          "match4",
+          "report",
+          "foot19"
+        ],
+        "level": 79,
+        "confidence": "medium",
+        "basis": "В старте 1 из 4. Выходов на замену — 2. В схеме команды — между штрафными."
+      },
+      "skills": {
+        "speed": 71,
+        "acceleration": 85,
+        "agility": 78,
+        "strength": 72,
+        "stamina": 90,
+        "control": 77,
+        "dribble": 74,
+        "shortPass": 77,
+        "longPass": 78,
+        "crossing": 73,
+        "finishing": 68,
+        "longShot": 76,
+        "power": 79,
+        "heading": 69,
+        "setPiece": 69,
+        "tackle": 73,
+        "marking": 70,
+        "interception": 87,
+        "positioning": 74,
+        "aerial": 74,
+        "vision": 75,
+        "movement": 79,
+        "instinct": 70,
+        "composure": 76,
+        "leadership": 70,
+        "reflexes": 6,
+        "handling": 3,
+        "rushing": 13
+      },
+      "face": "p01",
+      "iris": "#725338",
+      "head": {
+        "wide": 0.35,
+        "long": -0.52,
+        "jaw": -0.05,
+        "profile": -0.07,
+        "cheek": 0.04,
+        "wing": -0.13,
+        "orbit": -0.2,
+        "lips": 0.01,
+        "chin": -0.03,
+        "mouth": -0.31,
+        "asymmetry": 0.23,
+        "lids": [
+          0.13,
+          0.11
+        ]
+      }
+    },
+    {
+      "name": "CHI-20",
+      "number": 20,
+      "height": 173,
+      "build": 1.04,
+      "skin": "#bd8156",
+      "hair": "long",
+      "hairColor": "#15110f",
+      "role": "playmaker10",
+      "profile": {
+        "position": "AM",
+        "foot": "R",
+        "style": "Пас из толпы",
+        "detail": "Раскачивает защитника подошвой, просовывает короткий мяч между двух опекунов.",
+        "traits": [
+          "creator",
+          "link",
+          "cutIn"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "drag",
+          "sprint": "hook"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match1",
+          "match2",
+          "match3",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 85,
+        "confidence": "high",
+        "basis": "В старте 2 из 4. Выходов на замену — 2. Играл под нападающими с первых минут против Италии и Австрии."
+      },
+      "skills": {
+        "speed": 70,
+        "acceleration": 77,
+        "agility": 91,
+        "strength": 64,
+        "stamina": 72,
+        "control": 92,
+        "dribble": 90,
+        "shortPass": 81,
+        "longPass": 80,
+        "crossing": 78,
+        "finishing": 76,
+        "longShot": 78,
+        "power": 76,
+        "heading": 56,
+        "setPiece": 89,
+        "tackle": 44,
+        "marking": 45,
+        "interception": 56,
+        "positioning": 61,
+        "aerial": 62,
+        "vision": 93,
+        "movement": 79,
+        "instinct": 75,
+        "composure": 81,
+        "leadership": 73,
+        "reflexes": 3,
+        "handling": 3,
+        "rushing": 5
+      },
+      "face": "p08",
+      "iris": "#4e3727",
+      "head": {
+        "wide": -0.3,
+        "long": -0.49,
+        "jaw": 0.38,
+        "profile": -0.13,
+        "cheek": 0.39,
+        "wing": 0.4,
+        "orbit": 0.26,
+        "lips": 0.37,
+        "chin": -0.26,
+        "mouth": 0.12,
+        "asymmetry": -0.38,
+        "lids": [
+          0.19,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "CHI-17",
+      "number": 17,
+      "height": 178,
+      "build": 0.98,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#231913",
+      "role": "playmaker10",
+      "profile": {
+        "position": "AM",
+        "foot": "R",
+        "style": "Играть на паузе",
+        "detail": "Стягивает опеку на себя, затем переводит на фланг в противоход.",
+        "traits": [
+          "drop",
+          "switch"
+        ],
+        "moves": {
+          "side": "sole",
+          "back": "half",
+          "sprint": "vcut"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "match4",
+          "report",
+          "foot1"
+        ],
+        "level": 79,
+        "confidence": "medium",
+        "basis": "Выходов на замену — 1. В схеме команды — играть на паузе."
+      },
+      "skills": {
+        "speed": 62,
+        "acceleration": 66,
+        "agility": 71,
+        "strength": 55,
+        "stamina": 66,
+        "control": 86,
+        "dribble": 77,
+        "shortPass": 87,
+        "longPass": 89,
+        "crossing": 71,
+        "finishing": 64,
+        "longShot": 74,
+        "power": 66,
+        "heading": 47,
+        "setPiece": 73,
+        "tackle": 40,
+        "marking": 34,
+        "interception": 52,
+        "positioning": 51,
+        "aerial": 56,
+        "vision": 79,
+        "movement": 74,
+        "instinct": 68,
+        "composure": 74,
+        "leadership": 70,
+        "reflexes": 1,
+        "handling": 2,
+        "rushing": 1
+      },
+      "face": "p09",
+      "iris": "#654638",
+      "head": {
+        "wide": 0.15,
+        "long": -0.08,
+        "jaw": -0.07,
+        "profile": -0.09,
+        "cheek": 0.34,
+        "wing": -0.34,
+        "orbit": -0.05,
+        "lips": 0.35,
+        "chin": -0.14,
+        "mouth": 0.19,
+        "asymmetry": 0.12,
+        "lids": [
+          0.14,
+          0.16
+        ]
+      }
+    },
+    {
+      "name": "CHI-13",
+      "number": 13,
+      "height": 173,
+      "build": 0.94,
+      "skin": "#bd8156",
+      "hair": "short",
+      "hairColor": "#15110f",
+      "role": "poacher",
+      "profile": {
+        "position": "ST",
+        "foot": "R",
+        "style": "Молодой бегунок",
+        "detail": "Предложи передачу между защитниками. В длинной борьбе уступает корпусом.",
+        "traits": [
+          "poach",
+          "burst"
+        ],
+        "moves": {
+          "side": "outside",
+          "back": "half",
+          "sprint": "hook"
+        }
+      },
+      "study": {
+        "sources": [
+          "numbers",
+          "size",
+          "foot13"
+        ],
+        "level": 77,
+        "confidence": "low",
+        "basis": "В заявке без выхода на поле. Игровая роль предположительна. В схеме команды — молодой бегунок."
+      },
+      "skills": {
+        "speed": 75,
+        "acceleration": 89,
+        "agility": 70,
+        "strength": 65,
+        "stamina": 65,
+        "control": 71,
+        "dribble": 68,
+        "shortPass": 63,
+        "longPass": 53,
+        "crossing": 53,
+        "finishing": 83,
+        "longShot": 66,
+        "power": 72,
+        "heading": 60,
+        "setPiece": 57,
+        "tackle": 20,
+        "marking": 19,
+        "interception": 32,
+        "positioning": 36,
+        "aerial": 69,
+        "vision": 63,
+        "movement": 84,
+        "instinct": 75,
+        "composure": 72,
+        "leadership": 63,
+        "reflexes": 1,
+        "handling": 3,
+        "rushing": 1
+      },
+      "face": "p03",
+      "iris": "#5e5139",
+      "head": {
+        "wide": -0.24,
+        "long": -0.39,
+        "jaw": -0.1,
+        "profile": -0.12,
+        "cheek": 0.14,
+        "wing": 0.13,
+        "orbit": 0.24,
+        "lips": 0.34,
+        "chin": -0.36,
+        "mouth": -0.3,
+        "asymmetry": -0.1,
+        "lids": [
+          0.16,
+          0.16
+        ]
+      }
+    }
+  ]
+}

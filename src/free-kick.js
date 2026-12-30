@@ -59,7 +59,7 @@ export function positionsForKick(r, defending) {
     behind(defending.keeper,K.goalLine,0);
     return spots;
   }
-  spots.set(team.keeper, { x: -goal + side * 5, z: 0 });
+  if(taker!==team.keeper) spots.set(team.keeper, { x: -goal + side * 5, z: 0 });
   behind(defending.keeper, penalty ? K.goalLine : 1.1, penalty ? 0 : clamp(r.z * 0.1, -1.9, 1.9));
   if (penalty) {
     // У дуги ждут по шесть с каждой стороны, остальные страхуют от контратаки.
