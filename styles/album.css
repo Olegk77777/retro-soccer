@@ -1,30 +1,38 @@
-/* Развороты альбома и общая с титрами таблица составов. */
+/* Составы, альбом и досье. Рамка общая с турнирами: сверху «Назад» и вкладки,
+   ниже страница. Альбом бумажный, остальное лежит на тёмной подложке меню. */
 #match-book {
-  position:absolute; inset:0; z-index:21;
-  font-family:var(--tv-font); color:var(--tv-ink);
-  -webkit-tap-highlight-color:transparent; overflow:hidden;
+  position:absolute; inset:0; z-index:38; overflow:hidden; color:var(--ice); background:var(--stage);
+  display:flex; flex-direction:column; gap:max(8px,1.7cqh); -webkit-tap-highlight-color:transparent;
+  padding:max(4.4cqh,var(--safe-t)) max(3.4cqw,var(--safe-r)) max(3.4cqh,var(--safe-b)) max(3.4cqw,var(--safe-l));
+  font:500 max(14px,min(1.24cqw,2.2cqh))/1.38 var(--ui);
 }
-#album::after {
-  content:''; position:absolute; pointer-events:none; inset:0; z-index:10;
-  background:var(--tv-print); opacity:.14; mix-blend-mode:multiply;
+.book-nav { flex:none; }
+#roster,#album,#dossier { flex:1; min-height:0; }
+
+/* Две заявки рядом. Строка ведёт к наклейке игрока. */
+#roster { display:grid; grid-template:minmax(0,1fr) / repeat(2,minmax(0,1fr)); gap:1em; align-items:start; }
+#roster section {
+  height:min(100%,var(--sheet-height,42em)); display:grid; grid-template-rows:auto repeat(11,minmax(0,1fr)); overflow:hidden;
+  background:#0b1a40e0; border:1px solid var(--line); border-radius:var(--r);
 }
-#match-book button {
-  position:relative; appearance:none; font:inherit; color:inherit; border:0;
-  padding:0; background:none; cursor:pointer; border-radius:0;
+#roster h2 {
+  display:flex; align-items:center; gap:.5em; margin:0; padding:.42em .6em; background:var(--raise);
+  font:700 1.5em/1.2 var(--sport); text-transform:uppercase; white-space:nowrap;
 }
-.book-nav {
-  position:absolute; display:flex; gap:3px; align-items:stretch;
-  transform:translateX(-50%) skewX(var(--tv-skew));
+#roster h2 .tv-caption { transform:none; }
+#roster .roster-formation { margin-left:auto; font:600 .72em/1 var(--sport); color:var(--lemon); letter-spacing:.04em; }
+#roster .roster-row {
+  display:grid; grid-template-columns:1.5em minmax(0,1fr) auto 1.9em; gap:.5em; align-items:center; width:100%;
+  padding:0 .5em; text-align:left; font:700 1.42em/1.06 var(--tv-font); border-top:1px solid var(--hair);
 }
-#match-book .book-nav button {
-  display:flex; align-items:center; justify-content:center; gap:.48em; flex:1;
-  font-weight:700; letter-spacing:.025em; color:var(--tv-white);
-  background:var(--tv-head); text-shadow:var(--tv-shade); box-shadow:0 .18em 0 #050c34;
+#roster .roster-row .tv-caption { white-space:nowrap; }
+#roster .roster-num,#roster .roster-rate { font:600 .84em/1 var(--sport); text-align:center; font-variant-numeric:tabular-nums; }
+#roster .roster-num { color:var(--lemon); }
+#roster .roster-rate { background:#7cacf326; padding:.24em 0; border-radius:2px; }
+#roster .roster-role { color:var(--muted); font:500 max(12px,.6em)/1.15 var(--ui); }
+#tv-screen #roster .roster-row:focus-visible,.menu-pad #tv-screen #roster .roster-row:focus {
+  outline:none; background:var(--raise); color:var(--lemon); box-shadow:inset 4px 0 var(--lemon);
 }
-@media (hover:hover) {
-  #match-book :is(.book-nav,#album-switch) button:hover { filter:brightness(1.17); }
-}
-#match-book .book-nav button:active { top:2px; }
 
 /* Наклейка — белый высечной край, тонкая чёрная линейка, фото с трибуной
    и цветной полосой. Единица текста внутри — ширина самой наклейки. */
@@ -55,7 +63,7 @@
   opacity:0; transition:opacity .18s; filter:contrast(1.07) saturate(1.14); }
 .photo canvas.printed { opacity:1; }
 .shirt-no {
-  position:absolute; top:4.5%; right:6%; font:700 11cqw/1.18 var(--tv-font);
+  position:absolute; top:4.5%; right:6%; font:700 max(12px,11cqw)/1.18 var(--tv-font);
   min-width:19%; color:var(--tv-paper); background:var(--tv-head);
   border: .6cqw solid var(--tv-paper); transform:skewX(-9deg);
   box-shadow:.7cqw .8cqw 0 var(--tv-red);
@@ -79,217 +87,6 @@
 .country::before,.country::after { content:''; flex:1; height:55%; background:var(--ink); }
 .country::after { background:linear-gradient(90deg,#173785 0 33%,#0e8751 33% 60%,#ffbd20 60% 80%,#e33129 80%); }
 
-/* Два листа телевизионного титра. Сам фон прямой, как на видеомикшере.
-   Буквы наклонены отдельно, чтобы первый и последний номера шли по отвесу. */
-#match-book {
-  z-index:38;
-  background:linear-gradient(130deg,#030e29de,#0b2766b0),url(../textures/tv/arena.webp) center/cover;
-}
-#match-book button { touch-action:manipulation; transition:color .16s,background-color .16s,transform .18s var(--snap); }
-.team-sheet {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6%;
-  position:absolute; left:50%; color:var(--tv-white);
-  font:700 min(3.58cqh,3.46cqw)/normal var(--tv-font);
-}
-.team-sheet section {
-  background:var(--tv-slab); padding:.16em .64em .45em; box-shadow:.08em .12em .08em #07143d66;
-}
-.team-sheet h2 {
-  display:flex; gap:.52em; align-items:center; margin:0 0 .13em;
-  border-bottom:.094em dotted #fffee9e6; padding:.15em .34em .32em;
-  font:700 1.48em/1.12 var(--tv-font); letter-spacing:-.012em; text-shadow:var(--tv-shade);
-}
-#match-book #roster button, .team-sheet .roster-row {
-  display:grid; grid-template-columns:21% auto; align-items:center;
-  width:100%; line-height:1.67; text-align:left;
-  text-shadow:var(--tv-shade); letter-spacing:.008em;
-}
-.team-sheet .roster-row .tv-caption { justify-self:start; font-size:1.16em; line-height:1.08; }
-.team-sheet .roster-row:nth-child(odd) { background-color:#0a1d6d35; }
-.team-sheet .roster-num {
-  font-weight:700; font-size:1em; color:var(--tv-gold);
-  font-variant-numeric:tabular-nums; text-align:right; padding-right:.81em;
-}
-/* В составе видны расстановка, амплуа и тот же рейтинг, что на наклейке.
-   Во вступительных титрах остаются две короткие эфирные таблицы. */
-#roster {
-  top:45%; transform:translate(-50%, -50%);
-  width:min(91%,137cqh); height:80%; gap:2.6%; font-size:min(3.1cqh,2.54cqw);
-}
-#roster section {
-  display:grid; grid-template-rows:1.58fr repeat(11,minmax(0,1fr)); padding:0 .32em .32em;
-  background:linear-gradient(140deg,#132e58f7,#071531f7); border-radius:.55em;
-  border:1px solid var(--line); box-shadow:0 1em 2em #02123569;
-}
-#roster h2 {
-  gap:.49em; padding:.3em .55em; color:var(--ice); border:0; border-bottom:1px solid var(--line);
-  font:650 1.16em/1.2 var(--sport); text-transform:uppercase; text-shadow:none;
-}
-#roster .roster-formation {
-  margin-left:auto; white-space:nowrap; font:600 .77em/1 var(--sport); color:var(--lemon); letter-spacing:.04em;
-}
-#match-book #roster button {
-  position:relative; grid-template-columns:1.89em 1fr auto 1.94em; gap:.44em;
-  padding:0 .48em 0 0; line-height:1.05; border-radius:.25em;
-  text-shadow:none; background:transparent; color:var(--ice);
-}
-#match-book #roster button:nth-child(odd) { background-color:#6d9aff13; }
-#roster .roster-row .tv-caption { font-size:1.02em; white-space:nowrap; }
-#roster .roster-num,#roster .roster-rate { font:600 .8em/1 var(--sport); padding:0; text-align:center; }
-#roster .roster-num { color:var(--lemon); }
-#roster .roster-rate { padding:.18em; background:#7cacf326; border-radius:.2em; }
-#roster .roster-role { color:var(--muted); font:500 .61em/1.12 var(--ui); }
-#match-book #roster button:is(:focus-visible,:active),body.menu-pad #match-book #roster button:focus {
-  color:var(--lemon); background-color:#2855a2; box-shadow:inset .15em 0 var(--lemon);
-}
-@media (hover:hover) {
-  #match-book #roster button:hover { background-color:#274e8f; }
-}
-@media (prefers-reduced-motion:no-preference) {
-  #roster section { animation:rise-in .26s var(--snap); }
-  #roster section+section { animation-duration:.34s; }
-  #match-book .book-nav button[aria-pressed=true] { transform:translateY(-.12em); }
-}
-#match-book .book-nav {
-  top:auto; bottom:3.8%; left:50%; font-size:clamp(12px,min(2.8cqh,2.8cqw),25px);
-  width:min(85cqw,max(46cqw,58cqh));
-}
-#match-book .book-nav button[aria-pressed=true] {
-  background:var(--tv-gold); color:var(--tv-ink); text-shadow:none;
-}
-#match-book .book-nav #book-back { margin-right:.65em; }
-#book-back::before {
-  content:''; width:0; border-block:.34em solid transparent; border-right:.54em solid var(--tv-gold);
-}
-#match-book .book-nav button { min-height:clamp(42px,6.6cqh,80px); }
-
-/* Печатный разворот: 11 игроков и знак выпуска. Справа — выбранный крупно. */
-#album {
-  position:absolute; inset:0; color:var(--tv-ink);
-  background:#fffae7 url(../textures/tv/page.svg) center / 100% 100% no-repeat;
-}
-.album-page {
-  position:absolute; width:min(88cqw,116cqh); top:45%; left:50%;
-  transform:translate(-50%,-50%);
-  display:grid; grid-template-columns:61% 33%; gap:1.8cqh 6%;
-}
-.album-page header, #album-team, #album-switch {
-  display:flex; align-items:center;
-}
-.album-page header {
-  grid-column:1/-1; justify-content:space-between;
-  font:700 min(4.1cqh,4.1cqw)/1.18 var(--tv-font); letter-spacing:.02em;
-  color:var(--tv-ink);
-}
-#album-team { gap:.45em; transform:skewX(var(--tv-skew)); }
-#album-team .flag { transform:skewX(11deg); }
-#album-switch { transform:skewX(var(--tv-skew)); gap:3px; }
-#match-book #album-switch button {
-  background:var(--tv-head); color:white; text-shadow:var(--tv-shade);
-  font-size:.64em; padding:.42em 1.5em; letter-spacing:.09em;
-}
-@container (max-width:615px) and (aspect-ratio < 1/1) {
-  #roster { font-size:3.75cqw; }
-  #roster h2 { font-size:.91em; padding-inline:.28em; }
-  #roster .roster-role { font-size:.74em; }
-  #roster .roster-rate { font-size:.76em; }
-  #match-book .book-nav { width:94%; gap:1.5px; }
-  #match-book .book-nav #book-back { margin-right:.25em; }
-}
-@container (max-height: 485px) {
-  #match-book #album-switch button { font-size:11px; padding:.31em 1em; }
-}
-#match-book #album-switch [aria-pressed=true] {
-  background:var(--tv-gold); color:var(--tv-ink); text-shadow:none;
-}
-#album-grid {
-  display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:1.45cqh 4%; align-items:center;
-}
-#album-grid::after {
-  content:''; align-self:stretch;
-  background:url(../textures/tv/football98.svg?v=air86) center / 106% auto no-repeat;
-  transform:rotate(-8deg);
-}
-#album-grid .sticker { box-shadow:1px 2px 0 #13204450; }
-#album-grid .sticker::before { border-color:#202a4966; }
-#album-grid button { transition:transform .15s; }
-#album-grid button:is(:focus-visible,[aria-pressed=true]) {
-  outline: max(2px,.4cqh) solid var(--tv-red); outline-offset:1px;
-  transform:rotate(-2deg) scale(1.04); z-index:2;
-}
-@media (hover:hover) {
-  #album-grid button:hover { transform:translateY(-3%) scale(1.06); z-index:3; }
-}
-#album-detail { align-self:center; min-width:0; }
-#album-detail .sticker { transform:rotate(3deg); }
-#album-detail .studio-link {
-  position:absolute; inset:0; z-index:1; color:var(--tv-ink);
-  text-decoration:none; touch-action:manipulation;
-}
-#album-detail .studio-label {
-  position:absolute; top:4.5%; left:6%; transform:skewX(-9deg);
-  background:var(--tv-gold); border:.6cqw solid var(--tv-ink);
-  box-shadow:.7cqw .8cqw 0 var(--tv-paper); padding:0 1.6cqw;
-  font:700 8.3cqw/1.52 var(--tv-font);
-}
-#album-detail .studio-link:focus-visible { outline:1.6cqw solid var(--tv-red); outline-offset:-2.2cqw; }
-#album-detail .studio-link:is(:hover,:focus-visible) .studio-label {
-  color:var(--tv-white); background:var(--tv-head);
-}
-.album-data {
-  display:flex; transform:skewX(var(--tv-skew)); justify-content:space-between;
-  padding:.46em .64em; margin-top:2.8cqh; gap:.45em; white-space:nowrap; color:var(--tv-white);
-  background:var(--tv-head); font:700 min(2.36cqw,2.72cqh)/1.18 var(--tv-font);
-}
-.album-data .selected-name { display:none; }
-.album-data .height { color:var(--tv-gold); }
-@container (max-aspect-ratio: 6/5) {
-  #roster { width:93%; font-size:2.62cqw; gap:2%; }
-  #roster section { padding-inline:.23em; }
-  #match-book .book-nav { width:78%; }
-}
-@container (aspect-ratio < 1/1) {
-  .album-page { width:min(88cqw,58cqh); display:flex; flex-direction:column; gap:1.5cqh; }
-  .album-page header { font-size:min(5.8cqw,3.5cqh); }
-  #album-detail { order:1; display:flex; width:96%; gap:7%; align-items:center; justify-content:center; }
-  #album-detail .sticker { width:min(33cqw,16cqh); flex:none; }
-  #album-detail .album-data {
-    display:grid; justify-content:stretch; text-align:center; gap:.26em; margin:0; min-width:47%;
-    font-size:min(4.6cqw,2.7cqh); padding:0 0 .55em;
-  }
-  .album-data .selected-name {
-    display:block; color:var(--tv-ink); background:var(--tv-gold);
-    font-size:1.12em; font-weight:700; padding:.32em .56em; margin-bottom:.15em;
-  }
-  .album-data .role { padding-inline:.5em; }
-  #album-grid { order:2; gap:1.35cqh 3%; }
-  #roster { width:94%; font-size:min(3.4cqw,2.76cqh); top:46%; height:min(79cqh,155cqw); }
-  #roster h2 { font-size:1.05em; }
-  #match-book #roster button {
-    grid-template-columns:1.65em 1fr 1.65em; grid-template-rows:auto auto; gap:0 .3em; padding:0 .25em 0 0;
-  }
-  #roster .roster-role { grid-column:2; align-self:start; font-size:.72em; }
-  #roster .roster-rate { grid-column:3; grid-row:1/3; }
-  #roster .roster-num { grid-row:1/3; }
-  #roster .roster-row .tv-caption { align-self:end; margin-bottom:.16em; }
-  #match-book .book-nav { font-size:min(3.7cqw,2.42cqh); width:90%; }
-}
-@container (max-width:615px) and (aspect-ratio < 1/1) {
-  #roster { font-size:min(3.75cqw,2.8cqh); }
-  #roster h2 { font-size:.91em; padding-inline:.28em; }
-  #roster .roster-role { font-size:.74em; }
-  #roster .roster-rate { font-size:.76em; }
-  #match-book .book-nav { width:94%; gap:1.5px; }
-  #match-book .book-nav #book-back { margin-right:.25em; }
-}
-@container (max-height: 485px) {
-  #roster { top:44%; }
-  #match-book .book-nav { bottom:2.7%; width:min(69cqw, 91cqh); }
-  #match-book .book-nav button { min-height:8.8cqh; }
-  .album-page { top:44%; }
-}
-
 /* Майка вместо пустого портрета. Цвет, в том числе у вратаря, и номер
    берутся из состава. Первый готовый кадр заменяет её без таймера. */
 .photo:not(.has-photo)::before {
@@ -306,4 +103,167 @@
   content:attr(data-number); position:absolute; inset:0; display:grid; place-items:center;
   color:var(--number); font:700 30cqw/1 var(--tv-font);
   text-shadow:.045em .04em 0 #10204442;
+}
+
+/* Печатный разворот: одиннадцать наклеек и знак выпуска, выбранная крупно. */
+#album {
+  overflow:auto; overscroll-behavior:contain; touch-action:pan-y; color:var(--tv-ink); font-family:var(--tv-font);
+  display:grid; align-items:center; box-sizing:border-box; border-radius:var(--r); box-shadow:0 16px 48px #020716a8;
+  background:#fffae7 url(../textures/tv/page.svg) center/100% 100% no-repeat;
+}
+.album-page {
+  width:min(94%,calc(140cqh - 100px)); margin:0 auto;
+  display:grid; grid-template-columns:61% 33%; gap:1.6cqh 6%;
+}
+.album-page header, #album-team, #album-switch { display:flex; align-items:center; }
+.album-page header {
+  grid-column:1/-1; justify-content:space-between; gap:.5em;
+  font:700 min(4.1cqh,4.1cqw)/1.18 var(--tv-font); letter-spacing:.02em;
+}
+#album-team { gap:.45em; transform:skewX(var(--tv-skew)); min-width:0; white-space:nowrap; }
+#album-team .album-name { overflow:hidden; text-overflow:ellipsis; padding-right:.1em; }
+#album-team .flag { transform:skewX(11deg); }
+#album-switch { transform:skewX(var(--tv-skew)); gap:3px; }
+#album-switch button {
+  background:var(--tv-head); color:#fff; font-size:max(15px,.64em); padding:0 1.4em; min-height:max(44px,2.3em); letter-spacing:.09em;
+}
+#album-switch [aria-pressed=true] { background:var(--tv-gold); color:var(--tv-ink); }
+#album-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.45cqh 4%; align-items:center; }
+#album-grid::after {
+  content:''; align-self:stretch; transform:rotate(-8deg);
+  background:url(../textures/tv/football98.svg?v=air86) center/106% auto no-repeat;
+}
+#album-grid .sticker { box-shadow:1px 2px 0 #13204450; }
+#album-grid .sticker::before { border-color:#202a4966; }
+#album-grid button { position:relative; display:block; transition:transform var(--fast); }
+#tv-screen #album-grid button:is(:focus-visible,[aria-pressed=true]) {
+  outline:max(2px,.4cqh) solid var(--tv-red); outline-offset:1px; box-shadow:none;
+  transform:rotate(-2deg) scale(1.04); z-index:2;
+}
+#album-detail { align-self:center; min-width:0; }
+#album-detail .sticker { transform:rotate(3deg); }
+#album-detail .studio-link { position:absolute; inset:0; z-index:1; color:var(--tv-ink); text-decoration:none; touch-action:manipulation; }
+#album-detail .studio-label {
+  position:absolute; top:4.5%; left:6%; transform:skewX(-9deg); white-space:nowrap;
+  background:var(--tv-gold); border:.6cqw solid var(--tv-ink); box-shadow:.7cqw .8cqw 0 var(--tv-paper);
+  padding:0 1.6cqw; font:700 max(12px,8.3cqw)/1.52 var(--tv-font);
+}
+#album-detail .studio-link:focus-visible { outline:1.6cqw solid var(--tv-red); outline-offset:-2.2cqw; }
+#album-detail .studio-link:is(:hover,:focus-visible) .studio-label { color:var(--tv-white); background:var(--tv-head); }
+#album-detail .album-rank {
+  position:absolute; z-index:2; left:6%; bottom:24%; min-width:24%; display:block;
+  color:var(--tv-white); background:var(--tv-head); transform:skewX(var(--tv-skew));
+  font:700 max(15px,10cqw)/1.2 var(--tv-font); border:.65cqw solid var(--tv-paper);
+  box-shadow:1cqw 1cqw 0 var(--tv-red);
+}
+#album-detail .album-rank::before { content:''; position:absolute; inset:-10px; }
+#album-detail .album-rank::after { content:'НАВЫКИ'; display:block; font-size:4cqw; background:var(--tv-gold); color:var(--tv-ink); }
+.album-data {
+  display:flex; transform:skewX(var(--tv-skew)); justify-content:space-between;
+  padding:.46em .64em; margin-top:2.6cqh; gap:.45em; white-space:nowrap; color:var(--tv-white);
+  background:var(--tv-head); font:700 min(2.3cqw,2.6cqh)/1.18 var(--tv-font);
+}
+.album-data .selected-name { display:none; }
+.album-data .height { color:var(--tv-gold); }
+/* Мелкая наклейка. Флаг и подпись страны на ней не прочесть, место
+   отдаём фамилии. */
+@container (max-width:150px) {
+  .sticker-flag { display:none; }
+  .sticker-label { bottom:9%; height:max(18px,12.6%); }
+  .sticker-label b { font-size:max(12px,9.1cqw); letter-spacing:-.03em; }
+  .country { font-size:0; height:4.2%; }
+}
+@container (max-width:200px) { #album-detail .album-rank::after { display:none; } }
+
+@media (hover:hover) {
+  #roster .roster-row:hover { background:var(--raise); }
+  #album-switch button:hover,#album-detail .album-rank:hover { filter:brightness(1.17); }
+  #album-grid button:hover { transform:translateY(-3%) scale(1.06); z-index:3; }
+}
+@container (max-aspect-ratio:6/5) {
+  #roster .roster-row { font-size:1.3em; }
+  .album-page { width:min(94%,calc(120cqh - 100px)); }
+}
+/* Вертикальный экран: выбранная наклейка сверху, набор под ней. */
+@container (max-aspect-ratio:1/1) {
+  #roster { --sheet-height:64em; }
+  .album-page { width:min(90%,calc(56cqh - 40px)); display:flex; flex-direction:column; gap:1.5cqh; padding:12px 0; }
+  .album-page header { font-size:min(5.8cqw,3.5cqh); }
+  #album-detail { order:1; display:flex; width:100%; gap:7%; align-items:center; justify-content:center; }
+  #album-detail .sticker { width:min(36cqw,16cqh); flex:none; }
+  #album-detail .album-data {
+    display:grid; justify-content:stretch; text-align:center; gap:.26em; margin:0; min-width:47%;
+    font-size:min(4.6cqw,2.7cqh); padding:0 0 .55em;
+  }
+  .album-data .selected-name {
+    display:block; color:var(--tv-ink); background:var(--tv-gold);
+    font-size:1.12em; font-weight:700; padding:.32em .56em; margin-bottom:.15em;
+  }
+  .album-data .role { padding-inline:.5em; }
+  #album-grid { order:2; gap:1.35cqh 3%; }
+}
+/* Телефон. Строка заявки в две строки, разворот листается вниз. */
+@container (max-width:700px) {
+  #match-book { padding-inline:max(12px,var(--safe-l)) max(12px,var(--safe-r)); }
+  #roster { gap:8px; --sheet-height:690px; }
+  #roster h2 { font-size:clamp(14px,4.1cqw,17px); padding:.6em .5em; }
+  .album-page { width:92%; gap:14px; }
+  .album-page header { font-size:clamp(18px,5.2cqw,26px); }
+  #album { align-items:start; }
+  #album-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 4%; }
+}
+@container (max-width:700px) or (max-height:560px) {
+  #roster .roster-row {
+    grid-template:"num name rate" auto "num role rate" auto / 1.6em minmax(0,1fr) 1.9em; gap:.12em .3em; align-content:center;
+    padding:0 .3em 0 .1em; font-size:16px;
+  }
+  #roster .roster-num { grid-area:num; }
+  #roster .roster-row .tv-caption { grid-area:name; }
+  #roster .roster-role { grid-area:role; }
+  #roster .roster-rate { grid-area:rate; }
+}
+@container (max-height:560px) and (min-aspect-ratio:1/1) {
+  #match-book { gap:7px; padding-block:max(6px,var(--safe-t)) max(8px,var(--safe-b)); }
+  #roster { gap:10px; }
+  #roster section { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto repeat(6,minmax(0,1fr)); grid-auto-flow:column; }
+  #roster h2 { grid-column:1/-1; font-size:16px; padding:.32em .6em; }
+  #roster .roster-row { border-left:1px solid var(--hair); }
+  #album { align-items:start; }
+  .album-page {
+    width:auto; margin:0; padding:10px 14px; gap:8px 20px;
+    grid-template:"grid head" auto "grid card" 1fr / minmax(0,1fr) calc((100cqh - 178px)*.756);
+  }
+  .album-page header { grid-area:head; font-size:19px; position:sticky; top:8px; }
+  .album-page header { justify-content:center; }
+  #album-team { display:none; }
+  #album-detail { grid-area:card; align-self:start; position:sticky; top:60px; }
+  #album-grid { grid-area:grid; grid-template-columns:repeat(auto-fill,minmax(106px,1fr)); gap:10px 12px; align-self:start; }
+  .album-data { margin-top:10px; font-size:14px; }
+}
+
+/* Два листа телевизионного титра. Сам фон прямой, как на видеомикшере.
+   Буквы наклонены отдельно, чтобы первый и последний номера шли по отвесу. */
+.team-sheet {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6%;
+  position:absolute; left:50%; color:var(--tv-white);
+  font:700 min(3.58cqh,3.46cqw)/normal var(--tv-font);
+}
+.team-sheet section {
+  background:var(--tv-slab); padding:.16em .64em .45em; box-shadow:.08em .12em .08em #07143d66;
+}
+.team-sheet h2 {
+  display:flex; gap:.52em; align-items:center; margin:0 0 .13em;
+  border-bottom:.094em dotted #fffee9e6; padding:.15em .34em .32em;
+  font:700 1.48em/1.12 var(--tv-font); letter-spacing:-.012em; text-shadow:var(--tv-shade);
+}
+.team-sheet .roster-row {
+  display:grid; grid-template-columns:21% auto; align-items:center;
+  width:100%; line-height:1.67; text-align:left;
+  text-shadow:var(--tv-shade); letter-spacing:.008em;
+}
+.team-sheet .roster-row .tv-caption { justify-self:start; font-size:1.16em; line-height:1.08; }
+.team-sheet .roster-row:nth-child(odd) { background-color:#0a1d6d35; }
+.team-sheet .roster-num {
+  font-weight:700; font-size:1em; color:var(--tv-gold);
+  font-variant-numeric:tabular-nums; text-align:right; padding-right:.81em;
 }

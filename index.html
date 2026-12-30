@@ -788,7 +788,7 @@
   <section id="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="settings-window">
       <header class="settings-head">
-        <button id="settings-close" aria-label="Назад"><svg class="glyph" aria-hidden="true"><use href="#i-left"/></svg><span>Назад</span></button>
+        <button id="settings-close" class="back" aria-label="Назад"><svg class="glyph" aria-hidden="true"><use href="#i-left"/></svg><span>Назад</span></button>
         <h2 id="settings-title">Настройки</h2>
         <div id="screen-settings"></div>
       </header>
@@ -1008,12 +1008,11 @@
     </section>
     <section id="competitions" hidden role="dialog" aria-modal="true" aria-label="Соревнования">
       <div class="cup-shell">
-        <header class="cup-nav">
-          <span><i class="stripes"></i> Соревнования</span>
+        <header class="cup-nav tabs">
+          <button id="cup-close" class="back" aria-label="Назад"><svg class="glyph" aria-hidden="true"><use href="#i-left"/></svg><span>Назад</span></button>
           <button id="cup-tab">Кубок мира</button>
           <button id="league-tab">Лига корон</button>
           <button id="friendly-tab">Товарищеский матч</button>
-          <button id="cup-close" aria-label="Назад"><svg class="glyph" aria-hidden="true"><use href="#i-close"/></svg></button>
         </header>
         <div id="cup-content"></div>
       </div>
@@ -1032,7 +1031,15 @@
   </section>
 
   <section id="match-book" role="dialog" aria-label="Составы и альбом" aria-modal="true" hidden>
-    <div id="roster" class="team-sheet" hidden></div>
+    <nav class="book-nav tabs" aria-label="Составы и альбом">
+      <button type="button" id="book-back" class="back" aria-label="Назад"><svg class="glyph" aria-hidden="true"><use href="#i-left"/></svg><span>Назад</span></button>
+      <button type="button" id="book-sheets">Составы</button>
+      <button type="button" id="book-cards">Альбом</button>
+      <button type="button" id="book-skills">Навыки</button>
+      <button type="button" id="book-scheme">Тактика</button>
+      <button type="button" id="book-moves">Финты</button>
+    </nav>
+    <div id="roster" hidden></div>
     <div id="album" hidden>
       <div class="album-page">
         <header>
@@ -1047,7 +1054,7 @@
       <div class="dossier-page">
         <header>
           <div id="dossier-team"></div>
-          <div id="dossier-switch" role="group" aria-label="Выбор команды"></div>
+          <div id="dossier-switch" class="segments" role="group" aria-label="Выбор команды"></div>
         </header>
         <div id="skill-page" hidden>
           <div id="player-file">
@@ -1059,9 +1066,9 @@
               <div id="skill-traits"></div>
             </div>
             <div id="skill-flip">
-              <button id="skill-prev" type="button" aria-label="Предыдущий игрок">◀</button>
+              <button id="skill-prev" type="button" aria-label="Предыдущий игрок"><svg class="glyph" aria-hidden="true"><use href="#i-left"/></svg></button>
               <strong id="skill-name"></strong>
-              <button id="skill-next" type="button" aria-label="Следующий игрок">▶</button>
+              <button id="skill-next" type="button" aria-label="Следующий игрок"><svg class="glyph" aria-hidden="true"><use href="#i-right"/></svg></button>
             </div>
           </div>
           <div id="skill-grid" aria-label="Игровые оценки от 1 до 100"></div>
@@ -1073,10 +1080,10 @@
             </section>
             <section>
               <h3 id="move-head"><span id="move-caption">У всех игроков</span>
-                <button id="move-toggle" type="button" aria-controls="move-bench" aria-expanded="false" hidden>Запасные ▸</button>
+                <button id="move-toggle" type="button" aria-controls="move-bench" aria-expanded="false" hidden></button>
               </h3>
               <div id="move-standards">
-                <p>Коротко нажми Shift или LT / L2. На экране смахни с РЫВКА вверх.</p>
+                <p>Коротко нажми Shift или LT / L2. На экране смахни с «Рывка» вверх.</p>
                 <div id="move-common"></div>
               </div>
               <table id="move-bench" aria-labelledby="move-caption" hidden></table>
@@ -1087,26 +1094,18 @@
           <div id="scheme-field">
             <div id="scheme-board" role="group" aria-label="Расстановка, выбери игрока"></div>
             <div id="scheme-hint">
-              <div id="scheme-phases" role="group" aria-label="Фаза игры">
-                <button type="button" value="lineup">СХЕМА</button>
-                <button type="button" value="attack">С МЯЧОМ</button>
-                <button type="button" value="defence">БЕЗ МЯЧА</button>
+              <div id="scheme-phases" class="segments" role="group" aria-label="Фаза игры">
+                <button type="button" value="lineup">Схема</button>
+                <button type="button" value="attack">С мячом</button>
+                <button type="button" value="defence">Без мяча</button>
               </div>
-              <span>Выбери игрока на поле</span><b>АТАКА →</b>
+              <span>Выбери игрока на поле</span><b>Атака →</b>
             </div>
           </div>
           <div id="scheme-notes"></div>
         </div>
       </div>
     </section>
-    <nav class="book-nav" aria-label="Просмотр составов">
-      <button id="book-back">НАЗАД</button>
-      <button id="book-sheets">СОСТАВЫ</button>
-      <button id="book-cards">АЛЬБОМ</button>
-      <button id="book-skills">НАВЫКИ</button>
-      <button id="book-scheme">ТАКТИКА</button>
-      <button id="book-moves">ФИНТЫ</button>
-    </nav>
   </section>
 
   <template id="sticker-template">

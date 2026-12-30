@@ -13,7 +13,7 @@ const ok=(v,reason)=>{ if(!v) throw Error(reason); };
 export async function checkProfiles({match}) {
   ok(match.state==='intro','Нужна свежая вкладка на обложке');
   const clock=match.clock, poses=()=>match.allPlayers.map(p=>p.group.position.toArray().join()).join('|');
-  const before=poses(), bottom=()=>pick('.book-nav').getBoundingClientRect().top;
+  const before=poses(), bottom=()=>pick('#match-book').getBoundingClientRect().bottom;
   const fit=sel=>{
     const node=pick(sel);
     const {left,bottom:b}=node.getBoundingClientRect();

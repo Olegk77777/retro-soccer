@@ -5,8 +5,7 @@
 #competitions {
   position:absolute; inset:0; z-index:2; color:var(--ice); overflow:auto;
   touch-action:pan-y; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent;
-  background:linear-gradient(115deg,#040a1bfa 19%,#071537f5 64%,#0e2860eb),
-    url(../textures/tv/arena.webp) center/cover;
+  background:var(--stage);
   padding:var(--yt) max(3.4cqw,var(--safe-r)) calc(var(--yb) + 8px) max(3.4cqw,var(--safe-l)); box-sizing:border-box;
   font:500 max(14px,min(1.24cqw,2.2cqh))/1.38 var(--ui);
 }
@@ -14,14 +13,12 @@
 .cup-nav,.cup-heading,.cup-hero,.cup-medals,.cup-pair,.cup-toggle,.cup-country,.cup-bar {
   display:flex; align-items:center;
 }
-.cup-nav { gap:2em; border-bottom:1px solid var(--line); margin-bottom:max(8px,1.9cqh); flex:none; }
-.cup-nav>span { display:flex; align-items:center; gap:.65em; color:var(--muted); font:600 1.02em var(--sport); text-transform:uppercase; letter-spacing:.05em; }
-.cup-nav button,.cup-toggle button {
+.cup-nav { margin-bottom:max(8px,1.9cqh); flex:none; }
+.cup-toggle button {
   position:relative; padding:.65em 0; min-height:44px;
   font:600 1.12em/1.15 var(--sport); text-transform:uppercase;
 }
-.cup-nav [aria-pressed=true],.cup-toggle [aria-pressed=true] { color:var(--lemon); box-shadow:inset 0 -3px var(--lemon); }
-#cup-close { margin-left:auto; width:44px; flex-shrink:0; }
+.cup-toggle [aria-pressed=true] { color:var(--lemon); box-shadow:inset 0 -3px var(--lemon); }
 .cup-heading,.cup-hero { justify-content:space-between; flex-wrap:wrap; gap:.6em .8em; margin-bottom:.7em; }
 .cup-heading { min-height:44px; flex:none; }
 #competitions h2,.cup-pair {
@@ -144,7 +141,7 @@
 @media (hover:hover) {
   .cup-grid button:not(:disabled):not([aria-pressed=true]):hover,.cup-letters button:not([aria-pressed=true]):hover { background:var(--raise); }
   .versus .cup-side:not(.cup-scout):hover { background:#10245a; }
-  .cup-nav button:hover,.cup-toggle button:hover,.cup-link:hover { color:#fffabe; }
+  .cup-toggle button:hover,.cup-link:hover { color:#fffabe; }
 }
 @container (max-width:1130px) {
   .cup-tables { gap:.45em; }
@@ -154,7 +151,6 @@
 @container (max-width:960px) {
   .cup-groups,.cup-playoffs { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .cup-pool button { min-height:44px; }
-  .cup-nav { gap:1.25em; }
 }
 /* Вертикальный экран. Карточки рядом, список под ними. */
 @container (max-aspect-ratio:1/1) {
@@ -166,10 +162,9 @@
   .cup-info p { display:none; }
 }
 @container (max-width:700px) {
-  .cup-nav>span,.cup-letters b,.cup-heading h2 { display:none; }
+  .cup-letters b,.cup-heading h2 { display:none; }
   .league-heading h2,.cup-pick:not(.versus) ~ * h2 { display:none; }
-  .cup-nav { gap:1em; margin-bottom:8px; }
-  .cup-nav button { font-size:clamp(13px,3.5cqw,15px); }
+  .cup-nav { margin-bottom:8px; }
   .cup-tables { grid-template-columns:1fr; }
   .cup-heading { flex-wrap:nowrap; margin-bottom:8px; }
   .cup-heading>* { flex:1; }
@@ -205,11 +200,11 @@
 @container (max-height:560px) and (min-aspect-ratio:1/1) {
   #competitions { font-size:14px; padding-top:max(4px,var(--safe-t)); }
   .cup-nav { margin-bottom:6px; }
-  .picking .cup-nav>span { display:none; }
+  .picking .cup-nav .back span { display:none; }
   /* Выбор списка поднимается в строку вкладок, командам нужна высота. */
   .cup-shell { position:relative; }
   .versus-head h2 { display:none; }
-  .versus-head { position:absolute; right:52px; top:0; margin:0; min-height:0; flex-wrap:nowrap; }
+  .versus-head { position:absolute; right:0; top:0; margin:0; min-height:0; flex-wrap:nowrap; }
   .versus-head .segments { padding:0; }
   .versus-head button { min-height:44px; white-space:nowrap; }
   .cup-heading h2 { font-size:1.4em; }

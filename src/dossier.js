@@ -4,6 +4,7 @@ import { MOVES, repertoire, standard } from './moves.js';
 import { SKILLS, TRAITS, rate, receiveRatings, duelRating } from './skills.js';
 import { boardSlots, formation } from './lineup.js';
 import { paintFlag } from './telecast.js';
+import { icon } from './menu-ui.js';
 import { attackingPoint, defendingPoint } from './ai/patterns.js';
 import { CONFIG } from './config.js';
 
@@ -38,9 +39,8 @@ function section([title,...keys], scores) {
     row.dataset.skill=key;
     const bar=tag('i');
     bar.style.setProperty('--points',value+'%');
-    const number=tag('b',value);
-    if (value>=90) number.className='exceptional';
-    row.append(tag('span',SKILLS[key]),bar,number);
+    if (value>=90) row.className='exceptional';
+    row.append(tag('span',SKILLS[key]),bar,tag('b',value));
     box.append(row);
   }
   return box;
@@ -48,12 +48,12 @@ function section([title,...keys], scores) {
 
 const directions={side:'Вбок',back:'Назад',sprint:'Вбок на рывке'};
 const common={step:'Без направления',past:'По ходу бега',croq:'Вбок',roul:'Назад',
-  fake:'Shift + D  ·  LT + B  ·  УДАР вниз'};
+  fake:'Shift + D · LT + B · «Удар» вниз'};
 function showBench(open) {
   el('move-standards').hidden=open;
   el('move-bench').hidden=!open;
   el('move-caption').textContent=open?'Запасные':'У всех игроков';
-  el('move-toggle').textContent=open?'◂ Общие финты':'Запасные ▸';
+  el('move-toggle').replaceChildren(...open ? [icon('left'),'Общие финты'] : ['Запасные',icon('right')]);
   el('move-toggle').setAttribute('aria-expanded',String(open));
 }
 function benchMoves(bench) {
@@ -72,7 +72,7 @@ function benchMoves(bench) {
 }
 function showMoves(p,bench) {
   el('move-tip').textContent=p.profile?.position==='GK'
-    ? 'С мячом в руках нажми Shift / LT или смахни с РЫВКА вверх. Положи мяч на газон и меняй курс.'
+    ? 'С мячом в руках нажми Shift / LT или смахни с «Рывка» вверх. Положи мяч на газон и меняй курс.'
     : 'Разгонись с мячом и резко смени направление стиком или стрелками.';
   benchMoves(bench);
   const list=el('move-list');
@@ -140,7 +140,7 @@ function showReception(grid,team,player,expanded) {
     grid.classList.toggle('comparing',open);
     table.hidden=!open;
     line.setAttribute('aria-expanded',String(open));
-    title.textContent=open?'◂ Навыки':'Приём ▸';
+    title.replaceChildren(...open ? [icon('left'),'Навыки'] : ['Приём',icon('right')]);
     line.title=open?'Вернуться к навыкам':'Сравнить игроков команды';
   }
   grid.append(table,line);
@@ -273,6 +273,7 @@ function showScheme(team,tactics,chosen,open) {
 
 export function mountDossier(teams, switchTeam, flip, open) {
   const tabs=el('dossier-switch');
+  showBench(false);
   el('move-toggle').addEventListener('click',()=>showBench(el('move-bench').hidden));
   let active=teams[0], phase='lineup';
   for(const b of el('scheme-phases').children) b.addEventListener('click',()=>{
