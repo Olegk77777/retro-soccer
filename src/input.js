@@ -26,11 +26,29 @@ class ChargeAction {
     this.chargeTime = chargeTime;
     this.overCap = overCap;
     this.aim = null;
-    this.ordering = false;
+    this.ordering = this.spent = false;
     this.held = false;
     this.t = 0;
     this._edge = null;
+    this.role = this._edgeRole = null;
   }
+
+  // Смысл кнопки решает нажатие. Пас с мячом у ноги остаётся пасом, даже если
+  // соперник на такт задел мяч, а начатый отбор не превращается в удар.
+  // Пока мяч ничей, смысла нет: его даст первый, кто возьмёт мяч.
+  settle(role) {
+    if (this.held) this.role ??= role;
+    else if (this._edge !== null) this._edgeRole ??= role;
+  }
+
+  // Команда сгорела под пальцем. До отпускания кнопка молчит.
+  drop() {
+    this.cancel();
+    this.spent = true;
+  }
+
+  get meaning() { return this.held ? this.role : this._edgeRole; }
+  get defending() { return this.meaning === 'defend'; }
 
   // МОДИФИКАТОР ЗАЩЁЛКИВАЕТСЯ В МОМЕНТ НАЖАТИЯ, а не читается при отпускании.
   // Замер на живом матче: Q+W давал заброс НОЛЬ раз из 25 попыток, потому что
@@ -40,16 +58,19 @@ class ChargeAction {
     // Вызов вратаря действует до физического отпускания кнопки,
     // даже если посреди нажатия мяч уже у нашей команды.
     if(this.ordering) { this.ordering=heldNow; return; }
+    if(this.spent) { this.spent=heldNow; return; }
     if (heldNow) {
       if (!this.held) {
         this.mod = mod;
         this.aim = null;
+        this.role = null;
       }   // фронт нажатия — фиксируем модификатор
       this.held = true;
       this.t = Math.min(this.t + dt, this.chargeTime * this.overCap);
     } else if (this.held) {
       this._edge = Math.max(0.15, this.t / this.chargeTime); // короткий тап = слабое, но не нулевое
       this._edgeMod = this.mod;
+      this._edgeRole = this.role;
       this.held = false;
       this.t = 0;
     }
@@ -68,6 +89,8 @@ class ChargeAction {
     this._edge = null;
     this.modWas = !!this._edgeMod; // модификатор, зажатый в момент НАЖАТИЯ
     this._edgeMod = false;
+    this.roleWas = this._edgeRole;
+    this._edgeRole = null;
     return v; // null, если не было; иначе сила 0..1
   }
 
@@ -77,10 +100,11 @@ class ChargeAction {
 
   cancel() {
     this.aim = null;
-    this.ordering=false;
+    this.ordering=this.spent=false;
     this.held = false;
     this.t = 0;
     this._edge = null;
+    this.role = this._edgeRole = null;
   }
 
   get charge01() {
@@ -248,10 +272,7 @@ export class Input {
     this.turn.reset();
     this.keys.clear();
     this.move.x=this.move.z=0;
-    for (const a of [this.pass,this.shot,this.through]) {
-      a.cancel();
-      a.defending=false;
-    }
+    for (const a of [this.pass,this.shot,this.through]) a.cancel();
     this.touch.clear();
     this._swipeEvent=null;
     this._feintQueued=null;
@@ -264,6 +285,17 @@ export class Input {
     this._request=this._call=null;
     this.cancelCross();
     this.feintHeld=this.sprint=false;
+  }
+
+  // Матч раз в такт сообщает, чей сейчас мяч. Если его отняли по-настоящему,
+  // удержанные ПАС и УДАР начинают работать на отбор. Передача на ход сгорает:
+  // выход вратаря заказывают только новым нажатием.
+  settle(role, lost) {
+    if (lost) {
+      for (const a of [this.pass, this.shot]) if (a.held && a.role) a.role = 'defend';
+      if (this.through.held && this.through.role === 'attack') this.through.drop();
+    }
+    for (const a of [this.pass, this.through, this.shot]) a.settle(role);
   }
 
   markControl() {

@@ -144,6 +144,7 @@ export class Match {
     this.possession = this.teams[0];
     this.toucher = null;      // кто из 22 сейчас у мяча (арбитраж владения)
     this.lastTouch = null;    // последнее касание — решает, чей аут/угловой
+    this._lost = Infinity;    // сколько секунд мяч не у команды человека
     this.touchLog = [];       // журнал касаний: по нему ищем автора гола
     this.restart = null;      // активный стандарт: аут / угловой / удар от ворот
     this.score = [0, 0];
@@ -409,6 +410,7 @@ export class Match {
     this.kickoffTeam = kickingIdx;
     setCrowdIntensity(.12);
     this.opening = 0;
+    this._lost = Infinity;
     this.restart = null;
     this.lastTouch = null;
     this.touchLog.length = 0; // касания прошлого эпизода к следующему голу не относятся
@@ -964,6 +966,7 @@ export class Match {
       }
       this.opening += dt;
       this.updateToucher(dt);
+      this.readButtons(dt);
       if (this.advantage) this.updateAdvantage(dt);
     }
     for (const p of this._all) {
@@ -1197,6 +1200,17 @@ export class Match {
     if (best?.ai?.holding && best !== holder) this.contact(best);
     if (best && best.team!==this.humanTeam && holder===this.controlled &&
         this.controlled?.downT<=0) this.switchCd=Math.max(this.switchCd,CONFIG.ai.switch.duelTime);
+  }
+
+  // Соперник, задевший мяч на такт-другой, его ещё не отнял.
+  get ballOurs() { return this._lost<=CONFIG.player.button.grace; }
+
+  readButtons(dt) {
+    const team=this.controlled?.team || this.humanTeam;
+    const foe=!!this.toucher && this.toucher.team!==team;
+    this._lost=this.possession===team && !foe ? 0 : this._lost+dt;
+    this.input.settle(this.ballOurs ? 'attack' : foe ? 'defend' : null,
+      foe && this._lost>CONFIG.player.button.lost);
   }
 
   findScorer(scorerIdx) {
@@ -1811,10 +1825,7 @@ export class Match {
       r.t=0;
       r.phase='ready';
       // Кнопки эпизода до свистка не должны сами исполнить стандарт.
-      for(const action of [input.shot,input.through,input.pass]) {
-        action.cancel();
-        action.defending=false;
-      }
+      for(const action of [input.shot,input.through,input.pass]) action.cancel();
       input.cancelCross();
       input.consumeSwipe();
       if (r.series) return;
@@ -2255,7 +2266,7 @@ export class Match {
     const through=this.input.through;
     const held = through.held || through.ordering || through.consumePeek()!==null ||
       this.input.touch?.action === 'keeper';
-    if (!held || ours || this.possession===team || team.receiver) return;
+    if (!held || ours || this.possession===team || team.receiver || through.meaning==='attack') return;
     team.keeper.gkOrder = true;
     const released=!through.held && !through.ordering;
     through.cancel();
@@ -2825,7 +2836,10 @@ export class Match {
 
     // Кнопки переключаются вместе с командным владением. Один отскок
     // не должен менять раскладку под пальцем.
-    const phase = this.possession === this.humanTeam ? 'attack' : 'defend';
+    const B = CONFIG.player.button;
+    const keep = this.state==='play' && this._phase==='attack' &&
+      this._lost<=(this.input.touch?.hand ? B.lost : B.grace);
+    const phase = keep || this.possession === this.humanTeam ? 'attack' : 'defend';
     this.input.touch?.sync(this.state, phase, !!this.shootout);
     if (phase !== this._phase) {
       this._phase = phase;

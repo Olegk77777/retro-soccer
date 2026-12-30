@@ -3068,8 +3068,6 @@ export class Player {
     //   удар с хода подъёмом; стрелки продолжают рулить бегом;
     // - начал С МЕСТА / на шаге — прицельная стойка: игрок тормозит, взгляд
     //   заморожен, стрелки двигают прицел по створу (щечка, как раньше)
-    // Назначение кнопки фиксируется при нажатии: после выигранного
-    // отбора отпускание не должно отправить мяч в трибуны.
     const m=this.team?.match, owner=m?.toucher;
     const defending=m?.state==='play' && !this.isToucher &&
       (owner ? owner.team!==this.team : m.possession!==this.team) &&
@@ -3079,11 +3077,9 @@ export class Player {
     // Между касаниями ведущего арбитр на несколько кадров освобождает мяч.
     // На удержанном ОТБОРЕ продолжаем перекрывать линию между ним и воротами.
     const jockey=defending && !downed && !owner?.isKeeper &&
-      (marking || (input.pass.held && !!owner));
+      (marking || (input.pass.held && input.pass.defending && !!owner));
     const pressing=defending && touch?.action === 'press' && !downed &&
       !owner?.isKeeper && this.diveT<=0 && this.tackleT<=0 && !feintMove;
-    if (jockey && input.pass.held) input.pass.defending=true;
-    if (defending && input.shot.held && owner && !owner.isKeeper) input.shot.defending=true;
     const aiming = input.shot.held && !input.shot.defending;
     const speedNow = Math.hypot(this.vel.x, this.vel.z);
     if (aiming && !this.chargeRun && speedNow > CONFIG.shot.runKeepSpeed) this.chargeRun = true;
@@ -3704,7 +3700,7 @@ export class Player {
 
     // Подкат (○ из PES, ресёрч 13): фронт нажатия НАВЕСА, когда мяч не у
     // нашей команды. Полоска навеса гасится — лёжа не навешивают
-    if (input.consumeCrossPress() && !downed && this.diveT <= 0) {
+    if (input.consumeCrossPress() && !downed && this.diveT <= 0 && !m?.ballOurs) {
       const al = Math.hypot(input.move.x, input.move.z);
       const aim = al > 0.3 ? { x: input.move.x / al, z: input.move.z / al } : null;
       if (this.tryTackle(ball, aim)) {
@@ -3724,16 +3720,19 @@ export class Player {
       else if (duel === 'poke' || (pressing && dist <= CONFIG.touch.press.toe))
         this.poke(ball, owner);
     }
-    if (pass!==null && !downed && (input.pass.defending || (defending && owner))) {
-      if (owner && owner.team!==this.team && !owner.isKeeper) this.tryChallenge(ball);
-      pass=null;
-    } else if (pass !== null && !downed && this.tryChallenge(ball)) pass = null;
-    if (shot!==null && (input.shot.defending || (defending && owner))) {
+    // Смысл кнопки задан при нажатии: выигранный отбор не отправит мяч
+    // в трибуны, а начатый пас не станет толчком.
+    if (pass!==null && !downed) {
+      const role=input.pass.roleWas;
+      if (role==='defend') {
+        if (owner && owner.team!==this.team && !owner.isKeeper) this.tryChallenge(ball);
+        pass=null;
+      } else if (role!=='attack' && this.tryChallenge(ball)) pass=null;
+    }
+    if (shot!==null && input.shot.roleWas==='defend') {
       if (defending && !downed && owner && !owner.isKeeper) this.poke(ball,owner);
       shot=null;
     }
-    if (!input.pass.held) input.pass.defending=false;
-    if (!input.shot.held) input.shot.defending=false;
 
     let strike = null;
     if (pass !== null) strike = { type: 'pass', v: pass, mod: passMod };
@@ -3758,9 +3757,11 @@ export class Player {
       // правым — «игра меня не послушала» читается поломкой
       const airPass = bp.y > P.kickMaxBallY &&
         (strike.type === 'pass' || strike.type === 'through');
+      // Мяч задел соперник. Вернётся под ногу — сыграем, нет — команда сгорит.
+      const away = !!owner && owner.team !== this.team;
       this.pendingStrike = {
-        ...strike,
-        ttl: airborne ? P.aerial.buffer
+        ...strike, away,
+        ttl: away ? P.button.back : airborne ? P.aerial.buffer
           : (airPass ? P.firstTime.buffer : P.strikeBufferTime),
         aim: input.releasedAim(pass, through, shot),
         // Модификатор берётся из ЗАЩЁЛКИ КНОПКИ (состояние Q/LB в момент
@@ -3819,6 +3820,7 @@ export class Player {
     // У самой стопы даём завершить скидку. Иначе за такт до контакта
     // низовой пас назад подменяет её случайным ударом пяткой.
     if (canKick && !(redirect && air) && !diving && !downed && this.pendingStrike &&
+        !(this.pendingStrike.away && owner!==this) &&
         !(turning && this.pendingStrike.type==='shot')) {
       const s = this.pendingStrike;
       this.pendingStrike = null;
