@@ -280,6 +280,10 @@ export function eyeShader(shader,mat) {
         float hair=bell((h-14.4)/4.5)*bell(arc*.7);
         relief+=close*(.39+.38*hair)*clamp(relief-soft,-.37*relief,.12*relief+.014);
       }
+      // К стыку с шеей рисунок карты расплывается в её же нижний тон. С него
+      // начинается горло, и зерно кожи не обрывается ровной чертой.
+      vec3 hem=textureLod(uSurface,vec2(maskUV.x,.955),5.).rgb;
+      relief=mix(hem,relief,smoothstep(-113.,-92.,h));
       vec3 plain=uPigment.rgb*vec3(.37626,.19462,.13014);
       vec3 photo=relief*uPigment.rgb;
       float vermilion=bell((h+62.)/9.4)*(1.-smoothstep(.21,.43,xx));
@@ -290,7 +294,7 @@ export function eyeShader(shader,mat) {
       if(uPigment.w>.5 && vMapUv.y>1.) {
         // Ниже края челюсти карты нет. Её нижний тон, вместе с тенью
         // щетины, растворяется на горле за три сантиметра.
-        vec3 rim=mix(plain,textureLod(uSurface,vec2(maskUV.x,.955),5.).rgb*uPigment.rgb,1.-smoothstep(1.48,1.72,xx));
+        vec3 rim=mix(plain,hem*uPigment.rgb,1.-smoothstep(1.48,1.72,xx));
         skin=mix(plain,rim,exp(-.0165*241.*(vMapUv.y-1.)*2.));
       }
       faceTexel.a=mix(faceTexel.a,.135,vThroat);
@@ -339,7 +343,7 @@ export function eyeShader(shader,mat) {
       }
       float fuzz=0.,wetLip=0.,saliva=0.,stubble=0.,sweat=1.,rooted=0.;
       float meridian=(uv.x-.5)*6.2831853;
-      vec2 polar=80.*acos(clamp((h-48.5)/80.,-1.,1.))*vec2(1.3*sin(meridian),2.9*cos(meridian))/${NAP.size.toFixed(1)};
+      vec2 crown=80.*acos(clamp((h-48.5)/80.,-1.,1.))*vec2(sin(meridian),1.15*cos(meridian));
       float mm=max(.023,pixel*15.25);
       // Шаг пикселя по коже. На макушке высота развёртки стоит на месте, по ней
       // его не узнать.
@@ -380,7 +384,7 @@ export function eyeShader(shader,mat) {
         float oil=(.33+tip*.58+cheek*.29+bell((h-31.)/16.)*.53)*(1.-.84*socket);
         skin*=1.-pores*(.18+.20*oil);
         faceTexel.a+=.135*oil*grains*(1.-pores)*(.48+.51*uAct.w);
-        float beard=smoothstep(-9.,9.,-h-79.+xx*37.)*(1.-smoothstep(.92,1.28,xx));
+        float beard=smoothstep(-9.,9.,-h-79.+xx*37.)*(1.-smoothstep(.92,1.28,xx))*smoothstep(-112.,-96.,h);
         float moustache=bell((h+49.)/4.5)*smoothstep(.01,.086,xx)*(1.-smoothstep(.24,.41,xx));
         float goatee=1.-uGrowth.y*smoothstep(.26,.52,xx);
         float mask=max(beard*(1.-smoothstep(.14,.66,vermilion)),moustache);
@@ -420,7 +424,7 @@ export function eyeShader(shader,mat) {
         // ними видна кожа, кудри лежат волной.
         bool cropped=uHairRoot.a>.5, curly=uHairRoot.a>1.5;
         float fair=smoothstep(.08,.20,uHairRoot.g);
-        vec2 q=vec2((uv.x-.5)*540.,-h), stretch=vec2(1.,cropped ? curly ? 1.9 : 1. : 3.1)/${NAP.size.toFixed(1)};
+        vec2 q=vec2((uv.x-.5)*540.,-h), stretch=(cropped ? vec2(1.,curly ? 1.9 : 1.) : vec2(1.4,3.9))/${NAP.size.toFixed(1)};
         q.x-=(root.b-.5)*q.y;
         if(curly)q.x+=.8*sin(q.y*1.7+3.*sin(q.x*.31));
         vec2 tx=dFdx(vMapUv)*vec2(540.,241.)*stretch, ty=dFdy(vMapUv)*vec2(540.,241.)*stretch;
@@ -428,15 +432,15 @@ export function eyeShader(shader,mat) {
         float top=cropped ? 0. : smoothstep(56.,88.,h);
         if(top>0.) {
           // К макушке меридианы сходятся, и плитка собралась бы в лучи.
-          // Там она лежит плоско, как карта, снятая сверху.
-          vec2 across=mat2(.62,.79,-.79,.62)*polar*.71+.23;
-          one=mix(one,textureGrad(uNap,polar,dFdx(polar),dFdy(polar)).rg,top);
-          two=mix(two,textureGrad(uNap,across,dFdx(across),dFdy(across)).rg,top);
+          // Там она лежит плоско, как карта, снятая сверху, волоски глядят вперёд.
+          vec2 a=crown*stretch, b=mat2(.97,.24,-.24,.97)*crown*stretch*.79+.23;
+          one=mix(one,textureGrad(uNap,a,dFdx(a),dFdy(a)).rg,top);
+          two=mix(two,textureGrad(uNap,b,dFdx(b),dFdy(b)).rg,top);
         }
         float gate=min(one.r,two.r), soft=.05+.40*smoothstep(.10,1.1,mm);
         float mass=smoothstep(gate-soft,gate+soft,cropped ? grow*grow*.60 : grow*.46);
         // Отдельный волос тоньше пикселя. Издали видны прядки, та же плитка крупно.
-        float lock=textureGrad(uNap,q*stretch*vec2(.29,.17)+.61,tx*.2,ty*.2).g;
+        float lock=cropped ? textureGrad(uNap,q*stretch*vec2(.29,.17)+.61,tx*.2,ty*.2).g : .4;
         vec3 tress=uHairRoot.rgb*mix(.52,.45+1.15*(one.r<two.r ? one.g : two.g),mass)*(.58+1.0*lock);
         float cover=cropped ? mix(.62*grow*grow,.94,mass)*(1.-.5*fair*(1.-grow*grow)) : .52*mass*fine*min(1.,uGrowth.z);
         micro+=close*.09*(mass-.5)*grow;
