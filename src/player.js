@@ -6,7 +6,7 @@ import { matchRandom, sequence } from './match-random.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
-import { drive, closePace, cutAround, atBoot, playTouch, pressMove, setForTurn, sprintCut, sprintTouchIn } from './ground.js';
+import { drive, closePace, cutAround, atBoot, playTouch, pressMove, rollPush, room, setForTurn, sprintCut, sprintTouchIn, turnShare, turnStep } from './ground.js';
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs, chooseHead } from './headshape.js';
@@ -283,6 +283,8 @@ export class Player {
     this.dribbleTouchCd = 0; // пауза между толчками мяча на спринте
     this.dribbleDir = null;  // курс ведения (обновляется в момент касания)
     this.ballApproach = null; // обязательство добежать до следующего касания
+    this.cutT = 0;           // с резкого ухода после подрезки на рывке
+    this.stickIdle = 0;      // с стика в центре
     this.sprintBoost = 0;    // инерция спринта: 1 = полный темп, спадает плавно
     this.jumpT = 0;          // остаток прыжка под удар головой (визуальная дуга)
     this.jumpHeight = null;  // высота текущего прыжка (от силы нажатия); null = дефолт
@@ -1007,7 +1009,7 @@ export class Player {
         const dz = ball.z - this.group.position.z;
         const flat = Math.hypot(dx, dz);
         if (flat < LK.maxDist) {
-          let d = Math.atan2(dx, dz) - this.rot;
+          let d = (this.turnLook ?? Math.atan2(dx, dz)) - this.rot;
           while (d > Math.PI) d -= Math.PI * 2;
           while (d < -Math.PI) d += Math.PI * 2;
           yaw = Math.max(-LK.maxYaw, Math.min(LK.maxYaw, d));
@@ -1020,7 +1022,7 @@ export class Player {
         yaw *= 1 - this.cheer;
         pitch += (-CONFIG.celebration.lookUp - pitch) * this.cheer;
       }
-      const kL = Math.min(1, LK.rate * dt);
+      const kL = Math.min(1, (this.turnLook == null ? LK.rate : LK.turnRate) * dt);
       this.lookYaw += (yaw - this.lookYaw) * kL;
       this.lookPitch += (pitch - this.lookPitch) * kL;
       this._applyBone(this._headBoneLook, LK.headShare * this.lookYaw, LK.headShare * this.lookPitch);
@@ -3123,8 +3125,15 @@ export class Player {
     // --- Бег: плавный разгон к желаемой скорости (спринт — быстрее) ---
     // На дальней передаче ПРЕСС даёт ускорение и под высоким мячом.
     const chase = touch?.action === 'press' && dClaim > CONFIG.touch.press.sprint;
-    let sprinting = (input.sprint || chase) && !brake;
+    // Стик вернулся в центр: игрок останавливается с мячом, даже если
+    // палец ещё лежит на РЫВКЕ.
+    const stick = Math.hypot(input.move.x, input.move.z);
+    this.stickIdle = stick > APP.intentDeadZone ? 0 : this.stickIdle + dt;
+    const halt = this.stickIdle > P.sprintHalt && (this.hasBall || this.ballApproach?.kind === 'dribble');
+    const dash = input.sprint && !halt;
+    let sprinting = (dash || chase) && !brake;
     let approachMove = null;
+    let easing = false;
     let strikeMove = null;
     let approachIntentAtContact = null;
 
@@ -3200,12 +3209,24 @@ export class Player {
             this.cancelBallApproach(); // добежал в зону, но мяч уже прошёл мимо
           }
         }
-        if (this.ballApproach && this._ballApproachComplete(a, ball, approachDist)) {
+        // Мяч ещё под ногой, а стик просит другой курс или остановку. Манёвр
+        // начинаем сразу, но не резче, чем бутса успеет вернуться к мячу.
+        const share = a.kind === 'dribble' && this.isToucher && this.keptTouch &&
+          (stick <= APP.intentDeadZone || input.knock || sprintCut(this, input.move))
+          ? turnShare(this, ball, input.move, sprintTouchIn(this, true), dt) : 0;
+        if (this.ballApproach && (share === 1 || this._ballApproachComplete(a, ball, approachDist))) {
           approachIntentAtContact = a.intent;
           this.cancelBallApproach();
         }
         if (this.ballApproach) {
           approachMove = pursuitBall(pos.x, pos.z, ball, P.speed * P.sprintFactor * this.fitness.pace(1));
+          if (share > 0) {
+            const d = turnStep(this, input.move, P.ground.brake * share * dt);
+            this.vel.x += d.x;
+            this.vel.z += d.z;
+            approachMove = null;
+            easing = true;
+          }
           if (a.kind === 'switch' && approachDist > APP.autoSprintDist) sprinting = true;
         }
       }
@@ -3309,17 +3330,17 @@ export class Player {
     // после толчка (×1.5 скорости) был быстрее закапанного игрока (гистерезис
     // hasBall тянется до 2.4 м) — вечный отрыв (фидбек Олега 22.07)
     const ballAtFoot = Math.hypot(bpEarly.x - pos.x, bpEarly.z - pos.z) < P.stickyRadius;
-    let maxSpeed = P.speed * (this.hasBall && ballAtFoot ? P.dribbleSpeedFactor : 1);
+    let maxSpeed = P.speed * (this.hasBall && ballAtFoot
+      ? P.dribbleSpeedFactor + (P.sprintBallFactor - P.dribbleSpeedFactor) * this.sprintBoost : 1);
     maxSpeed *= (1 + (P.sprintFactor - 1) * this.sprintBoost) * this.fitness.pace(this.sprintBoost);
-    // Ближний контроль стоит темпа — иначе он был бы бесплатным улучшением
-    if (input.feintHeld) {
-      if (this.ballApproach?.kind === 'dribble') {
-        // Дотягиваемся до своего проброса на уже набранной скорости.
-        maxSpeed = Math.max(maxSpeed, Math.min(speedNow, P.speed * P.sprintFactor));
-      } else if (this.hasBall && ballAtFoot) {
-        // С первым касанием остаток рывка больше не разгоняет короткий шаг.
-        maxSpeed = closePace(this);
-      }
+    if (this.ballApproach?.kind === 'dribble') {
+      // До своего мяча дотягиваемся на уже набранной скорости, даже если
+      // РЫВОК отпущен. Иначе торможение начиналось бы с погони.
+      maxSpeed = Math.max(maxSpeed, Math.min(Math.max(speedNow, this.touchSpeed || 0), P.speed * P.sprintFactor));
+    } else if (input.feintHeld && this.hasBall && ballAtFoot) {
+      // Ближний контроль стоит темпа. С первым касанием остаток рывка
+      // больше не разгоняет короткий шаг.
+      maxSpeed = closePace(this);
     }
     let mvx = (brake || downed) ? 0 : input.move.x;
     let mvz = (brake || downed) ? 0 : input.move.z;
@@ -3390,6 +3411,9 @@ export class Player {
     if (approachMove && !this.pendingStrike && !brake && !downed && this.diveT <= 0) {
       mvx = approachMove.x;
       mvz = approachMove.z;
+    } else if (easing) {
+      mvx = this.vel.x / maxSpeed;
+      mvz = this.vel.z / maxSpeed;
     }
 
     // Бег адресата на мяч — ниже latch/удара по приоритету, но выше
@@ -3471,7 +3495,8 @@ export class Player {
       const k=Math.min(1,dt*((urgent || feintMove) ? APP.accel : P.accel));
       this.vel.x+=(mvx*maxSpeed-this.vel.x)*k;
       this.vel.z+=(mvz*maxSpeed-this.vel.z)*k;
-    } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,urgent || jockey || pressing,sprinting);
+    } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,urgent || jockey || pressing || this.cutT>0,sprinting);
+    if (this.cutT > 0) this.cutT -= dt;
     pos.x += this.vel.x * dt;
     pos.z += this.vel.z * dt;
 
@@ -3545,6 +3570,11 @@ export class Player {
       const want2 = d * Math.min(1, turn * dt);
       this.rot += Math.max(-step, Math.min(step, want2));
     }
+    // Новый курс виден по голове и плечам раньше, чем его примут ноги.
+    this.turnLook = stick > APP.intentDeadZone && speed > P.sprintTouchMinSpeed && !downed && !this.feint &&
+      (this.hasBall || this.ballApproach?.kind === 'dribble') &&
+      this.vel.x * input.move.x + this.vel.z * input.move.z < .87 * speed * stick
+      ? Math.atan2(input.move.x, input.move.z) : null;
     this.guarding = jockey || pressing;
     if (jockey && speed<4.6 && !this.tackleT) {
       const angle=Math.atan2(bpEarly.x-pos.x,bpEarly.z-pos.z)-this.rot;
@@ -3594,7 +3624,10 @@ export class Player {
     // стик хранится как будущий поворот (правило контактного ассиста;
     // фидбек Олега 22.07: «при смене направления убегает от мяча»).
     // После паса/удара не включается: kickCooldown и обнулённый эпизод
-    if (this.ownEpisodeT > 0 && !this.hasBall && !this.ballApproach &&
+    // То же на рывке, если мяч выкатился за бутсу раньше, чем нога вернулась.
+    const loose = this.hasBall && this.touchPeriod === P.sprintTouchInterval && this.keptTouch &&
+      dist > P.stickyRadius && sprintTouchIn(this, true) <= 0;
+    if (this.ownEpisodeT > 0 && (!this.hasBall || loose) && !this.ballApproach &&
         !this.pendingStrike && this.kickCooldown <= 0 && this.downT <= 0 &&
         this.diveT <= 0 && !brake && bp.y <= APP.maxBallY &&
         dist < P.dribbleReclaim) {
@@ -3618,7 +3651,10 @@ export class Player {
         !this.pendingStrike && input.pass.consumePeek()===null && input.through.consumePeek()===null && input.shot.consumePeek()===null) {
       // У бокового отскока сначала подставляем стопу. Длинный толчок
       // на рывке доступен со следующего шага.
-      if (input.sprint && !receivingLob && speed > P.sprintTouchMinSpeed && !input.feintHeld && !atBoot(this,ball,dist) &&
+      // Отпущенный в повороте РЫВОК не меняет саму подрезку.
+      const cut = sprintCut(this, input.move);
+      if ((dash || (cut && this.touchPeriod === P.sprintTouchInterval)) &&
+          !receivingLob && speed > P.sprintTouchMinSpeed && !input.feintHeld && !atBoot(this,ball,dist) &&
           (this.keptTouch || Math.hypot(ball.vel.x-this.vel.x,ball.vel.z-this.vel.z)<P.ground.fast)) {
         // Дриблинг на спринте — ТОЛЧКАМИ (фидбек Олега, 17.07.2026):
         // игрок пинает мяч вперёд, тот катится и тормозит (трение в ball.update),
@@ -3632,9 +3668,14 @@ export class Player {
         const latX = relX - ahead * dd.x;
         const latZ = relZ - ahead * dd.z;
         // Мяч подкатился к ноге и пауза выдержана — новый толчок
-        const cut = sprintCut(this, input.move);
-        const near = cut ? dist <= P.stickyRadius : ahead < P.sprintTouchTrigger && dist <= APP.contactRadius;
-        if (near && sprintTouchIn(this, cut) <= 0) {
+        // Длинный проброс возможен только в свободную полосу и на свежих ногах.
+        const long = input.knock && !cut && stick > APP.intentDeadZone && this.fitness.reserve > P.knock.reserve &&
+          room(this, input.move.x / stick, input.move.z / stick, P.knock.room) >= P.knock.room;
+        const near = cut || long ? dist <= P.stickyRadius : ahead < P.sprintTouchTrigger && dist <= APP.contactRadius;
+        // Стрелки часто меняют через центр. В эти такты мяч катится сам,
+        // толкать его по старому курсу уже нельзя.
+        if (near && (stick > APP.intentDeadZone || approachIntentAtContact) && sprintTouchIn(this, cut || long) <= 0) {
+          if (long) input.consumeKnock();
           // Толчок — в сторону ввода (руль применяется у мяча), без ввода — по корпусу
           let pdx = this.facing.x;
           let pdz = this.facing.z;
@@ -3658,9 +3699,9 @@ export class Player {
           // На первых метрах игрок ещё набирает скорость. К следующему
           // шагу он должен догнать мяч, не успев забежать за него.
           const R = P.ground.carry;
-          const gain = Math.min(R.catchUp, Math.max(0, P.speed - speed));
+          const gain = Math.min(R.catchUp, Math.max(0, maxSpeed - speed));
           const aheadSpeed = speed + gain + Math.max(0, R.near - ahead) / P.sprintTouchInterval;
-          const push = Math.max(speed * P.sprintTouchPush, aheadSpeed) * pushK;
+          const push = Math.max(rollPush(speed, long ? P.knock.time : P.sprintTouchTime), aheadSpeed) * pushK;
           if (this.team?.match.contact(this)===false) return;
           const oldX = ball.vel.x, oldZ = ball.vel.z;
           ball.vel.x = pdx * push - latX * P.sprintTouchLateral;
@@ -3672,7 +3713,10 @@ export class Player {
           this.keptTouch=true;
           this.dribbleDir = { x: pdx, z: pdz };
           this.touchCd = this.touchPeriod = this.dribbleTouchCd = P.sprintTouchInterval;
-          this.beginBallApproach('dribble', ball);
+          // После резкой подрезки мяч катится вбок или навстречу. Ноги сразу
+          // уходят на новый курс, добегать до него по старому незачем.
+          if (Math.min(turnDot, dd.x * pdx + dd.z * pdz) > P.sprintCutCos) this.beginBallApproach('dribble', ball);
+          else this.cutT = P.sprintCutTime;
         }
       } else if (!brake) {
         // Ближние касания при замедлении и манёврах.

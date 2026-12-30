@@ -134,6 +134,10 @@ export class Input {
     this._crossPressEdge = false; // фронт нажатия: в обороне это ПОДКАТ
 
     this.sprint = false; // E / РЫВОК на таче / RT на геймпаде — мяч хуже контролируется
+    // Второе быстрое нажатие РЫВКА заказывает длинный проброс. Заявка ждёт
+    // ближайшего касания, одиночное нажатие работает без задержки.
+    this._sprintGap = Infinity;
+    this._knock = 0;
 
     // ФИНТ (Shift на клавиатуре / LT-L2 на геймпаде, правило с 31.07.2026).
     // У модификатора два смысла, как у Q: ФРОНТ НАЖАТИЯ — заказ финта (какого
@@ -285,6 +289,8 @@ export class Input {
     this._request=this._call=null;
     this.cancelCross();
     this.feintHeld=this.sprint=false;
+    this._sprintGap=Infinity;
+    this._knock=0;
   }
 
   // Матч раз в такт сообщает, чей сейчас мяч. Если его отняли по-настоящему,
@@ -413,6 +419,9 @@ export class Input {
     return v;
   }
 
+  get knock() { return this._knock > 0; }
+  consumeKnock() { this._knock = 0; }
+
   // Направление зафиксировано на отпускании, событие расходуется один раз.
   consumeFeint() {
     const request = this.touch.feint || this._feintQueued;
@@ -469,7 +478,11 @@ export class Input {
     this._feedCross(dt, this.keys.has('KeyA') || this._pad.cross);
 
     // Спринт — простое удержание
-    this.sprint = this.keys.has('KeyE') || this._pad.sprint || action === 'sprint';
+    const sprint = this.keys.has('KeyE') || this._pad.sprint || action === 'sprint';
+    const K = CONFIG.player.knock;
+    this._knock = !sprint ? 0 : !this.sprint && this._sprintGap <= K.window ? K.wait : Math.max(0, this._knock - dt);
+    this._sprintGap = sprint ? 0 : this._sprintGap + dt;
+    this.sprint = sprint;
 
     // ФИНТ. Фронт нажатия ставится в очередь и живёт до тех пор, пока его не
     // заберут: заказ финта, как и заказ удара, не имеет права сгореть в том же

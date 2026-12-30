@@ -101,9 +101,11 @@ export function touchIn(p, ball, dx, dz) {
   // На длинном прокате новый курс или торможение вызывают ближнее
   // касание. Пока стопа возвращается, мяч сохраняет полученный импульс.
   const aligned = (rx * dx + rz * dz) / Math.max(.01, gap * Math.hypot(dx, dz));
-  if (p.touchPeriod === CONFIG.player.sprintTouchInterval &&
-      p.team?.match?.controlled === p && p.team.match.input?.feintHeld) return next;
-  if (p.touchPeriod === C.carry.period) {
+  if (p.touchPeriod === CONFIG.player.sprintTouchInterval && p.team?.match?.controlled === p) {
+    const input = p.team.match.input;
+    if (input?.feintHeld || (input && Math.hypot(input.move.x, input.move.z) < CONFIG.player.approach.intentDeadZone)) return next;
+  }
+  if (p.touchPeriod === C.carry.period || p.touchPeriod === CONFIG.player.sprintTouchInterval) {
     if (aligned < .89 || speed < p.touchSpeed - .18 || gap < C.inside) return next;
   }
   if (rel > C.fast || gap < C.inside || (speed < 1 && rel > 1.5)) return next;
@@ -128,8 +130,38 @@ export function sprintTouchIn(p, cut, dt = 0) {
   return cut ? foot : Math.max(foot, p.dribbleTouchCd - dt);
 }
 
+// Доля полного торможения или поворота, при которой бутса после возврата
+// ещё достанет до мяча. Единица разрешает манёвр в полную силу.
+export function turnShare(p, ball, move, time, dt) {
+  const C = CONFIG.player.ground, reach = CONFIG.player.stickyRadius - C.margin;
+  const v = p.vel, b = ball.mesh.position, o = p.group.position;
+  // Нога касается мяча только на целом такте. К этому моменту игрок
+  // успевает сделать на один шаг больше, чем мяч.
+  time = Math.ceil(time / dt - 1e-6) * dt;
+  const roll = -Math.expm1(-C.drag * time) / C.drag;
+  const x = b.x - o.x + ball.vel.x * roll - v.x * (time + dt);
+  const z = b.z - o.z + ball.vel.z * roll - v.z * (time + dt);
+  const {x: dx, z: dz} = turnStep(p, move, C.brake * (p.ability?.turn ?? 1) * time);
+  const gap = Math.hypot(x, z), full = Math.hypot(x - dx * time / 2, z - dz * time / 2);
+  return full <= reach ? 1 : gap >= reach ? 0 : (reach - gap) / (full - gap);
+}
+
+// Изменение скорости к новому курсу, не больше заданного.
+export function turnStep(p, move, most) {
+  const v = p.vel, s = Math.hypot(v.x, v.z);
+  const x = move.x * s - v.x, z = move.z * s - v.z;
+  const k = Math.min(1, most / Math.max(.01, Math.hypot(x, z)));
+  return {x: x * k, z: z * k};
+}
+
+// Скорость, с которой мяч катится ровно до следующей встречи с бегущим.
+export function rollPush(speed, time) {
+  const x = CONFIG.player.ground.drag * time;
+  return speed * x / -Math.expm1(-x);
+}
+
 // Защитник рядом или впереди заставляет вести мяч коротким шагом.
-function room(p, dx, dz, range) {
+export function room(p, dx, dz, range) {
   let nearest = range * range;
   const pos = p.group.position;
   for (const q of p.team?.opponents ?? []) {

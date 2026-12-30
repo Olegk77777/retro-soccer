@@ -111,7 +111,9 @@ export function checkDribble({match: m, input, ball, goals, CONFIG: C}) {
       if (turn && min < .2) fail('мяч прошёл между ногами '+min);
       if (coast && (dragError > 1e-6 || boot < C.ball.radius * .9)) fail('свободный прокат '+[dragError,boot]);
       if (name === 'run' && (max-min < .13 || free < 22 || reach > .265)) fail('прокат или контакт '+[min,max,free,reach]);
-      if (name === 'sprint' && (min < .3 || max < 1.12 || reach > .275)) fail('рывок '+[min,max]);
+      // Мяч свободно катится, но не уходит дальше бутсы: повернуть можно
+      // в любой фазе. Длинный проброс проверяет checkSprint.
+      if (name === 'sprint' && (min < .3 || max - min < .45 || max > 1.12 || reach > .275)) fail('рывок '+[min,max]);
       if (name === 'close' && (max > .72 || max - min < .06 || hits < 8)) fail('близкий контроль');
       const gait=frames && {speed:distance/(frames*dt),length:distance/steps,
         air:floating/frames,longest:longest*dt,contacts,mm:1000*drift/Math.max(1,contacts)};
@@ -134,5 +136,104 @@ export function checkDribble({match: m, input, ball, goals, CONFIG: C}) {
     matchRandom.next = before;
   }
   if (errors.length) throw Error(errors.join('\n'));
+  return results;
+}
+
+// Поворот, остановка и длинный проброс на рывке с мячом. Стрелки меняем
+// в разных фазах касания и ждём ответа ног, а не личного финта.
+export function checkSprint({match: m, input, ball, goals, CONFIG: C}) {
+  const p = m.teams[0].players[9], dt = 1 / 60;
+  if (m.state !== 'intro' || !p?.steps) throw Error('Нужна свежая вкладка с загруженной моделью');
+  const before = matchRandom.next, blocked = input.suspended, moves = input.stickMoves;
+  const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {code}));
+  const errors = [], results = {}, codes = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'KeyE'];
+  const step = n => { while (n-- > 0) {
+    input.update(dt);
+    m.update(dt);
+    ball.update(dt);
+    goals.update(dt, m.allPlayers);
+  } };
+  const gap = () => Math.hypot(ball.mesh.position.x - p.group.position.x, ball.mesh.position.z - p.group.position.z);
+  const start = () => {
+    matchRandom.next = sequence(38);
+    input.clear();
+    m.kickoff(0);
+    goals.reset();
+    Object.assign(m, {state:'play', opening:5, introCam:null, clock:30, stoppage:0, score:[0,0]});
+    for (const team of m.teams) for (const [i,q] of team.players.entries())
+      q.reset(-team.side*(i ? 32+i : 50), i ? -29+i*5.6 : 0, team.side*Math.PI/2);
+    p.reset(-25, 0, Math.PI/2);
+    ball.mesh.position.set(-24.44, C.ball.radius, 0);
+    m.setControlled(p,.25);
+    m.contact(p);
+    m.toucher = p;
+    step(20);
+    key('ArrowRight', true);
+    key('KeyE', true);
+  };
+  const release = () => codes.forEach(code => key(code, false));
+  const at = (list, part) => list[Math.min(list.length-1, Math.floor(part*list.length))];
+  try {
+    input.suspended = false;
+    input.stickMoves = false;
+    for (const turn of ['ArrowLeft', 'ArrowUp', 'ArrowUp+', null]) for (const hold of [true, false]) {
+      const first = [], look = [], far = [];
+      for (let phase = 0; phase < 48; phase += 2) {
+        start();
+        step(70 + phase);
+        const speed = p.vel.x, face = p.rot;
+        if (turn !== 'ArrowUp+') key('ArrowRight', false);
+        if (turn) key(turn.slice(0, turn.endsWith('+') ? -1 : undefined), true);
+        if (!hold) key('KeyE', false);
+        let a = 60, b = 60;
+        for (let n = 1; n < 60; n++) {
+          step(1);
+          if (a === 60 && (p.vel.x < speed*.8 || Math.abs(p.vel.z) > speed*.2)) a = n;
+          const d = p.lookYaw + p.rot - face;
+          if (b === 60 && Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > .2) b = n;
+        }
+        first.push(a);
+        look.push(b);
+        far.push(gap());
+        release();
+      }
+      for (const list of [first, look, far]) list.sort((x,y) => x-y);
+      const name = (turn || 'стоп')+(hold ? ', рывок держим' : ', рывок отпущен');
+      results[name] = {отклик:[.5,.95].map(k => at(first,k)), взгляд:[.5,.95].map(k => at(look,k)), мяч:[.5,.95,1].map(k => at(far,k))};
+      if (at(first,.95) > 8) errors.push(name+' — ответ на '+at(first,.95)+'-м такте');
+      if (turn && at(look,.95) > 5) errors.push(name+' — взгляд отстаёт '+at(look,.95));
+      if (at(far,.95) > 1.4) errors.push(name+' — мяч убежал '+at(far,.95));
+    }
+    // Двойное нажатие РЫВКА прокидывает мяч только в свободную полосу.
+    for (const foe of [false, true]) {
+      start();
+      step(90);
+      if (foe) m.teams[1].players[5].reset(p.group.position.x+4.8, 1.2, -Math.PI/2);
+      key('KeyE', false);
+      step(4);
+      key('KeyE', true);
+      let far = 0, back = null, push = 0;
+      for (let n = 1; n < (foe ? 16 : 150); n++) {
+        step(1);
+        push = Math.max(push, ball.vel.x/p.vel.x);
+        far = Math.max(far, gap());
+        if (far > 1.6 && gap() < 1.04) {
+          back = m.lastTouch === p ? n : null;
+          break;
+        }
+      }
+      release();
+      results[foe ? 'проброс в защитника' : 'проброс'] = {far, back, push};
+      if (foe ? push > 1.3 : !(push > 1.4 && far > 1.7 && far < 3 && back > 45))
+        errors.push('длинный проброс '+JSON.stringify({foe, far, back, push}));
+    }
+  } finally {
+    release();
+    input.clear();
+    input.stickMoves = moves;
+    input.suspended = blocked;
+    matchRandom.next = before;
+  }
+  if (errors.length) throw Error(errors.join('\n')+'\n'+JSON.stringify(results));
   return results;
 }
