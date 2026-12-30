@@ -32,6 +32,9 @@ function watch(s,mode,width,height,[z,vz,speed,dist]) {
   desk.resize(width,height);desk.setAngle(mode);
   const party=new Celebration(),match={state:'goalpause',celebration:party};
   const team={side:s,attackGoalX:line*s,match};
+  match.possession=team;
+  match.ball={mesh:{position:new Vector3(51*s,C.ball.radius,0)},vel:new Vector3(19*s,0,0)};
+  match.fixture={shots:[{}]};
   const q=new Vector3(s*(line-dist),0,z),v=new Vector3(s*speed,0,vz);
   const p={team,group:{position:q},vel:v,steps:{},cheer:0,setCheer(x){this.cheer=x},
     aiUpdate(dt,u,opts) {
@@ -75,7 +78,7 @@ function watch(s,mode,width,height,[z,vz,speed,dist]) {
   }
   assert.ok(party.cam.mix===1 && p.cheer>.5);
 }
-for(const mode of ['tv','wide','aerial'])for(const [w,h] of [[1280,720],[768,1024],[390,844]]) {
+for(const mode of ['stand','tv','wide','aerial'])for(const [w,h] of [[1280,720],[768,1024],[390,844]]) {
   test('От удара к трибуне без остановки · '+mode+' · '+w,()=>{
     for(const s of [1,-1])for(const start of starts)watch(s,mode,w,h,start);
   });

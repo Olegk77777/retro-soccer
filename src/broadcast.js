@@ -1,6 +1,7 @@
 // Объектив и графика выбираются по размеру стекла. Никакого влияния на шаг симуляции.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { StandCamera } from './stand-camera.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const radians = Math.PI / 180;
@@ -62,7 +63,8 @@ export class Broadcast {
     this.clip = new THREE.Vector3();
     this.offset = new THREE.Vector3();
     this.last = null;
-    this.mode = 'tv';
+    this.mode = 'stand';
+    this.stand = null;
     this.zoomSpeed=0;
     this.tele = 0;
     this.newAngle = false;
@@ -97,6 +99,9 @@ export class Broadcast {
     const C = CONFIG.camera,
       G = C.glass,
       aspect = w / h;
+    // При повороте телефона сразу строим новый кадр по текущему мячу.
+    if (this.aspect !== aspect) this.stand = null;
+    this.aspect = aspect;
     this.height = h;
     this.narrow = clamp((G.narrowAspect - aspect) / 0.62, 0, 1);
     const scale = Math.sqrt(G.wideAspect / Math.max(aspect, G.wideAspect)) + 0.31 * this.narrow;
@@ -110,12 +115,33 @@ export class Broadcast {
   setAngle(mode) {
     if (mode === this.mode) return;
     this.mode = mode;
+    this.stand = null;
     this.newAngle = true;
   }
 
   target(match, camera, look, pos, want, fx, fz, cutscene, speed = 0, dt = 1/60, bx=fx, bz=fz) {
     const C = CONFIG.camera,
       G = C.glass;
+    const r = match?.restart;
+    const spot =
+      r?.direct && !r.series && r.axis?.dist <= CONFIG.restart.free.wallRange && r.phase !== 'dead' ? r : null;
+    const T = C.tele;
+    const live = !cutscene && !spot && !(this.last && match?._penaltyFlight > .5);
+    // У заставки, повтора и близкого стандарта свой ракурс. Состояние
+    // панорамы не переносим через склейку или перерыв между таймами.
+    if (this.mode==='stand' && (live || match?.introCam?.fading) &&
+        match?.possession && !match.shootout && !match.interval) {
+      this.last=null;
+      this.newAngle=false;
+      this.stand ??= new StandCamera();
+      const fov=this.stand.frame(match,camera.aspect,dt,pos,want);
+      camera.fov=match.introCam?.fading
+        ? THREE.MathUtils.lerp(fov,C.fov,THREE.MathUtils.smoothstep(match.introCam.mix,0,1))
+        : fov;
+      camera.updateProjectionMatrix();
+      return;
+    }
+    this.stand=null;
     const F=CONFIG.field;
     const far01 = Math.min(1, Math.max(0, -bz / (F.width / 2)));
     const atk01 = Math.min(1, Math.max(0,
@@ -131,11 +157,6 @@ export class Broadcast {
       C.lookHeight,
       fz * THREE.MathUtils.lerp(C.followZ, G.narrowZ, this.narrow)
     );
-    const r = match?.restart;
-    const spot =
-      r?.direct && !r.series && r.axis?.dist <= CONFIG.restart.free.wallRange && r.phase !== 'dead' ? r : null;
-    const T = C.tele;
-    const live = !cutscene && !spot && !(this.last && match?._penaltyFlight > .5);
     // Смотрим на сглаженную скорость мяча. У ближней бровки и на забросе
     // отпускаем зум раньше, чем игрок добежит до края телевизионного кадра.
     const room = (1 - THREE.MathUtils.smoothstep(speed, T.lowSpeed, T.highSpeed))

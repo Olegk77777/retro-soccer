@@ -248,7 +248,13 @@ export function preferences(menu) {
   const {select,range}=fields;
   select('duration','duration',v=>{CONFIG.match.realMinutes=+v;});
   range('tempo','gameSpeed2',Math.round(CONFIG.gameSpeed*100),n=>{CONFIG.gameSpeed=n/100;});
-  select('angle','angle',(v,g)=>g?.broadcast.setAngle(v));
+  select('angle','angle',(v,g)=>{
+    // В метрах регулируется только физический подлёт к дальней бровке.
+    const far=field('far');
+    far.disabled=v==='stand' || v==='aerial';
+    far.closest('.option').hidden=far.disabled;
+    g?.broadcast.setAngle(v);
+  });
   range('far','farApproach',CONFIG.camera.farApproach,n=>{CONFIG.camera.farApproach=n;return n+' м';});
   select('radar','radar',(v,g)=>g?.radar.setEnabled(v==='1'));
   difficulty(menu,fields);

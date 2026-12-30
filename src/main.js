@@ -530,7 +530,8 @@ function drawFrame(dt, t, receiver, preview) {
     const k = smooth01(view.mix);
     camera.position.lerpVectors(camPos, view.pos, k);
     camLook.lerpVectors(camLookTarget, view.look, k);
-  } else if (backToGame || (lastIntro && !lastIntro.fading)) {
+  } else if (broadcast.stand || backToGame || (lastIntro && !lastIntro.fading)) {
+    // У «Трибуны» уже сглажены углы. Повторная доводка запоздает за пасом.
     camera.position.copy(camPos);
     camLook.copy(camLookTarget);
   } else {

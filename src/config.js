@@ -3841,6 +3841,8 @@ export const CONFIG = {
   },
 
   camera: {
+    // Место на центральной трибуне. Расстояние от центра поля в метрах.
+    stand: { height:24.5, distance:63.5, lookHeight:1.35 },
     // Более низкая точка и длинный объектив в позиционной игре.
     tele: { zoom:.777, lower:4.25, closer:4.1, zoomIn:2.78, zoomOut:4.3, aerial:76,
       lowSpeed:5, highSpeed:17, nearStart:9, nearEnd:27 },

@@ -19,11 +19,11 @@
        вкладка со свежей разметкой не должна получить старый обработчик кнопок. -->
   <script type="importmap">
     { "imports": {
-      "./src/main.js": "./src/main.js?v=play142",
+      "./src/main.js": "./src/main.js?v=tribune153",
       "./src/warmup.js": "./src/warmup.js?v=pick148",
       "./src/picture.js": "./src/picture.js?v=play142",
       "./src/guide.js": "./src/guide.js?v=play142",
-      "./src/preferences.js": "./src/preferences.js?v=play142",
+      "./src/preferences.js": "./src/preferences.js?v=tribune153",
       "./src/settings.js": "./src/settings.js?v=play142",
       "./src/menu-ui.js": "./src/menu-ui.js?v=play142",
       "./data/france98.js": "./data/france98.js?v=play142",
@@ -65,7 +65,7 @@
       "./src/stickers.js": "./src/stickers.js?v=stride149",
       "./src/pack.js": "./src/pack.js?v=stride149",
       "./src/roles.js": "./src/roles.js?v=stride149",
-      "./src/config.js": "./src/config.js?v=stride149",
+      "./src/config.js": "./src/config.js?v=tribune153",
       "./src/face.js": "./src/face.js?v=stride149",
       "./src/gaze.js": "./src/gaze.js?v=stride149",
       "./src/expression.js": "./src/expression.js?v=stride149",
@@ -128,7 +128,8 @@
       "./src/rimlight.js": "./src/rimlight.js?v=play142",
       "./src/pitch-camera.js": "./src/pitch-camera.js?v=play142",
       "./src/crt.js": "./src/crt.js?v=lens147",
-      "./src/broadcast.js": "./src/broadcast.js?v=play142",
+      "./src/broadcast.js": "./src/broadcast.js?v=tribune153",
+      "./src/stand-camera.js": "./src/stand-camera.js?v=tribune153",
       "./src/radar.js": "./src/radar.js?v=play142",
       "./src/ball.js": "./src/ball.js?v=play142",
       "./src/goal-net.js": "./src/goal-net.js?v=play142",
@@ -200,7 +201,7 @@
   <link rel="modulepreload" href="./src/guide.js?v=play142">
   <link rel="modulepreload" href="./src/telecast.js?v=play142">
   <link rel="modulepreload" href="./src/pack.js?v=stride149">
-  <link rel="modulepreload" href="./src/preferences.js?v=play142">
+  <link rel="modulepreload" href="./src/preferences.js?v=tribune153">
   <link rel="modulepreload" href="./src/picture.js?v=play142">
   <link rel="modulepreload" href="./src/tvset.js?v=play142">
   <link rel="modulepreload" href="./src/difficulty.js?v=stride149">
@@ -211,7 +212,7 @@
   <link rel="preload" as="fetch" crossorigin href="./data/stadiums.json?v=play142">
   <link rel="preload" as="fetch" crossorigin href="./data/difficulty.json">
   <link rel="preload" as="fetch" crossorigin href="./data/tv-presets.json">
-  <link rel="modulepreload" href="./src/config.js?v=stride149">
+  <link rel="modulepreload" href="./src/config.js?v=tribune153">
   <style>
     :root {
       --tv-font: "Match 98 Air", "Arial Narrow", Arial, sans-serif;
@@ -812,7 +813,7 @@
           <button aria-controls="group-gain" aria-pressed="false">Цвет и свет</button>
         </div>
         <div id="group-angle">
-        <div class="option"><label for="set-angle">Камера</label><select id="set-angle"><option value="tv">Эфир 98</option><option value="wide">Общий план</option><option value="aerial">Сверху</option></select></div>
+        <div class="option"><label for="set-angle">Камера</label><select id="set-angle"><option value="stand" selected>Трибуна</option><option value="tv">Эфир 98</option><option value="wide">Общий план</option><option value="aerial">Сверху</option></select></div>
         <div class="option scale"><label for="set-far">Приближение<small>Когда мяч у дальней бровки</small></label><div><input id="set-far" type="range" min="0" max="30" step="1"><output id="set-far-val" for="set-far"></output></div></div>
         <div class="option"><label for="set-sharp">Разрешение<small id="actual-pixels" aria-live="polite">Авто учитывает плотность экрана</small></label><select id="set-sharp" aria-describedby="actual-pixels"></select></div>
         <div class="option"><label for="set-channel">ТВ-фильтр</label><select id="set-channel"></select></div>
