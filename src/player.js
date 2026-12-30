@@ -270,6 +270,7 @@ export class Player {
     this.shadow.position.y = 0.02;
 
     this.vel = new THREE.Vector3();
+    this.wish = { x: 0, z: 0 };  // м/с, скорость, к которой игрок сейчас стремится
     this.fitness = new Fitness();
     this.ability = NEUTRAL;
     this.rot = 0;            // угол поворота (0 = смотрит в +Z)
@@ -1040,7 +1041,9 @@ export class Player {
       const k01 = Math.min(1, speed / LN.speedRef);
       let bank = 0;
       let pitch = 0;
-      if (active) {
+      // У полевого наклон идёт от опоры через таз (Footwork). Если крутить
+      // одну кость спины, фигура складывается в поясе.
+      if (active && !this.steps?.balance) {
         const w = dt > 0 ? dRot / dt : 0;
         bank = Math.max(-LN.turnMax, Math.min(LN.turnMax, -w * LN.turn * 0.1)) * k01;
         pitch = Math.max(-LN.accelMax, Math.min(LN.accelMax, accel * LN.accel)) * k01;
@@ -2895,6 +2898,8 @@ export class Player {
       this.vel.x += (mvx * maxSpeed - this.vel.x) * k;
       this.vel.z += (mvz * maxSpeed - this.vel.z) * k;
     } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,!!opts.sprint);
+    this.wish.x=mvx*maxSpeed;
+    this.wish.z=mvz*maxSpeed;
     pos.x += this.vel.x * dt;
     pos.z += this.vel.z * dt;
 
@@ -3476,6 +3481,8 @@ export class Player {
       this.vel.x+=(mvx*maxSpeed-this.vel.x)*k;
       this.vel.z+=(mvz*maxSpeed-this.vel.z)*k;
     } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,urgent || jockey || pressing,sprinting);
+    this.wish.x=mvx*maxSpeed;
+    this.wish.z=mvz*maxSpeed;
     pos.x += this.vel.x * dt;
     pos.z += this.vel.z * dt;
 
