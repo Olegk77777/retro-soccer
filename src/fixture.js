@@ -1,6 +1,7 @@
 // Клубы остаются в том же порядке на табло, меняется только направление
 // атаки. Весь протокол принадлежит матчу, розыгрыш после гола его не трогает.
 import { CONFIG } from './config.js';
+import { tieLead } from './europe.js';
 import { goalMinute } from './telecast.js';
 
 export function endOfPeriod(period) {
@@ -53,8 +54,11 @@ export class Fixture {
       m.restart?.type !== 'penalty' && !m._penaltyFlight;
   }
 
-  intervalAfter(knockout,score) {
-    return this.period===1 || (knockout && this.period<4 && score[0]===score[1]);
+  intervalAfter(knockout,score,first) {
+    if(this.period===1)return true;
+    if(!knockout || this.period>=4)return false;
+    if(first && this.period===3)return true;
+    return !tieLead(first,score);
   }
 
   changeEnds(m) {

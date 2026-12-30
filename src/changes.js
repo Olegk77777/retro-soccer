@@ -1,5 +1,6 @@
 // Состав меняется на монтажной склейке при остановке. На поле, у тренера,
 // у арбитра и в кольце повтора остаются одни и те же игровые места.
+import {tieLead} from './europe.js';
 import {CONFIG} from './config.js';
 import {Player} from './player.js';
 import {Bench,coachChange} from './bench.js';
@@ -86,7 +87,7 @@ export class Changes extends ChangeScene {
         for(const [i,t] of m.teams.entries()) {
           t.bench.prune();
           if(t===m.humanTeam) continue;
-          const choice=coachChange(t,m.clock/60,m.score[i]-m.score[1-i]);
+          const choice=coachChange(t,m.clock/60,tieLead(m.cup?.first,m.score)*(i?-1:1));
           if(choice)t.bench.add(choice.off,choice.on);
         }
       }

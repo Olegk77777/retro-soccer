@@ -274,8 +274,13 @@ export const NEUTRAL_TEAM_STYLE = NEUTRAL_STYLE;
 
 // Стиль команды → готовые множители, которые читает team.js. Считается один
 // раз на команду
-export function buildStyle(id) {
-  const s = styleSet(id);
+export function buildStyle(style) {
+  // Клуб наследует геометрию схемы, но играет со своими установками
+  // и исполнителями стандартов. Общая схема сборной остаётся неизменной.
+  const club=style?.base ? style : null;
+  const id=club?.base || style;
+  const base=styleSet(id);
+  const s=club?Object.freeze({...base,...club.set}):base;
   const R = CONFIG.ai.roles;
   if (!R.enabled) {
     return Object.freeze({ id: 'neutral', name: 'НЕЙТРАЛЬНЫЙ', src: NEUTRAL_STYLE,
@@ -284,9 +289,9 @@ export function buildStyle(id) {
   }
   const meta = (STYLE_DATA.styles || []).find((x) => x.id === id) || {};
   return Object.freeze({
-    id: STYLES.has(id) ? id : 'neutral',
-    name: meta.name || 'НЕЙТРАЛЬНЫЙ',
-    tactics: meta.tactics,
+    id: club?.id || (STYLES.has(id) ? id : 'neutral'),
+    name: club?.name || meta.name || 'НЕЙТРАЛЬНЫЙ',
+    tactics: club?{...meta.tactics,...club.tactics}:meta.tactics,
     src: s,
     // Высота линии задана В МЕТРАХ, чтобы таблицу стилей можно было сверять с
     // ресёрчем напрямую; в код она приходит множителем к mentality

@@ -117,7 +117,7 @@ function teams(pack) {
   for(const [i,team] of pack.teams.entries()) {
     const b=el('side-modes').children[i];
     b.querySelector('b').textContent=team.name;
-    b.setAttribute('aria-label','Играть за сборную '+team.name);
+    b.setAttribute('aria-label','Играть за '+(team.club?'клуб ':'сборную ')+team.name);
     paintFlag(b.querySelector('i'),team);
   }
 }
@@ -346,7 +346,7 @@ Promise.all([prefs,album]).then(async()=>{
   model.as='fetch';
   model.crossOrigin='anonymous';
   // У меню и модели разные версии. Адрес сверяем с загрузчиком в player.js.
-  model.href='./models/player.glb?v=contact155';
+  model.href='./models/player.glb?v=crowns98';
   document.head.append(model);
   return import('./main.js');
 }).catch(fail);

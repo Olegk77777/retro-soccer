@@ -901,6 +901,704 @@
       }
     ]
   },
+  "clubs": [
+    {
+      "id": "zag",
+      "country": "Сава Загреб",
+      "short": "САЗ",
+      "nation": "Хорватия",
+      "name": "САВА ЗАГРЕБ",
+      "flag": "./textures/tv/club-zag.svg",
+      "club": true,
+      "colors": {
+        "primary": "#2143b9",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/zag",
+      "change": {
+        "path": "./textures/kits/legends-zag-away.png",
+        "color": "#f8f8ec"
+      },
+      "scheme": "5–3–2",
+      "title": "Старт за спину",
+      "description": "Два форварда расходятся к краям. Бобен подбирает мяч между линиями и ищет их за спиной защиты.",
+      "star": "БОБЕН",
+      "number": 10,
+      "attack": 91,
+      "middle": 85,
+      "defence": 83,
+      "keeper": 90,
+      "spot": 83,
+      "portrait": "./textures/tv/cup-zag-0.webp"
+    },
+    {
+      "id": "ams",
+      "country": "Атлас Амстердам",
+      "short": "АТЛ",
+      "nation": "Нидерланды",
+      "name": "АТЛАС АМСТЕРДАМ",
+      "flag": "./textures/tv/club-ams.svg",
+      "club": true,
+      "colors": {
+        "primary": "#f4f6fc",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/ams",
+      "change": {
+        "path": "./textures/kits/legends-ams-away.png",
+        "color": "#17234d"
+      },
+      "scheme": "4–3–3",
+      "title": "Крылья на линии",
+      "description": "Крайние стоят у бровок. Де Бюр переводит на свободный край, пока защитники смещаются к мячу.",
+      "star": "Ф. ДЕ БЮР",
+      "number": 4,
+      "attack": 88,
+      "middle": 86,
+      "defence": 86,
+      "keeper": 94,
+      "spot": 84,
+      "portrait": "./textures/tv/cup-ams-0.webp"
+    },
+    {
+      "id": "por",
+      "country": "Порту Азул",
+      "short": "ПАЗ",
+      "nation": "Португалия",
+      "name": "ПОРТУ АЗУЛ",
+      "flag": "./textures/tv/club-por.svg",
+      "club": true,
+      "colors": {
+        "primary": "#143db4",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/por",
+      "change": {
+        "path": "./textures/kits/legends-por-away.png",
+        "color": "#ffde42"
+      },
+      "scheme": "4–2–2–2",
+      "title": "Двойной обгон",
+      "description": "Два опорных держат середину. Крайние защитники по очереди обегают полузащиту и подают на Бебети.",
+      "star": "БЕБЕТИ",
+      "number": 20,
+      "attack": 87,
+      "middle": 84,
+      "defence": 86,
+      "keeper": 87,
+      "spot": 79,
+      "portrait": "./textures/tv/cup-por-0.webp"
+    },
+    {
+      "id": "pir",
+      "country": "Олимп Пирей",
+      "short": "ОЛП",
+      "nation": "Греция",
+      "name": "ОЛИМП ПИРЕЙ",
+      "flag": "./textures/tv/club-pir.svg",
+      "club": true,
+      "colors": {
+        "primary": "#c92336",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/pir",
+      "change": {
+        "path": "./textures/kits/legends-pir-away.png",
+        "color": "#19233a"
+      },
+      "scheme": "4–1–2–1–2",
+      "title": "Ромб Пирея",
+      "description": "Стойкавич получает мяч в вершине ромба. Один нападающий принимает в ноги, второй открывается под скидку.",
+      "star": "СТОЙКАВИЧ",
+      "number": 10,
+      "attack": 89,
+      "middle": 87,
+      "defence": 81,
+      "keeper": 85,
+      "spot": 83,
+      "portrait": "./textures/tv/cup-pir-0.webp"
+    },
+    {
+      "id": "trn",
+      "country": "Ювента Турин",
+      "short": "ЮВТ",
+      "nation": "Италия",
+      "name": "ЮВЕНТА ТУРИН",
+      "flag": "./textures/tv/club-trn.svg",
+      "club": true,
+      "colors": {
+        "primary": "#f6f5ef",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/trn",
+      "change": {
+        "path": "./textures/kits/legends-trn-away.png",
+        "color": "#152469"
+      },
+      "scheme": "4–1–2–1–2",
+      "title": "Туринский ромб",
+      "description": "Дюшам отбирает, Давиц доставляет мяч Зидалю, а Дель Пьери ищет коридор за крайним защитником.",
+      "star": "ЗИДАЛЬ",
+      "number": 21,
+      "attack": 94,
+      "middle": 95,
+      "defence": 91,
+      "keeper": 93,
+      "spot": 90,
+      "portrait": "./textures/tv/cup-trn-0.webp"
+    },
+    {
+      "id": "ist",
+      "country": "Галата Стар",
+      "short": "ГАЛ",
+      "nation": "Турция",
+      "name": "ГАЛАТА СТАР",
+      "flag": "./textures/tv/club-ist.svg",
+      "club": true,
+      "colors": {
+        "primary": "#d12c26",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/ist",
+      "change": {
+        "path": "./textures/kits/legends-ist-away.png",
+        "color": "#fff3df"
+      },
+      "scheme": "4–4–2",
+      "title": "Левая Хаджу",
+      "description": "Крайние растягивают линию. Хаджу получает мяч в центре под удар или мягкую передачу между защитниками.",
+      "star": "ХАДЖУ",
+      "number": 10,
+      "attack": 90,
+      "middle": 85,
+      "defence": 86,
+      "keeper": 91,
+      "spot": 85,
+      "portrait": "./textures/tv/cup-ist-0.webp"
+    },
+    {
+      "id": "bil",
+      "country": "Львы Бильбао",
+      "short": "ЛЬВ",
+      "nation": "Испания",
+      "name": "ЛЬВЫ БИЛЬБАО",
+      "flag": "./textures/tv/club-bil.svg",
+      "club": true,
+      "colors": {
+        "primary": "#e3ded9",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/bil",
+      "change": {
+        "path": "./textures/kits/legends-bil-away.png",
+        "color": "#134646"
+      },
+      "scheme": "4–4–2",
+      "title": "Фланг и подбор",
+      "description": "Эчевери уходит с края в центр. Защитник подхватывает мяч и грузит в штрафную на двух нападающих.",
+      "star": "ЭЧЕВЕРИ",
+      "number": 17,
+      "attack": 86,
+      "middle": 83,
+      "defence": 83,
+      "keeper": 82,
+      "spot": 79,
+      "portrait": "./textures/tv/cup-bil-0.webp"
+    },
+    {
+      "id": "tro",
+      "country": "Розенфьорд",
+      "short": "РОЗ",
+      "nation": "Норвегия",
+      "name": "РОЗЕНФЬОРД",
+      "flag": "./textures/tv/club-tro.svg",
+      "club": true,
+      "colors": {
+        "primary": "#f3f0eb",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/tro",
+      "change": {
+        "path": "./textures/kits/legends-tro-away.png",
+        "color": "#151e2b"
+      },
+      "scheme": "4–3–3",
+      "title": "Тройка на краю",
+      "description": "Странде поддерживает тройку впереди. Форвард сбрасывает под рывок из глубины.",
+      "star": "СТРАНДЕ",
+      "number": 22,
+      "attack": 84,
+      "middle": 83,
+      "defence": 85,
+      "keeper": 85,
+      "spot": 79,
+      "portrait": "./textures/tv/cup-tro-0.webp"
+    },
+    {
+      "id": "grz",
+      "country": "Шторм Грац",
+      "short": "ШТГ",
+      "nation": "Австрия",
+      "name": "ШТОРМ ГРАЦ",
+      "flag": "./textures/tv/club-grz.svg",
+      "club": true,
+      "colors": {
+        "primary": "#22222c",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/grz",
+      "change": {
+        "path": "./textures/kits/legends-grz-away.png",
+        "color": "#e9f5fc"
+      },
+      "scheme": "3–5–2",
+      "title": "Либеро на подхвате",
+      "description": "Крайние держат ширину, а Вастен и Полстен делят ближнюю и дальнюю штанги.",
+      "star": "ВАСТЕН",
+      "number": 9,
+      "attack": 82,
+      "middle": 79,
+      "defence": 82,
+      "keeper": 85,
+      "spot": 76,
+      "portrait": "./textures/tv/cup-grz-0.webp"
+    },
+    {
+      "id": "msk",
+      "country": "Спарта Москва",
+      "short": "СПМ",
+      "nation": "Россия",
+      "name": "СПАРТА МОСКВА",
+      "flag": "./textures/tv/club-msk.svg",
+      "club": true,
+      "colors": {
+        "primary": "#c52839",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/msk",
+      "change": {
+        "path": "./textures/kits/legends-msk-away.png",
+        "color": "#f9f3e9"
+      },
+      "scheme": "4–4–2",
+      "title": "Пас под третий шаг",
+      "description": "Балакен придерживает мяч. Первый форвард играет в стенку, второй ускоряется из слепой зоны.",
+      "star": "БАЛАКЕН",
+      "number": 10,
+      "attack": 87,
+      "middle": 81,
+      "defence": 80,
+      "keeper": 82,
+      "spot": 79,
+      "portrait": "./textures/tv/cup-msk-0.webp"
+    },
+    {
+      "id": "mad",
+      "country": "Рей Мадрид",
+      "short": "РЕЙ",
+      "nation": "Испания",
+      "name": "РЕЙ МАДРИД",
+      "flag": "./textures/tv/club-mad.svg",
+      "club": true,
+      "colors": {
+        "primary": "#fcfbf4",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/mad",
+      "change": {
+        "path": "./textures/kits/legends-mad-away.png",
+        "color": "#241665"
+      },
+      "scheme": "4–2–3–1",
+      "title": "Свободная девятка",
+      "description": "Раульо отступает к мячу. В свободную зону врывается Морьенте, слева разгоняется Карлес.",
+      "star": "РАУЛЬО",
+      "number": 7,
+      "attack": 90,
+      "middle": 89,
+      "defence": 91,
+      "keeper": 94,
+      "spot": 85,
+      "portrait": "./textures/tv/cup-mad-0.webp"
+    },
+    {
+      "id": "mil",
+      "country": "Интерна Милан",
+      "short": "ИНМ",
+      "nation": "Италия",
+      "name": "ИНТЕРНА МИЛАН",
+      "flag": "./textures/tv/club-mil.svg",
+      "club": true,
+      "colors": {
+        "primary": "#2041a7",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/mil",
+      "change": {
+        "path": "./textures/kits/legends-mil-away.png",
+        "color": "#f9f9ef"
+      },
+      "scheme": "3–4–3",
+      "title": "Спринт через центр",
+      "description": "Роландо открывается между центральными. Заморен отвлекает ближнего, Дзанелли подключается справа.",
+      "star": "РОЛАНДО",
+      "number": 9,
+      "attack": 94,
+      "middle": 90,
+      "defence": 92,
+      "keeper": 93,
+      "spot": 87,
+      "portrait": "./textures/tv/cup-mil-0.webp"
+    },
+    {
+      "id": "bro",
+      "country": "Брондхольм",
+      "short": "БРО",
+      "nation": "Дания",
+      "name": "БРОНДХОЛЬМ",
+      "flag": "./textures/tv/club-bro.svg",
+      "club": true,
+      "colors": {
+        "primary": "#fee239",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/bro",
+      "change": {
+        "path": "./textures/kits/legends-bro-away.png",
+        "color": "#152867"
+      },
+      "scheme": "4–4–2",
+      "title": "Датская пауза",
+      "description": "Лаудрен стягивает соперника к краю, затем режет передачей центр под рывок Мёльсена.",
+      "star": "М. ЛАУДРЕН",
+      "number": 10,
+      "attack": 86,
+      "middle": 84,
+      "defence": 81,
+      "keeper": 85,
+      "spot": 78,
+      "portrait": "./textures/tv/cup-bro-0.webp"
+    },
+    {
+      "id": "mun",
+      "country": "Бавар Мюнхен",
+      "short": "БАВ",
+      "nation": "Германия",
+      "name": "БАВАР МЮНХЕН",
+      "flag": "./textures/tv/club-mun.svg",
+      "club": true,
+      "colors": {
+        "primary": "#162968",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/mun",
+      "change": {
+        "path": "./textures/kits/legends-mun-away.png",
+        "color": "#faf9ec"
+      },
+      "scheme": "3–5–2",
+      "title": "Воздух над штрафной",
+      "description": "Подачи с двух краёв на Бирхольфа и Дайера. Маттейс поднимается за подбором.",
+      "star": "МАТТЕЙС",
+      "number": 8,
+      "attack": 88,
+      "middle": 85,
+      "defence": 88,
+      "keeper": 91,
+      "spot": 84,
+      "portrait": "./textures/tv/cup-mun-0.webp"
+    },
+    {
+      "id": "mcr",
+      "country": "Манчестер Редс",
+      "short": "МАН",
+      "nation": "Англия",
+      "name": "МАНЧЕСТЕР РЕДС",
+      "flag": "./textures/tv/club-mcr.svg",
+      "club": true,
+      "colors": {
+        "primary": "#cf1830",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/mcr",
+      "change": {
+        "path": "./textures/kits/legends-mcr-away.png",
+        "color": "#f1f5eb"
+      },
+      "scheme": "4–4–2",
+      "title": "Правая Бекхена",
+      "description": "Бекхен подаёт с ходу на Ширена. Оуэнс ускоряется на отскок, Скоулер набегает из глубины.",
+      "star": "БЕКХЕН",
+      "number": 7,
+      "attack": 91,
+      "middle": 89,
+      "defence": 91,
+      "keeper": 97,
+      "spot": 89,
+      "portrait": "./textures/tv/cup-mcr-0.webp"
+    },
+    {
+      "id": "bcn",
+      "country": "Барселона Блау",
+      "short": "БЛА",
+      "nation": "Испания",
+      "name": "БАРСЕЛОНА БЛАУ",
+      "flag": "./textures/tv/club-bcn.svg",
+      "club": true,
+      "colors": {
+        "primary": "#1d3688",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/bcn",
+      "change": {
+        "path": "./textures/kits/legends-bcn-away.png",
+        "color": "#ff9d35"
+      },
+      "scheme": "4–3–3",
+      "title": "Смена фланга",
+      "description": "Ривальди смещается с левого края под удар. Клейверт занимает центр и освобождает дальнюю штангу.",
+      "star": "РИВАЛЬДИ",
+      "number": 11,
+      "attack": 93,
+      "middle": 90,
+      "defence": 88,
+      "keeper": 85,
+      "spot": 90,
+      "portrait": "./textures/tv/cup-bcn-0.webp"
+    },
+    {
+      "id": "ath",
+      "country": "Панатикос",
+      "short": "ПАН",
+      "nation": "Греция",
+      "name": "ПАНАТИКОС",
+      "flag": "./textures/tv/club-ath.svg",
+      "club": true,
+      "colors": {
+        "primary": "#126344",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/ath",
+      "change": {
+        "path": "./textures/kits/legends-ath-away.png",
+        "color": "#f6fded"
+      },
+      "scheme": "4–4–2",
+      "title": "Ромб у штрафной",
+      "description": "Окочи разворачивается под нападающими и ведёт на защитника. Крайние предлагают короткий пас.",
+      "star": "АСАНЕВИЧ",
+      "number": 7,
+      "attack": 89,
+      "middle": 87,
+      "defence": 83,
+      "keeper": 78,
+      "spot": 81,
+      "portrait": "./textures/tv/cup-ath-0.webp"
+    },
+    {
+      "id": "kyv",
+      "country": "Династия Киев",
+      "short": "ДКВ",
+      "nation": "Украина",
+      "name": "ДИНАСТИЯ КИЕВ",
+      "flag": "./textures/tv/club-kyv.svg",
+      "club": true,
+      "colors": {
+        "primary": "#f4f9ff",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/kyv",
+      "change": {
+        "path": "./textures/kits/legends-kyv-away.png",
+        "color": "#183ba2"
+      },
+      "scheme": "4–4–2",
+      "title": "Киевская пружина",
+      "description": "Шукар и Салос стартуют в разные стороны. Хэссен в одно касание отправляет мяч в свободный коридор.",
+      "star": "ШУКАР",
+      "number": 9,
+      "attack": 94,
+      "middle": 89,
+      "defence": 88,
+      "keeper": 88,
+      "spot": 89,
+      "portrait": "./textures/tv/cup-kyv-0.webp"
+    },
+    {
+      "id": "lan",
+      "country": "Расинг Артуа",
+      "short": "РАР",
+      "nation": "Франция",
+      "name": "РАСИНГ АРТУА",
+      "flag": "./textures/tv/club-lan.svg",
+      "club": true,
+      "colors": {
+        "primary": "#ffcc1b",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/lan",
+      "change": {
+        "path": "./textures/kits/legends-lan-away.png",
+        "color": "#172961"
+      },
+      "scheme": "4–4–2",
+      "title": "Вторая волна",
+      "description": "Хаджин протаскивает мяч к штрафной. За спиной двух форвардов открывается полузащитник под прострел.",
+      "star": "ГИВАРД",
+      "number": 9,
+      "attack": 84,
+      "middle": 82,
+      "defence": 81,
+      "keeper": 78,
+      "spot": 76,
+      "portrait": "./textures/tv/cup-lan-0.webp"
+    },
+    {
+      "id": "lon",
+      "country": "Лондон Каннонс",
+      "short": "ЛОН",
+      "nation": "Англия",
+      "name": "ЛОНДОН КАННОНС",
+      "flag": "./textures/tv/club-lon.svg",
+      "club": true,
+      "colors": {
+        "primary": "#d41428",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/lon",
+      "change": {
+        "path": "./textures/kits/legends-lon-away.png",
+        "color": "#ffe05e"
+      },
+      "scheme": "4–4–1–1",
+      "title": "В разрез налево",
+      "description": "Беркампс опускается под пас. Овермарт набирает скорость вдоль бровки и замыкает диагональ.",
+      "star": "БЕРКАМПС",
+      "number": 10,
+      "attack": 93,
+      "middle": 88,
+      "defence": 91,
+      "keeper": 92,
+      "spot": 88,
+      "portrait": "./textures/tv/cup-lon-0.webp"
+    },
+    {
+      "id": "ksr",
+      "country": "Кайзер Пфальц",
+      "short": "КАЙ",
+      "nation": "Германия",
+      "name": "КАЙЗЕР ПФАЛЬЦ",
+      "flag": "./textures/tv/club-ksr.svg",
+      "club": true,
+      "colors": {
+        "primary": "#d51f3d",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/ksr",
+      "change": {
+        "path": "./textures/kits/legends-ksr-away.png",
+        "color": "#f5f2f2"
+      },
+      "scheme": "3–5–2",
+      "title": "Заброс из глубины",
+      "description": "Клинсмер начинает разбег из-за спины защитника. Крайние подают до того, как соперник успеет сесть глубже.",
+      "star": "КЛИНСМЕР",
+      "number": 18,
+      "attack": 87,
+      "middle": 85,
+      "defence": 85,
+      "keeper": 87,
+      "spot": 76,
+      "portrait": "./textures/tv/cup-ksr-0.webp"
+    },
+    {
+      "id": "lis",
+      "country": "Орлы Лиссабона",
+      "short": "ОЛС",
+      "nation": "Португалия",
+      "name": "ОРЛЫ ЛИССАБОНА",
+      "flag": "./textures/tv/club-lis.svg",
+      "club": true,
+      "colors": {
+        "primary": "#d91328",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/lis",
+      "change": {
+        "path": "./textures/kits/legends-lis-away.png",
+        "color": "#f7f4ec"
+      },
+      "scheme": "4–4–1–1",
+      "title": "Удар в касание",
+      "description": "Ортего ищет щель между линиями. Батистуро разворачивается на приёме или сразу бьёт с передачи.",
+      "star": "БАТИСТУРО",
+      "number": 11,
+      "attack": 93,
+      "middle": 89,
+      "defence": 88,
+      "keeper": 90,
+      "spot": 86,
+      "portrait": "./textures/tv/cup-lis-0.webp"
+    },
+    {
+      "id": "ein",
+      "country": "Эйндховен 13",
+      "short": "ЭЙН",
+      "nation": "Нидерланды",
+      "name": "ЭЙНДХОВЕН 13",
+      "flag": "./textures/tv/club-ein.svg",
+      "club": true,
+      "colors": {
+        "primary": "#f4f3ea",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/ein",
+      "change": {
+        "path": "./textures/kits/legends-ein-away.png",
+        "color": "#193043"
+      },
+      "scheme": "4–4–2",
+      "title": "Два дриблёра",
+      "description": "Финоди прорывается справа, Вильмос подбирает за форвардами. Йонкер готов перевести на другой край.",
+      "star": "ЙОНКЕР",
+      "number": 8,
+      "attack": 86,
+      "middle": 86,
+      "defence": 83,
+      "keeper": 84,
+      "spot": 84,
+      "portrait": "./textures/tv/cup-ein-0.webp"
+    },
+    {
+      "id": "hel",
+      "country": "Хельсинки 07",
+      "short": "ХЕЛ",
+      "nation": "Финляндия",
+      "name": "ХЕЛЬСИНКИ 07",
+      "flag": "./textures/tv/club-hel.svg",
+      "club": true,
+      "colors": {
+        "primary": "#2458b9",
+        "gk": "#803c9c"
+      },
+      "file": "clubs/hel",
+      "change": {
+        "path": "./textures/kits/legends-hel-away.png",
+        "color": "#fff4db"
+      },
+      "scheme": "4–5–1",
+      "title": "Один на острие",
+      "description": "Пять полузащитников ищут Дьюрена длинным пасом. Леонарден первым приходит на скидку.",
+      "star": "ЛЕОНАРДЕН",
+      "number": 8,
+      "attack": 81,
+      "middle": 84,
+      "defence": 81,
+      "keeper": 81,
+      "spot": 80,
+      "portrait": "./textures/tv/cup-hel-0.webp"
+    }
+  ],
   "id": "retro-legends",
   "title": "РЕТРО-ЛЕГЕНДЫ 98",
   "licensing": "clean",

@@ -1,17 +1,18 @@
-// В памяти остаётся только одна пара из 36 футболистов. При смене пары
-// загружаем новую афишу, сохраняя настройки и ход розыгрыша независимо.
+// В памяти остаётся только одна пара из 36 футболистов. Кубок мира и
+// Лига корон хранятся отдельно, даже когда открыты в разных вкладках.
 import {createCup,currentGame,restoreCup,saveData,recordGame,stagesFor,whenAndWhere} from './cup.js';
 import {mountCupView} from './cup-view.js';
 import {el,pressed,active} from './menu-ui.js';
 
-const key='football98.cup.1';
+const keys={cup:'football98.cup.1',league:'football98.league.1'};
 const ticket=cup=>cup.seed+'-'+cup.round;
+const kind=cup=>cup.version===3?'league':'cup';
 function storage() {
   for(const id of ['localStorage','sessionStorage']){
     try {
       const db=window[id];
-      db.setItem(key+'.check','1');
-      db.removeItem(key+'.check');
+      db.setItem(keys.cup+'.check','1');
+      db.removeItem(keys.cup+'.check');
       return {db,temporary:id==='sessionStorage'};
     } catch { /* Приватное окно может разрешать только текущую вкладку. */ }
   }
@@ -19,70 +20,75 @@ function storage() {
 }
 
 export function mountCompetition(menu,pack,{side,mode}) {
-  const teams=pack.catalog, q=menu.query, {db,temporary}=storage();
-  const read=()=>{
-    try {return restoreCup(teams,JSON.parse(db?.getItem(key)||'null'));}
+  const {catalog,clubs=[],pair,venue}=pack, q=menu.query, {db,temporary}=storage();
+  const modes={cup:catalog,league:clubs};
+  const read=tab=>{
+    try {return restoreCup(modes[tab],JSON.parse(db?.getItem(keys[tab])||'null'));}
     catch {return null;}
   };
-  let cup=read(), live=null, warning='';
+  const defaultTab=pack.teams[0].club?'league':'cup';
+  let tab=clubs.length && q.has('league')?'league':q.has('cup')?'cup':defaultTab;
+  let cup=read(tab), live=null, warning='';
   const save=next=>{
     try {
       if(!db)throw Error('storage');
-      db.setItem(key,JSON.stringify(saveData(next)));
-      cup=next;
+      db.setItem(keys[kind(next)],JSON.stringify(saveData(next)));
+      warning='';
       return true;
     } catch {
       warning='Браузер не сохранил турнир. Проверь доступ к хранилищу.';
       return false;
     }
   };
-  const pair=pack.pair;
   const pick=el('sg-pair'), open=el('sg-cup'), gate=el('sound-gate');
-  const venue=pack.venue;
-  const update=(game=null)=>{
-    live=game;
-    const stage=game?.bronze?'Матч за 3-е место':game && stagesFor(cup)[cup.round];
-    const title=game?['Кубок мира',stage,whenAndWhere(game)].filter(Boolean).join(' · '):venue;
+  const update=(event=null)=>{
+    live=event;
+    const game=event && currentGame(event);
+    const stage=game?.bronze?'Матч за 3-е место':game && stagesFor(event)[event.round];
+    const title=game?[event.version===3?'Лига корон':'Кубок мира',stage,whenAndWhere(game)].filter(Boolean).join(' · '):venue;
     pack.venue=title;
     el('mc-venue').textContent=el('sg-venue').textContent=title;
-    pick.textContent=game?'К таблице':'Выбрать сборные';
+    pick.textContent=game?'К таблице':'Выбрать команды';
     gate.classList.toggle('cup-fixture',!!game);
     for(const [i,b] of [...el('side-modes').children].entries())
-      b.disabled=!!game && i<2 && pair[i]!==cup.player;
+      b.disabled=!!game && i<2 && pair[i]!==event.player;
     pressed(open,!!game);
     pressed(el('sg-match'),!game && !menu.series);
     if(game) {
       mode(false);
       pressed(el('sg-match'),false);
-      side(pair[0]===cup.player?'home':'away');
+      side(pair[0]===event.player?'home':'away');
     }
   };
+  function address(event=null,board=false){
+    const url=new URL(location.href);
+    for(const key of ['friendly','mode','cup','league'])url.searchParams.delete(key);
+    if(event)url.searchParams.set(kind(event),ticket(event));
+    else if(board)url.searchParams.set(tab,'1');
+    return url;
+  }
   const detach=(board=false)=>{
     if(live)update();
-    const url=new URL(location.href);
-    url.searchParams.delete('friendly');
-    url.searchParams.delete('mode');
-    if(board)url.searchParams.set('cup','1');else url.searchParams.delete('cup');
-    history.replaceState(null,'',url);
+    history.replaceState(null,'',address(null,board));
   };
-  const navigate=(ids,token)=>{
-    const url=new URL(location.href);
+  const navigate=(ids,event=null)=>{
+    const url=address(event);
     url.searchParams.set('pair',ids.join('-'));
-    url.searchParams.delete('friendly');
     url.searchParams.delete('side');
-    url.searchParams.delete('mode');
     url.searchParams.set('sound',active(el('sg-sound'))?'1':'0');
-    if(token)url.searchParams.set('cup',token);else url.searchParams.delete('cup');
     location.assign(url);
   };
-  const view=mountCupView(teams,pair,{
+  const view=mountCupView([...catalog,...clubs],pair,{
     get cup(){return cup;},
+    get league(){return tab==='league';},
+    hasClubs:!!clubs.length,
     get warning(){return warning;},
     note:!db?'Для турнира нужен доступ к хранилищу браузера.':
       temporary?'Сохранение действует в этой вкладке':'Автосохранение после каждого матча',
+    show,
     create(id) {
-      const next=createCup(teams,id,Math.floor(Math.random()*4294967296));
-      if(save(next)){warning='';detach(true);}
+      const next=createCup(modes[tab],id,Math.floor(Math.random()*4294967296));
+      if(save(next)){cup=next;detach(true);}
       view.show('cup');
     },
     friendly(ids) {
@@ -94,50 +100,53 @@ export function mountCompetition(menu,pack,{side,mode}) {
     },
     prepare(){
       const game=currentGame(cup);
-      if(game.a!==pair[0] || game.b!==pair[1])return navigate([game.a,game.b],ticket(cup));
-      const url=new URL(location.href);
-      url.searchParams.delete('friendly');
-      url.searchParams.set('cup',ticket(cup));
-      history.replaceState(null,'',url);
-      update(game);
+      if(game.a!==pair[0] || game.b!==pair[1])return navigate([game.a,game.b],cup);
+      history.replaceState(null,'',address(cup));
+      update(cup);
       view.close();
       el('sg-yes').focus({preventScroll:true});
     },
   });
-  function show(page='cup'){
-    cup=read();
-    if(live && (!cup || !currentGame(cup) || new URL(location.href).searchParams.get('cup')!==ticket(cup)))detach();
-    view.show(page);
+  function show(page=live?kind(live):tab){
+    if(page==='cup' || page==='league')tab=page;
+    if(page==='friendly')tab=defaultTab;
+    if(page==='clubs')tab='league';
+    cup=read(tab);
+    // Просмотр второго турнира не должен снять первый с афиши.
+    if(live && kind(live)===tab && (!cup || !currentGame(cup) || ticket(live)!==ticket(cup)))detach();
+    view.show(page==='friendly'||page==='clubs'?'friendly':'cup');
   }
   open.onclick=()=>show();
-  pick.onclick=()=>show(live?'cup':'friendly');
+  pick.onclick=()=>show(live?kind(live):'friendly');
   el('sg-match').onclick=()=>show('friendly');
   el('sg-penalties').onclick=()=>{detach();mode(true);};
   const game=cup && currentGame(cup);
-  if(game && q.get('cup')===ticket(cup) && game.a===pair[0] && game.b===pair[1])update(game);
-  else if(q.has('cup'))show();
-  else if(q.has('friendly'))show('friendly');
+  if(game && q.get(tab)===ticket(cup) && game.a===pair[0] && game.b===pair[1])update(cup);
+  else if(q.has(tab))show(tab);
+  else if(q.has('friendly'))show(q.get('friendly')==='clubs' && clubs.length?'clubs':'friendly');
   return {
     view, show,
     begin(){
       if(!live)return null;
-      const token=ticket(cup);
+      const token=ticket(live), source=kind(live), game=currentGame(live);
       let finished=false;
       return {
-        knockout:live.group==null,
+        league:source==='league',first:game.first,
+        knockout:game.group==null && !game.opening,
         finish(m){
           if(finished)return;
-          const stored=read();
+          const stored=read(source);
           if(!stored || ticket(stored)!==token || currentGame(stored)?.a!==pair[0] || currentGame(stored)?.b!==pair[1]){
             warning='Турнир уже изменён в другой вкладке. Сохранённый результат оставлен без изменений.';
             return;
           }
           const f=m.fixture;
           recordGame(stored,{score:m.score,pens:f.series?.score,forfeit:f.abandoned,
-            golden:!f.abandoned && f.period>2 && !f.series});
+            golden:!f.abandoned && !game.first && f.period>2 && !f.series,
+            extra:!!game.first && f.period>2});
           finished=save(stored);
         },
-        home(){detach();show();}
+        home(){tab=source;detach(true);show(source);}
       };
     }
   };

@@ -11,7 +11,7 @@
 
 import {dressTeams} from './strips.js';
 
-const REVISION = '?v=contact155';
+const REVISION = '?v=crowns98';
 const REGISTRY = './data/packs.json' + REVISION;
 
 // Если паки не прочитались, игра обязана открыться: стадион, мяч и управление
@@ -42,11 +42,11 @@ async function loadPack() {
   // Пути к составам — относительно папки пака (это его данные),
   // пути к текстурам — от корня сайта (они общие для всех паков).
   const ids=new URLSearchParams(location.search).get('pair')?.split('-') || [];
-  const pair=ids.map(id=>pack.cup?.teams.find(t=>t.id===id));
-  const chosen=pair.length===2 && pair.every(Boolean) && pair[0]!==pair[1];
+  const pair=ids.map(id=>pack.cup?.teams.find(t=>t.id===id) || pack.clubs?.find(t=>t.id===id));
+  const chosen=pair.length===2 && pair.every(Boolean) && pair[0]!==pair[1] && !!pair[0].club===!!pair[1].club;
   const files=chosen ? pair.map(t=>t.file) : ['home','away'];
   const [home,away,bench] = await Promise.all([
-    ...files.map(key=>fetchJSON(base+(pack.teams[key] || 'teams/'+key+'.json')+REVISION)),
+    ...files.map(key=>fetchJSON(base+(pack.teams[key] || (pair[0]?.club?'':'teams/')+key+'.json')+REVISION)),
     pack.reserves && files.some(key=>pack.teams[key]) ? fetchJSON(base + pack.reserves + REVISION).catch(e=>{
       console.warn('Заявка запасных недоступна. Играем стартовым составом.',e);
       return null;
@@ -61,7 +61,7 @@ async function loadPack() {
     id,
     title: pack.title || FALLBACK.title,
     venue: chosen ? FALLBACK.venue : pack.venue || FALLBACK.venue,
-    catalog:pack.cup?.teams, pair:selected?.map(t=>t.id),
+    catalog:pack.cup?.teams, clubs:pack.clubs, pair:selected?.map(t=>t.id),
     textures: { boards: null, ball: null, channelLogo: null, ...(pack.textures || {}) },
     teams,
   };

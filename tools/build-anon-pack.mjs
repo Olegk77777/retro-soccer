@@ -3,7 +3,8 @@
 // Читает пак с реальной атрибутикой (data/packs/wc98-real), накладывает карту
 // псевдонимов (data/packs/retro-legends/aliases.json) и пишет готовый публичный
 // пак. Реальные составы остаются единственным источником истины: правим их —
-// перезапускаем скрипт, публичный пак обновляется сам.
+// перезапускаем скрипт, публичный пак обновляется сам. Клубы из data/clubs98.json используют
+// те же карточки и псевдонимы.
 //
 // Запуск:  node tools/build-anon-pack.mjs
 //
@@ -13,6 +14,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { clubPack } from './club-pack.mjs';
 import { cupPack } from './cup-pack.mjs';
 import { auditTeam, researchBrief } from './scout.mjs';
 
@@ -67,6 +69,9 @@ if (missing.length) {
 }
 
 const {squads,cup}=cupPack(teams);
+const clubs=clubPack(cup,{...teams,...squads},readJSON(resolve(PACKS,TARGET,'reserves.json')));
+mkdirSync(resolve(PACKS,TARGET,'clubs'),{recursive:true});
+for(const [id,team] of Object.entries(clubs.squads))writeJSON(resolve(PACKS,TARGET,'clubs/'+id+'.json'),team);
 mkdirSync(resolve(PACKS, TARGET, 'teams'), { recursive: true });
 writeJSON(resolve(PACKS, TARGET, 'teams/home.json'), teams.home);
 writeJSON(resolve(PACKS, TARGET, 'teams/away.json'), teams.away);
@@ -74,6 +79,7 @@ writeJSON(resolve(PACKS, TARGET, 'teams/away.json'), teams.away);
 for(const [id,squad] of Object.entries(squads))writeJSON(resolve(PACKS,TARGET,'teams/'+id+'.json'),squad);
 writeJSON(resolve(PACKS, TARGET, 'pack.json'), {
   cup,
+  clubs: clubs.catalog,
   id: aliases.id,
   title: aliases.title,
   licensing: 'clean',
@@ -94,3 +100,4 @@ writeJSON(resolve(PACKS, TARGET, 'pack.json'), {
 console.log(`Готово: пак ${TARGET} собран из ${aliases.source}.`);
 console.log('  сборных в Кубке мира',cup.teams.length);
 console.log('  псевдонимов в дополнительных заявках',Object.values(squads).reduce((n,t)=>n+t.squad.length+t.bench.length,0));
+console.log('  клубов в Лиге корон',clubs.catalog.length);

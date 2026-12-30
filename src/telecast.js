@@ -29,6 +29,7 @@ export function clockText(seconds, period = 2) {
 export function paintFlag(element, team) {
   if (!element) return;
   element.classList.add('flag');
+  element.classList.toggle('crest',!!team.club);
   element.style.backgroundColor = team.colors.primary;
   element.style.backgroundImage = team.flag ? `url("${team.flag}")` : 'none';
 }

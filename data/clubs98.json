@@ -1,0 +1,495 @@
+[
+  {
+    "id": "zag",
+    "country": "Сава Загреб",
+    "short": "САЗ",
+    "nation": "Хорватия",
+    "shirt": "#2143b9 #f1f4fe #153ac1 #1d38ac",
+    "pattern": "diamonds",
+    "change": "#f8f8ec #2a4eaa #f1f2fa #f6f4e9",
+    "star": "cro10",
+    "players": "cro1 tun17 cro6 bul2 chi5 ksa2 col8 tun13 cro10 cro19 bul8 ksa1 cro20 cro3 bul16 bul19 cro11 par9",
+    "base": "cro",
+    "title": "Старт за спину",
+    "inPossession": "Два форварда расходятся к краям. Бобен подбирает мяч между линиями и ищет их за спиной защиты.",
+    "transition": "Крайние отходят в линию из пяти. После отбора первый пас идёт в центр.",
+    "set": {
+      "counterSpeed": 1.21,
+      "attWidth": 1.04
+    },
+    "numbers": "1 3 5 4 2 6 8 7 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "ams",
+    "country": "Атлас Амстердам",
+    "short": "АТЛ",
+    "nation": "Нидерланды",
+    "shirt": "#f4f6fc #c91c32 #f3f6f6 #f2f6f7",
+    "pattern": "pillar",
+    "change": "#17234d #f7c342 #151d44 #17234d",
+    "star": "ned4",
+    "players": "ned1 rsa3 ned4 rsa19 rsa11 den21 nga11 ned7 chi10 rsa17 nga20 rsa1 den3 ned5 nga6 den8 rsa10 rsa9",
+    "base": "ned",
+    "title": "Крылья на линии",
+    "inPossession": "Крайние стоят у бровок. Де Бюр переводит на свободный край, пока защитники смещаются к мячу.",
+    "transition": "При потере ближняя тройка запирает фланг. За высокой линией остаётся место.",
+    "set": {
+      "press": 1.15,
+      "lineHeight": 38
+    },
+    "numbers": "1 3 4 2 5 6 8 7 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "por",
+    "country": "Порту Азул",
+    "short": "ПАЗ",
+    "nation": "Португалия",
+    "shirt": "#143db4 #e9f6ff #1238ad #f3f6fa",
+    "pattern": "bars",
+    "change": "#ffde42 #0d325e #09246b #ffc621",
+    "star": "bra20",
+    "players": "col22 mar2 mar6 bra4 col13 mar18 col6 mar20 col10 bra20 mex17 bra12 bra14 mar3 mar19 bra16 bra17 col11",
+    "base": "bra",
+    "title": "Двойной обгон",
+    "inPossession": "Два опорных держат середину. Крайние защитники по очереди обегают полузащиту и подают на Бебети.",
+    "transition": "Опорные подбирают отскок перед штрафной и прерывают первый пас соперника.",
+    "set": {
+      "fullbackPush": 0.94,
+      "crossBias": 1.12
+    },
+    "numbers": "1 3 5 4 2 6 8 7 10 20 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "pir",
+    "country": "Олимп Пирей",
+    "short": "ОЛП",
+    "nation": "Греция",
+    "shirt": "#c92336 #f5f4ef #e42936 #de1c37",
+    "pattern": "bars",
+    "change": "#19233a #d9dbe1 #202e44 #19233a",
+    "star": "yug10",
+    "players": "yug1 jpn2 jpn4 yug3 jam2 yug4 bul14 ksa6 yug10 mar14 yug17 yug12 yug13 yug16 yug6 bul18 yug8 jpn18",
+    "base": "yug",
+    "title": "Ромб Пирея",
+    "inPossession": "Стойкавич получает мяч в вершине ромба. Один нападающий принимает в ноги, второй открывается под скидку.",
+    "transition": "При потере закрывают середину. За ширину отвечают крайние защитники.",
+    "set": {
+      "compact": 0.88,
+      "patience": 1.12
+    },
+    "numbers": "1 3 5 4 2 6 8 7 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "trn",
+    "country": "Ювента Турин",
+    "short": "ЮВТ",
+    "nation": "Италия",
+    "shirt": "#f6f5ef #1c1d28 #edebe7 #f4f4f0",
+    "pattern": "bars",
+    "change": "#152469 #ffda3a #232c5e #14236b",
+    "star": "fra10",
+    "players": "fra16 ita3 ita4 ita7 cro13 fra7 ned16 arg11 fra10 ita10 ita21 fra1 ita5 arg14 fra13 ita15 ita18 ita19",
+    "base": "yug",
+    "title": "Туринский ромб",
+    "inPossession": "Дюшам отбирает, Давиц доставляет мяч Зидалю, а Дель Пьери ищет коридор за крайним защитником.",
+    "transition": "При потере три полузащитника сходятся к мячу. Форварды ждут длинный пас.",
+    "set": {
+      "press": 1.12,
+      "compact": 0.92,
+      "lineHeight": 35
+    },
+    "numbers": "1 3 5 4 2 14 26 7 21 10 11 12 13 6 15 16 17 18"
+  },
+  {
+    "id": "ist",
+    "country": "Галата Стар",
+    "short": "ГАЛ",
+    "nation": "Турция",
+    "shirt": "#d12c26 #ffc32c #951e2a #aa2330",
+    "pattern": "halves",
+    "change": "#fff3df #a71927 #fbf0de #fff9f3",
+    "star": "rou10",
+    "players": "bra1 rou8 rou6 irn4 irn17 rsa7 irn9 rou10 rou16 rou11 irn11 rou22 rou4 rou20 rou18 rou19 rou17 usa20",
+    "base": "mar",
+    "title": "Левая Хаджу",
+    "inPossession": "Крайние растягивают линию. Хаджу получает мяч в центре под удар или мягкую передачу между защитниками.",
+    "transition": "При отборе сразу ищут десятку. Если она закрыта, мяч уходит на фланг.",
+    "set": {
+      "directness": 1.08,
+      "fullbackPush": 0.68
+    },
+    "numbers": "1 3 5 4 2 6 8 10 7 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "bil",
+    "country": "Львы Бильбао",
+    "short": "ЛЬВ",
+    "nation": "Испания",
+    "shirt": "#e3ded9 #ba162c #141d29 #1a2025",
+    "pattern": "bars",
+    "change": "#134646 #ffce31 #14342a #173835",
+    "star": "esp17",
+    "players": "chi1 mex13 esp4 chi7 chi15 esp17 chi8 mex19 esp18 ksa10 mex15 mex12 esp5 esp15 mex4 mex6 mex21 tun18",
+    "base": "den",
+    "title": "Фланг и подбор",
+    "inPossession": "Эчевери уходит с края в центр. Защитник подхватывает мяч и грузит в штрафную на двух нападающих.",
+    "transition": "При выносе полузащитники выходят вперёд за вторым мячом.",
+    "set": {
+      "crossBias": 1.35,
+      "boxRunners": 5
+    },
+    "numbers": "1 3 5 4 2 17 8 7 10 9 11 12 13 14 15 16 6 18"
+  },
+  {
+    "id": "tro",
+    "country": "Розенфьорд",
+    "short": "РОЗ",
+    "nation": "Норвегия",
+    "shirt": "#f3f0eb #232a35 #242429 #f4f1f2",
+    "pattern": "ridge",
+    "change": "#151e2b #fcdb3c #1d1f30 #171e2c",
+    "star": "nor22",
+    "players": "nor1 nor5 den4 den6 sco22 nor21 nor10 nor22 cmr20 nor9 sco7 nor12 nor3 den2 den15 nor7 jam11 col15",
+    "base": "mex",
+    "title": "Тройка на краю",
+    "inPossession": "Странде поддерживает тройку впереди. Форвард сбрасывает под рывок из глубины.",
+    "transition": "После отбора сразу ищут свободного игрока по диагонали.",
+    "set": {
+      "directness": 1.14,
+      "attWidth": 1.09
+    },
+    "numbers": "1 3 5 4 2 6 8 22 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "grz",
+    "country": "Шторм Грац",
+    "short": "ШТГ",
+    "nation": "Австрия",
+    "shirt": "#22222c #f8f6f0 #1c202a #171820",
+    "pattern": "ridge",
+    "change": "#e9f5fc #163665 #f6f4e9 #f0f7ff",
+    "star": "aut9",
+    "players": "aut1 tun3 aut5 jam5 aut15 aut8 aut17 ksa7 aut13 aut9 aut19 aut16 aut3 bel22 ksa20 aut18 aut14 jpn9",
+    "base": "aut",
+    "title": "Либеро на подхвате",
+    "inPossession": "Крайние держат ширину, а Вастен и Полстен делят ближнюю и дальнюю штанги.",
+    "transition": "Свободный защитник читает забросы за спину двум опекунам.",
+    "set": {
+      "lineHeight": 28,
+      "crossBias": 1.2
+    },
+    "numbers": "1 3 5 4 2 6 8 7 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "msk",
+    "country": "Спарта Москва",
+    "short": "СПМ",
+    "nation": "Россия",
+    "shirt": "#c52839 #f4f5f4 #fff8ef #d52132",
+    "pattern": "belt",
+    "change": "#f9f3e9 #b9152b #c82132 #fdf6f7",
+    "star": "bul10",
+    "players": "bul1 kor17 bul3 kor5 kor2 kor7 bul6 bul11 bul10 kor10 rou9 kor1 bul5 bul4 kor12 kor8 rou15 kor11",
+    "base": "bel",
+    "title": "Пас под третий шаг",
+    "inPossession": "Балакен придерживает мяч. Первый форвард играет в стенку, второй ускоряется из слепой зоны.",
+    "transition": "Ближний полузащитник встречает игрока с мячом, партнёры закрывают пас внутрь.",
+    "set": {
+      "patience": 1.15,
+      "compact": 0.9
+    },
+    "numbers": "1 3 5 4 2 6 8 7 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "mad",
+    "country": "Рей Мадрид",
+    "short": "РЕЙ",
+    "nation": "Испания",
+    "shirt": "#fcfbf4 #382179 #f5f4ee #fffcf6",
+    "pattern": "piping",
+    "change": "#241665 #f4c853 #2c1e62 #261460",
+    "star": "esp10",
+    "players": "par1 bra6 esp6 arg5 bra2 yug7 fra19 bra18 esp10 jpn8 esp7 jpn20 arg3 esp2 arg6 esp16 arg20 arg19",
+    "base": "esp",
+    "title": "Свободная девятка",
+    "inPossession": "Раульо отступает к мячу. В свободную зону врывается Морьенте, слева разгоняется Карлес.",
+    "transition": "В центре остаётся страховка. После перехвата сразу ищут рывок на левом краю.",
+    "set": {
+      "fullbackPush": 0.96,
+      "counterSpeed": 1.13
+    },
+    "numbers": "1 3 4 2 5 6 8 10 7 11 9 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "mil",
+    "country": "Интерна Милан",
+    "short": "ИНМ",
+    "nation": "Италия",
+    "shirt": "#2041a7 #101324 #181a24 #1e202d",
+    "pattern": "bars",
+    "change": "#f9f9ef #092493 #eaeaff #f6f4ed",
+    "star": "bra9",
+    "players": "ita12 bra3 arg2 ita14 arg8 ita11 ita17 arg22 chi9 bra9 fra6 ita22 ita2 arg4 ita6 ita16 chi20 bra11",
+    "base": "arg",
+    "title": "Спринт через центр",
+    "inPossession": "Роландо открывается между центральными. Заморен отвлекает ближнего, Дзанелли подключается справа.",
+    "transition": "Соперника заманивают на свою половину, чтобы оставить место для разгона.",
+    "set": {
+      "lineHeight": 30,
+      "counterSpeed": 1.27,
+      "inSpaceBias": 0.86
+    },
+    "numbers": "1 3 5 2 6 7 8 4 18 9 11 12 13 14 15 16 17 10"
+  },
+  {
+    "id": "bro",
+    "country": "Брондхольм",
+    "short": "БРО",
+    "nation": "Дания",
+    "shirt": "#fee239 #183484 #1b3596 #f9e342",
+    "pattern": "chevron",
+    "change": "#152867 #f2e365 #12215d #132263",
+    "star": "den10",
+    "players": "cmr1 chi4 jam17 par16 den12 den10 den7 ksa16 sco10 jam18 den18 den16 den13 den5 cmr19 den14 tun8 tun11",
+    "base": "den",
+    "title": "Датская пауза",
+    "inPossession": "Лаудрен стягивает соперника к краю, затем режет передачей центр под рывок Мёльсена.",
+    "transition": "После потери отступают двумя линиями по четыре и сужают пространство перед штрафной.",
+    "set": {
+      "patience": 1.18,
+      "lineHeight": 29
+    },
+    "numbers": "1 3 5 4 2 10 8 7 6 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "mun",
+    "country": "Бавар Мюнхен",
+    "short": "БАВ",
+    "nation": "Германия",
+    "shirt": "#162968 #dc2331 #17214c #15205a",
+    "pattern": "ribs",
+    "change": "#faf9ec #b72531 #f4f8fa #f4f5fa",
+    "star": "ger8",
+    "players": "ger1 fra15 ger8 irn6 ger21 ger16 irn2 kor6 ger3 ger20 irn10 irn1 ger6 ger17 ger4 ita9 ger7 ger9",
+    "base": "ger",
+    "title": "Воздух над штрафной",
+    "inPossession": "Подачи с двух краёв на Бирхольфа и Дайера. Маттейс поднимается за подбором.",
+    "transition": "Тройка сзади держит штрафную. При отборе крайние сразу набирают скорость.",
+    "set": {
+      "crossBias": 1.31,
+      "boxRunners": 5,
+      "press": 1.09
+    },
+    "numbers": "1 3 8 4 2 6 5 7 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "mcr",
+    "country": "Манчестер Редс",
+    "short": "МАН",
+    "nation": "Англия",
+    "shirt": "#cf1830 #f5f4ea #fafafa #161622",
+    "pattern": "piping",
+    "change": "#f1f5eb #18224f #172450 #ffffff",
+    "star": "eng7",
+    "players": "den1 eng3 ned3 eng4 nor4 cmr10 eng16 usa21 eng7 eng20 eng9 jam1 eng6 sco6 eng5 nor6 eng11 jam22",
+    "base": "den",
+    "title": "Правая Бекхена",
+    "inPossession": "Бекхен подаёт с ходу на Ширена. Оуэнс ускоряется на отскок, Скоулер набегает из глубины.",
+    "transition": "После потери давят у бровки. В контратаке первый пас идёт на правый край.",
+    "set": {
+      "attWidth": 1.13,
+      "crossBias": 1.32,
+      "counterSpeed": 1.22,
+      "press": 1.15
+    },
+    "numbers": "1 3 6 4 2 5 18 8 7 9 11 12 13 14 15 16 17 10"
+  },
+  {
+    "id": "bcn",
+    "country": "Барселона Блау",
+    "short": "БЛА",
+    "nation": "Испания",
+    "shirt": "#1d3688 #af173e #163484 #1c3275",
+    "pattern": "bars",
+    "change": "#ff9d35 #242865 #ff8b26 #ff9537",
+    "star": "bra10",
+    "players": "esp1 mex7 bra5 fra5 esp12 mex8 col19 esp21 bra10 ned9 yug9 esp13 esp20 ned2 ned20 ned10 fra18 esp19",
+    "base": "ned",
+    "title": "Смена фланга",
+    "inPossession": "Ривальди смещается с левого края под удар. Клейверт занимает центр и освобождает дальнюю штангу.",
+    "transition": "Быстро сжимают поле вокруг мяча. Защитникам приходится высоко встречать контратаку.",
+    "set": {
+      "press": 1.18,
+      "lineHeight": 39,
+      "patience": 1.14
+    },
+    "numbers": "1 3 5 4 2 6 8 21 11 19 7 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "ath",
+    "country": "Панатикос",
+    "short": "ПАН",
+    "nation": "Греция",
+    "shirt": "#126344 #f5fff5 #f7f8e9 #196943",
+    "pattern": "ribs",
+    "change": "#f6fded #12703a #114937 #f5fdef",
+    "star": "cro7",
+    "players": "nga1 nga3 nga8 rsa5 jpn3 cro7 jpn6 nga10 jam6 nga14 bul7 nga12 nga5 nga2 cro21 nga18 nga13 ksa9",
+    "base": "tun",
+    "title": "Ромб у штрафной",
+    "inPossession": "Окочи разворачивается под нападающими и ведёт на защитника. Крайние предлагают короткий пас.",
+    "transition": "Без мяча ромб сужается, ближний защитник выходит на фланг.",
+    "set": {
+      "compact": 0.87,
+      "lineHeight": 31
+    },
+    "numbers": "1 3 5 4 2 7 8 6 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "kyv",
+    "country": "Династия Киев",
+    "short": "ДКВ",
+    "nation": "Украина",
+    "shirt": "#f4f9ff #1b62ce #f0f7fd #f5fbff",
+    "pattern": "wings",
+    "change": "#183ba2 #fef6fa #0f3bba #193fac",
+    "star": "cro9",
+    "players": "rou12 cro17 yug11 rou5 rou2 jpn10 cro14 yug20 ger10 cro9 chi11 cro12 cro15 yug2 cro4 yug15 cro8 yug22",
+    "base": "bel",
+    "title": "Киевская пружина",
+    "inPossession": "Шукар и Салос стартуют в разные стороны. Хэссен в одно касание отправляет мяч в свободный коридор.",
+    "transition": "Две четвёрки перекрывают центр. После перехвата сразу ускоряются оба форварда.",
+    "set": {
+      "counterSpeed": 1.29,
+      "press": 1.12,
+      "inSpaceBias": 0.86,
+      "compact": 0.88,
+      "directness": 1.15
+    },
+    "numbers": "1 3 5 4 2 6 8 7 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "lan",
+    "country": "Расинг Артуа",
+    "short": "РАР",
+    "nation": "Франция",
+    "shirt": "#ffcc1b #b91728 #141624 #efbf19",
+    "pattern": "bars",
+    "change": "#172961 #f0ca36 #10285f #162559",
+    "star": "fra9",
+    "players": "mar12 cmr3 cmr4 cmr6 cmr15 ksa14 tun14 mar7 mar8 fra9 cmr21 tun1 fra12 mar15 cmr8 mar17 tun15 mar9",
+    "base": "mar",
+    "title": "Вторая волна",
+    "inPossession": "Хаджин протаскивает мяч к штрафной. За спиной двух форвардов открывается полузащитник под прострел.",
+    "transition": "При потере сразу встречают у бровки и стараются вернуть мяч перед чужой штрафной.",
+    "set": {
+      "lineHeight": 36,
+      "press": 1.17,
+      "boxRunners": 5
+    },
+    "numbers": "1 3 5 4 2 6 8 7 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "lon",
+    "country": "Лондон Каннонс",
+    "short": "ЛОН",
+    "nation": "Англия",
+    "shirt": "#d41428 #fff7e7 #f5f6ed #cc2337",
+    "pattern": "sleeves",
+    "change": "#ffe05e #13205f #13205f #fbe24e",
+    "star": "ned8",
+    "players": "eng1 fra3 fra8 eng2 sco8 ned14 fra17 eng14 mex11 ned8 den11 eng13 eng12 fra2 eng8 fra14 eng15 eng10",
+    "base": "col",
+    "title": "В разрез налево",
+    "inPossession": "Беркампс опускается под пас. Овермарт набирает скорость вдоль бровки и замыкает диагональ.",
+    "transition": "Компактная четвёрка сзади ловит форвардов в офсайд. После отбора ищут левый край.",
+    "set": {
+      "lineHeight": 36,
+      "counterSpeed": 1.2,
+      "attWidth": 1.09
+    },
+    "numbers": "1 3 5 4 2 11 17 7 6 10 8 12 13 14 15 16 9 18"
+  },
+  {
+    "id": "ksr",
+    "country": "Кайзер Пфальц",
+    "short": "КАЙ",
+    "nation": "Германия",
+    "shirt": "#d51f3d #1b1c25 #c72235 #b61d2e",
+    "pattern": "diamonds",
+    "change": "#f5f2f2 #d11f26 #fbf5ef #fcf7ee",
+    "star": "ger18",
+    "players": "mex1 kor20 col5 mex2 jam15 ger13 aut22 bel6 usa13 ger18 cmr7 ger12 aut4 ger19 ger2 aut2 aut10 ger11",
+    "base": "ger",
+    "title": "Заброс из глубины",
+    "inPossession": "Клинсмер начинает разбег из-за спины защитника. Крайние подают до того, как соперник успеет сесть глубже.",
+    "transition": "В обороне фланги отходят к тройке центральных, впереди остаются два адресата.",
+    "set": {
+      "directness": 1.2,
+      "lineHeight": 29,
+      "crossBias": 1.27
+    },
+    "numbers": "1 3 5 4 2 6 8 7 10 18 11 12 13 14 15 16 17 9"
+  },
+  {
+    "id": "lis",
+    "country": "Орлы Лиссабона",
+    "short": "ОЛС",
+    "nation": "Португалия",
+    "shirt": "#d91328 #f5f6e9 #f9fbfb #da1028",
+    "pattern": "wings",
+    "change": "#f7f4ec #16353d #1b252c #f6f4ea",
+    "star": "arg9",
+    "players": "arg1 irn21 par4 par5 par2 par10 bra8 par13 arg10 arg7 arg9 arg17 arg13 bra13 bra15 arg16 par21 par15",
+    "base": "col",
+    "title": "Удар в касание",
+    "inPossession": "Ортего ищет щель между линиями. Батистуро разворачивается на приёме или сразу бьёт с передачи.",
+    "transition": "Дунго остаётся перед защитой, чтобы обрывать быстрые ответы через центр.",
+    "set": {
+      "directness": 1.12,
+      "press": 1.05
+    },
+    "numbers": "1 3 5 4 2 6 8 7 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "ein",
+    "country": "Эйндховен 13",
+    "short": "ЭЙН",
+    "nation": "Нидерланды",
+    "shirt": "#f4f3ea #d02b33 #22212a #f2f4e9",
+    "pattern": "pinstripe",
+    "change": "#193043 #f2d448 #122e42 #1a3d55",
+    "star": "ned6",
+    "players": "bel1 bel5 nga15 bel3 bel14 bel21 ned6 bel7 nga7 bel8 bel10 ned18 ned15 bel11 bel15 ned11 ned12 ned17",
+    "base": "nga",
+    "title": "Два дриблёра",
+    "inPossession": "Финоди прорывается справа, Вильмос подбирает за форвардами. Йонкер готов перевести на другой край.",
+    "transition": "Крайние полузащитники высоко встречают пас вдоль бровки.",
+    "set": {
+      "attWidth": 1.15,
+      "press": 1.13
+    },
+    "numbers": "1 3 5 4 2 6 8 7 10 9 11 12 13 14 15 16 17 18"
+  },
+  {
+    "id": "hel",
+    "country": "Хельсинки 07",
+    "short": "ХЕЛ",
+    "nation": "Финляндия",
+    "shirt": "#2458b9 #f8faff #f1f7ff #2458bd",
+    "pattern": "pinstripe",
+    "change": "#fff4db #2171c9 #fff8ec #fffff5",
+    "star": "nor8",
+    "players": "sco1 ksa13 usa5 sco5 usa2 sco11 nor8 sco14 usa9 nor17 sco9 usa18 nor15 nor2 jam3 sco17 usa10 usa7",
+    "base": "nor",
+    "title": "Один на острие",
+    "inPossession": "Пять полузащитников ищут Дьюрена длинным пасом. Леонарден первым приходит на скидку.",
+    "transition": "Плотные линии у своей штрафной. При отборе не задерживаются в середине.",
+    "set": {
+      "directness": 1.24,
+      "compact": 0.89,
+      "lineHeight": 27
+    },
+    "numbers": "1 3 5 4 2 6 8 7 10 9 11 12 13 14 15 16 17 18"
+  }
+]

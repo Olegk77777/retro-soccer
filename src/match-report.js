@@ -1,4 +1,5 @@
 // Аналитика в стиле телестудии. Карту рисуем один раз при открытии.
+import { aggregate,tieLead } from './europe.js';
 import { mountPlan } from './game-plan.js';
 import { CONFIG } from './config.js';
 import { paintFlag } from './telecast.js';
@@ -65,17 +66,24 @@ export function presentReport(m) {
     el('report-penalties').hidden=true;
     el('report-menu').hidden=true;
     if(half && m.fixture.period>=2) {
-      el('report-title').textContent='Дополнительное время · Золотой гол';
+      el('report-title').textContent=m.cup.first?'Дополнительное время':'Дополнительное время · Золотой гол';
       el('report-next').textContent=m.fixture.period===2?'ПЕРВЫЕ 15 МИН':'ЕЩЁ 15 МИН';
     }
     if(end) {
       if(m.needsSeries)el('report-title').textContent='Ничья после 120 минут';
       if(m.goldenGoal)el('report-title').textContent='Золотой гол';
       if(m.fixture.abandoned)el('report-title').textContent='Технический результат';
-      el('report-next').textContent=m.needsSeries?'СЕРИЯ ПЕНАЛЬТИ':'КУБОК МИРА';
+      el('report-next').textContent=m.needsSeries?'СЕРИЯ ПЕНАЛЬТИ':m.cup.league?'ЛИГА КОРОН':'КУБОК МИРА';
     }
   }
   showSeries(m);
+  if(m.cup?.first && !m.fixture.abandoned) {
+    const total=aggregate(m.cup.first,m.score), lead=tieLead(m.cup.first,m.score);
+    const rule=total[0]===total[1] && lead?' · Выездные голы':'';
+    const title=end && !m.needsSeries ? 'Проходит '+m.teams[m.fixture.series?.winner ?? (lead>0?0:1)].data.short :
+      m.needsSeries?'Пенальти':el('report-title').textContent;
+    el('report-title').textContent=title+' · Сумма '+total.join(':')+rule;
+  }
   el('report-plan').hidden=!half || m.watching;
   const moments=m.replay.highlights.clips.length;
   el('report-review').hidden=!(half || end) || (!moments && m.replay.count<.5*m.replay.rate);

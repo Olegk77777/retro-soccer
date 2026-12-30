@@ -3,6 +3,7 @@
 // пас, кто открывается в поддержку. Сам никого не двигает — только раздаёт
 // назначения, «головы» игроков (fieldplayer.js) их исполняют.
 
+import { tieLead } from '../europe.js';
 import { matchRandom } from '../match-random.js';
 import { arrival, attackBase, chaseCost, supportAngles, routeValue, leadForRun, leadChannel, throughWindow } from './shape.js';
 import { wallTarget, findThird, liveLink, continuation, corridor } from './combination.js';
@@ -177,7 +178,7 @@ export class Team {
     if (frac < G.lateFrom) return 0;
     const idx = m.teams.indexOf(this);
     if (idx < 0) return 0; // пустышка автосимуляции в матче не играет
-    const diff = m.score[idx] - m.score[1 - idx];
+    const diff = tieLead(m.cup?.first,m.score)*(idx ? -1 : 1);
     if (diff === 0) return 0;
     const ramp = Math.min(1, (frac - G.lateFrom) / (G.rampTo - G.lateFrom));
     return Math.max(-1, Math.min(1, -diff)) * ramp;

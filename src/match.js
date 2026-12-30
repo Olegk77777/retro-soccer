@@ -3,6 +3,7 @@
 // решения принимают тренеры (ai/team.js) и головы игроков (ai/*.js),
 // человек управляет одним игроком через прежний Player.update.
 
+import { aggregate,tieLead } from './europe.js';
 import { matchRandom } from './match-random.js';
 import * as THREE from 'three';
 import { sanction, positionsForKick, aimKick, kickAxis, runUpDistance } from './free-kick.js';
@@ -234,6 +235,7 @@ export class Match {
       home: document.getElementById('sb-home'),
       away: document.getElementById('sb-away'),
       score: document.getElementById('sb-score'),
+      total: document.getElementById('sb-total'),
       advantage: document.getElementById('sb-advantage'),
       time: document.getElementById('sb-time'),
       period: document.getElementById('sb-period'),
@@ -330,9 +332,9 @@ export class Match {
   // Расстановка на розыгрыш с центра. kickingIdx — кто разыгрывает.
   get inCut() {return this.restart?.recovery || this.discipline?.cam || this.changes?.cam;}
   get watching() { return !this.teams.includes(this.humanTeam); }
-  get goldenGoal() {return this.cup?.knockout && this.fixture.period>2 && this.score[0]!==this.score[1];}
+  get goldenGoal() {return this.cup?.knockout && !this.cup.first && this.fixture.period>2 && this.score[0]!==this.score[1];}
   get needsSeries() {return this.cup?.knockout && !this.fixture.abandoned && !this.fixture.series &&
-    this.fixture.period===4 && this.score[0]===this.score[1];}
+    this.fixture.period===4 && !tieLead(this.cup.first,this.score);}
   get interval() { return this.state === 'halftime' || this.state === 'fulltime'; }
 
   chooseTeam(index) {
@@ -908,7 +910,7 @@ export class Match {
     }
     if (this.state === 'play' || this.state === 'restart') {
       if (this.fixture.advance(this,dt)) {
-        this.endPeriod(this.fixture.intervalAfter(this.cup?.knockout,this.score));
+        this.endPeriod(this.fixture.intervalAfter(this.cup?.knockout,this.score,this.cup?.first));
         return;
       }
       // Владение для плашки статистики — по кадрам живой игры, как в sim.js
@@ -2667,8 +2669,11 @@ export class Match {
   }
 
   startShootout(practice=false,first=this.teams.indexOf(this.humanTeam)) {
-    if(this.shootout || (!practice && (this.state!=='fulltime' || this.fixture.abandoned || this.fixture.series ||
-       this.score[0]!==this.score[1]))) return;
+    if(this.shootout)return;
+    if(!practice){
+      if(this.state!=='fulltime' || this.fixture.abandoned || this.fixture.series)return;
+      if(this.cup ? !this.needsSeries : this.score[0]!==this.score[1])return;
+    }
     if(practice) { this.clock=0;this.score=[0,0];this.kickoff(0); }
     this.shootout=new Shootout(this,practice,first<0 ? 0 : first);
     this.shootout.begin();
@@ -2830,7 +2835,11 @@ export class Match {
     // Табло меняется раз за игровую секунду, при голе — сразу.
     const second = Math.floor(this.clock);
     const score = this.score[0] + ':' + this.score[1];
-    if (this._hudScore !== score) {
+    const first=this.cup?.first;
+    if (this._hudScore !== score || this._firstLeg !== first) {
+      this._firstLeg=first;
+      this.hud.total.hidden=!first;
+      if(first)this.hud.total.textContent='Сумма '+aggregate(first,this.score).join(':');
       this.hud.score.textContent = score;
       this._hudScore = score;
     }

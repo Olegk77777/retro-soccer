@@ -76,7 +76,7 @@ export class Voice {
         }
         // Каждый игрок в своём файле. Читаем малыми группами, чтобы
         // не занять все соединения до загрузки звуков матча.
-        const names=new Set(this.pack.teams.flatMap(team=>team.squad.map(p=>p.name)));
+        const names=new Set(this.pack.teams.flatMap(team=>team.squad.concat(team.bench||[]).map(p=>p.name)));
         const active=bank.players.filter(p=>names.has(p.name));
         for(let i=0;i<active.length;i+=4) {
           await Promise.all(active.slice(i,i+4).map(p=>this.loadBank(p,decoder).catch(warn)));

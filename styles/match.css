@@ -119,6 +119,9 @@ body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz
 }
 @container (max-height:490px) {
   #stats-card { width:min(90cqw,126cqh); font-size:3.36cqh; }
+  #stats-body .st-row { padding-block:.13em; }
+  .match-breakdown { padding-block:.36em; }
+  .report-actions { padding-block:.36em; }
 }
 @container (aspect-ratio < 1/1) {
   #stats-card { font-size:min(4.2cqw,2.3cqh); width:min(92cqw,62cqh); }

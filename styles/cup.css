@@ -202,3 +202,86 @@
   #cover-links button { font-size:1.71cqw; letter-spacing:0; padding-inline:0; }
   .cover-top { gap:1.1cqw; }
 }
+
+/* Лига корон. Один и тот же щит на афише, в таблице и в эфире. */
+#tv-screen .flag.crest {
+  aspect-ratio:1; background-color:transparent !important; box-shadow:none;
+  background-size:contain; background-position:center; background-repeat:no-repeat;
+  filter:drop-shadow(0 1px 1px #06133285);
+}
+#sb-total {
+  position:absolute; top:100%; right:0; padding:.22em .72em; font-size:.76em;
+  color:var(--tv-gold); background:var(--tv-ink); text-transform:uppercase;
+}
+.league .cup-hero::before { background-image:url(../textures/tv/crowns-98.svg); }
+.league-heading h2 { display:flex; align-items:center; gap:.36em; }
+.league-heading h2::before {
+  content:""; display:block; width:1.42em; height:1.42em;
+  background:url(../textures/tv/crowns-98.svg) center/contain no-repeat;
+}
+.cup-types { display:flex; gap:.32em; }
+.cup-types button {
+  padding:.52em 1.2em; min-height:42px; background:#143975; color:var(--ice);
+  border:1px solid #8bb6fd44; border-radius:4px; font:600 1em var(--sport); text-transform:uppercase;
+}
+.cup-types [aria-pressed=true] { background:var(--lemon); color:#0d2255; }
+.league :is(.cup-grid,.cup-tables) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.league .cup-grid button { min-height:max(2.64em,42px); }
+.league .cup-scout { min-height:27em; }
+.club-nation { color:#d3e6ff; font:600 .85em var(--sport); text-transform:uppercase; letter-spacing:.1em; }
+.league .cup-photo { height:15em; right:-.8em; }
+@container (min-width:701px) {
+  .league .cup-id::before {
+    content:""; position:absolute; inset:-1.2em 16% -1.2em -1.2em; z-index:-1;
+    background:linear-gradient(90deg,#112f71b8,transparent);
+  }
+  .league .cup-photo { z-index:-2; }
+  #competitions.league .cup-id h3 { max-width:65%; text-wrap:balance; }
+}
+.league .cup-pair { flex-wrap:wrap; }
+.league .cup-medals { flex-wrap:wrap; }
+.league .cup-seconds { margin-top:.8em; }
+.league-ranking { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
+.league-ranking>div {
+  display:grid; grid-template-columns:auto 1fr; align-items:center; padding:.58em .6em; gap:.3em .45em;
+  font:500 .94em/1.2 var(--sport); border-left:3px solid #264573;
+}
+.league-ranking>.qualified { border-left-color:#61d3ff; background:#174279; }
+.league-ranking .flag { grid-row:span 2; width:1.6em; }
+.league-ranking small { color:#c6d8f7; }
+.league-tie { background:#112d60; }
+.league-tie:nth-child(odd) { background:#0b2049; }
+.league-tie>small { display:block; text-align:center; padding:.5em; }
+.league-tie .cup-game { padding-block:.85em; }
+.league .cup-game .won { color:#ffda54; }
+@container (max-width:1130px) {
+  .league-ranking { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container (max-width:960px) {
+  .league :is(.cup-grid,.cup-tables) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .league .cup-grid button { min-height:44px; }
+  .league .cup-groups .cup-own { order:-1; }
+  .cup-nav { gap:1.1em; }
+}
+@container (max-aspect-ratio:1/1) and (min-width:701px) {
+  .league .cup-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .league .cup-scout { min-height:auto; }
+}
+@container (max-width:700px) {
+  .league .cup-scout { min-height:auto; }
+  .league .cup-tables { grid-template-columns:1fr; }
+  .league-ranking { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .club-nation { display:none; }
+  .cup-heading .cup-types { margin-left:auto; }
+  .cup-types button { padding-inline:.76em; }
+  .cup-nav { gap:.8em; }
+  .cup-nav button { font-size:clamp(12px,3.28cqw,15px); }
+  .league .cup-grid button { padding-inline:.48em; gap:.46em; }
+  .league .cup-pair { gap:.25em; font-size:1.15em; }
+  .league .cup-toggle { flex-wrap:wrap; gap:.2em 1em; }
+  .league .cup-medals { font-size:.96em; }
+}
+@container (max-height:510px) and (min-width:701px) {
+  .league .cup-scout { min-height:auto; }
+  .league .cup-photo { height:11.2em; }
+}

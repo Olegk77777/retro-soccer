@@ -940,7 +940,7 @@ def france_keeper():
     return k.finish()
 
 
-def legends(main, trim, shorts, sock, sock_turn, pattern=None):
+def legends(main, trim, shorts, sock, sock_turn, pattern=None, emblem=None):
     """Публичный пак: те же приёмы 90-х, но без охраняемой атрибутики.
     Узнаётся ЦВЕТ и крой, а не знак."""
     def build():
@@ -954,8 +954,12 @@ def legends(main, trim, shorts, sock, sock_turn, pattern=None):
         collar_zone(k, trim)
         # Вместо эмблемы — простой геометрический знак клуба.
         x0, y0, _, _ = Z_FRONT
-        crest_shield(k, x0 + 9.0, y0 + 21.5, 2.4, trim, shade(main, 0.80), trim)
-        sleeve_zone(k, main, cuff=trim)
+        if emblem:
+            for color, pts in emblem:
+                k.poly([(x0+6.3+x*.054, y0+24.2-y*.054) for x,y in pts], color)
+        else:
+            crest_shield(k, x0 + 9.0, y0 + 21.5, 2.4, trim, shade(main, 0.80), trim)
+        sleeve_zone(k, trim if pattern == 'sleeves' else main, cuff=main if pattern == 'sleeves' else trim)
         side_zone(k, main, seam)
         shorts_zone(k, shorts, trim=trim, waist=shade(shorts, 0.86),
                     hem=shade(shorts, 0.80))
@@ -970,7 +974,27 @@ def cup_pattern(k, x, pattern, main, trim, back):
     """Геометрия эпохи. На спине оставляем однотонное поле для номера."""
     def box(a, b, w, h, ink):
         k.rect(x+a, b, x+a+w, b+h, ink)
-    if pattern == 'checks':
+    if pattern in ('pillar', 'halves', 'pinstripe', 'ribs'):
+        if pattern == 'pillar':
+            bars = [(9, 14)]
+        elif pattern == 'halves':
+            bars = [(16, 16)]
+        elif pattern == 'pinstripe':
+            bars = [(i + .2, 2.6) for i in range(2, 31, 5)]
+        else:
+            bars = [(i, .55) for i in range(2, 32, 4)]
+        for start, width in bars:
+            if back:
+                box(start, 32, width, 4, trim)
+                box(start, 59, width, 5, trim)
+            else:
+                box(start, 32, width, 32, trim)
+    elif pattern in ('belt', 'sleeves'):
+        if pattern == 'belt' and not back:
+            box(0, 46, 32, 6, trim)
+        for offset in (0, 30):
+            box(offset, 32, 2, 32, trim)
+    elif pattern == 'checks':
         for i in range(8):
             for j in range(8):
                 if (i+j)%2 and (not back or i in (0, 7) or j in (0, 7)):
@@ -1098,6 +1122,19 @@ def cup_kits():
     return jobs
 
 
+def club_kits():
+    from club_crests import crest
+    with open(os.path.join(ROOT, 'data/clubs98.json'), encoding='utf8') as source:
+        teams = json.load(source)
+    jobs = {}
+    for club in teams:
+        emblem = crest(club)
+        for key, suffix, pattern in [('shirt', '', club['pattern']), ('change', '-away', 'piping')]:
+            a, b, c, d = (hex2rgb(v) for v in club[key].split())
+            jobs['legends-'+club['id']+suffix+'.png'] = legends(a,b,c,d,b,pattern,emblem)
+    return jobs
+
+
 def officials():
     """Форма арбитров. Графит, канты, два кармана и собственный знак."""
     k = Kit(C['empty'])
@@ -1186,7 +1223,9 @@ def main():
         'legends-blue-gk.png': legends(R['gkBlack'], R['white'],
                                        R['gkBlack'], R['gkBlack'], R['white']),
     }
-    if '--cup' in sys.argv:
+    if '--clubs' in sys.argv:
+        jobs = club_kits()
+    elif '--cup' in sys.argv:
         jobs = cup_kits()
     elif '--referee' in sys.argv:
         jobs = {'officials.png': officials}
