@@ -173,3 +173,158 @@ export class Sod {
     this.mesh.visible=true;
   }
 }
+
+// Второй слой выброса: тонкие травинки и мягкое облако. Днём это сухая
+// трава с пылью, на росе водяная пыль, в дождь брызги, зимой снег. Только
+// облако и видно с трибуны, комья для неё слишком мелкие. Время контакта
+// берём из журнала, поэтому повтор показывает тот же выброс.
+const blades=14, puffs=6, crowd=40, life=1.15;
+const sprayVertex=/* glsl */`
+  attribute vec4 origin,contact;
+  attribute float item;
+  uniform float seconds,uLine,uDew;
+  uniform vec3 uCloud;
+  uniform vec2 uDense;
+  varying vec2 vAt;
+  varying vec4 vTint;            // у облака непрозрачность отрицательная
+  varying vec3 vPoint;
+  varying vec3 vCloud;           // рисунок клуба и его возраст
+  float hash(float n){return fract(sin(n)*4375.918);}
+  void main(){
+    float k=contact.w, t=seconds-origin.z;
+    bool kick=contact.z==${STRIKE}.;
+    float id=dot(origin.xy,vec2(5.731,8.117))+item*13.37;
+    float a=hash(id),b=hash(id+4.3),c=hash(id+9.1);
+    vec2 dir=contact.xy,side=vec2(-dir.y,dir.x);
+    vAt=position.xy;
+    vTint=vec4(0.);
+    vCloud=vec3(a*31.,b*17.,0.);
+    vPoint=vec3(origin.x,.1,origin.y);
+    gl_Position=vec4(2.,2.,2.,1.);
+    if(t<0. || t>${life})return;
+    // Удар выбивает траву вперёд веером, подкат раздвигает двумя струями.
+    float fan=kick?(c-.5)*1.5:(c<.5?-1.:1.)*(.32+.34*a);
+    vec2 way=normalize(dir+side*fan);
+    if(item<${blades}.) {
+      t=max(0.,t-.02*b);
+      float up=(kick?1.3+2.3*k:.7+1.1*k)*(.45+.75*a);
+      float y=.03+t*(up-4.905*t);
+      if(y<=0. || uDense.x<=0.)return;
+      float drag=(1.-exp(-2.4*t))/2.4;
+      vec3 p=vec3(origin.x,y,origin.y);
+      p.xz+=side*(b-.5)*(kick?.14:.5)+way*(kick?1.1+3.1*k:.9+1.6*k)*(.35+.8*b)*drag;
+      vPoint=p;
+      vec4 v=viewMatrix*vec4(p,1.);
+      float turn=(a-.5)*26.*t+c*6.28, len=.018+.022*b;
+      vec2 axis=vec2(cos(turn),sin(turn));
+      float thin=max(.0042,-v.z*uLine);
+      v.xy+=axis*position.y*len+vec2(-axis.y,axis.x)*position.x*thin;
+      vTint=vec4(mix(vec3(.12,.22,.05),vec3(.40,.50,.20),a),
+        uDense.x*min(1.,.0056/thin)*(1.-smoothstep(.5,1.,t)));
+      gl_Position=projectionMatrix*v;
+    } else {
+      float g=t/(kick?.55:.62);
+      if(g>=1.)return;
+      float ease=1.-(1.-g)*(1.-g);
+      vec3 p=vec3(origin.x,.05+(.10+.36*b)*ease*(kick?1.:.5)*k,origin.y);
+      p.xz+=side*(a-.5)*(kick?.22:.55)+way*(.18+(kick?.85:.6)*b)*k*ease;
+      vPoint=p;
+      vec4 v=viewMatrix*vec4(p,1.);
+      v.xy+=position.xy*mix(.10,.27+.24*a,ease);
+      vCloud.z=g;
+      float fade=smoothstep(0.,.07,g)*(1.-g)*(1.-g)*smoothstep(.12,.7,k);
+      vTint=vec4(mix(uCloud,vec3(.66,.72,.76),uDew),-fade*(uDense.y+.12*uDew));
+      gl_Position=projectionMatrix*v;
+    }
+  }
+`;
+const sprayFragment=roofGLSL+/* glsl */`
+  varying vec2 vAt;
+  varying vec4 vTint;
+  varying vec3 vPoint;
+  varying vec3 vCloud;
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}
+  float noise(vec2 p){
+    vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+  }
+  void main(){
+    float a=abs(vTint.w);
+    if(vTint.w<0.) {
+      // Облако рвётся на клочья по мере того, как расходится.
+      float d=max(0.,1.-dot(vAt,vAt));
+      vec2 q=vAt*(2.1+1.4*vCloud.z)+vCloud.xy;
+      float torn=.6*noise(q)+.4*noise(q*2.7+3.1);
+      a*=d*smoothstep(.16+.34*vCloud.z,.86,torn+.42*d);
+    }
+    else a*=1.-.75*vAt.x*vAt.x;
+    if(a<.003)discard;
+    vec3 light=mix(vec3(.42,.50,.58),vec3(1.25,1.14,.95),daylight(vPoint));
+    gl_FragColor=vec4(vTint.rgb*mix(light,vec3(.98,1.,1.02),uFlood),a);
+  }
+`;
+// Цвет облака, доля травинок, плотность облака.
+const clouds={dry:[.46,.46,.33,1,.32],fog:[.52,.56,.52,1,.24],rain:[.66,.73,.78,.7,.27],snow:[.93,.96,1.,.25,.75]};
+
+export class KickSpray {
+  constructor(scene,clock,dew) {
+    const g=new THREE.InstancedBufferGeometry(), at=[],item=[],index=[];
+    for(let i=0;i<blades+puffs;i++) {
+      const n=at.length/3;
+      at.push(-1,-1,0, 1,-1,0, 1,1,0, -1,1,0);
+      item.push(i,i,i,i);
+      index.push(n,n+1,n+2,n,n+2,n+3);
+    }
+    g.setIndex(index);
+    g.setAttribute('position',new THREE.Float32BufferAttribute(at,3));
+    g.setAttribute('item',new THREE.Float32BufferAttribute(item,1));
+    this.buffer=new THREE.InstancedInterleavedBuffer(new Float32Array(crowd*8),8).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('origin',new THREE.InterleavedBufferAttribute(this.buffer,4,0));
+    g.setAttribute('contact',new THREE.InterleavedBufferAttribute(this.buffer,4,4));
+    this.uniforms={...sunRig,seconds:clock,uDew:dew,uLine:{value:.001},
+      uCloud:{value:new THREE.Color()},uDense:{value:new THREE.Vector2()}};
+    this.mesh=new THREE.Mesh(g,new THREE.ShaderMaterial({
+      uniforms:this.uniforms,vertexShader:sprayVertex,fragmentShader:sprayFragment,
+      transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
+    }));
+    this.mesh.name='Kick spray';
+    this.mesh.frustumCulled=false;
+    this.mesh.renderOrder=4;
+    this.mesh.visible=false;
+    scene.add(this.mesh);
+  }
+
+  // Собираем контакты последней секунды показанного времени. Мокрое поле
+  // пишет общий журнал, сухое хранит свои отметины по кругу.
+  show(log,origin,motion,t,mode) {
+    const a=this.buffer.array, data=log.data;
+    let n=0;
+    const put=(x,z,at,dx,dz,kind,k)=>{
+      const i=8*n++;
+      a[i]=x;a[i+1]=z;a[i+2]=at;a[i+3]=0;a[i+4]=dx;a[i+5]=dz;a[i+6]=kind;a[i+7]=k;
+    };
+    for(let i=log.endAt(t)-1;i>=0 && n<crowd;i--) {
+      const j=i*8, kind=data[j+6];
+      if(data[j+2]<t-life)break;
+      if(kind===STRIKE || kind===SLIDE || kind===LAND)
+        put(data[j],data[j+1],data[j+2],data[j+4],data[j+5],kind,Math.max(0,(data[j+7]-.56)/.44));
+    }
+    for(let i=0;i<origin.count && n<crowd;i++) {
+      const j=i*4, age=t-origin.array[j+2];
+      if(!(origin.array[j+3]>0) || age<0 || age>life)continue;
+      put(origin.array[j],origin.array[j+1],origin.array[j+2],motion.array[j],motion.array[j+1],
+        motion.array[j+3]>.1?SLIDE:STRIKE,origin.array[j+3]);
+    }
+    this.mesh.visible=n>0;
+    if(!n)return;
+    this.mesh.geometry.instanceCount=n;
+    this.buffer.addUpdateRange(0,n*8);
+    this.buffer.needsUpdate=true;
+    const [r,g,b,blade,dense]=clouds[mode]||clouds.dry;
+    this.uniforms.uCloud.value.setRGB(r,g,b);
+    this.uniforms.uDense.value.set(blade,dense);
+  }
+  // Полуширина одного пикселя на глубине один метр. Травинка не бывает
+  // тоньше, издали она вместо этого становится прозрачнее.
+  lens(camera,height) { this.uniforms.uLine.value=1/(height*camera.projectionMatrix.elements[5]); }
+}

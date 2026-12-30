@@ -212,7 +212,7 @@ export async function checkSun(game=window.DBG) {
       d.setPitchWear(0);
       draw('evening',0);
       const clean=read();
-      d.setPitchWear(1);
+      await d.setPitchWear(1);
       draw('evening',0);
       ok(delta(clean,read(),3)>.035 && d.pitchTexture.userData.wear.value===1,
         'Уровень воды следует за износом газона');

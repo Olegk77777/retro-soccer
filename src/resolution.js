@@ -23,7 +23,7 @@ export function signalDetail(height,id) {
   return {pitch:rgb?1:2.15,amount};
 }
 
-export function pictureSize(width,heightCSS,{height=0,density=1,touch=false,limited=false,limit=Infinity}={}) {
+export function pictureSize(width,heightCSS,{height=0,density=1,touch=false,limited=false,scale=1,limit=Infinity}={}) {
   const screenH=Math.max(1,heightCSS),aspect=Math.max(1,width)/screenH;
   const native=screenH*density;
   const portrait=!height && aspect<1;
@@ -35,40 +35,84 @@ export function pictureSize(width,heightCSS,{height=0,density=1,touch=false,limi
   }
   // Авто следует за видимой частью игры, включая поворот и разделённый экран.
   // Вручную по-прежнему можно выбрать ретро-разрешение или отдельный профиль 4К.
-  const [w,h]=fit(height || (touch && limited?Math.min(native,R.normal):native));
+  const auto=touch && limited?Math.min(native,R.normal):native;
+  const [w,h]=fit(height || Math.max(Math.min(auto,720),auto*scale));
   const [outW,outH]=!height ? fit(native) : height>R.normal ? [w,h]
     : fit(Math.min(touch?screenH:native,R.normal));
   return {w,h,outW,outH};
 }
 
-// Один переход за матч. Два медленных интервала подряд отсекают короткие
-// задержки загрузки. Вывод, управление и плотность эффектов не переключаем.
-export class TabletFrames {
+// Подстройка сцены под видеокарту, пока выбрано «Авто». Ступени идут от
+// незаметных к заметным: сглаживание краёв, затем размер сцены. Вывод,
+// подписи и кнопки остаются в родном разрешении. Медленной считаем секунду,
+// где дольше обычного длился каждый седьмой кадр, и ждём второй такой же
+// подряд, чтобы не принять за неё короткую задержку загрузки.
+const scales=[1,1,.85,.7], late=1.25/60;
+export class FramePace {
   constructor(){this.reset();}
   reset(){
-    this.limited=false;
-    this.slow=false;
-    this.frames=this.time=0;
+    this.level=this.drops=0;
+    this.fixed=this.rise=false;
+    this.hold=8;
+    this.slow=this.calm=this.pause=0;
+    this.before=0;
+    this.clear();
   }
+  clear(){this.frames=this.long=this.time=0;}
+  get limited(){return this.level>0;}
+  get scale(){return scales[this.level];}
+  // true, когда сцену пора перестроить сразу. Обратно поднимаем её только
+  // по команде raise, на остановке игры.
   sample(dt){
-    if(this.limited)return false;
+    if(this.fixed)return false;
     this.frames++;
     this.time+=dt;
+    if(dt>late)this.long++;
     if(this.time<1)return false;
-    const slow=this.frames/this.time<50;
-    this.limited=slow && this.slow;
-    this.slow=slow;
-    this.frames=this.time=0;
-    return this.limited;
+    const mean=this.time/this.frames, slow=this.long/this.frames>.15;
+    this.clear();
+    // Первая секунда после смены уходит на новые буферы.
+    if(this.pause>0){this.pause--;return false;}
+    // Прошли все ступени, а кадр не ускорился: частоту держит процессор или
+    // режим энергосбережения. Возвращаем полную чёткость до конца матча.
+    if(slow && this.level===scales.length-1 && mean>this.before*.94) {
+      this.level=0;
+      this.fixed=true;
+      return true;
+    }
+    if(slow) {
+      this.calm=0;
+      this.rise=false;
+      if(++this.slow<2 || this.level===scales.length-1)return false;
+      this.slow=0;
+      if(!this.level)this.before=mean;
+      this.level++;
+      this.pause=1;
+      // Второе возвращение подряд не удержалось. Дальше ждём дольше.
+      if(++this.drops>1)this.hold=Math.min(60,this.hold*2);
+      return true;
+    }
+    this.slow=0;
+    if(this.level && ++this.calm>=this.hold)this.rise=true;
+    return false;
+  }
+  raise(){
+    if(!this.rise)return false;
+    this.rise=false;
+    this.calm=0;
+    this.level--;
+    this.pause=1;
+    return true;
   }
 }
 
 // Отсчётов на пиксель у буфера сцены. На планшете и в 4К достаточно двух:
-// там сам пиксель мельче. Если планшет не успевает, сглаживание снимаем
+// там сам пиксель мельче. Если видеокарта не успевает, сглаживание снижаем
 // первым, до уменьшения картинки.
 export function sceneSamples(height,touch,limited) {
-  if(limited || height<480)return 0;
-  return touch || height>R.normal*1.4 ? 2 : 4;
+  if(height<480)return 0;
+  const full=touch || height>R.normal*1.4 ? 2 : 4;
+  return limited ? full-2 : full;
 }
 
 // Один отсчёт на показанный кадр. В отличие от физики, здесь важна вся

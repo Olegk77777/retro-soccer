@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pictureSize,displayChoice,signalDetail,sceneSamples,TabletFrames,FrameRate} from '../src/resolution.js';
+import {pictureSize,displayChoice,signalDetail,sceneSamples,FramePace,FrameRate} from '../src/resolution.js';
 
 test('4К сохраняет чёткость RGB и характер каждого телевизионного канала',()=>{
   for(const id of ['rgb','tv98','efir98','vhs','other',undefined]) {
@@ -71,21 +71,53 @@ test('Обычная ссылка сохраняет выбор. Временн�
   assert.equal(displayChoice(null,'null'),0);
 });
 
-test('Авто на планшете реагирует только на устойчивую просадку. Вывод остаётся родным',()=>{
-  const meter=new TabletFrames();
-  for(let i=0;i<180;i++)assert.equal(meter.sample(i===40?.09:1/60),false);
-  meter.reset();
-  for(let i=0;i<60;i++)assert.equal(meter.sample(1/40),false);
-  let changed=0;
-  for(let i=0;i<160;i++)if(meter.sample(1/40))changed++;
-  assert.equal(changed,1);
-  const opts={touch:true,density:2,limited:meter.limited};
+// Матч на видеокарте с заданной ценой полного кадра. Монитор показывает
+// кадр по своей развёртке, как в браузере.
+function play(pace,seconds,cost,{hz=60,raise=false}={}) {
+  const seen=[];
+  for(let t=0;t<seconds;) {
+    const work=cost(pace.scale**2,t), dt=Math.max(1,Math.ceil(work*hz-.001))/hz;
+    if(pace.sample(dt))seen.push([Math.round(t),pace.level]);
+    if(raise && pace.raise())seen.push([Math.round(t),pace.level]);
+    t+=dt;
+  }
+  return seen;
+}
+
+test('Авто снижает сцену по ступеням только при устойчивой просадке',()=>{
+  const pace=new FramePace();
+  for(let i=0;i<180;i++)assert.equal(pace.sample(i===40?.09:1/60),false,'одна задержка не считается');
+  assert.deepEqual(play(pace,20,()=>.010,{hz:120}),[],'120 Гц и 60 кадров не повод терять чёткость');
+  pace.reset();
+  assert.deepEqual(play(pace,12,k=>.021*k).map(([,n])=>n),[1,2],'на 0,85 кадр уже успевает');
+  assert.ok(pace.limited && pace.scale===.85);
+  const opts={touch:true,density:2,limited:pace.limited};
   assert.deepEqual(pictureSize(1180,820,opts),{w:1554,h:1080,outW:2360,outH:1640});
   assert.equal(pictureSize(1180,820,{...opts,height:1440}).h,1440);
   assert.equal(pictureSize(1180,820,{...opts,touch:false}).h,1640);
   assert.equal(pictureSize(800,480,opts).h,960);
-  meter.reset();
-  assert.equal(meter.limited,false);
+  assert.deepEqual([pictureSize(1512,945,{density:2,scale:.85}).h,pictureSize(1512,945,{density:2,scale:.7}).h],[1607,1323]);
+  assert.equal(pictureSize(1280,720,{scale:.7}).h,720,'ниже 720 строк сцену сами не опускаем');
+  pace.reset();
+  assert.equal(pace.limited,false);
+});
+
+test('Чёткость возвращается, когда нагрузка спала, и не мигает туда-обратно',()=>{
+  const pace=new FramePace();
+  play(pace,12,k=>.021*k);
+  assert.deepEqual(play(pace,30,()=>.009),[],'без остановки игры размер не меняется');
+  assert.ok(pace.rise);
+  assert.deepEqual(play(pace,40,()=>.009,{raise:true}).map(([,n])=>n),[1,0]);
+  pace.reset();
+  const tries=play(pace,240,k=>.018*k,{raise:true}).filter(([,n],i,a)=>i && n<a[i-1][1]);
+  assert.ok(tries.length<=5,'за четыре минуты на границе не больше пяти попыток, было '+tries.length);
+});
+
+test('Если упрощение не помогло, картинка снова полная',()=>{
+  const pace=new FramePace();
+  const seen=play(pace,30,()=>1/30).map(([,n])=>n);
+  assert.deepEqual(seen,[1,2,3,0]);
+  assert.ok(pace.fixed && !pace.limited);
 });
 
 test('FPS считает кадры за реальное время, в том числе при длинном кадре и на 120 Гц',()=>{

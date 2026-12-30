@@ -1,5 +1,5 @@
 // В новой вкладке на первом экране после загрузки модели:
-// (await import('./tools/stadium-test.js')).checkStadium(DBG)
+// await (await import('./tools/stadium-test.js')).checkStadium(DBG)
 import { updateRim } from '../src/rimlight.js';
 import { updateEyes } from '../src/gaze.js';
 import { sunRig } from '../src/canopy.js';
@@ -7,7 +7,7 @@ import { dressPlayers } from '../src/sleeves.js';
 import { FrameBlend } from '../src/frame-blend.js';
 import { filmFov } from '../src/broadcast.js';
 
-export function checkStadium(game=window.DBG) {
+export async function checkStadium(game=window.DBG) {
   const {scene,camera,match,crt,renderer,ball,CONFIG:C}=game;
   if (match.state!=='intro' || !match.allPlayers.every(p=>p.steps)) {
     throw new Error('Нужна свежая вкладка с загруженной моделью');
@@ -15,6 +15,9 @@ export function checkStadium(game=window.DBG) {
   const d=scene.userData, light=d.light, marks=d.divots, r=match.replay;
   const savedMode=light.mode, pos=camera.position.clone(), q=camera.quaternion.clone();
   const wear=d.getPitchWear(), pattern=d.getPitchPattern(), shade=sunRig.uRoof.value.w;
+  // Карта сильного износа загружается только по запросу.
+  await d.setPitchWear(1);
+  d.setPitchWear(wear);
   const players=match.allPlayers, outfit=players.map(p=>p.sleeve.value);
   const gl=renderer.getContext(), checks=[];
   const ok=(condition,title)=>{

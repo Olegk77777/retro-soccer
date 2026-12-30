@@ -18,7 +18,7 @@ export function sunlightTime(match) {
 
 export function sunState(id,seconds,sky,wet) {
   const profile=CONFIG.atmosphere.lighting.modes[id];
-  if(!profile.sun) return {x:0,z:0,sun:0,flood:1,cover:0,warm:0,mist:0,seconds};
+  if(!profile.sun) return {x:0,z:0,sun:0,flood:1,dark:1,dusk:1,cover:0,warm:0,mist:0,seconds};
   if(sky==='fixed')seconds=0;
   const k=clamp(seconds/(60*CONFIG.match.realMinutes));
   const evening=id==='evening', morning=id==='morning';
@@ -27,14 +27,17 @@ export function sunState(id,seconds,sky,wet) {
   const [x,z]=profile.sun, [ex,ez]=profile.until;
   const a=mix(Math.atan2(x,z),Math.atan2(ex,ez),k);
   const r=Math.tan(mix(Math.atan(Math.hypot(x,z)),Math.atan(Math.hypot(ex,ez)),k));
-  const flood=evening?smooth(.48,.88,k):0;
-  const warm=morning ? .92-.66*k : evening ? .56+.44*smooth(0,.62,k) : .32*k;
+  // Мачты зажигают ещё при солнце, поле переходит на их свет к середине
+  // второго тайма, а камера закрывает диафрагму под ночь последней. Раньше
+  // всё шло одной кривой, и в сумерках кадр на минуту терял объём.
+  const flood=evening?smooth(.40,.72,k):0, dark=evening?smooth(.50,.80,k):0;
+  const warm=morning ? .40-.28*k : evening ? .56+.44*smooth(0,.62,k) : .32*k;
   const mist=morning ? 1-.86*smooth(.08,.81,k) : evening ? .42*(1-flood) : 0;
   // Бегущие разрывы в облаках и большие наплывы тени имеют разные периоды.
   const front=.358+.208*Math.sin(seconds*.061-.87)+.102*Math.sin(seconds*.138-1.25);
   const cover=sky==='overcast'?1:sky==='clear'||sky==='fixed'?0:front;
-  const sun=(1-(evening?smooth(.41,.79,k):0))*(1-.94*smooth(.61,1,cover))*(wet ? .35 : 1);
-  return {x:Math.sin(a)*r,z:Math.cos(a)*r,sun,flood,cover,warm:warm*(1-flood),mist,seconds};
+  const sun=(1-(evening?smooth(.41,.79,k):0))*(1-.94*smooth(.61,1,cover))*(wet ? .05 : 1);
+  return {x:Math.sin(a)*r,z:Math.cos(a)*r,sun,flood,dark,dusk:evening?k:0,cover,warm:warm*(1-flood),mist,seconds};
 }
 
 // Общая бесшовная карта плотности облаков. Пять масштабов с разными

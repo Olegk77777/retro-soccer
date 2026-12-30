@@ -12,6 +12,7 @@ import {
   CameraFlashes, GroundShadows, Midges, CrowdWave,
 } from './atmosphere.js';
 import { Flares } from './flares.js';
+import { Scoreboard } from './scoreboard.js';
 import { Confetti } from './confetti.js';
 import { CornerFlags } from './corners.js';
 import { NearGrass } from './turf-blades.js';
@@ -25,10 +26,10 @@ import { StadiumLight, pitchLight, apronLight, paintLight } from './stadium-ligh
 import { initRim, addRim, rimRig } from './rimlight.js';
 
 const STADIUM_TEXTURES = Object.freeze({
-  pitchBalanced: './textures/stadium/pitch-balanced-98.png',
+  pitchBalanced: './textures/stadium/pitch-balanced-98.webp',
   traffic: './textures/stadium/pitch-traffic.png',
-  pitchWorn: './textures/stadium/pitch-worn-98.png',
-  grass: './textures/stadium/grass-98.png',
+  pitchWorn: './textures/stadium/pitch-worn-98.webp',
+  grass: './textures/stadium/grass-98.webp',
   // Щиты — часть атрибутики: их назначает пак (src/pack.js). null = остаются
   // процедурные щиты с выдуманными марками эпохи, нарисованные ниже на canvas.
   boards: PACK.textures.boards,
@@ -201,6 +202,8 @@ function createPitchTexture() {
     tex.userData.wear.value=wear;
     paint();
     markTextureDirty(tex);
+    // Обещание нужно проверкам: карта сильного износа приходит не сразу.
+    return wear>.5 ? need('worn') : Promise.resolve();
   };
   tex.userData.getWear = () => wear;
   tex.userData.setPattern = (value) => {
@@ -213,13 +216,15 @@ function createPitchTexture() {
   };
   tex.userData.getPattern = () => pattern;
 
-  const sources = [
-    ['clean', STADIUM_TEXTURES.grass],
-    ['balanced', STADIUM_TEXTURES.pitchBalanced],
-    ['worn', STADIUM_TEXTURES.pitchWorn],
-  ];
-  for (const [kind, path] of sources) {
-    loadTextureImage(path)
+  // Вытоптанную карту просим, только когда ползунок износа ушёл за середину.
+  const sources = {
+    clean: STADIUM_TEXTURES.grass,
+    balanced: STADIUM_TEXTURES.pitchBalanced,
+    worn: STADIUM_TEXTURES.pitchWorn,
+  };
+  const asked = {};
+  function need(kind) {
+    return asked[kind] ??= loadTextureImage(sources[kind])
       .then(async (img) => {
         layers[kind] = await buildLayer(img, kind);
         paint();
@@ -227,6 +232,9 @@ function createPitchTexture() {
       })
       .catch((e) => console.warn(e.message));
   }
+  need('clean');
+  need('balanced');
+  if(wear>.5) need('worn');
   return tex;
 }
 
@@ -664,6 +672,7 @@ export async function buildStadium(mode=CONFIG.atmosphere.lighting.default,roof=
   for(const stand of stands) scene.userData.bowl.add(stand);
   buildTouchline(scene, stands, PACK.teams);
   buildFloodlights(scene);
+  scene.userData.scoreboard=new Scoreboard(scene,PACK.teams);
   // В отражение не попадают сам газон, экранные метки, дождь и тени на земле.
   const reflectionParts=scene.children.filter(o=>o!==pitch && o!==apron && o!==scene.userData.grass.mesh);
 

@@ -2506,9 +2506,9 @@ export class Match {
     const confetti = this.scene.userData.confetti;
     // Бумагу бросают ТОЛЬКО свои: цвета берём из формы команды, поэтому
     // подмена пака меняет и серпантин.
-    const paper = (i, count) => {
+    const paper = (i, count, near = null) => {
       if (!confetti) return;
-      confetti.burst({ side: i===0 ? -1 : 1, count, colors: [this._teamColors[i]] });
+      confetti.burst({ side: i===0 ? -1 : 1, count, colors: [this._teamColors[i]], near });
     };
     let lit = 0;
     if (kind === 'intro') {
@@ -2527,6 +2527,12 @@ export class Match {
         color: this._teamColors[teamIdx],
       });
       paper(teamIdx, C.goalCount);
+      // Камера празднования смотрит с бровки через автора на дальнюю
+      // трибуну. Свои сидят и там, и в кадре за ним горят файеры его команды.
+      const goalX = this.teams[teamIdx].attackGoalX, run = this.celebration._runTarget;
+      const near = { x: goalX*.62, z: -(Math.sign(run?.z || this.ball.mesh.position.z) || 1)*60 };
+      lit += flares.ignite({ side: 0, count: F.cornerCount, color: this._teamColors[teamIdx], near });
+      paper(teamIdx, C.cornerCount, near);
     }
     if (lit) flareHiss(lit, F.life);
   }
@@ -2575,7 +2581,7 @@ export class Match {
     // Стадион взрывается: рёв трибун, шквал фотовспышек, сектора светлеют
     crowdCheer(1);
     const flashes = this.scene && this.scene.userData.flashes;
-    if (flashes) flashes.cheer();
+    if (flashes) flashes.cheer(this.teams[scorerIdx].attackGoalX, this.scene.userData.cameraCrew?.people, this.replay.elapsed);
     this.scene.userData.supporters?.cheer(scorerIdx,this.replay.elapsed);
     // И фанатский сектор забившей зажигает файеры. Сектор СВОЙ, то есть за
     // своими воротами: t.side — это сторона ЧУЖИХ ворот (куда команда атакует).

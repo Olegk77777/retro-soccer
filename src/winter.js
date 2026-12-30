@@ -12,21 +12,28 @@ export const snowGLSL=/* glsl */`
     vec2 map=.5+p/(2.*uPitch.xy);
     float track=texture2D(uTracks,map).r;
     float churn=smoothstep(.25,.91,soil.g)*(.49+.56*uWear);
-    float melt=churn*.21+.21*soil.b+.109*soil.r;
+    // Там, где играют, снег сбит: у ворот, в центре, вдоль бровок. Рисунок
+    // берём у карты прежней игры, чтобы белого и зелёного было как в жизни.
+    float played=smoothstep(.10,.62,texture2D(uTraffic,map).r);
+    float melt=churn*.15+.15*soil.b+.08*soil.r+played*(.17+.16*uWear);
     float grain=.58*fine+.43*clump+.41*rough+.28*tuft;
     float rim=soil.a-.5;
-    float ice=uWinter.x-melt+.16*rim+.75*grain;
-    float cleared=chalkBand(p,.206+.129*(clump+rim),rough);
-    float edge=chalkBand(p,.334,rough)-cleared;
+    float ice=uWinter.x+.20-melt*1.25+.16*rim+.40*grain;
+    float cleared=chalkBand(p,.105+.07*(clump+rim),rough);
+    float edge=chalkBand(p,.19,rough)-cleared;
     float open=texture2D(uCanopy,.5+p*uCanopyScale).r;
     // Каблук приминает верх, но под ним остаётся уплотнённый слой.
     float pressed=smoothstep(.09,.491,ice-(.432+.115*rim)*track);
     float baseIce=smoothstep(.09,.491,ice);
-    float blanket=mix(baseIce,pressed,.78-.14*smoothstep(.47,.70,ice))*open*(1.-.88*cleared);
-    vec3 frost=vec3(.665,.684,.665)*(.91+.31*grain+.23*rim+.114*edge-.33*track);
+    float blanket=mix(baseIce,pressed,.78-.14*smoothstep(.47,.70,ice));
+    // Между плотными пятнами лежит тонкая крупа, сквозь которую видны
+    // концы травы. Без неё снег похож на разбросанную бумагу.
+    float powder=smoothstep(-.34,.22,ice+.55*grain-.20*track)*.62;
+    blanket=max(blanket,powder)*open*(1.-.88*cleared);
+    vec3 frost=vec3(.86,.885,.90)*(.93+.20*grain+.17*rim+.10*edge-.30*track);
     vec3 earth=mix(base,base*vec3(.64,.71,.71),.63*churn+.32*track);
     vec3 ground=mix(earth,frost,blanket);
-    vec3 line=vec3(.603,.082,.047)*(.91+.32*fine+.34*rough);
+    vec3 line=vec3(.72,.066,.034)*(.91+.32*fine+.34*rough);
     return mix(ground,line,max(white,chalkBand(p,.068,rough))*(.96-.14*track));
   }
 `;

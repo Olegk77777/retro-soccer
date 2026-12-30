@@ -79,6 +79,8 @@ export function skyDome(scene) {
         vapor=mix(vapor,vec3(.39,.45,.52)*(1.03-.56*sheet),uAir.z);
         vapor=mix(vapor,vec3(.026,.035,.073)*(.63+.7*sheet),uFlood*(1.-uAir.w*.4));
         sky=mix(sky,vapor,cloud*.80*smoothstep(.035,.23,h));
+        // Дневное небо светлее травы под ним, иначе полдень похож на вечер.
+        sky*=mix(1.50,1.,max(uFlood,.6*uAir.z));
         vec3 warmth=mix(vec3(1.,.89,.67),vec3(1.,.54,.26),uAir.y);
         // Яркая сердцевина проявляется только в просвете и даёт ореол
         // через существующую оптику телевизора, когда солнце в кадре.
@@ -152,45 +154,150 @@ export function airState(profile,state,wet) {
   }
 }
 
-// В одном телевизионном проходе восстановим отрезок от объектива до
-// ближайшего видимого предмета. Луч за корпусом игрока на него не попадёт.
-// Считается только нижний слой воздуха, в ясный день выборок вообще нет.
-export const mistGLSL=roofGLSL+/* glsl */`
+// Отрезок от объектива до ближайшего видимого предмета восстанавливаем по
+// глубине. Луч за корпусом игрока на него не попадёт.
+const rayGLSL=/* glsl */`
+  uniform sampler2D tDepth;
   uniform mat4 uToWorld;
   uniform vec3 uEye;
+  vec4 sight(vec2 uv,float depth) {
+    vec4 end=uToWorld*vec4(uv*2.-1.,2.*depth-1.,1.);
+    vec3 view=end.xyz/max(.00001,end.w)-uEye;
+    float len=length(view);
+    return vec4(view/max(.001,len),len);
+  }
   uniform vec4 uAir;
-  uniform vec3 uWinter,uFloods[4],uMastTint[4];
+  uniform vec3 uWinter;
+`;
+
+// Суммы вдоль луча стоят дорого, а меняются плавно. Их считает отдельный
+// проход в четверть кадра по каждой стороне: шестнадцатая часть точек.
+const AIR=/* glsl */`
+  precision highp float;
+  varying vec2 vUv;
+  uniform vec3 uFloods[4],uMastTint[4];
   uniform vec4 uMastLevel;
   uniform float uLampAir;
-  uniform vec4 uFogBall;
   uniform vec2 uPenumbra[8];
-
+  ${roofGLSL}
+  ${rayGLSL}
   // Свет мачты в воздухе. Вклад точки падает с квадратом расстояния до
   // лампы, поэтому пробы берём гуще у неё: шаг равномерен по углу, под
   // которым луч зрения виден от лампы. Прожекторы смотрят внутрь и вниз,
   // над ними и за ними воздух остаётся тёмным.
   vec3 lampAir(vec3 ray,float len) {
     vec3 sum=vec3(0.);
-    // Сдвиг проб случайный и меняется с полем кадра. Остаток читается
-    // обычным шумом камеры, а не сеткой.
-    float dither=fract(sin(dot(gl_FragCoord.xy+fract(uTime*7.13)*61.,vec2(12.9898,78.233)))*43758.5453);
     for(int i=0;i<4;i++) {
       vec3 m=uFloods[i]-uEye;
       float b=dot(m,ray), d=sqrt(max(.8,dot(m,m)-b*b));
       float from=atan(-b/d), arc=atan((len-b)/d)-from;
       vec2 inward=-normalize(uFloods[i].xz);
       float lit=0.;
-      for(int j=0;j<6;j++) {
-        vec3 q=ray*(b+d*tan(from+arc*(float(j)+dither)/6.))-m;
+      for(int j=0;j<12;j++) {
+        vec3 q=ray*(b+d*tan(from+arc*(float(j)+.5)/12.))-m;
         vec3 dir=normalize(q);
         float side=smoothstep(.28,.86,dot(normalize(dir.xz+1.e-4),inward));
         lit+=.05+side*smoothstep(.035,.20,-dir.y)*(1.-.55*smoothstep(.5,.95,-dir.y));
       }
       vec3 mid=uEye+ray*min(len,max(0.,b+d*tan(from+arc*.5)));
       float smoke=textureLod(uCloudMap,(mid.xz+mid.y*.6)*vec2(.0065,.0091)-uFront.xy*.0045,1.).r;
-      sum+=uMastTint[i]*uMastLevel[i]*(arc/d*lit/6.*(.45+1.1*smoke));
+      float body=.45+1.1*smoke;
+      if(uAir.z>.5) {
+        // Ливень идёт порывами. Полотна воды проходят сквозь луч, то
+        // вспыхивая, то редея, и падают быстрее, чем их несёт ветром.
+        vec2 n=vec2(mid.x*.7+mid.z*.7,mid.y*.42+uWinter.z*7.)*.021+uWinter.z*vec2(.021,0.);
+        float w=.62*textureLod(uCloudMap,n,0.).r+.38*textureLod(uCloudMap,n*vec2(2.7,1.3)+.31,0.).r;
+        body*=mix(1.,smoothstep(.34,.74,w)*1.7+.55,1.-.55*smoothstep(8.,24.,uEye.y));
+      }
+      sum+=uMastTint[i]*uMastLevel[i]*(arc/d*lit/12.*body);
     }
     return sum*uLampAir;
+  }
+  // Доля солнца на отрезке в приземном слое. Диск имеет ширину, поэтому
+  // пробы распределены по его площади: от узкой балки не тянется чёрная
+  // полоса. Сдвиг проб постоянный, повтор не «кипит».
+  float sunAir(vec3 a,vec3 b) {
+    float light=0., shift=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+    for(int i=0;i<16;i++) {
+      vec3 p=mix(a,b,(float(i)+shift)*.0625);
+      vec2 q=.5+(p.xz+uRoof.xy*(uRoof.z-p.y)+uShift)*uCanopyScale;
+      q+=uCanopyScale*uPenumbra[(i*3)&7]*max(.0,uRoof.z-p.y)*.006;
+      float lit=texture(uBowl,vec3(q,1.-p.y/48.));
+      light+=mix(1.,lit,uRoof.w)*exp2(-max(0.,p.y)*.46);
+    }
+    return light*.0625;
+  }
+  void main() {
+    vec4 s=sight(vUv,textureLod(tDepth,vUv,0.).r);
+    vec3 ray=s.xyz;
+    vec3 glow=uLampAir>.01 ? lampAir(ray,s.w) : vec3(0.);
+    float sun=0.;
+    if(uAir.x>=.01 && uFront.w>.02 && uRoof.w>0.) {
+      float from=ray.y<-.001 ? max(0.,(8.-uEye.y)/ray.y) : 0.;
+      float to=min(108.,s.w);
+      if(ray.y>.001)to=min(to,(8.-uEye.y)/ray.y);
+      sun=sunAir(uEye+from*ray,uEye+max(from,to)*ray);
+    }
+    gl_FragColor=vec4(glow,sun);
+  }
+`;
+const share=4;
+
+/** Буфер света в воздухе. Униформы общие с проходом телевизора. */
+export class AirLight {
+  constructor(renderer,uniforms,type) {
+    this.renderer=renderer;
+    this.target=new THREE.WebGLRenderTarget(8,8,{
+      minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,type,
+    });
+    const {uToWorld,uEye,tDepth}=uniforms;
+    this.material=new THREE.ShaderMaterial({
+      uniforms:{...airRig,uToWorld,uEye,tDepth},fragmentShader:AIR,
+      vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      depthTest:false,depthWrite:false,
+    });
+    const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.material);
+    quad.frustumCulled=false;
+    this.scene=new THREE.Scene();
+    this.scene.add(quad);
+    this.camera=new THREE.Camera();
+    uniforms.tAir={value:this.target.texture};
+    this.grid=(uniforms.uAirGrid={value:new THREE.Vector2(8,8)}).value;
+  }
+  resize(w,h) {
+    this.grid.set(Math.ceil(w/share),Math.ceil(h/share));
+    this.target.setSize(this.grid.x,this.grid.y);
+  }
+  // В ясный полдень суммировать нечего, проход пропускаем.
+  render() {
+    const {uLampAir,uAir,uFront,uRoof}=airRig;
+    if(uLampAir.value<=.01 && !(uAir.value.x>=.01 && uFront.value.w>.02 && uRoof.value.w>0))return;
+    this.renderer.setRenderTarget(this.target);
+    this.renderer.render(this.scene,this.camera);
+  }
+}
+
+// Остальной воздух идёт в общем телевизионном проходе.
+export const mistGLSL=roofGLSL+rayGLSL+/* glsl */`
+  uniform float uLampAir;
+  uniform vec4 uFogBall;
+  uniform vec3 uFloods[4],uMastTint[4];
+  uniform sampler2D tAir;
+  uniform vec2 uAirGrid;
+
+  // Четыре соседние клетки малого буфера взвешиваем по глубине. Свет
+  // дальней трибуны не заходит на плечо игрока, которого она огибает.
+  vec4 airLight(vec2 uv,float depth) {
+    vec2 at=uv*uAirGrid-.5, cell=floor(at), f=at-cell;
+    float near=1./max(1.e-6,1.-depth), total=0.;
+    vec4 sum=vec4(0.);
+    for(int i=0;i<4;i++) {
+      vec2 o=vec2(i&1,i>>1), p=(cell+o+.5)/uAirGrid, w=mix(1.-f,f,o);
+      float k=w.x*w.y/(.015+abs(1.-near*max(1.e-6,1.-textureLod(tDepth,p,0.).r)));
+      sum+=textureLod(tAir,p,0.)*k;
+      total+=k;
+    }
+    return sum/max(1.e-5,total);
   }
   // Туман долины. У высокой камеры часть пути до газона проходит
   // над самым плотным слоем. Два неоднородных пласта несёт ветром.
@@ -206,10 +313,20 @@ export const mistGLSL=roofGLSL+/* glsl */`
     float low=1.-smoothstep(1.,18.,a.y+ray.y*span*.72);
     float bank=textureLod(uCloudMap,(a.xz+ray.xz*span*.82-wind)*vec2(.017,.006),1.).r;
     float density=.39+.61*coarse+.42*ribbon+.30*bank;
-    float k=uWinter.y>.0 ? mix(.023,.0108,high)*(.86+.34*low) : .0036;
+    float k=uWinter.y>.0 ? mix(.021,.0084,high)*(.86+.34*low) : .0030;
     float tau=k*density*span*(.65+.81*smoothstep(8.,89.,span));
+    if(uWinter.y>.0 && high>.0 && ray.y<-.02) {
+      // С трибуны туман виден сверху: это слой в рост человека и выше,
+      // который ветер собирает в гряды. Между ними трава чистая.
+      vec3 foot=uEye+ray*lengthToSurface;
+      vec2 q=foot.xz-wind*1.4;
+      float puff=.62*textureLod(uCloudMap,q*.0102,0.).r+.38*textureLod(uCloudMap,q*.0247+.37,0.).r;
+      float away=smoothstep(48.,112.,lengthToSurface);
+      float bed=(1.-exp(-3.2*max(0.,1.-foot.y/7.)))/max(.16,-ray.y);
+      tau=mix(tau,tau*.34+bed*.115*(.22+1.9*smoothstep(.40,.72,puff))*(.38+1.25*away),high);
+    }
     float fade=1.-exp(-tau);
-    vec3 scatter=mix(vec3(.368,.405,.437),vec3(.094,.110,.132),uFlood);
+    vec3 scatter=mix(vec3(.47,.51,.545),vec3(.050,.062,.084),uFlood);
     vec3 sun=normalize(vec3(uRoof.x,1.,uRoof.y));
     float forward=max(.0,dot(ray,sun));
     scatter+=uAir.y*vec3(.115,.054,.012)*(.26+.74*pow(forward,5.));
@@ -231,11 +348,12 @@ export const mistGLSL=roofGLSL+/* glsl */`
   vec3 mist(vec3 col,vec2 uv) {
     if(uAir.x<.01 && uWinter.x+uWinter.y+uLampAir<.01)return col;
     float d=texture2D(tDepth,uv).r;
-    vec4 endPoint=uToWorld*vec4(uv*2.-1.,2.*d-1.,1.);
-    vec3 view=endPoint.xyz/max(.00001,endPoint.w)-uEye;
-    float len=length(view);
-    vec3 ray=view/max(.001,len);
-    vec3 glow=uLampAir>.01 ? lampAir(ray,len) : vec3(0.);
+    vec4 s=sight(uv,d);
+    vec3 ray=s.xyz;
+    float len=s.w;
+    bool rays=uAir.x>=.01 && uFront.w>.02 && uRoof.w>0.;
+    vec4 air=rays || uLampAir>.01 ? airLight(uv,d) : vec4(0.);
+    vec3 glow=uLampAir>.01 ? air.rgb : vec3(0.);
     // В тумане и снегопаде светится сам воздух перед фигурами.
     if(uWinter.x+uWinter.y>.01)return matchFog(col,ray,len)+glow;
     col+=glow;
@@ -252,22 +370,7 @@ export const mistGLSL=roofGLSL+/* glsl */`
     vec3 sun=normalize(vec3(uRoof.x,1.,uRoof.y));
     float forward=pow(clamp(dot(sun,ray)*.5+.5,.0,1.),8.);
     float grazes=1.-smoothstep(.16,.73,abs(ray.y));
-    float light=0.;
-    if(uFront.w>.02 && uRoof.w>.0) {
-      // В каждой пробе сравнение по глубине, сглаженное четырьмя
-      // соседними текселями. Шум неподвижный, повтор не «кипит».
-      float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-      // Солнечный диск имеет ширину. Распределяем восемь лучей
-      // по его площади, чтобы от узкой балки не тянулась чёрная полоса.
-      for(int i=0;i<8;i++) {
-        vec3 p=mix(a,b,(float(i)+jitter)*.125);
-        vec2 q=.5+(p.xz+uRoof.xy*(uRoof.z-p.y)+uShift)*uCanopyScale;
-        q+=uCanopyScale*uPenumbra[i]*max(.0,uRoof.z-p.y)*.006;
-        float lit=texture(uBowl,vec3(q,1.-p.y/48.));
-        light+=mix(1.,lit,uRoof.w)*exp2(-max(0.,p.y)*.46);
-      }
-      light=mix(light*.125,.34,.16*forward);
-    } else light=.52;
+    float light=rays ? mix(air.a,.34,.16*forward) : .52;
     float fog=1.-exp2(-.012*span*uAir.x);
     float density=texture2D(uCloudMap,((a.xz+b.xz)*.5-uFront.xy*.23)*.0104).r;
     float amount=fog*(.26+1.16*density)*(.21+.79*grazes);
