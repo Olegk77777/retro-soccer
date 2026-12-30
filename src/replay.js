@@ -20,6 +20,7 @@ import { FieldTrack } from './field-track.js';
 import { SAMPLE_SIZE } from './fabric.js';
 import { hairSize } from './hair-motion.js';
 import { shotFocus } from './expression.js';
+import { Backswing } from './backswing.js';
 
 // Сколько чисел на одного игрока в кадре: x, y, z, поворот, наклон,
 // индекс клипа, время внутри клипа, крик, дыхание, усилие при ударе,
@@ -172,6 +173,7 @@ export class Replay {
     this.fabric = new Int8Array(this.cap * this.fabricStride);
     // Редкий дополнительный снимок перед очередным кадром записи.
     this.contacts = new Array(this.cap);
+    this.backswing = new Backswing();
     // Метка касания на обычном такте или между двумя снимками.
     this.beats = new Float32Array(this.cap);
     this.head = 0;        // куда пишем следующий кадр
@@ -237,6 +239,7 @@ export class Replay {
           fabric: new Int8Array(this.fabricStride),
         };
         this._capture(contact, 0, possessionIdx);
+        this._windUp();
       }
       return;
     }
@@ -257,7 +260,42 @@ export class Replay {
     this.halfAt[this.head]=0;
     if (this.count < this.cap) this.count++;
     else if (this.goalFrame >= 0) this.goalFrame--; // буфер уехал — метка вместе с ним
+    if (contactNow) this._windUp();
     this.highlights.step(this);
+  }
+
+  // Удар только что записан. Прошлые кадры бьющего получают замах,
+  // которого в игре не было видно: мяч уходит сразу по команде.
+  _windUp() {
+    const step = 1.5 / this.rate;
+    this.players.forEach((p, n) => {
+      const kick = p.steps?.kick;
+      if (!kick || kick.taped) return;
+      kick.taped = true;
+      if (kick.ready || p.poseBlend?.bones.length !== JOINTS) return;
+      const bones = p.poseBlend.bones, slot = BALL_SLOTS + n * PER_PLAYER;
+      const frame = (src, index, left) => {
+        const d = src.data, o = index * this.stride + slot, j = index * this.jointStride + n * POSE;
+        return {
+          left, x: d[o], z: d[o + 2], yaw: d[o + 3],
+          load: () => poseAt(src.joints, j, src.joints, j, 0, bones),
+          save: () => recordJoints(src.joints, j, bones),
+        };
+      };
+      const tape = { each: (limit, visit) => {
+        for (let k = 1, last = this.elapsed; k <= this.count; k++) {
+          const i = (this.head - k + this.cap) % this.cap, at = this.sampleTime[i];
+          if (last - at > step || this.elapsed - at > limit) return;
+          if (this.elapsed - at > 1e-4) visit(frame(this, i, this.elapsed - at));
+          // Чужое касание между двумя снимками хранит позу всех сразу.
+          const hit = this.contacts[i], left = this.elapsed - at + (1 - hit?.fraction) / this.rate;
+          if (hit && left < limit) visit(frame(hit, 0, left));
+          last = at;
+        }
+      } };
+      // Бутса, которая только что приняла мяч, начинает замах после касания.
+      this.backswing.rewrite(tape, p, this.elapsed - (p.steps.receivedAt ?? -1));
+    });
   }
 
   _ballSample(d,o) {

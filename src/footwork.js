@@ -518,6 +518,8 @@ export class Footwork {
       z: b.mesh.position.z,
       inside: short || kind === 'side',
       chip: kind === 'chip',
+      jab: quick,
+      ready: !!this.motion?.direct, // разбег штрафного уже показал свой замах
       pace: strong,
       shot, pass,
     };
@@ -990,6 +992,8 @@ export class Footwork {
     const loading = !absorb && !feint && !kick && this.motion?.weight > 0;
     // На скорости оставляем опору шага даже при удержании удара.
     const runningLoad = loading && !this.motion.passing && this.motion.run > .35;
+    // Компьютер знает такт удара. Опорная нога доделывает свой шаг на поле.
+    const ownStep = loading && this.motion.timed;
     const elapsed = kick ? Math.max(0, kick.t - (guided && !kick.preStep ? 0 : 1 / 60)) : 0;
     const progress = kick ? clamp(elapsed / kick.life, 0, 1) : 0;
     const power = kick ? 1 - smooth((progress - 0.3) / 0.7) : 0;
@@ -1249,10 +1253,10 @@ export class Footwork {
         // Вода из-под шипов летит только при постановке стопы.
         leg.onGrass = grounded && air===0;
         if (loading) ankle.z -= this.motion.trail * wind * this.motion.run;
-        if (kick || this.goalLift || feint || absorb || (wind > .95 && (!loading || this.motion.run < .35)) ||
+        if (kick || this.goalLift || feint || absorb || (wind > .95 && !ownStep && (!loading || this.motion.run < .35)) ||
             (working === side && (brush ? brush.w : grip) > .87))
           leg.support.reset();
-        else if(!brush && !runningLoad) turn = leg.support.place(p, ankle, s, c, turn, grounded ? 0 : u, side*mark,pivotStep,leg.ball);
+        else if(!brush && (!runningLoad || ownStep)) turn = leg.support.place(p, ankle, s, c, turn, grounded ? 0 : u, side*mark,pivotStep,leg.ball);
 
         // Отталкивание через носок. До отрыва поворачиваем ботинок вокруг
         // передних шипов, затем пятка идёт вверх за спиной и под бедро.
@@ -1376,17 +1380,22 @@ export class Footwork {
         turn=feint.turn;
       }
       if (bite*side>0) ankle.x+=.103*bite*air;
-      if (loading) {
+      if (ownStep && side !== this.windSide) {
+        const w = wind * (1 - smooth(this.motion.run / .35));
+        ankle.lerp(this.motion.plant, w);
+        pitch *= 1 - w;
+        turn += (side * .11 - turn) * w;
+      } else if (loading) {
         const foot = side === this.windSide;
+        const run = foot ? this.motion.busy : this.motion.run;
         // Долгое удержание на рывке не должно заморозить цикл бега.
         const stay = this.motion.passing ? (foot ? .085 : .54) : (foot ? .62 : .87);
-        const w = wind * (1 - this.motion.run * stay) *
-          (runningLoad ? .29+.71*smooth(air/.37) : 1);
+        const w = wind * (1 - run * stay) * (runningLoad && !ownStep ? .29+.71*smooth(air/.37) : 1);
         ankle.lerp(foot ? this.motion.boot : this.motion.plant, w);
         pitch += ((foot ? this.motion.pitch : 0) - pitch) * w;
         turn += ((foot ? this.motion.turn : side * .11) - turn) * w;
         // Перед ударом на скорости шаг становится ниже и короче.
-        const low = wind * this.motion.run;
+        const low = wind * run;
         // Подбираем стопу, когда мяч уже близко. Иначе носок обгоняет
         // мяч и в момент удара приходится резко отдёргивать ногу назад.
         const shorten = Math.max(0, ankle.z - this.motion.lead) * wind * Math.min(1, this.motion.run * 1.56);
@@ -1438,7 +1447,7 @@ export class Footwork {
             wind
           );
       }
-      if (brush || runningLoad) {
+      if (brush || (runningLoad && !ownStep)) {
         // Фиксируем ту точку, куда реально опустилась бутса после касания.
         // При новом подводе к мячу стопа опять свободна.
         if (brush && (brush.open>.42 || slip || wind>.6)) {
@@ -1635,5 +1644,69 @@ export class Footwork {
         }
       }
     }
+  }
+
+  // Правка позы поверх готовых костей. Запись повтора дорабатывает прошлые
+  // кадры, когда уже известно, где и когда бутса встретила мяч.
+  readHips() {
+    body.copy(this.rootQ).multiply(this.hips.quaternion);
+    root.copy(this.hips.position).multiplyScalar(.01).applyQuaternion(this.rootQ);
+  }
+
+  moveHips(x, y, z, pitch, yaw, roll) {
+    this.readHips();
+    root.add(target.set(x, y, z));
+    body.multiply(q.setFromEuler(euler.set(pitch, yaw, roll, 'YXZ')));
+    this.hips.position.copy(root).applyQuaternion(this.up).multiplyScalar(100);
+    this.hips.quaternion.copy(this.up).multiply(body);
+  }
+
+  // Голеностоп в осях футболиста и курс бутсы.
+  ankleAt(leg, out) {
+    this.readHips();
+    thigh.copy(body).multiply(leg.upper.quaternion);
+    calf.copy(thigh).multiply(leg.lower.quaternion);
+    out.copy(leg.upper.position).applyQuaternion(body)
+      .add(target.copy(leg.lower.position).applyQuaternion(thigh))
+      .add(target.copy(leg.foot.position).applyQuaternion(calf));
+    return out.multiplyScalar(.01).add(root);
+  }
+
+  toeAt(leg, out) {
+    this.ankleAt(leg, out);
+    q.copy(calf).multiply(leg.foot.quaternion);
+    return out.add(target.copy(leg.toe.position).multiplyScalar(.01).applyQuaternion(q));
+  }
+
+  footYaw(leg) {
+    this.ankleAt(leg, hip);
+    q.copy(leg.flat).invert().premultiply(leg.foot.quaternion).premultiply(calf);
+    dir.set(0, 0, 1).applyQuaternion(q);
+    return Math.atan2(dir.x, dir.z);
+  }
+
+  plantLeg(leg, ankle, pitch, turn) {
+    this.readHips();
+    legIK(leg, ankle, pitch, turn, 1, CONFIG.player.stride.flex * .58, 0);
+    leg.toe.quaternion.copy(leg.toeFlat);
+  }
+
+  // Нога по углам бедра и колена. Вертикаль берём от поля, поворот — от таза.
+  swingLeg(leg, hipAngle, kneeAngle, out, point) {
+    this.readHips();
+    dir.set(0, 0, 1).applyQuaternion(body);
+    dest.setFromEuler(euler.set(0, Math.atan2(dir.x, dir.z), out, 'YXZ'));
+    axis.set(-1, 0, 0).applyQuaternion(dest);
+    const shin = hipAngle - kneeAngle;
+    align(thigh, dir.set(0, -Math.cos(hipAngle), Math.sin(hipAngle)).applyQuaternion(dest));
+    align(calf, dir.set(0, -Math.cos(shin), Math.sin(shin)).applyQuaternion(dest));
+    leg.upper.quaternion.copy(body).invert().multiply(thigh);
+    leg.lower.quaternion.copy(thigh).invert().multiply(calf);
+    leg.foot.quaternion.copy(shinFrame).invert().multiply(q.setFromAxisAngle(xAxis, point)).multiply(leg.flat);
+    leg.toe.quaternion.copy(leg.toeFlat);
+  }
+
+  openArm(model, leg, weight) {
+    strikeArm(leg, model, true, .72, 0, weight);
   }
 }
