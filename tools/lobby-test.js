@@ -18,6 +18,20 @@ export function checkHome({match:m,input}=window.DBG) {
   const quiet=active(el('sg-sound'));
   const volume=el('set-voice').value;
   if(quiet)click('sg-sound');
+  // Уровень и время переключаются на месте, три и четыре нажатия — полный круг.
+  for(const [tile,field,count] of [['sg-level','set-difficulty',3],['sg-duration','set-duration',4]]){
+    const start=el(field).value,seen=new Set();
+    for(let i=0;i<count;i++){
+      click(tile);
+      seen.add(el(field).value);
+      check(el(tile).querySelector('strong').textContent && el(tile).querySelectorAll('.lit').length===1,'Плитка '+tile+' показывает выбор');
+    }
+    check(seen.size===count && el(field).value===start,'Полный круг · '+tile);
+  }
+  click('sg-weather');
+  check(!el('quick-menu').hidden && document.activeElement.closest('#quick-menu'),'Условия открываются поверх меню');
+  lobby.navigate('Escape');
+  check(el('quick-menu').hidden && document.activeElement===el('sg-weather'),'Назад возвращает на ту же плитку');
   const confirmPair=id=>{
     click(id);
     const panel=el('competitions');

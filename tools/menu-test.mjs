@@ -58,6 +58,29 @@ test('Настройки и управление разделены, все ре
   for(const id of 'difficulty duration tempo assist pass-assist radar auto-moves stick-moves kit weather light conditions roof sky shade wear pitch-pattern pyro angle far voice crowd field ref channel sharp fps exposure contrast color gain'.split(' '))
     assert.ok(settings.includes('id="set-'+id+'"'),id);
 });
+test('Новый переключатель и новый приём добавляются одной строкой данных',async()=>{
+  globalThis.document??={getElementById:()=>null};
+  const {flags}=await import('../src/settings.js');
+  const {moves}=await import('../src/guide.js');
+  const used=new Set([...html.matchAll(/\sid="set-([^"]+)"/g)].map(m=>m[1]));
+  for(const [page,id,name,about] of flags){
+    assert.ok(html.includes('id="options-'+page+'"'),page);
+    assert.ok(!used.has(id) && name && about,id);
+    used.add(id);
+  }
+  for(const [topic,rows] of Object.entries(moves)){
+    assert.equal(new Set(rows.map(r=>r[0])).size,rows.length,topic);
+    for(const row of rows){
+      assert.equal(row.length,4,row[0]);
+      assert.ok(row.slice(1).some(Boolean),row[0]);
+    }
+  }
+});
+test('Телевизор остаётся выбором по умолчанию, экран переключается на обложке и в паузе',()=>{
+  assert.match(html,/id="screen-mode"[^>]*>\s*<button[^>]*value="tv"/);
+  assert.match(read('src/display.js'),/read\('cabinet'\) \|\| \(read\('fullscreen'\)==='1'\?'0':'1'\)/);
+  for(const id of ['screen-cover','screen-settings','screen-pause'])assert.ok(html.includes('id="'+id+'"'),id);
+});
 test('У 3D-стенда и матча одинаковые версии модулей',()=>{
   assert.deepEqual(imports('index.html'),imports('tools/model-preview.html'));
 });
