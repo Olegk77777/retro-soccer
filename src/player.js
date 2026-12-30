@@ -17,6 +17,7 @@ import { gatherBall, guideMove } from './moves.js';
 import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
 import { shotFlight } from './fixture.js';
+import { slipPass } from './ai/tactics.js';
 import { Footwork } from './footwork.js';
 import { impact,fallTimes,slideContact } from './fall.js';
 import { canSlip } from './player-grip.js';
@@ -2990,6 +2991,8 @@ export class Player {
         (1+this.sprintBoost*.52) * Math.max(.25,1-5*(technique-1));
       const corner=cross && this.team?.match.restart?.type==='corner';
       dir=this._scatter(dir,corner ? noise*a.deadBall : noise);
+      // Опека, разворот и усталость. У подачи и диагонали погрешность своя.
+      if(!cross && !(weightError>0)) power*=slipPass(this,ball,dir);
     }
     ball.strike(dir,power,lift,curl,cross?'pass':sound);
     return true;

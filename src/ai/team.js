@@ -8,7 +8,7 @@ import { matchRandom } from '../match-random.js';
 import { arrival, attackBase, chaseCost, supportAngles, routeValue, leadForRun, leadChannel, throughWindow } from './shape.js';
 import { wallTarget, findThird, liveLink, continuation, corridor } from './combination.js';
 import {checkSupport,releaseSupport,nearTarget,makeRoom} from './request.js';
-import { intent, trapOutlet, observeEntry, wingShift } from './tactics.js';
+import { intent, trapOutlet, observeEntry, wingShift, passRush, passError } from './tactics.js';
 import { loftForRunner, switchWing } from './loft.js';
 import { attackingPoint, defendingPoint, cornerBias, buildUp } from './patterns.js';
 import { guidance } from '../skills.js';
@@ -1642,6 +1642,7 @@ export class Team {
       nearestOpp = Math.min(nearestOpp, Math.hypot(op.x - fp.x, op.z - fp.z));
     }
     const underPressure = nearestOpp < AI.passPressure;
+    const rush = passRush(from);   // та же погрешность, что при касании
     const cfg = this.phaseCfg();   // коэффициенты фазы владения
     // Концовка: горящий пасует смелее (степень safety ниже), ведущий бережёт
     // мяч (выше). При urgency 0 множитель ровно 1 — тождество
@@ -1793,7 +1794,8 @@ export class Team {
 
         // --- P_complete: перехват по времени ---
         const p = this.passComplete(fp.x, fp.z, tx, tz, power, opponents,
-          underPressure ? PM.pressBonus : 0);
+          underPressure ? PM.pressBonus : 0) -
+          passError(from,tx-fp.x,tz-fp.z,rush)*dist*AI.passError.miss;
         if (p <= 0.01) continue;
 
         // --- Q: качество приёма ---
