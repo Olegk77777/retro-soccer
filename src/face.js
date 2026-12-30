@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { hairline, haircut } from './hair.js';
+import { hairTint } from './hair-light.js';
 
 // Какую часть головы закрывает карта портрета: полуразмах по углу, верх и низ
 // в миллиметрах от линии глаз. Совпадает со SPAN в tools/bake-faces.mjs.
@@ -197,6 +198,89 @@ function skinTone(hex) {
   c.r*=k*blood[0]; c.g*=k*blood[1]; c.b*=k*blood[2];
   c.convertLinearToSRGB();
   return [c.r,c.g,c.b].map(v=>Math.round(255*Math.min(1,v)));
+}
+
+// Короткая стрижка вблизи: плитка кожи с лежащими волосками толщиной 0,08 мм.
+// Красный канал — густота, с которой волосок появляется, зелёный — его тон.
+// Верхним рисуем тот, что появляется раньше: при любой густоте пряди целые.
+export const NAP={size:24};
+let nap;
+export function napTexture() {
+  if(nap) return nap;
+  const N=384, px=N/NAP.size, count=2300, data=new Uint8Array(N*N*2);
+  const gate=new Float32Array(N*N).fill(1), tone=new Float32Array(N*N).fill(.42);
+  let state=90187;
+  const rnd=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<count;i++) {
+    const at=1-i/count, x0=rnd()*N, y0=rnd()*N, length=(3+4.2*rnd())*px;
+    // Соседи собираются в прядки: наклон общий на пять миллиметров кожи.
+    const swirl=.16*Math.sin(x0/N*6.283*3+2*Math.sin(y0/N*6.283*2))+.10*Math.sin(y0/N*6.283*4+1.7);
+    const lean=swirl+(rnd()-.5)*.34, bend=(rnd()-.5)*.5, thick=(.034+.022*rnd())*px, value=.18+.74*rnd()**1.4;
+    for(let s=0;s<=length;s++) {
+      const t=s/length, x=x0+s*(lean+bend*t), y=y0+s, r=thick*(1-.72*t*t)*Math.min(1,.45+4*t);
+      for(let u=Math.floor(x-r-.5);u<=Math.ceil(x+r+.5);u++) {
+        const a=Math.max(0,Math.min(1,r+.5-Math.abs(u-x)));
+        if(!a) continue;
+        const k=((Math.round(y)%N+N)%N)*N+((u%N)+N)%N;
+        gate[k]+=(at-gate[k])*a;
+        tone[k]+=(value*(.75+.35*t)-tone[k])*a;
+      }
+    }
+  }
+  for(let k=0;k<N*N;k++) { data[2*k]=255*gate[k]; data[2*k+1]=255*Math.min(1,tone[k]); }
+  nap=new THREE.DataTexture(data,N,N,THREE.RGFormat);
+  nap.wrapS=nap.wrapT=THREE.RepeatWrapping;
+  nap.magFilter=THREE.LinearFilter;
+  nap.minFilter=THREE.LinearMipmapLinearFilter;
+  nap.generateMipmaps=true;
+  nap.anisotropy=4;
+  nap.needsUpdate=true;
+  return nap;
+}
+
+// Поле роста волос: сколько миллиметров от точки кожи до края волос, внутрь со
+// знаком плюс, какой ширины там переход к густым волосам и куда они лежат. По
+// этим числам шейдер кожи рисует волоски любой чёткости. Хватает клетки в два
+// миллиметра: неровность края добавляет сам шейдер.
+export const ROOTS={cols:256, rows:88, top:112, bottom:-64, reach:32};
+const rootMaps=new Map();
+export function growthMap(look,style) {
+  const cut=style+'|'+haircut(look);
+  if(rootMaps.has(cut)) return rootMaps.get(cut);
+  const {cols,rows,top,bottom,reach}=ROOTS, data=new Uint8Array(cols*rows*4);
+  // Край по точке на миллиметр. На кругу 540 мм вместе с запасом за шов.
+  const round=540, near=reach+2, edge=new Float32Array(round+2*near);
+  for(let i=0;i<edge.length;i++) edge[i]=(hairline(style,haircut(look),((i-near+.5)/round-.5)*2*Math.PI)-1.6885)*1000;
+  // Под машинкой край размыт сильнее: там его не держит длина волос.
+  const [front,temple,nape]=CONFIG.player.hair.root.zone.map(mm=>mm*(style==='none' ? 1.7 : 1));
+  for(let c=0;c<cols;c++) {
+    const x=(c+.5)/cols*round+near-.5, mid=Math.round(x), a=Math.abs((c+.5)/cols*2*Math.PI-Math.PI);
+    const flank=smooth(.75,1.15,a), back=smooth(1.9,2.7,a), side=Math.sign(c+.5-cols/2);
+    const zone=front+(temple-front)*flank+(nape-temple)*back;
+    // На виске волосок уходит назад, на затылке к середине.
+    const lean=side*(.24*flank*(1-back)-.16*back*smooth(3.1,2.7,a));
+    for(let r=0;r<rows;r++) {
+      const y=top-(r+.5)*(top-bottom)/rows, k=(r*cols+c)*4;
+      let best=near*near;
+      for(let i=Math.max(1,mid-near);i<Math.min(edge.length,mid+near);i++) {
+        // Отрезок между соседними точками края: бачок спускается почти отвесно.
+        const px=x-i+1, py=y-edge[i-1], dy=edge[i]-edge[i-1];
+        const t=Math.max(0,Math.min(1,(px+py*dy)/(1+dy*dy))), ex=px-t, ey=py-t*dy;
+        best=Math.min(best,ex*ex+ey*ey);
+      }
+      const d=Math.sqrt(best)*(y>edge[mid] ? 1 : -1);
+      data[k]=Math.round(255*Math.max(0,Math.min(1,.5+d/(2*reach))));
+      data[k+1]=Math.round(zone*4);
+      data[k+2]=Math.round(127.5+255*lean);
+      data[k+3]=255;
+    }
+  }
+  const map=new THREE.DataTexture(data,cols,rows);
+  map.wrapS=THREE.RepeatWrapping;
+  map.minFilter=map.magFilter=THREE.LinearFilter;
+  map.needsUpdate=true;
+  rootMaps.set(cut,map);
+  return map;
 }
 
 /**
@@ -464,38 +548,7 @@ export function faceTexture(look = {}, shout = false) {
     }
   }
 
-  // Волосы отбрасывают мягкую тень точно вдоль своего края.
   const style = look.hair || 'short', beard = look.beard || beardOf(seed);
-  if (style !== 'none') {
-    const variant = haircut(look);
-    const rootCol=mix(hairCol,[16,13,16],hairCol[0]>180?.57:.40);
-    for (let k=0; k<CW; k++) {
-      const angle=(k/CW-.5)*Math.PI*2;
-      const edge=Y((hairline(style,variant,angle)-1.574)/.241);
-      // Волоски у контура растут по касательной. На виске их
-      // плотность к щеке редеет, нижнего сплошного канта нет.
-      const temple=smooth(.74,1.18,Math.abs(angle));
-      const fringe=roll(seed,3200+k);
-      const trim=style==='long'?0:smooth(.87,1.87,Math.abs(angle));
-      const fade=style==='buzz'?.42+temple*.47:.79+temple*.65;
-      const depth=(2.8+2.6*fringe)*fade;
-      const stop=edge+depth*(.34+.52*roll(seed,6900+k));
-      const grad=g.createLinearGradient(0,edge-(11+14*trim)*fade,0,stop+2*fade);
-      grad.addColorStop(0,css(rootCol,1.));
-      grad.addColorStop(.42,css(rootCol,.82+.16*fringe-.128*trim));
-      grad.addColorStop(.66,css(rootCol,.40+.09*fringe-.125*trim));
-      grad.addColorStop(1,css(hairCol,0));
-      g.fillStyle=grad;
-      g.fillRect(k,0,1,stop+fade*2);
-      g.strokeStyle=css(rootCol,(.20+.33*roll(seed,5200+k))*(1-.4*trim));
-      g.lineWidth=.31+.39*roll(seed,6100+k);
-      g.beginPath();
-      g.moveTo(k-.45,edge-3-9*trim);
-      const sweep=2.6*temple*Math.sign(angle)+1.72*(fringe-.38);
-      g.quadraticCurveTo(k+sweep,edge+.62,k+sweep*.60,edge+(.61+fringe*3.10)*fade);
-      g.stroke();
-    }
-  }
 
   if (!look.face) {
     // 11. Щетина. В эфире 98-го небритых было полстадиона, и это самый дешёвый
@@ -560,22 +613,11 @@ export function faceTexture(look = {}, shout = false) {
 
   // Мелкий тон кожи крепится к развёртке и уходит в дальних уровнях текстуры.
   const pix = g.getImageData(0,0,CW,CH);
-  // Гладкая макушка даёт мягкий блик, без тёмных устьев щетины.
+  // После станка остаётся слабая тень корней, под машинкой настоящая щетина.
   const clean=style==='none' && look.groom==='clean';
   const shaved=style==='none' && !clean;
   const shavedTone=.91+.31*roll(seed,219);
-  const crown=.746+.043*roll(seed,217),rise=.019+.06*roll(seed,515);
   const hairTone=mix(hairCol,[26,25,36],.37);
-  const line=new Float32Array(CW);
-  if (shaved) for(let i=0;i<CW;i++) {
-    const x=Math.abs(i/CW-.5);
-    const temple=smooth(.095,.191,x);
-    const sideburn=Math.exp(-((x-.202)**2)/.00048);
-    const front=crown+rise*Math.exp(-((x-.103)**2)/.0025);
-    const behind=smooth(.25,.392,x);
-    line[i]=front*(1-temple)+temple*(.59-sideburn*.088-behind*.235)
-      +.0021*Math.sin(i*.19)+.011*roll(seed,2800+i);
-  }
   let r = seed || 35;
   for(let k=0;k<pix.data.length;k+=4) {
     r = (Math.imul(r,1664525)+1013904223)>>>0;
@@ -589,13 +631,9 @@ export function faceTexture(look = {}, shout = false) {
     const cheek=Math.max(0,1-Math.abs(u-.104)*20-Math.abs(v-.374)*13);
     const ear=Math.max(0,1-Math.abs(u-.26)*14-Math.abs(v-vEar)*3.8);
     const lips=Math.max(0,1-u*20-Math.abs(v-.194)*57);
-    const shave=shaved ? smooth(line[t%CW]-.024,line[t%CW]+.064,v) : 0;
-    // Под очень короткой стрижкой остаётся видна кожа. Граница мягкая
-    // и поднимается над висками, кончики волос ловят точечный свет.
     const pores=Math.max(0,-grain-2.9);
     const temples=Math.max(0,1-Math.abs(u-.164)*25-Math.abs(v-.62)*6);
-    const shade=smooth(.738,.943,v);
-    const stain=1-shave*(.334+.19*shade+.057*pores)*shavedTone-(look.face ? 0 : temples*.064);
+    const stain=1-(look.face ? 0 : temples*.064);
     const cheekTone=look.face ? 0 : Math.max(0,1-Math.abs(u-.091)*17-Math.abs(v-.355)*8);
     pix.data[k]=pix.data[k]*stain+cheekTone*(4-pores*2.4);
     pix.data[k+1]*=.09+.91*stain;
@@ -605,7 +643,7 @@ export function faceTexture(look = {}, shout = false) {
     const beardMask=smooth(.3,.132,v)*smooth(.205,.093,u)*smooth(.018,.081,v);
     const follicle=look.face ? 0 : (pores>1.31 ? pores : 0)*beardMask;
     const patch=look.face ? 0 : (Math.sin((t%CW)*.579+v*54)+Math.sin(v*118-u*130)+Math.sin(u*149+v*91))*
-      (1-shave)*smooth(.27,.17,u);
+      smooth(.27,.17,u);
     pix.data[k]+=1.2*patch-follicle*8.3;
     pix.data[k+1]-=.35*patch+follicle*5.2;
     pix.data[k+2]+=.42*patch-follicle*3.8;
@@ -623,7 +661,7 @@ export function faceTexture(look = {}, shout = false) {
       for(let j=0;j<3;j++) pix.data[k+j]+=(hairTone[j]-pix.data[k+j])*f;
     }
     const forehead=Math.max(0,1-Math.abs(v-.653)*8.6-Math.max(0,u-.05)*11);
-    const scalp=clean ? smooth(.59,.84,v)*.49 : shave*.285;
+    const scalp=clean ? smooth(.59,.84,v)*.18 : 0;
     const gloss=Math.max(brow*.67,forehead,bridge,cheek*.88,lips,scalp);
     const shine=Math.max(29,62+grain*2.8-21*ear+gloss*(136+grain*7.7)+patch*2-11*follicle);
     pix.data[k+3]=shine;
@@ -642,15 +680,22 @@ export function faceTexture(look = {}, shout = false) {
   // Поле бороды задаётся и при загруженном портрете. У коротких волос
   // плотность и тон фолликулов меняются независимо от оттенка кожи.
   const beardWeight={none:0,stubble:.63,goatee:.84,full:1}[beard] ?? .22;
-  tex.userData.hairline=new THREE.Vector2(crown,rise);
+  tex.userData.roots=growthMap(look,style);
   tex.userData.growth=new THREE.Vector4(
-    beardWeight,+(beard==='goatee'),shaved?shavedTone:0,
+    beardWeight,+(beard==='goatee'),shaved?shavedTone:clean?.34:0,
     .96-.62*hairCol[0]/255);
   // Величины задаются один раз, форма глаза сохраняется и при смене
   // текстуры рта. Ширина радужки, нависание верхнего века, асимметрия.
   const lids=look.head?.lids;
   const rest=lids ? (lids[0]+lids[1])*.5 : .006+.117*roll(seed,224);
   const tilt=lids ? (lids[1]-lids[0])*.5 : .039*(roll(seed,487)*2-1);
+  // Короткие волосы на коже: цвет корней и доля закрытой ими кожи.
+  const short=hairTint('rgb('+hairCol.join()+')'), {root}=CONFIG.player.hair;
+  short.multiplyScalar(short.light ? root.fair : root.dark);
+  // Без блика пряди тёмный цвет выглядит рыжее, чем в стрижке.
+  const grey=.21*short.r+.72*short.g+.07*short.b;
+  short.lerp(new THREE.Color(grey,grey,grey),short.light ? 0 : .27);
+  tex.userData.hairRoot=new THREE.Vector4(short.r,short.g,short.b,style==='none' ? 0 : style==='afro' ? 2 : 1);
   tex.userData.eyes=new THREE.Vector4(.421+.039*roll(seed,226),rest,tilt,roll(seed,384));
   tex.userData.complexion=new THREE.Color().setRGB(skin[0]/255,skin[1]/255,skin[2]/255,THREE.SRGBColorSpace);
   // flipY = false, как и у атласа формы. Экспортёр glTF переворачивает V

@@ -1,0 +1,75 @@
+// Край волос: бачок, полоска над ухом, поле роста на коже и кромка стрижки.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+
+registerHooks({resolve(id,ctx,next){
+  return id==='three' ? {url:new URL('../vendor/three.module.js',import.meta.url).href,shortCircuit:true}
+    : next(id,ctx);
+}});
+const {hairline,capGeometry}=await import('../src/hair.js');
+const {growthMap,napTexture,NAP,ROOTS}=await import('../src/face.js');
+const styles=['none','buzz','thin','short','afro','long'], sides=[-1,1];
+const each=run=>{for(const style of styles) for(let v=0;v<8;v++) run(style,v,style+' '+v);};
+
+test('Бачок доходит до середины уха, над ухом и за ним остаётся чистая кожа',()=>{
+  // Ухо занимает 1,42–1,86 рад, верх раковины на 1,708 м, низ на 1,650.
+  each((style,v,name)=>{
+    for(const side of sides) {
+      const at=a=>hairline(style,v,side*a);
+      assert.ok(at(1.3)>1.66 && at(1.3)<1.70,name+' бачок '+at(1.3).toFixed(4));
+      assert.ok(at(1.02)>at(1.3)+.02,name+' висок выше бачка');
+      for(const a of [1.5,1.64,1.8]) assert.ok(at(a)>1.7085,name+' ухо закрыто на '+a);
+      assert.ok(at(2.2)<1.69 && at(Math.PI)<1.665,name+' за ухом линия уходит к шее');
+      assert.ok(at(0)>1.72,name+' лоб открыт');
+    }
+  });
+});
+
+test('Стрижка начинается выше края роста и нигде не свисает на голую кожу',()=>{
+  each((style,v,name)=>{
+    if(style==='none') return;
+    for(let i=0;i<360;i++) {
+      const a=i*Math.PI/180, gap=hairline(style,v,a,true)-hairline(style,v,a);
+      assert.ok(gap>-.0012,name+' '+i+'° '+gap.toFixed(4));
+    }
+  });
+});
+
+test('Поле роста: густо на темени, пусто на щеке и шее, без шва на затылке',()=>{
+  for(const style of ['none','short','long']) {
+    const {data}=growthMap({number:3},style).image, {cols,rows,top,bottom,reach}=ROOTS;
+    const cell=(a,h)=>4*(Math.min(rows-1,Math.floor((top-h)/(top-bottom)*rows))*cols+Math.floor((a/(2*Math.PI)+.5)*cols)%cols);
+    const depth=(a,h)=>(data[cell(a,h)]/255-.5)*2*reach;
+    assert.ok(depth(0,100)>18 && depth(3,60)>25,style+' темя');
+    assert.ok(depth(.8,-20)<-20 && depth(3,-60)<-6,style+' кожа');
+    // Переход задан в миллиметрах и помещается в байт у любой стрижки.
+    for(let i=1;i<data.length;i+=4) assert.ok(data[i]>=4*8 && data[i]<=4*48);
+    for(let r=0;r<rows;r++) for(let k=0;k<2;k++)
+      assert.ok(Math.abs(data[4*r*cols+k]-data[4*(r*cols+cols-1)+k])<9,style+' шов в строке '+r);
+  }
+});
+
+test('На плитке коротких волос густота растёт вместе с порогом до сплошной',()=>{
+  const {data,width}=napTexture().image;
+  assert.ok(width/NAP.size>=12,'волосок уже двух точек');
+  const cover=t=>{let n=0;for(let i=0;i<data.length;i+=2)n+=data[i]<=t*255;return 2*n/data.length;};
+  const steps=[.1,.25,.5,.75].map(cover);
+  for(let i=1;i<steps.length;i++) assert.ok(steps[i]>steps[i-1]+.08);
+  assert.ok(steps[0]<.25 && steps[3]>.6 && steps[3]<.95,steps.join());
+});
+
+test('Кромка стрижки лежит на коже, дальняя сетка берёт те же вершины',()=>{
+  for(const [style,kind,variant] of [['short','short',5],['thin','thin',1],['long','tied',1]]) {
+    const {near,far,filaments}=capGeometry(style,variant,kind), p=near.attributes.position;
+    for(const [name,{array}] of Object.entries(near.attributes))
+      assert.ok(array.every(Number.isFinite) && far.attributes[name]===near.attributes[name],kind+' '+name);
+    assert.ok(far.index.count<near.index.count/3,kind);
+    assert.ok(filaments.attributes.position.count>200,kind);
+    // Второй ряд купола и есть нижний край: на миллиметр от черепа, не больше.
+    for(let j=0;j<88;j++) {
+      const a=j*Math.PI/44, k=88+j, low=hairline(style,variant,a,true)-1.6209;
+      assert.ok(Math.abs(p.getY(k)-low)<.002,kind+' '+j);
+    }
+  }
+});

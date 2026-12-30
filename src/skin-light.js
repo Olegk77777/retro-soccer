@@ -17,6 +17,7 @@ import { skinMap } from './jawline.js';
 export const skinRig={
   uSkinSoft:{value:new THREE.Vector4()},   // полутень красного, зелёного, синего; доля на ровном месте
   uSkinGloss:{value:new THREE.Vector4()},  // широкий и узкий лепестки, доля широкого, F0
+  uSkinBalance:{value:0},                  // насколько гасится оттенок лампы на коже
   uSkinRise:{value:null},                  // пороги рельефа головы
   uSkinGrid:{value:new THREE.Vector3()},   // ось головы, низ и шаг строк развёртки
 };
@@ -25,6 +26,7 @@ export function initSkin() {
   const S=CONFIG.player.skinLight;
   skinRig.uSkinSoft.value.set(...S.soft,S.flat);
   skinRig.uSkinGloss.value.set(S.rough**4,S.oil**4,S.matte,S.mirror);
+  skinRig.uSkinBalance.value=S.balance;
 }
 
 // Шаги в метрах. Ближе 4 мм рельеф уже есть в самой нормали.
@@ -92,16 +94,17 @@ export function prepareSkin(geo) {
 
 const pars=/* glsl */`
   uniform vec4 uSkinSoft,uSkinGloss;
-  vec3 skinWidth=vec3(0.);      // ширина полутени по каналам, в квадрате
+  uniform float uSkinBalance;
+  vec3 skinWidth=vec3(1.e-3);   // полуширина полутени по каналам
   mat3 skinNormal=mat3(0.);     // нормаль для красного, зелёного и синего
   vec2 skinLobe=vec2(1.);       // квадраты шероховатости двух лепестков
-  float skinOil=0., skinThin=0.;
+  float skinOil=0., skinThin=0., skinSky=1.;
   #ifdef FACE_DETAIL
     uniform sampler2D uSkinRise;
     uniform vec3 uSkinGrid;
     vec4 skinRiseA=vec4(-1.), skinRiseB=vec4(-1.);
     vec3 skinOut=vec3(0.), skinTurn=vec3(0.), skinUp=vec3(0.);
-    float skinShade=0.;
+    float skinShade=0., skinHair=0.;
     // Край тени у красного шире: свет подходит под кожей с освещённой стороны.
     vec3 skinOpen(vec3 L) {
       if(skinShade<=0.) return vec3(1.);
@@ -113,33 +116,53 @@ const pars=/* glsl */`
       return mix(vec3(1.),smoothstep(rise-soft,rise+soft*.7,vec3(l.z)),skinShade);
     }
   #endif
+  // Оператор держит тон кожи: тёплая и холодная мачты окрашивают лицо слабее,
+  // чем форму. Иначе у тёплых ворот оно становится апельсиновым.
+  vec3 skinTone(vec3 light) {
+    return mix(light,vec3(dot(light,vec3(.27,.63,.10))),uSkinBalance);
+  }
+  void RE_Indirect_Skin(const in vec3 irradiance,const in vec3 geometryPosition,const in vec3 geometryNormal,
+      const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight) {
+    reflectedLight.indirectDiffuse+=skinSky*skinTone(irradiance)*BRDF_Lambert(material.diffuseColor);
+  }
   void RE_Direct_Skin(const in IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,
       const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight) {
-    vec3 L=directLight.direction, open=vec3(1.);
+    vec3 L=directLight.direction, open=vec3(1.), lamp=skinTone(directLight.color);
     #ifdef FACE_DETAIL
       open=skinOpen(L);
     #endif
-    // Свёртка косинуса с узким колоколом: на свету и в тени прежний Ламберт,
-    // между ними плавный переход своей ширины у каждого цвета.
-    vec3 nl=L*skinNormal;
-    vec3 lit=.5*(nl+sqrt(nl*nl+skinWidth))*open;
+    // Косинус, размытый узким колоколом: на свету и в тени прежний Ламберт,
+    // между ними плавный переход своей ширины у каждого цвета. За краем
+    // перехода света нет совсем, иначе вся теневая щека уходит в рыжий.
+    vec3 nl=L*skinNormal, edge3=clamp(.5+.5*nl/skinWidth,0.,1.);
+    vec3 lit=edge3*(nl+skinWidth*(1.-edge3))*open;
     // Ухо и крыло носа просвечивают, когда лампа за ними.
     float behind=max(0.,.34-nl.x);
     lit+=skinThin*behind*behind*vec3(.21,.055,.028);
-    reflectedLight.directDiffuse+=directLight.color*lit*BRDF_Lambert(material.diffuseColor);
+    reflectedLight.directDiffuse+=lamp*lit*BRDF_Lambert(material.diffuseColor);
     float facing=dot(geometryNormal,L);
+    #ifdef FACE_DETAIL
+      if(skinHair>0.) {
+        // Короткие волосы лежат вдоль головы. Полоса блика у них та же, что
+        // у стрижки над ними.
+        float along=dot(skinUp,normalize(L+geometryViewDir));
+        reflectedLight.directSpecular+=lamp*skinHair*smoothstep(-.26,.89,facing)*exp2(-46.*along*along);
+      }
+    #endif
     if(facing>0. && skinOil>0.) {
       vec3 H=normalize(L+geometryViewDir);
       float nh=saturate(dot(geometryNormal,H)), lh=max(.42,dot(L,H));
       vec2 k=nh*nh*(skinLobe-1.)+1.;
       float gloss=dot(vec2(uSkinGloss.z,1.-uSkinGloss.z),skinLobe/(k*k));
       float edge=1.-lh, fresnel=uSkinGloss.w+(1.-uSkinGloss.w)*edge*edge*edge*edge*edge;
-      reflectedLight.directSpecular+=directLight.color*open.g*
+      reflectedLight.directSpecular+=lamp*open.g*
         (facing*skinOil*gloss*fresnel*RECIPROCAL_PI/(4.*lh*lh));
     }
   }
   #undef RE_Direct
   #define RE_Direct RE_Direct_Skin
+  #undef RE_IndirectDiffuse
+  #define RE_IndirectDiffuse RE_Indirect_Skin
 `;
 
 // Общая часть: ширина полутени и сглаживание блика. На мелком рельефе и на
@@ -147,7 +170,7 @@ const pars=/* glsl */`
 // Поры мельче пикселя рассеивают его так же, поэтому издали блик шире и тише.
 const begin=/* glsl */`
   {
-    skinWidth=.6366*uSkinSoft.rgb*uSkinSoft.rgb*skinCurve*skinCurve;
+    skinWidth=max(vec3(1.e-3),1.6*uSkinSoft.rgb*skinCurve);
     vec3 N=normalize(nonPerturbedNormal);
     skinNormal=mat3(normalize(mix(normal,N,.86)),normalize(mix(normal,N,.56)),normalize(mix(normal,N,.28)));
     vec3 nx=dFdx(normal), ny=dFdy(normal);
@@ -166,9 +189,10 @@ const face=/* glsl */`
   float skinCurve=flesh*mix(uSkinSoft.w,1.,vColor.a);
   float skinWet=clamp(max(uWet,.55*uAct.w)+.8*wetLip,0.,1.);
   float skinDry=clamp(.85*stubble+.6*ear,0.,1.), skinBlur=smoothstep(.06,.6,mm);
-  // Лоб, спинка носа и скулы жирнее щёк, веки и ухо почти матовые.
+  // Лоб, спинка носа и скулы жирнее щёк. Веки, ухо и бока головы почти матовые.
   skinOil=flesh*mix(.62,1.5,smoothstep(.16,.74,faceTexel.a))*(1.-.55*socket)*(1.-.5*stubble)*(1.-.62*ear)
-    *(1.-.5*fuzz)*sweat*(1.+.45*skinWet)*smoothstep(.30,.85,vColor.g);
+    *(1.-.5*fuzz)*sweat*(1.+.45*skinWet)*smoothstep(.30,.85,vColor.g)*(1.-.94*rooted)*(1.-.5*uGrowth.z*grow)
+    *(1.-.5*smoothstep(.95,1.4,xx)*smoothstep(-75.,-50.,h));
   if(skinNear>.004) {
     vec3 R=normalize(vRight), U=normalize(vUp), F=cross(R,U);
     float side=vRest.x<0. ? -1. : 1.;
@@ -180,7 +204,11 @@ const face=/* glsl */`
     skinOut=side*sin(turn)*R+cos(turn)*F;
     skinTurn=side*cos(turn)*R-sin(turn)*F;
     skinUp=U;
+    skinHair=skinNear*rooted*.012;
     skinShade=skinNear*(1.-smoothstep(1.735,1.765,vRest.y));
+    // Небо светит сверху. Под бровью, носом, губой и челюстью его закрывает
+    // само лицо, и в тени трибуны у головы остаётся объём.
+    skinSky=1.-.62*skinShade*smoothstep(-.12,.80,.5*skinRiseA.z+.25*(skinRiseA.y+skinRiseA.w));
     // Край ушной раковины и крыло носа тоньше полусантиметра.
     float rim=smoothstep(.0775,.086,abs(vRest.x))*step(1.645,vRest.y);
     skinThin=skinNear*(rim*(1.-.6*ear)+.4*bell((h+34.)/8.)*bell((xx-.17)/.09));
@@ -213,13 +241,13 @@ const end=/* glsl */`
     if(skinNear>.004) {
       vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
       #if NUM_POINT_LIGHTS > 0
-        vec3 around=stadiumRadiance(vStadium,ray,.40);
+        vec3 around=skinTone(stadiumRadiance(vStadium,ray,.85));
       #else
         // В студии вместо чаши стадиона мягкий белый потолок.
         vec3 around=mix(vec3(.05,.06,.08),vec3(.46,.50,.56),uDay)*smoothstep(-.25,.7,ray.y);
       #endif
       float grazing=1.-nv; grazing*=grazing; grazing*=grazing*(1.-nv);
-      reflectedLight.indirectDiffuse+=skinNear*skinOil*around*(.024+.27*grazing);
+      reflectedLight.indirectDiffuse+=skinNear*skinOil*skinSky*around*(.048+.34*grazing);
     }
     reflectedLight.directDiffuse+=gleam;
   }

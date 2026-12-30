@@ -52,6 +52,9 @@ const STYLES={
   long:{lowFront:1.740,lowBack:1.634,grow:.018,lift:.012},
 };
 
+// Под машинку. Причёски нет, край роста виден щетиной на коже.
+const SHAVED={lowFront:1.745,lowBack:1.651};
+
 function profileAt(z) {
   const P = HEAD_PROFILE;
   if (z <= P[0][0]) return P[0];
@@ -113,55 +116,61 @@ function orientOutward(verts, idx) {
   return idx;
 }
 
-// У головы и подложки на лице один профиль. Угол 0 соответствует середине
-// лба. Вокруг уха есть вырез, перед ним бакенбард, за ним линия уходит к шее.
 function ease(lo, hi, v) {
   const t = THREE.MathUtils.clamp((v-lo)/(hi-lo), 0, 1);
   return t*t*(3-2*t);
 }
 
-// Цвет кожи и геометрия используют одну линию роста.
 export function haircut(look) {
   return (look?.number || 0)%8;
 }
 
-export function hairline(style,variant,angle) {
-  const st=STYLES[style] || STYLES.short;
+// Отступ самой стрижки от края роста: лоб, бок, затылок, в метрах. Между
+// ними волос короче пяти миллиметров. Его рисует кожа, поверх лежат нити.
+const TAPER={buzz:[.003,.006,.014],thin:[.004,.009,.024],short:[.003,.008,.020],
+  afro:[.003,.005,.010],long:[.002,.004,.006]};
+
+/**
+ * Край волос над данным углом головы, 0 — середина лба, π — затылок.
+ * Ухо стоит между 1,42 и 1,86 рад, его верх на 1,708 м. Бачок кончается у
+ * середины уха, над раковиной и за ней остаётся полоска чистой кожи.
+ * С признаком cap возвращает нижний край стрижки, без бачка и с отступом.
+ */
+export function hairline(style,variant,angle,cap=false) {
+  const st=style==='none' ? SHAVED : STYLES[style] || STYLES.short, mix=THREE.MathUtils.lerp;
   // Развёртка идёт от −π до π, а секции купола от 0 до 2π.
   // Приводим угол к одной стороне пробора, включая отдельные пряди.
   angle=Math.atan2(Math.sin(angle),Math.cos(angle));
-  const a=Math.abs(angle), tight=style==='thin'||style==='buzz', cut=style==='short';
+  const a=Math.abs(angle), cut=style==='short', tight=style==='thin'||style==='buzz'||style==='none';
   const height=cut ? [.012,-.002,.008,.002,.004,-.005,.014,.006][variant] :
     style==='afro' ? (variant%2 ? .008:.004) : style==='long' ? (variant===1?.018:.009) : .009;
-  const corner=(style==='buzz' ? .003 : tight ? .007 : cut ? .003+.002*Math.sin(variant) : .004)
-    * Math.exp(-((a-.67-.043*Math.sin(variant+2*angle))**2)/.054);
+  // Залысины над углами лба: у каждого своя глубина.
+  const bay=tight ? [.005,.009,.013,.006,.010,.003,.008,.012][variant] : cut ? .003+.002*Math.sin(variant) : .004;
+  const corner=bay*Math.exp(-((a-.67-.043*Math.sin(variant+2*angle))**2)/.054);
   const part=cut && [1,3,5].includes(variant);
-  // Небольшое скругление перед виском. У основания волос
-  // ограничиваем ширину, чтобы под ухом не появлялся острый клин.
-  const side=Math.abs(a-1.217-.012*Math.sin(variant));
-  const fade=1-ease(.047,.205,side);
-  const temple=1.708+height*.31-(.017+.007*Math.sin(variant+2))*fade
-    +.0019*Math.sin(14*angle+variant)*fade;
   const sidePart=part ? Math.sin(variant)*.59 : style==='long' ? .32 : 0;
   // Отклоняем чёлку относительно пробора. У очень коротких стрижек
   // линия выше и ровнее, у длинных оставляем небольшие залысины.
   const fore=angle-sidePart;
   const fringe=(part ? .0051 : .0027)*Math.cos((part ? 3.6 : 6)*fore+variant)
-    +(cut ? .0025:.0012)*Math.cos(9*fore-variant)*ease(.92,.04,a)
     +(cut && variant===5 ? .0055*ease(.42,0,Math.abs(fore-.18)) : 0);
   const sweep=part ? Math.sign(sidePart)*angle : 0;
   const fall=part ? ease(-.33,.55,sweep)*[0,.009,0,.005,0,.015][variant] : 0;
   const recede=(tight ? .005 : cut && variant===6 ? .008 : .003)
     *ease(.24,.72,a)*(.97+.29*Math.sin(variant+angle*2.));
-  const brow=st.lowFront+height+corner+recede-(style==='buzz' ? .13:tight ? .37:.71)*fringe-fall
+  const brow=st.lowFront+height+corner+recede-(tight ? .33:.71)*fringe-fall
     +(part?.007+.003*Math.cos(5*fore):cut?.001:0);
-  const front=THREE.MathUtils.lerp(brow,temple,ease(.46+(tight ? .084:0),1.13,a));
-  const cropped=style!=='long';
-  const blend=cropped?1-ease(1.78,2.74,a):0;
-  const neck=st.lowBack+height-.003*Math.cos(7*angle+variant)
-    +blend*(.019+.004*Math.cos(variant))-(cropped?.004*Math.cos(variant*3):0);
-  // За виском волосы заходят под верх уха, к затылку сбегают ниже.
-  return THREE.MathUtils.lerp(front,neck,ease(1.70,cropped?2.29:2.08,a))
+  // От угла лба линия уходит вниз и назад к бачку, потом огибает ухо.
+  const temple=1.7135+.25*height, arch=1.7145-.09*(a-1.64)**2;
+  const burn=1.681+[0,-.005,.007,-.003,.004,-.008,.010,.001][variant];
+  let side=mix(temple,arch,ease(1.22,1.46,a));
+  if(!cap) side-=(side-burn)*ease(1.12,1.21,a)*(1-ease(1.395,1.465,a));
+  const nape=st.lowBack+.5*height-.0022*Math.cos(5*a+variant);
+  const behind=mix(1.672,nape,ease(2.05,2.75,a));
+  const line=mix(mix(brow,side,ease(.50,1.10,a)),behind,cap ? ease(1.84,2.32,a) : ease(1.87,2.05,a));
+  if(!cap) return line;
+  const [front,flank,back]=TAPER[style] || TAPER.short;
+  return line+mix(mix(front,flank,ease(.62,1.05,a)),back,ease(1.95,2.6,a))
     +(style==='buzz'?.38:1)*(.00106*Math.sin(17*angle+variant)+.00079*Math.cos(37*angle-variant));
 }
 
@@ -284,7 +293,7 @@ function strandTexture() {
   return strands;
 }
 
-function capGeometry(style,variant,kind) {
+export function capGeometry(style,variant,kind) {
   const st=STYLES[style], n=HAIR.segments;
   const tight=style==='thin'||style==='buzz', curly=style==='afro', long=style==='long';
   const volume=style==='short' ? [.29,.79,.47,.57,.65,.81,.24,.62][variant]
@@ -294,22 +303,20 @@ function capGeometry(style,variant,kind) {
   const verts=[],tones=[],idx=[],uv=[],bind=[],fibre=[];
   const tau=Math.PI*2;
   const rows=[-.04,0,.027,.075,.14,.225,.315,.415,.52,.61,.69,.765,.836,.903,.956];
-  // У короткого затылка реальный просвет между редкими корнями
-  // появляется раньше плотного слоя. Под ним на лице видна щетина.
+  // Плотность растёт от края: у лба за сантиметр, на виске и затылке за два.
+  // Просвет закрывают короткие волосы, нарисованные на коже.
   function thinning(a,t){
-    const side=ease(.73,1.61,Math.acos(Math.cos(a)));
-    // Корни просвечивают и на лбу. На длинных волосах оставляем
-    // плотное основание под хвостом, разрежая только линию роста.
-    const front=ease(1.56,.65,Math.acos(Math.cos(a)));
-    if(long)return .84*front*(1-ease(.0,.138+.018*Math.sin(33*a),t));
-    const fall=style==='buzz'?.35:tight?.239:.178-.032*volume;
-    const end=.111+side*(fall-.111+.019*Math.cos(21*a+variant));
-    return (.79+.21*side)*(1-ease(-.006,end+.027*front,t));
+    const b=Math.acos(Math.cos(a)), side=ease(.73,1.3,b);
+    const low=hairline(style,variant,a,true), up=(1.818-low)*Math.sin(Math.max(0,t)*Math.PI/2)*1000;
+    // На длинных волосах оставляем плотное основание под хвостом.
+    if(long)return Math.max(.84*ease(1.56,.65,b)*(1-ease(.0,.138+.018*Math.sin(33*a),t)),
+      .95*(1-ease(0,14+3*Math.cos(21*a+variant),up)));
+    return (.80+.20*side)*(1-ease(-1,(tight?12:9)+side*13+2*Math.cos(21*a+variant),up));
   }
   // Основание погружено в кожу. Толщина отсчитывается от местной
   // кромки, даже если линия лба высоко на виске.
   function strand(a,t) {
-    const low=hairline(style,variant,a);
+    const low=hairline(style,variant,a,true);
     const layer=Math.max(0,t);
     const sin=Math.sin(a), cos=Math.cos(a);
     const z=low+(1.818-low)*Math.sin(layer*Math.PI/2);
@@ -318,9 +325,12 @@ function capGeometry(style,variant,kind) {
     // У висков и на затылке объём постепенно сходит на нет.
     // Одновременно на коже прорисованы отдельные короткие волосы.
     const side=ease(.71,1.15,Math.acos(cos));
-    const startSide=(long ? .0011 : tight ? .0025 : .0021)*side;
-    const root=t<0 ? -.005 : -.0006-startSide+
-      ((style==='buzz'?.0018:.0038)+startSide)*ease(0,.081,t);
+    // Стрижка начинается вровень с кожей и набирает толщину за два-три
+    // сантиметра. Иначе нижний край висит над виском козырьком шлема. Если
+    // утопить его в кожу, череп обрежет пряди ровной ломаной линией.
+    const up=(z-low)*1000, thickness=style==='buzz' ? .0018 : .0034;
+    const root=t<0 ? -.005 : long ? -.0006-.0011*side+(.0038+.0011*side)*ease(0,.081,t)
+      : .0004+thickness*ease(0,16+16*side,up);
     const band=top*.69+.31*layer;
     const contour=1+(.51*swept*sin+.17*Math.cos(2*a+variant))*crown;
     const wave=.44*Math.sin(11*a+layer*7+variant)+.38*Math.cos(19*a-12*layer)
@@ -360,8 +370,8 @@ function capGeometry(style,variant,kind) {
     fibre.push(-sin*layer,1-layer,-cos*layer);
     // Под углом пробора видны более тёмные корни. Мелкие прядки
     // у виска прорастают через этот слой до того, как он станет плотным.
-    const shade=ease(.012,.27,layer);
-    const roots=(.35+.65*shade)*(1.-.29*part*Math.abs(swept));
+    const shade=long ? ease(.012,.27,layer) : ease(2,20+18*side,up);
+    const roots=(long ? .55+.45*shade : .66+.34*shade)*(1.-.29*part*Math.abs(swept));
     const ribbon=curly ? .79 : .81+.155*Math.sin(39*tilt+1.4*wave);
     const value=Math.max(.128,(.84+.81*band+.21*wave+.13*curl)*roots*ribbon);
     const base=style==='buzz' ? .52*value+.63*roots+.55*(1.-shade) : long ? .57*value+.29*roots:value*1.05+.23*trim*(1.-shade);
@@ -380,18 +390,20 @@ function capGeometry(style,variant,kind) {
   strand(0,1);
   for(let j=0;j<n;j++) idx.push(top-n+j,top-n+(j+1)%n,top);
   orientOutward(verts,idx);
-  // Переход от тонкой кромки к коже. Тёмная подложка уходит
-  // внутрь черепа. При повороте головы за прядями нет просвета.
+  // Тёмная подложка под прядями, чтобы при повороте головы не было просвета.
+  // Там, где стрижка редеет, она уходит под кожу: на коже нарисованы короткие
+  // волосы, а край подложки читался чёрной полосой вокруг головы.
   const root0=verts.length/3;
-  for(const level of [0,2,3,4,5]) {
+  for(const [i,level] of [0,2,3,4,5].entries()) {
+    const deep=[.60,.48,.38,.31,.27][i];
     for(let j=0;j<n;j++) {
       const v=level*n+j, a=tau*j/n;
-      const back=level===0 ? .004 : level===2 ? .0021 : .00125;
+      const back=level===0 ? .004 : (level===2 ? .0021 : .00125)+.012*thinning(a,rows[level]);
       verts.push(verts[3*v]-back*Math.sin(a),verts[3*v+1]-.00055,verts[3*v+2]-back*Math.cos(a));
       uv.push(.25+.165*Math.sin(a),.5+.33*Math.cos(a));
       bind.push(-1,thinning(a,rows[level]),0,.09);
       fibre.push(0,1,0);
-      tones.push(.265,.249,.232);
+      tones.push(deep,deep*.94,deep*.875);
     }
   }
   for(let i=0;i<4;i++)for(let j=0;j<n;j++){
@@ -427,7 +439,13 @@ function capGeometry(style,variant,kind) {
     const at=d=>(verts[i0+d]*(1-x)+verts[i1+d]*x)*(1-y)+(verts[j0+d]*(1-x)+verts[j1+d]*x)*y;
     return [at(0),at(1),at(2)];
   }
-  const {normals,capSize,filaments,gather}=combGeometry({verts,idx,tones,uv,bind,fibre,field},kind,variant,surface);
+  // Точка на черепе под краем стрижки, высота в метрах мира.
+  function skull(a,z,out=0){
+    const p=profileAt(z);
+    return [(p[1]+out)*Math.sin(a),z-HEAD_BONE_Z,(p[2]+out)*Math.cos(a)-p[3]-.00445];
+  }
+  const edge=a=>hairline(style,variant,a,true);
+  const {normals,capSize,filaments,gather}=combGeometry({verts,idx,tones,uv,bind,fibre,field,skull,edge},kind,variant,surface);
   const near=new THREE.BufferGeometry();
   // Геометрию стрижки храним один раз, сжатые оси и веса делят
   // все футболисты с этой стрижкой, в том числе на дальней камере.

@@ -329,7 +329,9 @@ export function hairShadow(surface){
   return depth;
 }
 
-export function hairSurface(hex,map,comb,layer='hair'){
+// Цвет волос на свету. Им же, приглушённым, красим корни и короткие волосы
+// на коже, поэтому между стрижкой и виском нет ступени.
+export function hairTint(hex){
   const c=new T.Color(hex||'#241812');
   // При окрашивании самый яркий канал может быть и зелёным.
   const level=Math.max(c.r,c.g,c.b);
@@ -339,9 +341,14 @@ export function hairSurface(hex,map,comb,layer='hair'){
   if(light)c.multiply(new T.Color(.978,.936,.914));
   if(level*gain<.08)c.multiply(new T.Color(1.42,1.53,1.64));
   c.add(new T.Color(.004,.004,.0042));
+  return Object.assign(c,{light});
+}
+
+export function hairSurface(hex,map,comb,layer='hair'){
+  const c=hairTint(hex);
   const m=new T.MeshLambertMaterial({
     color:c,map,vertexColors:true,alphaTest:.415,side:T.DoubleSide,
-    emissiveMap:map,emissive:c.clone().multiplyScalar(CONFIG.player.emissive.hair*(light?.53:.78)),
+    emissiveMap:map,emissive:c.clone().multiplyScalar(CONFIG.player.emissive.hair*(c.light?.53:.78)),
   });
   m.name=layer;
   if(layer!=='hair'){
