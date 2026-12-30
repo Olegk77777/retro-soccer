@@ -810,6 +810,7 @@ export class Footwork {
     const running = upright*run;
     const pushOff = running*(1-.26*this.carry);
     const sprint = smooth((speed-3.2)/5.75);
+    const freeStride = running*(1-this.carry);
     const stepLoad = gait*(.13+.12*run)-.14*upright;
     const bob = -Math.cos(2 * TAU * t-stepLoad) * moving;
     const weight = Math.abs(cut);
@@ -1055,6 +1056,8 @@ export class Footwork {
       const ph = ((t + (side === 1 ? 0.5 : 1)) % 1) - 0.5;
       const u = clamp(((ph < 0 ? ph + 1 : ph) - support * 0.5) / (1 - support), 0, 1);
       const air = Math.abs(ph) < support * 0.5 ? 0 : Math.sin(u * Math.PI) ** 2;
+      // Вторая половина маха. Это sin²(2πu) через уже вычисленную высоту дуги.
+      const unfold = u>.5 ? 4*air*(1-air) : 0;
       const stride = stepPath(ph, support, 1);
       const lift =
         (0.105 + 0.23 * rush * (1 - cross) * (1 - back) + 0.026 * cross + 0.058 * back) *
@@ -1110,7 +1113,7 @@ export class Footwork {
           pitch += roll;
           // Сгиб бутсы в плюсне. Пока пятка уходит вверх, передние шипы
           // остаются на траве. При отрыве носок разгибается за пяткой.
-          toeBend = loose*roll*.96*(grounded ? 1 : 1-smooth(u/.18));
+          toeBend = loose*roll*.96*(grounded ? 1 : 1-smooth(u/(.18+.065*freeStride)));
         }
         // Пятка подбирается сразу после толчка, затем стопа идёт
         // под бедром. Ускоряем только возврат, длительность опоры та же.
@@ -1139,14 +1142,13 @@ export class Footwork {
             const delay = sprint*(1-.4*this.carry);
             const fold = Math.sin(Math.PI*clamp((u-.17-.085*delay)/(.68+.035*delay),0,1))**2;
             const highKnee = Math.sin(Math.PI*clamp((u-.326-.09*delay)/(.56+.02*delay),0,1))**2;
-            const reach = Math.sin(Math.PI*clamp((u-.5)/.5,0,1))**2;
             // В трусце пятка дольше остаётся сзади, пока опорная
             // стопа несёт вес. Колено не подбрасываем как на рывке.
             const drive = pushOff*(.34+.66*sprint);
-            ankle.z += drive*((.044+.01*delay)*reach-(.095+.106*delay)*fold)
-              - jog*(.12*heel+.27*highKnee+.153*reach+.22*fold);
+            ankle.z += drive*((.044+.01*delay)*unfold-(.095+.106*delay)*fold)
+              - jog*(.12*heel+.27*highKnee+.153*unfold+.22*fold);
             ankle.y += drive*(.045*air+(.101+.114*delay)*highKnee+(.025+.027*delay)*trail+.074*heel)
-              + jog*(.183*heel+.122*air+.054*trail+.045*reach);
+              + jog*(.183*heel+.122*air+.054*trail+.045*unfold);
             pitch += drive*(.11*fold-.16*delay*highKnee)+jog*(.61*heel+.33*fold);
           }
         }
@@ -1345,10 +1347,13 @@ export class Footwork {
         kick?.shot ? power : loading && !this.motion.passing ? wind : 0;
       const groundWeight=runningLoad || (kick?.shot && side!==kick.side)
         ? smooth((ankle.y-.092)/.074) : 1;
-      // В воздухе смягчаем разгибание до предела длины ноги. У земли
-      // поправка сходит на нет, точка опоры сохраняется в координатах поля.
-      const yieldKnee=.68*straight*run*(1-held)*Math.cbrt(air);
-      const extension = (.083*jog+.26*running)*(1-held)*(1-air);
+      // Над серединой опоры нога выпрямляется. Перед отрывом пятки
+      // и во время приземления оставляем запас сгиба. Так колено
+      // плавно меняет направление, а цель бутсы остаётся на месте.
+      const edge = smooth(2*Math.abs(ph)/support);
+      const yieldKnee = (1-held)*((.68*straight*run+.63*jog*(1-this.carry))*Math.cbrt(air)
+        + 1.16*freeStride*sprint*unfold);
+      const extension = (.083*jog+.26*running-.47*freeStride*sprint*edge)*(1-held)*(1-air);
       const length = legIK(leg, ankle, pitch, turn, 1, C.flex * (flex + (.44 - flex) * fix + yieldKnee - extension),
         keeper ? keeper.low+.2*keeper.spread*(1-keeper.gather) : 0, bank, open, relax, hinge*groundWeight);
       if (!guided) this.motion?.record(p, leg, hip, dir, length, leg.swingPitch, turn, s, c);

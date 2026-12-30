@@ -1,6 +1,6 @@
 # Футбол 98 (рабочее название)
 
-[Играть в браузере](https://olegk77777.github.io/retro-soccer/?v=keeper150&pack=retro-legends)
+[Играть в браузере](https://olegk77777.github.io/retro-soccer/?v=stride155&pack=retro-legends)
 
 Футбол 11×11 в стиле вечерней телетрансляции конца 90-х. В открытой версии **Retro Legends** игроки выступают под псевдонимами. Матч можно пройти от розыгрыша с центра до финального свистка. Игра в разработке.
 
@@ -8,7 +8,7 @@
 
 ## Игроки и форма
 
-[Рассмотреть корпус и руки](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=stride149&pack=retro-legends&view=kit&team=home&i=9&kit=short&yaw=23&spin=1) · [Бег в профиль](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=stride149&pack=retro-legends&view=full&team=home&i=9&kit=short&speed=9&yaw=-90) · [Ноги крупно](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=stride149&pack=retro-legends&view=legs&team=away&i=4&kit=short&speed=6.4&yaw=38)
+[Рассмотреть корпус и руки](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=stride155&pack=retro-legends&view=kit&team=home&i=9&kit=short&yaw=23&spin=1) · [Бег в профиль](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=stride155&pack=retro-legends&view=full&team=home&i=9&kit=short&speed=9&yaw=-90) · [Ноги крупно](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=stride155&pack=retro-legends&view=legs&team=away&i=4&kit=short&speed=6.4&yaw=38)
 
 В камере «Форма» можно сравнить короткие и длинные рукава. В камере «Ноги» видны шорты, колени и постановка стоп. Нажми «Пауза», потяни «Кадр» и поверни игрока мышью или пальцем. При смене футболиста на паузе сохраняется фаза шага. Чтобы сравнить лёгкий бег и спринт, открой вид сбоку и меняй скорость от 3 до 9 м/с.
 

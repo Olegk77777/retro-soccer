@@ -18,7 +18,7 @@
 //
 // Как запустить (консоль браузера на открытой игре):
 //   const R = await import('./tools/anim-rig.js');
-//   await R.runJerk({ seconds: 90 });     // общий замер по живому матчу
+//   await R.runJerk({ seconds: 90, seed: 38 }); // один и тот же розыгрыш на свежей обложке
 //   await R.tackleTrace();                // покадровая распечатка подката
 //   await R.aerialTrace();                // навес: пятится ли игрок, зависает ли мяч
 //
@@ -26,6 +26,7 @@
 // и снимает все патчи в finally.
 
 import * as THREE from 'three';
+import {matchRandom, sequence} from '../src/match-random.js';
 
 const FRAME = 1 / 60;
 const RAD2DEG = 180 / Math.PI;
@@ -88,10 +89,13 @@ async function harness(fn, opts = {}) {
     resetDelay: CONFIG.goal.resetDelay,
     celebTime: CONFIG.celebration.time,
   };
+  const previousRandom = matchRandom.next;
   const origRAF = window.requestAnimationFrame.bind(window);
   let pending = null;
   window.requestAnimationFrame = (cb) => { pending = cb; return 0; };
   try {
+    // Для сравнения двух версий повторяем решения команд с одного и того же розыгрыша.
+    if (opts.seed != null) matchRandom.next = sequence(opts.seed);
     if (opts.noHuman !== false) {
       match.setControlled = function () { this.controlled = null; };
       match.updateSwitching = function () { this.input.consumeSwitch(); };
@@ -114,6 +118,7 @@ async function harness(fn, opts = {}) {
     });
     CONFIG.goal.resetDelay = saved.resetDelay;
     CONFIG.celebration.time = saved.celebTime;
+    if (opts.seed != null) matchRandom.next = previousRandom;
     window.requestAnimationFrame = origRAF;
     if (pending) origRAF(pending);
   }
@@ -215,6 +220,7 @@ export async function runJerk(opts = {}) {
     rows.sort((a, b) => b.p99 - a.p99);
     const report = {
       seconds,
+      seed: opts.seed,
       popThreshold: pop,
       frames: allFrames,
       pops: allPops,

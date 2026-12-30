@@ -441,17 +441,31 @@ export function checkRunForm(match) {
     p.guarding=false;
     p.vel.set(0,0,speed);
     let steps=0, loaded=0, high=0, low=2, bend=0, back=0, lift=0, pass=0, drive=0;
+    // Резкий обрыв маха виден по изменению угла, пройденного за кадр.
+    const previous=p.steps.limbs.map(()=>({turn:new THREE.Quaternion(),spin:0,toe:toe.clone()}));
+    let kneeDelta=0, contacts=0, drift=0;
     for(let n=-45;n<180;n++) {
       const phase=p.steps.phase;
       p.group.position.addScaledVector(p.vel,dt);
       p._updateAnim(dt,speed);
       if(n<0) continue;
       steps+=2*((p.steps.phase-phase+1)%1);
-      for(const leg of p.steps.limbs) {
+      for(const [i,leg] of p.steps.limbs.entries()) {
+        const last=previous[i];
+        const angle=leg.lower.quaternion.angleTo(last.turn)*deg;
+        if(n>1) kneeDelta=Math.max(kneeDelta,Math.abs(angle-last.spin));
+        last.turn.copy(leg.lower.quaternion);
+        last.spin=angle;
         leg.upper.getWorldPosition(hip);
         leg.lower.getWorldPosition(knee);
         leg.foot.getWorldPosition(ankle);
         leg.toe.getWorldPosition(toe);
+        // Обе точки замера должны лежать в опоре, без подлёта к газону.
+        if(n>0 && Math.max(toe.y,last.toe.y)<.018) {
+          contacts++;
+          drift+=Math.hypot(toe.x-last.toe.x,toe.z-last.toe.z);
+        }
+        last.toe.copy(toe);
         const thigh=Math.atan2(knee.z-hip.z,hip.y-knee.y)*deg;
         const shin=Math.atan2(ankle.z-knee.z,knee.y-ankle.y)*deg;
         high=Math.max(high,hip.y);
@@ -467,7 +481,10 @@ export function checkRunForm(match) {
       }
     }
     const rate=steps/(180*dt), rise=(high-low)/p.model.scale.y;
-    const row={slot,speed,rate,loaded,bend,back,lift,pass,drive,rise};
+    const slideMm=1000*drift/Math.max(1,contacts);
+    const row={slot,speed,rate,loaded,bend,back,lift,pass,drive,rise,kneeDelta,contacts,slideMm};
+    if(!(contacts>=12 && slideMm<2.5)) throw Error('Скольжение опорной стопы '+JSON.stringify(row));
+    if(!(kneeDelta<10)) throw Error('Рывок голени при беге '+JSON.stringify(row));
     const target=speed===3 ? 2.72 : speed===9 ? 4.08 : 3.5;
     if(!(Math.abs(rate-target)<.16 && loaded>48 && pass>6 && drive>4 &&
         bend>20 && bend<50 && back < -13 && lift>(speed===9 ? 65 : 39) &&
