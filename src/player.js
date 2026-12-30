@@ -45,7 +45,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=stride149')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=keeper150')
       .then(prepareBody)
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
@@ -812,10 +812,9 @@ export class Player {
       } else {
         this._modeCand = null;
         this._modeCandT = 0;
-        // У полевого игрока одна непрерывная траектория стоп для всех
-        // направлений. Повторный переход здесь возвращал уже довёрнутую
-        // голову прошлой позы перед новым наведением на мяч.
-        if (this.poseBlend && !this.steps?.balance && !this.steps?.keeper?.dive)
+        // Шаги полевого и вратаря уже непрерывны при смене направления.
+        // Повторная сшивка перед ловлей разгоняла стопы в стороны.
+        if (this.poseBlend && !this.steps?.balance && !this.steps?.keeper)
           this.poseBlend.begin(blendTime('turn'));
         this._locoJump = true;           // веса встают на место в этом же кадре
       }
@@ -2897,8 +2896,12 @@ export class Player {
     if(this.fall) {
       this.rot=this.fall.rot;
     } else if (this.isKeeper && (this.diveT>0 || this.downT>0) && this.diveFace != null) {
-      // Вратарь летит в сторону, оставаясь грудью к полю.
-      this.rot=this.diveFace;
+      // Удар со стороны бровки: встаём грудью к полю за время
+      // толчка. Направление полёта при этом уже зафиксировано.
+      const yaw=this.diveFace-this.rot;
+      const delta=Math.atan2(Math.sin(yaw),Math.cos(yaw));
+      const step=Math.min(P.turnMax,CONFIG.ai.keeper.pose.dive.turn)*dt;
+      this.rot+=Math.max(-step,Math.min(step,delta));
     } else if (this._driveFeintSpin(dt)) {
       // Разворот Марадоны: корпус крутит сам финт
     } else if (this._driveFaceLock(dt)) {
@@ -2922,7 +2925,11 @@ export class Player {
         while (d > Math.PI) d -= Math.PI * 2;
         while (d < -Math.PI) d += Math.PI * 2;
         const turn = P.turnRate * (1 - (1 - P.sprintTurnFactor) * this.sprintBoost);
-        const step = P.turnMax * dt;
+        // Поднявшись, сначала доворачиваемся к отскоку с той же
+        // скоростью, что в толчке. После этого снова обычный шаг.
+        const rising=this.isKeeper && this.diveFace!=null;
+        const step = (rising ? Math.min(P.turnMax,CONFIG.ai.keeper.pose.dive.turn) : P.turnMax) * dt;
+        if (rising && Math.abs(d)<step) this.diveFace=null;
         this.rot += Math.max(-step, Math.min(step, d * Math.min(1, turn * dt)));
       }
     }
@@ -5500,9 +5507,7 @@ export class Player {
     this.diveDir = { x: dx / l, z: dz / l };
     this.vel.x = this.diveDir.x * this.diveSpeed;
     this.vel.z = this.diveDir.z * this.diveSpeed;
-    // Корпус разворачивается ЛИЦОМ к мячу (кипер летит боком, а не спиной)
-    if (opts.face != null) this.rot = opts.face;
-    this.diveFace = this.rot;
+    this.diveFace = opts.face ?? this.rot;
     if (opts.lift > 0.05) this.startJump(Math.max(0.06, opts.liftIn || 0.14), opts.lift);
 
     // КЛИП ВЫБИРАЕТСЯ ПО СТОРОНЕ БРОСКА (правило с 28.07.2026). В модели лежал
@@ -5527,8 +5532,8 @@ export class Player {
     }
     let name = opts.clip || null;
     if (!name) {
-      const fx = Math.sin(this.rot);
-      const fz = Math.cos(this.rot);
+      const fx = Math.sin(this.diveFace);
+      const fz = Math.cos(this.diveFace);
       const toRight = fx * this.diveDir.z - fz * this.diveDir.x;
       name = toRight > 0 ? 'gk_dive_r' : 'gk_dive';
     }

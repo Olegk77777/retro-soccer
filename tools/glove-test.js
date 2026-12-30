@@ -116,3 +116,5 @@ export function checkGloves({match:m,ball:b,goals:g,camera,CONFIG:C}=window.DBG)
     r.stop();b.reset();g.reset();
   }
 }
+
+export {clearance as gloveClearance};

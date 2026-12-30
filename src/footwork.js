@@ -135,7 +135,8 @@ function armPose(leg, model, swing, run, guard, keeper, height, spread, brace, e
   for (let o = arm.parent; o && o !== model; o = o.parent) parent.premultiply(o.quaternion);
   axis.copy(xAxis).multiplyScalar(side);
   if (keeper)
-    dir.set(side * (0.35 + 0.47 * keeper), -0.95 + 0.33 * height, 0.09 + 0.51 * keeper + 0.34 * height);
+    dir.set(side*(.35+.47*keeper+.87*spread),-.95+.33*height+.12*spread,
+      .09+.51*keeper+.34*height+.62*swing-.28*spread);
   else if (leg.support)
     dir.set(side * (.16 + .08 * run + .33 * guard + spread + .26 * extend),
       -1 + .19 * run + .33 * brace + .57 * extend, -.07 - .32 * run + swing + .21 * brace);
@@ -144,7 +145,8 @@ function armPose(leg, model, swing, run, guard, keeper, height, spread, brace, e
   thigh.setFromUnitVectors(axis, dir).multiply(leg.restArm);
   arm.quaternion.copy(parent).invert().multiply(thigh);
   target.copy(dir);
-  if (keeper) dir.set(side * (0.23 - 0.44 * keeper), -0.78 + 0.75 * keeper + 0.92 * height, 1);
+  if (keeper) dir.set(side*(.23-.44*keeper+1.06*spread),
+    -.78+.75*keeper+.71*height+.27*swing+.22*spread,1-.46*spread);
   else if (leg.support) {
     // Локоть проходит за корпусом. На замахе назад кисть остаётся снаружи
     // шорт, на выносе идёт к середине груди, при опеке раскрывается вбок.
@@ -242,6 +244,7 @@ export class Footwork {
         restShoulder: shoulder.quaternion.clone(),
         side: i ? -1 : 1,
         support: this.balance ? new Support() : null,
+        plant: keeper ? new Support() : null,
         a: lower.position.length() * 0.01,
         b: foot.position.length() * 0.01,
         flat: localRotation(foot, p.model),
@@ -292,6 +295,7 @@ export class Footwork {
     for (const leg of this.limbs) {
       leg.stretching = false;
       leg.support?.reset();
+      leg.plant?.reset();
       leg.kneePole?.set(0, 0, 0);
     }
     this.ready = 0;
@@ -743,7 +747,10 @@ export class Footwork {
         (p.isKeeper && p.jumpT > 0) ||
         p.downT > 0)
     ) {
-      for (const leg of this.limbs) leg.support?.reset();
+      for (const leg of this.limbs) {
+        leg.support?.reset();
+        leg.plant?.reset();
+      }
       return;
     }
     const C = CONFIG.player.stride,
@@ -1002,12 +1009,16 @@ export class Footwork {
     }
     const bite = balance && !feint && !kick && !p.isToucher && p.ai?.feint && p.team.match.controlled!==p
       ? wrongFoot(p.ai.feint,s,c,this,root) : 0;
-    if (keeper?.dive) keeper.diveBody(root, body, this.spine, this.neck, this.chest);
-    else if (keeper?.gather) keeper.bend(root, this.spine, this.neck, this.chest);
+    if(keeper) {
+      keeper.stance(root,body,this.spine,this.neck);
+      if (keeper.dive) keeper.diveBody(root,body,this.spine,this.neck,this.chest);
+      else if (keeper.gather) keeper.bend(root,this.spine,this.neck,this.chest);
+    }
     this.hips.position.copy(root).applyQuaternion(this.up).multiplyScalar(100);
     this.hips.quaternion.copy(this.up).multiply(body);
     this.mid.quaternion.copy(this.midRest);
     if (!guided) this.chest.quaternion.multiply(q.setFromEuler(euler.set(0.09 * power, torsion, 0.08 * shift)));
+    if(keeper?.dive)keeper.followDive(p,this.head,this.dt||1/60);
     // Выбивание носком может сразу перейти в пас. Опору и корпус берём
     // с последнего шага выбивания, пока ещё не началась новая проводка.
     if (!guided) this.motion?.remember(this, root, body);
@@ -1289,10 +1300,31 @@ export class Footwork {
       }
       let bank = 0;
       if (keeper?.dive) {
-        bank = keeper.diveLeg(leg, ankle);
+        bank = keeper.diveLeg(p, leg, ankle);
         pitch *= 1 - keeper.dive.weight;
         turn *= 1 - keeper.dive.weight;
-      } else if (keeper?.gather) keeper.leg(leg, ankle, scale);
+        leg.plant.reset();
+      } else if (keeper) {
+        const ready=keeper.set*(1-keeper.gather);
+        const wide=keeper.spread*(1-keeper.gather);
+        // На приставном шаге скользит только свободная стопа. При
+        // сближении раскрываем носки, не даём ногам перекреститься.
+        ankle.x=side*Math.max(.078,side*ankle.x+.048*ready+.183*wide);
+        ankle.z+=side*(.046*ready+.084*wide);
+        ankle.y-=air*moving*.046*ready;
+        turn+=side*(.12*ready+.19*wide);
+        // Под нагрузкой бутса держит след. Перед ловлей мягко
+        // отпускаем его, иначе стопа перескакивает на ширину стойки.
+        const press=smooth(ready/.26)*smooth(moving/.48)*(1-smooth(wide/.31))*
+          (1-smooth(keeper.gather/.72));
+        if(press>.001 && !hands) {
+          target.copy(ankle);
+          const planted=leg.plant.place(p,ankle,s,c,turn,u,side);
+          ankle.lerp(target,1-press);
+          turn+=(planted-turn)*press;
+        } else leg.plant.reset();
+        if(keeper.gather)keeper.leg(leg,ankle,scale);
+      }
       // Приём может ещё идти, когда началась подготовка следующего паса.
       // Сумма весов сохраняет раскрытое колено на стыке двух движений.
       const receiving = first?.w && side === first.side ? first.w : 0;
@@ -1318,7 +1350,7 @@ export class Footwork {
       const yieldKnee=.68*straight*run*(1-held)*Math.cbrt(air);
       const extension = (.083*jog+.26*running)*(1-held)*(1-air);
       const length = legIK(leg, ankle, pitch, turn, 1, C.flex * (flex + (.44 - flex) * fix + yieldKnee - extension),
-        keeper?.low || 0, bank, open, relax, hinge*groundWeight);
+        keeper ? keeper.low+.2*keeper.spread*(1-keeper.gather) : 0, bank, open, relax, hinge*groundWeight);
       if (!guided) this.motion?.record(p, leg, hip, dir, length, leg.swingPitch, turn, s, c);
       if (toeBend > 0) {
         leg.toe.quaternion.premultiply(q.setFromAxisAngle(leg.toeAxis,-toeBend*(1-held)));
@@ -1396,11 +1428,12 @@ export class Footwork {
         armPose(
           leg,
           p.model,
-          stroke,
+          keeper ? stroke*(.12+.8*rush)+side*.046*breath-.11*keeper.dip : stroke,
           clamp(THREE.MathUtils.lerp(.4*run+.6*rush,1,.91*upright) + 0.28 * elbows + (kick?.pass ? .21 : .5) * power, 0, 1),
           counter,
           this.ready,
           this.height,
+          keeper ? keeper.spread+.095*keeper.set+.12*keeper.shift*side :
           .46*brace + .13*mark + .16*pressure + .12*this.brake + rest*(.018+.023*side*settle),
           brace,
           extend, foreSwing, throwing
