@@ -23,6 +23,7 @@ export function shotFlight(ball, goalX) {
   const cross = predictGoalPlane(ball,goalX,S.horizon);
   const wide = cross ? Math.abs(cross.z) : Infinity;
   return {
+    z: cross?.z,
     shot: wide <= S.wide ||
       (d <= S.range && v.x*dx + v.z*dz >= S.cos*d*Math.hypot(v.x,v.z)),
     target: wide <= G.width/2 - r && cross.y <= G.height - r,

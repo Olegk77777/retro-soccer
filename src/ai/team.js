@@ -23,6 +23,7 @@ import {
 import { setPieces, spotToWorld } from '../setpieces.js';
 import { rebuildTeam, NEUTRAL_MODS } from '../roles.js';
 import { foeLayer } from '../difficulty.js';
+import { Memory } from './memory.js';
 
 // У лицевой остаётся время на одно подключение. Считаем по движению
 // и запасу сил игрока, включая разгон при смене направления.
@@ -63,6 +64,7 @@ export class Team {
     this.passAge = 0;
     this.recovery = 0;
     this.plan = 'auto';
+    this.memory = new Memory();     // приёмы живого соперника
     this.trap = null;
     this.wingRead=0;
     this.wingSeen=false;
@@ -178,6 +180,7 @@ export class Team {
   }
 
   readPlan() {
+    this.memory.think(this);
     this.urgency = intent(this.plan, this.gameUrgency());
   }
 
@@ -229,8 +232,11 @@ export class Team {
     return this.foe?.air ?? CONFIG.player.aerial.ai;
   }
 
+  // Поверх уровня — поправка на привычки соперника. Сменилась сторона или
+  // уровень, и до следующего такта тренера действуют числа без неё.
   get defence() {
-    return this.ai.defence;
+    const D = this.ai.defence, tuned = this.memory?.tuned;
+    return tuned && Object.getPrototypeOf(tuned) === D ? tuned : D;
   }
 
   update(dt, ball) {
@@ -463,6 +469,7 @@ export class Team {
     // (sweeper/cover из PES Defence System) и персональный разбор в своей трети
     this.coverer = this.attacking ? null : this.pickCoverer(ball);
     this.updateMarks(ball);
+    this.memory.shadow(this);
     this.trackRunners();
     this.trap = trapOutlet(this);
 
@@ -946,6 +953,7 @@ export class Team {
     // вид подачи молча остался бы без сопротивления. Поэтому зеркало здесь
     const foe = this.match.otherTeam(this);
     if (foe && foe.onCrossDefend) foe.onCrossDefend(ball, land);
+    if (!this.match.restart) foe?.memory.note('cross');
 
     // Кандидаты: врывающиеся + вся группа полузащиты и нападения
     // Если угловой действительно идёт на ближнюю, адресат по схеме
@@ -1320,6 +1328,7 @@ export class Team {
     if (this.urgency) {
       depth += this.urgency > 0 ? this.urgency * G.lineUp : this.urgency * G.lineDown;
     }
+    depth -= this.memory.drop;
     // Линия держится глубже мяча (goal-side) минимум на зазор
     depth = Math.min(depth, ballDepth - D.lineBallGap);
     depth = Math.max(D.lineMinDepth, Math.min(F.length / 2 + 8, depth));
@@ -1613,7 +1622,10 @@ export class Team {
       // при мяче у бровки сдвиг 9.5 м вместо 5.5 — так и открывается перевод
       z += bp.z * D.ballShiftZ;
     }
-    if(!this.attacking)z+=wingShift(this,p,bp);
+    if(!this.attacking) {
+      z+=wingShift(this,p,bp);
+      x=this.memory.sink(this,p,x);
+    }
 
     x = Math.max(-F.length / 2 + 2, Math.min(F.length / 2 - 2, x));
     z = Math.max(-F.width / 2 + 1.5, Math.min(F.width / 2 - 1.5, z));
@@ -2176,6 +2188,8 @@ export class Team {
     this.lastPasser=from;
     this.passAge=0;
     this.bump('pass');
+    const foe=this.match.otherTeam(this);
+    foe.memory?.pass(foe,pass,from);
     // Ждём, кто первым тронет мяч: он и решит судьбу передачи
     if(pass.lob) this.bump('lob');
     if(pass.kind==='switch') {

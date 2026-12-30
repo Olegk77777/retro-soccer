@@ -393,7 +393,11 @@ export class Match {
       this.replay.highlights.clear();
       this.scene.userData.divots?.reset();
       this.lastFrameHit=this.ball.frameImpact;
-      for (const t of this.teams) t.plan='auto';
+      for (const t of this.teams) {
+        t.plan='auto';
+        t.memory.reset();
+      }
+      this._note=null;
       for (const p of this._all) p.fitness.reset();
       this._possFrames = [0,0];
       this._markStats();
@@ -816,6 +820,11 @@ export class Match {
     if (this.flashTimer > 0) {
       this.flashTimer -= dt;
       if (this.flashTimer <= 0) this.hud.flash.classList.remove('show');
+    } else if (this._note && this.state === 'play' && this.opening > 1.5) {
+      this.hud.flash.textContent = this._note;
+      this.hud.flash.classList.add('show');
+      this.flashTimer = CONFIG.restart.noteTime;
+      this._note = null;
     }
     // Плашка автора гола висит дольше крика — как титр в трансляции
     if (this.goalCardTimer > 0) {
@@ -1544,6 +1553,12 @@ export class Match {
     if(t.players.length<CONFIG.match.discipline.minimum) this.fixture.abandoned=true;
   }
 
+  // Что задумал соперник. Титр тот же, что у аута и углового, поэтому
+  // ждёт, пока место освободится и мяч снова в игре. Зрителю не нужен.
+  announce(text) {
+    if (this.humanTeam && !this.watching) this._note = text;
+  }
+
   settleCards() {
     while(this.book.pending.length) {
       const {player}=this.book.issue(this);
@@ -1849,6 +1864,7 @@ export class Match {
       else p.recordShot();
       this.ball.afterTouch=0;
       if (penalty) {
+        foe.memory.penalty(k.dir,r.team.side);
         this._penaltyFlight=1.35;
         // Решение вратаря фиксируется до того, как он узнает траекторию.
         const dz=humanKeeper ? (r.series ? this.shootout.view.aim() : input.move.z) : r.guess;
@@ -1899,8 +1915,7 @@ export class Match {
     r.phase='approach';
     r.t=0;
     r.kick??=aimKick(r,aim,charge);
-    if (penalty && !humanKeeper)
-      r.guess=matchRandom.next()<CONFIG.match.penalties.guessCenter ? 0 : matchRandom.next()<.5 ? -1 : 1;
+    if (penalty && !humanKeeper) r.guess=foe.memory.guess(r.team.side);
   }
 
   updateRestart(dt) {

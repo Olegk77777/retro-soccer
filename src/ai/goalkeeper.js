@@ -431,7 +431,10 @@ function homeSpot(p, ball, K) {
     // а вратарь НА ЛЕНТЕ отдаёт весь угол на обычном ударе с линии штрафной
     depth = K.depthNear + (depth - K.depthNear) * (1 - air * (1 - K.airDepthKeep));
   }
-  return keeperArc(team,bp,depth);
+  const at = keeperArc(team,bp,depth);
+  // Человек бьёт в один угол — встаём чуть ближе к нему, другой открыт
+  at.z = Math.max(-K.maxZ,Math.min(K.maxZ,at.z+(team.memory?.lean(bp.z) ?? 0)));
+  return at;
 }
 
 // После своего штрафного голкипер разворачивается и бежит к воротам.

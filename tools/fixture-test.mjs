@@ -81,7 +81,7 @@ function flying(s,x,z,aimZ,power,height=1) {
 
 test('удар определяет полёт мяча, выбивание в протокол не попадает',()=>{
   for(const s of [1,-1]) {
-    const at=(...a)=>{const f=flying(s,...a);return shotFlight(f.ball,f.goalX);};
+    const at=(...a)=>{const f=flying(s,...a),{shot,target}=shotFlight(f.ball,f.goalX);return {shot,target};};
     assert.deepEqual(at(38,4,1.5,24),{shot:true,target:true},'из штрафной в створ');
     assert.deepEqual(at(30,-6,-8.7,25),{shot:true,target:false},'мимо на пять метров — тоже удар');
     assert.deepEqual(at(33,0,0,24,4),{shot:true,target:false},'выше перекладины');
@@ -90,7 +90,7 @@ test('удар определяет полёт мяча, выбивание в �
     const clear=(x,z,vx,vz)=>shotFlight({mesh:{position:{x:s*x,y:.11,z:z*s}},
       vel:{x:s*vx,y:7,z:vz*s},spin:0},s*CONFIG.field.length/2);
     for(const q of [[-42,3,22,6],[-38,-9,14,-19],[-20,18,20,9]])
-      assert.deepEqual(clear(...q),{shot:false,target:false},q.join());
+      assert.ok(!clear(...q).shot && !clear(...q).target,q.join());
     assert.equal(clear(30,20,2,20).shot,false,'с фланга за боковую');
     assert.equal(clear(35,0,-15,4).shot,false,'назад от чужих ворот');
   }

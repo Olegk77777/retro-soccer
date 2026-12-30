@@ -13,6 +13,7 @@ export function intent(plan, late) {
 // Один вход с мячом за владение. Записываем относительную сторону
 // атаки, чтобы после перерыва правый фланг остался правым.
 export function observeEntry(t,p) {
+  t.memory?.touch(t,p);
   if(p.team===t) {t.wingSeen=false;return;}
   if(t.wingSeen || t.match.state!=='play' || t.match.shootout || t.match.restart || p.team?._setPieceT>0)return;
   const W=CONFIG.ai.plan.wing,b=t.match.ball.mesh.position;
