@@ -67,7 +67,7 @@
 .cup-scout,.cup-confirm { display:flex; flex-direction:column; gap:.9em; justify-content:space-between; }
 .cup-scout { position:sticky; top:0; overflow:hidden; min-height:25.1em; isolation:isolate; }
 .cup-confirm { flex:1; justify-content:center; }
-.cup-scout .primary { margin-top:auto; width:100%; }
+.cup-scout .primary { margin-top:auto; width:100%; padding-inline:.6em; gap:.42em; font-size:1.1em; }
 .cup-id { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:.35em; justify-content:flex-end; min-height:8.2em; }
 .cup-id i { width:2.08em; }
 #competitions .cup-id h3 { font-size:1.65em; max-width:72%; text-shadow:1px 2px 5px #091638; }

@@ -41,6 +41,7 @@ export function mountCupView(teams,pair,ctrl) {
 
   function close(){
     panel.hidden=true;
+    panel.dispatchEvent(new Event('close'));
     focus(opener?.isConnected && opener.closest('#sound-gate') ? opener:el('sg-cup'));
   }
   function back(){

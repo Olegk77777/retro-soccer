@@ -1,4 +1,5 @@
 import {cupPortrait} from './strips.js';
+import {afterPicker} from './warmup.js';
 // Первый экран работает без WebGL, модели футболиста и даже без ответа
 // сервера о составе. Матч подхватывает уже сделанный выбор при подключении.
 import {el,active,pressed,icon,label,stepFocus,spatialFocus,focusable,cycle} from './menu-ui.js';
@@ -336,14 +337,16 @@ const album=Promise.all([pack,import('./album.js')]).then(([,module])=>{
 });
 // За составами и настройками идут сотни запросов движка. На медленном
 // соединении не даём им занять все каналы до получения данных меню.
-Promise.all([prefs,album]).then(()=>{
+Promise.all([prefs,album]).then(async()=>{
   performance.mark('teams-ready');
+  if(!pending)await afterPicker(el('competitions'));
   lobby.progress('Готовим стадион',15);
   const model=document.createElement('link');
   model.rel='preload';
   model.as='fetch';
   model.crossOrigin='anonymous';
-  model.href='./models/player.glb'+new URL(import.meta.url).search;
+  // У меню и модели разные версии. Адрес сверяем с загрузчиком в player.js.
+  model.href='./models/player.glb?v=play142';
   document.head.append(model);
   return import('./main.js');
 }).catch(fail);

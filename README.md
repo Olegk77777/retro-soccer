@@ -1,6 +1,6 @@
 # Футбол 98 (рабочее название)
 
-[Играть в браузере](https://olegk77777.github.io/retro-soccer/?v=play142&pack=retro-legends)
+[Играть в браузере](https://olegk77777.github.io/retro-soccer/?v=pick148&pack=retro-legends)
 
 Футбол 11×11 в стиле вечерней телетрансляции конца 90-х. В открытой версии **Retro Legends** игроки выступают под псевдонимами. Матч можно пройти от розыгрыша с центра до финального свистка. Игра в разработке.
 
@@ -32,7 +32,7 @@
 
 ## Соревнования
 
-[Кубок мира](https://olegk77777.github.io/retro-soccer/?v=play142&pack=retro-legends&cup=1) · [Товарищеский матч](https://olegk77777.github.io/retro-soccer/?v=play142&pack=retro-legends&friendly=1) · [Парагвай — Болгария](https://olegk77777.github.io/retro-soccer/?v=play142&pack=retro-legends&pair=par-bul) · [Составы, стили и источники](База-знаний/Исследования/25-Чемпионат-мира-1998.md)
+[Кубок мира](https://olegk77777.github.io/retro-soccer/?v=pick148&pack=retro-legends&cup=1) · [Товарищеский матч](https://olegk77777.github.io/retro-soccer/?v=pick148&pack=retro-legends&friendly=1) · [Парагвай — Болгария](https://olegk77777.github.io/retro-soccer/?v=pick148&pack=retro-legends&pair=par-bul) · [Составы, стили и источники](База-знаний/Исследования/25-Чемпионат-мира-1998.md)
 
 В **Соревнованиях** выбери сборную и нажми **Начать чемпионат**. Восемь групп по четыре команды повторяют жеребьёвку Франции-98. На вкладке **Матчи** выбери букву группы, чтобы посмотреть три тура с датами, городами и результатами. **Плей-офф** показывает путь от 1/8 финала до матчей за медали.
 

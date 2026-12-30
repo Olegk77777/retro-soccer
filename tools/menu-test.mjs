@@ -21,6 +21,27 @@ test('Стартовый экран отвечает до загрузки дв�
   assert.match(read('src/lobby.js'),/import\(['"]\.\/main\.js['"]\)/);
   for(const file of files) assert.ok(imports('index.html')['./src/'+file],file);
 });
+test('При открытом выборе сборных подготовка матча ждёт выхода к паре',async()=>{
+  const {afterPicker}=await import('../src/warmup.js');
+  const panel=new EventTarget();
+  panel.hidden=false;
+  let starts=0;
+  const ready=afterPicker(panel).then(()=>starts++);
+  panel.dispatchEvent(new Event('click'));
+  await Promise.resolve();
+  assert.equal(starts,0);
+  panel.hidden=true;
+  panel.dispatchEvent(new Event('close'));
+  panel.dispatchEvent(new Event('close'));
+  await ready;
+  assert.equal(starts,1);
+  assert.equal(afterPicker(panel),undefined);
+});
+test('При смене версии меню предзагрузка использует тот же адрес модели, что и матч',()=>{
+  const [,model]=read('src/player.js').match(/loadAsync\('([^']+player\.glb\?v=[\w-]+)'\)/);
+  assert.ok(read('src/lobby.js').includes("model.href='"+model+"'"));
+  assert.ok(readFileSync(new URL('../'+model,import.meta.url)).length>0);
+});
 test('Старт, звук, выбор стороны и длительность имеют один источник значения',()=>{
   const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);
   assert.equal(new Set(ids).size,ids.length);
