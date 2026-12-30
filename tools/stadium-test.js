@@ -266,7 +266,7 @@ export function checkBroadcast(game=window.DBG) {
     if(!b) throw new Error(label);
     checks.push(label);
   };
-  const p=m.teams[m.kickoffTeam].players[9], dt=1/60;
+  const p=m.teams[m.kickoffTeam].kickPair[0], dt=1/60;
   if(m.introPhase!=='lineups' || !p.steps) throw Error('Нужна новая вкладка с загруженной моделью');
   const phases=[], cam=camera.clone(), toe=cam.position.clone(), head=toe.clone();
   // Построение меняет только изображение. Даже при пропуске на первом
@@ -324,10 +324,13 @@ export function checkBroadcast(game=window.DBG) {
   check(m.clock===0 && !m.hud.lineups.classList.contains('show'),'Составы ушли до запуска часов матча');
   check(high-low>.055,'На крупном плане взгляд движется вместе с целью');
   const at=t=>glance.find(c=>c.time>=t);
-  const held=at(.29), eyes=at(.41), turned=at(.68), down=at(.88);
+  const held=at(.29), eyes=at(.41), turned=at(.68);
+  // У разных разыгрывающих к отметке 0,88 глаза уже могут вернуться
+  // в центр. Проверяем весь перевод взгляда вниз до смены плана.
+  const down=glance.filter(c=>c.time>=.81 && c.time<=.90);
   check(Math.abs(held.x-eyes.x)>.14 && Math.abs(turned.head-eyes.head)>.12,
     'Взгляд опережает поворот головы на следующего партнёра');
-  check(down.y>turned.y+.028,'Перед свистком взгляд опускается');
+  check(down.some(c=>c.y>turned.y+.028),'Перед свистком взгляд опускается');
   check(floor<.035,'У центральной точки обе стопы стоят на газоне');
   check(p.scanTarget==null && !p.steps.wind,'Перед свистком сняты цель поворота и замах');
   const t=m.replay.elapsed;

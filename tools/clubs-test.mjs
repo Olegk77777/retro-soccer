@@ -11,8 +11,9 @@ const {cup,clubs}=read('pack');
 const rosters=Object.fromEntries(cup.teams.map(t=>[t.file,read('teams/'+t.file)]));
 const {catalog,squads}=clubPack(cup,rosters,read('reserves'));
 
-test('24 клуба · заявки воспроизводимы, все 432 имени разные, вся основа с голосом',()=>{
+test('24 клуба · заявки воспроизводимы, все 432 имени разные, озвучены 264 игрока основы и 60 запасных',()=>{
   const names=new Set(), voiced=new Set();
+  const starters=new Set(Object.values(rosters).flatMap(t=>t.squad.map(p=>p.name)));
   for(const {name,file:path,cues} of read('commentary-en').players){
     assert.ok(existsSync(file(path.split('?')[0])) && cues.some(c=>c.cue==='name/'+name && c.duration>0),name);
     voiced.add(name);
@@ -35,11 +36,12 @@ test('24 клуба · заявки воспроизводимы, все 432 и�
     assert.equal(new Set(all.map(p=>p.number)).size,18);
     for(const p of all){
       names.add(p.name);
+      assert.equal(voiced.has(p.name),starters.has(p.name),t.name+' · '+p.name);
       assert.ok(!p.study && Object.keys(p.skills).length===28 && p.profile);
     }
   }
   assert.equal(names.size,432);
-  assert.equal([...names].filter(n=>voiced.has(n)).length,292);
+  assert.equal([...names].filter(n=>voiced.has(n)).length,264+60);
 });
 test('Все 552 клубные пары · контраст футболок, привязка афиши к стороне и комплекту',()=>{
   let count=0;

@@ -165,7 +165,7 @@ test('Один и тот же гол не переигрывается на ка
   assert.equal(log.filter(k=>k==='s10').length,1);
 });
 
-test('Эфир знает лидеров всех 32 сборных, записи соответствуют стартовым составам',async()=>{
+test('Все 352 игрока основы сборных получают отдельную запись своей фамилии',async()=>{
   const {readFileSync,statSync}=await import('node:fs');
   const root=new URL('../',import.meta.url);
   const load=path=>JSON.parse(readFileSync(new URL(path,root),'utf8'));
@@ -177,16 +177,18 @@ test('Эфир знает лидеров всех 32 сборных, запис�
   assert.deepEqual(pack.teams,teams.map(t=>t.name));
   const catalog=load('data/packs/'+id+'/pack.json').cup.teams;
   const names=new Map(pack.players.map(p=>[p.name,p]));
-  assert.equal(pack.players.length,292);
-  assert.equal(names.size,292);
-  assert.equal(new Set(pack.players.map(p=>p.file)).size,292);
+  const starters=32*11;
+  assert.equal(catalog.length,32);
+  assert.equal(pack.players.length,starters);
+  assert.equal(names.size,starters);
+  assert.equal(new Set(pack.players.map(p=>p.file.split('?')[0])).size,starters);
   for(const t of catalog){
     const {squad}=load('data/packs/'+id+'/teams/'+t.file+'.json');
-    const called=squad.filter(p=>names.has(p.name));
-    assert.equal(called.length,['home','away'].includes(t.file)?11:9,t.country);
-    assert.ok(names.has(t.star) && names.has(squad[0].name),t.country);
-    for(const p of called){
+    assert.equal(squad.length,11,t.country);
+    assert.ok(names.has(t.star),t.country);
+    for(const p of squad){
       const r=names.get(p.name);
+      assert.ok(r,t.country+' · '+p.name);
       assert.ok(r.cues.some(c=>c.cue==='name/'+p.name),p.name);
       // В первых двух банках остались номера старой заявки. Ключом служит имя.
       if(t.file==='home'||t.file==='away')continue;
@@ -222,7 +224,11 @@ test('Составы, крупный план разыгрывающего и с
   for (const side of [0,1]) {
     const {m,log,run,mic}=game();
     m.kickoffTeam=side;
-    m.teams[side].players[9]={name:'forward'+side};
+    // В ряде клубов и сборных с центра начинает другой игрок.
+    const team=m.teams[side];
+    team.players[9]={name:'partner'+side};
+    team.players[10]={name:'forward'+side};
+    team.kickPair=[team.players[10],team.players[9]];
     mic.fixture='teams';
     m.state='intro';m.stateTimer=0;m.introPhase='lineups';run(7);
     assert.deepEqual(log,['welcome','teams']);

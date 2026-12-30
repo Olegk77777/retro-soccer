@@ -128,7 +128,7 @@ export async function checkTitles({ match: m, CONFIG } = window.DBG) {
     'Крупный план мяча сменяет таблицы без наложения титров');
   m.beginIntroKickoff();
   m.clock = 183.5;
-  const team = m.teams[0], player = team.players[9];
+  const team = m.teams[0], player = team.kickPair[0];
   m.toucher = player;
   m.updateHUD();
   ok(visible('scoreboard') && read('sb-time') === '03:03' && !visible('matchcard'), 'Переход к часам матча');

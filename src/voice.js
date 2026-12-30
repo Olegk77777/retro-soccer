@@ -1,4 +1,4 @@
-// Один диктор, один звуковой выход. Никаких обращений к синтезу во время матча.
+// Все записи комментаторов звучат через один выход. Никаких обращений к синтезу во время матча.
 import { CONFIG } from './config.js';
 import { audioLive, onAudioUnlock, tvOutput } from './audioctx.js';
 import { underVoice } from './crowd.js';
@@ -62,7 +62,7 @@ export class Voice {
     this.bus.connect(tvOutput(ctx));
     const warn=e=>console.warn('[эфир] Пропущена запись',e);
     this.loading=(async()=>{
-      const url='./data/commentary.json?v=play142';
+      const url='./data/commentary.json?v=voices352';
       const doc=await (await read(url)).json();
       const path=doc.packs[this.pack.id];
       const roster=async()=>{

@@ -3647,6 +3647,726 @@
           "duration": 0.6785
         }
       ]
+    },
+    {
+      "name": "ШИМЕЧ",
+      "file": "./audio/commentary/retro-legends/en-cro-20.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Shimech.",
+          "cue": "name/ШИМЕЧ",
+          "at": 0.17,
+          "duration": 0.8548
+        }
+      ]
+    },
+    {
+      "name": "ШТИМАР",
+      "file": "./audio/commentary/retro-legends/en-cro-04.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Shtimar.",
+          "cue": "name/ШТИМАР",
+          "at": 0.17,
+          "duration": 0.9368
+        }
+      ]
+    },
+    {
+      "name": "НЮМЕН",
+      "file": "./audio/commentary/retro-legends/en-ned-05.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Newman.",
+          "cue": "name/НЮМЕН",
+          "at": 0.17,
+          "duration": 0.8064
+        }
+      ]
+    },
+    {
+      "name": "РАЙЗЕН",
+      "file": "./audio/commentary/retro-legends/en-ned-02.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Rizen.",
+          "cue": "name/РАЙЗЕН",
+          "at": 0.17,
+          "duration": 0.8758
+        }
+      ]
+    },
+    {
+      "name": "КОСТАРТА",
+      "file": "./audio/commentary/retro-legends/en-ita-05.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Costarta.",
+          "cue": "name/КОСТАРТА",
+          "at": 0.17,
+          "duration": 0.9155
+        }
+      ]
+    },
+    {
+      "name": "БЕРГОНИ",
+      "file": "./audio/commentary/retro-legends/en-ita-02.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Bergoni.",
+          "cue": "name/БЕРГОНИ",
+          "at": 0.17,
+          "duration": 0.8255
+        }
+      ]
+    },
+    {
+      "name": "ЧАМОР",
+      "file": "./audio/commentary/retro-legends/en-arg-03.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Chamor.",
+          "cue": "name/ЧАМОР",
+          "at": 0.17,
+          "duration": 0.7759
+        }
+      ]
+    },
+    {
+      "name": "СЕНЗИНО",
+      "file": "./audio/commentary/retro-legends/en-arg-06.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Senzino.",
+          "cue": "name/СЕНЗИНО",
+          "at": 0.17,
+          "duration": 0.9702
+        }
+      ]
+    },
+    {
+      "name": "ВЁРНЕР",
+      "file": "./audio/commentary/retro-legends/en-ger-02.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Vörner.",
+          "cue": "name/ВЁРНЕР",
+          "at": 0.17,
+          "duration": 0.755
+        }
+      ]
+    },
+    {
+      "name": "КОЛЛЕРТ",
+      "file": "./audio/commentary/retro-legends/en-ger-04.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Kollert.",
+          "cue": "name/КОЛЛЕРТ",
+          "at": 0.17,
+          "duration": 0.7808
+        }
+      ]
+    },
+    {
+      "name": "ХАЙНЦЕЛЬ",
+      "file": "./audio/commentary/retro-legends/en-den-05.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Heintzel.",
+          "cue": "name/ХАЙНЦЕЛЬ",
+          "at": 0.17,
+          "duration": 0.8242
+        }
+      ]
+    },
+    {
+      "name": "РИППЕН",
+      "file": "./audio/commentary/retro-legends/en-den-03.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Rippen.",
+          "cue": "name/РИППЕН",
+          "at": 0.17,
+          "duration": 0.8102
+        }
+      ]
+    },
+    {
+      "name": "АДДЕРС",
+      "file": "./audio/commentary/retro-legends/en-eng-05.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Adders.",
+          "cue": "name/АДДЕРС",
+          "at": 0.17,
+          "duration": 0.8008
+        }
+      ]
+    },
+    {
+      "name": "НЕВЕЛЛ",
+      "file": "./audio/commentary/retro-legends/en-eng-12.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Nevell.",
+          "cue": "name/НЕВЕЛЛ",
+          "at": 0.17,
+          "duration": 0.8241
+        }
+      ]
+    },
+    {
+      "name": "КОМЛЯНЕЦ",
+      "file": "./audio/commentary/retro-legends/en-yug-13.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Komlyanetz.",
+          "cue": "name/КОМЛЯНЕЦ",
+          "at": 0.17,
+          "duration": 1.0522
+        }
+      ]
+    },
+    {
+      "name": "ПЕТРАВИЧ",
+      "file": "./audio/commentary/retro-legends/en-yug-16.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Petravich.",
+          "cue": "name/ПЕТРАВИЧ",
+          "at": 0.17,
+          "duration": 1.0038
+        }
+      ]
+    },
+    {
+      "name": "ФИЛИПАСКУ",
+      "file": "./audio/commentary/retro-legends/en-rou-18.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Filipascu.",
+          "cue": "name/ФИЛИПАСКУ",
+          "at": 0.17,
+          "duration": 0.9883
+        }
+      ]
+    },
+    {
+      "name": "ЧЕБОТАРУН",
+      "file": "./audio/commentary/retro-legends/en-rou-13.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Chebotaroon.",
+          "cue": "name/ЧЕБОТАРУН",
+          "at": 0.17,
+          "duration": 1.0893
+        }
+      ]
+    },
+    {
+      "name": "ВЭСТО",
+      "file": "./audio/commentary/retro-legends/en-nga-06.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Vesto.",
+          "cue": "name/ВЭСТО",
+          "at": 0.17,
+          "duration": 0.823
+        }
+      ]
+    },
+    {
+      "name": "ОКЕЧАРО",
+      "file": "./audio/commentary/retro-legends/en-nga-05.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Okecharo.",
+          "cue": "name/ОКЕЧАРО",
+          "at": 0.17,
+          "duration": 1.107
+        }
+      ]
+    },
+    {
+      "name": "ДАВИНОС",
+      "file": "./audio/commentary/retro-legends/en-mex-05.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Davinos.",
+          "cue": "name/ДАВИНОС",
+          "at": 0.17,
+          "duration": 0.897
+        }
+      ]
+    },
+    {
+      "name": "ВИЛЬЯС",
+      "file": "./audio/commentary/retro-legends/en-mex-04.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Villás.",
+          "cue": "name/ВИЛЬЯС",
+          "at": 0.17,
+          "duration": 0.9344
+        }
+      ]
+    },
+    {
+      "name": "САРАВИЯ",
+      "file": "./audio/commentary/retro-legends/en-par-11.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Saravia.",
+          "cue": "name/САРАВИЯ",
+          "at": 0.17,
+          "duration": 0.9811
+        }
+      ]
+    },
+    {
+      "name": "КАНИСО",
+      "file": "./audio/commentary/retro-legends/en-par-20.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Kaniso.",
+          "cue": "name/КАНИСО",
+          "at": 0.17,
+          "duration": 0.8284
+        }
+      ]
+    },
+    {
+      "name": "ЭГГЕНС",
+      "file": "./audio/commentary/retro-legends/en-nor-15.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Eggens.",
+          "cue": "name/ЭГГЕНС",
+          "at": 0.17,
+          "duration": 0.8833
+        }
+      ]
+    },
+    {
+      "name": "ЮНСЕН",
+      "file": "./audio/commentary/retro-legends/en-nor-03.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Yunsen.",
+          "cue": "name/ЮНСЕН",
+          "at": 0.17,
+          "duration": 0.9155
+        }
+      ]
+    },
+    {
+      "name": "ФУЭНТЕ",
+      "file": "./audio/commentary/retro-legends/en-chi-03.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Fuente.",
+          "cue": "name/ФУЭНТЕ",
+          "at": 0.17,
+          "duration": 0.8335
+        }
+      ]
+    },
+    {
+      "name": "РЕЙЕСО",
+      "file": "./audio/commentary/retro-legends/en-chi-06.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Reyeso.",
+          "cue": "name/РЕЙЕСО",
+          "at": 0.17,
+          "duration": 0.8701
+        }
+      ]
+    },
+    {
+      "name": "НАДАЛЕН",
+      "file": "./audio/commentary/retro-legends/en-esp-20.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Nadalen.",
+          "cue": "name/НАДАЛЕН",
+          "at": 0.17,
+          "duration": 0.8605
+        }
+      ]
+    },
+    {
+      "name": "АГИЛЕРО",
+      "file": "./audio/commentary/retro-legends/en-esp-15.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Aguilero.",
+          "cue": "name/АГИЛЕРО",
+          "at": 0.17,
+          "duration": 0.8997
+        }
+      ]
+    },
+    {
+      "name": "ЭЛЬ-ХАДРУ",
+      "file": "./audio/commentary/retro-legends/en-mar-03.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "El Hadrou.",
+          "cue": "name/ЭЛЬ-ХАДРУ",
+          "at": 0.17,
+          "duration": 1.0176
+        }
+      ]
+    },
+    {
+      "name": "РОССЕН",
+      "file": "./audio/commentary/retro-legends/en-mar-04.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Rossen.",
+          "cue": "name/РОССЕН",
+          "at": 0.17,
+          "duration": 0.8967
+        }
+      ]
+    },
+    {
+      "name": "ВИДОВЕН",
+      "file": "./audio/commentary/retro-legends/en-bel-04.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Vidoven.",
+          "cue": "name/ВИДОВЕН",
+          "at": 0.17,
+          "duration": 0.9549
+        }
+      ]
+    },
+    {
+      "name": "ДЕФЛАН",
+      "file": "./audio/commentary/retro-legends/en-bel-22.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Deflan.",
+          "cue": "name/ДЕФЛАН",
+          "at": 0.17,
+          "duration": 0.9223
+        }
+      ]
+    },
+    {
+      "name": "МОХАММЕДАН",
+      "file": "./audio/commentary/retro-legends/en-irn-14.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Mohammedan.",
+          "cue": "name/МОХАММЕДАН",
+          "at": 0.17,
+          "duration": 0.9794
+        }
+      ]
+    },
+    {
+      "name": "ПАШАЗАН",
+      "file": "./audio/commentary/retro-legends/en-irn-20.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Pashazan.",
+          "cue": "name/ПАШАЗАН",
+          "at": 0.17,
+          "duration": 0.8996
+        }
+      ]
+    },
+    {
+      "name": "САНТО",
+      "file": "./audio/commentary/retro-legends/en-col-04.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Santo.",
+          "cue": "name/САНТО",
+          "at": 0.17,
+          "duration": 0.872
+        }
+      ]
+    },
+    {
+      "name": "ПАЛАСЕН",
+      "file": "./audio/commentary/retro-legends/en-col-03.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Palasen.",
+          "cue": "name/ПАЛАСЕН",
+          "at": 0.17,
+          "duration": 0.8794
+        }
+      ]
+    },
+    {
+      "name": "СИНКЛЕРС",
+      "file": "./audio/commentary/retro-legends/en-jam-19.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Sinclairs.",
+          "cue": "name/СИНКЛЕРС",
+          "at": 0.17,
+          "duration": 1.0382
+        }
+      ]
+    },
+    {
+      "name": "ДОУСЕН",
+      "file": "./audio/commentary/retro-legends/en-jam-03.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Dawson.",
+          "cue": "name/ДОУСЕН",
+          "at": 0.17,
+          "duration": 0.8116
+        }
+      ]
+    },
+    {
+      "name": "ПФЕФЕЛ",
+      "file": "./audio/commentary/retro-legends/en-aut-04.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Pfeffel.",
+          "cue": "name/ПФЕФЕЛ",
+          "at": 0.17,
+          "duration": 0.8082
+        }
+      ]
+    },
+    {
+      "name": "ШЁТТЕН",
+      "file": "./audio/commentary/retro-legends/en-aut-03.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Schötten.",
+          "cue": "name/ШЁТТЕН",
+          "at": 0.17,
+          "duration": 0.7538
+        }
+      ]
+    },
+    {
+      "name": "ИССЕН",
+      "file": "./audio/commentary/retro-legends/en-rsa-21.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Issen.",
+          "cue": "name/ИССЕН",
+          "at": 0.17,
+          "duration": 0.7649
+        }
+      ]
+    },
+    {
+      "name": "ОГЮСТЕН",
+      "file": "./audio/commentary/retro-legends/en-rsa-12.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Augustin.",
+          "cue": "name/ОГЮСТЕН",
+          "at": 0.17,
+          "duration": 1.071
+        }
+      ]
+    },
+    {
+      "name": "КАЛЛЕН",
+      "file": "./audio/commentary/retro-legends/en-cmr-05.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Callen.",
+          "cue": "name/КАЛЛЕН",
+          "at": 0.17,
+          "duration": 0.7938
+        }
+      ]
+    },
+    {
+      "name": "АНЖИБУ",
+      "file": "./audio/commentary/retro-legends/en-cmr-08.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Anjibou.",
+          "cue": "name/АНЖИБУ",
+          "at": 0.17,
+          "duration": 0.9889
+        }
+      ]
+    },
+    {
+      "name": "ШУШАН",
+      "file": "./audio/commentary/retro-legends/en-tun-06.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Shushan.",
+          "cue": "name/ШУШАН",
+          "at": 0.17,
+          "duration": 0.896
+        }
+      ]
+    },
+    {
+      "name": "ТАБЕН",
+      "file": "./audio/commentary/retro-legends/en-tun-07.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Taben.",
+          "cue": "name/ТАБЕН",
+          "at": 0.17,
+          "duration": 0.7602
+        }
+      ]
+    },
+    {
+      "name": "БОЙЛЕН",
+      "file": "./audio/commentary/retro-legends/en-sco-03.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Boylen.",
+          "cue": "name/БОЙЛЕН",
+          "at": 0.17,
+          "duration": 0.7495
+        }
+      ]
+    },
+    {
+      "name": "КАЛДЕРДЕН",
+      "file": "./audio/commentary/retro-legends/en-sco-04.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Calderden.",
+          "cue": "name/КАЛДЕРДЕН",
+          "at": 0.17,
+          "duration": 1.0401
+        }
+      ]
+    },
+    {
+      "name": "ХАЛАВИ",
+      "file": "./audio/commentary/retro-legends/en-ksa-03.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Halawi.",
+          "cue": "name/ХАЛАВИ",
+          "at": 0.17,
+          "duration": 0.6449
+        }
+      ]
+    },
+    {
+      "name": "ЗЕБРАВИ",
+      "file": "./audio/commentary/retro-legends/en-ksa-04.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Zebrawi.",
+          "cue": "name/ЗЕБРАВИ",
+          "at": 0.17,
+          "duration": 0.8839
+        }
+      ]
+    },
+    {
+      "name": "И. ПЕТКЕН",
+      "file": "./audio/commentary/retro-legends/en-bul-04.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Petken.",
+          "cue": "name/И. ПЕТКЕН",
+          "at": 0.17,
+          "duration": 0.7174
+        }
+      ]
+    },
+    {
+      "name": "ГИНЧЕН",
+      "file": "./audio/commentary/retro-legends/en-bul-13.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Ginchen.",
+          "cue": "name/ГИНЧЕН",
+          "at": 0.17,
+          "duration": 0.8174
+        }
+      ]
+    },
+    {
+      "name": "КИН ТЭ",
+      "file": "./audio/commentary/retro-legends/en-kor-13.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Kin Teh.",
+          "cue": "name/КИН ТЭ",
+          "at": 0.17,
+          "duration": 0.783
+        }
+      ]
+    },
+    {
+      "name": "ЛИН САН",
+      "file": "./audio/commentary/retro-legends/en-kor-12.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Lin San.",
+          "cue": "name/ЛИН САН",
+          "at": 0.17,
+          "duration": 0.9406
+        }
+      ]
+    },
+    {
+      "name": "НАКАНИСО",
+      "file": "./audio/commentary/retro-legends/en-jpn-19.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Nakaniso.",
+          "cue": "name/НАКАНИСО",
+          "at": 0.17,
+          "duration": 0.9418
+        }
+      ]
+    },
+    {
+      "name": "АКИТО",
+      "file": "./audio/commentary/retro-legends/en-jpn-17.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Akito.",
+          "cue": "name/АКИТО",
+          "at": 0.17,
+          "duration": 0.7498
+        }
+      ]
+    },
+    {
+      "name": "РЕЖЕН",
+      "file": "./audio/commentary/retro-legends/en-usa-06.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Réjen.",
+          "cue": "name/РЕЖЕН",
+          "at": 0.17,
+          "duration": 0.7233
+        }
+      ]
+    },
+    {
+      "name": "ПОУПЕН",
+      "file": "./audio/commentary/retro-legends/en-usa-03.mp3?v=voices352",
+      "cues": [
+        {
+          "text": "Popen.",
+          "cue": "name/ПОУПЕН",
+          "at": 0.17,
+          "duration": 0.7543
+        }
+      ]
     }
   ],
   "fixture": {
