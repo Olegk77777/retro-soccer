@@ -32,6 +32,7 @@ import * as THREE from 'three';
 import { airRig, mistGLSL } from './stadium-air.js';
 import { CONFIG } from './config.js';
 import { PitchIris } from './pitch-camera.js';
+import { LensRain, lensRainGLSL } from './lens-rain.js';
 import { pictureSize, signalDetail } from './resolution.js';
 
 const VERT = /* glsl */ `
@@ -110,6 +111,7 @@ const FRAG = /* glsl */ `
   uniform float uTele;
   uniform vec4 uLens;   // ближайшая плоскость, дальняя, наводка, радиус в долях высоты
   ${mistGLSL}
+  ${lensRainGLSL}
   uniform float uExposure;      // экспозиция ПЕРЕД тонмаппингом
   uniform float uGamma;         // гамма кинескопа (sRGB ≈ 2.2, ТВ 90-х чуть выше)
   uniform float uChroma;        // ширина размытия цветности, ТВ-пиксели
@@ -336,7 +338,9 @@ const FRAG = /* glsl */ `
     col += texture2D(tBloom, uv).rgb * uBloom * vec3(1.06, 1.0, 0.92);
 
     // Экспозиция и сведение HDR в диапазон экрана.
-    col = tonemapNeutral(mist(col,uv) * uExposure * uIris);
+    col = mist(col,uv);
+    if(uBead.w>0.) col=wetLens(col,uv);
+    col = tonemapNeutral(col * uExposure * uIris);
 
     // ================= ДИСПЛЕЙНОЕ ПРОСТРАНСТВО =================
     // С этой строки 0.5 — это настоящий средний серый, и весь грейдинг ниже
@@ -404,6 +408,7 @@ export class CRTPipeline {
   constructor(renderer) {
     this.renderer = renderer;
     this.iris = new PitchIris();
+    this.lensRain = new LensRain();
     this.height = CONFIG.render.targetHeight;
     this.size = new THREE.Vector2(320, 240);
 
@@ -507,6 +512,8 @@ export class CRTPipeline {
         uToWorld: {value:new THREE.Matrix4()},
         uEye: {value:new THREE.Vector3()},
         uIris: { value: 1 },
+        uBead: { value:this.lensRain.head },
+        uTrack: { value:this.lensRain.track },
         uGrade: { value:new THREE.Vector4(1,1,1,1) },
         tDepth: { value:this.targets[0].depthTexture },
         uLens: { value:new THREE.Vector4() },
@@ -685,7 +692,10 @@ export class CRTPipeline {
     // На 120 Гц новая пара полей не возникает дважды за 1/60 секунды.
     const dt = this._lastTime == null ? 0 : time - this._lastTime;
     this._lastTime = time;
-    const {light,pitchTexture}=scene.userData;
+    const {light,pitchTexture,rain}=scene.userData;
+    // У повторов и перебивок свои камеры. Пауза останавливает часы поля.
+    const live=ball && !focus && CONFIG.weather.wet && rain?.lensStart!=null;
+    this.lensRain.update(live ? rain.clock.value-rain.lensStart : -1,u.uAspect.value);
     // Повтор можно листать в обе стороны. Свет его кадра определяется
     // показанным ракурсом, в игре даём камере время на адаптацию.
     const cut=this._cut>0 || focus>0 || dt<0;

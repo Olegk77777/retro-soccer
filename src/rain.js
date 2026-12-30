@@ -1,6 +1,6 @@
-// Капли живут в координатах стадиона. Объём переезжает с камерой
-// только целыми ячейками за краем видимости. При панораме нет «стекла»
-// перед объективом. Для сухого матча геометрия не создаётся.
+// Дождь над полем живёт в координатах стадиона. Объём переезжает с камерой
+// только целыми ячейками за краем видимости. Капля на защитном стекле
+// рисуется отдельно в ТВ-проходе. Для сухого матча геометрия не создаётся.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { sequence } from './match-random.js';
@@ -260,6 +260,7 @@ export class Rain {
     this.slides=new WeakMap();
     this.pressure=new WeakMap();
     this.dirt.reset();
+    this.lensStart=null;
     this.lastJet=-1;
     this.jetX=this.jetZ=0;
     this.next=this.count=0;
@@ -270,6 +271,7 @@ export class Rain {
   }
 
   set(wet) {
+    if(!wet)this.lensStart=null;
     if(wet && !this.rain) this.build();
     if(this.rain) this.rain.visible=this.spray.visible=wet;
   }
@@ -409,10 +411,11 @@ export class Rain {
   }
 
   step(m) {
-    if(m.state==='intro' && (this.count || this.dirt.rows.size)) this.reset();
+    if(m.state==='intro' && (this.count || this.dirt.rows.size || this.lensStart!==null)) this.reset();
     if(!W.wet || !this.spray) return;
     // На перебивке после свистка пострадавший ещё катится. Перемотка только читает журнал.
     if(m.replay.playing || (m.inCut && !m.restart?.recovery) || (m.state!=='play' && m.state!=='restart')) return;
+    this.lensStart??=m.replay.elapsed;
     const b=m.ball, t=m.replay.elapsed, q=b.mesh.position, wear=this.scene.userData.getPitchWear();
     if(b.seq && b.seq!==this.seq && q.y<=CONFIG.ball.radius+.07) {
       const v=b.vel, speed=Math.hypot(v.x,v.z);
