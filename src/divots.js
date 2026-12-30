@@ -6,6 +6,8 @@ import { sunRig, roofGLSL } from './canopy.js';
 import { strikeTrace } from './turf.js';
 import { PitchDamage, STRIKE, SLIDE } from './pitch-damage.js';
 import { GroundMarks } from './ground-marks.js';
+import { KickSpray } from './turf-debris.js';
+import { floodRig } from './floodlight.js';
 import { turfBrush } from './sfx.js';
 
 const T=CONFIG.atmosphere.pitchTexture.traces;
@@ -90,6 +92,7 @@ export class Divots {
     this.mesh.renderOrder=-3;
     this.mesh.name='Turf marks';
     scene.add(this.mesh);
+    this.spray=new KickSpray(scene,this.time,{value:0});
     this.reset();
   }
 
@@ -98,8 +101,9 @@ export class Divots {
     this.damage.reset();
     this.marks?.reset();
     this.next=0;
+    this.origin.array.fill(0);
     this.mesh.geometry.instanceCount=0;
-    this.mesh.visible=false;
+    this.mesh.visible=this.spray.mesh.visible=false;
   }
 
   mark(t,x,z,dx,dz,power,length,width) {
@@ -113,13 +117,18 @@ export class Divots {
     this.next=(i+1)%T.capacity;
   }
 
-  show(clock) {
+  show(clock,camera,height) {
     this.time.value=clock;
     // Пока видна заставка дождливого матча, готовим программы и карту.
     // Первой опоре остаётся записать след. В сухую погоду карта не нужна.
     if(!this.marks && (CONFIG.weather.wet || this.damage.count))
       this.marks=new GroundMarks(this.scene,this.renderer,this.time);
     if(this.damage.count)this.marks.update(this.damage,clock);
+    this.spray.show(this.damage,this.origin,this.motion,clock,CONFIG.weather.mode);
+    if(camera && this.spray.mesh.visible) {
+      this.spray.lens(camera,height);
+      this.spray.uniforms.uDew.value=CONFIG.weather.mode==='dry' ? floodRig.uNightKey.value.y : 0;
+    }
   }
 
   step(match) {

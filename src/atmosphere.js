@@ -21,12 +21,12 @@ export function mastPositions() {
 const FLASH_VERT = /* glsl */ `
   attribute float aAlpha;
   varying float vAlpha;
-  uniform float uScale;   // пиксель-на-метр на дистанции 1 м (из fov и высоты рендера)
+  uniform float uScale;   // половина высоты рендера, угол объектива даёт матрица
   uniform float uSize;    // видимый размер вспышки в метрах
   void main() {
     vAlpha = aAlpha;
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = max(1.5, uSize * uScale / max(1.0, -mv.z));
+    gl_PointSize = max(1.5, uSize * uScale * projectionMatrix[1][1] / max(1.0, -mv.z));
     gl_Position = projectionMatrix * mv;
     // Пятно смотрит на камеру, а ряд наклонён. Глубину берём на три метра
     // ближе, иначе трибуна срезает нижнюю половину вспышки.
@@ -75,10 +75,9 @@ export class CameraFlashes {
     // Точки живут на трибунах и никуда не уезжают — рамка отсечения не нужна
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 400);
 
-    // Масштаб точки: сколько пикселей занимает метр на дистанции 1 м.
-    // Считается из fov камеры и высоты внутреннего рендера — если поменяем
-    // targetHeight, вспышки останутся того же физического размера.
-    const uScale = pixelsPerMeter(CONFIG.render.targetHeight);
+    // Размер вспышки задан в метрах. Объектив у повтора и крупного плана
+    // длиннее, поэтому угол шейдер берёт из матрицы текущей камеры.
+    const uScale = CONFIG.render.targetHeight / 2;
 
     this.material = new THREE.ShaderMaterial({
       vertexShader: FLASH_VERT,
@@ -106,13 +105,24 @@ export class CameraFlashes {
       this._place(i);
     }
     this.count = n;
+
+    // Репортёры у ворот. Их щелчки привязаны к часам записи, поэтому на
+    // повторе гола вспыхивают в тех же кадрах.
+    const press = new THREE.BufferGeometry();
+    press.setAttribute('position', new THREE.BufferAttribute(new Float32Array(96 * 3), 3));
+    press.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(96), 1));
+    this.pressAt = new Float32Array(96).fill(-1e6);
+    this.pressNext = 0;
+    this.press = new THREE.Points(press, this.material);
+    this.press.frustumCulled = false;
+    this.press.visible = false;
+    scene.add(this.press);
   }
 
-  // Размер вспышки задан в МЕТРАХ, а gl_PointSize считается в пикселях
-  // буфера. Сменили чёткость картинки — пересчитываем, иначе на 720p
-  // вспышки станут вдвое крупнее прежних.
+  // gl_PointSize считается в пикселях буфера. Сменили чёткость картинки —
+  // пересчитываем, иначе на 720p вспышки станут вдвое крупнее прежних.
   setRenderHeight(h) {
-    this.material.uniforms.uScale.value = pixelsPerMeter(h);
+    this.material.uniforms.uScale.value = h / 2;
   }
 
   _nextPause(n) {
@@ -121,10 +131,37 @@ export class CameraFlashes {
     return (n / Math.max(0.1, rate)) * (0.35 + Math.random() * 1.3);
   }
 
-  // Гол: трибуна вскакивает — щёлкают все разом, сектора светлеют
-  cheer() {
+  // Гол: трибуна вскакивает — щёлкают все разом, сектора светлеют. У самых
+  // ворот работают репортёры, каждый успевает снять две-три вспышки.
+  cheer(goalX = 0, people = null, time = 0) {
     this.burst = 1;
     this.mood = 1;
+    if (!people || !goalX) return;
+    const pos = this.press.geometry.attributes.position;
+    for (const p of people) {
+      if (p.tv || p.staff || Math.sign(p.cx) !== Math.sign(goalX) || Math.abs(p.cx - goalX) > 14) continue;
+      for (let k = 0, t = .04 + Math.random() * .3; k < 3; k++, t += .26 + Math.random() * .42) {
+        const i = this.pressNext;
+        this.pressNext = (i + 1) % this.pressAt.length;
+        pos.setXYZ(i, p.cx, p.cy + .16, p.cz);
+        this.pressAt[i] = time + t;
+      }
+    }
+    pos.needsUpdate = true;
+  }
+
+  // time — показанный момент: прямой эфир, замедление или перемотка.
+  show(time) {
+    const alpha = this.press.geometry.attributes.aAlpha, life = this.cfg.life;
+    let lit = false;
+    for (let i = 0; i < this.pressAt.length; i++) {
+      const age = time - this.pressAt[i];
+      const k = age >= 0 && age < life ? 1 - age / life : 0;
+      if (k) lit = true;
+      alpha.array[i] = k * k;
+    }
+    this.press.visible = lit;
+    if (lit) alpha.needsUpdate = true;
   }
 
   _place(i) {
@@ -621,7 +658,7 @@ export class GroundShadows {
 
   update(camera,sun=null,ball=null) {
     this.ball=ball;
-    this.solar.update(sun,this.casters,ball);
+    this.solar.update(sun,this.casters,ball,camera);
     const flood=sun ? lightRig.uFlood.value : 1;
     if(lightRig.uLamps.value>0) this.night.update(camera,this.casters,ball);
     else this.night.off();
