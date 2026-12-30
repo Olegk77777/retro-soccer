@@ -63,7 +63,8 @@ test('ПАС отличает дрожание от короткого смах�
     assert.equal(flickFor('pass',x*10,y*10,size),null);
     assert.equal(flickFor('pass',x*22,y*22,size),'cross');
   }
-  assert.equal(flickFor('through',60,0,80),null);
+  assert.equal(flickFor('through',22,0,80),null);
+  assert.equal(flickFor('through',60,0,80),'wall');
   assert.equal(flickFor('mark',0,60,80),null);
 });
 

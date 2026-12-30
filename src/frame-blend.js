@@ -168,7 +168,10 @@ export class FrameBlend {
     const contact = m.ball.flightContact!==this.flightContact && m.ball.flightContact;
     const hit = contact ? contact.point : volley?.struck && volley.age === 0 && volley.ballAtHit;
     const at = contact ? contact.at : .5;
-    this.active = this.state === m.state && this.segment === m.replay.seg &&
+    // При голе положение и фаза шага непрерывны с обеих сторон свистка.
+    const goal = (this.state==='play' && m.state==='goalpause') ||
+      (this.state==='goalpause' && m.state==='celebration');
+    this.active = (this.state === m.state || goal) && this.segment === m.replay.seg &&
       this.card===m.inCut && this.cast===(m.changes?.cast || m.roster || m.allPlayers) &&
       (hit ? hit.distanceToSquared(this.ball) < 1 && b.position.distanceToSquared(hit) < 1
            : b.position.distanceToSquared(this.ball) < 1);

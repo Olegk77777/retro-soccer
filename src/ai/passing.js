@@ -1,3 +1,4 @@
+import { liveLink } from './combination.js';
 import { legalDepth } from '../line.js';
 // ПАС В ЗОНУ — мяч летит не в игрока, а в ТОЧКУ, куда игрок добежит.
 //
@@ -177,6 +178,11 @@ export function solveSpacePass(passer, opts = {}) {
 
   let best = null;
 
+  // У стенки без направления естественный адресат — отдавший пас.
+  // Под явный стик он конкурирует только в узком секторе.
+  const link=team.link;
+  const requested=team.request?.kind==='run' && !lob ? team.request.p : null;
+  const wall=!lob && link?.via===passer && link.manual && liveLink(team) ? link.runner : requested;
   const legal = legalDepth(opponents, side, team.match.ball.mesh.position.x)+CONFIG.match.lineTolerance;
   for (const mate of team.players) {
     if (team.match.state==='play' && mate.group.position.x*side>legal) continue;
@@ -285,7 +291,9 @@ export function solveSpacePass(passer, opts = {}) {
         const wantK = Math.exp(-SP.wantWeight * Math.abs(lead - wantLead)) *
           Math.exp(-SP.distWeight * Math.abs(dist - wantDist));
 
-        const score = Math.pow(pc, PM.safety) * race * spaceQ * v * f * aimK * wantK;
+        const C=AI.combo.link;
+        const returnK=mate===wall && (!aim || (aim.x*(tx-pos.x)+aim.z*(tz-pos.z))/dist>=C.aim) ? C.returnBias : 1;
+        const score = Math.pow(pc, PM.safety) * race * spaceQ * v * f * aimK * wantK * returnK;
         if (!best || score > best.score) {
           const nx = (tx - pos.x) / dist;
           const nz = (tz - pos.z) / dist;

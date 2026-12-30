@@ -28,6 +28,7 @@ import { clockText, goalMinute, paintFlag } from './telecast.js';
 import { Fixture, stoppageTime } from './fixture.js';
 import { presentReport } from './match-report.js';
 import { Player, setLookTarget } from './player.js';
+import {requestSupport,supportAim} from './ai/request.js';
 import { Team } from './ai/team.js';
 import { updateFieldPlayer } from './ai/fieldplayer.js';
 import { updateKeeper, returnFromKick } from './ai/goalkeeper.js';
@@ -187,6 +188,8 @@ export class Match {
       // и пока обе бумпили общий ключ `run`, было не видно, что стеночка
       // вытеснила забегание почти начисто
       oneTwo: [0, 0], passKept: [0, 0],
+      diagonal:[0,0], diagonalOk:[0,0],
+      wallOk:[0,0], thirdOk:[0,0], firstPass:[0,0], firstOk:[0,0], cutback:[0,0], cutbackOk:[0,0],
       // chain — сколько раз ГОРИЗОНТ (поиск цепочек действий, passModel.
       // chainWeight) реально поменял лучшего кандидата на пас. Прямая мера
       // механики: косвенные метрики «пас под пас» не различают
@@ -367,6 +370,7 @@ export class Match {
   }
 
   kickoff(kickingIdx) {
+    if(this.celebration.active)this.celebration.stop();
     clearDuel(this);
     if (this.clock === 0) {
       this.changes.reset();
@@ -422,6 +426,9 @@ export class Match {
       team.seqT=0;
       team.recovery=0;
       team.trap=null;
+      team.wingSeen=false;
+      team.lastDiagonal=null;
+      if(this.clock===0)team.wingRead=0;
       team.lineAge = Infinity;
       team._passWait=null;
       team._runCheckTimer=team._armCd=team._spotTimer=0;
@@ -449,7 +456,7 @@ export class Match {
       team.overlapTarget = null;
       team.thirdMan = null;
       team.thirdManTarget = null;
-      team._thirdArm = null;
+      team.request = team.link = team._thirdArm = null;
       team.decoy = null;
       team.decoyTarget = null;
       team.bestSpot = null;
@@ -793,6 +800,8 @@ export class Match {
   }
 
   update(dt) {
+    const request=this.input.consumeRequest?.(this.state==='play' && !this.watching &&
+      this.humanTeam===this.possession && !this.shootout && !this.inCut);
     const M = CONFIG.match;
     if (!this.replay.playing && !this.interval) this.replay.elapsed += dt;
     this.stateTimer += dt;
@@ -841,13 +850,18 @@ export class Match {
       return;
     }
 
-    // Празднование гола: тела ведёт celebration.js, мозги AI молчат.
-    // Пишем его в буфер повтора — потом покажем крупным планом.
-    if (this.state === 'celebration') {
+    // С пересечения линии до повтора игроки делают один непрерывный забег.
+    // Пока мяч доигрывает в сетке, сохраняем свисток, титр и запрет пропуска.
+    if (this.state === 'goalpause' || this.state === 'celebration') {
+      if (this.state === 'goalpause' && this.stateTimer > CONFIG.goal.resetDelay) {
+        this.state = 'celebration';
+        this.stateTimer = 0;
+      }
       const alive = this.celebration.update(dt, this._all);
+      if (this.airDuel) advanceDuel(this,dt);
       this.officials.update(dt, this._centerBall, this.teams);
       this.replay.record(dt, -1);
-      if (!alive || this._actionPressed()) {
+      if (this.state === 'celebration' && (!alive || this._actionPressed())) {
         this.celebration.stop();
         if (!this.startReplay()) {
           if(this.goldenGoal)return this.fullTime();
@@ -901,15 +915,6 @@ export class Match {
       }
     }
 
-    // Пауза после гола: мяч и волна сетки живут в кадре, дальше —
-    // ПРАЗДНОВАНИЕ (его тоже пишем), и только после него серия повторов
-    if (this.state === 'goalpause' && this.stateTimer > CONFIG.goal.resetDelay) {
-      this.state = 'celebration';
-      this.stateTimer = 0;
-      this.celebration.start(this._scorerPlayer, this.teams[this._scorerIdx],
-        this.teams[1 - this._scorerIdx]);
-    }
-
     // До свистка никто не выбегает из своей половины. И человек,
     // и компьютер открывают оба тайма одним коротким пасом.
     if (this.state === 'kickoff') {
@@ -933,19 +938,14 @@ export class Match {
         if(shot) this.keepMoment(frame.kind==='post'?'post':'bar',3,shot.name,this.teams[shot.team]);
       }
       this.checkOutOfPlay();
+      if (this.state === 'goalpause') return; // первый шаг реакции со следующего такта
     }
     if (this.state === 'restart' && this.restart) this.updateRestart(dt);
 
-    // На паузах AI строится к центру (настоящий мяч лежит в сетке)
-    // В паузу после гола мяч ещё может катиться по сетке. Игрокам
-    // разрешено только затормозить и доиграть движение, без новых решений.
-    if (this.state === 'goalpause' || this.state === 'fulltime' || this.state === 'celebration' ||
-        this.state === 'kickoff' || this.state === 'intro') {
-      // При ударе в упор мяч может пересечь линию ещё до приземления.
+    if (this.state === 'fulltime' || this.state === 'kickoff' || this.state === 'intro') {
       for (const p of this._all) if (!p.duel) p.aiUpdate(dt, { x: 0, z: 0 });
       if (this.airDuel) advanceDuel(this,dt);
       this.officials.update(dt, this._centerBall, this.teams);
-      if (this.state === 'goalpause') this.replay.record(dt, -1);
       this.updateHUD();
       return;
     }
@@ -979,6 +979,7 @@ export class Match {
     // этом же кадре, а не в следующем
     if (this.state === 'play') {
       this.updateKeeperOrder();
+      if(request)requestSupport(this,request);
       invitePass(this);
     }
     prepareDuel(this,dt);
@@ -1193,7 +1194,9 @@ export class Match {
     const team = this.teams[scorerIdx];
     for (let i = this.touchLog.length - 1; i >= 0; i--) {
       const p = this.touchLog[i].p;
-      if (p.team === team && !p.isKeeper) return p;
+      // Исполнитель штрафного уже бежит к своим воротам. Касание
+      // чужой перчатки могло снять shotBy, но автор удара тот же.
+      if (p.team===team && (!p.isKeeper || p===this.shotBy || p.gk?.returning)) return p;
     }
     let best = null;
     let bestD = Infinity;
@@ -1378,6 +1381,7 @@ export class Match {
 
     // ПАС В ЗОНУ (W и Q+W) идёт своим решателем: мяч летит не в игрока, а в
     // ТОЧКУ, куда игрок добежит. Разделение каноничное — в PES это ⨯ против △.
+    if (!aimDir && this.state==='play')aimDir=supportAim(player,type);
     if (type === 'through' || type === 'lob') {
       const sp = solveSpacePass(player, {
         aim: aimDir ? { x: aimDir.x, z: aimDir.z } : null,
@@ -1618,7 +1622,7 @@ export class Match {
       t.overlapTarget = null;
       t.thirdMan = null;
       t.thirdManTarget = null;
-      t._thirdArm = null;
+      t.request = t.link = t._thirdArm = t.lastDiagonal = null;
       t.decoy = null;
       t.decoyTarget = null;
       t.crossAir = 0;
@@ -2531,12 +2535,19 @@ export class Match {
     playWhistle('goal'); // судья фиксирует гол
     // Мяч в сетке — владение снимается, никто не «ведёт» его сквозь ворота
     this.toucher = null;
-    for (const p of this._all) p.isToucher = false;
+    for (const p of this._all) {
+      p.isToucher=p.keptTouch=false;
+      // До приземления доигрываем текущую позу, но мяч уже в сетке.
+      p.pendingStrike=p.aerialStrike=p.slideFinish=null;
+      if(p.ai)p.ai.jockey=false;
+    }
     this._releaseKeeperHolds();
     this._scorerIdx = scorerIdx;      // кого отматывать в повторе
     // Автор гола: он побежит праздновать, его назовёт титр и его же покажет
     // крупный план в конце серии повторов
     this._scorerPlayer = this.findScorer(scorerIdx);
+    this.celebration.start(this._scorerPlayer, this.teams[scorerIdx],
+      this.teams[1-scorerIdx], CONFIG.goal.resetDelay);
     this.fixture.goal(this,scorerIdx,this._scorerPlayer);
     this.keepMoment('goal',4,this.fixture.goals[this.fixture.goals.length-1].name,this.teams[scorerIdx]);
     this.replay.markGoal(this._scorerPlayer ? this.replay.players.indexOf(this._scorerPlayer) : -1);
@@ -2675,7 +2686,7 @@ export class Match {
   // Снимок статистики на начало матча: stats копятся сквозь рестарты (их
   // агрегирует автосимуляция), а плашка обязана показывать ЭТОТ матч
   _markStats() {
-    const keys = ['shot','pass','passOk','save','foul','offside','block','airWon','yellow','red'];
+    const keys = ['shot','pass','passOk','firstOk','save','foul','offside','block','airWon','yellow','red'];
     this._statsMark = {};
     for (const k of keys) this._statsMark[k] = [...this.stats[k]];
   }
@@ -2702,6 +2713,7 @@ export class Match {
       ['УДАРЫ', d('shot', 0), d('shot', 1)],
       ['ВЛАДЕНИЕ', `${poss[0]}%`, `${poss[1]}%`],
       ['ТОЧНОСТЬ ПАСА', `${acc(0)}%`, `${acc(1)}%`],
+      ['ТОЧНО В КАСАНИЕ', d('firstOk',0), d('firstOk',1)],
       ['СЕЙВЫ', d('save', 0), d('save', 1)],
       ['БЛОКИ', d('block',0), d('block',1)],
       ['ВЫИГРАНО ВЕРХОМ', d('airWon',0), d('airWon',1)],

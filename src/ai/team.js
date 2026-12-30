@@ -5,11 +5,14 @@
 
 import { matchRandom } from '../match-random.js';
 import { attackBase, chaseCost, supportAngles, routeValue, leadForRun, leadChannel, throughWindow } from './shape.js';
-import { intent, trapOutlet } from './tactics.js';
-import { loftForRunner } from './loft.js';
+import { wallTarget, findThird, liveLink, continuation, corridor } from './combination.js';
+import {checkSupport,releaseSupport,nearTarget,makeRoom} from './request.js';
+import { intent, trapOutlet, observeEntry, wingShift } from './tactics.js';
+import { loftForRunner, switchWing } from './loft.js';
 import { attackingPoint, defendingPoint, cornerBias, buildUp } from './patterns.js';
 import { guidance } from '../skills.js';
 import { coverPoint } from './cover.js';
+import {boxTargets,cutbackChance} from './finish.js';
 import { legalDepth } from '../line.js';
 import { CONFIG } from '../config.js';
 import {
@@ -51,6 +54,9 @@ export class Team {
     this.recovery = 0;
     this.plan = 'auto';
     this.trap = null;
+    this.wingRead=0;
+    this.wingSeen=false;
+    this.lastDiagonal=null;
     this.line = 0;
     this.lineAge = Infinity;
     this.attacking = false;   // владеем ли мячом (по мнению тренера)
@@ -89,6 +95,7 @@ export class Team {
     this.thirdManTarget = null;
     this.thirdManTimer = 0;
     this._thirdArm = null;
+    this.link = this.request = null;
 
     // Ложный рывок: уводит опекуна из зоны, куда бежит настоящий раннер
     this.decoy = null;
@@ -237,6 +244,7 @@ export class Team {
       this.bestSpot = null;
       this._spotTimer = 0;
       if (!this.attacking) {
+        this.lastDiagonal=null;
         this.crossAir = this.airGuardT = 0;
         this.boxRuns.clear();
       }
@@ -334,19 +342,9 @@ export class Team {
     }
     // Игра третьего: заряд ждёт ПЕРВОГО КАСАНИЯ адресата первого паса —
     // именно этот миг и обманывает оборону, а не сам пас
-    if (this._thirdArm) {
-      this._thirdArm.t -= dt;
-      if (this._thirdArm.t <= 0 || !this.attacking) {
-        this._thirdArm = null;
-      } else if (this.match.toucher === this._thirdArm.b) {
-        const a = this._thirdArm;
-        this.thirdMan = a.c;
-        this.thirdManTarget = a.target;
-        this.thirdManTimer = CONFIG.ai.combo.thirdMan.ttl;
-        this.bump('third');
-        a.c.runCd = CONFIG.ai.attack.offBall.cooldown;
-        this._thirdArm = null;
-      }
+    if(this.request)checkSupport(this);
+    if (this.link && !liveLink(this)) {
+      this.link = this._thirdArm = null;
     }
     if (this.thirdMan) {
       this.thirdManTimer -= dt;
@@ -419,8 +417,7 @@ export class Team {
       // там, где шкала непрерывна: в оценке кандидатов паса (choosePass)
       // Горящий в концовке получает лишний рывок в свободную зону — вторая
       // волна атаки, которую и ждёшь от команды, спасающей матч
-      const runBoost = this.urgency > 0.6 ? CONFIG.ai.gameState.runBoost : 0;
-      const maxInSpace = Math.min(OB.maxInSpace, cfg.maxInSpace) + runBoost;
+      const maxInSpace = this.runLimit();
       // Пора ли кому-то рвануть за спину защите
       if (!this.runner && this._runCheckTimer <= 0 && budget.inSpace < maxInSpace) {
         this._runCheckTimer = CONFIG.ai.attack.runs.checkSec;
@@ -429,14 +426,14 @@ export class Team {
       // Мяч у широкого игрока — крайний защитник подключается по бровке.
       // В розыгрыше и в успокоении фулбека вперёд не пускаем: именно его
       // подключение и стоит гола на контратаке
-      if (this.plan!=='block' && !this.overlapper && cfg.overlapOk && budget.inSpace < maxInSpace) this.tryOverlap();
+      if (this.plan!=='block' && !this.overlapper && cfg.overlapOk && this.runBudget().inSpace < maxInSpace) this.tryOverlap();
       // Владельца прессингуют, безопасного паса нет — партнёр показывается
       // накоротке (главный источник передач под давлением). У прихода в ноги
       // СВОЙ бюджет: реальный сплит рывков — 72 % в пространство, 28 % в ноги
       if (budget.toFeet < OB.maxToFeet) this.tryComingShort(ball);
       // Настоящий рывок уже назначен — кто-то обязан увести его опекуна.
       // Обманщик считается рывком в пространство и тратит тот же бюджет
-      if (!this.decoy && budget.inSpace < maxInSpace) this.tryDecoy(ball);
+      if (!this.decoy && this.runBudget().inSpace < maxInSpace) this.tryDecoy(ball);
     }
 
     // Поддержка атаки: ближний к «точке открывания» полузащитник/нападающий
@@ -652,6 +649,12 @@ export class Team {
     this._setPieceT = CONFIG.ai.setPiece.ttl;
   }
 
+  runLimit() {
+    const A=CONFIG.ai;
+    return Math.min(A.attack.offBall.maxInSpace,this.phaseCfg().maxInSpace) +
+      (this.urgency>.6 ? A.gameState.runBoost : 0);
+  }
+
   // Сколько движений без мяча идёт ПРЯМО СЕЙЧАС. Считается по живым слотам,
   // а не по счётчику запусков: рывок, который уже кончился, бюджет не занимает.
   // Игра третьего считается в бюджете и ЗАРЯДОМ (_thirdArm) — иначе между
@@ -733,21 +736,10 @@ export class Team {
     // ширина, и с фланга финальной трети (классическая позиция для подачи)
     // штрафную не занимал НИКТО — подавать было некому
     if (this.side * bp.x < F.length / 2 - B.fromGoal) return;
-    if (Math.abs(bp.z) > B.maxZ) return;
+    if (Math.abs(bp.z) > B.maxZ && this.side*bp.x<F.length/2-CONFIG.ai.attack.cross.pullback.deep) return;
 
-    const s = Math.sign(bp.z || 1); // «ближняя» штанга — со стороны мяча
-    // Порядок = ценность. Кандидатов почти всегда меньше четырёх, и раньше
-    // пустым оставался ИМЕННО трейлер — тот, кто замыкает прострел (6.4 гола
-    // на 100 против 2.5 у навеса). Теперь первым занимают его
-    // Сколько тел вообще занимает штрафную — командный рычаг стиля: Германия-98
-    // грузила туда всех, Италия-98 оставляла двоих и страховала контратаку.
-    // По умолчанию 4 — прежнее поведение
-    const targets = [
-      { x: goalX - this.side * B.trailer.x, z: B.trailer.z },
-      { x: goalX - this.side * B.golden.x, z: B.golden.z },
-      { x: goalX - this.side * B.nearPost.x, z: s * B.nearPost.z },
-      { x: goalX - this.side * B.farPost.x, z: s * B.farPost.z },
-    ].slice(0, this.style.boxRunners);
+    const wide=CONFIG.ai.attack.cross;
+    const targets=boxTargets(bp,goalX,this.style.boxRunners,this.line);
     // Кандидаты: атакующая шестёрка, кроме занятых ролями. Поддерживающего
     // НЕ забираем: если в штрафную уйдут все, владельцу некому отдать, он
     // упрётся в защитника и потеряет мяч — замер показал падение ударов
@@ -759,12 +751,15 @@ export class Team {
     const pool = this.attackers
       .filter((p) => p !== this.match.toucher && p !== this.match.controlled &&
         p !== this.receiver && p !== this.shortRunner && p !== this.supporter &&
-        p !== this.runner && p !== this.overlapper);
+        p !== this.runner && p !== this.overlapper && p!==this.thirdMan && p!==this.decoy &&
+        !p.fall && !(p.downT>0 || p.tackleT>0));
     // Мяч у самой лицевой — подключаем и крайних защитников: в штрафной
     // должны быть тела, иначе подача уходит в никуда
     if (this.side * bp.x > F.length / 2 - 20) {
       for (const fb of this.fullbacks) {
-        if (fb && fb.inDefence && fb !== this.match.toucher && fb !== this.overlapper) pool.push(fb);
+        if (fb && fb.inDefence && fb !== this.match.toucher && fb !== this.overlapper &&
+            fb!==this.receiver && fb!==this.runner && fb!==this.shortRunner && fb!==this.match.controlled &&
+            !fb.fall && !(fb.downT>0 || fb.tackleT>0) && !pool.includes(fb)) pool.push(fb);
       }
     }
     for (const t of targets) {
@@ -781,7 +776,8 @@ export class Team {
         // подачу даёт 7 голов на 100 обслуженных, вдвое больше рывка за спину,
         // поэтому столб и поачер обязаны выигрывать конкурс за точку у опорного
         const d = Math.hypot(pp.x - t.x, pp.z - t.z)
-          - p.mods.bBox - (p.ability.traits.post && Math.abs(t.z)===B.nearPost.z ? 4 : 0) - (same ? B.stickBonus : 0);
+          - p.mods.bBox - (p.ability.traits.post && t.post ? wide.pullback.post : 0)
+          - (t.late && p.ability.traits.late ? wide.pullback.late : 0) - (same ? B.stickBonus : 0);
         if (d < bd) {
           bd = d;
           bi = i;
@@ -808,15 +804,11 @@ export class Team {
 
     // Прессингуют ли владельца
     let press = Infinity;
-    let presser = null;
     for (const o of this.opponents) {
       if (o.isKeeper) continue;
       const p2 = o.group.position;
       const d = Math.hypot(p2.x - op.x, p2.z - op.z);
-      if (d < press) {
-        press = d;
-        presser = o;
-      }
+      press=Math.min(press,d);
     }
     if (press > S.pressDist) return;
 
@@ -828,112 +820,38 @@ export class Team {
     if ((this._passBest || 0) >= S.safeOption) return;
 
     // Кандидат: ближний свободный партнёр, не занятый другой ролью
-    let best = null;
-    let bestD = Infinity;
-    for (const p of this.players) {
-      if (p === owner || p.isKeeper) continue;
-      if (p === this.match.controlled || p === this.runner ||
-          p === this.overlapper || p === this.receiver) continue;
-      if (p.runCd > 0) continue;
-      const pp = p.group.position;
-      const d = Math.hypot(pp.x - op.x, pp.z - op.z);
-      if (d < S.minGap || d > S.maxGap) continue;
-      // Гейты считаются по СЫРОЙ дистанции, а ролевая фора — только в конкурсе:
-      // приход в ноги это 3.72 рывка за 90 минут у опорного против 0.41 у
-      // центрального защитника, то есть разница в восемь раз
-      const cost = d - p.mods.bShort;
-      if (cost < bestD) {
-        bestD = cost;
-        best = p;
-      }
+    let best=null,spot,cost=Infinity;
+    for(const p of this.players) {
+      if(p===owner || p.isKeeper || p===this.link?.runner || p===this.match.controlled ||
+         p===this.runner || p===this.overlapper || p===this.receiver || p===this.thirdMan ||
+         p===this.decoy || p.runCd>0 || p.downT>0 || p.tackleT>0 || p.fall || p.slideRecover ||
+         (p.centreBack && op.x*this.side>S.dist))continue;
+      const q=p.group.position;
+      const dx=q.x-op.x,dz=q.z-op.z,d=Math.hypot(dx,dz);
+      if(d<S.minGap || d>S.maxGap)continue;
+      const target=nearTarget(this,op,dx,dz,d,S.dist);
+      if(!target)continue;
+      const {lane,free}=corridor(this,op,target);
+      const value=d-p.mods.bShort-Math.min(free,lane);
+      if(value<cost){best=p;spot=target;cost=value;}
     }
-    if (!best) return;
-
-    const pp = best.group.position;
-    const dx = pp.x - op.x;
-    const dz = pp.z - op.z;
-    const dl = Math.hypot(dx, dz) || 1;
-    let tx = op.x + (dx / dl) * S.dist;
-    let tz = op.z + (dz / dl) * S.dist;
-    // Сдвиг прочь от прессера — иначе показываемся ему же в ноги
-    if (presser) {
-      const ppx = presser.group.position;
-      const ax = tx - ppx.x;
-      const az = tz - ppx.z;
-      const al = Math.hypot(ax, az) || 1;
-      tx += (ax / al) * S.offset;
-      tz += (az / al) * S.offset;
-    }
-    const F = CONFIG.field;
-    this.shortRunner = best;
-    this.shortTarget = {
-      x: Math.max(-F.length / 2 + 3, Math.min(F.length / 2 - 3, tx)),
-      z: Math.max(-F.width / 2 + 2, Math.min(F.width / 2 - 2, tz)),
-    };
+    if(!best)return;
+    this.shortRunner=best;
+    this.shortTarget=spot;
     this.shortTimer = S.ttl;
     best.runCd = C.cooldown * best.mods.runCdK;
     this.bump('short');
   }
 
-  // ИГРА ТРЕТЬЕГО (third man run). Взводится в момент паса А→В: если пас
-  // короткий и «в ноги», а на В висит опекун, то мяч дальше пойдёт не назад к
-  // А (это читается), а ТРЕТЬЕМУ — С, который стартует по первому касанию В.
-  // По Coaches' Voice: «игрок, получающий решающий пас, — не тот, на кого
-  // пасующий смотрел первым». Против низкого блока это работает там, где
-  // забегание за спину бессмысленно: пространства за линией просто нет.
-  armThirdMan(a, b, dist) {
-    const C = CONFIG.ai.combo.thirdMan;
-    if (this.thirdMan || this._thirdArm) return;
-    if (!a || !b || b.isKeeper || dist > C.maxFirstPass) return;
-    const bp = b.group.position;
-    const ap = a.group.position;
-
-    // Комбинация нужна только когда В под опекой — иначе он развернётся сам
-    let marker = Infinity;
-    for (const o of this.opponents) {
-      if (o.isKeeper) continue;
-      const op = o.group.position;
-      marker = Math.min(marker, Math.hypot(op.x - bp.x, op.z - bp.z));
-    }
-    if (marker > C.markerDist) return;
-
-    // Третий — свободный атакующий, не занятый другой ролью
-    let best = null;
-    let bestD = Infinity;
-    for (const p of this.attackers) {
-      if (p === a || p === b || p.runCd > 0) continue;
-      if (p === this.receiver || p === this.runner || p === this.overlapper ||
-          p === this.shortRunner || p === this.match.controlled) continue;
-      const d = Math.hypot(p.group.position.x - bp.x, p.group.position.z - bp.z);
-      if (d < bestD) {
-        bestD = d;
-        best = p;
-      }
-    }
-    if (!best) return;
-
-    // Цель — вперёд от В по линии паса, довёрнутой к воротам: третий выходит
-    // ЗА спину опекуну В, а не бежит в ту же точку
-    const dx = bp.x - ap.x;
-    const dz = bp.z - ap.z;
-    const dl = Math.hypot(dx, dz) || 1;
-    const turn = (C.turnDeg * Math.PI) / 180 * (bp.z > 0 ? -1 : 1);
-    const cos = Math.cos(turn);
-    const sin = Math.sin(turn);
-    const ux = (dx / dl) * cos - (dz / dl) * sin;
-    const uz = (dx / dl) * sin + (dz / dl) * cos;
-    const F = CONFIG.field;
-    this._thirdArm = {
-      b,
-      c: best,
-      t: C.armTtl,
-      target: {
-        x: Math.max(-F.length / 2 + 5,
-          Math.min(F.length / 2 - 5, bp.x + ux * C.runAhead)),
-        z: Math.max(-F.width / 2 + 4,
-          Math.min(F.width / 2 - 4, bp.z + uz * C.runAhead)),
-      },
-    };
+  // Занятый коридор можно использовать повторно. Новый рывок
+  // резервирует место, но начинается только на касании адресата.
+  armThirdMan(a,pass) {
+    const limit=Math.min(CONFIG.ai.attack.offBall.maxInSpace,this.phaseCfg().maxInSpace);
+    const room=!this.thirdMan && this.runBudget().inSpace<limit;
+    const link=findThird(this,a,pass,room);
+    if(!link)return;
+    this.link=link;
+    if(!link.existing)this._thirdArm=link;
   }
 
   // ЛОЖНЫЙ РЫВОК. Единственное движение в игре, которое оптимизирует
@@ -952,7 +870,8 @@ export class Team {
     let best = null;
     let bestD = Infinity;
     for (const p of this.attackers) {
-      if (p === main || p.runCd > 0 || p === this.match.toucher) continue;
+      if (p===this.runner || p===this.thirdMan || p===this.overlapper || p===this.link?.runner ||
+          p.runCd>0 || p===this.match.toucher || p.downT>0 || p.tackleT>0 || p.fall) continue;
       if (p === this.receiver || p === this.shortRunner ||
           p === this.match.controlled || this.boxRuns.has(p)) continue;
       const pp = p.group.position;
@@ -1135,8 +1054,9 @@ export class Team {
     let runner = null;
     let bd = Infinity;
     for (const p of this.attackers) {
-      if (p === owner || p === this.receiver || p === this.supporter ||
-          p === this.match.controlled) continue;
+      if (p === owner || p === this.receiver || p === this.supporter || p===this.link?.runner ||
+          p===this.shortRunner || p===this.thirdMan || p===this.decoy || p===this.overlapper ||
+          p.runCd>0 || p.downT>0 || p.tackleT>0 || p.fall || p === this.match.controlled) continue;
       if (p.fitness?.reserve < CONFIG.player.fitness.freshRun) continue;
       // Ролевая фора: рывок за спину — самое сильное отличие ролей в футболе
       // вообще (нападающий 5.13 раза за 90 минут против 0.06 у центрального
@@ -1204,7 +1124,7 @@ export class Team {
     const R = CONFIG.ai.attack.runs;
     if (!passer || passer.isKeeper) return;
     if (charge01 < R.armFrom) return;          // тап — это накат, рывок ни к чему
-    if (this._armCd > 0 || this.runner) return;
+    if (this._armCd > 0 || this.runner || this.request) return;
     const F = CONFIG.field;
     const pp = passer.group.position;
     const ax = aim ? aim.x : this.side;
@@ -1247,7 +1167,8 @@ export class Team {
   // а человеку возврат кладёт пас на ход (W) с обычным ассистом.
   tryFollowRun(passer, passDist) {
     const C = CONFIG.ai.combo.oneTwo;
-    if (this.runner || !passer || passer.isKeeper) return;
+    if (this.runner || !passer || passer.isKeeper || this.receiver?.isKeeper ||
+        passer.fitness?.reserve<CONFIG.player.fitness.freshRun) return;
     // БЮДЖЕТ И КУЛДАУН (31.07.2026). Замер вскрыл, что ВСЕ 79 «рывков» за матч
     // на «Профессионале» — это стеночка, а не забегание за спину: она бралась
     // с каждого короткого паса под прессингом (chance 0.95), занимала ОБЩИЙ
@@ -1255,7 +1176,7 @@ export class Team {
     // атакующая механика игры — рывок за спину линии — не запускалась почти
     // никогда, а вместо неё шёл нескончаемый «отдал и побежал», один каждые
     // 4.5 секунды. Ни то ни другое зритель прочесть не успевал
-    if (passer.runCd > 0) return;
+    if (passer.runCd > 0 || passer===this.thirdMan || passer===this.overlapper || passer===this.decoy) return;
     const cfg = this.phaseCfg();
     if (this.runBudget().inSpace >= Math.min(CONFIG.ai.attack.offBall.maxInSpace,
       cfg.maxInSpace)) return;
@@ -1271,13 +1192,7 @@ export class Team {
     }
     if (oppD > C.pressDist) return;
     if (matchRandom.next() > C.chance) return;       // не каждый пас — заготовка
-    const F = CONFIG.field;
-    let tx = pp.x + this.side * C.runDepth;
-    const maxDepth = F.length / 2 - 8;          // не в объятия вратаря
-    if (this.side * tx > maxDepth) tx = this.side * maxDepth;
-    this.runner = passer;
-    this.runnerTarget = { x: tx, z: Math.max(-24, Math.min(24, pp.z * 0.85)) };
-    this.runnerTimer = C.ttl;
+    this.startWall(passer,false);
     passer.runCd = CONFIG.ai.attack.offBall.cooldown;
     // Считаем ОТДЕЛЬНО от забегания за спину: пока стеночка бумпила общий
     // счётчик `run`, отчёт показывал «79 рывков за матч» и выглядел здоровым,
@@ -1289,16 +1204,19 @@ export class Team {
   // «отдал — и рванул». Никаких проверок прессинга/дистанции — намерение уже
   // высказано кнопкой. Курсор сразу переходит на адресата (как L1+пас в PES):
   // он встречает мяч, а пасующий-AI рвёт вперёд слотом runner — возврат W.
+  startWall(passer,manual) {
+    const C=CONFIG.ai.combo.oneTwo;
+    if(manual)makeRoom(this,passer);
+    this.runner=passer;
+    this.runnerTarget=wallTarget(this,passer,this.receiver,manual?C.manualDepth:C.runDepth);
+    this.runnerTimer=manual?C.manualTtl:C.ttl;
+    this._thirdArm=null;
+    this.link={via:this.receiver,runner:passer,target:this.runnerTarget,kind:'wall',manual,
+      origin:passer.group.position.x,until:this.match.opening+this.runnerTimer};
+  }
+
   startManualOneTwo(passer) {
-    const C = CONFIG.ai.combo.oneTwo;
-    const F = CONFIG.field;
-    const pp = passer.group.position;
-    let tx = pp.x + this.side * C.manualDepth;
-    const maxDepth = F.length / 2 - 8; // не в объятия вратаря
-    if (this.side * tx > maxDepth) tx = this.side * maxDepth;
-    this.runner = passer;
-    this.runnerTarget = { x: tx, z: Math.max(-24, Math.min(24, pp.z * 0.85)) };
-    this.runnerTimer = C.manualTtl;
+    this.startWall(passer,true);
     const m = this.match;
     if (m && this === m.humanTeam && this.receiver && this.receiver !== m.controlled) {
       m.setControlled(this.receiver, 0.3);
@@ -1318,8 +1236,9 @@ export class Team {
     if (this.side * op.x < C.minX) return;      // рано подключаться
     const relativeZ = this.style.tactics ? this.side*op.z : op.z;
     const fb = this.fullbacks[relativeZ < 0 ? 0 : 1];
-    if (!fb || fb === owner || fb === this.match.controlled ||
-        fb === this.runner || fb === this.receiver) return;
+    if (!fb || fb === owner || fb === this.match.controlled || fb===this.link?.runner ||
+        fb === this.runner || fb === this.receiver || fb===this.shortRunner ||
+        fb.downT>0 || fb.tackleT>0 || fb.fall) return;
     const fp = fb.group.position;
     // Ролевой вес забегания И командный fullbackPush — оба сидят в gOverlap.
     // У Бразилии-98 ширину атаки давали ИМЕННО фулбеки (вингеров в схеме нет),
@@ -1494,7 +1413,9 @@ export class Team {
       const l = Math.hypot(dx, dz) || 1;
       if (l > T.range * this.style.pressK) continue;
       const closing = (o.vel.x * dx + o.vel.z * dz) / l;
-      if (closing < T.speed && o !== opp.runner && o !== opp.overlapper) continue;
+      // Защитник видит ускорение и направление бега, без доступа
+      // к ещё не исполненному назначению тренера другой команды.
+      if (closing < T.speed) continue;
       threats.push({ o, l });
     }
     if (!threats.length) return;
@@ -1666,6 +1587,7 @@ export class Team {
       // при мяче у бровки сдвиг 9.5 м вместо 5.5 — так и открывается перевод
       z += bp.z * D.ballShiftZ;
     }
+    if(!this.attacking)z+=wingShift(this,p,bp);
 
     x = Math.max(-F.length / 2 + 2, Math.min(F.length / 2 - 2, x));
     z = Math.max(-F.width / 2 + 1.5, Math.min(F.width / 2 - 1.5, z));
@@ -1713,6 +1635,8 @@ export class Team {
     const inFinalThird = this.side * fp.x > F.length / 2 - 32;
 
     const options = [];
+    const reply=continuation(this,from);
+    if(reply)options.push(reply);
     const age = Number.isFinite(this.lineAge) ? this.lineAge : 0;
     const legal = (age ? Math.max(this.line, this.side * ball.mesh.position.x) :
       legalDepth(opponents, this.side, ball.mesh.position.x)) + CONFIG.match.lineTolerance;
@@ -1738,6 +1662,14 @@ export class Team {
       // разница между зрением 0.65 и 0.95 равнялась бы нулю, а рычаг умел бы
       // только УХУДШАТЬ. Ровно та же грабля, что backMaxLift и missRadius —
       // порог, в который реальное распределение величины не попадает
+      if(!from.isKeeper && this.match.toucher===from && fp.z*mp.z<0 &&
+          Math.abs(mp.z-fp.z)>=PM.switchMinZ) {
+        const diagonal=switchWing(this,from,mate,fp,legal);
+        if(diagonal) {
+          diagonal.score*=Math.sqrt(cfg.fSwitchK);
+          options.push(diagonal);
+        }
+      }
       if (straight < AI.passMin ||
           straight > Math.min(AI.passMax * vision, AI.passSpeedMax / rollLambda())) continue;
 
@@ -1770,7 +1702,10 @@ export class Team {
       }
 
       for (const c of cands) {
-        const arrive = c.kind === 'feet' && !underPressure
+        const wing=AI.attack.cross.pullback;
+        const pullback=Math.abs(fp.z)>wing.wide && this.side*fp.x>F.length/2-wing.deep &&
+          Math.abs(mp.z)<AI.finish.channel && (fp.x-mp.x)*this.side>wing.back;
+        const arrive = c.kind === 'feet' && !underPressure && !pullback
           ? AI.passArriveNormal : AI.passArriveDriven;
         // Направление выноса. У паса на ход — по бегу адресата; у паса В ЗОНУ —
         // по атаке (бегущему всё равно доверяем его вектор: он уже показал,
@@ -1910,6 +1845,7 @@ export class Team {
         if (mate.isKeeper) f *= PM.fKeeper;
         if (mate === this.runner || mate === this.thirdMan) f *= PM.fRunner;
         if (mate === this.overlapper) f *= PM.fOverlap;
+        if (underPressure && mate===this.shortRunner && c.kind==='feet') f*=AI.combo.link.support;
 
         // ФАЗА — МНОЖИТЕЛЬ ПОВЕРХ семейства, а не подмена. Уровень сложности
         // уже задаёт базу (`difficulty.json` перекрывает fThrough/fIntoBox/
@@ -1944,6 +1880,9 @@ export class Team {
         let score = Math.pow(p, PM.safety * cfg.safetyK * style.patience * mods.riskK * urgK)
           * q * Math.sqrt(v * f) * route * buildUp(this,from,mate,target,c.kind,dist);
         if(inFinalThird && !mate.isKeeper) score*=throughWindow(this,fp,tx,tz,flight,route,dOpp);
+        const cutback=isCutback && !mate.isKeeper && this.match.state==='play' &&
+          cutbackChance(this,fp,target,flight,route,p);
+        if(cutback)score*=AI.attack.cross.pullback.bonus;
         // ИНЕРЦИЯ АДРЕСАТА (31.07.2026). Softmax честно отдаёт лучшему варианту
         // около двух третей случаев — но два-три близких по счёту адресата на
         // пяти тактах подряд дают почти гарантированную чехарду: «смотрю на
@@ -1957,12 +1896,12 @@ export class Team {
           score *= 1 + AI.intentInertia;
         }
         options.push({
-          score, route, gain:this.side*(tx-fp.x),
+          score, route, cutback, gain:this.side*(tx-fp.x),
           mate,
           target,
           dir: { x: nx, z: nz },
           power,
-          lift: dist > AI.longPassDist && isSwitch ? AI.longPassLift : 0.18,
+          lift: 0.18,
           kind: c.kind,
           flight,           // нужно поиску цепочек: на столько экстраполируем поле
           space: !!c.space, // адресат побежит в ТОЧКУ, а не за мячом
@@ -2066,15 +2005,23 @@ export class Team {
     // назад через порог отсева — 0.382 против порога 0.385 без горизонта и
     // 0.415 с ним. То есть механика «пас под пас» работала как «отдай назад,
     // потом тебе вернут»
+    const line=legalDepth(opponents,this.side,tx)+CONFIG.match.lineTolerance;
+    const C=AI.combo.link;
     for (const m of this.players) {
-      if (m === o.mate || m === from || m.isKeeper) continue;
+      if (m===o.mate || m===from || m.isKeeper || m===this.decoy ||
+          m.downT>0 || m.tackleT>0 || m.fall) continue;
       const mp = m.group.position;
       const px = mp.x + m.vel.x * t;
       const pz = mp.z + m.vel.z * t;
       const d = Math.hypot(px - tx, pz - tz);
-      if (d < AI.passMin || d > AI.passMax) continue;
-      const val = xThreat(px, pz, this.side) * freeSpace(px, pz, opponents);
-      if (val > best) best = val;
+      if (d<AI.passMin || d>AI.passMax || px*this.side>line) continue;
+      // Пустая точка за спиной защитника бесполезна, если до неё
+      // нет передачи. Учитываем идущего на скорости партнёра.
+      const run=m===this.runner || m===this.overlapper || m===this.thirdMan;
+      const val=xThreat(px,pz,this.side)*freeSpace(px,pz,opponents)*(run?C.support:1);
+      if(val<=best)continue;
+      const {lane,free}=corridor(this,o.target,{x:px,z:pz});
+      if(lane>=C.lane && free>=C.free)best=val;
     }
     return Math.max(0, Math.min(1, best));
   }
@@ -2152,7 +2099,9 @@ export class Team {
   // Зафиксировать пас: адресат бросается на мяч, тренер помнит назначение.
   // from — пасующий: короткий пас под прессингом предлагает ему стеночку
   finishPass(p) {
+    observeEntry(this,p);
     const w = this._passWait;
+    if (this.link && p!==this.link.via) this.link=this._thirdArm=null;
     if (!w) return;
     if (this.receiver === w.mate) {
       this.receiver = null;
@@ -2163,6 +2112,22 @@ export class Team {
     if (p.team === this && w.from !== p) {
       if (p === w.mate) {
         this.bump('passOk');
+        if(w.combination)this.bump(w.combination==='wall'?'wallOk':'thirdOk');
+        if(this.link && p===this.link.via && this.match.state==='play') {
+          this.link.received=true;
+          this.link.until=this.match.opening+CONFIG.ai.combo.link.window;
+          if(this._thirdArm) {
+            this.thirdMan=this.link.runner;
+            this.thirdManTarget=this.link.target;
+            this.thirdManTimer=CONFIG.ai.combo.thirdMan.ttl;
+            this.thirdMan.runCd=CONFIG.ai.attack.offBall.cooldown*this.thirdMan.mods.runCdK;
+            this.bump('third');
+            this._thirdArm=null;
+          }
+        }
+        if(w.firstTouch)this.bump('firstOk');
+        if(w.diagonal)this.bump('diagonalOk');
+        if(w.cutback)this.bump('cutbackOk');
         if(w.lob) this.bump('lobOk');
       }
       this.bump('passKept');
@@ -2170,7 +2135,12 @@ export class Team {
     this._passWait = null;
   }
 
-  commitPass(pass, from = null) {
+  commitPass(pass, from = null, firstTouch = false) {
+    if(this.request)releaseSupport(this);
+    const link=this.link;
+    const combination=link?.received && link.via===from && link.runner===pass.mate &&
+      this.match.opening<=link.until && this.match.state==='play' ? link.kind : null;
+    this.link=this._thirdArm=null;
     this.receiver = pass.mate;
     this.receiveSpace = !!pass.space;
     this.receiveTarget = pass.target;
@@ -2180,7 +2150,14 @@ export class Team {
     this.bump('pass');
     // Ждём, кто первым тронет мяч: он и решит судьбу передачи
     if(pass.lob) this.bump('lob');
-    if (from) this._passWait = { mate: pass.mate, from, t: this.receiveTimer, lob:pass.lob };
+    if(pass.kind==='switch') {
+      this.lastDiagonal={at:this.match.opening,z:pass.target.z,pressure:pass.pressure};
+      this.bump('diagonal');
+    }
+    if(pass.cutback)this.bump('cutback');
+    if(firstTouch)this.bump('firstPass');
+    if (from) this._passWait = { mate: pass.mate, from, t: this.receiveTimer, lob:pass.lob,
+      combination, firstTouch, diagonal:pass.kind==='switch', cutback:pass.cutback };
     // Передача в серии + перевод фланга. Перевод считаем ПО ЗАМЫСЛУ, а не по
     // факту приёма: важно, сколько раз команда решила сменить фланг
     this.seqPasses++;
@@ -2207,22 +2184,31 @@ export class Team {
         this.receiveTimer = Math.max(this.receiveTimer, land.t + 0.8);
       }
     }
+    // Ближняя точка относится к владевшему мячом. Для нового
+    // адресата треугольник строится уже от места его приёма.
+    this.shortRunner=this.shortTarget=null;
     if (this.runner === pass.mate) {
       // Пас на рывок отдан — дальше раннер живёт как обычный приёмщик
       this.runner = null;
       this.runnerTarget = null;
     }
+    if (this.thirdMan === pass.mate) {
+      this.thirdMan = this.thirdManTarget = null;
+    }
     if (this.overlapper === pass.mate) {
       this.overlapper = null;
       this.overlapTarget = null;
     }
-    if (from) {
+    if (from && this.match.state==='play' && (pass.kind==='feet' || pass.kind==='through') &&
+        !pass.lob && !pass.mate.isKeeper && !from.isKeeper) {
       const fp = ball.mesh.position;
       const dist = Math.hypot(pass.target.x - fp.x, pass.target.z - fp.z);
       this.tryFollowRun(from, dist);
       // Пас в ноги под опекой — заготовка «игры третьего»: мяч пойдёт дальше,
       // а не назад пасующему (стеночку взводит tryFollowRun выше)
-      if (pass.kind === 'feet') this.armThirdMan(from, pass.mate, dist);
+      if (!this.link && !combination) this.armThirdMan(from,pass);
+    }
+    if (from) {
       if (pass.space && this.match.humanTeam===this && this.match.state==='play' &&
           !pass.mate.isKeeper) this.match.setControlled(pass.mate,.4);
     }

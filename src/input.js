@@ -147,6 +147,8 @@ export class Input {
     this._padSwitchHeld = false;
     this._switchAim=null;
     this._rightHeld=false;
+    this._request=this._call=null;
+    this._rb=false;
 
     // СМЕНА ИГРОКА СРАБАТЫВАЕТ НА ОТПУСКАНИИ, а не на нажатии — и это не
     // придирка. Q одновременно и кнопка смены, и модификатор комбо (Q+S —
@@ -161,7 +163,10 @@ export class Input {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       if (this.suspended) return;
+      if(e.code==='KeyR' && (e.ctrlKey || e.metaKey || e.altKey))return;
       this.keys.add(e.code);
+      if(e.code==='KeyR')this.startCall('key');
+      if(e.code.startsWith('Arrow') && this._call?.source==='key')this._call.aim=this.callAim();
       // Shift может успеть нажаться и отпуститься между шагами. Запоминаем
       // начало, но решение о финте по-прежнему принимаем на отпускании.
       if (this.shiftHeld && !this._feintPrev) {
@@ -180,10 +185,13 @@ export class Input {
         );
       }
       if (e.code === 'KeyQ') {
-        // Заброс можно заказать в середине замаха, даже коротким Q
+        // Заброс и стенку можно заказать в середине замаха, даже коротким Q
         // между двумя тактами. На отпускании не переключаем игрока.
-        this._comboUsed=this.keys.has('KeyW') && this.through.held;
-        if(this._comboUsed)this.through.mod=true;
+        const lob=this.keys.has('KeyW') && this.through.held;
+        const wall=this.keys.has('KeyS') && this.pass.held && !this.pass.defending;
+        this._comboUsed=lob || wall;
+        if(lob)this.through.mod=true;
+        if(wall)this.pass.mod=true;
         this._switchAim=null;
       } else if(this.keys.has('KeyQ') && e.code.startsWith('Arrow')) {
         // Стрелка, зажатая ещё до Q для бега, не меняет обычную смену.
@@ -195,6 +203,7 @@ export class Input {
     });
     window.addEventListener('keyup', (e) => {
       if (this.suspended) return;
+      if(e.code==='KeyR')this.endCall('key');
       if(e.code==='KeyQ' && this.keys.has(e.code)) {
         if(!this._comboUsed) this._switchQueued=this._switchAim || true;
         this._switchAim=null;
@@ -251,7 +260,8 @@ export class Input {
     this._padSwitchPrev=this._padSwitchHeld=false;
     this._switchAim=null;
     // После меню или повтора правый стик должен побывать в центре.
-    this._rightHeld=true;
+    this._rightHeld=this._rb=true;
+    this._request=this._call=null;
     this.cancelCross();
     this.feintHeld=this.sprint=false;
   }
@@ -269,6 +279,31 @@ export class Input {
     return v;
   }
 
+  // Весь жест даёт ровно одно распоряжение. Быстрый тап может
+  // целиком пройти между двумя шагами симуляции.
+  callAim() {
+    const x=this.keys.has('ArrowRight')-this.keys.has('ArrowLeft')+this._padMove.x;
+    const z=this.keys.has('ArrowDown')-this.keys.has('ArrowUp')+this._padMove.z;
+    return Math.hypot(x,z)>CONFIG.ai.combo.request.dead ? {x,z} : null;
+  }
+
+  startCall(source) {
+    this._call={source,aim:this.callAim(),time:0};
+  }
+
+  endCall(source) {
+    if(this._call?.source!==source)return;
+    this._request={kind:'run',aim:this.callAim() || this._call.aim};
+    this._call=null;
+  }
+
+  consumeRequest(live=true) {
+    const r=this._request;
+    this._request=null;
+    if(!live)this._call=null;
+    return live ? r : null;
+  }
+
   _pollGamepad() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const p = Array.from(pads).find((g) => g && g.connected);
@@ -279,7 +314,8 @@ export class Input {
     this._pad.feint = this._pad.sprint = false;
     this._padSwitchHeld = false;
     if (!p) {
-      this._padSwitchPrev = this._rightHeld = false;
+      if(this._call?.source==='pad')this._call=null;
+      this._padSwitchPrev = this._rightHeld = this._rb = false;
       return;
     }
     const ax = p.axes[0] || 0;
@@ -299,6 +335,10 @@ export class Input {
     this._pad.feint = trig(6);  // LT / L2 (дальний ЛЕВЫЙ курок) — финт / техничный приём
     // LB / L1 — смена управляемого игрока (на ОТПУСКАНИИ, как Q на клавиатуре);
     // удержание LB — модификатор комбо: LB+A стеночка, LB+Y заброс на ход
+    const rb=btn(5);
+    if(rb && !this._rb)this.startCall('pad');
+    if(!rb && this._rb)this.endCall('pad');
+    this._rb=rb;
     const sw = btn(4);
     if (sw && !this._padSwitchPrev) this._comboUsed = false;
     if (sw && (this._pad.pass || this._pad.shot || this._pad.cross || this._pad.through)) {
@@ -350,6 +390,14 @@ export class Input {
 
   update(dt) {
     this._pollGamepad();
+    if(this._call) {
+      this._call.time+=dt;
+      this._call.aim=this.callAim() || this._call.aim;
+      if(this._call.time>=CONFIG.ai.combo.request.hold) {
+        this._request={kind:'short',aim:this._call.aim};
+        this._call=null;
+      }
+    }
 
     // Движение: стрелки + геймпад + стик (вверх экрана = -Z)
     let x = 0;
@@ -373,8 +421,12 @@ export class Input {
     // модификатора Q/LB В МОМЕНТ НАЖАТИЯ: у паса это заявка на стеночку,
     // у паса на ход — на ЗАБРОС
     const mod = this.comboHeld;
-    this.pass.feed(dt, this.keys.has('KeyS') || this._pad.pass || action === 'pass', mod);
+    this.pass.feed(dt, this.keys.has('KeyS') || this._pad.pass || action==='pass' || action==='wall', mod || action==='wall');
     this.through.feed(dt, this.keys.has('KeyW') || this._pad.through || action === 'through', mod);
+    if(mod && this.pass.held && !this.pass.defending) {
+      this.pass.mod=true;
+      this._comboUsed=true;
+    }
     if(mod && this.through.held) {
       this.through.mod=true;
       this._comboUsed=true;

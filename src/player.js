@@ -45,7 +45,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=world140')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=play142')
       .then(prepareBody)
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
@@ -2762,7 +2762,7 @@ export class Player {
       else if (opts?.appeal) appeal(this,opts.appeal);
       else if (opts?.exchange && this.steps) opts.exchange.greet(this);
       else if (opts?.spot) spotReady(this,opts.spot);
-      else if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide);
+      else if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide, opts.goalTime);
       else if(this.duel) this.steps?.applyDuel(this);
       else if(this.brace) shoulderPose(this,dt);
       else if(this.gesture) playerGesture(this);
@@ -2938,14 +2938,18 @@ export class Player {
     if (this.team.seqPasses >= 3) this.team.bump('shotAfter3');
   }
 
-  sendBall(ball,dir,power,lift,curl=0,sound) {
+  sendBall(ball,dir,power,lift,curl=0,sound,weightError=0) {
     if (this.team?.match.onDelivery?.(this)===false) return false;
     // Погрешность только при реальном касании. Предпросмотр паса и
     // поиск адресата не меняют генератор и не поворачивают прицел.
     const cross=sound==='cross';
+    if(weightError>0) {
+      const k=1+(matchRandom.next()*2-1)*weightError;
+      power*=k;lift*=k;
+    }
     if ((cross || sound==='pass') && this.ability!==NEUTRAL) {
       const a=this.ability, distance=Math.max(0,(power-10)*1.75);
-      const technique=cross ? a.cross : passFactor(this,distance);
+      const technique=weightError>0 ? a.longPass : cross ? a.cross : passFactor(this,distance);
       const noise=(cross ? .021 : .004+Math.min(.012,distance*.00042)) *
         (1+this.sprintBoost*.52) * Math.max(.25,1-5*(technique-1));
       const corner=cross && this.team?.match.restart?.type==='corner';
@@ -2955,7 +2959,7 @@ export class Player {
     return true;
   }
 
-  aiKick(ball, dir, power, lift, curl = 0, anim = null) {
+  aiKick(ball, dir, power, lift, curl = 0, anim = null, weightError = 0) {
     const d = Math.hypot(dir.x, dir.z) || 1;
     const ndir = { x: dir.x / d, z: dir.z / d };
     const foot = this.kickFoot(ball);
@@ -2967,7 +2971,7 @@ export class Player {
     if (trick) {
       return this.playTrick(trick, ball, ndir, power, lift, curl, contactSound);
     }
-    if (!this.sendBall(ball, ndir, power, lift, curl, contactSound)) return false;
+    if (!this.sendBall(ball, ndir, power, lift, curl, contactSound, weightError)) return false;
     this.lastKick = { foot, contact: contactSound==='kick' ? anim : 'inside' };
     // В этом такте поворот ещё выполнит aiUpdate. На втором повороте
     // плечи дёргались вдвое быстрее, чем при человеческом ударе.
@@ -3759,9 +3763,8 @@ export class Player {
 
     // ОТКРЫВАНИЕ ПОД ПАС ВО ВРЕМЯ ЗАМАХА. Держишь W дольше тапа — тренер уже
     // отправляет партнёра в сектор прицела, и к отпусканию кнопки тот разогнан.
-    // Отдельной кнопки вызова (Trigger Run на L1/LB в FC) заводить не пришлось:
-    // замах и есть сигнал намерения, а тайминг получается тот самый, что в
-    // методике — бегущий стартует ВО ВРЕМЯ передачи, а не после неё
+    // Если партнёра уже вызвали отдельно, сохраняем его задание
+    // до самой передачи. В остальных случаях замах тоже служит сигналом.
     if (input.through.held && this.team && this.team.armSpaceRun &&
         (this.isToucher || this.hasBall)) {
       this.team.armSpaceRun(this, input.through.aim, input.through.charge01);
@@ -3862,7 +3865,7 @@ export class Player {
         // СТЕНОЧКА (Q/LB + пас, 22.07.2026): пас ушёл партнёру — пасующий сам
         // рвёт вперёд за спину опекуну, курсор переходит на адресата (как
         // L1+пас в PES 5/6). Возврат мяча на ход — W
-        if (assist?.pass) this.team.commitPass(assist.pass,this);
+        if (assist?.pass) this.team.commitPass(assist.pass,this,ftGround);
         if (!lob && assist && (s.combo || input.comboHeld) &&
             this.team && this.team.startManualOneTwo) {
           this.team.startManualOneTwo(this);
@@ -5237,11 +5240,11 @@ export class Player {
       // вовсе — быстрота и есть награда, ради которой в касание и играют
       const r = this.solveFirstTimePass(as, ball);
       ball.vel.copy(r.vel);
-      if (r.pass) this.team.commitPass(r.pass,this);
+      if (r.pass) this.team.commitPass(r.pass,this,true);
       ball.spin = 0;
     } else if (as.aiVel) {
       ball.vel.copy(as.aiVel);
-      if (as.pass) this.team.commitPass(as.pass,this);
+      if (as.pass) this.team.commitPass(as.pass,this,true);
       if (as.shot) this.recordShot();
       ball.spin = as.aiSpin || 0;
     } else {

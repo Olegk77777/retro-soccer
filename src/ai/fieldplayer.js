@@ -8,14 +8,16 @@ import { matchRandom } from '../match-random.js';
 import { airRead, approaching, shapeReceive } from '../air-receive.js';
 import { repertoire } from '../moves.js';
 import { shotError, guidance } from '../skills.js';
-import { coverPoint, markingPoint } from './cover.js';
-import { shootingLanes, aimSide, squareChance, breakawayShot, openChest, readyToFinish } from './finish.js';
+import { coverPoint, markingPoint, readPass } from './cover.js';
+import { shootingLanes, aimSide, squareChance, keepWing, breakawayShot, openChest, readyToFinish } from './finish.js';
+import { continuation, receiveAngle } from './combination.js';
+import { crossTarget, crossFlight } from './loft.js';
 import { timedRun } from './shape.js';
 import { setForTurn } from '../ground.js';
 import { shotLaunch } from '../free-kick.js';
 import { chipArc, openChip } from '../chip.js';
 import { CONFIG } from '../config.js';
-import { meetGround, arrive, seek, pursuitBall, separation, distToBall, freeSpace, predictLanding, passStrikeKind } from './steering.js';
+import { meetGround, arrive, seek, pursuitBall, separation, distToBall, predictLanding, passStrikeKind } from './steering.js';
 
 // Приёмник точки встречи (Player.meetPoint) — один на всех, чтобы не сорить
 // объектами в кадре: игрок в этой ветке ровно один за проход
@@ -232,6 +234,19 @@ export function updateFieldPlayer(p, dt, ball) {
 
   if (p.isToucher) {
     if (!p.ai.onBall) {
+      // Быстрый ответ только при первом реальном сближении с низовым
+      // пасом. Спешка имеет ту же цену в точности, что и у человека.
+      const reply=continuation(team,p,true);
+      if(reply) {
+        const cost=p.firstTimeCost(ball,reply.dir.x,reply.dir.z);
+        const dir=p._scatter(reply.dir,cost.noise);
+        if(p.aiKick(ball,dir,reply.power,reply.lift,0,passStrikeKind(reply))) {
+          team.commitPass(reply,p,true);
+        }
+        p.ai.dribDir=null;
+        p.aiUpdate(dt,{x:0,z:0},{});
+        return;
+      }
       let space=8;
       for (const other of team.opponents) space=Math.min(space,
         Math.hypot(other.group.position.x-pos.x,other.group.position.z-pos.z));
@@ -313,6 +328,9 @@ export function updateFieldPlayer(p, dt, ball) {
           Math.abs(pos.z)<AI.shootMaxZ) {
           face=openChest(pos,bp,team.attackGoalX);
           openBody=true;
+        } else if(team.link?.via===p && myBallDist<AI.combo.link.early && dT<AI.combo.link.room) {
+          face=receiveAngle(p,bp,team.link);
+          openBody=true;
         } else if (dT<1.5) face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
       } else {
         move = arrive(pos.x, pos.z, t.x, t.z, 1.6);
@@ -338,8 +356,9 @@ export function updateFieldPlayer(p, dt, ball) {
       move = arrive(pos.x, pos.z, t.x, t.z, 1.6);
       sprint = Math.hypot(t.x - pos.x, t.z - pos.z) > 2;
       if (!sprint) face = Math.atan2(bp.x - pos.x, bp.z - pos.z);
-    } else if (team.trap?.p===p && !team.attacking && (team.recovery>0 || team.trap.centre) &&
-               match.toucher && match.toucher.team!==team && !team.marks.has(p)) {
+    } else if (team.trap?.p===p && !team.attacking && team.plan!=='block' &&
+               (team.recovery>0 || team.trap.centre || team.trap.trigger) &&
+               match.toucher===team.trap.owner && p!==team.coverer && !team.marks.has(p)) {
       const {x,z}=team.trap;
       move=arrive(pos.x,pos.z,x,z,1.65);
       sprint=Math.hypot(x-pos.x,z-pos.z)>3;
@@ -503,12 +522,10 @@ function pressBall(p, dt, ball, match) {
   if (!owner || owner.team === team) {
     // Передачу мимо защитника уже не догнать. Выходим к получателю
     // со стороны своих ворот вместо бега вслед за уходящим мячом.
-    const attack = match.otherTeam(team);
-    const target = attack.receiver && attack.receiveTarget;
-    if (!owner && target && bp.y < P.kickMaxBallY && ball.vel.y < 1 &&
-        (pos.x - bp.x) * ball.vel.x + (pos.z - bp.z) * ball.vel.z < 0 &&
-        Math.hypot(ball.vel.x, ball.vel.z) > P.speed) {
-      const tx = target.x - team.side * D.jockeyDist, tz = target.z * .96;
+    const target=!owner && !match.shotBy && match.kickedBy && match.kickedBy.team!==team &&
+      readPass(p,ball);
+    if(target) {
+      const {x:tx,z:tz}=target;
       return { move: arrive(pos.x, pos.z, tx, tz, 2), sprint: Math.hypot(tx-pos.x, tz-pos.z) > 5,
         face: null, speedCap: null };
     }
@@ -603,7 +620,8 @@ function pressBall(p, dt, ball, match) {
   // Пока мяч в далёкой от наших ворот зоне, закрываем передачу в
   // центр. Бросок в отбор оправдан у бровки, на плохом приёме либо
   // сразу после потери, когда за спиной осталась страховка.
-  if (!inOurHalf && team.recovery<=0 && Math.abs(op.z)<CONFIG.field.width*.38) {
+  const pair=team.plan!=='block' && team.trap?.owner===owner && team.trap.trigger;
+  if (!inOurHalf && !pair && team.recovery<=0 && Math.abs(op.z)<CONFIG.field.width*.38) {
     const gap=AI.shape.screen*(low ? AI.plan.screen : 1)/(p.mods.gPress*team.style.pressK);
     const tx=op.x-team.side*gap+owner.vel.x*AI.shape.pressureLead;
     const tz=op.z*.86+owner.vel.z*AI.shape.pressureLead;
@@ -617,7 +635,7 @@ function pressBall(p, dt, ball, match) {
   const dgz = -op.z;
   const dgl = Math.hypot(dgx, dgz) || 1;
   const look = closing ? AI.shape.pressureLead : AI.shape.pressureLead * .35;
-  const pressure=D.jockeyDist * (high ? AI.plan.chase : 1);
+  const pressure=D.jockeyDist * (high || pair ? AI.plan.chase : 1);
   const tx = op.x + (dgx / dgl) * pressure + owner.vel.x * look;
   const tz = op.z + (dgz / dgl) * pressure + owner.vel.z * look;
   const toBlock = Math.hypot(tx - pos.x, tz - pos.z);
@@ -756,7 +774,8 @@ function withBall(p, ball) {
     // Навес с ЧИСТОГО ВЫХОДА не подаём вовсе: подача — это признание, что
     // пройти нельзя, а здесь пройти как раз можно. Замер до правки ловил на
     // 38 м 21 % «паса поперёк» — это она и была
-    if (!layoff && !clearRun && aiCross(p, ball, oppD, pass)) {
+    const wing=keepWing(p,oppD,lane,pass);
+    if (!layoff && !wing && !clearRun && aiCross(p, ball, oppD, pass)) {
       markDecision(p, team, 'cross');
       p.ai.dribDir = null;
       return { x: 0, z: 0 };
@@ -820,14 +839,14 @@ function withBall(p, ball) {
     // может прервать ведение, а бессмысленный откат — нет.
     const outlet=pass && pass.route>AI.shape.recycle && pass.gain>4;
     const pressure=oppD<pressDist+1.3;
-    const freeBreak=clearRun && !pressure;
+    const freeBreak=wing || (clearRun && !pressure);
     const wantsPass=layoff || pass && !freeBreak && (
-      boxedIn || (pressure && pass.route>.31 && (lane.free<5 || pass.gain>0)) ||
+      pass.combination || pass.cutback || boxedIn || (pressure && pass.route>.31 && (lane.free<5 || pass.gain>0)) ||
       (outlet && (lane.free<7 || pass.gain>12) && !carrying) ||
       (!carrying && pass.route>.22 && matchRandom.next()<urge*AI.shape.passTempo*(pass.gain < -2 ? .50 : 1)));
     if (wantsPass) {
       markDecision(p, team, 'pass');
-      if (p.aiKick(ball, pass.dir, pass.power, pass.lift, 0, passStrikeKind(pass)))
+      if (p.aiKick(ball, pass.dir, pass.power, pass.lift, 0, passStrikeKind(pass), pass.weightError))
         team.commitPass(pass, p); // короткий пас под прессингом → стеночка
       p.ai.dribDir = null;
       return { x: 0, z: 0 };
@@ -839,7 +858,7 @@ function withBall(p, ball) {
     // мяча в своей трети стоит гола), и передачи лучше passOver не нашлось.
     // За спиной остался последний опекун. Разворот с мячом обратно
     // к защитнику на открытом выходе только даст ему время вернуться.
-    if (!clearRun && aiFeint(p, ball, opp, oppD, pass)) {
+    if (!wing && !clearRun && aiFeint(p, ball, opp, oppD, pass)) {
       markDecision(p, team, 'feint');
       return { x: 0, z: 0 };
     }
@@ -1067,7 +1086,6 @@ function aiCross(p, ball, oppD, pass = null) {
   const AI = CONFIG.ai;
   const AC = AI.attack.cross;
   const F = CONFIG.field;
-  const B = CONFIG.ball;
   const team = p.team;
   const pos = p.group.position;
 
@@ -1078,7 +1096,7 @@ function aiCross(p, ball, oppD, pass = null) {
   const kCross = p.mods.crossBias;
   const inFlank = Math.abs(pos.z) > AC.flankZ / kCross;
   const inFinalThird = team.side * pos.x > F.length / 2 - AC.finalThird * kCross;
-  if (!inFlank || !inFinalThird) return false;
+  if (!inFlank || !inFinalThird || pass?.cutback) return false;
   const firstWindow=team.boxRuns.size>1 && Math.abs(pos.z)>19 &&
     team.side*pos.x>F.length/2-20;
   if (oppD>AC.blockedDist && !firstWindow) return false;
@@ -1089,43 +1107,17 @@ function aiCross(p, ball, oppD, pass = null) {
   // и той же обстановке — прямой источник дёрганости в финальной трети
   if ((team._passBest || 0) >= AC.overPass*kCross && !firstWindow) return false;
 
-  // Адресат: свой в штрафной соперника с максимально свободной зоной
-  const boxX = F.length / 2 - 16.5;
-  let target = null;
-  let bestSpace = -1;
-  for (const m of team.players) {
-    if (m === p || m.isKeeper) continue;
-    const mp = m.group.position;
-    if (team.side * mp.x < boxX || team.side*mp.x>team.line || Math.abs(mp.z) > 20.16) continue;
-    const space = freeSpace(mp.x, mp.z, team.opponents);
-    if (space > bestSpace) {
-      bestSpace = space;
-      target = { x: mp.x + m.vel.x * 0.6, z: mp.z + m.vel.z * 0.6 };
-    }
-  }
+  const b=ball.mesh.position;
+  let target=crossTarget(p,b);
   if (!target) {
     // В штрафной пусто, но туда уже бегут (рывок/врывания)? Подождём их.
     if (team.runner || team.receiver || team.boxRuns.size) return false;
     target = { x: team.side * (F.length / 2 - 5.5), z: -Math.sign(pos.z) * AC.farPostZ };
   }
 
-  const dx = target.x - pos.x;
-  const dz = target.z - pos.z;
-  const dist = Math.hypot(dx, dz);
-  if (dist < AC.minDist) return false;
-
-  // Баллистика под адрес (как crossSolution): скорость из угла дуги.
-  // Разнообразие подач: продавился к самой лицевой — режет низом (прострел),
-  // подаёт из глубины фланга — обычная дуга под голову
-  const nearByline = team.side * pos.x > F.length / 2 - AC.deepX;
-  const theta = ((nearByline ? AC.lowAngle : AC.angle) * Math.PI) / 180;
-  const g = -B.gravity;
-  let power = Math.sqrt((g * dist) / (2 * Math.tan(theta))) * 1.15;
-  power = Math.max(14, Math.min(30, power));
-  const lift = power * Math.tan(theta);
+  const flight=crossFlight(b,target,team.side);
+  if(!flight || !p.aiKick(ball,flight.dir,flight.power,flight.lift,0,'cross'))return false;
   team.bump('cross');
-  p.aiKick(ball, { x: dx / dist, z: dz / dist }, power, lift, 0, 'cross');
-  // Замыкающего назначает тренер по точке прилёта (врывание на прилёт)
   team.onCrossStruck(ball);
   return true;
 }

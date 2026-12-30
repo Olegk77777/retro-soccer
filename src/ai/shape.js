@@ -133,7 +133,7 @@ export function supportAngles(team, carrier, ball, target = null) {
       p === carrier ||
       p === team.match.controlled ||
       p === team.receiver ||
-      p === team.runner ||
+      p === team.runner || p === team.shortRunner ||
       p === team.thirdMan ||
       p === team.overlapper ||
       p === team.decoy ||
@@ -182,6 +182,14 @@ export function supportAngles(team, carrier, ball, target = null) {
     }
   }
   candidates.sort((a, b) => b.score - a.score);
+  // Уже вызванный игрок занимает один из двух углов треугольника.
+  // Ещё один партнёр остаётся по другую сторону от линии мяча.
+  if(team.shortRunner && team.shortTarget && team.shortRunner!==carrier) {
+    const x=(team.shortTarget.x-b.x)*s,z=team.shortTarget.z-b.z,d=Math.hypot(x,z);
+    const other=candidates.find(c=>(x<=0 ? c.u>0 : c.u<0) && c.u*x+c.v*z<d*C.minAngle);
+    if(other)plan.set(other.p,{x:other.x,z:other.z});
+    return plan;
+  }
   const pivot = candidates.find((c) => c.u < 0);
   if (pivot) plan.set(pivot.p, { x: pivot.x, z: pivot.z });
   const outlet = candidates.find(

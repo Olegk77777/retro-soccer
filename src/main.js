@@ -429,7 +429,9 @@ function frame() {
   }
   // Адрес передачи выбираем по текущему состоянию игры до подмены поз.
   const preview=match?.passPreview();
-  const receiver=preview?.mate || match?.switchTarget(input.switchPreview);
+  const asked=!stopped && match?.state==='play' && match.humanTeam?.request;
+  const receiver=preview?.mate || match?.switchTarget(input.switchPreview) ||
+    (asked && !input.strikeCommitted ? asked.p : null);
   broadcast.aimPass(stopped || review?.active ? null : preview);
   if (stopped && motion) motion.state = null;
   try {
@@ -508,6 +510,7 @@ function drawFrame(dt, t, receiver, preview) {
   // сглаживание тут только смазало бы кадр.
   const ic = match && match.introCam;
   const cutscene=!!rc || !!ic;
+  const previousFov = camera.fov;
   broadcast.target(match,camera,camLook,camPos,camLookTarget,fx,fz,cutscene,ballSpeed,dt,bx,bz);
   if (gateOpen && match?.state==='intro') {
     // Дальний план со стороны верхнего сектора. Свет виден ещё до свистка.
@@ -516,8 +519,12 @@ function drawFrame(dt, t, receiver, preview) {
     camLook.set(-2,0,3);
   } else if (rc) {
     const view = motion.camera(rc, CUT_DIST);
-    camera.position.copy(view.pos);
-    camLook.copy(view.look);
+    if (rc === match?.celebration.cam && view.mix < 1) {
+      match.celebration.blendCamera(camera,camLook,view,previousFov);
+    } else {
+      camera.position.copy(view.pos);
+      camLook.copy(view.look);
+    }
   } else if (ic) {
     const view = motion.camera(ic, CUT_DIST);
     const k = smooth01(view.mix);

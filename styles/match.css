@@ -123,8 +123,8 @@ body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz
 @container (aspect-ratio < 1/1) {
   #stats-card { font-size:min(4.2cqw,2.3cqh); width:min(92cqw,62cqh); }
   .match-breakdown { grid-template-columns:100%; padding:.61em .8em; gap:.5em; }
-  .shot-chart { width:79%; margin:auto; }
-  #stats-body .st-row { padding:.21em 0; }
+  .shot-chart { width:min(79%,42cqh); margin:auto; }
+  #stats-body .st-row { padding:.15em 0; }
 }
 
 /* Доска тренера. Направление атаки одинаково для обоих таймов. */

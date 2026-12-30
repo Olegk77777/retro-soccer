@@ -85,3 +85,62 @@ export function squareChance(pass, b, goal) {
   if (dist > C.box || Math.abs(t.z) > C.channel) return false;
   return Math.hypot(goal - b.x, b.z) - dist > C.gain || Math.abs(b.z) - Math.abs(t.z) > C.cutback;
 }
+
+// У лицевой защитник обычно бежит к своим воротам. Возврат за его
+// спину ценен, только если второму игроку действительно есть куда бить.
+export function cutbackChance(t,b,target,flight,route,safety) {
+  const A=CONFIG.ai,C=A.attack.cross.pullback;
+  if(Math.abs(b.z)<C.wide || Math.abs(t.attackGoalX-b.x)>C.deep ||
+      (b.x-target.x)*t.side<C.back || Math.abs(target.z)>A.finish.channel ||
+      Math.hypot(t.attackGoalX-target.x,target.z)>A.finish.box ||
+      flight>C.wait || route<C.route || safety<C.safe)return false;
+  const view=shootingLanes(target,t.attackGoalX,t.opponents);
+  return !view.blocked && !view.pressed;
+}
+
+// У фланга передний нападающий тянет защитника к ближней штанге,
+// следующий отстаёт под прострел. В центре сохраняем обычный порядок.
+export function boxTargets(b,goal,count,line=Math.abs(goal)) {
+  const A=CONFIG.ai.attack,C=A.cross.pullback,B=A.offBall.box;
+  const s=Math.sign(goal),wing=Math.sign(b.z)||1;
+  const trailer={x:goal-s*B.trailer.x,z:B.trailer.z};
+  const centre={x:goal-s*B.golden.x,z:B.golden.z};
+  const near={x:goal-s*B.nearPost.x,z:wing*B.nearPost.z,post:true};
+  const far={x:goal-s*B.farPost.x,z:wing*B.farPost.z};
+  if(Math.abs(b.z)<=A.cross.flankZExit || Math.abs(goal-b.x)>A.cross.finalThird)
+    return [trailer,centre,near,far].slice(0,count);
+
+  // При высокой линии все четверо упирались в одну поперечную
+  // полосу. До подачи растягиваем защиту по ширине. С продвижением
+  // мяча нападающие сходятся к штангам, второй темп остаётся сзади.
+  const limit=Math.max(line,b.x*s)-CONFIG.ai.shape.holdLine;
+  const front=Math.min(s*near.x,limit);
+  const width=C.spread*Math.min(1,(s*near.x-front)/C.support);
+  const behind=Math.min(Math.abs(goal)-C.support,front-C.stagger);
+  const next=Math.min(s*trailer.x,behind-C.stagger);
+  return [
+    {x:s*front,z:near.z+wing*width,post:true},
+    {x:s*behind,z:-wing*C.shade,late:true},
+    {x:s*Math.min(s*far.x,limit),z:far.z-wing*width},
+    {x:s*next,z:wing*C.outlet}
+  ].slice(0,count);
+}
+
+// Время для ранней подачи наступает раньше у навесчика, когда его
+// партнёр уже вышел к воротам. В других случаях можно пройти к лицевой.
+export function keepWing(p,pressure,lane,pass) {
+  const t=p.team,b=p.group.position,C=CONFIG.ai.attack.cross.pullback;
+  const depth=Math.abs(t.attackGoalX-b.x);
+  if(pressure<C.close || lane.free<C.clear || lane.dx*t.side<C.angle ||
+    Math.abs(b.z)<C.wide || depth>C.start || depth<C.stop ||
+    pass?.cutback || pass?.combination || !t.boxRuns.size)return false;
+  if(pass && squareChance(pass,b,t.attackGoalX))return false;
+  for(const mate of t.boxRuns.keys()) {
+    const q=mate.group.position,a=mate.ability.traits;
+    if(mate===p || mate.fall || mate.downT>0 || mate.tackleT>0 || t.side*q.x>t.line ||
+       Math.abs(q.z)>C.wide || Math.abs(t.attackGoalX-q.x)>C.deep)continue;
+    if((a.target || a.post || a.poach) && (p.ability.traits.cross ||
+       (!p.ability.traits.burst && depth<C.early)))return false;
+  }
+  return true;
+}

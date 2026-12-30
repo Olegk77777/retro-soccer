@@ -323,6 +323,7 @@ export const CONFIG = {
     ground: {
       accel: 16, cost: 6, top: 8, brake: 24, burst: 1.23, // м/с², м/с
       step: 0.255, closeStep: 0.16, turnStep: 0.17, trapTime: 0.13,
+      afterShot: .68, // с на выход из удара с разбега без нового направления
       recoverTouch: .112, // с между двумя касаниями при резком развороте
       // В свободной полосе успеваем сделать ещё шаг между касаниями.
       carry: {
@@ -2366,6 +2367,15 @@ export const CONFIG = {
   // баланса счёта — здесь, как в Params.ini Бакленда.
   ai: {
     plan: {
+      trap: { flank: 8, active: 6.8, inside: 3.5, travel: 8.5,
+        back: 4, window: 1.25, face: .35, retreat: 2.4, margin: 1.4 },
+      // Разные входы в последнюю треть. Повторный проход даёт
+      // небольшое смещение полузащиты, перевод возвращает её в центр.
+      wing: { entry: 17, wide: 13, memory: .65, threshold: 1.30, cap: 2.3,
+        shift: 3.1, back: 1.3, start: -19, stop: 29, fade: 11 },
+      // Момент распознавания паса, горизонт и ширина поиска адресата.
+      readPass: { reaction: .58, horizon: 1.26, lead: .38, near: 2.1,
+        base: 1.25, stride: 2.8, width: 3.8, timeCost: 1.6 },
       weight: .84, press: 3.9, retreat: 12, highLine: 24, lowLine: -15,
       width: .82, depth: .71, screen: 1.28, chase: .76,
       min: 5, max: 22, back: 6, look: .28, close: 2.6, radius: 13, fresh: .33, keep: 3.1,
@@ -2624,8 +2634,6 @@ export const CONFIG = {
     passArriveDriven: 13, // прострельный/настильный, под давлением
     passSpeedMin: 12,
     passSpeedMax: 30,
-    longPassDist: 26,     // дальше — пас верхом
-    longPassLift: 5.5,
 
     // Модель выбора паса (ресёрч 15, раздел 3). S = P^safety · Q · V · F
     passModel: {
@@ -2746,6 +2754,11 @@ export const CONFIG = {
                           // партнёров это меньше одного вызова updateMarks
       fSwitch: 1.5,       // перевод не продвигает СЕЙЧАС, но открывает следующий пас
       switchMinZ: 24,     // м поперёк: ближе — это обычный поперечный пас
+      // С дальнего края можно сыграть обратно, когда блок уже сместился.
+      diagonal: { wide: 12, range: 44, ownEnd: 8, finish: 17, back: 4, face: .06,
+        returnTime: 7, swing: 2, route: .56, ready: .16, open: 5, skill: 1.24, value: .83,
+        lead: .56, step: 3.4, crowd: 13, tilt: .10, advance: 6,
+        error: { base: .025, turn: .022, rush: .026, tired: .023, foot: .018, cap: .1 } },
       switchFree: 0.45,   // адресат обязан быть свободен (freeSpace 0..1)
       // Перевод — единственное семейство, которому пол V мешает: он всегда
       // около нуля по xT и всегда упирается в valueMin. Свой пол выше общего
@@ -3070,9 +3083,15 @@ export const CONFIG = {
         // абсолютный приоритет. Теперь подача идёт, только если модель не
         // нашла передачи лучше этого счёта
         overPass: 1.1,
+        // Вход с фланга. Вторая волна остаётся за спиной передней.
+        pullback: { wide: 11, deep: 15, back: 1.4, safe: .68, route: .32, wait: 1.55,
+          close: 3.1, clear: 4.2, angle: .34, start: 27, stop: 7.5,
+          bonus: 1.85, support: 11.6, shade: 1.75, late: 4.5, post: 4,
+          spread: 4.8, stagger: 3.8, early: 18, outlet: 5.6 },
         minDist: 11,          // ближе не навешиваем (GameplayFootball: 10 м)
         angle: 22,            // угол дуги подачи
         deepX: 9,             // м до лицевой: глубже — подача низом (прострел)
+        delivery: { head: 1.62, lead: .55, maxLead: 2.9, skill: .18, centre: .14 },
         lowAngle: 10,         // угол дуги прострела с лицевой (разнообразие подач)
         farPostZ: 5,          // дефолт: дальняя штанга, если в штрафной пусто
       },
@@ -3136,6 +3155,21 @@ export const CONFIG = {
     // Комбинационная игра (ресёрч 14, 22.07.2026): стеночки и подключения.
     // Принцип — МАЛО одновременных рывков, каждый читаемый с трибуны
     combo: {
+      // Команда партнёру без удара по мячу. Время в секундах, дистанции в метрах.
+      request: {
+        hold: .26, dead: .3, cone: .62, min: 5, far: 29, ideal: 12,
+        behind: 3, near: 6.6, depth: 15, edge: 1.6, step: 2.3,
+        runTime: 2.55, shortTime: 1.9, aim: 8, forward: 1.1, turn: .28,
+        distance: .105, space: .16,
+      },
+      link: {
+        window: 1.05, sight: .34, minGain: 3, range: 19, bend: 4.4,
+        lane: 1.25, free: 2.1, skip: .955, edge: 2, ahead: 4.5,
+        targetLead: .80, minRoute: .39, minSafety: .54, race: .06,
+        offer: 1.46, early: 6.2, lean: .64, balance: .12, open: -.22,
+        fast: 17, ready: .46, support: 1.16, returnBias: 1.85, aim: .75,
+        progress: 12, space: 5, wait: .11, room: 2.4, freed: .55,
+      },
       oneTwo: {           // стеночка (give-and-go): пас-и-рывок вперёд
         maxPassDist: 12,  // рывок только после короткого паса (учебные 5–12 м)
         pressDist: 4.5,   // прессер ближе — пас-и-рывок оправдан (ресёрч: ~3 м)
@@ -3154,8 +3188,8 @@ export const CONFIG = {
       // которого А даже не смотрел. Триггер рывка С — ПЕРВОЕ КАСАНИЕ В, а не
       // момент паса А→В: иначе оборона читает связку заранее
       thirdMan: {
-        maxFirstPass: 14, // м: первый пас короткий, «в ноги»
-        markerDist: 4.5,  // м: у В на спине опекун — иначе комбинация не нужна
+        maxFirstPass: 16, // м: первый пас короткий, «в ноги»
+        markerDist: 5.5,  // м: давление на пасующего или адресата
         runAhead: 11,     // м рывка третьего от позиции В
         turnDeg: 32,      // ° доворота рывка к воротам от линии паса А→В
         armTtl: 1.2,      // сек ожидания касания В, дальше связка гаснет
@@ -3916,6 +3950,10 @@ export const CONFIG = {
 
   // Празднование гола: без него повтор обрывался ровно на мяче в сетке
   celebration: {
+    // Секунды от пересечения линии. Руки догоняют поворот корпуса,
+    // первый общий план сохраняет удар мяча о сетку.
+    entry: { coast: .16, turn: .91, reaction: .14, raise: .64, hold: .29, follow: .32,
+      speed: 6.9, distance: 22, clearance: .48, gap: 1.35, avoidTime: .75, steer: .65 },
     // Руки вверх. Клипа празднования в паке Mixamo нет вовсе (проверены все 56
     // файлов), а с рабочей ТВ-камеры фигура занимает 30–60 пикселей — там
     // читаются РУКИ, а не мимика и не мелкая пластика. Поэтому поза радости

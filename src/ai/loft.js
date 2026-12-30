@@ -1,12 +1,119 @@
 // Для заброса низовая линия может быть закрыта. Перекинуть игрока
 // можно только если дуга уже набрала высоту и успеет её сохранить.
 import {CONFIG} from '../config.js';
-import {loftPower} from './steering.js';
+import {legalDepth} from '../line.js';
+import {loftPower,freeSpace} from './steering.js';
 import {arrival,leadForRun} from './shape.js';
 
 const L=CONFIG.player.lob;
 const C=CONFIG.ai.passModel.over;
 const unit=x=>Math.max(0,Math.min(1,x));
+
+// Подающий видит линию в момент замаха. Вне игры определяем по
+// текущим ногам адресата, а свободное место — там, куда он выбегает.
+export function crossTarget(from,b) {
+  const t=from.team,s=t.side,F=CONFIG.field,H=CONFIG.ai.attack.cross;
+  const D=H.delivery, line=legalDepth(t.opponents,s,b.x)+CONFIG.match.lineTolerance;
+  let best=null,score=-Infinity;
+  for(const m of t.players) {
+    if(m===from || m.isKeeper || m.downT>0 || m.tackleT>0 ||
+       m.fall || m.slideRecover || m.aerialStrike || m.diveT>0)continue;
+    const p=m.group.position;
+    if(s*p.x<F.length/2-F.boxDepth || s*p.x>line || Math.abs(p.z)>F.boxHalfWidth)continue;
+    const lead=Math.min(D.lead,D.maxLead/Math.max(.1,Math.hypot(m.vel.x,m.vel.z)));
+    const x=s*Math.min(F.length/2-1,s*(p.x+lead*m.vel.x)),z=p.z+lead*m.vel.z;
+    if(Math.hypot(x-b.x,z-b.z)<H.minDist)continue;
+    const a=m.ability.duel;
+    const skill=(a.read+a.leap+a.nod)/3;
+    const value=freeSpace(x,z,t.opponents)+D.skill*skill-D.centre*Math.abs(z)/F.boxHalfWidth;
+    if(value>score) {score=value;best={x,z,mate:m};}
+  }
+  return best;
+}
+
+function deliveryArc(b,d,angle,height,cap) {
+  const arc={startY:b.y,clear:L.clear,peak:b.y,up:d,down:d};
+  const theta=angle*Math.PI/180;
+  arc.power=loftPower(d,theta,height,L.powerFloor,cap,arc);
+  if(!arc.flight || Math.abs(arc.distance-d)>.01)return null;
+  arc.lift=arc.power*Math.tan(theta);
+  return arc;
+}
+
+// У лицевой сначала ищем низовую передачу. Если дальняя штанга
+// недоступна с такой дугой, поднимаем мяч. Решение принимается до
+// касания. Погрешность техники добавится в обычном Player.sendBall.
+export function crossFlight(b,target,side) {
+  const H=CONFIG.ai.attack.cross,X=CONFIG.cross;
+  const dx=target.x-b.x,dz=target.z-b.z,d=Math.hypot(dx,dz);
+  if(d<H.minDist)return null;
+  const deep=side*b.x>CONFIG.field.length/2-H.deepX;
+  for(const angle of deep ? [H.lowAngle,H.angle,X.high.angle] : [H.angle,X.high.angle]) {
+    const low=angle===H.lowAngle;
+    const height=low ? X.longPass.height.foot : H.delivery.head;
+    const arc=deliveryArc(b,d,angle,height,low?X.low.powerMax:X.mid.powerMax);
+    if(arc)return {dir:{x:dx/d,z:dz/d},power:arc.power,lift:arc.lift,
+      height,time:arc.flight,distance:arc.distance};
+  }
+  return null;
+}
+
+// Перевод на дальний фланг. Смотрим, где на самом деле собрались
+// соперники, успеет ли крайний принять грудью и есть ли время для замаха.
+export function switchWing(t,from,mate,b,legal) {
+  const A=CONFIG.ai,PM=A.passModel,D=PM.diagonal,H=CONFIG.cross.longPass;
+  const p=mate.group.position,s=t.side,end=CONFIG.field.length/2;
+  if(t.match.state!=='play' || mate.isKeeper || mate.fall || mate.slideRecover ||
+     mate.aerialStrike || mate.duel || s*p.x>legal || p.z*b.z>=0 ||
+     Math.abs(p.z)<D.wide || Math.abs(p.z-b.z)<PM.switchMinZ ||
+     s*(p.x-b.x)<-D.back || s*b.x>end-D.finish || s*b.x<-end+D.ownEnd ||
+     (t.lastPasser===mate && t.passAge<D.returnTime))return null;
+  const lead=Math.min(D.lead,D.step/Math.max(.1,Math.hypot(mate.vel.x,mate.vel.z)));
+  const x=p.x+mate.vel.x*lead,z=p.z+mate.vel.z*lead;
+  const dx=x-b.x,dz=z-b.z,d=Math.hypot(dx,dz);
+  if(d>Math.min(H.range,D.range*(from.mods?.visionK??1)) || Math.abs(z)>CONFIG.field.width/2-1 ||
+    Math.abs(x)>end-1 || Math.abs(dz)<PM.switchMinZ)return null;
+  const dir={x:dx/d,z:dz/d};
+  const open=dir.x*from.facing.x+dir.z*from.facing.z;
+  if(open<D.face)return null;
+  const top=CONFIG.player.speed*CONFIG.player.sprintFactor*A.speedFactor;
+  let first=Infinity,nearest=Infinity,crowd=0,far=0;
+  for(const o of t.opponents) {
+    if(o.downT>0 || o.tackleT>0 || o.fall)continue;
+    const q=o.group.position;
+    const to=Math.hypot(x-q.x,z-q.z),here=Math.hypot(b.x-q.x,b.z-q.z);
+    if(to<D.open)return null;
+    nearest=Math.min(nearest,here);
+    if(here<D.crowd)crowd++;
+    if(to<D.crowd)far++;
+    first=Math.min(first,arrival(o,x-q.x,z-q.z,top));
+  }
+  // Не гоняем мяч от бровки до бровки на свободном поле.
+  if(!crowd || first<d/H.powerMax+D.ready || (s*dx<D.advance && far>=crowd))return null;
+  const last=t.lastDiagonal;
+  if(last && last.z*b.z>0 && t.match.opening-last.at<D.returnTime &&
+     crowd-last.pressure<D.swing)return null;
+  const height=H.height.chest*(mate.tall||1);
+  const angle=Math.max(H.angle,CONFIG.cross.high.angle-(H.range-d)*.55);
+  const arc=deliveryArc(b,d,angle,height,H.powerMax);
+  if(!arc || first<arc.flight+D.ready || arrival(mate,x-p.x,z-p.z,top)>arc.flight)return null;
+  const {safe,cut}=airRoute(b,dir,arc,t.opponents);
+  if(safe<D.route || (!cut && d<A.passMax && crowd<2))return null;
+  const skill=from.ability.traits.switch ? D.skill : 1;
+  const room=unit(first-arc.flight),route=safe*(.65+.35*room);
+  const quality=from.ability.longPass;
+  const score=D.value*route*skill*quality*(1+D.tilt*Math.min(3,crowd-far-1));
+  // Разброс силы. Учитываем неудобное положение ноги под мячом,
+  // усталость и время на замах. Сам удар произойдёт только после выбора.
+  const weak=from.look?.profile?.foot!=='B' && from.dominantFoot &&
+    from.kickFoot(t.match.ball)!==from.dominantFoot;
+  const E=D.error,pressure=unit(1-nearest/A.passPressure);
+  const error=E.base+E.turn*(1-open)+E.rush*pressure+E.tired*(1-(from.fitness?.reserve??1))+
+    (weak ? E.foot : 0);
+  const weightError=Math.min(E.cap,error*Math.max(.45,1-3*(quality-1)));
+  return {mate,target:{x,z},dir,kind:'switch',height,power:arc.power,lift:arc.lift,
+    flight:arc.flight,gain:s*dx,route,score,weightError,pressure:far};
+}
 
 export function spaceArc(dist,degrees,limit=L.powerMax) {
   const theta=degrees*Math.PI/180;

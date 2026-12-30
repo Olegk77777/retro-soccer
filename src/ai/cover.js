@@ -1,6 +1,7 @@
 // Задача первого защитника — мяч. Второй закрывает путь к воротам.
 // Остальные видят забегающих, не дублируют отбор всей линией.
 import { CONFIG } from '../config.js';
+import {passTime} from './steering.js';
 
 function legalX(team, x) {
   return (
@@ -64,4 +65,39 @@ export function markingPoint(team, guard, attacker, ball) {
   const closing = -attacker.vel.x * team.side > D.track.speed && depth < D.track.range;
   const sprint = Math.hypot(x - p.x, z - p.z) > (closing ? R.sprintGap : R.far);
   return { x, z, sprint };
+}
+
+
+// Мяч уже прошёл прессингующего. Видим скорость и движение соперников.
+// Если они не успевают к траектории, продолжаем погоню за самим мячом.
+export function readPass(guard,ball) {
+  const t=guard.team,R=CONFIG.ai.plan.readPass;
+  const b=ball.mesh.position,v=ball.vel,pos=guard.group.position;
+  if(ball.strikeAge*(guard.ability.read??1)<R.reaction*t.defence.readTime ||
+      (pos.x-b.x)*v.x+(pos.z-b.z)*v.z>=0)return null;
+  const speed=Math.hypot(v.x,v.z);
+  if(speed<CONFIG.player.speed || b.y>CONFIG.player.kickMaxBallY || v.y>1)return null;
+  const ux=v.x/speed,uz=v.z/speed;
+  let cost=Infinity,best=null;
+  for(const o of t.opponents) {
+    if(o.isKeeper || o.downT>0 || o.tackleT>0 || o.fall || o.slideRecover)continue;
+    const p=o.group.position,x=p.x-b.x,z=p.z-b.z;
+    const along=x*ux+z*uz;
+    if(along<R.near)continue;
+    const time=passTime(along,speed);
+    if(time>R.horizon)continue;
+    const lead=Math.min(time,R.lead);
+    const gap=Math.abs((x+o.vel.x*lead)*uz-(z+o.vel.z*lead)*ux);
+    if(gap>Math.min(R.width,R.base+R.stride*time))continue;
+    const score=gap+R.timeCost*time;
+    if(score>=cost)continue;
+    cost=score;
+    // Встречаем со стороны собственных ворот. По мере движения мяча
+    // оценка обновится, в том числе после рикошета или замедления в луже.
+    const px=b.x+along*ux,pz=b.z+along*uz;
+    const gx=t.ownGoalX-px;
+    const k=t.defence.jockeyDist/(Math.hypot(gx,pz)||1);
+    best={x:px+gx*k,z:pz*(1-k)};
+  }
+  return best;
 }

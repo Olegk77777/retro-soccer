@@ -39,6 +39,7 @@ export function checkKeeperKick({match:m,ball,input,goals,CONFIG:c} = window.DBG
       check(m.state==='play' && m.controlled!==p && ball.vel.length()>2,'Передача управления');
       if(action!=='KeyS'){
         check(m.shotBy===p && ball.vel.x*side>15,'Прямой удар');
+        check(m.findScorer(m.teams.indexOf(team))===p,'Автор прямого удара');
         check(p.lastKick?.foot===p.dominantFoot,'Удар ведущей ногой');
       }
       // Следим за реальным возвращением и не даём улетевшему мячу
@@ -62,5 +63,52 @@ export function checkKeeperKick({match:m,ball,input,goals,CONFIG:c} = window.DBG
   } finally {
     matchRandom.next=roll;
     key('KeyS',false);key('KeyD',false);input.clear();input.suspended=saved;
+  }
+}
+
+// После удара снимаем стенку и оставляем пустой створ. Мяч доходит
+// до линии по своей траектории. Исполнитель уже бежит обратно.
+export function checkKeeperGoal({match:m,ball,input,goals}=window.DBG) {
+  const team=m.teams.find(t=>t.keeper.ability.traits.keeperKick);
+  if(!team)throw Error('Нужен матч с Парагваем');
+  const p=team.keeper,id=m.teams.indexOf(team),s=team.side,dt=1/60;
+  const saved=matchRandom.next,blocked=input.suspended,side=m.teams.indexOf(m.humanTeam);
+  const key=down=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:'KeyD'}));
+  function tick() {
+    input.update(dt);m.update(dt);
+    if(m.state==='play' || m.state==='goalpause') {
+      const event=ball.update(dt);
+      goals.update(dt,m.allPlayers);
+      if(event==='goal')m.onGoal();
+    }
+  }
+  try {
+    input.suspended=false;
+    matchRandom.next=sequence(1998);
+    input.clear();m.chooseTeam(id);m.kickoff(0);goals.reset();
+    Object.assign(m,{state:'play',introCam:null,clock:90,score:[0,0]});
+    m.contact(team.players[9]); // до штрафного мяч был у нападающего
+    m.beginRestart('free',team,s*27,-2);
+    for(let n=0;n<150 && m.restart?.phase==='dead';n++)tick();
+    if(m.restart?.taker!==p)throw Error('Исполнитель штрафного');
+    key(true);
+    for(let n=0;n<18;n++)tick();
+    key(false);
+    for(let n=0;n<210 && m.state==='restart';n++)tick();
+    if(m.shotBy!==p || m.state!=='play')throw Error('Не выполнен удар');
+    for(const [i,q] of m.allPlayers.entries())if(q!==p)q.reset(s*(2+i),i%2?25:-25,0);
+    for(let n=0;n<120 && m.state==='play';n++)tick();
+    const speed=s*p.vel.x;
+    if(m.state!=='goalpause' || m.score[id]!==1 || speed>=0)throw Error('Удар по пустым воротам');
+    if(m.celebration.scorer!==p || m.fixture.goals[m.fixture.goals.length-1]?.name!==p.name ||
+       m.replay.players[m.replay.scorerIndex]!==p)throw Error('Вратарь потерял гол в титре или повторе');
+    for(let n=0;n<60;n++)tick();
+    if(p.cheer<.45 || !m.celebration.cam)throw Error('Камера не перешла к вратарю');
+    const height=bone=>bone.getWorldPosition(p.group.position.clone()).y;
+    if(p.steps.limbs.some(arm=>height(arm.hand)<height(arm.arm)+.2))throw Error('Вратарь не поднял перчатки');
+    return {id,name:p.name,speed,cheer:p.cheer};
+  } finally {
+    key(false);input.clear();input.suspended=blocked;matchRandom.next=saved;
+    m.chooseTeam(side);m.returnToCover();
   }
 }

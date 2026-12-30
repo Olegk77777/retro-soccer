@@ -8,7 +8,7 @@ const C = CONFIG.touch;
 const names = {
   pass: 'ПАС', through: 'НА ХОД', shot: 'УДАР', sprint: 'РЫВОК',
   switch: 'СМЕНА', slide: 'ПОДКАТ', mark: 'ОТБОР', press: 'ПРЕСС',
-  cross: 'НАВЕС', lob: 'ЗАБРОС', chip:'ПАРАШЮТ', feint: 'ФИНТ', keeper: 'ВЫХОД', fake: 'ЛОЖНЫЙ',
+  run: 'ЗАБЕГ', short: 'БЛИЖЕ', wall: 'СТЕНКА', cross: 'НАВЕС', lob: 'ЗАБРОС', chip:'ПАРАШЮТ', feint: 'ФИНТ', keeper: 'ВЫХОД', fake: 'ЛОЖНЫЙ',
 };
 const charged = action => action === 'pass' || action === 'shot' || action === 'through';
 const byId = id => document.getElementById(id);
@@ -22,6 +22,7 @@ function label(el, action, series=false) {
     el.append(sub);
   }
   el.setAttribute('aria-label', names[action] + (alt==='cross' ? ', смахни в сторону навеса' :
+    alt==='lob' ? ', вверх — заброс, влево — забег, вправо — стенка, вниз — ближе' :
     alt ? ', вверх — ' + names[alt] :
     action==='switch' ? ', проведи к нужному защитнику' : ''));
 }
@@ -76,6 +77,7 @@ export class TouchPad {
   }
 
   cancelHand() {
+    if(this.action==='wall')this.input.pass.cancel();
     if (charged(this.action)) this.input[this.action].cancel();
     this.finishHand();
     this.duel = null;
@@ -185,9 +187,9 @@ export class TouchPad {
     h.lastX = e.clientX;
     h.lastY = e.clientY;
     if(this.series) return;
-    // После РЫВКА началом свайпа служит ближайшая к центру ПАСА точка
+    // После РЫВКА началом свайпа служит ближайшая к центру ПАСА или НА ХОД точка
     // пути пальца. Сам переход от края к центру не даёт навес.
-    if(this.action==='pass' && h.rolled) {
+    if(h.rolled && (this.action==='pass' || this.action==='through')) {
       const dx=e.clientX-h.x,dy=e.clientY-h.y;
       const k=Math.max(0,Math.min(1,((h.button.x-h.x)*dx+(h.button.y-h.y)*dy)/(dx*dx+dy*dy || 1)));
       h.x+=dx*k;
@@ -223,11 +225,8 @@ export class TouchPad {
     }
     const continued=h.rolled && this.action==='through';
     if (!h.alt && (!h.rolled || continued)) {
-      // С РЫВКА можно дойти до центра НА ХОД и продолжить вверх.
-      // Часть движения внутри круга не засчитывается как смахивание.
-      let alt = continued
-        ? flickFor(this.action,e.clientX-h.button.x,e.clientY-Math.min(h.y,h.button.y),h.size)
-        : flickFor(this.action, dx, dy, h.size);
+      let alt=flickFor(this.action,dx,dy,h.size);
+      if(this.state!=='play' && (alt==='wall' || alt==='run' || alt==='short'))alt=null;
       if (this.action === 'shot' && dy > h.size * C.flick && dy > Math.abs(dx) * C.vertical) alt = 'fake';
       if (alt) {
         h.alt = alt;
@@ -236,8 +235,18 @@ export class TouchPad {
         if (alt === 'chip') {
           this.input.shot.mod=true;
           h.points.push({...toScreen(e),t:e.timeStamp});
+        } else if(alt==='wall') {
+          // Сохраняем длительность замаха и курс левого стика.
+          // На отпускании должен уйти один короткий пас с забеганием.
+          const {through,pass}=this.input;
+          pass.feed(0,true,true);
+          pass.t=through.t;
+          pass.aim=through.aim;
+          through.cancel();
+          this.action=alt;
         } else if (alt === 'lob') this.input.through.mod = true;
         else {
+          if(alt==='run' || alt==='short')h.aim=this.input.through.aim;
           if (charged(this.action)) this.input[this.action].cancel();
           this.action = alt;
           if (alt === 'feint') h.t = 0;
@@ -309,6 +318,13 @@ export class TouchPad {
           this.feint = {aim, fake:this.action === 'fake'};
         }
         break;
+      case 'run':
+      case 'short': {
+        const {x,y}=this.stick;
+        const aim=Math.hypot(x,y)>CONFIG.ai.combo.request.dead ? {x,z:y} : h.lifted || h.aim;
+        i._request={kind:this.action,aim};
+        break;
+      }
       case 'switch':
         i._switchQueued=h.aim || true;
         break;

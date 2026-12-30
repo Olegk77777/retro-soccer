@@ -35,8 +35,7 @@ export function shotFocus(steps,fall=null,duel=null) {
 export function shoutPause(t) {
   return 1-.68*pulse(t,.71,.95,1.035,1.33);
 }
-export function afterGoal(party,p,end) {
-  const t=party.t;
+export function afterGoal(party,p,end,t=party.t) {
   if(t<=0 || t>=end) return 0;
   if(p===party.scorer) return .91*pulse(t,.16,.64,end-.96,end);
   const delay=((p.homeIdx||0)*7%11)*.041;

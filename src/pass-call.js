@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { legalDepth } from './line.js';
 
 function runPriority(t,p) {
+  if(p===t.request?.p)return 6;
   if(p===t.thirdMan || t.boxRuns.has(p)) return 4;
   if(p===t.runner || p===t.overlapper) return 3;
   if(p===t.shortRunner) return 2;

@@ -45,6 +45,11 @@ export function flickFor(action, dx, dy, size) {
     const s=C.passSwipe;
     return Math.hypot(dx,dy)>=Math.min(s.max,Math.max(s.min,size*s.fraction)) ? 'cross' : null;
   }
+  if(action==='through') {
+    if(Math.abs(dx)>=size*C.flick && Math.abs(dx)>=Math.abs(dy)*C.vertical)
+      return dx<0 ? 'run' : 'wall';
+    if(dy>=size*C.flick && dy>=Math.abs(dx)*C.vertical)return 'short';
+  }
   if (-dy < size * C.flick || -dy < Math.abs(dx) * C.vertical) return null;
   if(action==='shot') return Math.hypot(dx,dy)<size*C.drawShot ? 'chip' : null;
   return flicks[action] || null;

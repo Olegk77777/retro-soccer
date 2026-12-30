@@ -25,7 +25,7 @@
 // ТОЛЬКО по свежезагруженной странице — предыдущий прогон оставляет матч в
 // розыгрыше, а на розыгрыше половина веток молчит по построению.
 
-import { freeSpace, loftPower } from '../src/ai/steering.js';
+import { crossTarget, crossFlight } from '../src/ai/loft.js';
 
 const FRAME = 1 / 60;
 
@@ -180,31 +180,14 @@ export async function crossDuel(opts = {}) {
         crosser.kickCooldown = 0;
 
         // ---- ПОДАЧА ----
-        // Баллистика один в один из aiCross: угол дуги из конфига, скорость из
-        // угла и дистанции. Никакой «своей» формулы — иначе стенд мерил бы не
-        // тот навес, который бывает в игре
+        // Адрес и полёт считаются тем же кодом, что у компьютера в игре.
         hits = [];
-        const AC = CONFIG.ai.attack.cross;
-        const F = CONFIG.field;
-        const s = A.side;
-        const t = pickTarget(A, crosser, CONFIG);
-        if (!t) { agg.none += 1; continue; }
-        const tx = t.x;
-        const tz = t.z;
-        const dx = tx - cp.x;
-        const dz = tz - cp.z;
-        const dist = Math.hypot(dx, dz);
-        const nearByline = s * cp.x > F.length / 2 - AC.deepX;
-        const theta = ((nearByline ? AC.lowAngle : AC.angle) * Math.PI) / 180;
-        // СИЛУ СЧИТАЕМ ЧЕСТНОЙ БАЛЛИСТИКОЙ С DRAG, а не формулой параболы из
-        // aiCross. Та берёт дальность по вакуумной формуле и умножает на 1.15,
-        // то есть перелетает адрес примерно на треть: замер стенда дал у подачи
-        // из глубины «никто 75 %» — мяч уходил за спины всем и за лицевую.
-        // Стенд меряет БОРЬБУ, и подача обязана долетать до головы; перелёт
-        // самого aiCross — отдельная беда, её ловит tools/sim.js (навесы за матч)
-        const power = Math.max(10, Math.min(32,
-          loftPower(dist, theta, CONFIG.player.aerial.contactY, 6, 34)));
-        crosser.aiKick(ball, { x: dx / dist, z: dz / dist }, power, power * Math.tan(theta), 0, 'cross');
+        const target=crossTarget(crosser,ball.mesh.position);
+        const f=target && crossFlight(ball.mesh.position,target,A.side);
+        if (!f || !crosser.aiKick(ball,f.dir,f.power,f.lift,0,'cross')) {
+          agg.none += 1;
+          continue;
+        }
         A.onCrossStruck(ball);
 
         // ---- ЭПИЗОД ----
@@ -293,26 +276,6 @@ export async function crossDuel(opts = {}) {
     done();
     match.kickoff(0);
   }
-}
-
-// Адресат подачи — один в один из aiCross: свой в чужой штрафной с самой
-// свободной зоной вокруг, с упреждением 0.6 с на его скорость.
-function pickTarget(A, crosser, CONFIG) {
-  const F = CONFIG.field;
-  const boxX = F.length / 2 - 16.5;
-  let target = null;
-  let bestSpace = -1;
-  for (const m of A.players) {
-    if (m === crosser || m.isKeeper) continue;
-    const mp = m.group.position;
-    if (A.side * mp.x < boxX || Math.abs(mp.z) > 20.16) continue;
-    const space = freeSpace(mp.x, mp.z, A.opponents);
-    if (space > bestSpace) {
-      bestSpace = space;
-      target = { x: mp.x + m.vel.x * 0.6, z: mp.z + m.vel.z * 0.6, p: m };
-    }
-  }
-  return target;
 }
 
 // Фланговый эпизод: подающий у бровки, трое у штрафной, четвёрка защитников
@@ -411,18 +374,12 @@ export async function crossTrace(opts = {}) {
     }
     crosser.kickCooldown = 0;
 
-    const AC = CONFIG.ai.attack.cross;
-    const F = CONFIG.field;
-    const t = pickTarget(A, crosser, CONFIG);
-    if (!t) { console.warn('адресата нет'); return null; }
-    const dx = t.x - cp.x;
-    const dz = t.z - cp.z;
-    const dist = Math.hypot(dx, dz);
-    const nearByline = A.side * cp.x > F.length / 2 - AC.deepX;
-    const theta = ((nearByline ? AC.lowAngle : AC.angle) * Math.PI) / 180;
-    const power = Math.max(10, Math.min(32,
-      loftPower(dist, theta, CONFIG.player.aerial.contactY, 6, 34)));
-    crosser.aiKick(ball, { x: dx / dist, z: dz / dist }, power, power * Math.tan(theta), 0, 'cross');
+    const target=crossTarget(crosser,ball.mesh.position);
+    const f=target && crossFlight(ball.mesh.position,target,A.side);
+    if (!f || !crosser.aiKick(ball,f.dir,f.power,f.lift,0,'cross')) {
+      console.warn('подача недоступна');
+      return null;
+    }
     A.onCrossStruck(ball);
 
     const AP = CONFIG.player.aerial;

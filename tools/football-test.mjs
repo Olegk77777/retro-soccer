@@ -92,6 +92,28 @@ test('Спринт нельзя развернуть на месте, разго
   for (let i = 0; i < 30; i++) drive(b, 7, 0, 1 / 120, false);
   assert.ok(Math.abs(a.vel.x - b.vel.x) < 0.15);
 });
+for(const side of [-1,1]) {
+  test('После удара с бега импульс живёт до следующего решения, сторона '+side,()=>{
+    function run(rate,change='') {
+      const p=player(35*side,0,6*side),b=ball(36*side,0,23*side);
+      const m={state:'play',shotBy:p,ball:b};
+      p.team={match:m};
+      for(let i=0;i<rate/2;i++) {
+        b.strikeAge=i/rate;
+        if(change==='save')m.shotBy=null;
+        if(change==='post')p.group.position.x=side*52;
+        drive(p,change==='turn'?-6*side:0,0,1/rate,false);
+      }
+      return p.vel.x*side;
+    }
+    const free=run(60);
+    assert.ok(free>1.75 && free<5.8);
+    assert.ok(Math.abs(free-run(120))<.11);
+    assert.ok(run(60,'turn')<-3);
+    assert.ok(run(60,'save')<.35);
+    assert.ok(run(60,'post')<.35);
+  });
+}
 test('Перехват выбирается по ходу мяча', () => {
   const b = ball(0, 0, 16);
   assert.ok(chaseCost(player(6, 0), b) < chaseCost(player(-3, 0), b));

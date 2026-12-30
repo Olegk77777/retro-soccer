@@ -32,7 +32,7 @@ const STAT_KEYS = ['foul','yellow','red','penalty','offside','block','pass', 'pa
   'feint', 'feintFail', 'run', 'third', 'overlap', 'short',
   // Осмысленность атаки: серии владения и метание (31.07.2026)
   'seq', 'seqPass', 'seqTime', 'seqProg', 'seqLong', 'shotAfter3', 'switchPass', 'flips',
-  'oneTwo', 'passKept', 'chain',
+  'oneTwo', 'passKept', 'chain', 'wallOk', 'thirdOk', 'firstPass', 'firstOk', 'diagonal', 'diagonalOk', 'cutback', 'cutbackOk',
   // Ведение: решений «оставляю мяч себе» и из них — в свободную зону
   'carry', 'carryFree'];
 
@@ -400,6 +400,9 @@ function summarize(perMatch, probe, ms) {
     // комбинаций» неизмерима — связки взводились, но не считались нигде
     runs: st('run'),
     oneTwos: st('oneTwo'),
+    wallOk:st('wallOk'),thirdOk:st('thirdOk'),firstPass:st('firstPass'),firstOk:st('firstOk'),
+    diagonal:st('diagonal'),diagonalOk:st('diagonalOk'),
+    cutback:st('cutback'),cutbackOk:st('cutbackOk'),
     thirds: st('third'),
     overlaps: st('overlap'),
     shorts: st('short'),
@@ -453,7 +456,8 @@ function format(r) {
     `пасы: ${p(r.passes)}  точно адресату %: ${r.passAcc.join(' / ')}  осталось у своих %: ${r.passKeptAcc.join(' / ')}  навесы: ${p(r.crosses)}`,
     `сейвы: ${p(r.saves)}  намертво: ${p(r.holds)}  отбой: ${p(r.parries)}  в опасную зону: ${p(r.loose)}`,
     `подкаты: ${p(r.tackles)}  финты: ${p(r.feints)}  из них провалено: ${p(r.feintFails)}`,
-    `комбинации — забеги за спину: ${p(r.runs)}  стеночки: ${p(r.oneTwos)}  игра третьего: ${p(r.thirds)}  подключения: ${p(r.overlaps)}  приход в ноги: ${p(r.shorts)}`,
+    `принятые ответы — стенка: ${p(r.wallOk)}  через третьего: ${p(r.thirdOk)}  в касание: ${p(r.firstOk)} из ${p(r.firstPass)}  диагонали верхом: ${p(r.diagonalOk)} из ${p(r.diagonal)}  прострел назад: ${p(r.cutbackOk)} из ${p(r.cutback)}`,
+    `открывания — забеги за спину: ${p(r.runs)}  стеночки: ${p(r.oneTwos)}  игра третьего: ${p(r.thirds)}  подключения: ${p(r.overlaps)}  приход в ноги: ${p(r.shorts)}`,
     `владение %: ${r.possessionPct.join(' / ')}  финальная треть %: ${r.finalThirdPct.join(' / ')}  мяч под контролем в чужой штрафной %: ${r.boxTouchPct.join(' / ')}`,
     `--- осмысленность ---`,
     `серий владения: ${p(r.seqs)}  передач в серии: ${r.seqPassAvg.join(' / ')}  длительность серии с: ${r.seqTimeAvg.join(' / ')}  продвижение серии м: ${r.seqProgAvg.join(' / ')}`,

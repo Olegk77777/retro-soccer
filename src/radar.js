@@ -102,6 +102,26 @@ export class Radar {
       marker(x,z,dot*2.25,'#192651','#fcd559',dot*.79);
       marker(x,z,dot*.64,'#ffe379','#ffe379',dot*.16);
     }
+    // На маленьком поле виден и тот, кого камера уже оставила за краем.
+    // Пока выбирают адрес передачи, приоритет снова у самого паса.
+    const call=match.state==='play' && !preview && !match.input?.strikeCommitted &&
+      match.humanTeam?.request;
+    if(call) {
+      const q=call.p.group.position,a=call.target;
+      const x=fx(q.x),z=fz(q.z),dx=fx(a.x)-x,dz=fz(a.z)-z;
+      const length=Math.hypot(dx,dz),ink='#fff9de';
+      marker(q.x,q.z,dot*1.88,null,ink,dot*.42);
+      if(length>dot*3) {
+        ctx.save();
+        ctx.translate(x,z);
+        ctx.rotate(Math.atan2(dz,dx));
+        ctx.beginPath();
+        ctx.moveTo(dot*1.88,0);ctx.lineTo(length,0);
+        ctx.moveTo(length-dot*1.42,-dot);ctx.lineTo(length,0);ctx.lineTo(length-dot*1.42,dot);
+        ctx.strokeStyle=ink;ctx.lineWidth=dot*.49;ctx.lineJoin=ctx.lineCap='round';
+        ctx.stroke();ctx.restore();
+      }
+    }
     for (let ti = 0; ti < match.teams.length; ti++) {
       const color = match._teamColors?.[ti] ?? '#cbcbbb';
       for (const p of match.teams[ti].players) {

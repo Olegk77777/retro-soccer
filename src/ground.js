@@ -6,10 +6,20 @@ import { turnGrip } from './player-grip.js';
 // скорости (диагональ не быстрее). Небольшие доводки остаются отзывчивыми.
 export function drive(p, vx, vz, dt, urgent) {
   const C = CONFIG.player.ground;
-  const v = p.vel,
-    dx = vx - v.x,
-    dz = vz - v.z;
-  const s = Math.hypot(v.x, v.z);
+  const v = p.vel, s = Math.hypot(v.x, v.z);
+  // Пока удар ещё летит, на отпущенном стике делаем шаг по инерции.
+  // Разворот, отскок назад или касание вратаря сразу возвращают обычное
+  // торможение. Исход удара неизвестен, у человека и ИИ правило общее.
+  if(!urgent && !vx && !vz && s>.6 && p.team?.match?.shotBy===p) {
+    const m=p.team.match, b=m.ball;
+    if(m.state==='play' && !m.shootout && b.strikeAge<C.afterShot &&
+       v.x*b.vel.x+v.z*b.vel.z>0 &&
+       Math.abs(p.group.position.x)+s*s/(2*C.brake)+.85 < CONFIG.field.length/2) {
+      const keep=.92*(1-(b.strikeAge/C.afterShot)**4);
+      vx=v.x*keep;vz=v.z*keep;
+    }
+  }
+  const dx = vx - v.x, dz = vz - v.z;
   const grip = CONFIG.weather.wet || p.slip ? turnGrip(p,s,vx,vz,dt,urgent) : 1;
   const braking = v.x * dx + v.z * dz < 0;
   const accel = braking ? C.brake * (p.ability?.turn ?? 1) :
