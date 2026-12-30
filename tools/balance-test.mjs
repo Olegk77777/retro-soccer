@@ -137,7 +137,7 @@ test('мелкая доводка скорости не качает корпу�
 
 test('на развороте стопа крутится на подушечке, пятка описывает дугу',()=>{
   const pose=new Support(),p=player(),ball=.13;
-  p.steps={balance:{turn:9}};
+  p.steps={balance:{turn:9,wide:0}};
   const at=()=>{
     const s=Math.sin(p.rot),c=Math.cos(p.rot),v={x:.12,y:.085,z:.04};
     const yaw=pose.place(p,v,s,c,0,0,0,0,ball);
@@ -150,4 +150,63 @@ test('на развороте стопа крутится на подушечк�
   const moved=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   assert.ok(moved(first.toe,last.toe)<.004,'подушечка стоит, '+moved(first.toe,last.toe));
   assert.ok(moved(first.heel,last.heel)>.05,'пятка поворачивается вокруг неё');
+});
+
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+
+test('перед разворотом корпус открывается ещё на торможении и крутится в одну сторону',()=>{
+  for(const phase of [.05,.3,.55,.8]){
+    const m=new FieldBalance(),p=player();
+    p.vel.z=8.2;
+    p.steps={balance:m,phase,share:.3,meet:0,wind:0};
+    run(m,p,{x:0,z:8.2},20);
+    p.wish={x:0,z:-8.2};
+    let last=0,side=0,half=0;
+    for(let i=0;i<40;i++){
+      const v=p.vel.z,next=v>0 ? Math.max(-.2,v-.45) : Math.max(-8.2,v-.25);
+      p.vel.z=next;
+      const speed=Math.abs(next),want=m.course(p,speed);
+      if(want!=null){
+        const step=wrap(want-last);
+        side ||= Math.sign(step);
+        assert.ok(step*side>-.02,'рывок назад при фазе '+phase);
+        last+=step;
+      }
+      if(next>0 && next<3 && !half)half=Math.abs(last);
+      m.update(p,1/60,speed,Math.sin(last),Math.cos(last));
+    }
+    assert.ok(half>1.1 && half<2.2,'к упору корпус уже боком, '+half);
+    assert.ok(Math.abs(Math.abs(last)-Math.PI)<.05);
+  }
+});
+
+test('с мячом корпус не бежит вперёд касания, на ударе и приёме не крутится',()=>{
+  const m=new FieldBalance(),p=player();
+  p.vel.z=4;
+  p.wish={x:0,z:-6};
+  p.steps={balance:m,phase:.3,share:.3,meet:0,wind:0};
+  p.isToucher=true;
+  p.team.match.ball.vel={x:0,z:5};
+  assert.equal(m.course(p,4),0);
+  p.team.match.ball.vel={x:0,z:-5};
+  assert.ok(Math.abs(m.course(p,4))>.3);
+  p.steps.kick={};
+  assert.equal(m.course(p,4),0);
+});
+
+test('после рывка садится глубоко, после трусцы слегка, потом встаёт',()=>{
+  const deep=v=>{
+    const m=new FieldBalance(),p=player();
+    p.vel.z=v;
+    run(m,p,{x:0,z:v},20);
+    let most=0;
+    for(let i=0;i<60;i++){
+      run(m,p,{x:0,z:0},1,10,24);
+      most=Math.max(most,m.sit);
+    }
+    assert.ok(m.sit<.001 && m.stop<.05,'поднялся');
+    return most;
+  };
+  const [sprint,jog,walk]=[8.4,4.6,2].map(deep);
+  assert.ok(sprint>.85 && jog<sprint*.7 && walk<.05,[sprint,jog,walk].join(' / '));
 });

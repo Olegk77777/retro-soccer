@@ -2937,6 +2937,7 @@ export class Player {
       // движение поперёк взгляда само выбирает приставной шаг (gk_side_*),
       // а движение назад — run_back. Клипы были, но выбирать их было нечему.
       if (opts.face != null && (opts.faceLock || speed <= 0.5)) want = opts.face;
+      else if (this.steps?.balance) want = this.steps.balance.course(this, speed);
       else if (speed > 0.5) want = Math.atan2(this.vel.x, this.vel.z);
       if (want != null) {
         let d = want - this.rot;
@@ -3543,7 +3544,7 @@ export class Player {
       } else if (this.controlling && bd2 > P.dribbleChaseDist) {
         want = Math.atan2(bpp.x - pos.x, bpp.z - pos.z); // смотрим на мяч, пока догоняем
       } else {
-        want = Math.atan2(this.vel.x, this.vel.z);
+        want = this.steps?.balance?.course(this, speed) ?? Math.atan2(this.vel.x, this.vel.z);
       }
       let d = want - this.rot;
       while (d > Math.PI) d -= Math.PI * 2;
