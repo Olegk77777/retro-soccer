@@ -29,7 +29,7 @@
 // переключение чёткости 240p↔1080p меняет чёткость и НЕ меняет характер ТВ.
 
 import * as THREE from 'three';
-import { airRig, mistGLSL } from './stadium-air.js';
+import { airRig, mistGLSL, AirLight } from './stadium-air.js';
 import { CONFIG } from './config.js';
 import { PitchIris } from './pitch-camera.js';
 import { LensRain, lensRainGLSL } from './lens-rain.js';
@@ -73,7 +73,6 @@ const FRAG = /* glsl */ `
   uniform float uOverscan;      // насколько растр выходит за видимую часть стекла
   uniform float uIris;
   uniform vec4 uGrade;
-  uniform sampler2D tDepth;
   uniform float uTele;
   uniform vec4 uLens;   // ближайшая плоскость, дальняя, наводка, радиус в долях высоты
   ${mistGLSL}
@@ -490,6 +489,7 @@ export class CRTPipeline {
       depthWrite: false,
     });
 
+    this.air = new AirLight(renderer, this.material.uniforms, sceneOpts.type);
     this.quadScene = makeQuad(this.material);
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -553,6 +553,7 @@ export class CRTPipeline {
     this._signal();
 
     this.glow.resize(w, h);
+    this.air.resize(w, h);
     this.cut();   // setSize уничтожил буферы: в истории сейчас мусор
   }
 
@@ -672,6 +673,7 @@ export class CRTPipeline {
     this.renderer.setRenderTarget(cur);
     this.renderer.render(scene, camera);
     if (u.uBloom.value > 0) this.glow.render(cur);
+    this.air.render();
     this.renderer.setRenderTarget(this.scaleSignal?this.signal:null);
     this.renderer.render(this.quadScene, this.quadCam);
     if(this.scaleSignal) {

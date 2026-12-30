@@ -56,6 +56,7 @@ export class StandCamera {
   passTilt=new Spring();
   speed=new Spring();
   penalty=new Spring();
+  joy=new Spring();
   shots=null;
   holdTime=0;
   end=1;
@@ -124,7 +125,10 @@ export class StandCamera {
 
     // Раскрываем план на переводе и у ближней бровки. На дальней
     // приближаем игру оптически. Объектив раскрывается быстрее, чем сужается.
-    const half=(13.85+1.28*open-.54*closing-.82*hold-.72*frameGoal)*Math.pow(range/68,.26);
+    // Мяч в сетке: оператор рывком подтягивает план к воротам и автору,
+    // с этого же кадра начинается забег празднования.
+    const joy=this.joy.step(match.state==='goalpause'?1:0,6.5,dt);
+    const half=(13.85+1.28*open-.54*closing-.82*hold-.72*frameGoal)*(1-.24*joy)*Math.pow(range/68,.26);
     let span=clamp(half/range,.128,.297);
     if(nearBox>.08 || hold>.01) {
       const limit=span*mix(1.16,2.6,1-narrow);
