@@ -24,6 +24,12 @@ export function combGeometry(g,kind,variant,surface){
   const {verts,idx,tones,uv,bind,fibre,field}=g;
   const normals=[];
   const capSize=verts.length/3;
+  // Три смещения в пределах 16 мм и доля открытого света. Храним
+  // один вариант причёски. В дождь каждый волос собирается к своей оси.
+  const damp=[],pull=V(),guidePoint=V(),delta=V();
+  function wetPoint(p,exposure){
+    damp.push(p.x,p.y,p.z,exposure);
+  }
   const loose=kind==='loose',tied=kind==='tied',curly=kind==='afro',buzz=kind==='buzz',thin=kind==='thin'||buzz;
   const guides=guidesFor(kind);
   const silk=filamentLayer(kind,variant);
@@ -100,7 +106,24 @@ export function combGeometry(g,kind,variant,surface){
       const guide=o.guide===undefined||i<pre?-1:o.guide*(LINKS+1)+Math.min(LINKS-.0001,(i-pre)/(res-pre)*total*LINKS);
       const z=guide<0 ? (o.sway??.49)*Math.sin((pre?i/pre:t*.68)*pi)**2:
         (o.far?.07:o.fine?.56+.411*dye:.247+.235*dye)*total*fade(.38,1,(i-pre)/(res-pre));
-      frame.push({n:outside.clone(),out:right.clone(),radius:w});
+      const tail=guide>=0 ? (i-pre)/(res-pre):0;
+      // У свободных прядей соседние волоски собираются вместе сильнее
+      // к концам. Возле резинки и внутри подложки сохраняется объём.
+      const envelope=guide>=0 ? fade(0,.45,tail*total) :
+        Math.sin(pi*(pre?i/pre:t))**2;
+      const grip=envelope*(o.far?.09:o.coil?.35:o.fine?.52:.32);
+      const smoothCrown=tied||loose;
+      if(guide>=0) {
+        const h=Math.floor(guide)*3;
+        guidePoint.fromArray(guides.rest,h).lerp(delta.fromArray(guides.rest,h+3),guide-Math.floor(guide));
+        pull.subVectors(guidePoint,v).multiplyScalar(grip).clampLength(0,.010);
+      }else{
+        pull.copy(outside).multiplyScalar(-grip*(curly?.0039:thin?.0016:smoothCrown?.00079:.0034));
+        if(o.fringe)pull.y-=grip*.0042;
+      }
+      const exposure=(o.far?.62:.79+.13*dye+.08*Math.cos(tile))*
+        (.52+.48*fade(0,.21,t))*(1.-(o.endDark||0)*fade(.65,1,t));
+      frame.push({n:outside.clone(),out:right.clone(),radius:w,pull:pull.clone(),grip,exposure});
       for(let col=0;col<count;col++){
         const x=col*2/(count-1)-1;
         const p=v.clone().addScaledVector(right,x*w);
@@ -109,6 +132,7 @@ export function combGeometry(g,kind,variant,surface){
         const edge=1.-Math.abs(x)*(o.fine?.015:.086);
         const trim=(o.nape||0)*fade(.13,.88,o.reverse?t:1-t);
         put(p,sheen*edge,value*edge,dye,z*(brow?1.12:1),guide,trim);
+        wetPoint(delta.subVectors(v,p).multiplyScalar(grip).add(pull),exposure);
         stripUV(uv,tile,x*flip,t);
         if(i&&col){
           const c=k+col;
@@ -160,6 +184,7 @@ export function combGeometry(g,kind,variant,surface){
           put(offset,.25,tone*(1+crimp),0,0,Math.min(LINKS-.0001,amount*LINKS));
           uv.push(.006,.986);
         }
+        wetPoint(delta.set(0,0,0),band?.64:.26);
         if(j){
           const c=first+i,b=first+(i+1)%sides;
           idx.push(c-sides,b-sides,b,c-sides,b,c);
@@ -191,20 +216,20 @@ export function combGeometry(g,kind,variant,surface){
     ringPath(core,24);
     // Волосы стягиваются под резинкой. Верхний и нижний ряд её
     // края уходят в толщу причёски, не закрывая корни общей поверхностью.
-    for(let i=0;i<119;i++){
+    for(let i=0;i<98;i++){
       const a=i*2.39996;
       const dir=V(Math.sin(a),.84*Math.cos(a),-.54*Math.cos(a));
       const list=[];
-      const start=V(.035*Math.sin(a),.091+.034*Math.cos(a),-.094);
+      const start=V(.049*Math.sin(a),.089+.048*Math.cos(a),-.09);
       for(let j=0;j<=7;j++){
         const f=j/7, h=Math.sin(f*pi);
         const p=V(0,.083,-.118).addScaledVector(dir,.0153);
-        p.lerp(start,1-f).addScaledVector(dir,.006*h);
-        p.z-=h*.005;
+        p.lerp(start,1-f).addScaledVector(dir,.004*h);
+        p.z-=h*.002;
         list.push(p);
       }
       lock(list,{w:i<33?.0049:span(.0009,.0028),normal:dir,root:.17,min:.23,
-        tile:(i<33?0:4)+i%4,sway:.025,tone:span(.5,.86),dark:.12,endDark:.51,
+        tile:(i<33?0:4)+i%4,sway:.025,tone:span(.44,.83),dark:.23,endDark:.51,
         twist:span(-.18,.24),sheen:.29,far:i<33});
     }
     // Плотность уменьшается к концам. Центр хвоста движется
@@ -214,7 +239,7 @@ export function combGeometry(g,kind,variant,surface){
     const center=new T.CatmullRomCurve3(points,false,'catmullrom',.5);
     // Между ободком и первой подвижной точкой направление меняется.
     // Обводим сгиб мелкими прядями от самого внутреннего края резинки.
-    for(let i=0;i<89;i++){
+    for(let i=0;i<77;i++){
       const a=i*2.39996,phase=2*Math.sin(a*5);
       const list=[],across=V(Math.sin(a),.76*Math.cos(a),-.63*Math.cos(a));
       const amount=.175+.06*Math.cos(17*a);
@@ -269,7 +294,7 @@ export function combGeometry(g,kind,variant,surface){
       const stroke=.183+.153*Math.cos(t*6.45-.42)+stray*.044*Math.sin(phase+2*t);
       const turn=.046*Math.sin(az*4-2*t)+.019*Math.sin(az*12+4*t)+stroke*crown;
       const angle=az+turn*s+stray*.038*Math.sin(phase+8*t)*s;
-      const u=start+t*(2.97-start);
+      const u=start+t*(3.018-start);
       const R=Math.sin(u)*radius;
       const p=V(.089*R*Math.sin(angle),.094+.114*R*Math.cos(angle)-.015*gather,
         -.009+.109*radius*Math.cos(u)-.009*gather);
@@ -309,6 +334,7 @@ export function combGeometry(g,kind,variant,surface){
         // Складки под наружными локонами тоже идут от кожи к хвосту.
         // В каждой половине шевелюры атлас читается от виска к центру.
         put(v,.21,bulk,0,.14*Math.sin(t*pi)**2,-1,-2);
+        wetPoint(delta.set(0,0,0),.33);
         uv.push(.537+.414*Math.abs(2*j/loops-1),.983-.415*t);
         if(k){
           const i=first+j*(steps+1)+k,u=first+((j+1)%loops)*(steps+1)+k;
@@ -325,9 +351,9 @@ export function combGeometry(g,kind,variant,surface){
   function swept(){
     if(!tied)return;
     const rows=backing();
-    for(let j=0;j<550;j++){
+    for(let j=0;j<485;j++){
       const far=j<86,fine=j>315;
-      const a=far ? TAU*(j+.3)/86 : j<460 ? TAU*rand() : span(-1.43,1.43);
+      const a=far ? TAU*(j+.3)/86 : j<412 ? TAU*rand() : span(-1.43,1.43);
       const width=far?.0048:fine?span(.00022,.00075):span(.00113,.00236);
       // Широкая подложка заканчивается под гребнем. За силуэт
       // выходят только полупрозрачные края малых локонов и волокна.
@@ -365,8 +391,8 @@ export function combGeometry(g,kind,variant,surface){
     const empty=Math.exp(-part*part*62);
     const roll=(1-empty)*.0019*Math.sin(6*phi+.6);
     const w=thick+.0019*Math.sin(flow+3*phi)+roll;
-    const top=.096+(.111+w)*y-.0016*empty;
-    const width=(.087+w)*x;
+    const top=.096+(.112+w)*y-.0013*empty;
+    const width=(.088+w)*x;
     const start=point(angle+.27*sweep/.089,.293-.049*side);
     start.addScaledVector(scalp(start),.0022+.47*w);
     start.y+=.005-.0041*empty;
@@ -392,9 +418,10 @@ export function combGeometry(g,kind,variant,surface){
       const dx=p.x/.089,dy=(p.y-.095)/.114,dz=(p.z+.011)/.114;
       const ell=Math.sqrt(dx*dx+dy*dy+dz*dz);
       const bulge=Math.max(0,ell-1);
-      const limit=(bulge-.033*Math.tanh(bulge/.033))*
+      const limit=(bulge-.044*Math.tanh(bulge/.044))*
         fade(.11,.35,f)*fade(.96,.7,f);
       p.lerp(V(0,.095,-.011),limit/ell);
+      p.addScaledVector(scalp(p),.0015*h);
       arc.push(p);
     }
     return smoothArc(arc.concat(list[0]),2).slice(0,-1).concat(list);
@@ -431,7 +458,10 @@ export function combGeometry(g,kind,variant,surface){
           const t=length*r/S,p=guide.getPoint(t);
           const ft=fade(.016,.42,t);
           const knot=tied&&!wisp?fade(-.012,.246,t):1;
-          const waver=amplitude*(Math.sin(t*turns+phase)+.32*Math.sin(t*1.93*turns+a));
+          // Соседи делят общую волну, а ближе к концам расходятся.
+          const wave=Math.sin(t*turns+phase)+.32*Math.sin(t*1.93*turns+a);
+          const group=Math.sin(t*10+phi*4+.42*Math.sin(t*13+phi));
+          const waver=amplitude*wave*.87+(wisp?0:tied?.0022:.0048)*group;
           p.addScaledVector(outward,knot*(raise+ft*waver*.75));
           p.addScaledVector(across,knot*(offset+ft*waver)+splay*Math.pow(t,3));
           p.addScaledVector(outward,curl*Math.pow(t,3));
@@ -450,6 +480,7 @@ export function combGeometry(g,kind,variant,surface){
             if(i%4===2)p.addScaledVector(outward,-.015*fade(.06,.55,t));
           }
           if(fine)p.addScaledVector(outward,.0017*Math.sin(t*pi));
+          if(!wisp&&!main)p.y+=.009*t*t*Math.sin(3*phi+phase);
           strand.push(p);
         }
         let pre=0;
@@ -466,40 +497,81 @@ export function combGeometry(g,kind,variant,surface){
     }
   }
 
-  // У коротких стрижек плотная линия роста, объём по пробору и
-  // разреженный верхний слой. На висках толщина сходит к нулю.
-  function crop(){
-    const count=thin?295:curly?627:415;
-    const sweep=thin||curly?.06:[.047,-1,.47,.91,.34,-.95,-.16,.35][variant];
-    for(let i=0;i<count;i++){
-      const a=i*2.3999632;
-      const front=fade(.43,.97,Math.cos(a));
-      const f=i%3===0 ? span(.024,.19):span(.089,.861);
-      const far=i<38;
-      const phase=span(0,TAU);
-      const drift=(curly?span(-.069,.069):.173*sweep+span(-.052,.059))*fade(0,.31,f+.061);
-      const len=(buzz?.05:thin?.146:curly?.121:.259)*span(.67,1.41);
-      const lift=(buzz?.00079:thin?.0017:curly?.0047:.0038)*span(.63,1.31)*(1+.39*front);
-      const width=(thin?.00085:curly?.00139:.00132)*span(.4,1.42);
-      const strand=[];
-      const scale=curly?span(.00175,.0044):thin?.00055:.00094;
-      const turns=curly?span(5.8,9.4):span(2.6,5.2);
-      const stages=curly?11:6;
-      const sideways=V(Math.cos(a),0,-Math.sin(a));
-      for(let k=0;k<=stages;k++){
-        const t=k/stages;
-        const s=f+Math.min(.982-f,len)*t;
-        const p=point(a+drift*t,s);
-        const envelope=Math.sin(pi*t);
-        const theta=phase+t*turns;
-        p.addScaledVector(sideways,scale*Math.sin(theta)*envelope);
-        p.addScaledVector(scalp(p),lift*(envelope-.22)+scale*Math.cos(theta)*envelope);
-        strand.push(p);
+  // Мелкие локоны. Ось каждого витка идёт по касательной к черепу.
+  // К затылку и уху радиус уменьшается, у пробора соседние витки
+  // лежат в одну сторону. У разных игроков разный шаг завитка.
+  function coils(){
+    const close=variant%2===1;
+    for(let j=0;j<1630;j++){
+      const hairline=j>=1500;
+      const a=hairline?span(-1.16,1.16):2.39996323*j;
+      const f=hairline?span(.052,.191):j>=1260?span(.51,.991):
+        .071+.896*(1-Math.sqrt(.002+.998*rand()));
+      const root=point(a,f);
+      const normal=scalp(root);
+      const sweep=.51*Math.cos(3*a+variant+3*f)+.28*Math.sin(9*a+f*4);
+      const across=V(Math.cos(a),0,-Math.sin(a));
+      across.addScaledVector(normal,-across.dot(normal)).normalize().applyAxisAngle(normal,sweep);
+      const along=V().crossVectors(across,normal).normalize();
+      const trim=fade(.016,.38,f+.17*Math.cos(a));
+      const size=(close?.77:1)*(.36+.64*trim);
+      const rad=span(.0024,.0058)*size;
+      const pitch=span(.008,.021)*size,turn=span(.79,1.52)*TAU*(j%5===0?-1:1);
+      const tilt=span(-.41,.78),phase=span(0,TAU);
+      const lift=span(.0019,.0049)*size;
+      const path=[];
+      for(let i=0;i<=14;i++){
+        const t=i/14,u=phase+t*turn;
+        const h=Math.sin(t*pi);
+        const r=rad*(.84+.28*h);
+        const arch=lift*(.78*h+1.05*fade(0,.29,t)-.71*fade(.77,1,t))-.0016;
+        const p=root.clone().addScaledVector(along,pitch*(t-.38)+r*tilt*Math.cos(u));
+        p.addScaledVector(across,r*Math.sin(u));
+        p.addScaledVector(normal,arch+r*Math.cos(u)*(.62+.33*h));
+        path.push(p);
       }
-      lock(strand,{w:width,tone:span(.67,curly?1.45:1.16)*(.72+.39*fade(.016,.49,f)),
-        sheen:curly?.46:.41,twist:curly?span(-.59,.59):span(-.27,.34),
-        root:.51,sway:curly?.59:thin?.47:.85,far,fine:true,
-        tile:(far||curly&&i%3===1?4:i%4===0?12:8)+i%4,flip:i%2});
+      lock(path,{w:span(.00043,.00118)*(.59+.4*size),tone:span(.62,1.45)*(.58+.42*trim),
+        tile:j%4+(j%3===1?8:4),sway:.52,root:.41,sheen:span(.27,.48),coil:true,
+        taper:.63,twist:tilt*.47,far:j<42,fine:true});
+    }
+  }
+
+  // Расчёсываем короткие волосы от смещённого вихра. В проекции на
+  // плоскость макушки можно провести прядь поперёк полюса без разрыва.
+  function crop(){
+    const count=buzz?347:thin?438:657;
+    const sweep=thin?.12:[.13,-1,.51,.91,.39,-.95,-.16,.42][variant];
+    const whorlX=.13*Math.sin(variant+1),whorlZ=-.26+.036*Math.cos(variant);
+    for(let i=0;i<count;i++){
+      const a=i*2.39996323;
+      const front=fade(.43,.97,Math.cos(a));
+      const nearTop=i%4===2;
+      const f=nearTop?span(.4,.965):span(.12,.69);
+      const x=(1-f)*Math.sin(a),z=(1-f)*Math.cos(a);
+      const wave=Math.sin(x*8+z*5+variant);
+      const trim=fade(.08,.52,f+.29*front);
+      const part=Math.tanh((x+.39*sweep)*10);
+      const flow=Math.atan2(x-whorlX,z-whorlZ);
+      const angle=flow+.45*fade(.16,.78,f)*Math.sign(sweep)+.12*wave+
+        front*(.51*sweep+.21*part)*trim+span(-.08,.08);
+      const reach=(buzz?.056:thin?.158:.29)*span(.7,1.34)*(.48+.52*trim);
+      const length=Math.min(reach,f-.036);
+      const curl=Math.cos(variant+6*flow)*.13+.37*sweep*trim;
+      const lift=(buzz?.00072:thin?.00184:.0046)*span(.55,1.46)*(.56+.44*trim);
+      const w=(buzz?.00071:thin?.00091:.00122)*span(.51,1.48);
+      const path=[];
+      const stages=thin?5:8;
+      for(let k=0;k<=stages;k++){
+        const t=k/stages,h=Math.sin(pi*t);
+        const arc=angle+curl*(t-.5);
+        const X=x+Math.sin(arc)*length*t,Z=z+Math.cos(arc)*length*t;
+        const p=point(Math.atan2(X,Z),1-Math.hypot(X,Z));
+        p.addScaledVector(scalp(p),lift*(1.21*h+.33*t-.29));
+        path.push(p);
+      }
+      lock(smoothArc(path,3),{w,tone:span(.68,1.21)*(.85+.19*trim),
+        sheen:span(.28,.53),twist:span(-.33,.34),root:.44,sway:thin?.35:.84,
+        far:i<38,fine:true,tile:i%4+(i%5<2?4:i%5===3?12:8),flip:i%2});
     }
   }
 
@@ -507,10 +579,10 @@ export function combGeometry(g,kind,variant,surface){
   // волоски собираются вокруг одной волны, но концы не на одной линии.
   function fringe(){
     const direction=[.14,-.93,.54,.87,.26,-.81,.12,-.43][variant];
-    const volume=thin?.18:curly?.47:[.24,.86,.46,.77,.51,1,.29,.64][variant];
-    const sweep=thin||curly?.13:direction;
-    const groups=thin?13:curly?21:17;
-    const each=thin?6:curly?8:11;
+    const volume=thin?.18:[.24,.86,.46,.77,.51,1,.29,.64][variant];
+    const sweep=thin?.13:direction;
+    const groups=thin?13:17;
+    const each=thin?6:11;
     for(let j=0;j<groups;j++){
       const a=2*((j+.51)/groups-.5)+span(-.032,.032);
       const v=volume*(.67+.27*Math.cos(a*3)+.22*Math.sin(a*13+variant));
@@ -526,21 +598,21 @@ export function combGeometry(g,kind,variant,surface){
         const depth=span(.0017,.0032);
         const phase=span(-.6,.6);
         const path=[];
-        const stages=curly?12:9;
+        const stages=10;
         for(let k=0;k<=stages;k++){
           const t=k/stages,h=Math.sin(t*pi);
-          const w=curly?.051*Math.sin(9*t+roll):.029*Math.sin(roll*t+phase);
+          const w=.029*Math.sin(roll*t+phase);
           const angle=phi-offset*(1.-t)+w*h;
           const p=point(angle,height*(1.-t)+.023*t);
           const end=fade(.58,1,t);
           const r=(crest+depth)*h+(depth+.0018)*end-.0014*(1.-t);
-          p.addScaledVector(scalp(p),r+v*(curly?.0041:.0017)*Math.sin(roll*2*t+phase)*h);
+          p.addScaledVector(scalp(p),r+v*.0017*Math.sin(roll*2*t+phase)*h);
           p.y-=length*end;
           p.x+=.27*length*Math.sin(t*roll+phase)*end;
           path.push(p);
         }
-        lock(path,{w:span(.00067,.00298)*(.49+.68*volume),
-          fine:true,sway:thin?.24:.56+.29*volume,sheen:curly?.47:.72,root:.32,
+        lock(smoothArc(path,2),{w:span(.00059,.00257)*(.49+.68*volume),
+          fine:true,fringe:true,sway:thin?.24:.56+.29*volume,sheen:.57,root:.32,
           taper:.38,twist:span(-.38,.41),min:.025,tone:span(.73,1.29),
           tile:(i<2?4:i<6?8:12)+(i+j)%4,flip:j%2});
       }
@@ -551,7 +623,8 @@ export function combGeometry(g,kind,variant,surface){
     if(tied)elastic();
     lengthLayers();
     swept();
-  }else crop();
+  }else if(curly)coils();
+  else crop();
   // Волоски по линии роста и на висках начинаются в коже.
   for(let j=0;j<411;j++){
     const a=j<146?span(-1.56,1.56):j<291?rand()*TAU:span(-1.15,1.15);
@@ -571,7 +644,7 @@ export function combGeometry(g,kind,variant,surface){
       tile:9+j%6,flip:j%2,sway:.13});
   }
   if(!tied&&!loose){
-    if(!buzz)fringe();
+    if(!buzz&&!curly)fringe();
     // Тонкий край на затылке. Начало в тени верхнего слоя, конец
     // касается короткой щетины и не выступает за профиль шеи.
     for(let i=0;i<124;i++){
@@ -629,5 +702,11 @@ export function combGeometry(g,kind,variant,surface){
         tone:span(.82,1.26),dark:.38,sheen:.71,tile:4+i%12,flip:i%2});
     }
   }
-  return {normals,capSize,filaments:silk.build()};
+  const gather=new Int8Array(verts.length/3*4);
+  for(let i=0;i<capSize;i++)gather[i*4+3]=curly?-82:thin?83:65;
+  for(let i=0;i<damp.length;i++){
+    const v=127*damp[i]*(i%4===3?1:62.5);
+    gather[capSize*4+i]=Math.round(Math.max(-127,Math.min(127,v)));
+  }
+  return {normals,capSize,gather,filaments:silk.build()};
 }

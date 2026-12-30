@@ -54,6 +54,8 @@ function reportRig(h,s){
   // Проверяем именно ту таблицу, из которой видеокарта читает изгиб.
   h.render(1.8);
   const table=h.comb.buffer.image;
+  requireTest(h.comb.left.toArray().every((x,i)=>x===m.pose[i+6])&&
+    h.comb.right.toArray().every((x,i)=>x===m.pose[i+9]),'Виски не получили позу');
   requireTest(table.height===3&&table.width===g.rest.length/3,'Размер карты движения');
   for(let j=0;j<g.count;j++){
     const base=table.width*8+4*j;
@@ -110,9 +112,18 @@ export async function checkHair({match:m,renderer}){
     }
     bytes+=c.far.index.array.byteLength;
     requireTest(c.far.index.array.every(i=>i<c.near.attributes.position.count),'Лишняя вершина на общем плане');
+    requireTest(c.near.attributes.gather===c.far.attributes.gather,'В дождь меняется силуэт издалека');
     for(const g of [c.near,c.filaments]){
       bytes+=g.index.array.byteLength;
       const n=g.attributes.position.count;
+      const pull=g.attributes.gather;
+      requireTest(pull?.normalized && pull.itemSize===4 && pull.count===n,'Нет данных для дождя');
+      let maxWet=0;
+      for(let i=0;i<n;i++){
+        const len=pull.getX(i)**2+pull.getY(i)**2+pull.getZ(i)**2;
+        maxWet=Math.max(maxWet,len);
+      }
+      requireTest(maxWet>.0001 && maxWet<1.03,'Неверная стяжка пряди '+kind+' '+maxWet);
       for(const attr of Object.values(g.attributes)){
         bytes+=attr.array.byteLength;
         requireTest(attr.count===n&&attr.array.every(Number.isFinite),'Неполные данные прядей');

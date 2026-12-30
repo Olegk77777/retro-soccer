@@ -60,11 +60,13 @@
     #shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
     #shots button{width:auto;padding-block:6px}
     #groom .checks{justify-content:space-between;gap:8px}
-    #groom .checks label{font-size:13px}
+    #groom .checks label{font-size:13px;gap:5px}
     #hair-style{color:var(--gold);font:500 15px var(--tv)}
     #cuts button:before{content:'';display:inline-block;width:11px;height:11px;margin-right:7px;
       border:1px solid #9d9b8f;vertical-align:-1px;background:var(--colour)}
-    #cuts button[data-id="loose"]{flex-grow:1.46}
+    #cuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    #cuts[hidden]{display:none}
+    #cuts button{width:auto;padding:6px 1px}
     #course{flex-grow:1.86}
     #course[aria-pressed="true"]{background:var(--gold);border-color:var(--gold)}
     #course:before{content:'↻';margin-right:6px;font:17px/1 system-ui}
@@ -170,7 +172,7 @@
   </style>
 </head>
 <body>
-  <header class="top"><div class="logo">Футбол <b>98</b></div><h1>Крупный план</h1><a href="./?v=play142" id="match">К матчу ↗</a></header>
+  <header class="top"><div class="logo">Футбол <b>98</b></div><h1>Крупный план</h1><a href="./?v=hair152" id="match">К матчу ↗</a></header>
   <main id="shell">
     <div id="studio" data-shot="full">
       <div id="num" aria-hidden="true"></div>
@@ -233,14 +235,15 @@
       </div>
       <div class="group" id="groom">
         <div class="label"><span class="k">Причёска</span><span id="hair-style"></span></div>
-        <div class="row" id="cuts" role="group" aria-label="Игроки с длинными волосами"></div>
+        <div class="row" id="cuts" role="group" aria-label="Примеры причёсок в обеих сборных"></div>
         <div class="row">
           <button id="course" aria-pressed="false">Бег с поворотами</button>
           <button id="hair-step" title="Приостановить и показать следующий шаг">Кадр +1</button>
         </div>
         <div class="checks">
-          <label><input id="hair-physics" type="checkbox" checked>Физика волос</label>
-          <label><input id="hair-slow" type="checkbox">Замедлить ×3</label>
+          <label><input id="hair-physics" type="checkbox" checked>Физика</label>
+          <label><input id="hair-wet" type="checkbox">Дождь</label>
+          <label><input id="hair-slow" type="checkbox">Медленно ×3</label>
         </div>
       </div>
       <div class="group" id="outfit">
@@ -296,35 +299,35 @@
       "./src/cup-view.js": "./src/cup-view.js?v=pick148",
       "./src/competition.js": "./src/competition.js?v=play142",
       "./src/strips.js": "./src/strips.js?v=play142",
-      "./src/lobby.js": "./src/lobby.js?v=screen154",
+      "./src/lobby.js": "./src/lobby.js?v=hair152",
       "./src/moves.js": "./src/moves.js?v=play142",
       "./src/air-receive.js": "./src/air-receive.js?v=play142",
       "./src/air-duel.js": "./src/air-duel.js?v=play142",
       "./src/duel-motion.js": "./src/duel-motion.js?v=play142",
       "./src/receive-motion.js": "./src/receive-motion.js?v=play142",
-      "./src/pack.js": "./src/pack.js?v=screen154",
-      "./src/roles.js": "./src/roles.js?v=screen154",
-      "./src/skills.js": "./src/skills.js?v=screen154",
-      "./src/lineup.js": "./src/lineup.js?v=screen154",
-      "./src/ai/patterns.js": "./src/ai/patterns.js?v=screen154",
+      "./src/pack.js": "./src/pack.js?v=hair152",
+      "./src/roles.js": "./src/roles.js?v=hair152",
+      "./src/skills.js": "./src/skills.js?v=hair152",
+      "./src/lineup.js": "./src/lineup.js?v=hair152",
+      "./src/ai/patterns.js": "./src/ai/patterns.js?v=hair152",
       "./src/config.js": "./src/config.js?v=screen154",
-      "./src/frame-blend.js": "./src/frame-blend.js?v=screen154",
+      "./src/frame-blend.js": "./src/frame-blend.js?v=hair152",
       "./src/fabric.js": "./src/fabric.js?v=play142",
-      "./src/headshape.js": "./src/headshape.js?v=screen154",
+      "./src/headshape.js": "./src/headshape.js?v=hair152",
       "./src/officials.js": "./src/officials.js?v=play142",
-      "./src/face.js": "./src/face.js?v=screen154",
+      "./src/face.js": "./src/face.js?v=hair152",
       "./src/body-light.js": "./src/body-light.js?v=play142",
-      "./src/gaze.js": "./src/gaze.js?v=screen154",
-      "./src/expression.js": "./src/expression.js?v=screen154",
-      "./src/celebration.js": "./src/celebration.js?v=screen154",
-      "./src/hair-motion.js": "./src/hair-motion.js?v=screen154",
-      "./src/hair-fibres.js": "./src/hair-fibres.js?v=screen154",
-      "./src/hair-groom.js": "./src/hair-groom.js?v=screen154",
-      "./src/hair-light.js": "./src/hair-light.js?v=screen154",
-      "./src/hair.js": "./src/hair.js?v=screen154",
+      "./src/gaze.js": "./src/gaze.js?v=hair152",
+      "./src/expression.js": "./src/expression.js?v=hair152",
+      "./src/celebration.js": "./src/celebration.js?v=hair152",
+      "./src/hair-motion.js": "./src/hair-motion.js?v=hair152",
+      "./src/hair-fibres.js": "./src/hair-fibres.js?v=hair152",
+      "./src/hair-groom.js": "./src/hair-groom.js?v=hair152",
+      "./src/hair-light.js": "./src/hair-light.js?v=hair152",
+      "./src/hair.js": "./src/hair.js?v=hair152",
       "./src/cloth.js": "./src/cloth.js?v=play142",
-      "./src/sleeves.js": "./src/sleeves.js?v=screen154",
-      "./src/player.js": "./src/player.js?v=screen154",
+      "./src/sleeves.js": "./src/sleeves.js?v=hair152",
+      "./src/player.js": "./src/player.js?v=hair152",
       "./src/balance.js": "./src/balance.js?v=screen154",
       "./src/strike-motion.js": "./src/strike-motion.js?v=screen154",
       "./src/footwork.js": "./src/footwork.js?v=screen154",
@@ -347,7 +350,7 @@
       "./src/foul-view.js": "./src/foul-view.js?v=play142",
       "./src/replay-director.js": "./src/replay-director.js?v=play142",
       "./src/resolution.js": "./src/resolution.js?v=screen154",
-      "./src/replay.js": "./src/replay.js?v=screen154",
+      "./src/replay.js": "./src/replay.js?v=hair152",
       "./src/field-track.js": "./src/field-track.js?v=play142",
       "./src/field-sound.js": "./src/field-sound.js?v=play142",
       "./src/match-sound.js": "./src/match-sound.js?v=play142",
@@ -381,28 +384,28 @@
       "./src/corners.js": "./src/corners.js?v=play142",
       "./src/kitnum.js": "./src/kitnum.js?v=play142",
       "./src/advantage.js": "./src/advantage.js?v=play142",
-      "./src/ai/cover.js": "./src/ai/cover.js?v=screen154",
-      "./src/ai/fieldplayer.js": "./src/ai/fieldplayer.js?v=screen154",
+      "./src/ai/cover.js": "./src/ai/cover.js?v=hair152",
+      "./src/ai/fieldplayer.js": "./src/ai/fieldplayer.js?v=hair152",
       "./src/ai/finish.js": "./src/ai/finish.js?v=screen154",
       "./src/ai/passing.js": "./src/ai/passing.js?v=play142",
       "./src/ai/save.js": "./src/ai/save.js?v=play142",
-      "./src/ai/shape.js": "./src/ai/shape.js?v=screen154",
+      "./src/ai/shape.js": "./src/ai/shape.js?v=hair152",
       "./src/ai/steering.js": "./src/ai/steering.js?v=play142",
       "./src/ai/request.js": "./src/ai/request.js?v=play142",
       "./src/ai/combination.js": "./src/ai/combination.js?v=play142",
       "./src/ai/tactics.js": "./src/ai/tactics.js?v=play142",
-      "./src/ai/team.js": "./src/ai/team.js?v=screen154",
-      "./src/album.js": "./src/album.js?v=screen154",
+      "./src/ai/team.js": "./src/ai/team.js?v=hair152",
+      "./src/album.js": "./src/album.js?v=hair152",
       "./src/anim.js": "./src/anim.js?v=play142",
       "./src/chip.js": "./src/chip.js?v=play142",
       "./src/commentary-play.js": "./src/commentary-play.js?v=play142",
       "./src/commentary.js": "./src/commentary.js?v=play142",
       "./src/confetti.js": "./src/confetti.js?v=play142",
-      "./src/difficulty.js": "./src/difficulty.js?v=screen154",
-      "./src/dossier.js": "./src/dossier.js?v=screen154",
+      "./src/difficulty.js": "./src/difficulty.js?v=hair152",
+      "./src/dossier.js": "./src/dossier.js?v=hair152",
       "./src/fixture.js": "./src/fixture.js?v=play142",
       "./src/flares.js": "./src/flares.js?v=play142",
-      "./src/game-plan.js": "./src/game-plan.js?v=screen154",
+      "./src/game-plan.js": "./src/game-plan.js?v=hair152",
       "./src/gestures.js": "./src/gestures.js?v=screen154",
       "./src/gloves.js": "./src/gloves.js?v=play142",
       "./src/instant-replay.js": "./src/instant-replay.js?v=screen154",
@@ -410,7 +413,7 @@
       "./src/light-score.js": "./src/light-score.js?v=play142",
       "./src/line-flags.js": "./src/line-flags.js?v=play142",
       "./src/line.js": "./src/line.js?v=play142",
-      "./src/match-random.js": "./src/match-random.js?v=screen154",
+      "./src/match-random.js": "./src/match-random.js?v=hair152",
       "./src/highlights.js": "./src/highlights.js?v=play142",
       "./src/ai/loft.js": "./src/ai/loft.js?v=play142",
       "./src/ai/high-pass.js": "./src/ai/high-pass.js?v=play142",
@@ -424,12 +427,12 @@
       "./src/rain.js": "./src/rain.js?v=screen154",
       "./src/lens-rain.js": "./src/lens-rain.js?v=lens147",
       "./src/review-view.js": "./src/review-view.js?v=screen154",
-      "./src/setpieces.js": "./src/setpieces.js?v=screen154",
-      "./src/stickers.js": "./src/stickers.js?v=screen154",
+      "./src/setpieces.js": "./src/setpieces.js?v=hair152",
+      "./src/stickers.js": "./src/stickers.js?v=hair152",
       "./src/supporters.js": "./src/supporters.js?v=play142",
       "./src/telecast.js": "./src/telecast.js?v=play142",
-      "./src/touch-pad.js": "./src/touch-pad.js?v=screen154",
-      "./src/touch.js": "./src/touch.js?v=screen154",
+      "./src/touch-pad.js": "./src/touch-pad.js?v=hair152",
+      "./src/touch.js": "./src/touch.js?v=hair152",
       "./src/tvset.js": "./src/tvset.js?v=play142",
       "./src/voice.js": "./src/voice.js?v=play142",
       "./src/penalties.js": "./src/penalties.js?v=play142",
@@ -458,7 +461,7 @@
     } }
   </script>
   <script type="module">
-    const entry='./tools/model-preview.js?v=play142';
+    const entry='./tools/model-preview.js?v=hair152';
     try {
       if (HTMLScriptElement.supports?.('importmap')) await import(new URL(entry,document.baseURI).href);
       else await (await import(new URL('./src/compatibility.js?v=play142',document.baseURI).href)).start(entry);

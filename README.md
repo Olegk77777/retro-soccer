@@ -1,6 +1,6 @@
 # Футбол 98 (рабочее название)
 
-[Играть в браузере](https://olegk77777.github.io/retro-soccer/?v=wing151&pack=retro-legends)
+[Играть в браузере](https://olegk77777.github.io/retro-soccer/?v=hair152&pack=retro-legends)
 
 Футбол 11×11 в стиле вечерней телетрансляции конца 90-х. В открытой версии **Retro Legends** игроки выступают под псевдонимами. Матч можно пройти от розыгрыша с центра до финального свистка. Игра в разработке.
 
@@ -11,6 +11,12 @@
 [Рассмотреть корпус и руки](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=stride149&pack=retro-legends&view=kit&team=home&i=9&kit=short&yaw=23&spin=1) · [Бег в профиль](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=stride149&pack=retro-legends&view=full&team=home&i=9&kit=short&speed=9&yaw=-90) · [Ноги крупно](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=stride149&pack=retro-legends&view=legs&team=away&i=4&kit=short&speed=6.4&yaw=38)
 
 В камере «Форма» можно сравнить короткие и длинные рукава. В камере «Ноги» видны шорты, колени и постановка стоп. Нажми «Пауза», потяни «Кадр» и поверни игрока мышью или пальцем. При смене футболиста на паузе сохраняется фаза шага. Чтобы сравнить лёгкий бег и спринт, открой вид сбоку и меняй скорость от 3 до 9 м/с.
+
+## Волосы в движении
+
+[Хвост](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=hair152&pack=retro-legends&view=hair&team=away&i=5&yaw=130) · [Распущенные в дождь](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=hair152&pack=retro-legends&view=hair&team=away&i=7&weather=rain&yaw=125) · [Светлые кудри](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=hair152&pack=retro-legends&view=hair&pair=col-nga&team=home&i=8&demo=0&yaw=27)
+
+В камере «Волосы» останови бег кнопкой «Кадр +1» и включи «Дождь», чтобы сравнить пряди в одной позе. Ещё одно нажатие «Кадр +1» покажет, как они сдвинулись. Включи «Медленно ×3» и продолжи бег, чтобы проследить за кончиками на развороте.
 
 ## Лица игроков
 

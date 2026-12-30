@@ -3,6 +3,7 @@
 // Все футболисты используют одну программу, независимо от числа прядей.
 import * as T from 'three';
 import { injectRim } from './rimlight.js';
+import { lightRig } from './stadium-light.js';
 import { CONFIG } from './config.js';
 import { LINKS } from './hair-motion.js';
 
@@ -21,6 +22,8 @@ export class Comb{
     this.buffer=n?table(n):staticTable;
     this.front=new T.Vector3();
     this.back=new T.Vector3();
+    this.left=new T.Vector3();
+    this.right=new T.Vector3();
     this.enabled=true;
     this.close={value:0};
     this.motion=motion;
@@ -29,6 +32,8 @@ export class Comb{
     const m=this.motion;
     this.front.fromArray(m.pose);
     this.back.fromArray(m.pose,3);
+    this.left.fromArray(m.pose,6);
+    this.right.fromArray(m.pose,9);
     const r=m.guides.rest,p=m.offsets,data=this.buffer.image.data;
     for(let i=0;i<r.length;i+=3){
       const k=(i/3)%(LINKS+1),l=k?i-3:i,h=k<LINKS?i+3:i;
@@ -59,7 +64,10 @@ const vertex=/* glsl */`
     varying vec2 vEdge;
   #endif
   uniform highp sampler2D uComb;
-  uniform vec3 uForeMotion,uNapeMotion;
+  uniform vec3 uForeMotion,uNapeMotion,uTempleL,uTempleR;
+  uniform float uWet;
+  attribute vec4 gather;
+  varying float vExposure;
   uniform float uHairPower;
   attribute vec4 binding;
   attribute vec3 fibre;
@@ -72,18 +80,22 @@ const vertex=/* glsl */`
 const move=/* glsl */`
   vec4 knot=vec4(binding.x,binding.yzw*(1./8192.));
   vec3 strandAxis=fibre;
+  vExposure=gather.w;
+  vec3 soaked=position+gather.xyz*(.016*uWet);
   vec3 hairShift=mix(uNapeMotion,uForeMotion,smoothstep(-.115,.047,position.z));
-  hairShift*=knot.z*uHairPower;
+  vec3 temple=mix(uTempleL,uTempleR,smoothstep(-.061,.061,position.x));
+  hairShift=mix(hairShift,temple,smoothstep(.019,.088,abs(position.x)))*knot.z*uHairPower;
   // Небольшие движения верхнего слоя идут вдоль головы. Иначе
   // при резкой остановке чёлка исчезнет под поверхностью лба.
   hairShift-=normal*min(0.,dot(hairShift,normal))*.88;
+  hairShift+=soaked-position;
   if(knot.x>=0. && uHairPower>.5) {
     int j=int(knot.x+.25);
     vec4 r=texelFetch(uComb,ivec2(j,0),0);
     vec4 s=texelFetch(uComb,ivec2(j+1,0),0);
     vec3 t=texelFetch(uComb,ivec2(j,1),0).xyz;
     vec3 u=texelFetch(uComb,ivec2(j+1,1),0).xyz;
-    vec3 deformed=mix(turnLock(r,position)+t,turnLock(s,position)+u,knot.y);
+    vec3 deformed=mix(turnLock(r,soaked)+t,turnLock(s,soaked)+u,knot.y);
     hairShift=deformed-position;
     objectNormal=normalize(mix(turnLock(r,normal),turnLock(s,normal),knot.y));
     strandAxis=mix(turnLock(r,fibre),turnLock(s,fibre),knot.y);
@@ -105,7 +117,25 @@ const light=/* glsl */`
     vec3 F=normalize(vFibre);
     vec3 eyeDir=geometryViewDir;
     float soft=abs(vSilk.x);
-    float energy=0., tint=0., through=0.;
+    // Блик на поверхности, тёплый внутренний отблеск и просвет
+    // на краю. Разброс наклонов закреплён за волосом, без шума по кадрам.
+    vec3 energy=vec3(0.), tint=vec3(0.), through=vec3(0.);
+    float grain=texture2D(map,vMapUv,-.42).r;
+    if(vExposure<0.){
+      // Оси мелких витков меняют освещение под верхними кудрями.
+      vec3 across=cross(geometryNormal,F);
+      vec2 direction=underCurl.gb-.5;
+      F=normalize(F*(abs(direction.x)+.058)+across*direction.y*sign(direction.x));
+      grain=underCurl.r;
+      soft=.21+grain*1.22;
+    }
+    float split=clamp((grain-.48)*.75+.36*(abs(vExposure)-.75),-.28,.28);
+    #ifdef HAIR_THREAD
+      split=(vExposure-.78)*.47;
+    #endif
+    float cuticle=(.102+.13*split)*(1.-.25*uWet);
+    float spread=76.+100.*uWet;
+    float visibility=smoothstep(.13,.95,abs(vExposure));
     #if NUM_POINT_LIGHTS > 0
       // В матче блик переходит от солнца к мачтам вместе с бликом на форме.
       for(int h=0;h<5;h++){
@@ -114,35 +144,38 @@ const light=/* glsl */`
         float power=h==0 ? 1.2*uRimSun.w*solarKey : .59*uRimW[mast]*uFlood;
         if(power<=0.)continue;
         vec3 ray=h==0 ? uRimSun.xyz : normalize(uRimMast[mast]+vViewPosition);
+        vec3 lamp=mix(vec3(1.,.954,.87),vec3(.86,.933,1.),uFlood)*power;
     #else
       // На портретном стенде собственный свет.
       for(int h=0;h<NUM_DIR_LIGHTS;h++){
         vec3 ray=directionalLights[h].direction;
-        float power=dot(directionalLights[h].color,vec3(.12,.22,.076));
+        vec3 lamp=.414*directionalLights[h].color;
     #endif
         vec3 halfDir=normalize(eyeDir+ray);
         float facing=dot(geometryNormal,ray);
         float backlit=max(0.,-dot(eyeDir,ray));
-        float diffuseFactor=smoothstep(-.3,.93,facing)*power;
+        float lengthLight=dot(F,ray);
+        float cylinder=sqrt(max(0.,1.-lengthLight*lengthLight));
+        vec3 diffuseFactor=lamp*smoothstep(-.26,.89,facing)*cylinder;
         float along=dot(F,halfDir);
         float offset=dot(geometryNormal,halfDir);
-        float primary=along-.125*offset;
-        float secondary=along+.215*offset;
+        float primary=along-cuticle*offset;
+        float secondary=along+(.19+.24*split)*offset;
         // Вода собирает пряди. Полоса света становится уже вдоль волоса.
-        energy+=exp2(-(94.+51.*uWet)*primary*primary)*diffuseFactor*(1.+.69*uWet);
-        tint+=exp2(-27.*secondary*secondary)*diffuseFactor;
-        through+=power*backlit*backlit*(.3+.7*max(0.,-facing));
+        energy+=exp2(-spread*primary*primary)*diffuseFactor*(1.+1.22*uWet);
+        tint+=exp2(-(19.+21.*uWet)*secondary*secondary)*diffuseFactor;
+        through+=lamp*cylinder*backlit*backlit*(.24+.76*max(0.,-facing));
     }
     vec3 pigment=sqrt(max(vec3(0.),diffuseColor.rgb));
     float lightness=dot(pigment,vec3(.26,.6,.14));
     float closeFibre=1.-smoothstep(3.,16.,length(vViewPosition));
-    float scatter=soft*closeFibre*(.73+.517*smoothstep(.046,.56,lightness));
-    vec3 reflectance=vec3(.84,.90,1.)*(.043+.152*lightness);
-    vec3 warm=vec3(1.,.74,.52)*(.033+.137*pigment);
-    float detail=.25+1.24*min(1.,texture2D(map,vMapUv,-.65).r);
+    float scatter=soft*closeFibre*(.32+.96*visibility);
+    vec3 reflectance=vec3(.88,.94,1.)*(.072+.159*lightness);
+    vec3 warm=vec3(1.,.758,.57)*(.028+.168*pigment);
+    float detail=.78+1.87*split;
     #ifdef HAIR_THREAD
-      scatter*=1.26;
-      detail*=.59+.64*lightness;
+      scatter*=1.17;
+      detail*=.79+.47*lightness;
     #endif
     if(vSilk.x<0.) {
       vec2 yarn=(vMapUv-vec2(.002,.973))/vec2(.009,.021);
@@ -153,12 +186,17 @@ const light=/* glsl */`
       reflectedLight.directDiffuse*=elastic;
       reflectedLight.indirectDiffuse*=elastic;
       energy*=.6;
-      through=0.;
+      through=vec3(0.);
     }
-    reflectedLight.directDiffuse*=1.-.21*uWet;
-    reflectedLight.indirectDiffuse*=1.-.18*uWet;
+    // Под глубоко лежащими прядями гасим рассеянный свет. Мокрые
+    // пучки темнее в глубине и пропускают меньше света сквозь концы.
+    float cavity=1.-closeFibre*(1.-visibility)*.34;
+    float absorption=1.-uWet*(.43+.23*lightness);
+    reflectedLight.directDiffuse*=absorption*cavity;
+    reflectedLight.indirectDiffuse*=absorption*cavity*cavity;
+    totalEmissiveRadiance*=absorption*cavity;
     reflectedLight.directDiffuse+=scatter*detail*(reflectance*energy+warm*tint);
-    reflectedLight.indirectDiffuse+=scatter*through*(.117+.082*vSilk.y)*
+    reflectedLight.indirectDiffuse+=scatter*through*(1.-.65*uWet)*(.116+.084*vSilk.y)*
       (vec3(.026,.022,.018)+pigment*vec3(.99,.75,.58));
   }
 `;
@@ -177,22 +215,37 @@ const threadWidth=/* glsl */`
     vEdge=vec2(edge,(strandWidth.y/4096.)*radius/halfWidth);
   #endif
 `;
+function bindMotion(shader,u){
+  shader.uniforms.uForeMotion={value:u.comb.front};
+  shader.uniforms.uNapeMotion={value:u.comb.back};
+  shader.uniforms.uTempleL={value:u.comb.left};
+  shader.uniforms.uTempleR={value:u.comb.right};
+  shader.uniforms.uComb={value:u.comb.buffer};
+  shader.uniforms.uHairPower=u.power;
+}
+
 function patch(shader){
   const u=this.userData;
   injectRim(shader,u.rimScale);
-  shader.uniforms.uForeMotion={value:u.comb.front};
-  shader.uniforms.uNapeMotion={value:u.comb.back};
-  shader.uniforms.uComb={value:u.comb.buffer};
-  shader.uniforms.uHairPower=u.power;
+  bindMotion(shader,u);
   shader.uniforms.uClose=u.comb.close;
   if(u.pixel)shader.uniforms.uPixel=u.pixel;
   shader.vertexShader=vertex+shader.vertexShader
+    .replace('#include <uv_vertex>',u.pixel?'vMapUv=vec2(.008,.986);vEmissiveMapUv=vMapUv;':'#include <uv_vertex>')
     .replace('#include <project_vertex>','#include <project_vertex>\n'+threadWidth)
     .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+move)
     .replace('#include <begin_vertex>','#include <begin_vertex>\n transformed+=hairShift;');
-  shader.fragmentShader='#define HAIR_FIBRE\nuniform float uClose;varying vec3 vFibre;varying vec2 vSilk;\n'+shader.fragmentShader
+  shader.fragmentShader='#define HAIR_FIBRE\nuniform float uClose;varying vec3 vFibre;varying vec2 vSilk;varying float vExposure;\n'+shader.fragmentShader
     .replace('#include <map_fragment>',`
       #include <map_fragment>
+      vec3 underCurl=vec3(0.);
+      if(vExposure<0.){
+        vec2 at=vMapUv*vec2(19.,11.);
+        vec2 sc=vec2(128./2048.,128./1024.);
+        vec2 tc=fract(at)*sc+vec2(8./2048.,8./1024.);
+        underCurl=textureGrad(map,tc,dFdx(at)*sc,dFdy(at)*sc).rgb;
+        diffuseColor.rgb=diffuse*(.12+1.24*underCurl.r)*vColor.rgb;
+      }
       if(vSilk.y<0.){
         float density=1.+vSilk.y;
         float noise=texture2D(map,vMapUv,-.81).r-.48;
@@ -214,6 +267,9 @@ function patch(shader){
         float across=abs(2.*fract(16.*vMapUv.x)-1.);
         float feather=smoothstep(.55,.99,across);
         diffuseColor.a*=1.-uClose*feather*clamp(.86-1.98*shade,.27,1.);
+        // У корня нет жёсткой поперечной кромки над соседним локоном.
+        float rootDistance=1.-fract(2.*vMapUv.y);
+        diffuseColor.a*=mix(1.,smoothstep(.006,.139,rootDistance+shade*.08),uClose);
         // На гребне плоская полоса обращена к камере ребром. Контур
         // здесь образуют круглые волоски, ширина которых считается отдельно.
         float grazing=abs(dot(normalize(vFibre),normalize(vViewPosition)));
@@ -222,6 +278,17 @@ function patch(shader){
         float distanceToEnd=fract(2.*vMapUv.y);
         diffuseColor.a*=smoothstep(.022,.183,distanceToEnd);
         diffuseColor.a*=1.-.155*uClose*vSilk.y*smoothstep(.48,.95,1.-distanceToEnd);
+      }
+    `)
+    .replace('#include <normal_fragment_begin>',`
+      #include <normal_fragment_begin>
+      // У основания кудрей соседние волоски повёрнуты по-разному.
+      // Один и тот же наклон меняет прямой свет и блик на краю.
+      if(vExposure<0. && uClose>0.){
+        vec3 crossF=cross(normal,vFibre);
+        vec3 alongF=cross(crossF,normal);
+        vec2 slope=underCurl.gb-.5;
+        normal=normalize(normal+1.01*uClose*(slope.y*alongF-slope.x*crossF));
       }
     `)
     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+light);
@@ -249,12 +316,28 @@ function patch(shader){
   }
 }
 
+// Обычная карта теней Three.js видит исходную геометрию. На стенде
+// сгибаем хвост и собираем пряди в точности как в цветном проходе.
+export function hairShadow(surface){
+  const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+  depth.onBeforeCompile=shader=>{
+    bindMotion(shader,surface.userData);
+    shader.uniforms.uWet=lightRig.uWet;
+    shader.vertexShader=vertex+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vec3 objectNormal=normal;\n'+move+'\n transformed+=hairShift;');
+  };
+  return depth;
+}
+
 export function hairSurface(hex,map,comb,layer='hair'){
   const c=new T.Color(hex||'#241812');
-  const light=c.r>.65;
-  c.multiplyScalar(light?1.06:c.r>.29?1.49:2.41);
+  // При окрашивании самый яркий канал может быть и зелёным.
+  const level=Math.max(c.r,c.g,c.b);
+  const light=level>.65;
+  const gain=light?1.06:level>.29?1.49:2.41;
+  c.multiplyScalar(gain);
   if(light)c.multiply(new T.Color(.978,.936,.914));
-  if(c.r<.08)c.multiply(new T.Color(1.42,1.53,1.64));
+  if(level*gain<.08)c.multiply(new T.Color(1.42,1.53,1.64));
   c.add(new T.Color(.004,.004,.0042));
   const m=new T.MeshLambertMaterial({
     color:c,map,vertexColors:true,alphaTest:.415,side:T.DoubleSide,

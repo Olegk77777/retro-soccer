@@ -77,7 +77,11 @@ export function guidesFor(kind){
   return guides;
 }
 // Смещения макушки, узлов и поперечный изгиб свободных кончиков.
-const values=g=>g.kind==='none'?0:6+g.rest.length+g.count*3;
+// Оси у лба, затылка и обоих висков. При повороте вокруг вертикали
+// правый и левый виски движутся в противоположных направлениях.
+const ANCHORS=[0,.173,.056, 0,.129,-.092, -.078,.144,-.007, .078,.144,-.007];
+export const CAP=ANCHORS.length;
+const values=g=>g.kind==='none'?0:CAP+g.rest.length+g.count*3;
 export function hairSize(look){
   const kind=groomKind(look);
   return values(guidesFor(kind));
@@ -142,7 +146,7 @@ function separate(p,i,body,world,pad){
   }
 }
 
-function constrain(p,g,body,world){
+function constrain(p,g,body,world,wet){
   const {links,rest,length,main}=g;
   const tied=g.kind==='tied';
   // Соседние локоны не должны ни занимать одно место, ни расходиться
@@ -152,14 +156,17 @@ function constrain(p,g,body,world){
       const a=links[k],b=links[k+1],width=links[k+2];
       const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
       const d=Math.sqrt(x*x+y*y+z*z+1e-12);
-      const min=width*(tied?.82:.68),max=width*(tied?1.18:1.34);
+      // Вода стягивает концы сильнее корней. Исходная ширина
+      // и дуги неизменны, их разделяют все игроки с одной стрижкой.
+      const join=1-wet*((a%ROW)/(ROW-3))**1.5*(tied?.27:.21);
+      const min=width*(tied?.82:.68)*join,max=width*(tied?1.18:1.34)*join;
       const f=(d-clamp(d,min,max))*.386/d;
       // Локон сопротивляется сдвигу поперёк волокон. На повороте
       // это удерживает порядок прядей по обе стороны от пробора.
-      const shear=(tied?.063:.015)+.114*clamp(d/width-1.18,0,1);
-      const u=x*f+shear*(x+rest[a]-rest[b]);
-      const v=y*f+shear*(y+rest[a+1]-rest[b+1]);
-      const w=z*f+shear*(z+rest[a+2]-rest[b+2]);
+      const shear=(tied?.063:.015)+wet*.046+.114*clamp(d/width-1.18,0,1);
+      const u=x*f+shear*(x+join*(rest[a]-rest[b]));
+      const v=y*f+shear*(y+join*(rest[a+1]-rest[b+1]));
+      const w=z*f+shear*(z+join*(rest[a+2]-rest[b+2]));
       const weight=tied&&a<ROW?.25:1;
       p[a]+=u*weight;p[a+1]+=v*weight;p[a+2]+=w*weight;
       p[b]-=u*(2-weight);p[b+1]-=v*(2-weight);p[b+2]-=w*(2-weight);
@@ -232,7 +239,7 @@ export class HairMotion{
     this.lead=g.lead;
     const n=values(g), base=n-g.count*3;
     this.pose=new Float32Array(n);
-    this.offsets=this.pose.subarray(6,base);
+    this.offsets=this.pose.subarray(CAP,base);
     this.tips=this.pose.subarray(base);
     this.start=new Float32Array(n);
     this.end=new Float32Array(n);
@@ -241,11 +248,11 @@ export class HairMotion{
     this.recoil=this.velocity.subarray(base);
     this.world=new Float64Array(base);
     this.point=new Float64Array(base);
-    this.strands=this.point.subarray(6);
+    this.strands=this.point.subarray(CAP);
     this.rest=new Float64Array(base);
     if(n) {
-      this.rest.set([0,.173,.056,0,.129,-.092]);
-      this.rest.set(g.rest,6);
+      this.rest.set(ANCHORS);
+      this.rest.set(g.rest,CAP);
     }
     this.prev=new Float64Array(16);
     this.axes=new Float64Array(16);
@@ -258,9 +265,9 @@ export class HairMotion{
     this.pose.fill(0);this.velocity.fill(0);this.start.fill(0);
   }
 
-  // Две точки описывают упругую макушку и затылок даже у короткой
+  // Четыре точки описывают движение поверхностного слоя короткой
   // стрижки. У длинной за ними следуют отдельные цепочки связанных узлов.
-  advance(dt,head,wind=ZERO_WIND,body=DEFAULT_BODY){
+  advance(dt,head,wind=ZERO_WIND,body=DEFAULT_BODY,wet=0){
     if(!this.pose.length||dt<=0&&this.ready)return;
     this.resume();
     const old=this.prev,q=this.axes,w=this.world,v=this.velocity;
@@ -280,7 +287,10 @@ export class HairMotion{
       head[8]-old[8],head[9]-old[9],head[10]-old[10]);
     const steps=Math.max(1,Math.ceil(dt*120),g.count?Math.ceil(rotation*4):0),h=dt/steps,h2=h*h;
     const fast=clamp(rotation/dt*.016-.18,0,.94);
-    const max=CROWN[this.kind]||CROWN.short;
+    // В мокром пучке на ту же площадь приходится больше массы.
+    // Вместе с прилипанием это гасит трепет, сохраняя инерцию поворота.
+    const max=(CROWN[this.kind]||CROWN.short)*(1-.24*wet);
+    const air=1/(1+.91*wet);
     const roots=1/max;
     const M=this.inv;
     for(let step=1;step<=steps;step++){
@@ -288,17 +298,24 @@ export class HairMotion{
       for(let j=0;j<16;j++)q[j]=old[j]+k*(head[j]-old[j]);
       if(!inverse(q,M)){this.reset();return}
       for(let i=0;i<p.length;i+=3){
-        const cap=i<6, lane=i-6,node=lane%ROW,free=lane>=g.main*ROW;
+        const cap=i<CAP, lane=i-CAP,node=lane%ROW,free=lane>=g.main*ROW;
         if(!cap&&!node){p[i]=r[i];p[i+1]=r[i+1];p[i+2]=r[i+2];continue}
         const f=cap?1:node/(ROW-3);
-        const ax=wind.x-v[i],ay=-v[i+1],az=wind.z-v[i+2];
+        let ax=wind.x-v[i],ay=-v[i+1],az=wind.z-v[i+2];
+        // Воздух легче обтекает волос вдоль оси. Проекция на текущее
+        // звено в мире остаётся корректной при наклоне игрока и разном росте.
+        if(!cap){
+          const tx=w[i]-w[i-3],ty=w[i+1]-w[i-2],tz=w[i+2]-w[i-1];
+          const along=.69*(ax*tx+ay*ty+az*tz)/(tx*tx+ty*ty+tz*tz+1e-12);
+          ax-=tx*along;ay-=ty*along;az-=tz*along;
+        }
         const drag=Math.min(12,Math.sqrt(ax*ax+ay*ay+az*az)*
-          (cap?.14:g.drag[lane/3]));
+          (cap?.14:g.drag[lane/3])*air);
         const x=w[i]+h*(v[i]+ax*h*drag)-q[12];
         const y=w[i+1]+h*(v[i+1]+(ay*drag-(cap?0:9.81))*h)-q[13];
         const z=w[i+2]+h*(v[i+2]+az*h*drag)-q[14];
-        const gain=cap?Math.exp(-h*45):Math.exp(-h*(8.2+1.8*(1-f)+fast*(free?147:87)));
-        const spring=h2*(cap?8*roots:g.spring[lane/3]);
+        const gain=cap?Math.exp(-h*(45+9*wet)):Math.exp(-h*(8.2+4.6*wet+1.8*(1-f)+fast*(free?147:87)));
+        const spring=h2*(cap?8*roots:g.spring[lane/3]*(1-.18*wet));
         let dx=d[i]+gain*(M[0]*x+M[1]*y+M[2]*z-r[i]-d[i])-spring*d[i];
         let dy=d[i+1]+gain*(M[3]*x+M[4]*y+M[5]*z-r[i+1]-d[i+1])-spring*d[i+1];
         let dz=d[i+2]+gain*(M[6]*x+M[7]*y+M[8]*z-r[i+2]-d[i+2])-spring*d[i+2];
@@ -311,8 +328,8 @@ export class HairMotion{
         p[i]=r[i]+dx;p[i+1]=r[i+1]+dy;p[i+2]=r[i+2]+dz;
       }
       if(g.count){
-        constrain(this.strands,g,body,q);
-        this.bendEnds(h,q,wind);
+        constrain(this.strands,g,body,q,wet);
+        this.bendEnds(h,q,wind,wet);
       }
       this.commit(q,1/h);
     }
@@ -322,31 +339,31 @@ export class HairMotion{
   // Тонкие кончики быстрее подхватывает воздух. Для каждой пряди
   // считаем дополнительный упругий изгиб от разницы сопротивлений
   // и ускорения последнего узла. Вдоль волоса вытяжки не добавляем.
-  bendEnds(h,m,wind){
+  bendEnds(h,m,wind,wet){
     const p=this.point,M=this.inv,g=this.guides,v=this.velocity,w=this.world;
     const t=this.tips,r=this.recoil;
     for(let lane=0;lane<g.count;lane++){
-      const i=6+(lane+1)*ROW-3,j=3*lane;
+      const i=CAP+(lane+1)*ROW-3,j=3*lane;
       const x=p[i],y=p[i+1],z=p[i+2];
       const vx=clamp((m[12]+m[0]*x+m[4]*y+m[8]*z-w[i])/h,-20,20);
       const vy=clamp((m[13]+m[1]*x+m[5]*y+m[9]*z-w[i+1])/h,-20,20);
       const vz=clamp((m[14]+m[2]*x+m[6]*y+m[10]*z-w[i+2])/h,-20,20);
       const dx=wind.x-vx,dy=-vy,dz=wind.z-vz;
-      const k=i/3-2;
-      const drag=h*g.drag[k]*.47*Math.min(13,Math.sqrt(dx*dx+dy*dy+dz*dz));
+      const k=(i-CAP)/3;
+      const drag=h*g.drag[k]*(.47-.28*wet)*Math.min(13,Math.sqrt(dx*dx+dy*dy+dz*dz));
       const ax=clamp(drag*dx+.129*(v[i]-vx),-.31,.31);
       const ay=clamp(drag*dy+.129*(v[i+1]-vy),-.31,.31);
       const az=clamp(drag*dz+.129*(v[i+2]-vz),-.31,.31);
       // Неявный шаг пружины выдерживает резкое торможение и столкновения.
-      const spring=h*(312+6*g.spring[k]);
-      const decay=1/(1+h*(18+spring));
+      const spring=h*(312+6*g.spring[k])*(1+.63*wet);
+      const decay=1/(1+h*(18+12*wet+spring));
       const a=t[j]+h*decay*(r[j]+M[0]*ax+M[1]*ay+M[2]*az-spring*t[j]);
       const b=t[j+1]+h*decay*(r[j+1]+M[3]*ax+M[4]*ay+M[5]*az-spring*t[j+1]);
       const c=t[j+2]+h*decay*(r[j+2]+M[6]*ax+M[7]*ay+M[8]*az-spring*t[j+2]);
       const u=x-p[i-3],f=y-p[i-2],l=z-p[i-1];
       const dot=(a*u+b*f+c*l)/(u*u+f*f+l*l+1e-12);
       const sx=a-u*dot,sy=b-f*dot,sz=c-l*dot;
-      const max=lane>=g.main?.0023:g.kind==='tied'?.011:.009;
+      const max=(lane>=g.main?.0023:g.kind==='tied'?.011:.009)*(1-.49*wet);
       const norm=Math.min(1,max/Math.sqrt(sx*sx+sy*sy+sz*sz+1e-16));
       r[j]=(sx*norm-t[j])/h;
       r[j+1]=(sy*norm-t[j+1])/h;

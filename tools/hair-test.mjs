@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { HairMotion, groomKind, hairSize, guidesFor, LINKS } from '../src/hair-motion.js';
+import { HairMotion, groomKind, hairSize, guidesFor, CAP, LINKS } from '../src/hair-motion.js';
 
 const dt=1/60, stride=(LINKS+1)*3, calm={x:0,z:0};
 const head=(x=0,z=0,turn=0,y=1.72)=>{
@@ -64,7 +64,7 @@ test('№6 · лысая голова на портрете, в матче и п
 for(const kind of ['tied','loose']){
   test(kind+' · в разгоне концы отстают, изгиб меняется по длине, корни остаются на месте',()=>{
     const {poses,err,m}=run(kind);
-    const h=m.lead*stride+6,end=h+3*LINKS;
+    const h=m.lead*stride+CAP,end=h+3*LINKS;
     // В нулевой позе волосы лежат на спине. Бег поднимает их назад.
     const air=poses.slice(42,74);
     assert.ok(air.some(p=>p[end+2]<-.035),'Поток не поднял концы');
@@ -172,11 +172,59 @@ for(const kind of ['tied','loose']){
       const a=f*Math.PI/2,s=Math.sin(a),c=Math.cos(a);
       const transform=[c,s,0,0,-s,c,0,0,0,0,1,0,0,1.72-1.615*f,0,1];
       m.advance(dt,transform,{x:1,z:1});
-      for(let i=7;i<m.world.length;i+=3){
-        if((i-7)%stride)clearance=Math.min(clearance,m.world[i]);
+      for(let i=CAP+1;i<m.world.length;i+=3){
+        if((i-CAP-1)%stride)clearance=Math.min(clearance,m.world[i]);
       }
       assert.ok(maxLengthError(m)<.00001);
     }
     assert.ok(clearance>=.01&&clearance<.049,'Зазор над газоном '+clearance);
   });
 }
+
+for(const kind of ['loose','tied']){
+  test(kind+' · вода уменьшает парусность и разлёт кончиков, длина и корни сохраняются',()=>{
+    function blow(wet) {
+      const m=new HairMotion(kind);
+      let tips=0,deflection=0,error=0,fan=0;
+      for(let i=0;i<225;i++){
+        // Одинаковый поперечный порыв и его затухание на обеих причёсках.
+        const gust=i>=40&&i<147?6:0;
+        m.advance(dt,head(),{x:gust,z:0},undefined,wet);
+        error=Math.max(error,maxLengthError(m));
+        if(i>105&&i<143) {
+          const k=m.lead*stride+3*LINKS;
+          deflection+=m.offsets[k];
+          for(const x of m.tips)tips+=x*x;
+          for(let j=0;j<m.guides.links.length;j+=3) {
+            const a=m.guides.links[j],b=m.guides.links[j+1],p=m.strands;
+            if(a%stride===3*LINKS)fan+=Math.hypot(p[a]-p[b],p[a+1]-p[b+1],p[a+2]-p[b+2]);
+          }
+        }
+      }
+      assert.ok(error<.00001 && m.pose.every(Number.isFinite));
+      return {deflection,tips,fan};
+    }
+    const dry=blow(0),wet=blow(1);
+    assert.ok(wet.deflection>0&&wet.deflection<.8*dry.deflection,'Ветер несёт мокрую прядь как сухую');
+    assert.ok(wet.tips<dry.tips*.59,'Кончики не слиплись');
+    assert.ok(wet.fan<dry.fan*.94,'Хвост не собрался');
+    assert.deepEqual(blow(0),dry,'Влажность перешла на другого игрока');
+  });
+}
+
+test('При развороте виски отстают в разные стороны, а при перемотке возвращаются точно',()=>{
+  const m=new HairMotion('short'),frame=new Int16Array(hairSize({hair:'short'}));
+  let twist=0;
+  for(let f=0;f<52;f++){
+    m.advance(dt,head(0,0,Math.min(1.46,f*.071)));
+    assert.equal(m.pose.length,12);
+    twist=Math.max(twist,Math.abs(m.pose[8]-m.pose[11]));
+    if(f===15)m.write(frame,0);
+  }
+  assert.ok(twist>.001 && twist<=.0101);
+  const live=m.pose.slice();
+  m.read(frame,0,0,0);
+  assert.ok(maxError(m.pose,Array.from(frame,n=>n/50000))<.000001);
+  m.resume();
+  assert.deepEqual(m.pose,live);
+});

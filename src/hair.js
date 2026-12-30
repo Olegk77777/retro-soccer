@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { HairMotion, groomKind } from './hair-motion.js';
 import { combGeometry } from './hair-groom.js';
-import { Comb, hairSurface } from './hair-light.js';
+import { Comb, hairSurface, hairShadow } from './hair-light.js';
 
 // Профиль головы, СВЕРЕННЫЙ с tools/build-player-mesh.py → HEAD.
 // (мировая высота в метрах, полуширина по X, полуглубина по Y, сдвиг по Y).
@@ -200,8 +200,40 @@ function strandTexture() {
   const atlas=document.createElement('canvas');
   atlas.width=2048;atlas.height=1024;
   const tex=atlas.getContext('2d');
+  // В углу за круглой развёрткой головы остаётся место для ворса.
+  // Делаем бесшовный образец с запасом для сглаживания на границе.
+  // Красный канал несёт толщину завитка, зелёный и синий — наклон.
+  const pile=document.createElement('canvas');
+  pile.width=pile.height=144;
+  const under=pile.getContext('2d');
+  under.fillStyle='#278080';
+  under.fillRect(0,0,144,144);
+  for(let i=0;i<138;i++){
+    const x=8+128*rnd(),y=8+128*rnd(),a=6.283*rnd();
+    const r=3.5+9*rnd(),e=.38+.5*rnd(),turn=2.1+4*rnd();
+    const tone=55+139*rnd();
+    for(let j=0;j<7;j++){
+      const radius=r*(.78+.48*rnd()),start=rnd()*1.9;
+      const val=j?Math.round(tone*(.51+.72*rnd())):22;
+      under.lineWidth=j?.53+rnd():6;
+      under.globalAlpha=j?.68:.83;
+      const dx=x+2.2*rnd(),dy=y+2.2*rnd();
+      for(let u=dx-128;u<165;u+=128)for(let v=dy-128;v<165;v+=128){
+        if(u<-18||v<-18)continue;
+        for(let k=0;k<8;k++){
+          const t=start+k*turn/8,angle=a+Math.atan2(e*Math.cos(t),-Math.sin(t));
+          const bright=Math.round(val*(.83+.17*Math.cos(t*2-1)));
+          under.strokeStyle='rgb('+bright+','+Math.round(127+115*Math.sin(angle))+','+Math.round(127+115*Math.cos(angle))+')';
+          under.beginPath();
+          under.ellipse(u,v,radius,radius*e,a,t,t+turn/8+.04);
+          under.stroke();
+        }
+      }
+    }
+  }
   function crown(){
     tex.drawImage(c,0,0,1024,1024);
+    tex.drawImage(pile,0,880);
     tex.fillStyle='#808080';
     tex.fillRect(0,0,30,32);
   }
@@ -219,7 +251,7 @@ function strandTexture() {
   strands.anisotropy=4;
   // Сразу доступна процедурная основа. В неё же загружается карта
   // волокон, одна на все стрижки. Не меняем материал после компиляции.
-  const radial=new THREE.ImageLoader().loadAsync('./textures/faces/strands.jpg?v=screen154').then(img=>{
+  const radial=new THREE.ImageLoader().loadAsync('./textures/faces/strands.jpg?v=hair152').then(img=>{
     g.resetTransform();
     g.globalAlpha=.86;
     g.drawImage(img,0,0,768,768);
@@ -243,7 +275,7 @@ function strandTexture() {
     crown();
     strands.needsUpdate=true;
   }).catch(()=>console.warn('Нет карты макушки, оставляем базовые пряди'));
-  const locks=new THREE.ImageLoader().loadAsync('./textures/faces/locks.png?v=screen154').then(img=>{
+  const locks=new THREE.ImageLoader().loadAsync('./textures/faces/locks.png?v=hair152').then(img=>{
     tex.clearRect(1024,0,1024,1024);
     tex.drawImage(img,1024,0,1024,1024);
     strands.needsUpdate=true;
@@ -258,7 +290,7 @@ function capGeometry(style,variant,kind) {
   const volume=style==='short' ? [.29,.79,.47,.57,.65,.81,.24,.62][variant]
     : curly ? (variant%2 ? .33 : .66) : long ? .30:1;
   const swept=long ? .14 : tight || curly ? 0 : [.0,-1,.29,.89,.18,-.94,0,.16][variant];
-  const grain=curly ? .0031 : tight ? .00038 : long ? .00074 : .00134;
+  const grain=curly ? .00158 : tight ? .00038 : long ? .00074 : .00134;
   const verts=[],tones=[],idx=[],uv=[],bind=[],fibre=[];
   const tau=Math.PI*2;
   const rows=[-.04,0,.027,.075,.14,.225,.315,.415,.52,.61,.69,.765,.836,.903,.956];
@@ -276,7 +308,7 @@ function capGeometry(style,variant,kind) {
   }
   // Основание погружено в кожу. Толщина отсчитывается от местной
   // кромки, даже если линия лба высоко на виске.
-  function strand(a,t,store=true) {
+  function strand(a,t) {
     const low=hairline(style,variant,a);
     const layer=Math.max(0,t);
     const sin=Math.sin(a), cos=Math.cos(a);
@@ -290,7 +322,7 @@ function capGeometry(style,variant,kind) {
     const root=t<0 ? -.005 : -.0006-startSide+
       ((style==='buzz'?.0018:.0038)+startSide)*ease(0,.081,t);
     const band=top*.69+.31*layer;
-    const contour=1+.51*swept*sin+.17*Math.cos(2*a+variant)*crown;
+    const contour=1+(.51*swept*sin+.17*Math.cos(2*a+variant))*crown;
     const wave=.44*Math.sin(11*a+layer*7+variant)+.38*Math.cos(19*a-12*layer)
              + .19*Math.cos(37*a+variant+13*layer);
     const curl=curly ? .47*Math.cos(28*layer+16*a)+.39*Math.cos(21*a-22*layer) : 0;
@@ -305,12 +337,22 @@ function capGeometry(style,variant,kind) {
       (long?.00191*top:.00235*trim*ease(0,.13,t));
     const taper=1-ease(1.817,1.818,z);
     const x=(p[1]+thick)*sin*taper+.011*swept*top;
-    const y=z-HEAD_BONE_Z+top*(st.lift*volume*(.78+.22*contour)+(loft-growth)*.78);
+    const y=z-HEAD_BONE_Z+top*(st.lift*volume*(.78+.22*contour)+(loft-growth)*.78*crown);
     // Начало координат кости на 4–5 мм впереди профиля GLB.
     // Если это пропустить, на затылке кожа режет даже середину стрижки.
     const depth=((p[2]+thick)*cos-p[3])*taper-.008*(1-taper)-.00445-.0024*Math.abs(swept)*top;
-    if(!store)return [x,y,depth];
-    verts.push(x,y,depth);
+    // Под кудрями нет гладкого купола. Рельеф задаём в координатах
+    // головы, чтобы не получить звезду из сходящихся на макушке рёбер.
+    if(curly){
+      const dx=x*297,dy=(y-.095)*275,dz=(depth+.009)*314;
+      const roll=.48*Math.sin(dx+.68*dy+variant)*Math.cos(1.17*dz-.86*dy)
+        +.32*Math.sin(.71*dz+1.15*dx-dy)+.2*Math.cos(1.45*dx-1.12*dz);
+      // На затылке под коротким срезом остаётся плотный слой корней.
+      // Глубокие впадины между локонами начинаются выше этого слоя.
+      const nape=ease(-.07,-.82,cos)*ease(.0,.15,layer)*ease(.48,.255,layer);
+      const tuft=.0026*nape+ease(.04,.24,layer)*(.0032*roll-.0018)*(1.-.82*nape);
+      verts.push(x+tuft*x*10,y+tuft*(y-.095)*8.4,depth+tuft*(depth+.009)*8.9);
+    }else verts.push(x,y,depth);
     const tilt=a+variant*1.32+(.64*swept+.045)*top+.021*wave;
     const r=.49*(1-layer);
     uv.push(.25+.5*r*Math.sin(tilt),.5+r*Math.cos(tilt));
@@ -320,7 +362,7 @@ function capGeometry(style,variant,kind) {
     // у виска прорастают через этот слой до того, как он станет плотным.
     const shade=ease(.012,.27,layer);
     const roots=(.35+.65*shade)*(1.-.29*part*Math.abs(swept));
-    const ribbon=.81+.155*Math.sin(39*tilt+1.4*wave);
+    const ribbon=curly ? .79 : .81+.155*Math.sin(39*tilt+1.4*wave);
     const value=Math.max(.128,(.84+.81*band+.21*wave+.13*curl)*roots*ribbon);
     const base=style==='buzz' ? .52*value+.63*roots+.55*(1.-shade) : long ? .57*value+.29*roots:value*1.05+.23*trim*(1.-shade);
     tones.push(base*1.002,base,base*(.955+.12*(1.-shade)));
@@ -369,23 +411,41 @@ function capGeometry(style,variant,kind) {
     field.push(l+i,l+j,top,root0+i,root0+j,b+i,root0+j,b+j,b+i);
   }
   orientOutward(verts,field);
-  const {normals,capSize,filaments}=combGeometry({verts,idx,tones,uv,bind,fibre,field},kind,variant,
-    (a,t)=>strand(a,t,false));
+  // Локоны растут на уже вычисленной поверхности. Между соседними
+  // меридианами интерполируем её координаты. Так не нужно заново считать
+  // профиль лба, пробор и высоту кости для каждого шага мелкого завитка.
+  function surface(a,t){
+    t=Math.min(1,Math.max(0,t));
+    const u=((a/tau)%1+1)%1*n,j=Math.floor(u)%n,x=u-Math.floor(u);
+    let row=1;
+    while(row+1<rows.length && t>rows[row+1])row++;
+    const k=row+1;
+    const y=(t-rows[row])/((rows[k]??1)-rows[row]);
+    const i0=3*(row*n+j),i1=3*(row*n+(j+1)%n);
+    const j0=k===rows.length?3*top:i0+3*n;
+    const j1=k===rows.length?3*top:i1+3*n;
+    const at=d=>(verts[i0+d]*(1-x)+verts[i1+d]*x)*(1-y)+(verts[j0+d]*(1-x)+verts[j1+d]*x)*y;
+    return [at(0),at(1),at(2)];
+  }
+  const {normals,capSize,filaments,gather}=combGeometry({verts,idx,tones,uv,bind,fibre,field},kind,variant,surface);
   const near=new THREE.BufferGeometry();
   // Геометрию стрижки храним один раз, сжатые оси и веса делят
   // все футболисты с этой стрижкой, в том числе на дальней камере.
   near.setAttribute('position',new THREE.BufferAttribute(
     Int16Array.from(verts,x=>Math.round(x*32767)),3,true));
-  near.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
+  // Оттенки в светлых прядях бывают выше единицы. Половинная точность
+  // сохраняет этот диапазон. Для единичных направлений хватает байта.
+  near.setAttribute('color',new THREE.Float16BufferAttribute(tones.map(THREE.DataUtils.toHalfFloat),3));
   near.setAttribute('uv',new THREE.BufferAttribute(Uint16Array.from(uv,x=>Math.round(x*65535)),2,true));
   near.setAttribute('binding',new THREE.BufferAttribute(
     Int16Array.from(bind,(x,i)=>i%4?Math.round(8192*x):x),4));
-  near.setAttribute('fibre',new THREE.BufferAttribute(Int16Array.from(fibre,x=>Math.round(x*32767)),3,true));
+  near.setAttribute('fibre',new THREE.BufferAttribute(Int8Array.from(fibre,x=>Math.round(x*127)),3,true));
+  near.setAttribute('gather',new THREE.BufferAttribute(gather,4,true));
   near.setIndex(idx);
   near.computeVertexNormals();
   near.attributes.normal.array.set(normals,3*capSize);
   near.setAttribute('normal',new THREE.BufferAttribute(
-    Int16Array.from(near.attributes.normal.array,x=>Math.round(x*32767)),3,true));
+    Int8Array.from(near.attributes.normal.array,x=>Math.round(x*127)),3,true));
   const far=new THREE.BufferGeometry();
   for(const [name,attr] of Object.entries(near.attributes))far.setAttribute(name,attr);
   far.setIndex(field);
@@ -415,6 +475,7 @@ export class HairRig {
     const cap=this.cap=new THREE.Mesh(this.cuts.near,mat);
     cap.scale.set(hs.x/scale.x,hs.y/scale.y,hs.z/scale.z);
     cap.frustumCulled=false;
+    cap.customDepthMaterial=hairShadow(mat);
     this.bone.add(cap);
     const veil=hairSurface(look?.hairColor,mat.map,this.comb,'fringe');
     veil.userData.power=mat.userData.power;
@@ -447,7 +508,7 @@ export class HairRig {
         bone.getWorldPosition(point).applyMatrix4(rel).toArray(this.body,i*3);
       }
     }
-    this.motion.advance(dt,this.cap.matrixWorld.elements,CONFIG.atmosphere.wind,this.body);
+    this.motion.advance(dt,this.cap.matrixWorld.elements,CONFIG.atmosphere.wind,this.body,CONFIG.weather.wet?1:0);
   }
   render(range){
     if(!this.cap)return;

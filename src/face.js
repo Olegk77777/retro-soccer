@@ -198,7 +198,11 @@ export function faceTexture(look = {}, shout = false) {
   // полутон на щеках. Оставляем тот же уровень яркости у шеи.
   skin[2]+=Math.round(16*(1-skin[0]/260));
   skin[1]-=1;
-  const hairCol = parseHex(look.hairColor || '#241812');
+  // Яркая краска остаётся на прядях. Под стрижкой видны натуральные
+  // корни, тот же пигмент задаёт брови и щетину.
+  const colour=parseHex(look.hairColor || '#241812');
+  const dye=smooth(12,58,Math.max(colour[1],colour[2])-colour[0]);
+  const hairCol=mix(colour,[32,23,20],dye);
   const seed = hash(look.name || 'без имени');
 
   // Тени и света лица строим ОТ ТОНА КОЖИ, а не фиксированными серыми: на

@@ -2,6 +2,8 @@
 // шаг и волосы. По ?pose=run&t=.35 можно отдельно разобрать исходный клип.
 // ?fit=1 вписывает в контрольный кадр даже лежащего вратаря.
 import * as T from 'three';
+import { CONFIG } from '../src/config.js';
+import { groomKind } from '../src/hair-motion.js';
 import { PACK } from '../src/pack.js';
 import { Player } from '../src/player.js';
 import { kitTextureWithNumber } from '../src/kitnum.js';
@@ -42,7 +44,7 @@ let autoYaw=null;
 let shot = qs.get('view') || (qs.has('gnm')?'face':'full');
 let course=false,courseClock=0;
 let between=null, fromTurn=0, fromRate=0;
-const styles={tied:'Хвост',loose:'Распущенные',short:'Короткие',thin:'Короткие',afro:'Кудри',none:'Без волос'};
+const styles={tied:'Хвост',loose:'Распущенные',short:'Короткие',thin:'Под машинку',buzz:'Ёжик',afro:'Кудри',none:'Без волос'};
 const examples=new Map();
 const moods=['match','effort','press','goal','smile','regret'];
 let mood=moods.includes(qs.get('expression')) ? qs.get('expression'):'match';
@@ -271,9 +273,8 @@ function directGaze(x,y){
 function hairExamples(){
   for(const [side,roster] of PACK.teams.entries()){
     for(const [index,look] of roster.squad.entries()){
-      if(look.hair!=='long'||examples.has(look.groom))continue;
-      const kind=look.groom;
-      if(kind!=='tied'&&kind!=='loose')continue;
+      const kind=groomKind(look);
+      if(!['loose','tied','short','afro'].includes(kind)||examples.has(kind))continue;
       examples.set(kind,{side,index});
       const button=document.createElement('button');
       button.dataset.id=kind;
@@ -822,6 +823,15 @@ async function main(){
   $('night').onchange();
   $('lab').open=qs.has('pose') || qs.has('fit') || qs.has('lab');
   hairExamples();
+  // На стенде погода действует на те же материалы и шаг физики, что в игре.
+  // На паузе меняется только вид. Следующий такт уже учитывает вес воды.
+  const wet=$('hair-wet');
+  wet.checked=qs.get('weather')==='rain';
+  wet.onchange=()=>{
+    CONFIG.weather.wet=wet.checked;
+    lightRig.uWet.value=wet.checked?1:0;
+  };
+  wet.onchange();
   $('hair-slow').checked=qs.get('slow')==='1';
   $('hair-physics').checked=qs.get('physics')!=='0';
   play(playing);
