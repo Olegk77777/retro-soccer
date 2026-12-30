@@ -46,6 +46,7 @@ export const lightRig = {
   uDrift: { value: new THREE.Vector3() },
   uReflection: { value: CONFIG.atmosphere.live.reflection },
   uFlashes: { value: new THREE.Vector4() },   // вспышки у четырёх сторон чаши
+  uLamps: { value: 0 },                       // горят ли мачты, в непогоду и днём
 };
 export const windPattern = /* glsl */ `
   uniform vec3 uDrift;
@@ -63,6 +64,7 @@ const surface =
   uniform float uWet,uWetTime;
   uniform vec3 uWinter;
   uniform vec4 uFlashes;
+  uniform float uLamps;
   uniform vec3 uSky[4];
   uniform vec4 uAir;
   uniform vec3 uSector[2], uFire[2];
@@ -94,19 +96,26 @@ const surface =
     float sheen=.21+.79*grazing*grazing;
     float fibre=clamp(.5+grain*1.49+lean*.49,.08,1.08);
     vec3 sky=stadiumRadiance(point,R,.74);
-    vec3 light=sky*(.05+.12*fibre)+vec3(.006,.009,.012);
+    vec3 light=sky*(.03+.075*fibre)+vec3(.004,.006,.008);
     if(uDay>.5){
       vec3 sun=normalize(vec3(uRoof.x,1.,uRoof.y));
       vec3 hue=mix(vec3(.96,.96,.95),vec3(1.,.75,.48),uAir.y);
       light+=hue*grassFlash(sun,R,nap,fibre)*sunLight*1.42;
     }
-    if(uFlood>0.) {
-      vec3 flood=vec3(.010,.017,.029);
+    if(uLamps>0.) {
+      // Мокрое поле — тысячи маленьких зеркал с разным наклоном. От каждой
+      // мачты к камере тянется рваная дорожка: узкое яркое ядро и широкая
+      // слабая кайма. Вдоль взгляда она длиннее, чем поперёк.
+      vec3 flood=vec3(.006,.010,.017);
       for(int i=0;i<4;i++){
-        vec3 L=normalize(uFloods[i]-point);
-        flood+=uMastTint[i]*lamp[i]*grassFlash(L,R,nap,fibre)*.86;
+        vec3 H=normalize(normalize(uFloods[i]-point)+V);
+        vec2 s=H.xz/max(.12,H.y)-slope*.16;
+        float r=dot(s,s), graze=1.-clamp(dot(V,H),0.,1.);
+        float f=.05+.95*graze*graze*graze*graze*graze;
+        flood+=uMastTint[i]*lamp[i]*f*(exp(-r*230.)*(2.+9.*fibre*fibre)
+          +exp(-r*30.)*(.34+fibre)+exp(-r*6.)*.10)*(.34+.9*water)*2.6;
       }
-      light+=flood*uFlood;
+      light+=flood*uLamps;
     }
     return light*sheen*(.19+water*1.44)*(.47+.76*fibre);
   }
@@ -261,6 +270,9 @@ export function surfaceLight(shader, kind) {
     player:`
       outgoingLight*=mix(1.,skyLight(vStadium),.72*(1.-solarKey));
       if(uDay>.5) {
+        // Забежал под тень крыши — гаснет вместе с травой. Под сплошными
+        // тучами прямого солнца нет, и делить поле на две части нечем.
+        outgoingLight*=mix(mix(vec3(.54,.59,.71),vec3(1.),max(solarKey,1.-uFront.w)),vec3(1.),uFlood);
         // У травы заполняющий свет зеленее, верх плеч и макушка видят небо.
         float up=dot(normal,viewMatrix[1].xyz);
         vec3 bounce=mix(vec3(.091,.135,.062),vec3(.08,.112,.16),smoothstep(-.84,.43,up));
@@ -499,7 +511,7 @@ export function surfaceLight(shader, kind) {
       } else lit=vec3(0.);
       vec4 lamp=vec4(0.), clear=vec4(0.);
       vec3 whiteNight=vec3(0.), sheen=vec3(0.);
-      if(uFlood>0.) {
+      if(uLamps>0.) {
         clear=uMastLevel*floodOpen(p);
         lamp=mastPools(p)*clear;
         whiteNight=nightLight(p,lamp);
@@ -518,7 +530,13 @@ export function surfaceLight(shader, kind) {
         }
         key*=vec3(1.08,1.02,.66)*(1.-cloud(p)*.13);
         lit=mix(lit,mix(key,whiteNight,white),uFlood);
-        sheen*=uFlood*uNightKey.x*(1.-white)*(1.-.8*torn)*(1.-.45*scuff)*(1.-.62*uWet);
+        // Под тучами и на закате мачты добавляют к дневному свету немного:
+        // видны их пятна и слабый крест теней, но время суток то же.
+        float early=max(0.,uLamps-uFlood);
+        lit+=(key-uNightFill)*.26*early;
+        // На мокрой и сухой траве держится последний розовый свет неба.
+        lit+=vec3(.62,.38,.46)*(.12*uAir.w);
+        sheen*=(uFlood+.4*early)*uNightKey.x*(1.-white)*(1.-.8*torn)*(1.-.45*scuff)*(1.-.62*uWet);
         if(uNightKey.y>.0) {
           // Капли на концах травинок. Поле под низким углом сереет и блестит,
           // а там, где пробежали и проехали, роса сбита и след темнее.
@@ -543,13 +561,13 @@ export function surfaceLight(shader, kind) {
         }
       }
       if(uWet>.5) {
-        vec3 damp=mix(vec3(.84,.84,.83),vec3(.54,.57,.60),soil.b);
+        vec3 damp=mix(vec3(.80,.84,.72),vec3(.52,.58,.48),soil.b);
         outgoingLight*=mix(damp,vec3(.91),white);
       }
       if(uWinter.x>.0) {
         // Рассеянный свет облаков. Тени на снегу чуть холоднее, чем на траве.
-        vec3 overcast=vec3(.84,.912,.947)*skyFactor;
-        lit=mix(lit,mix(overcast,whiteNight*vec3(.67,.755,.86)+vec3(.02,.035,.07),uFlood),.80);
+        vec3 overcast=vec3(.86,.94,1.0)*skyFactor+(whiteNight-uNightFill)*.22*max(0.,uLamps-uFlood);
+        lit=mix(lit,mix(overcast,whiteNight*vec3(.60,.66,.73)+vec3(.015,.03,.065),uFlood),.92);
         sheen*=1.-.8*min(1.,uWinter.x);
       }
       outgoingLight=outgoingLight*lit+sheen*(.55+outgoingLight*3.);
@@ -626,6 +644,8 @@ export class StadiumLight {
     this.skyMode='variable';
     this.grade=[1,1,1,1];
     this.levels=[0,1];
+    this.lit=[1,1,1,1];
+    this.lamp=1;
     this.tint=new THREE.Color();
     masts.forEach((m,i)=>floodRig.uFloods.value[i].set(m.x,m.y,m.z));
     const F=CONFIG.field,B=CONFIG.boards;
@@ -683,8 +703,15 @@ export class StadiumLight {
       const ball=match.ball.mesh;
       airRig.uFogBall.value.copy(ball.position).setW(ball.visible?CONFIG.ball.radius*ball.scale.x:0);
     } else airRig.uFogBall.value.w=0;
-    const {x,z,cover,sun,seconds,warm,flood}=state;
-    const mix=(a,b)=>a+(b-a)*flood;
+    const {x,z,cover,sun,seconds,warm,flood,dark,dusk}=state;
+    const mix=(a,b)=>a+(b-a)*flood, exposed=(a,b)=>a+(b-a)*dark;
+    // Прожекторы включают и днём, когда ливень, снег или туман съедают свет.
+    const gloom=this.wet?.72:foggy?.62:snow?.58:0;
+    let lamps=0;
+    for(let i=0;i<4;i++)lamps+=.25*(this.lit[i]=Math.max(gloom?1:0,THREE.MathUtils.smoothstep(dusk,.27+.024*i,.325+.024*i)));
+    lamps=lightRig.uLamps.value=Math.max(flood,gloom?gloom+.18*Math.min(1,3*dusk):.8*lamps);
+    // Доля дневного света, на фоне которого горит лампа.
+    const seen=flood+.62*(lamps-flood);
     const day=flood<1;
     this.flood=lightRig.uFlood.value=flood;
     // До розыгрыша свет стоит, а рябь в лужах следует за дождём.
@@ -715,13 +742,13 @@ export class StadiumLight {
     if(snow)this.sky.groundColor.lerp(this.tint.set(0xbccbd6),.50);
     this.sky.intensity=mix(p.ambient*(1+.23*cloud),L.hemiIntensity*v.sky);
     const iris=p.exposure*(1+.10*cloud);
-    this.exposure=mix(iris,v.exposure);
-    for(let i=0;i<4;i++) this.grade[i]=mix(p.grade[i],N.grade[i]);
-    for(let i=0;i<2;i++) this.levels[i]=snow||foggy ? [0,.97][i] : mix(p.levels[i],N.levels[i]);
+    this.exposure=exposed(iris,v.exposure);
+    for(let i=0;i<4;i++) this.grade[i]=exposed(p.grade[i],N.grade[i]);
+    for(let i=0;i<2;i++) this.levels[i]=snow||foggy ? [0,.97][i] : exposed(p.levels[i],N.levels[i]);
     this.grade[0]*=1-.09*cloud*(1-flood)-(this.wet ? .09 : 0);
     this.grade[1]-=.026*cloud*(1-flood);
     this.fog.near=this.wet?mix(32,20):mix(p.near,haze.near);
-    this.fog.far=this.wet?mix(194,186)/v.haze:mix(p.far-28*cloud,haze.far/v.haze);
+    this.fog.far=this.wet?mix(262,232)/v.haze:mix(p.far-28*cloud,haze.far/v.haze);
     this.haze.set(this.wet?0xaebdc7:p.fog).lerp(this.tint.set(0x99aac2),.55*cloud);
     this.fog.color.copy(this.haze).lerp(this.tint.set(this.wet?0x48546f:haze.color),flood)
       .multiplyScalar(mix(1,v.air));
@@ -731,15 +758,17 @@ export class StadiumLight {
       this.fog.near=68;
       this.fog.far=foggy?214:197;
       this.fog.color.set(0xb2bdc5).lerp(this.tint.set(0x566783),flood);
-      this.grade[0]*=foggy?1.13:1.035;
-      if(snow)this.exposure*=mix(.97,.94);
+      this.grade[0]*=foggy?1.13:1.12;
+      // Белое поле под тёплым светофильтром розовеет.
+      if(snow) { this.grade[1]=1.12; this.grade[2]*=.25; }
     }
     airState(p,state,this.wet);
     // Луна за матч проходит несколько градусов вместе с часами неба.
     const moon=airRig.uMoon.value, turn=-2.52+.00011*elapsed;
     moon.set(Math.sin(turn)*.92,.40+.00002*elapsed,Math.cos(turn)*.92,
       this.weather==='dry'?THREE.MathUtils.smoothstep(flood,.55,1):0);
-    airRig.uLampAir.value=NF.air*v.air*flood*(foggy?3.6:snow?2.1:this.wet?1.5:1);
+    airRig.uLampAir.value=NF.air*v.air*seen*(foggy?3.6:snow?2.1:this.wet?1.5:1);
+    this.lamp=seen;
     this.glare=NF.glare*v.glow;
     data.midges.points.visible=flood>.86 && this.weather==='dry';
     data.flashes.material.uniforms.uGain.value=A.flashes.gain*mix(.14,1);
@@ -763,17 +792,19 @@ export class StadiumLight {
     floodRig.uNightKey.value.set(NF.sheen,dew,NF.shade,0);
     for (let i=0;i<this.lamps.length;i++) {
       const start=.5+.5*THREE.MathUtils.smoothstep(this.warm,.35+.55*i,2.1+.55*i);
-      const m=this.lamps[i], weight=L.weights[i]*v[C.channels[i]]*start;
-      this.weights[i]=weight*flood;
+      const m=this.lamps[i], weight=L.weights[i]*v[C.channels[i]]*start*this.lit[i];
+      this.weights[i]=weight*(flood+.26*(lamps-flood));
       this.rim.uRimW.value[i]=weight;
       m.intensity=L.mastIntensity*this.weights[i]*C.focus;
-      m.color.set(C.tint[i]);
+      // Холодная металлогалогенная лампа первые секунды светит розовым.
+      m.color.set(C.tint[i]).lerp(this.tint.set(0xff9d86),.7*(1-this.lit[i]));
       // Роль мачты для фигур и для газона разная. Траву все четыре
       // освещают почти поровну, поэтому крест теней виден у каждого.
       const role=NF.level[i]*weight/(L.weights[i]*C.base[C.channels[i]]);
       floodRig.uMastLevel.value.setComponent(i,role);
-      floodRig.uMastTint.value[i].fromArray(NF.tint[i]);
-      data.glass[i].color.set(0x7b8287).lerp(this.tint.copy(m.color).multiplyScalar(NF.lamp*v.glow*(.7+.3*weight)),flood);
+      const hue=floodRig.uMastTint.value[i].fromArray(NF.tint[i]), cold=1-this.lit[i];
+      hue.set(hue.x*(1+.25*cold),hue.y*(1-.18*cold),hue.z*(1-.30*cold));
+      data.glass[i].color.set(0x7b8287).lerp(this.tint.copy(m.color).multiplyScalar(NF.lamp*v.glow*(.7+.3*weight)),seen*this.lit[i]);
     }
 
     // Свет от реальных файеров. Берём те же возраст, цвет и дрожание,

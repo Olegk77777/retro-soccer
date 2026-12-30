@@ -118,10 +118,10 @@ export const filmGLSL=/* glsl */`
       float cone=max(0.,dot(sun,mirror));
       reflected+=vec3(1.,.84,.58)*sunLight*pow(cone,166.)*2.6;
     }
-    if(uFlood>0.)for(int i=0;i<4;i++) {
+    if(uLamps>0.)for(int i=0;i<4;i++) {
       vec3 l=normalize(uFloods[i]-point);
       float cone=max(0.,dot(l,mirror));
-      reflected+=uMastTint[i]*lamps[i]*uFlood*pow(cone,210.)*7.4;
+      reflected+=uMastTint[i]*lamps[i]*uLamps*(pow(cone,520.)*9.+pow(cone,60.)*.35);
     }
     vec3 bed=mix(base*vec3(.72,.53,.43),vec3(.043,.032,.022)*(.63+.47*soil.b),.68*deep);
     // Взмученная в вытоптанных местах вода теплее у дна.

@@ -44,10 +44,17 @@ const vertex=/* glsl */`
     disk=position.xy;
     vec2 shape=disk*vec2(flutter*.52+.5,1.21);
     vec2 tilt=vec2(shape.x-.22*shape.y,shape.y);
-    view.xy+=w*tilt;
+    // За полевую выдержку хлопок успевает сместиться. Вблизи камеры он
+    // виден короткой чертой, вдали остаётся точкой.
+    vec3 fall=mat3(viewMatrix)*vec3(1.14,-(1.08+1.29*h),-.31);
+    vec2 streak=fall.xy*.021;
+    streak*=streak.y<0.?-1.:1.;
+    float drag=length(streak)*(1.-.5*blur);
+    view.xy+=w*tilt+streak/length(streak)*drag*tilt.y*smoothstep(0.,1.,drag/(3.*w));
     alpha=sky*fade*smoothstep(.0,.137,y)*(.41+.57*h)*(.61+.39*flutter);
-    alpha*=min(1.,radius*1.14/pixel)*(1.-.81*blur);
-    soft=clamp(blur+.65*pixel/radius,.17,1.);
+    // Чем длиннее след, тем он прозрачнее: света на него столько же.
+    alpha*=min(1.,radius*1.14/pixel)*(1.-.81*blur)*mix(1.,w/(w+drag),.75);
+    soft=clamp(blur+.65*pixel/radius+.8*drag/(drag+4.*w),.17,1.);
     tint=.85+.28*h+.11*uFlood;
     gl_Position=projectionMatrix*view;
   }
