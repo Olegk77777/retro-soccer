@@ -49,8 +49,8 @@ const materials = {
     [290,2860,1.05,70,39],[1500,6900,.41,65,83],[210,1480,.58,66,146]]],
 };
 
-// Вода на траве и частые короткие капли на навесе над микрофоном.
-// Записываем хвосты по кругу и связываем края шумовой дорожки.
+// Ровный шум дождя над полем. Короткие тональные капли в петле
+// звучали как бульканье. На стыке плавно смешиваем конец с началом.
 export function rainBed(rate,channel) {
   const rand=sequence(319498+431*channel);
   const n=Math.floor(rate*5.83), join=Math.floor(rate*.08);
@@ -65,16 +65,6 @@ export function rainBed(rate,channel) {
   for(let i=0;i<join;i++) {
     const t=i*Math.PI/(2*join);
     data[i]=data[n+i]*Math.cos(t)+data[i]*Math.sin(t);
-  }
-  for(let m=0;m<1410;m++) {
-    const at=Math.floor(n*rand()), hz=840+rand()*3680;
-    const vol=.024+rand()**4*.19;
-    const decay=Math.exp(-1/((.0018+rand()*.006)*rate));
-    let level=vol;
-    for(let i=0;level>.001;i++) {
-      data[(at+i)%n]+=level*Math.sin(i*circle*hz/rate)*(.38+.62*rand());
-      level*=decay;
-    }
   }
   return data.slice(0,n);
 }
