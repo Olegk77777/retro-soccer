@@ -172,28 +172,38 @@ function turnDiagonals(p, index, skin, axis, low, high) {
   }
 }
 
+// Кожа лица и шеи без ушей, ресниц и полости рта. Ось — посередине между
+// горлом и затылком.
+function hide(geo) {
+  const {position, uv1} = geo.attributes, index = geo.index.array, p = position.array, n = position.count;
+  const skin = new Int8Array(n), faces = [];
+  for (let i = 0; i < n; i++) {
+    const tag = uv1.getX(i);
+    skin[i] = tag < 0 ? -1 : tag > 8 && tag < 12 ? 1 : 0;
+  }
+  for (let k = 0; k < index.length; k += 3)
+    if (skin[index[k]] && skin[index[k + 1]] && skin[index[k + 2]]) faces.push(index[k], index[k + 1], index[k + 2]);
+  let front = -1, back = 1;
+  for (let i = 0; i < n; i++) if (skin[i] && Math.abs(p[i * 3 + 1] - JAWLINE.throat) < .003) {
+    front = Math.max(front, p[i * 3 + 2]); back = Math.min(back, p[i * 3 + 2]);
+  }
+  return {skin, faces, axis: (front + back) / 2};
+}
+
+/** Развёртка радиуса готовой головы. По ней skin-light.js считает тени носа и подбородка. */
+export function skinMap(geo) {
+  const {faces, axis} = hide(geo);
+  return {map: unwrap(geo.attributes.position.array, faces, axis), axis, cols: TURN, rows: ROWS, low: LOW, step: STEP};
+}
+
 /**
  * Меняет position, normal, color и index головы на месте, возвращает прежние
  * координаты: по ним стенд GNM узнаёт сетку. Вызывать до морфов.
  */
 export function carveJaw(geo) {
-  const {position, normal, uv1, color} = geo.attributes, index = geo.index.array;
+  const {position, normal, color} = geo.attributes, index = geo.index.array;
   const p = position.array, n = position.count, J = JAWLINE, [side, rear] = J.skull;
-  const skin = new Int8Array(n);
-  for (let i = 0; i < n; i++) {
-    const tag = uv1.getX(i);
-    skin[i] = tag < 0 ? -1 : tag > 8 && tag < 12 ? 1 : 0;
-  }
-  const faces = [];
-  for (let k = 0; k < index.length; k += 3)
-    if (skin[index[k]] && skin[index[k + 1]] && skin[index[k + 2]]) faces.push(index[k], index[k + 1], index[k + 2]);
-
-  // Ось шеи посередине между горлом и затылком.
-  let front = -1, back = 1;
-  for (let i = 0; i < n; i++) if (skin[i] && Math.abs(p[i * 3 + 1] - J.throat) < .003) {
-    front = Math.max(front, p[i * 3 + 2]); back = Math.min(back, p[i * 3 + 2]);
-  }
-  const axis = (front + back) / 2;
+  const {skin, faces, axis} = hide(geo);
   const map = unwrap(p, faces, axis), calm = soften(map, 5, 1.5), round = soften(map, 0, J.occiput / STEP);
   const slope = (a, y) => (sample(calm, a, y + .006) - sample(calm, a, y - .006)) / .012;
 

@@ -341,7 +341,7 @@ export function hairSurface(hex,map,comb,layer='hair'){
   c.add(new T.Color(.004,.004,.0042));
   const m=new T.MeshLambertMaterial({
     color:c,map,vertexColors:true,alphaTest:.415,side:T.DoubleSide,
-    emissiveMap:map,emissive:c.clone().multiplyScalar(CONFIG.player.emissive.skin*(light?.53:.78)),
+    emissiveMap:map,emissive:c.clone().multiplyScalar(CONFIG.player.emissive.hair*(light?.53:.78)),
   });
   m.name=layer;
   if(layer!=='hair'){

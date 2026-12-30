@@ -32,6 +32,7 @@
 // и средней частью лица. Ни одна из этих форм не доходит до причёски.
 import * as THREE from 'three';
 import { carveJaw } from './jawline.js';
+import { prepareSkin } from './skin-light.js';
 
 export const HEADSHAPE = {
   // Размах каждой формы, доля размера. Влияние идёт от −1 до +1, поэтому
@@ -237,6 +238,7 @@ export function buildHeadMorphs(gltf) {
 
   const geo = head.geometry;
   geo.userData.rest = carveJaw(geo);
+  prepareSkin(geo);
   const pos = geo.getAttribute('position');
   const n = pos.count;
   const A = HEADSHAPE.amp;

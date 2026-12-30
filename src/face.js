@@ -18,6 +18,7 @@
 // Форма подогнана под портрет. head.lids хранит долю прикрытия каждого
 // века в покое. Для старых составов остаются отличия по хешу фамилии.
 import * as THREE from 'three';
+import { CONFIG } from './config.js';
 import { hairline, haircut } from './hair.js';
 
 export const FACE = {
@@ -177,6 +178,19 @@ function faceSurface(look,base) {
   return skin;
 }
 
+// Тон в составе подобран на глаз по снимкам, он темнее и желтее настоящего
+// пигмента. По портретам-исходникам у смуглой кожи альбедо выше, а у всякой
+// больше красного и синего за счёт крови. Без этой поправки под честным
+// светом светлая кожа выходит восковой, а тёмная сливается с тенью.
+function skinTone(hex) {
+  const c=new THREE.Color(hex), lum=.21*c.r+.72*c.g+.07*c.b;
+  const {lift,from,to,blood}=CONFIG.player.skinLight.tone;
+  const k=1+lift*(1-smooth(from,to,lum));
+  c.r*=k*blood[0]; c.g*=k*blood[1]; c.b*=k*blood[2];
+  c.convertLinearToSRGB();
+  return [c.r,c.g,c.b].map(v=>Math.round(255*Math.min(1,v)));
+}
+
 /**
  * Текстура лица под внешность игрока.
  * @param look — объект из squad: { name, skin, hair, hairColor, beard }
@@ -193,11 +207,7 @@ export function faceTexture(look = {}, shout = false) {
   c.height = CH;
   const g = c.getContext('2d',{willReadFrequently:true});
 
-  const skin = parseHex(look.skin || '#c49b7c');
-  // Под холодным небом смуглая кожа приобретает более красный
-  // полутон на щеках. Оставляем тот же уровень яркости у шеи.
-  skin[2]+=Math.round(16*(1-skin[0]/260));
-  skin[1]-=1;
+  const skin = skinTone(look.skin || '#c49b7c');
   // Яркая краска остаётся на прядях. Под стрижкой видны натуральные
   // корни, тот же пигмент задаёт брови и щетину.
   const colour=parseHex(look.hairColor || '#241812');

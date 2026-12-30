@@ -132,7 +132,7 @@ const common=/* glsl */`
   uniform vec4 uEye;
   uniform vec4 uEyeL, uEyeR;
   uniform float uParted;
-  varying vec3 vRight, vUp, vOral;
+  varying vec3 vRight, vUp, vOral, vRest;
   varying vec4 vFace;
   varying float vThroat;
 `;
@@ -179,6 +179,7 @@ export function eyeShader(shader,mat) {
       #endif
       // На стыке кожи и слизистой глубина начинается с нуля.
       vOral=oral.x==0. ? vec3(12.,abs(position.x),0.) : oral;
+      vRest=position;
       vRight=normalize(axes[0]);
       vUp=normalize(axes[1]);
       float side=sign(position.x);
@@ -282,8 +283,7 @@ export function eyeShader(shader,mat) {
       skin=mix(skin,throat,vThroat);
       faceTexel.a=mix(faceTexel.a,.135,vThroat);
       float ear=max(0.,vFace.w);
-      skin*=1.-ear*vec3(.62,.85,.88);
-      skin+=vec3(.045,.004,.002)*ear*close;
+      skin*=1.-ear*vec3(.40,.56,.60);
       float speck=skinGrain(vMapUv*vec2(8.,4.)+vec2(1.73,3.87)*uEye.w);
       float grains=(1.-max(eye,inner))*close*(1.-.76*socket)*(1.-.58*vermilion);
       grains*=max(.84*vThroat,smoothstep(-117.,-86.,h)*(1.-smoothstep(61.,99.,h)));
@@ -325,7 +325,7 @@ export function eyeShader(shader,mat) {
         micro+=neckWeight*(.75*red+1.35*folliclesNeck-.14*line);
         faceTexel.a*=1.-.41*neckWeight;
       }
-      float fuzz=0.,wetLip=0.,saliva=0.;
+      float fuzz=0.,wetLip=0.,saliva=0.,stubble=0.,sweat=1.;
       float mm=max(.023,pixel*15.25);
       if(close>.01 && vFace.w>-.5 && (xx<1.61 || uGrowth.z>.0) && max(eye,inner)<.95) {
         // Микрорельеф и пятна под кожей не совпадают по масштабу.
@@ -333,6 +333,8 @@ export function eyeShader(shader,mat) {
         float stain=skinGrain(vMapUv*vec2(1.77,.84)+uEye.w);
         float grain2=skinGrain(vMapUv*vec2(14.7,8.2)+vec2(.93,3.5)*uEye.w);
         float spots=skinGrain(vMapUv*vec2(3.53,1.94)+vec2(7.16,2.31)*uEye.w);
+        // Пот лежит неровно: пятна в сантиметр, между ними кожа суше.
+        sweat=clamp(1.+1.9*stain+1.3*spots,.42,1.5);
         float tip=bell((h+31.)/10.)*bell(xx/.28);
         float blush=(tip*.48+cheek*.70+.32*socket)*(.47+2.4*stain+1.1*spots);
         float shade=bell((h+37.6)/2.87)*bell((xx-.158)/.077);
@@ -361,6 +363,7 @@ export function eyeShader(shader,mat) {
           scalp=uGrowth.z*smoothstep(edge-.009,edge+.054,1.-uv.y);
         }
         float coverage=max(trim,scalp);
+        stubble=coverage;
         float strength=uGrowth.w*(1.-smoothstep(.36,.80,mm))*(1.-vThroat);
         if(coverage>.001 && strength>.001) {
           vec2 p=vec2((uv.x-.5)*447.,h)*1.37+.54*vec2(stain,grain2);
@@ -665,33 +668,6 @@ export function eyeShader(shader,mat) {
             reflectedLight.directDiffuse+=directionalLights[i].color*saliva*close*
               (.148*pow(nh,228.)+.026*pow(nh,47.));
           }
-        }
-        // Полутон на границе тени теплее, особенно на тонкой коже.
-        // На сухой щеке отражение широкое. На кончике носа и губах
-        // меньшая часть света собирается в резкий подвижный блик.
-        float skinArea=close*(1.-max(eye,inner))*step(-.5,vFace.w);
-        if(skinArea>.016){
-          float tip=bell((h+31.)/11.)*bell(xx/.29);
-          float thin=.54*tip+ear+.46*vermilion;
-          float facing=clamp(dot(geometryNormal,geometryViewDir),0.,1.);
-          float varnishMask=clamp(faceTexel.a*1.84+.105,0.,1.)*
-            (1.-.83*socket)*(1.-.67*ear)*(1.-.87*fuzz);
-          vec3 seep=diffuseColor.rgb*vec3(.046,.022,.014);
-          vec3 glow=vec3(0.);
-          for(int i=0;i<NUM_DIR_LIGHTS;i++){
-            vec3 L=directionalLights[i].direction;
-            float nl=dot(geometryNormal,L);
-            float nh=max(0.,dot(geometryNormal,normalize(geometryViewDir+L)));
-            float penumbra=max(0.,1.-abs(nl+.07)*2.13);
-            float through=thin*smoothstep(.24,.86,-nl)*(1.-.74*facing);
-            float rough=pow(nh,36.);
-            float oil=rough*rough*rough*rough;
-            float spec=varnishMask*smoothstep(-.06,.44,nl)*(.0068*rough+
-                oil*(.005+.026*wetLip+.006*tip+.008*uAct.w));
-            glow+=directionalLights[i].color*(penumbra*seep+
-              through*(vec3(.024,.0032,.0019)+seep)+spec);
-          }
-          reflectedLight.directDiffuse+=glow*skinArea;
         }
       #endif`)
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse+=wet;');
