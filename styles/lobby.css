@@ -151,7 +151,7 @@
 }
 #side-modes button[aria-pressed=false] span { color:var(--muted); background:none; padding-inline:0; }
 .cup-fixture #side-modes button:disabled { cursor:default; pointer-events:none; }
-#side-modes button[value=watch] { position:absolute; right:.9em; top:0; color:var(--muted); font-size:.84em; gap:.5em; }
+#side-modes button[value=watch] { position:absolute; right:.9em; top:0; color:var(--muted); font-size:max(12px,.84em); gap:.5em; }
 #side-modes [value=watch][aria-pressed=true] { color:var(--lemon); }
 #cover-pair {
   position:absolute; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; pointer-events:none;
@@ -166,7 +166,7 @@
 /* Нижняя строка. Слева состояние или пояснение к пункту, справа клавиши. */
 .cover-bottom {
   position:absolute; left:var(--xl); right:var(--xr); bottom:var(--yb); min-height:44px;
-  display:flex; align-items:center; gap:1.5em; color:var(--muted); font-size:.84em;
+  display:flex; align-items:center; gap:1.5em; color:var(--muted); font-size:max(12px,.84em);
 }
 #air-loading { display:flex; align-items:center; gap:.76em; }
 #air-loading::before {

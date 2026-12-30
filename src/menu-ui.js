@@ -15,6 +15,11 @@ export function icon(id) {
   svg.append(use);
   return svg;
 }
+// Точка на тактической доске. На узком экране доска стоит вертикально,
+// тогда стили меняют оси местами.
+export function place(node,x,y) {
+  for(const [name,v] of [['left',x],['top',y],['--x',x],['--y',y]])node.style.setProperty(name,v+'%');
+}
 export function pick(select,value) {
   if(select.disabled || select.value===value)return;
   select.value=value;

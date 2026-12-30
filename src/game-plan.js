@@ -3,6 +3,7 @@
 import { mountBench } from './bench-view.js';
 import { paintFlag } from './telecast.js';
 import { boardSlots, formation } from './lineup.js';
+import { place } from './menu-ui.js';
 
 const el=id=>document.getElementById(id);
 const plans={
@@ -37,8 +38,7 @@ export function mountPlan(m,pauseCard,stepFocus) {
       const i=p.duty, node=marks[i];
       node.hidden=false;
       node.classList.toggle('booked',!!p.cautions);
-      node.style.left=slots[i].x+'%';
-      node.style.top=slots[i].y+'%';
+      place(node,slots[i].x,slots[i].y);
       const {condition,reserve}=p.fitness;
       const [num,name,legs,wind]=node.children;
       num.textContent=p.number;

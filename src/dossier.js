@@ -4,7 +4,7 @@ import { MOVES, repertoire, standard } from './moves.js';
 import { SKILLS, TRAITS, rate, receiveRatings, duelRating } from './skills.js';
 import { boardSlots, formation } from './lineup.js';
 import { paintFlag } from './telecast.js';
-import { icon } from './menu-ui.js';
+import { icon, place } from './menu-ui.js';
 import { attackingPoint, defendingPoint } from './ai/patterns.js';
 import { CONFIG } from './config.js';
 
@@ -225,16 +225,10 @@ function moveBoard(team,phase) {
   for(const b of tabs.children) b.setAttribute('aria-pressed',String(phase===b.value));
   const {slots,ball}=phase==='lineup' ? {slots:boardSlots(t,[9,28,57,89],36)} : phaseSlots(team,phase);
   field.dataset.phase=phase;
-  field.querySelectorAll('button').forEach((dot,i)=>{
-    dot.style.left=slots[i].x+'%';
-    dot.style.top=slots[i].y+'%';
-  });
+  field.querySelectorAll('button').forEach((dot,i)=>place(dot,slots[i].x,slots[i].y));
   const symbol=field.querySelector('i');
   symbol.hidden=!ball;
-  if(ball) {
-    symbol.style.left=ball.x+'%';
-    symbol.style.top=ball.y+'%';
-  }
+  if(ball)place(symbol,ball.x,ball.y);
 }
 
 function showScheme(team,tactics,chosen,open) {

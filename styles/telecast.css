@@ -495,9 +495,25 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
   #radar { width:clamp(73px,12cqw,23cqh); }
   #power { width:clamp(55px,11cqw,20cqh); }
   #mc-teams { font-size:clamp(14px,min(4.2cqw,4.8cqh),23px); }
-  #mc-venue { font-size:clamp(10px,min(2.45cqh,2.5cqw),13px); }
+  #mc-venue { font-size:12px; }
   .touch #hint:not(:empty) { max-width:54%; }
-  .touch[data-match=intro] #hint:not(:empty) { top:var(--safe); font-size:11px; }
+  .touch[data-match=intro] #hint:not(:empty) { top:var(--safe); font-size:12px; }
+}
+/* Кнопка на телефоне меньше сантиметра. Подпись жеста стоит снаружи, со
+   стороны самого движения, и читается без лупы. */
+@container (max-width: 700px) or (max-height: 505px) {
+  .touch .tbtn i {
+    position:absolute; left:50%; bottom:calc(100% + 1px); transform:translateX(-50%); margin:0; white-space:nowrap;
+    font-size:12px; letter-spacing:.02em; text-shadow:0 1px 2px #010829,0 0 3px #010829;
+  }
+  .touch #btn-pass i { bottom:auto; top:calc(100% + 2px); }
+  /* У боковых кнопок подпись уходит от ромба наружу. */
+  .touch #btn-through i { left:auto; right:26%; transform:none; }
+  .touch #btn-sprint i { left:26%; transform:none; }
+  .touch.ipad[data-phase=attack] #btn-through i { left:50%; right:auto; transform:translateX(-50%); }
+  .touch.ipad[data-phase=attack] #btn-sprint i { left:auto; right:26%; }
+  .touch.ipad[data-phase=attack] #btn-shoot i { left:auto; right:-12px; transform:none; }
+  .touch .tbtn.on i { color:#fff0a7; }
 }
 @container (max-height: 505px) and (aspect-ratio > 1/1) {
   .touch #matchcard { bottom:max(6cqh,var(--bottom)); }

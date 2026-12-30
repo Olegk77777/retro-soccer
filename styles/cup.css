@@ -10,7 +10,7 @@
   font:500 max(14px,min(1.24cqw,2.2cqh))/1.38 var(--ui);
 }
 .cup-shell { width:min(100%,84em); margin:0 auto; }
-.cup-nav,.cup-heading,.cup-hero,.cup-medals,.cup-pair,.cup-toggle,.cup-country,.cup-bar {
+.cup-heading,.cup-hero,.cup-medals,.cup-pair,.cup-toggle,.cup-country,.cup-bar {
   display:flex; align-items:center;
 }
 .cup-nav { margin-bottom:max(8px,1.9cqh); flex:none; }
@@ -244,7 +244,7 @@
   background:url(../textures/tv/crowns-98.svg) center/contain no-repeat;
 }
 .league :is(.cup-grid,.cup-tables) { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.club-nation { color:var(--muted); font:600 .85em var(--sport); text-transform:uppercase; letter-spacing:.1em; }
+.club-nation { color:var(--muted); font:600 max(12px,.85em) var(--sport); text-transform:uppercase; letter-spacing:.1em; }
 .league .cup-pair { flex-wrap:wrap; }
 .league .cup-medals { flex-wrap:wrap; }
 .league .cup-seconds { margin-top:.8em; }
