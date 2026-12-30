@@ -6,7 +6,7 @@ import { poseLight } from './body-light.js';
 import { chooseHead } from './headshape.js';
 import { chooseBody } from './sleeves.js';
 import { focusKit } from './kitnum.js';
-import { skinDetail } from './face.js';
+import { PRINT, skinDetail } from './face.js';
 
 const origin=new THREE.Vector3(), aim=new THREE.Vector3();
 const rotation=new THREE.Quaternion();
@@ -145,6 +145,7 @@ export function faceControls(mat) {
 
 export function eyeShader(shader,mat) {
   skinDetail(shader);
+  const across=(Math.PI/PRINT.angle).toFixed(6), tall=PRINT.top-PRINT.bottom;
   const {print,tone,irisMap,hasIris}=mat.map.userData.surface;
   shader.uniforms.uIrisMap=irisMap;
   shader.uniforms.uHasIris=hasIris;
@@ -260,10 +261,13 @@ export function eyeShader(shader,mat) {
       float h=(height-1.6885)*1000.;
       // У переднего шва u проходит через единицу. Берём производные
       // исходной непрерывной UV, иначе на спинке носа теряются поры.
-      vec2 maskUV=vec2((uv.x-.5)*2.4166097+.5,(50.-h)/164.);
-      vec2 gradScale=vec2(2.4166097,241./164.);
-      float amount=uPigment.w*(1.-smoothstep(.75,1.13,xx))*smoothstep(-105.,-69.,h)*(1.-smoothstep(19.,41.,h));
-      amount*=1.-smoothstep(.704,1.06,xx)*smoothstep(8.,29.,h);
+      vec2 maskUV=vec2((uv.x-.5)*${across}+.5,(${PRINT.top.toFixed(1)}-h)/${tall.toFixed(1)});
+      vec2 gradScale=vec2(${across},${(241/tall).toFixed(6)});
+      // Карта закрывает всю кожу до волос и ушей. У её краёв тон уже общий,
+      // дальше его продолжает ровная основа. Ухо выступает за череп, там
+      // развёртка растянута, поэтому карту на нём не читаем.
+      float amount=uPigment.w*(1.-smoothstep(1.48,1.72,xx))*(1.-smoothstep(62.,74.,h))
+        *(1.-smoothstep(.0762,.0785,abs(vRest.x)));
       vec2 du=dFdx(vMapUv)*gradScale, dv=dFdy(vMapUv)*gradScale;
       vec3 relief=textureGrad(uSurface,maskUV,du*.84,dv*.84).rgb;
       if(close>.015 && amount>.01) {
@@ -273,14 +277,21 @@ export function eyeShader(shader,mat) {
         float hair=bell((h-14.4)/4.5)*bell(arc*.7);
         relief+=close*(.39+.38*hair)*clamp(relief-soft,-.37*relief,.12*relief+.014);
       }
-      vec3 photo=relief*uPigment.rgb;
+      // Корни волос и щетина на макушке лежат в основе. Переносим их
+      // поверх портрета долей от ровного тона.
+      vec3 plain=uPigment.rgb*vec3(.37626,.19462,.13014);
+      vec3 photo=relief*uPigment.rgb*min(vec3(1.12),faceTexel.rgb/max(plain,vec3(.004)));
       float vermilion=bell((h+62.)/9.4)*(1.-smoothstep(.21,.43,xx));
       float cheek=bell((h+24.)/23.)*bell((xx-.53)/.34);
       float socket=bell((h-1.)/12.)*bell(arc*.82);
-      photo*=vec3(1.08,.997,.956)+cheek*vec3(.10,-.035,-.022)+vermilion*vec3(.10,-.08,-.031);
-      skin=mix(skin,photo,amount*(.925+.065*vermilion-.11*socket));
-      vec3 throat=uPigment.rgb*vec3(.37626,.19462,.13014)*vec3(.996,.928,.901);
-      skin=mix(skin,throat,vThroat);
+      photo*=1.+cheek*vec3(.05,-.02,-.012)+vermilion*vec3(.06,-.05,-.02);
+      skin=mix(skin,photo,amount);
+      if(uPigment.w>.5 && vMapUv.y>1.) {
+        // Ниже края челюсти карты нет. Её нижний тон, вместе с тенью
+        // щетины, растворяется на горле за три сантиметра.
+        vec3 rim=mix(plain,textureLod(uSurface,vec2(maskUV.x,.955),5.).rgb*uPigment.rgb,1.-smoothstep(1.48,1.72,xx));
+        skin=mix(plain,rim,exp(-.0165*241.*(vMapUv.y-1.)*2.));
+      }
       faceTexel.a=mix(faceTexel.a,.135,vThroat);
       float ear=max(0.,vFace.w);
       skin*=1.-ear*vec3(.40,.56,.60);

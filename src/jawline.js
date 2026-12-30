@@ -269,7 +269,7 @@ export function carveJaw(geo) {
       const clear = zone * smooth(1.40, 1.76, a);
       if (color && clear) for (let k = 0; k < 3; k++) {
         const v = color.getComponent(i, k);
-        color.setComponent(i, k, mix(v, Math.max(.95, v), clear));
+        color.setComponent(i, k, mix(v, 1, clear));
       }
     }
     p[j] = sign * r * Math.sin(a); p[j + 1] = y; p[j + 2] = axis + r * Math.cos(a);

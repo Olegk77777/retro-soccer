@@ -81,11 +81,13 @@ export function prepareSkin(geo) {
     const a=index[k], b=index[k%3===2 ? k-2 : k+1];
     const x=p.getX(b)-p.getX(a), y=p.getY(b)-p.getY(a), z=p.getZ(b)-p.getZ(a), l=x*x+y*y+z*z;
     if(l<1e-10) continue;
-    const bend=Math.abs((n.getX(b)-n.getX(a))*x+(n.getY(b)-n.getY(a))*y+(n.getZ(b)-n.getZ(a))*z)/l;
-    sum[a]+=bend; all[a]++; sum[b]+=bend; all[b]++;
+    // Вес растёт с длиной ребра: на частых рядах шум округления нормалей
+    // иначе рисует поперёк шеи тонкие розовые нити.
+    const bend=Math.abs((n.getX(b)-n.getX(a))*x+(n.getY(b)-n.getY(a))*y+(n.getZ(b)-n.getZ(a))*z);
+    sum[a]+=bend; all[a]+=l; sum[b]+=bend; all[b]+=l;
   }
   // Радиус 14 мм и меньше считаем полной кривизной.
-  for(let i=0;i<p.count;i++) color.setW(i,Math.min(1,.014*sum[i]/Math.max(1,all[i])));
+  for(let i=0;i<p.count;i++) color.setW(i,Math.min(1,.014*sum[i]/(all[i]||1)));
 }
 
 const pars=/* glsl */`
@@ -123,7 +125,7 @@ const pars=/* glsl */`
     vec3 lit=.5*(nl+sqrt(nl*nl+skinWidth))*open;
     // Ухо и крыло носа просвечивают, когда лампа за ними.
     float behind=max(0.,.34-nl.x);
-    lit+=skinThin*behind*behind*vec3(.30,.075,.035);
+    lit+=skinThin*behind*behind*vec3(.21,.055,.028);
     reflectedLight.directDiffuse+=directLight.color*lit*BRDF_Lambert(material.diffuseColor);
     float facing=dot(geometryNormal,L);
     if(facing>0. && skinOil>0.) {

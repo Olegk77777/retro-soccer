@@ -196,24 +196,65 @@ export function chooseHead(mesh, range) {
 
 // Нормали тоже участвуют в мимике. Оставлять исходные при разном
 // рельефе носа и скул означало бы неподвижный блик на движущемся лице.
-function shapeNormals(geo, shapes) {
-  const copy = new THREE.BufferGeometry();
-  copy.setIndex(geo.index);
-  const p=geo.attributes.position;
-  const base = new THREE.BufferAttribute(new Float32Array(p.count*3),3);
-  copy.setAttribute('position',base);
-  for(let i=0;i<p.count;i++) base.setXYZ(i,p.getX(i),p.getY(i),p.getZ(i));
-  const rest=base.array.slice();
-  copy.computeVertexNormals();
-  const initial=copy.attributes.normal.array.slice();
+//
+// На стыке лица с шеей и на шве развёртки вершины лежат парами. Если в покое
+// их нормали равны, поверхность там гладкая, и поправку пара получает общую.
+// Иначе у каждого личного черепа на затылке видна косая черта. Форма обычно
+// трогает малую часть головы, поэтому считаем только задетые треугольники.
+export function shapeNormals(geo, shapes) {
+  const p=geo.attributes.position.array, count=p.length/3, index=geo.index.array;
+  const n=geo.attributes.normal, twin=new Uint32Array(count), seen=new Map();
+  for(let i=0;i<count;i++) {
+    const j=i*3;
+    let key=Math.imul(Math.round(p[j]*1e6),73856093)^Math.imul(Math.round(p[j+1]*1e6),19349663)^Math.imul(Math.round(p[j+2]*1e6),83492791);
+    twin[i]=i;
+    for(;;key=key+1|0) {
+      const k=seen.get(key);
+      if(k===undefined) { seen.set(key,i); break; }
+      if(p[k*3]===p[j] && p[k*3+1]===p[j+1] && p[k*3+2]===p[j+2] &&
+        n.getX(k)*n.getX(i)+n.getY(k)*n.getY(i)+n.getZ(k)*n.getZ(i)>.995) { twin[i]=k; break; }
+    }
+  }
+  const cross=(v,t,out)=>{
+    const a=index[t]*3, b=index[t+1]*3, c=index[t+2]*3;
+    const x=v[c]-v[b], y=v[c+1]-v[b+1], z=v[c+2]-v[b+2];
+    const u=v[a]-v[b], w=v[a+1]-v[b+1], q=v[a+2]-v[b+2];
+    out[0]=y*q-z*w; out[1]=z*u-x*q; out[2]=x*w-y*u;
+  };
+  const face=new Float32Array(index.length), sum=new Float32Array(count*3), f=[0,0,0];
+  for(let t=0;t<index.length;t+=3) {
+    cross(p,t,f);
+    for(let k=0;k<3;k++) {
+      face[t+k]=f[k];
+      for(let v=0;v<3;v++) sum[twin[index[t+v]]*3+k]+=f[k];
+    }
+  }
+  const moved=new Float32Array(count*3), add=new Float32Array(count*3), hit=new Uint8Array(count);
   return shapes.map(shape=>{
-    for(let i=0;i<rest.length;i++) base.array[i]=rest[i]+shape.array[i];
-    copy.computeVertexNormals();
-    const delta=copy.attributes.normal.array.slice();
-    for(let j=0;j<delta.length;j++) delta[j]-=initial[j];
-    const a=new THREE.BufferAttribute(delta,3);
-    a.name=shape.name;
-    return a;
+    const d=shape.array, delta=new Float32Array(count*3);
+    add.fill(0); hit.fill(0);
+    for(let i=0;i<moved.length;i++) moved[i]=p[i]+d[i];
+    for(let t=0;t<index.length;t+=3) {
+      let still=true;
+      for(let v=0;v<3 && still;v++) { const j=index[t+v]*3; still=!d[j] && !d[j+1] && !d[j+2]; }
+      if(still) continue;
+      cross(moved,t,f);
+      for(let v=0;v<3;v++) {
+        const i=twin[index[t+v]];
+        hit[i]=1;
+        for(let k=0;k<3;k++) add[i*3+k]+=f[k]-face[t+k];
+      }
+    }
+    for(let i=0;i<count;i++) {
+      const j=twin[i]*3;
+      if(!hit[twin[i]]) continue;
+      const x=sum[j], y=sum[j+1], z=sum[j+2], u=x+add[j], v=y+add[j+1], w=z+add[j+2];
+      const a=1/(Math.hypot(x,y,z)||1), b=1/(Math.hypot(u,v,w)||1);
+      delta[i*3]=u*b-x*a; delta[i*3+1]=v*b-y*a; delta[i*3+2]=w*b-z*a;
+    }
+    const attr=new THREE.BufferAttribute(delta,3);
+    attr.name=shape.name;
+    return attr;
   });
 }
 
@@ -301,7 +342,10 @@ export function buildHeadMorphs(gltf) {
     }
     wide[j]=x*A.wide;
     long[j+1]=(y-HEADSHAPE.boneY)*A.long;
-    const low=1-smooth((y-HEADSHAPE.jawFull)/(HEADSHAPE.jawTop-HEADSHAPE.jawFull));
+    // Угол челюсти кончается под мочкой. Дальше к затылку форма гаснет, иначе
+    // под волосами проступает косая складка вдоль стыка головы и шеи.
+    const rear=1-smooth((Math.atan2(ax,z+.0082)-1.42)/.56);
+    const low=rear*(1-smooth((y-HEADSHAPE.jawFull)/(HEADSHAPE.jawTop-HEADSHAPE.jawFull)));
     const chin=smooth((z-.022)/.055);
     jaw[j]=x*A.jaw*low*(1-.32*chin)*.69;
     jaw[j+2]=(z-zc)*.046*low;

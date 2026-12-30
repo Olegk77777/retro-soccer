@@ -10,7 +10,7 @@ registerHooks({resolve(id,ctx,next){
   return id==='three' ? {url:new URL('../vendor/three.module.js',import.meta.url).href,shortCircuit:true}
     : next(id,ctx);
 }});
-const {buildHeadMorphs}=await import('../src/headshape.js');
+const {buildHeadMorphs,shapeNormals}=await import('../src/headshape.js');
 
 const raw=headGeometry(), done=headGeometry();
 const rest=carveJaw(done);
@@ -133,4 +133,39 @@ test('На крике кожа под подбородком складывае�
   assert.ok(row.length>25);
   for(let i=1;i<row.length;i++)
     assert.ok(row[i][1]<row[i-1][1]+.0012,'Ряд '+i+' поднялся над верхним на '+((row[i][1]-row[i-1][1])*1000).toFixed(2)+' мм');
+});
+
+test('Личная форма черепа не рисует черту на затылке, пары вершин на шве поворачиваются вместе',()=>{
+  const geo=headGeometry(), scene=new Group();
+  scene.add(new Mesh(geo,Object.assign(new MeshBasicMaterial(),{name:'head'})));
+  buildHeadMorphs({scene,userData:{}});
+  const p=geo.attributes.position, n=geo.attributes.normal, u=geo.attributes.uv;
+  const {position:shapes,normal:turns}=geo.morphAttributes;
+  assert.equal(turns.length,shapes.length);
+  const pairs=new Map(), seams=[];
+  for(let i=0;i<p.count;i++) {
+    const key=[p.getX(i),p.getY(i),p.getZ(i)].join(), k=pairs.get(key);
+    if(k!==undefined && n.getX(k)*n.getX(i)+n.getY(k)*n.getY(i)+n.getZ(k)*n.getZ(i)>.999) seams.push([k,i]);
+    else pairs.set(key,i);
+  }
+  assert.ok(seams.length>60,'Нет шва развёртки '+seams.length);
+  for(const [j,shape] of turns.entries()) for(const [a,b] of seams) {
+    const same=shapes[j].getX(a)===shapes[j].getX(b) && shapes[j].getY(a)===shapes[j].getY(b);
+    if(same) assert.ok(Math.hypot(shape.getX(a)-shape.getX(b),shape.getY(a)-shape.getY(b),shape.getZ(a)-shape.getZ(b))<1e-6,shape.name);
+  }
+  // Ширина челюсти кончается под мочкой.
+  const jaw=shapes.find(s=>s.name==='jaw');
+  for(let i=0;i<p.count;i++) if(skin(i) && Math.atan2(Math.abs(p.getX(i)),p.getZ(i)-AXIS)>(uv1.getX(i)<0 ? 2.5 : 2))
+    assert.ok(Math.hypot(jaw.getX(i),jaw.getZ(i))<1e-9,'Затылок у '+u.getX(i));
+  // Поправки нормалей совпадают с прямым расчётом по сдвинутой сетке.
+  const wide=shapes.find(s=>s.name==='wide'), [turn]=shapeNormals(geo,[wide]);
+  const moved=geo.clone();
+  for(let i=0;i<p.count;i++) moved.attributes.position.setXYZ(i,p.getX(i)+wide.getX(i),p.getY(i)+wide.getY(i),p.getZ(i)+wide.getZ(i));
+  const still=geo.clone();
+  still.deleteAttribute('normal'); moved.deleteAttribute('normal');
+  still.computeVertexNormals(); moved.computeVertexNormals();
+  let worst=0;
+  for(let i=0;i<p.count;i+=7) if(skin(i) && Math.abs(u.getX(i)-.5)<.4)
+    worst=Math.max(worst,Math.abs(turn.getX(i)-moved.attributes.normal.getX(i)+still.attributes.normal.getX(i)));
+  assert.ok(worst<.03,'Нормаль '+worst);
 });
