@@ -1680,6 +1680,22 @@ export class Footwork {
     return out.add(target.copy(leg.toe.position).multiplyScalar(.01).applyQuaternion(q));
   }
 
+  // Поза клипа садится быстрее, чем складывается нога, и бутса уходит под
+  // газон. Добираем колено ровно на недостающую высоту, носок не поворачиваем.
+  liftSoles(floor) {
+    for (const leg of this.limbs) {
+      this.toeAt(leg, hip);
+      const deep = floor - hip.y;
+      if (deep <= 0) continue;
+      const fold = Math.sin(Math.acos(Math.min(1, Math.abs(leg.lower.quaternion.w))));
+      const bend = Math.min(1.1, deep / (leg.a * Math.max(.3, fold)));
+      leg.lower.quaternion.multiply(q.setFromAxisAngle(xAxis, -bend));
+      q.setFromAxisAngle(xAxis, bend * .5);
+      leg.upper.quaternion.multiply(q);
+      leg.foot.quaternion.premultiply(q);
+    }
+  }
+
   footYaw(leg) {
     this.ankleAt(leg, hip);
     q.copy(leg.flat).invert().premultiply(leg.foot.quaternion).premultiply(calf);

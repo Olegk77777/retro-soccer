@@ -2773,6 +2773,7 @@ export class Player {
       if (this.fall && this.steps) fallPose(this);
       if (this.poseBlend) this.poseBlend.apply();
       this.lockRootXZ();
+      if (this.oneShot?.getClip().name === 'tackle') this.steps?.liftSoles(CONFIG.player.tackle.sole);
       if (this.steps?.volley) this.steps.applyVolley(this);
       this.updatePose(dt, speed);
       // Корпус в ударе — ПОСЛЕ «живого корпуса»: тот на время одноразовых клипов
@@ -5870,12 +5871,18 @@ export class Player {
     this.pendingStrike = null;
     this.strikeContactLock = false;
     this.cancelBallApproach();
-    // Клип стартует ровно на входе в фазу подметания (таз на газоне, нога
-    // вытянута), а темп подбирается так, чтобы эта фаза заняла ровно слайд:
-    // раньше первую треть слайда игрок ещё «падал» стоя, уже скользя по полю
-    const sweep = TK.sweepTo - TK.sweepFrom;
-    const rate = Math.max(0.6, Math.min(1.8, sweep / Math.max(0.05, TK.time)));
-    this.playOneShot('tackle', rate, TK.clipStart);
+    // Начинаем с выпада: нога уже впереди, таз только садится. Дальше клип
+    // ведёт сам слайд, поэтому к касанию подошва успевает лечь на газон.
+    this.playOneShot('tackle', 1, TK.clipStart, null, blendTime('slide'));
+  }
+
+  paceTackle(dt) {
+    const TK = CONFIG.player.tackle, clip = this.oneShot;
+    if (!(dt > 0) || clip?.getClip().name !== 'tackle') return;
+    const t = TK.time - this.tackleT, lerp = THREE.MathUtils.lerp;
+    const want = t < TK.entry ? lerp(TK.clipStart, TK.sweepFrom, t / TK.entry)
+      : lerp(TK.sweepFrom, TK.sweepTo, (t - TK.entry) / (TK.time - TK.entry));
+    clip.timeScale = Math.max(0, (want - clip.time) / dt);
   }
 
   // Скольжение: контакт ноги с мячом выбивает его в 50/50 (владение НЕ
@@ -5887,6 +5894,7 @@ export class Player {
     if (this.tackleT <= 0) return false;
     const TK = CONFIG.player.tackle;
     this.tackleT -= dt;
+    this.paceTackle(dt);
 
     const pos = this.group.position;
     const bp = ball.mesh.position;
@@ -6021,19 +6029,11 @@ export class Player {
       this.slideFinish = null;
       this.tacklePlay = null;
       this._tackleVictim = null;
-      // ХВОСТ КЛИПА УСКОРЯЕМ, а не держим игрока выключенным дольше.
-      // Развилка тут неочевидная. Клип `tackle` доигрывает вставание только к
-      // 1.29 с после начала подката, а прежние recoverHit = 0.55 отдавали
-      // управление на 1.00 — игрок вставал из полуприседа и бежал (таз на
-      // 0.66 м из 1.07). Растянуть recoverHit до 0.87, чтобы клип успел, —
-      // решение честное анимационно и ПЛОХОЕ для баланса: автосимуляция дала
-      // 4.25 гола за матч против эталонных 3.6, потому что отбор стал стоить
-      // слишком дорого. Правильный ответ — не держать игрока дольше, а дать
-      // ему встать БЫСТРЕЕ: подкатившийся вскакивает рывком, и это ещё и
-      // правдивее вялого подъёма.
-      if (this.oneShot && TK.getupBoost > 1) {
-        this.oneShot.timeScale *= TK.getupBoost;
-      }
+      // Подъём занимает ровно то время, на которое игрок выключен. Раньше он
+      // вскакивал вдвое быстрее и до конца паузы стоял столбом.
+      const up = this.oneShot;
+      if (up?.getClip().name === 'tackle')
+        up.timeScale = Math.max(.6, (up.getClip().duration - up.time) / rec);
     }
     return true;
   }
