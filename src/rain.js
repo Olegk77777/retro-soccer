@@ -194,6 +194,50 @@ function particles(scene,name,geometry,uniforms,vertexShader,fragmentShader){
   return mesh;
 }
 
+// Вода с кромки крыши. Капля отрывается и разгоняется, поэтому рисунок
+// струи растягивается к земле. Рисуем его по времени падения, а не по высоте.
+const dripVertex=/* glsl */`
+  attribute vec4 spout;          // место на кромке, её высота, сила
+  attribute vec2 away;           // куда от поля смотрит кромка
+  uniform vec2 wind;
+  uniform float height;
+  varying vec2 vAt;
+  varying float vPower,vSeed;
+  void main(){
+    float drop=(1.-position.y)*.5, t=sqrt(2.*spout.y*drop/9.81);
+    vec3 p=vec3(spout.x,spout.y*(1.-drop),spout.z);
+    p.xz+=wind*.11*t*t;
+    vec4 v=viewMatrix*vec4(p,1.);
+    float pixel=-2.*v.z/(height*projectionMatrix[1][1]);
+    float w=mix(.018,.075,drop)*(.55+.9*spout.w), seen=max(w,pixel*.8);
+    v.x+=position.x*seen;
+    vAt=vec2(position.x,t);
+    vSeed=fract(spout.x*7.13+spout.z*3.71);
+    // Телекамера стоит под своим навесом. Струи с его кромки повисли бы
+    // перед объективом, поэтому их не показываем.
+    float inside=dot(away,spout.xz-cameraPosition.xz);
+    vPower=(.35+.65*spout.w)*min(1.,1.6*w/seen)*exp(.0065*v.z)*smoothstep(1.,6.,inside);
+    gl_Position=projectionMatrix*v;
+  }
+`;
+const dripFragment=/* glsl */`
+  uniform float seconds,uFlood;
+  varying vec2 vAt;
+  varying float vPower,vSeed;
+  float hash(float n){return fract(sin(n*12.989)*43758.55);}
+  float noise(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(hash(i),hash(i+1.),f);}
+  void main(){
+    float phase=vAt.y-seconds+vSeed*57.;
+    float flow=.62*noise(phase*14.)+.38*noise(phase*41.);
+    // Наверху сплошная нить, ниже её рвёт воздух.
+    float torn=mix(.75+.25*flow,smoothstep(.36,.72,flow),smoothstep(.12,.8,vAt.y));
+    float gust=.45+.55*noise(phase*1.7+9.);
+    float a=torn*gust*(1.-vAt.x*vAt.x)*vPower;
+    if(a<.006)discard;
+    gl_FragColor=vec4(mix(vec3(.60,.67,.73),vec3(.78,.88,1.),uFlood),a*mix(.50,.62,uFlood));
+  }
+`;
+
 export class Rain {
   constructor(scene,damage) {
     this.damage=damage;
@@ -255,6 +299,33 @@ export class Rain {
     this.reset();
   }
 
+  // Струи расставляем по кромке показанной крыши. У стыка ферм стоит
+  // водосток, там поток сильнее, между ними редкие нити.
+  spouts(plan) {
+    this.plan=plan;
+    const rand=sequence(90417), at=[], away=[];
+    for(let i=0;i<plan.length;i++) {
+      const a=plan[i],b=plan[(i+1)%plan.length];
+      if(a.end || !a.covered)continue;
+      const len=Math.hypot(b.x-a.x,b.z-a.z);
+      for(let s=0;s<len;s+=.7+1.5*rand()) {
+        const k=s/len, drain=s<.5;
+        if(!drain && rand()<.42)continue;
+        at.push(a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k-.24,a.z+(b.z-a.z)*k,drain?1:.12+.5*rand()**2);
+        away.push(a.dx,a.dz);
+      }
+    }
+    const geo=new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2,2,1,7));
+    geo.setAttribute('spout',new THREE.InstancedBufferAttribute(new Float32Array(at),4));
+    geo.setAttribute('away',new THREE.InstancedBufferAttribute(new Float32Array(away),2));
+    geo.instanceCount=at.length/4;
+    if(this.drips) {
+      this.drips.geometry.dispose();
+      this.drips.geometry=geo;
+    } else this.drips=particles(this.scene,'Roof water',geo,{...sunRig,seconds:this.seconds,height:this.height,
+      wind:{value:new THREE.Vector2(...W.wind)}},dripVertex,dripFragment);
+  }
+
   reset() {
     for(const mud of this.kits)mud.x=mud.y=0;
     this.kits.clear();
@@ -278,6 +349,7 @@ export class Rain {
     if(!wet)this.lensStart=null;
     if(wet && !this.rain) this.build();
     if(this.rain) this.rain.visible=this.spray.visible=wet;
+    if(this.drips) this.drips.visible=wet;
   }
 
   mark(t,p,dx,dz,k,width,water=1,sound=false,mud=null,side=0) {
@@ -516,6 +588,8 @@ export class Rain {
     if(!this.rain)return;
     this.dirt.show(clock,source===this?this.dirt:source.dirt??null);
     if(!W.wet)return;
+    const plan=this.scene.userData.bowl?.plan;
+    if(plan && plan!==this.plan)this.spouts(plan);
     if(coverTime!=null) this.offset=coverTime-clock;
     this.seconds.value=this.offset+clock;
     this.clock.value=clock;

@@ -46,6 +46,107 @@ const fragmentShader=roofGLSL+/* glsl */`
   }
 `;
 
+// Вблизи силуэт из отрезков выдают углы на локтях и коленях. Ближним
+// фигурам кладём на газон их же сетку: вершина уже стоит в показанной
+// позе, остаётся сдвинуть её по лучу солнца до земли. Трафарет общий.
+const crowd=8, closeFrom=.115, closeTo=.10;      // доля высоты кадра
+class FigureShadows {
+  constructor(scene,power) {
+    this.ray={value:new THREE.Vector2()};
+    const make=()=>{
+      const mat=new THREE.MeshBasicMaterial({
+        transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,forceSinglePass:true,
+        stencilWrite:true,stencilFunc:THREE.NotEqualStencilFunc,stencilRef:1,stencilZPass:THREE.ReplaceStencilOp,
+      });
+      mat.onBeforeCompile=shader=>{
+        Object.assign(shader.uniforms,sunRig,{strength:power,uRay:this.ray});
+        shader.vertexShader='uniform vec2 uRay;\nvarying vec3 vPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',
+          `vec4 land=modelMatrix*vec4(transformed,1.);
+          land.xz-=uRay*max(0.,land.y);
+          land.y=.013;
+          vPoint=land.xyz;
+          vec4 mvPosition=viewMatrix*land;
+          gl_Position=projectionMatrix*mvPosition;`);
+        shader.fragmentShader=roofGLSL+'uniform float strength;\nvarying vec3 vPoint;\n'+shader.fragmentShader.replace(
+          '#include <opaque_fragment>',`float dark=strength*daylight(vPoint);
+          if(dark<.012)discard;
+          gl_FragColor=vec4(.003,.009,.018,dark);`);
+      };
+      return mat;
+    };
+    const skin=make(), cap=make();
+    this.near=new Map();
+    this.ranked=[];
+    this.slots=Array.from({length:crowd},()=>{
+      const parts=['kitMesh','skinMesh','faceMesh','cap'].map(key=>{
+        const m=key==='cap'?new THREE.Mesh(undefined,cap):new THREE.SkinnedMesh(undefined,skin);
+        m.name='Sun silhouette';
+        m.key=key;
+        m.frustumCulled=m.matrixAutoUpdate=m.matrixWorldAutoUpdate=m.visible=false;
+        m.renderOrder=-2;
+        // Границы тела three.js хочет знать для порядка рисования.
+        if(m.isSkinnedMesh)m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.95,0),1.4);
+        scene.add(m);
+        return m;
+      });
+      return {parts};
+    });
+  }
+
+  // Кому сейчас нужна подробная тень. Небольшой запас между порогами не
+  // даёт ей меняться туда-обратно на границе.
+  pick(casters,camera) {
+    const list=this.ranked, was=this.near;
+    list.length=0;
+    if(camera) for(const {player:p} of casters) {
+      if(!p?.steps || !p.kitMesh || !p.group.visible)continue;
+      const range=camera.position.distanceTo(p.group.position);
+      const size=.9*camera.projectionMatrix.elements[5]/Math.max(.5,range);
+      if(size>(was.has(p)?closeTo:closeFrom))list.push([size,p]);
+    }
+    list.sort((a,b)=>b[0]-a[0]);
+    if(list.length>crowd)list.length=crowd;
+    was.clear();
+    for(const [size,p] of list)was.set(p,size);
+    return was;
+  }
+
+  show(sun) {
+    this.ray.value.set(sun.x,sun.z);
+    for(let i=0;i<crowd;i++) {
+      const p=this.ranked[i]?.[1];
+      for(const m of this.slots[i].parts) {
+        const from=!p?null:m.key==='cap'?p.hair?.cap:p[m.key];
+        m.visible=!!from?.geometry;
+        if(!m.visible)continue;
+        m.geometry=from.geometry;
+        m.matrixWorld.copy(from.matrixWorld);
+        m.morphTargetInfluences=from.morphTargetInfluences;
+        m.morphTargetDictionary=from.morphTargetDictionary;
+        if(m.isSkinnedMesh) {
+          m.skeleton=from.skeleton;
+          m.bindMode=from.bindMode;
+          m.bindMatrix.copy(from.bindMatrix);
+          m.bindMatrixInverse.copy(from.bindMatrixInverse);
+        }
+      }
+    }
+  }
+  // Программы собираем под обложкой. Для них нужна настоящая сетка: число
+  // форм лица и фигуры входит в вариант шейдера.
+  warm(p) {
+    this.ranked=[[1,p]];
+    this.show({x:0,z:0});
+    this.near.set(p,1);
+    this.hide();
+  }
+  hide() {
+    if(!this.near.size && !this.slots[0].parts[0].visible)return;
+    this.near.clear();
+    for(const {parts} of this.slots)for(const m of parts)m.visible=false;
+  }
+}
+
 export class SunShadows {
   constructor(scene,maxCasters) {
     this.goals=scene.userData.goals;
@@ -75,6 +176,7 @@ export class SunShadows {
     geo.setAttribute('shape',this.shapes.setUsage(THREE.DynamicDrawUsage));
     geo.instanceCount=0;
     this.power={value:0};
+    this.figures=new FigureShadows(scene,this.power);
     const mat=new THREE.ShaderMaterial({
       vertexShader, fragmentShader, uniforms:{...sunRig,strength:this.power},
       transparent:true, depthWrite:false, side:THREE.DoubleSide, forceSinglePass:true,
@@ -102,9 +204,10 @@ export class SunShadows {
       this.b.setFromMatrixPosition(to.matrixWorld),r1,r2);
   }
 
-  update(sun,casters,ball) {
+  update(sun,casters,ball,camera) {
     this.net.visible=this.mesh.visible=!!sun;
-    if(!sun) return;
+    if(!sun) {this.figures.hide();return;}
+    const near=this.figures.pick(casters,camera);
     if(this.x!==sun.x || this.z!==sun.z) {
       this.x=sun.x; this.z=sun.z;
       this.net.matrix.set(1,-sun.x,0,0, 0,0,0,.005, 0,-sun.z,1,0, 0,0,0,1);
@@ -117,6 +220,7 @@ export class SunShadows {
       const p=anchor.player, rig=p?.steps;
       if(!rig || !p.group.visible) continue;
       p.group.updateWorldMatrix(true,true);
+      if(near.has(p)) continue;
       const tall=p.tall || 1;
       // Голова продолжается выше сустава, в том числе у лежащего вратаря.
       a.setFromMatrixPosition(rig.neck.matrixWorld);
@@ -135,6 +239,7 @@ export class SunShadows {
         this.bone(leg.foot,leg.toe,.062,.063);
       }
     }
+    this.figures.show(sun);
     for(const frame of this.goals.frames) this.line(frame.a0,frame.a1,CONFIG.goal.postRadius);
     for(const {a0,a1,radius} of this.goals.supports) this.line(a0,a1,radius);
     // Полоса от печатного борта до проекции его верхней кромки.

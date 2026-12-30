@@ -24,13 +24,14 @@ import { CRTPipeline } from './crt.js';
 import { screenRect, invalidateScreenRect } from './tvset.js';
 import { updateRim } from './rimlight.js';
 import { prepareWater } from './reflections.js';
+import { BallTrail } from './ball-trail.js';
 import { updateEyes } from './gaze.js';
 import { updateRainSound, updateCrowd, trackFieldSounds, setFieldVolume, previewField } from './sfx.js';
 import { Commentary } from './commentary.js';
 import { Voice } from './voice.js';
 import { loadCrowd, setCrowdVolume } from './crowd.js';
 import { Radar } from './radar.js';
-import { pictureSize, sceneSamples, TabletFrames, FrameRate } from './resolution.js';
+import { pictureSize, sceneSamples, FramePace, FrameRate } from './resolution.js';
 import { forceAudio, denyAudio, onAudioUnlock } from './audioctx.js';
 
 await yieldUI();
@@ -52,6 +53,7 @@ const goals = scene.userData.goals;
 const ball = new Ball(scene, goals);
 await yieldUI();
 const broadcast = new Broadcast(scene);
+const trail = scene.userData.trail = new BallTrail(scene);
 const divots = scene.userData.divots = new Divots(scene,renderer);
 ball.pitchDamage=divots.damage;
 const rain = scene.userData.rain = new Rain(scene,divots.damage);
@@ -139,7 +141,7 @@ let still=false;
 // Считаем от ЭКРАНА ТЕЛЕВИЗОРА, а не от окна: вокруг него теперь корпус
 // с панелью ручек, и окно заметно шире кадра (src/tvset.js → screenRect).
 let displayDensity;
-const tabletFrames=new TabletFrames();
+const pace=new FramePace();
 const fpsCounter=el('fps-counter'),fpsValue=el('fps-value'),fpsWorst=el('fps-worst');
 let fps=null;
 function resetFPS(){
@@ -165,7 +167,7 @@ function resize() {
   const height=Number(resolution.value);
   const pixels=pictureSize(r.width,r.height,{
     height,density:displayDensity,touch:input.touch.enabled,limit:pixelLimit,
-    limited:tabletFrames.limited,
+    limited:!height && pace.limited,scale:pace.scale,
   });
   if(canvas.width!==pixels.outW || canvas.height!==pixels.outH)
     renderer.setSize(pixels.outW,pixels.outH,false);
@@ -174,7 +176,7 @@ function resize() {
   broadcast.resize(w,h);
   camera.updateProjectionMatrix();
   crt.resize(w,h,pixels);
-  crt.smooth(sceneSamples(pixels.h,input.touch.enabled,tabletFrames.limited));
+  crt.smooth(sceneSamples(pixels.h,input.touch.enabled,!height && pace.limited));
   // Вспышки трибун и мошкара используют размер кадра, а кнопки — размер окна.
   scene.userData.flashes?.setRenderHeight(pixels.h);
   scene.userData.midges?.setRenderHeight(pixels.h);
@@ -241,7 +243,7 @@ el('leave-confirm').onclick=home;
 function home() {
   if(gateOpen)return;
   gateOpen=true;
-  tabletFrames.reset();
+  if(pace.limited) { pace.reset(); resize(); } else pace.reset();
   clearTimeout(audioTimer);
   audioTap.hidden=true;
   commentary.reset();
@@ -403,9 +405,11 @@ function frame() {
     }
   }
   // Время меню, загрузки, паузы и крупных планов не характеризует игру.
-  if(!stopped && match.state==='play' && !match.inCut && !document.hidden &&
-     input.touch.enabled && resolution.value==='0' && crt.height>CONFIG.render.normal &&
-     tabletFrames.sample(dt))resize();
+  // Возвращаем чёткость, пока мяч не в игре: смена буферов даёт один длинный кадр.
+  if(!stopped && !document.hidden && resolution.value==='0') {
+    if(match.state==='play' && !match.inCut) { if(pace.sample(dt))resize(); }
+    else if(pace.rise && match.state!=='replay' && match.state!=='celebration' && pace.raise())resize();
+  }
   still=freeze;
   stadiumTime+=dt;
   const t=stadiumTime;
@@ -603,11 +607,14 @@ function drawStadium(t,receiver,cutscene,ic,rc) {
   ball.updateShadow(stadium.sun);
   if (match) {
     const r=match.replay;
-    divots.show(r.playing ? r.playTime : r.elapsed);
+    divots.show(r.playing ? r.playTime : r.elapsed,camera,crt.height);
     match.officials.flags.update(divots.time.value);
     match.discipline.draw(review.active);
     match.changes.draw(review.active);
     scene.userData.cameraCrew.update(ball.mesh.position,divots.time.value);
+    scene.userData.scoreboard.update(match,t);
+    scene.userData.flashes.show(divots.time.value);
+    trail.update(ball,divots.time.value,r.playing || review?.active);
     scene.userData.supporters.update(camera,match,divots.time.value,crt.height);
     const tape=review?.active ? review.r : r;
     rain.update(camera,crt.height,divots.time.value,gateOpen ? t : null,tape.showers);
@@ -704,6 +711,7 @@ await yieldUI();
 // Первый настоящий кадр и подготовка шейдеров до перехода с обложки.
 stadium.update(0,match);
 renderer.setRenderTarget(crt.target);
+scene.userData.shadows.solar.figures.warm(match.roster.find(p=>p.kitMesh && p.hair?.cap) || match.roster[0]);
 const shaders=renderer.compileAsync(scene,camera);
 renderer.setRenderTarget(null);
 await shaders;

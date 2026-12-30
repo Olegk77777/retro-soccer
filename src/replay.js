@@ -92,14 +92,20 @@ const ANGLES = {
       };
     },
   },
-  // Из-за ворот: видно, как мяч заходит в створ
+  // Из-за ворот, почти от земли: сетка на переднем плане, за ней вратарь и
+  // удар. Щиты стоят в 5,5 м за лицевой и ниже этой камеры втрое, поэтому
+  // линия к мячу и к нижним углам створа всегда проходит над их кромкой.
   behindGoal: {
     id: 'behindGoal',
+    near: 5.6,
+    // Мяч в сетке уже почти под объективом. Взгляд остаётся у линии ворот,
+    // и зритель видит, как сетка летит на него.
+    hold: -.7,
     place(ctx) {
       return {
-        x: ctx.goalX + ctx.goalSide * (15 - 4 * ctx.t),
-        y: 7.4 - 1.9 * ctx.t,
-        z: ctx.target.z * 0.35 + ctx.nearSide * 4,
+        x: ctx.goalX + ctx.goalSide * (6.9 - .8 * ctx.t),
+        y: 3.5 - .6 * ctx.t,
+        z: clampAbs(ctx.target.z * 0.28, 2.2) + ctx.nearSide * 1.5,
       };
     },
   },
@@ -370,7 +376,8 @@ export class Replay {
     // Пул ракурсов для комбинации и для завершения: тасуем, чтобы серия
     // каждый раз выглядела по-новому, но внутри серии не повторялась
     const wide = shuffled(['sideline', 'highWide', 'reverse', 'chase']);
-    const finish = shuffled(['behindGoal', 'sideline', 'chase', 'reverse'])
+    // Завершение чаще показываем из-за ворот: там видно и сетку, и бросок.
+    const finish = (Math.random() < .65 ? ['behindGoal'] : []).concat(shuffled(['behindGoal', 'sideline', 'chase', 'reverse']))
       .filter((a) => a !== wide[0]);
 
     const segments = [];
@@ -668,16 +675,20 @@ export class Replay {
     // Камера обязана остаться СНАРУЖИ игры и ВНУТРИ стадиона: не в газоне,
     // не в трибуне и не дальше, чем берёт объектив
     const F = CONFIG.field;
+    const line = angle.hold ? this._goalSide * this._goalX - angle.hold : Infinity;
+    const seen = x => this._goalSide * Math.min(this._goalSide * x, line);
+    const focusX = seen(this._smoothTarget.x);
     want.y = Math.max(R.camMinY, want.y);
     want.z = clampAbs(want.z, F.width / 2 + R.camMaxOut);
     want.x = clampAbs(want.x, F.length / 2 + R.camMaxOut);
-    const dx = want.x - this._smoothTarget.x;
+    const dx = want.x - focusX;
     const dz = want.z - this._smoothTarget.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < R.camMinDist) {
+    const near = angle.near || R.camMinDist;
+    if (dist < near) {
       // Слишком близко — отодвигаем по той же линии, чтобы цель не «влезла в объектив»
-      const s = R.camMinDist / Math.max(0.001, dist);
-      want.x = this._smoothTarget.x + dx * s;
+      const s = near / Math.max(0.001, dist);
+      want.x = focusX + dx * s;
       want.z = this._smoothTarget.z + dz * s;
     }
 
@@ -689,7 +700,7 @@ export class Replay {
     }
     // Взгляд ведёт цель с лёгким упреждением — оператор смотрит туда, куда всё едет
     this.cam.look.set(
-      this._smoothTarget.x + this._smoothVel.x * R.camLead,
+      seen(this._smoothTarget.x + this._smoothVel.x * R.camLead),
       Math.max(0.7, this._smoothTarget.y * 0.7 + 0.7),
       this._smoothTarget.z + this._smoothVel.z * R.camLead,
     );

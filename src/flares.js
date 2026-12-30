@@ -174,19 +174,30 @@ export class Flares {
     return this._sections[key];
   }
 
-  sectorSpots(side) {
-    const section = this._sectionFor(side);
+  // Ближайшее к точке полотно. Свои сидят не только за воротами: на голе
+  // вторая группа зажигает там, куда побежал праздновать автор.
+  _sectionNear(near) {
+    let best=null,range=Infinity;
+    for(const st of this.stands) {
+      const d=Math.hypot(st.position.x-near.x,st.position.z-near.z);
+      if(d<range) { range=d; best=st; }
+    }
+    return best ? [best] : [];
+  }
+
+  sectorSpots(side, near = null) {
+    const section = near ? this._sectionNear(near) : this._sectionFor(side);
     if (!section.length) return [];
     return collectSpots(section, this.cfg.spotsPerSection, () => true);
   }
 
   // Зажечь группу файеров. side — половина стадиона (±1), color — цвет
   // ореола (обычно форма команды; ядро всегда белое, как у магния).
-  ignite({ side = 0, count = 0, color = null } = {}) {
+  ignite({ side = 0, count = 0, color = null, near = null } = {}) {
     const F = this.cfg;
     const n = Math.round((count || F.burstCount) * this.level);
     if (n <= 0) return 0;
-    const spots = this.sectorSpots(side);
+    const spots = this.sectorSpots(side, near);
     if (!spots.length) return 0;
 
     const tint = new THREE.Color(color !== null && color !== undefined ? color : F.color);

@@ -51,11 +51,11 @@ export class Confetti {
 
   // Залп с фанатского сектора стороны side. colors — цвета формы команды;
   // белый подмешивается всегда, газетная бумага была основным «снарядом».
-  burst({ side = 0, count = 0, colors = null } = {}) {
+  burst({ side = 0, count = 0, colors = null, near = null } = {}) {
     const C = this.cfg;
     const n = Math.round((count || C.burstCount) * this.level);
     if (n <= 0 || !this.flares) return 0;
-    const spots = this.flares.sectorSpots(side);
+    const spots = this.flares.sectorSpots(side, near);
     if (!spots.length) return 0;
 
     const palette = [];
