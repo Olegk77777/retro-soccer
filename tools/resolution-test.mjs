@@ -93,13 +93,15 @@ test('FPS считает кадры за реальное время, в том 
   for(const hz of [30,60,90,120]){
     meter.reset();
     for(let i=0;i<hz;i++)assert.equal(meter.sample(i*1000/hz),null);
-    assert.equal(meter.sample(1000),hz);
+    const rate=meter.sample(1000);
+    assert.equal(rate.fps,hz);
+    assert.equal(rate.worst,Math.round(1000/hz));
     assert.equal(meter.sample(1010),null);
   }
   meter.reset();
   meter.sample(0);
   for(let i=1;i<=45;i++)meter.sample(i*16);
-  assert.equal(meter.sample(1150),40);
+  assert.deepEqual(meter.sample(1150),{fps:40,worst:430},'остановка на полсекунды видна, хотя среднее приличное');
 });
 
 test('После паузы FPS ждёт полную секунду новых кадров',()=>{
@@ -107,5 +109,5 @@ test('После паузы FPS ждёт полную секунду новых 
   for(let i=0;i<20;i++)meter.sample(i*25);
   meter.reset();
   for(let i=0;i<60;i++)assert.equal(meter.sample(55000+i*1000/60),null);
-  assert.equal(meter.sample(56000),60);
+  assert.deepEqual(meter.sample(56000),{fps:60,worst:17});
 });

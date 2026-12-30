@@ -23,6 +23,7 @@ import { Input } from './input.js';
 import { CRTPipeline } from './crt.js';
 import { screenRect, invalidateScreenRect } from './tvset.js';
 import { updateRim } from './rimlight.js';
+import { prepareWater } from './reflections.js';
 import { updateEyes } from './gaze.js';
 import { updateRainSound, updateCrowd, trackFieldSounds, setFieldVolume, previewField } from './sfx.js';
 import { Commentary } from './commentary.js';
@@ -139,7 +140,7 @@ let still=false;
 // с панелью ручек, и окно заметно шире кадра (src/tvset.js → screenRect).
 let displayDensity;
 const tabletFrames=new TabletFrames();
-const fpsCounter=el('fps-counter'),fpsValue=el('fps-value');
+const fpsCounter=el('fps-counter'),fpsValue=el('fps-value'),fpsWorst=el('fps-worst');
 let fps=null;
 function resetFPS(){
   fps?.reset();
@@ -477,7 +478,8 @@ function frame() {
   if(countFPS){
     const rate=fps.sample(now);
     if(rate!==null){
-      fpsValue.textContent=String(rate);
+      fpsValue.textContent=String(rate.fps);
+      fpsWorst.textContent=rate.worst+' мс';
       fpsCounter.hidden=false;
     }
   }
@@ -706,6 +708,16 @@ const shaders=renderer.compileAsync(scene,camera);
 renderer.setRenderTarget(null);
 await shaders;
 await yieldUI();
+// Карты формы и лиц отправляем заранее по одной. Иначе часть из них
+// приезжала бы на видеокарту в тот кадр, когда игрок впервые входит в план.
+for(const {body} of [...match.roster.map(body=>({body})),match.officials.referee,...match.officials.lines]) {
+  for(const mesh of [body.kitMesh,body.faceMesh]) {
+    const map=mesh?.material.map;
+    if(map?.image && map.version>0)renderer.initTexture(map);
+  }
+  await yieldUI();
+}
+await prepareWater(renderer,camera,scene,yieldUI);
 drawFrame(0,0,null,null);
 broadcast.restoreVisibility();
 document.body.classList.add('stadium-ready');

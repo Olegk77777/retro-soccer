@@ -166,6 +166,21 @@ function impacts(rain,camera) {
   waterRig.uWaveCount.value=n;
 }
 
+/** Собираем карту луж и шейдеры отражения до выхода на поле: иначе первый
+ *  низкий план дождливого матча замирал почти на секунду. */
+export async function prepareWater(renderer,camera,scene,pause) {
+  if(!CONFIG.weather.wet)return;
+  pools??=hollows();
+  await pause();
+  const {shadows}=scene.userData, low=camera.clone();
+  low.position.set(0,1.4,9);
+  low.lookAt(0,1,0);
+  low.updateMatrixWorld();
+  shadows.water??=new WaterImage(scene.userData);
+  shadows.water.draw(renderer,low,scene);
+  await pause();
+}
+
 export function wetView(renderer,camera,scene) {
   waterRig.uMirrorGain.value=waterRig.uWaveCount.value=0;
   if(!CONFIG.weather.wet)return;

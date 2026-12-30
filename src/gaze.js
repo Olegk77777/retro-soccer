@@ -43,6 +43,22 @@ function flex(face,press,smile,effort=0,call=0) {
   weights[keys.tongueUp]=.45*call+1.38*(cheer-call)+.17*breath;
 }
 
+// Все, у кого в кадре живое лицо и подробная сетка. Судьи и четвёртый
+// арбитр собраны из той же фигуры. Без них в этом списке три судьи всегда
+// рисовались с крупной головой и весили как половина обеих команд.
+const cast=[];
+function onStage(actors,match) {
+  cast.length=0;
+  for(const p of actors)cast.push(p);
+  const crew=match.officials, fourth=match.changes?.ref;
+  if(crew) {
+    cast.push(crew.referee.body);
+    for(const line of crew.lines)cast.push(line.body);
+  }
+  if(fourth && !cast.includes(fourth))cast.push(fourth);
+  return cast;
+}
+
 export function updateEyes(match,camera,preview=null) {
   const replay=match.replay;
   const time=replay.playing ? replay.playTime : replay.elapsed;
@@ -50,7 +66,7 @@ export function updateEyes(match,camera,preview=null) {
   const actors=match.reviewCast || match.changes?.cast ||
     (replay.playing && match.roster ? match.roster : match.allPlayers);
   let bestPrint=Infinity, shirt;
-  for(const player of actors) {
+  for(const player of onStage(actors,match)) {
     if(!player.group.visible) continue;
     const head=player._headBoneLook, face=player.faceMesh, mat=face?.material;
     if(!head || !mat?.userData.gaze) continue;

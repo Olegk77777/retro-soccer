@@ -9,7 +9,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { drive, closePace, cutAround, atBoot, playTouch, pressMove, setForTurn, sprintCut, sprintTouchIn } from './ground.js';
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
-import { buildHeadMorphs } from './headshape.js';
+import { buildHeadMorphs, chooseHead } from './headshape.js';
 import { NEUTRAL, shotError, passFactor } from './skills.js';
 import { Fitness } from './fitness.js';
 import { airPoint, airRead, firstTimePoint, approaching, cushion, shapeReceive, advanceReceive } from './air-receive.js';
@@ -364,6 +364,16 @@ export class Player {
       if (!o.isMesh) return;
       // Скелет двигает вершины мимо исходной рамки объекта — отсечение по ней врёт
       o.frustumCulled = false;
+      // Для порядка рисования three.js всё равно хочет знать границы тела и
+      // на первом кадре прогнал бы все вершины через кости. Даём готовые.
+      if(o.isSkinnedMesh) o.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.95,0),1.4);
+      // Форма, кожа и голова висят на одних костях. Одного скелета хватает
+      // на троих, иначе одна и та же поза уходила на видеокарту трижды.
+      if(o.isSkinnedMesh) {
+        const s=this._skeleton??=o.skeleton;
+        if(s!==o.skeleton && s.bones.every((b,i)=>b===o.skeleton.bones[i] && s.boneInverses[i].equals(o.skeleton.boneInverses[i])))
+          o.skeleton=s;
+      }
       const src = o.material;
       let mat;
       if (src.name === 'head') {
@@ -449,6 +459,8 @@ export class Player {
     // камера матча, повтора или портрета, когда покажет игрока вблизи.
     chooseBody(this.kitMesh,Infinity);
     chooseBody(this.skinMesh,Infinity);
+    chooseHead(this.faceMesh,Infinity);
+    this.hair?.render(Infinity);
     this.body.visible = false;   // капсула была фолбэком — прячем
     this.nose.visible = false;
 

@@ -616,7 +616,7 @@
  <div id="tv-screen">
   <canvas id="game"></canvas>
   <img id="channel-logo" alt="">
-  <div id="fps-counter" hidden><b id="fps-value">—</b> FPS</div>
+  <div id="fps-counter" hidden><b id="fps-value">—</b> FPS <small id="fps-worst"></small></div>
   <button type="button" aria-label="Пауза или продолжение игры" title="Пауза (P)" id="scoreboard"><span class="sb-mark" id="sb-home-mark"></span><span class="sb-team" id="sb-home">КРА</span><span id="sb-score">0:0</span><span class="sb-team" id="sb-away">СИН</span><span class="sb-mark" id="sb-away-mark"></span><span id="sb-time">00:00</span><span id="sb-period" aria-label="Тайм">I</span><span id="sb-total" hidden></span><span id="sb-advantage" hidden>ПРЕИМУЩЕСТВО</span></button>
   <section role="dialog" aria-modal="true" aria-label="Пауза" hidden id="pause-card">
     <div class="pause-sheet">
@@ -821,7 +821,7 @@
         <div class="option"><label for="set-angle">Камера</label><select id="set-angle"><option value="stand" selected>Трибуна</option><option value="tv">Эфир 98</option><option value="wide">Общий план</option><option value="aerial">Сверху</option></select></div>
         <div class="option scale"><label for="set-far">Приближение<small>Когда мяч у дальней бровки</small></label><div><input id="set-far" type="range" min="0" max="30" step="1"><output id="set-far-val" for="set-far"></output></div></div>
         <div class="option"><label for="set-sharp">Разрешение<small id="actual-pixels" aria-live="polite">Авто учитывает плотность экрана</small></label><select id="set-sharp" aria-describedby="actual-pixels"></select></div>
-        <div class="option"><label for="set-fps">Счётчик FPS<small>Кадров в секунду во время матча</small></label><select id="set-fps"><option value="1">Вкл</option><option value="0" selected>Выкл</option></select></div>
+        <div class="option"><label for="set-fps">Счётчик FPS<small>Среднее за секунду и самый долгий кадр</small></label><select id="set-fps"><option value="1">Вкл</option><option value="0" selected>Выкл</option></select></div>
         <div class="option"><label for="set-channel">ТВ-фильтр</label><select id="set-channel"></select></div>
         </div>
         <div id="group-gain" hidden>

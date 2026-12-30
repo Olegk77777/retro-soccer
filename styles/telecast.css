@@ -69,6 +69,7 @@ body.paused :is(#lineups .team-sheet,#matchcard,#goal-card,#goal-flash,#replay-w
   display:inline-block; min-width:2ch; text-align:right; font-size:1.22em;
   font-variant-numeric:tabular-nums; color:var(--tv-gold);
 }
+#fps-worst { font-size:.72em; opacity:.8; margin-left:.35em; font-variant-numeric:tabular-nums; }
 .touch #fps-counter { right:calc(max(13px,env(safe-area-inset-right)) + 56px); }
 @container (max-width:590px) {
   #tv-screen #fps-counter { right:max(10px,env(safe-area-inset-right)); font-size:13px; }

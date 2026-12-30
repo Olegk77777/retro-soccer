@@ -78,18 +78,23 @@ export class FrameRate {
   reset(){
     this.start=null;
     this.frames=0;
+    this.worst=0;
   }
+  // Среднее за секунду прячет рывки: пятьдесят ровных кадров и сорок девять
+  // с одной остановкой дают одно число. Поэтому рядом самый долгий кадр.
   sample(now){
     if(this.start===null){
-      this.start=now;
+      this.start=this.last=now;
       return null;
     }
     this.frames++;
+    this.worst=Math.max(this.worst,now-this.last);
+    this.last=now;
     const elapsed=now-this.start;
     if(elapsed<1000)return null;
-    const fps=Math.round(1000*this.frames/elapsed);
+    const rate={fps:Math.round(1000*this.frames/elapsed),worst:Math.round(this.worst)};
     this.start=now;
-    this.frames=0;
-    return fps;
+    this.frames=this.worst=0;
+    return rate;
   }
 }
