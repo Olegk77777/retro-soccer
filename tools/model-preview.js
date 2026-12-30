@@ -13,7 +13,7 @@ import { updateCloth } from '../src/cloth.js';
 import { BodyBlend } from '../src/frame-blend.js';
 import { initRim, updateRim, rimRig } from '../src/rimlight.js';
 import { lightRig } from '../src/stadium-light.js';
-import { makePanel } from './gnm-panel.js?v=swipe141';
+import { makePanel } from './gnm-panel.js?v=body139';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -23,6 +23,7 @@ const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(18,1,.03,180);
 const vector = () => new T.Vector3();
 const origin = vector(), aim = vector(), aux = vector();
+const legFrame = new T.Box3();
 const key = new T.DirectionalLight(0xfff7ef,2.25);
 const bounce = new T.DirectionalLight(0xd7e6ff,.74);
 const sky = new T.HemisphereLight(0xe5edff,0xc9bdb9,.79);
@@ -68,7 +69,7 @@ function rigMode(id) {
 let yaw = rad(Number(qs.get('yaw') || (shot==='hair'?116:31))), elevation = 0, zoom=1;
 let normalYaw=shot==='hair'?rad(31):yaw;
 let playing = !qs.has('pose') && !qs.has('t');
-let frame = Number(qs.get('t') || .35), rate = 0, request=0;
+let frame = clamp(Number(qs.get('t') || .35)||0,0,1), rate = 0, request=0;
 let userTime=0, buffer=0, shadow;
 const raw = () => $('clip').value!=='field';
 function fault(e) {
@@ -153,7 +154,9 @@ async function rebuild() {
   });
   $('busy').textContent='';
   dress();
-  resetPose();
+  // На паузе сохраняем выбранную фазу шага и при входе по ссылке,
+  // и при смене футболиста. Прогрев ткани сам продвигает фазу.
+  resetPose(playing || raw() ? null : frame);
   window.__dbg={player:p,model:p.model,look,hair:p.hair,rig:p,game,render:draw};
 }
 function changeTeam(id,slot) {
@@ -572,16 +575,18 @@ function drawPose(forcePanel,turn,pace) {
     camera.updateProjectionMatrix();
     const reach=clamp(pace/7,0,1);
     const mouth=shot==='face' && $('mouth').checked;
-    let height;
+    let height, minAspect=.62;
     aim.copy(origin);
     if(mouth){
       // Кость головы размечена в сантиметрах. Точка между губами
       // движется с головой и при повороте из NPZ, и на бегу.
       p.steps.head.localToWorld(aim.set(0,-.12,9.35));
       height=.095;
+      minAspect=1.19;
     } else if(shot==='face'){
       p.steps.head.getWorldPosition(aim).y+=h*.054;
       height=.356;
+      minAspect=.84;
     } else if(shot==='hair'){
       // При сравнении на паузе точка съёмки не зависит от положения кончиков.
       const length=!!p.hair?.body;
@@ -591,20 +596,43 @@ function drawPose(forcePanel,turn,pace) {
       aim.z-=Math.cos(turn)*offset;
       aim.y+=h*(length?.034:.087);
       height=length?.491:.351;
+      minAspect=1.04;
     } else if(shot==='kit'){
       p.steps.hips.getWorldPosition(aim);
       aim.y+=h*.087;
       aim.z+=h*reach*.105;
       height=1.11;
+      minAspect=.78;
+    } else if(shot==='legs'){
+      // При ударе через себя стопа бывает выше пояса. Учитываем
+      // крайние точки обеих ног, включая носки бутс.
+      legFrame.makeEmpty().expandByPoint(p.steps.hips.getWorldPosition(aux));
+      for(const leg of p.steps.limbs) {
+        legFrame.expandByPoint(leg.lower.getWorldPosition(aux));
+        legFrame.expandByPoint(leg.foot.getWorldPosition(aux));
+        legFrame.expandByPoint(leg.toe.getWorldPosition(aux));
+      }
+      legFrame.getCenter(aim);
+      if(raw()) {
+        height=Math.max(1.32,(legFrame.max.y-legFrame.min.y)/h+.48);
+        minAspect=1.78/height;
+      } else {
+        // Высота и масштаб постоянны на всём шаге, даже при смене опоры.
+        aim.lerp(origin,.52);
+        aim.z+=h*.042;
+        aim.y=origin.y+h*(.495+.012*reach);
+        height=1.21+.084*reach;
+        minAspect=.7+.31*T.MathUtils.smoothstep(pace,0,1.5)+.27*reach;
+      }
     } else if (shot==='boots') {
       aim.y+=h*(.207+.063*reach);
       aim.z+=h*.086;
       height=.59+.23*reach;
+      minAspect=1.04;
     } else {
       aim.y+=h*.921;
       height=2.14;
     }
-    const minAspect=mouth?1.19:shot==='hair'?1.04:shot==='face'?.84:shot==='boots'?1.04:shot==='kit'?.78:.62;
     const d=height*h/(2*Math.tan(rad(camera.fov*.5))) * Math.max(1,minAspect/camera.aspect)/zoom;
     point(camera,yaw+turn*(course?.48:1),elevation+(shot==='boots'?.21:shot==='hair'?.065:.022),d);
     $('t').value=frame;

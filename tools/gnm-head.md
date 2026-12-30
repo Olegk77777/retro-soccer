@@ -1,10 +1,10 @@
 # Мимика игрока и Google GNM Head v4
 
-[Открыть 3D-студию](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=mouth134&pack=retro-legends&view=face&team=away&i=5&gnm=1&yaw=15)
+[Открыть 3D-студию](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=body139&pack=retro-legends&view=face&team=away&i=5&gnm=1&yaw=15)
 
 ## Попробовать в браузере
 
-[Крик после гола крупным планом](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=mouth134&pack=retro-legends&view=face&team=home&i=9&expression=goal&yaw=9&detail=mouth). В камере «Лицо» галочка «Рот крупно» держит в кадре губы и зубы. Её можно переключать во время движения и на паузе.
+[Крик после гола крупным планом](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=body139&pack=retro-legends&view=face&team=home&i=9&expression=goal&yaw=9&detail=mouth). В камере «Лицо» галочка «Рот крупно» держит в кадре губы и зубы. Её можно переключать во время движения и на паузе.
 
 1. Выбери футболиста. В камере «Лицо» есть две вкладки. «Как в матче» показывает игровые реакции, а «GNM v4 · OpenXR» открывает управление мимикой. Восьмисекундная проба включает улыбку, моргание, взгляд в сторону, крик и напряжение.
 2. Потяни «Кадр», чтобы остановиться на выражении. Поверни камеру мышью или пальцем. Смени игрока и сравни то же выражение. «Движение» возобновляет показ.
@@ -68,12 +68,12 @@ np.savez_compressed("motion.npz", expression=np.asarray(prediction.expression),
 
 ## Обновление игровых таблиц
 
-Порядок нужен при изменении сетки или весов. Готовые файлы уже находятся в репозитории.
+Порядок нужен при изменении сетки головы, её привязки к костям или форм лица. Готовые файлы уже находятся в репозитории. При работе только над телом и одеждой сверь порядок и координаты вершин, оба канала UV, индексы и привязку головы, а также вывод `node tools/gnm-morphs.mjs` до и после сборки. Если они совпадают, таблицы остаются прежними.
 
 1. Источники v4.0 — `gnm_openxr_head.npz`, `gnm_head.npz` и `model.tflite` из указанных выше моделей Google. Сборщики проверяют контрольные суммы. Они используют Python с NumPy и SciPy, для формы головы ещё пакет `gnm` и Node от 22.15, для Mapper пакет `ai-edge-litert`.
 2. Только для изменения формы уха запусти `python3 tools/build-gnm-face.py gnm_openxr_head.npz --ear`. Он обновит `tools/gnm-ear.json`. В обычной пересборке используй уже готовый файл.
 3. Запусти `tools/build-player-mesh.py` в чистом Blender с корнем проекта и отдельным выходным GLB. Сверь его с предыдущим через `tools/verify-player-model.py` до замены `models/player.glb`. Оба сценария содержат пример запуска в начале файла.
-4. После изменения GLB пересобери движения. Команда `python3 tools/build-gnm-face.py gnm_openxr_head.npz` создаёт `models/gnm-face.bin`. Контроль порядка вершин защищает от применения смещений к другой сетке.
+4. После изменения головы пересобери движения. Команда `python3 tools/build-gnm-face.py gnm_openxr_head.npz` создаёт `models/gnm-face.bin`. Контроль порядка вершин защищает от применения смещений к другой сетке.
 5. Для подгонки головы и обратного преобразования запусти `python3 tools/build-gnm-face.py gnm_openxr_head.npz --head gnm_head.npz`. В `models/gnm-head.bin` попадут нейтральная форма, 11 индивидуальных поправок и таблица перехода к 383 коэффициентам.
 6. Только при смене Mapper нужна команда `python3 tools/build-gnm-mapper.py model.tflite`. Результат — `models/gnm-mapper.bin`.
 7. Проверь `node --test tools/face-model-test.mjs` и импорт сохранённого клипа в браузере. Сверь открытие рта, глаза, повороты, смену лица, паузу и обратную перемотку.

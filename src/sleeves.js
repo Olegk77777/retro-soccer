@@ -2,10 +2,37 @@
 // помечен -1 и -2. Выбираем индексы при надевании формы, без удвоения
 // вершин в памяти и без второго вызова рисования.
 import { contactShader } from './body-light.js';
+import { skinDetail } from './face.js';
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 
 const cache=new WeakMap();
+const levels=new WeakMap();
+const fieldIndex=new WeakMap();
+
+// В GLB у тела один набор вершин. Второй список треугольников
+// соединяет только опорные точки выкройки. Его читаем один раз,
+// до создания 22 копий игрока. Старые модели работают без него.
+export async function prepareBody(gltf) {
+  const pending=[];
+  gltf.scene.traverse(o=>{
+    const source=o.geometry, id=source?.userData.fieldIndex;
+    if(id==null) return;
+    pending.push(gltf.parser.getDependency('accessor',id).then(index=>{
+      fieldIndex.set(source,index);
+    }));
+  });
+  await Promise.all(pending);
+  return gltf;
+}
+
+export function chooseBody(mesh,range) {
+  const pair=levels.get(mesh?.geometry);
+  if(!pair) return;
+  if(range<13) mesh.geometry=pair.close;
+  if(range>15) mesh.geometry=pair.far;
+}
+
 function indexed(source,indices) {
   const geo=new THREE.BufferGeometry();
   for (const [key,attr] of Object.entries(source.attributes)) geo.setAttribute(key,attr);
@@ -13,44 +40,63 @@ function indexed(source,indices) {
   return geo;
 }
 
+// Один и тот же разрез нужен и на поле, и в повторе. Во время наезда
+// камеры меняются только индексы, выбранный комплект остаётся на месте.
+function cuts(source,split) {
+  if(!cache.has(source)) {
+    // К этому моменту уже готова общая маска движения ткани.
+    const field=fieldIndex.get(source);
+    const closeParts=split(source), farParts=field && split(indexed(source,field));
+    cache.set(source,closeParts);
+    for(const key of Object.keys(closeParts)) {
+      const close=closeParts[key];
+      cache.set(close,closeParts);
+      if(!farParts) continue;
+      const pair={close,far:farParts[key]};
+      levels.set(close,pair);
+      levels.set(pair.far,pair);
+      cache.set(pair.far,farParts);
+    }
+  }
+  return cache.get(source);
+}
+
 // У длинного рукава достаточно нескольких сантиметров запястья
 // под манжетой. Для локтя и бицепса внутри закрытой трубы не рисуем
 // второй слой — при сильном сгибе он мог проткнуть сборку рукава.
-export function skinGeometry(source,style,gloved=false) {
-  let pair=cache.get(source);
-  if (!pair) {
-    const pos=source.attributes.position;
-    const ids=source.index.array, exposed=[], keeper=[];
-    for(let i=0;i<ids.length;i+=3) {
-      const x=Math.max(Math.abs(pos.getX(ids[i])),Math.abs(pos.getX(ids[i+1])),Math.abs(pos.getX(ids[i+2])));
-      if(x<.31 || x>.7215) exposed.push(ids[i],ids[i+1],ids[i+2]);
-      // При двух готовых перчатках запястье целиком закрыто
-      // манжетой и длинным рукавом. Голые пальцы остались у полевых.
-      if(x<.31) keeper.push(ids[i],ids[i+1],ids[i+2]);
-    }
-    pair={short:source,long:indexed(source,exposed),keeper:indexed(source,keeper)};
-    cache.set(pair.keeper,pair);
-    cache.set(source,pair);
-    cache.set(pair.long,pair);
+function splitSkin(source) {
+  const pos=source.attributes.position;
+  const ids=source.index.array, exposed=[], keeper=[];
+  for(let i=0;i<ids.length;i+=3) {
+    const x=Math.max(Math.abs(pos.getX(ids[i])),Math.abs(pos.getX(ids[i+1])),Math.abs(pos.getX(ids[i+2])));
+    if(x<.31 || x>.7215) exposed.push(ids[i],ids[i+1],ids[i+2]);
+    // При двух готовых перчатках запястье целиком закрыто
+    // манжетой и длинным рукавом. Голые пальцы остались у полевых.
+    if(x<.31) keeper.push(ids[i],ids[i+1],ids[i+2]);
   }
+  return {short:source,long:indexed(source,exposed),keeper:indexed(source,keeper)};
+}
+
+export function skinGeometry(source,style,gloved=false) {
+  const pair=cuts(source,splitSkin);
   return gloved ? pair.keeper : style ? pair.long : pair.short;
 }
 
-export function kitGeometry(source,style) {
-  let pair=cache.get(source);
-  if (!pair) {
-    const tag=source.getAttribute('uv1');
-    if(!tag) return source;
-    const both=source.index.array;
-    const short=[],long=[];
-    for(let i=0;i<both.length;i+=3) {
-      const kind=Math.round(-tag.getY(both[i]));
-      if(kind!==2) short.push(both[i],both[i+1],both[i+2]);
-      if(kind!==1) long.push(both[i],both[i+1],both[i+2]);
-    }
-    pair={short:indexed(source,short),long:indexed(source,long)};
-    for (const key of [source,pair.short,pair.long]) cache.set(key,pair);
+function splitKit(source) {
+  const tag=source.getAttribute('uv1');
+  const both=source.index.array;
+  const short=[],long=[];
+  for(let i=0;i<both.length;i+=3) {
+    const kind=Math.round(-tag.getY(both[i]));
+    if(kind!==2) short.push(both[i],both[i+1],both[i+2]);
+    if(kind!==1) long.push(both[i],both[i+1],both[i+2]);
   }
+  return {short:indexed(source,short),long:indexed(source,long)};
+}
+
+export function kitGeometry(source,style) {
+  if(!source.hasAttribute('uv1')) return source;
+  const pair=cuts(source,splitKit);
   return style ? pair.long : pair.short;
 }
 
@@ -75,6 +121,66 @@ export const tailoring = /* glsl */`
   }
 `;
 
+// Рисунок кожи остаётся в координатах выкройки при повороте и сгибе.
+// Одна карта пор с лицом. На расстоянии отдельные поры и складки
+// уходят раньше крупных цветовых переходов под рукавом и у суставов.
+const complexion=/* glsl */`
+  float softSpot(float x) { return exp2(-1.44*x*x); }
+  void limbSkin(vec3 p, vec2 digit, float detail, float fine,
+                out vec3 tone, out float layer, out float varnish) {
+    float x=abs(p.x), y=p.y, z=p.z;
+    vec2 a=vec2(p.x+.61*z-.21*y,y-.47*z);
+    vec2 b=vec2(z-.33*y+.45*p.x,y+.73*p.x+.18*z);
+    float blush=skinGrain(a*1.67+.83);
+    float fleck=skinGrain(b*5.9);
+    float pore=skinGrain(a*16.4+.42);
+    float grain=skinGrain(b*32.7);
+    float press=0., warmth=0., fold=0., bone=0.;
+    if(y<.9) {
+      float u=x-.092;
+      float front=smoothstep(-.02,.054,z);
+      float cap=softSpot((y-.534-.09*u)/.035)*softSpot(u/.039);
+      warmth=.48*cap+.34*softSpot((y-.532)/.048);
+      bone=cap*front;
+      fold=.38*softSpot((y-.505-.19*u-2.9*u*u+.003*blush)/.0028)*softSpot(u/.029)*front;
+      fold+=.52*softSpot((y-.527+.14*u+.004*fleck)/.0041)*(1.-front)*softSpot(u/.035);
+      press=.8*smoothstep(.58,.682,y)+.33*(1.-smoothstep(.47,.495,y));
+    } else {
+      float v=y-1.44;
+      float front=smoothstep(-.021,.026,z);
+      float joint=softSpot((x-.512)/.047);
+      warmth=joint*(.95-.58*front)+.61*softSpot((x-.836)/.017);
+      fold=.67*front*softSpot(v/.028)*softSpot((x-.508+.14*v-2.3*v*v+.004*blush)/.0022);
+      fold+=.22*(1.-front)*softSpot((x-.516-.21*v+.003*blush)/.0043);
+      fold+=.37*(1.-smoothstep(-.024,.002,v))*softSpot((x-.773-.17*z)/.0022);
+      bone=softSpot((x-.566)/.083)*smoothstep(.0,.034,v);
+      press=.82*(1.-smoothstep(.40,.457,x));
+      if(uSleeve>.5)press=.67*(1.-smoothstep(.755,.795,x));
+    }
+    float mottling=.54*blush+.35*fleck+.25*fine*pore;
+    tone=1.+detail*(vec3(.86,.63,.54)*mottling
+        +vec3(.055,-.093,-.123)*warmth+.057*bone
+        -vec3(.51,.54,.58)*press-vec3(.13,.21,.22)*fold*fine);
+    layer=fine*(.00042*pore+.00032*grain-.00048*fold)+.00033*fleck;
+    varnish=0.;
+    if(digit.x>.1) {
+      // Две складки на сгибах и ногтевая пластинка. На ладонной
+      // стороне палец теплее и чуть светлее, особенно на подушечках.
+      float t=digit.x, up=digit.y;
+      float crease=softSpot((t-.427)/.022)+.67*softSpot((t-.708)/.019);
+      float nailDist=pow(abs((t-.87)/.094),3.)+pow(max(0.,1.-up)*3.64,1.4);
+      float nail=1.-smoothstep(.78,1.19,nailDist);
+      float rim=softSpot((nailDist-1.17)/.34);
+      float tip=smoothstep(.93,.959,t);
+      tone+=detail*(vec3(.16,.058,.052)*(1.-smoothstep(-.78,.42,up))
+        -.095*crease-.088*rim+vec3(.04,-.084,-.054)*softSpot((t-.43)/.066));
+      tone+=nail*detail*(vec3(.64,.50,.49)+tip*vec3(.28,.51,.5));
+      layer+=fine*(.00024*nail-.00013*rim-.00021*crease);
+      varnish=nail;
+    }
+  }
+`;
+
 // Тонкие перчатки полевого. У вратаря своя объёмная пара.
 // Сам рукав теперь находится на сетке формы.
 export function sleeveShader(shader,mat) {
@@ -82,8 +188,8 @@ export function sleeveShader(shader,mat) {
   shader.uniforms.uKnitLight={value:CONFIG.player.emissive.kit};
   shader.uniforms.uFit={value:mat.userData.fit};
   shader.uniforms.uGrip={value:mat.userData.grip};
-  const common='uniform float uSleeve; varying vec3 vArm;\n';
-  shader.vertexShader=common+tailoring+'uniform vec2 uGrip;\n'+shader.vertexShader
+  const common='uniform float uSleeve; varying vec3 vArm; varying vec2 vDigit;\n';
+  shader.vertexShader=common+tailoring+'uniform vec2 uGrip;\n#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n'+shader.vertexShader
     .replace('#include <beginnormal_vertex>',/* glsl */`
     #include <beginnormal_vertex>
     vec3 palm=position;
@@ -112,13 +218,18 @@ export function sleeveShader(shader,mat) {
     transformed.x+=fitBody(position);
     float xArm=abs(position.x);
     vArm=position;
+    vDigit=uv1;
     if (uSleeve>1.5 && xArm>.704 && position.y>1.2) {
       transformed+=surface*.0026*smoothstep(.766,.79,xArm);
     }`);
-  shader.fragmentShader=common+'#define LONG_SLEEVES\nuniform float uKnitLight;\n'+
+  shader.fragmentShader=common+'#define LONG_SLEEVES\nuniform float uKnitLight;\n'+complexion+
     shader.fragmentShader.replace('#include <color_fragment>',/* glsl */`
       #include <color_fragment>
       bool covered=uSleeve>1.5 && abs(vArm.x)>.743;
+      float footprint=length(fwidth(vArm));
+      float skinClose=uBody.x*(1.-smoothstep(.005,.016,footprint));
+      float skinFine=1.-smoothstep(.0009,.004,footprint);
+      float relief=0., nailLight=0.;
       if(covered) {
         float x=abs(vArm.x);
         vec3 fabric=vec3(.011,.035,.186)*(1.+.23*cos(330.*x)*(1.-smoothstep(.79,.81,x)));
@@ -130,6 +241,16 @@ export function sleeveShader(shader,mat) {
         #endif
         diffuseColor.rgb=fabric*(1.+.046*weave);
         totalEmissiveRadiance=diffuseColor.rgb*uKnitLight;
-      }`);
+      } else if(skinClose>.0) {
+        vec3 pigment;
+        limbSkin(vArm,vDigit,skinClose,skinFine,pigment,relief,nailLight);
+        diffuseColor.rgb*=pigment;
+        totalEmissiveRadiance*=pigment*(1.-.42*skinClose);
+      }`)
+    .replace('#include <normal_fragment_maps>',/* glsl */`
+      #include <normal_fragment_maps>
+      vec3 rough=reliefNormal(normal,-vViewPosition,relief);
+      normal=mix(normal,rough,covered ? 0. : skinClose*skinFine);`);
+  skinDetail(shader);
   contactShader(shader,mat,'vArm');
 }

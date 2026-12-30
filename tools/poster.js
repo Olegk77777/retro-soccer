@@ -9,6 +9,7 @@ import * as T from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {eyeShader} from '../src/gaze.js';
 import {chooseHead} from '../src/headshape.js';
+import {chooseBody} from '../src/sleeves.js';
 import {featuredPlayer} from '../src/telecast.js';
 
 function portrait(side,clip,phase,yaw,tilt=.16) {
@@ -46,6 +47,7 @@ function portrait(side,clip,phase,yaw,tilt=.16) {
   model.traverse(o=>{
     if(!o.isMesh)return;
     const m=o.material;
+    chooseBody(o,1);
     if(['filaments','fringe'].includes(m.name))o.visible=false;
     if(player.hair?.cuts && o.geometry===player.hair.cuts.far)o.geometry=player.hair.cuts.near;
     const face=m.name==='head';

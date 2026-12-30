@@ -6,6 +6,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
 import { eyeShader } from './gaze.js';
 import * as heads from './headshape.js';
+import { chooseBody } from './sleeves.js';
 
 const WIDTH = 384, HEIGHT = 424;
 const prints = new WeakMap();
@@ -58,6 +59,7 @@ async function portrait(renderer, player, side) {
   model.traverse(o => {
     if (!o.isMesh) return;
     const m = o.material;
+    chooseBody(o,1);
     if(m.name==='filaments'||m.name==='fringe')o.visible=false;
     if (player.hair?.cuts && o.geometry === player.hair.cuts.far)
       o.geometry = player.hair.cuts.near;

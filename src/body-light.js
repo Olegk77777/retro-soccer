@@ -69,8 +69,32 @@ const cover=/* glsl */`
   }
 `;
 
+// Линейное смешивание двух поворотов сжимает наружную дугу сустава.
+// Из длины оси в готовой матрице узнаём потерю объёма в показанной позе.
+// Сравниваем с осью сгиба, чтобы сократить масштаб арматуры. Та же
+// поправка работает на коже, длинном рукаве и крае гетры, включая повтор.
+const jointVolume=/* glsl */`
+  #include <skinning_vertex>
+  #ifdef USE_SKINNING
+    bool knee=position.y>.419 && position.y<.628;
+    bool elbow=position.y>1.2 && abs(abs(position.x)-.5124)<.098;
+    if(uBody.x>0. && (knee||elbow)) {
+      vec3 across=skinMatrix[2].xyz;
+      float along=length(knee ? skinMatrix[0].xyz : skinMatrix[1].xyz);
+      float radius=max(1.e-6,length(across));
+      float loss=max(0.,along-radius);
+      float outer=knee ? position.z+.001 : .0004-position.z;
+      float amount=smoothstep(.0,knee ? .051:.038,outer);
+      float keep=min(loss/max(radius,.31*along),1.86);
+      transformed+=across*position.z*(keep*amount*.82*uBody.x);
+    }
+  #endif
+`;
+
 export function contactShader(shader,mat,cut) {
   Object.assign(shader.uniforms,mat.userData.contact);
+  shader.vertexShader='uniform vec2 uBody;\n'+shader.vertexShader
+    .replace('#include <skinning_vertex>',jointVolume);
   shader.fragmentShader=cover+shader.fragmentShader.replace('#include <opaque_fragment>',/* glsl */`
     if (uBody.x>0.) {
       vec3 rest=${cut}, pt=-vViewPosition;

@@ -8,8 +8,8 @@ import { prepare } from './warmup.js';
 // КАК ЭТО РАБОТАЕТ. Атлас формы (textures/kits/*.png) рисуется скриптом
 // tools/paint-kit-textures.py в 512×512, а его координаты по-прежнему заданы
 // в исторической сетке 64 (README там же): один пиксель сетки = 8 текселей.
-// Холст с номером совпадает с атласом ровно, 1:1, — картинка кладётся без
-// пересэмплирования, а номер и фамилия печатаются поверх шрифтом эфира.
+// Базовый холст совпадает с атласом. Для крупного плана есть один общий
+// холст 1024×1024, где номер и фамилия заново печатаются шрифтом эфира.
 //
 // История: до 24.08.2026 атлас был 64×64 и увеличивался тут вчетверо без
 // сглаживания («плоская майка и резко отпечатанный номер»), потом 256×256.
@@ -69,11 +69,12 @@ function whenFonts() {
 }
 
 const texCache = new Map();
+const prints = new WeakMap();
 
 /** Цвет номера: белый на тёмной форме, тёмный на светлой. Берём пробу с самой
  *  зоны спины, а не с «основного цвета команды» — у вратаря он другой. */
 function pickInkColor(ctx, x, y, size) {
-  const s = KITNUM.scale;
+  const s = ctx.canvas.width / 64;
   const d = ctx.getImageData(x*s, (64-y)*s, size*s, size*s).data;
   let lum = 0;
   for (let i = 0; i < d.length; i += 4) {
@@ -144,21 +145,20 @@ export function paintBoot(g, number) {
 }
 
 function draw(canvas, img, look) {
-  const s = KITNUM.scale;
-  const S = 64 * s;
+  const S = canvas.width, s = S / 64;
+  const u = img.width / 64;
   const g = canvas.getContext('2d',{willReadFrequently:true});
-  // Атлас и холст одного размера — рисуется 1:1. Если когда-нибудь подсунут
-  // атлас другого размера, он растянется БЕЗ сглаживания: лучше видимые
-  // кубики, чем молчаливое размытие швов.
-  g.imageSmoothingEnabled = false;
+  // На общем плане ткань переносим 1:1. При увеличении сглаживаем
+  // только основу. Цифры, имена и шнуровку рисуем в новом разрешении.
+  g.imageSmoothingEnabled = S > img.width;
   g.clearRect(0, 0, S, S);
   g.drawImage(img, 0, 0, S, S);
   // На новой сетке у воротника своя полоса в атласе. Верхние 3,4%
   // старой окантовки растянулись бы по плечам пёстрыми клиньями.
-  g.drawImage(img,0,1.25*s,S,.5*s,0,0,S,1.25*s);
+  g.drawImage(img,0,1.25*u,img.width,.5*u,0,0,S,1.25*s);
   // Кант продолжается под рукой. Боковое полотнище занимает в атласе
   // половину высоты переднего. Цвет и строчка берутся с самой футболки.
-  g.drawImage(img,8*s,30*s,16*s,2*s,16*s,46.875*s,16*s,1.125*s);
+  g.drawImage(img,8*u,30*u,16*u,2*u,16*s,46.875*s,16*s,1.125*s);
 
   paintBoot(g, look?.number);
   copyShortsPanel(g);
@@ -237,21 +237,7 @@ export function copyShortsPanel(ctx) {
   ctx.drawImage(ctx.canvas, 32*s,40*s,32*s,8*s, 32*s,56*s,32*s,8*s);
 }
 
-/**
- * Текстура формы с номером конкретного игрока.
- * Возвращается СРАЗУ, картинка дорисовывается по загрузке PNG и шрифта.
- * @param path — путь к атласу 512×512
- * @param look — запись из squad ({ number, name })
- */
-export function kitTextureWithNumber(path, look) {
-  const num = look && look.number;
-  // КЛЮЧ ОБЯЗАН СОДЕРЖАТЬ НОМЕР. С ключом по одному только пути вся команда
-  // молча получит текстуру того, кто загрузился первым, — то есть одиннадцать
-  // игроков с одинаковой цифрой на спине.
-  const key = `${path}#${num}#${(look && look.name) || ''}`;
-  if (texCache.has(key)) return texCache.get(key);
-
-  const S = 64 * KITNUM.scale;
+function kitCanvas(S) {
   const canvas = document.createElement('canvas');
   canvas.width = S;
   canvas.height = S;
@@ -273,11 +259,42 @@ export function kitTextureWithNumber(path, look) {
   // потолка драйвера.
   tex.anisotropy = 4;
   tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// На весь матч один увеличенный атлас. До повторной печати возвращаем
+// прежнему владельцу его собственный номер. Смена комплекта в студии
+// могла уже заменить обе текстуры, тогда оставляем новый выбор.
+let closePrint, owner, original;
+export function focusKit(mat) {
+  if(owner && owner.map===closePrint) {
+    if(owner===mat)return;
+    owner.map=owner.emissiveMap=original;
+  }
+  owner=null;
+  const source=prints.get(mat?.map);
+  if(!source || mat.map!==mat.emissiveMap || !mat.map.generateMipmaps)return;
+  closePrint??=kitCanvas(128*KITNUM.scale);
+  if(original!==mat.map) {
+    draw(closePrint.image,source.img,source.look);
+    closePrint.needsUpdate=true;
+    original=mat.map;
+  }
+  owner=mat;
+  mat.map=mat.emissiveMap=closePrint;
+}
+
+// Обещание printed срабатывает после загрузки PNG и шрифтов.
+export function kitTextureWithNumber(path, look) {
+  const key = `${path}#${look?.number}#${look?.name || ''}`;
+  if (texCache.has(key)) return texCache.get(key);
+  const tex=kitCanvas(64*KITNUM.scale);
   texCache.set(key, tex);
 
   tex.userData.printed = Promise.all([loadImage(path), whenFonts()])
     .then(([img]) => prepare(()=>{
-      draw(canvas, img, look);
+      draw(tex.image,img,look);
+      prints.set(tex,{img,look});
       tex.needsUpdate = true;
     }))
     .catch((e) => console.error('Номер на форме не нарисовался:', e));

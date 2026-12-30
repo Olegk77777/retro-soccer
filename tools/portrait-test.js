@@ -99,6 +99,7 @@ export function checkPortrait({match, camera} = window.DBG) {
     ok(head.material.map===neutral, 'После крика лицо вернулось к исходному');
     const original=p.sleeve.value;
     const style=original===2?'winter':original?'long':'short';
+    const closeKit=p.kitMesh.geometry, closeSkin=p.skinMesh.geometry;
     dressPlayers([p],'short');
     const short=p.kitMesh.geometry, bare=p.skinMesh.geometry;
     dressPlayers([p],'long');
@@ -205,11 +206,44 @@ export function checkPortrait({match, camera} = window.DBG) {
     ok(far.index.count < close.index.count*.39 && far.index.count>600,
       'На общем плане работает упрощённая сетка');
     ok(players.every(o=>o.faceMesh.geometry===far), 'Общая дальняя геометрия у всего состава');
+    const kits=players.map(o=>o.kitMesh.material.map);
+    const fieldKit=p.kitMesh.geometry, fieldSkin=p.skinMesh.geometry;
+    ok(fieldKit.index.count<closeKit.index.count*.4 && fieldSkin.index.count<closeSkin.index.count*.4,
+      'При отъезде камеры упрощаются и одежда, и конечности');
+    let print;
     for (const other of players) {
-      other.steps.head.getWorldPosition(cam.position).z+=2;
+      other.steps.chest.getWorldPosition(where);
+      cam.position.copy(where).z+=.84;
+      cam.lookAt(where);
+      cam.updateMatrixWorld();
       updateEyes(match,cam);
       ok(other.faceMesh.geometry===close, 'Крупная сетка переиспользована для '+other.look.name);
+      const map=other.kitMesh.material.map;
+      print??=map;
+      ok(map===print && map.image.width>kits[0].image.width && players.every((o,i)=>{
+        const m=o.kitMesh.material;
+        return m.map===m.emissiveMap && m.map===(o===other?print:kits[i]);
+      }), 'Крупный номер только у '+other.look.name);
     }
+    // У линии камеры может оказаться рукав другого игрока. Основную
+    // надпись в центре кадра по-прежнему должно быть видно отчётливо.
+    const mate=players[10], old=mate.group.position.clone();
+    try {
+      p.steps.chest.getWorldPosition(where);
+      cam.position.copy(where).z+=2.2;
+      cam.lookAt(where);
+      cam.updateMatrixWorld();
+      mate.group.position.copy(p.group.position);
+      mate.group.position.x+=1.1;
+      mate.group.position.z+=1.52;
+      updateEyes({replay:r,ball:match.ball,allPlayers:[mate,p]},cam);
+      ok(p.kitMesh.material.map===print && mate.kitMesh.material.map===kits[10],
+        'Ближний рукав за краем кадра не забирает чёткость у центральной футболки');
+    } finally {
+      mate.group.position.copy(old);
+      mate.group.updateMatrixWorld(true);
+    }
+    ok(p.kitMesh.geometry===closeKit && p.skinMesh.geometry===closeSkin,'Сохранился крой при возвращении камеры');
     return {checks:checks.length, detail:close.index.count/3, distant:far.index.count/3,
       sclera,lips,up,down,ticks};
   } finally {

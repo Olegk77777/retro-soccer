@@ -117,6 +117,9 @@ const RIM_BODY = /* glsl */`
       if(covered) response=vec2(0.,1.);
     #endif
     float gloss=1.;
+    #ifdef LONG_SLEEVES
+      gloss*=1.+nailLight*skinClose;
+    #endif
     #ifdef FACE_DETAIL
       gloss=vFace.w<-.5 ? 0. : clamp(.11+1.38*faceTexel.a,.13,1.26);
       response.y*=.73;
@@ -200,6 +203,10 @@ const RIM_BODY = /* glsl */`
     }
     reflectedLight.directDiffuse += (vec3(uReflection)+response.x*vec3(1.,.73,.57)) *
       bounce*diffuseColor.rgb + uReflection*response.y*spec*gloss*mix(vec3(.32),diffuseColor.rgb,.42);
+    #ifdef LONG_SLEEVES
+      if(!covered) reflectedLight.directDiffuse+=vec3(.94,.965,1.)*skinClose*
+        (.057+.08*nailLight+.08*uWet)*spec;
+    #endif
     #if NUM_POINT_LIGHTS > 0
       // Сначала влажное волокно поглощает часть рассеянного света.
       // Затем плёнка воды отражает небо и прямые источники поверх цвета.

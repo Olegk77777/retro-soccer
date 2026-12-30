@@ -30,7 +30,7 @@ import { HairRig } from './hair.js';
 import { attachGloves } from './gloves.js';
 import { kitTextureWithNumber, copyShortsPanel, paintBoot } from './kitnum.js';
 import { bakeClothMask, makeClothMaterial, updateCloth } from './cloth.js';
-import { kitGeometry, skinGeometry } from './sleeves.js';
+import { kitGeometry, skinGeometry, prepareBody, chooseBody } from './sleeves.js';
 import { addRim } from './rimlight.js';
 import { bodyLight } from './body-light.js';
 import { highPass,boxCross,swipeCone } from './ai/high-pass.js';
@@ -45,7 +45,8 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=swipe141')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=body139')
+      .then(prepareBody)
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -348,8 +349,8 @@ export class Player {
     );
 
     // Материалы — свои у каждого клона: форма перекрашена в цвет команды.
-    // Lambert вместо Standard: быстрее на планшете, с плоскими гранями и
-    // пиксельной текстурой выглядит так же (стиль PS1).
+    // На планшете оставляем быстрый Lambert. Микрорельеф кожи и ткани
+    // подключается вблизи поверх общего мягкого освещения.
     // Самосвечение — «пол яркости» на вечернем поле, но он же и потолок
     // светотени: разница между освещённой и теневой стороной не может его
     // превысить. Оба числа теперь в ЛИНЕЙНОЙ шкале и в CONFIG.player.emissive
@@ -444,6 +445,10 @@ export class Player {
     this.portraitReady=Promise.all([faceTex.userData.surface.ready,this.hair?.textureReady])
       .then(([ok])=>ok);
     this.attachGloves();
+    // Судьи и запасные тоже носят форму. Подробную сетку включит
+    // камера матча, повтора или портрета, когда покажет игрока вблизи.
+    chooseBody(this.kitMesh,Infinity);
+    chooseBody(this.skinMesh,Infinity);
     this.body.visible = false;   // капсула была фолбэком — прячем
     this.nose.visible = false;
 

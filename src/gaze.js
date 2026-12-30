@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { sampleExpression, shotFocus } from './expression.js';
 import { poseLight } from './body-light.js';
 import { chooseHead } from './headshape.js';
+import { chooseBody } from './sleeves.js';
+import { focusKit } from './kitnum.js';
 import { skinDetail } from './face.js';
 
 const origin=new THREE.Vector3(), aim=new THREE.Vector3();
@@ -47,6 +49,7 @@ export function updateEyes(match,camera,preview=null) {
   const lens=Math.tan(camera.fov*Math.PI/360)/.265;
   const actors=match.reviewCast || match.changes?.cast ||
     (replay.playing && match.roster ? match.roster : match.allPlayers);
+  let bestPrint=Infinity, shirt;
   for(const player of actors) {
     if(!player.group.visible) continue;
     const head=player._headBoneLook, face=player.faceMesh, mat=face?.material;
@@ -54,7 +57,24 @@ export function updateEyes(match,camera,preview=null) {
     const {gaze,expression,action,muscles}=mat.userData;
     const range=camera.position.distanceTo(player.group.position)*lens;
     chooseHead(face,range);
+    chooseBody(player.kitMesh,range);
+    chooseBody(player.skinMesh,range);
+    // При том же кадрировании камера дальше от высокого вратаря.
+    // Чёткость надписи зависит от размера футболки на экране.
+    const printRange=range/player.model.scale.y;
     poseLight(player,camera,range);
+    if(printRange<4.1 && player.kitMesh && player.steps) {
+      // Оцениваем середину футболки в кадре. При проходе партнёра
+      // рядом с объективом его плечо может быть ближе главного героя.
+      player.steps.chest.getWorldPosition(origin);
+      player.steps.hips.getWorldPosition(aim);
+      origin.lerp(aim,.44).project(camera);
+      const score=printRange+1.6*(origin.x*origin.x+origin.y*origin.y);
+      if(origin.z<1 && origin.z>-1 && score<bestPrint) {
+        bestPrint=score;
+        shirt=player.kitMesh.material;
+      }
+    }
     player.hair?.render(range);
     const grip=player.skinMesh?.material.userData.grip;
     const effort=preview?.effort ?? (replay.playing ? player.replayEffort||0 : player.steps?.effort||0);
@@ -83,6 +103,7 @@ export function updateEyes(match,camera,preview=null) {
       effort,cheer,aim.x,aim.y,aim.z,distance,focus,muscles,reaction);
     flex(face,muscles.x,muscles.y,action.w,action.z);
   }
+  focusKit(shirt);
 }
 
 // Во втором UV головы записаны области глазной щели и рта и смещение

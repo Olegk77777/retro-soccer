@@ -84,15 +84,20 @@ const knit = /* glsl */`
       float lift=smoothstep(.001,.028,fold.y);
       float inseam=y-.763-(.57+.23*lift)*x+.082*z+.46*fold.y+.009*bias;
       float pleat=x+.015*bias+.018*sin(16.*y+z*7.)+.56*fold.x;
-      float thigh=smoothstep(.644,.767,y)*(1.-smoothstep(.916,1.,y));
+      float thigh=smoothstep(.662,.773,y)*(1.-smoothstep(.916,1.,y));
       float tuck= .0021*ridge((pleat-.123-.22*(y-.86))/.014)
                 + .0015*ridge((pleat-.061+.13*(y-.84))/.009)
                 - .0018*ridge((x-.16+.12*(y-.9)+.008*bias)/.012);
       float press=.0035*ridge(inseam/.019)+.0022*ridge((inseam+.063-.16*x)/.012);
-      return thigh*((1.-.72*lift)*tuck+(.43+lift)*press)
-        +.0009*ridge((y-.659-.018*z+.004*bias)/.007);
+      float crease=x-.152+.17*(y-.886)+.013*bias+.31*fold.y;
+      float crotch=y-.769-.78*x-.15*z+.01*bias;
+      float pull=.0022*ridge(crease/.009)+.0023*ridge(crotch/.013)
+        -.0015*ridge((crotch+.021+.11*x)/.007);
+      return thigh*((1.-.72*lift)*tuck+(.3+lift)*press+(.35+.55*lift+.14*bias)*pull)
+        +.00085*ridge((y-.685-.018*z+.004*bias)/.007);
     }
-    if (x>.206) {
+    float sleeve=0.;
+    if (x>.181) {
       // Перед внутренним сгибом локтя растёт пакет коротких морщин.
       // Гребни сходят на нет на натянутой стороне и у манжеты.
       float bend=smoothstep(.0003,.012,fold.y);
@@ -102,11 +107,14 @@ const knit = /* glsl */`
       float tuck=.0027*ridge(crease/.013)+.0018*ridge((crease+.033+.28*z)/.009)
                 +.0023*ridge((crease-.044+.45*(y-1.438))/.014);
       float cuff=uSleeve>.5 ? .721 : .397;
-      float seam=x-cuff+.31*z-.14*(y-1.43)+.008*bias+.88*fold.x;
-      float gather=.0022*ridge((seam+.042)/.013)-.0014*ridge((seam+.071-.24*z)/.015);
-      return ((.3+bend)*(.53+inside)*elbow*tuck+gather
-             +.0012*ridge((y-1.432-.11*z+.007*bias+.16*(x-.33))/.013))
-             *smoothstep(.207,.256,x)*(1.-smoothstep(cuff-.03,cuff,x));
+      float seam=x-cuff+.36*z-.31*(y-1.43)+.008*bias+.88*fold.x;
+      float gather=.0026*ridge((seam+.039)/.014)-.0018*ridge((seam+.059-.19*z)/.009);
+      float pull=y-1.413-.62*(x-.274)+.24*z+.012*bias+.68*fold.x;
+      float pinch=.0026*ridge(pull/.015)+.0018*ridge((pull-.038+.46*(x-.25))/.011);
+      sleeve=((.3+bend)*(.53+inside)*elbow*tuck+(.51+.16*bias+.29*bend)*gather+
+          (.43+.44*bend)*pinch*(1.-smoothstep(.31,.47,x)))
+        *(1.-smoothstep(cuff-.03,cuff,x));
+      if(x>=.242)return sleeve;
     }
     // Диагональные заломы от боковых швов. У цифры свободно и гладко,
     // у подола ткань сжимается и собирается с каждого бока по-своему.
@@ -117,9 +125,36 @@ const knit = /* glsl */`
     float pull=x-.134-.21*(y-1.26)+.012*bias+fold.x;
     float seam=.0027*ridge(pull/.015)-.0024*ridge((pull+.032+.14*z)/.012);
     float shoulder=.0026*ridge((x-.118+.42*(y-1.4)+.24*z+.008*bias)/.012);
-    return (hem*(1.-smoothstep(1.16,1.27,y)) + side*(
-      seam*(1.-smoothstep(1.23,1.42,y)) + shoulder*smoothstep(1.27,1.39,y)))
+    float dart=y-1.287-.59*x+.018*bias-.05*z+fold.y;
+    float diagonal=.0027*ridge(dart/.013)-.0019*ridge((dart+.027+.29*x)/.008);
+    float belt=.0024*ridge((waist+.41*x-.029+.011*bias)/.008)
+              -.0016*ridge((waist-.24*p.x-.048)/.006);
+    float tension=smoothstep(.002,.018,length(fold));
+    float shirt=((hem+(.44+.44*tension)*belt)*(1.-smoothstep(1.16,1.27,y)) + side*(
+      (.35+.18*bias+.54*tension)*diagonal+seam*(1.-smoothstep(1.23,1.42,y))
+      + shoulder*smoothstep(1.27,1.39,y)))
       *smoothstep(1.017,1.065,y)*(1.-smoothstep(1.44,1.509,y));
+    return mix(shirt,sleeve,smoothstep(.181,.242,x));
+  }
+
+  // Расстояние до строчки в метрах вдоль выкройки. Две половины
+  // шорт лежат в разных местах атласа. Учитываем отступ от края UV.
+  float stitching(vec3 p,vec2 tex) {
+    if(p.y<.60) return 0.;
+    float seam, thread;
+    if(p.y<.99 && tex.x>.5 && tex.y>.5) {
+      float offset=tex.y>.85 ? .25:0.;
+      seam=(.74453+offset-tex.y)*1.59-.022;
+      thread=tex.x*.72;
+    } else if(tex.y>.5 && tex.y<.75 && tex.x<.25) {
+      seam=(tex.x-.189)*(uSleeve>.5?.52:.32);
+      thread=tex.y*1.83;
+    } else if(tex.y<.75) {
+      seam=tex.y<.5 ? (.49453-tex.y)*1.076-.029 : (.74453-tex.y)*2.2-.029;
+      thread=tex.x*(tex.y<.5?.82:.56);
+    } else return 0.;
+    float yarn=.73+.27*cos(thread*1680.);
+    return .00042*yarn*ridge(seam/.0011)-.00040*ridge((seam+.0021)/.0018);
   }
 `;
 
@@ -128,7 +163,16 @@ const knit = /* glsl */`
 // При скользящем угле и у дальних фигур убираем мелкий рельеф.
 const relief = /* glsl */`
   float microHeight = 0.;
-  if (cut<.017) microHeight=pleats(vCut,vFold);
+  float closeWeave=1.-smoothstep(.002,.008,cut);
+  if (cut<.017) {
+    microHeight=pleats(vCut,vFold);
+    #ifdef USE_MAP
+      if(closeWeave>0.)microHeight+=stitching(vCut,vMapUv)*closeWeave;
+    #endif
+    float shade=clamp(microHeight*(vCut.y<.99 ? 11. : 17.),-.13,.09)*(1.-smoothstep(.004,.015,cut));
+    diffuseColor.rgb*=1.+shade;
+    totalEmissiveRadiance*=1.+shade;
+  }
   weaveLight+=microHeight*41.;
   vec2 dh=vec2(dFdx(microHeight),dFdy(microHeight));
   vec3 sx=-dFdx(vViewPosition), sy=-dFdy(vViewPosition);
@@ -235,29 +279,30 @@ function patchCloth(shader) {
           // Продольная резинка гетр, отворот и кромка над бутсой.
           float angle = atan(z, x-.092);
           f = .035*cos(angle*68.)*(1.-smoothstep(.001,.004,cut));
-          f -= .17*exp(-abs(y-.45)*250.);
+          f -= .17*exp(-abs(y-.412)*250.);
           f -= .23*exp(-abs(y-.12)*97.);
         } else if (y>.6) {
-          float w = x>.216 ? y : pCut.x;
-          float threads = w+.004*sin(40.*y+z*20.);
-          float weave = cos(threads*1080.)*cos(y*1220.);
-          f = .025*cos(threads*219.) + .032*weave*(1.-smoothstep(.001,.0035,cut));
-          if (y>1. && x<.216) {
+          float sleeveMix=smoothstep(.18,.244,x)*smoothstep(1.2,1.29,y);
+          float crosswise=pCut.x+.27*z+.004*sin(40.*y+z*20.);
+          float threads=x+.003*sin(31.*y+18.*z);
+          float weave=mix(cos(crosswise*1680.)*cos(y*1930.),
+             cos((y-.51*z)*1710.)*cos(threads*1960.),sleeveMix);
+          f = .012*cos(crosswise*219.)+.046*weave*(1.-smoothstep(.001,.003,cut));
+          if (y>1.) {
             float folds = y - 1.13 + pCut.x*.45 + z*.28 + vFold.y*.67 + vFold.x*.44;
             float waist = 1.-smoothstep(.04,.21,abs(y-1.08));
             float shoulder = smoothstep(.075,.185,x)*smoothstep(1.23,1.39,y);
             f += (.048*sin(folds*126.) + .032*sin(folds*215.+x*63.)) * waist;
-            f += .13 * sin(x*164. + y*48. + z*27.) * shoulder;
-          } else if (y<1.) {
+            f += .064*sin(x*164.+y*48.+z*27.)*shoulder*(1.-sleeveMix);
+            float cuff=uSleeve>.5 ? .721 : .397;
+            if(sleeveMix>0.)f+=sleeveMix*(.029*cos((y+z*.43+vFold.x)*155.+x*39.)
+              -.16*exp(-abs(x-cuff)*180.)
+              +.062*cos(atan(y-1.434,z)*45.)*smoothstep(.718,.726,x));
+          } else {
             float pleat = (x-.076)*(1.-.42*(1.-y)) + .006*sin(41.*y+x*18.+z*8.+vFold.y*82.);
             f += (.076*cos(pleat*149.)+.031*sin(pleat*211.)) * smoothstep(.65,.91,y);
             f += 4.*vFold.y*sin(125.*(y+vFold.y)+x*42.);
-            f -= .13*exp(-abs(y-.652)*215.);
-          } else {
-            f += .065*cos((y+z*.43+vFold.x)*155.+x*39.);
-            float cuff=uSleeve>.5 ? .721 : .397;
-            f-=.16*exp(-abs(x-cuff)*180.);
-            f+=.062*cos(atan(y-1.434,z)*45.)*smoothstep(.718,.726,x);
+            f -= .13*exp(-abs(y-.67)*215.);
           }
         }
         // Влага остаётся привязана к вещи в позе раскроя. Там, где
