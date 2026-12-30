@@ -55,7 +55,7 @@ test('Настройки и управление разделены, все ре
   assert.deepEqual([...settings.matchAll(/data-page="([a-z-]+)"/g)].map(m=>m[1]),panels);
   assert.equal(new Set(panels).size,panels.length);
   assert.ok(panels.includes('guide')&&panels.includes('sound')&&panels.includes('stadium'));
-  for(const id of 'difficulty duration tempo assist pass-assist radar auto-moves stick-moves kit weather light conditions roof sky shade wear pitch-pattern pyro angle far voice crowd field ref channel sharp exposure contrast color gain'.split(' '))
+  for(const id of 'difficulty duration tempo assist pass-assist radar auto-moves stick-moves kit weather light conditions roof sky shade wear pitch-pattern pyro angle far voice crowd field ref channel sharp fps exposure contrast color gain'.split(' '))
     assert.ok(settings.includes('id="set-'+id+'"'),id);
 });
 test('У 3D-стенда и матча одинаковые версии модулей',()=>{

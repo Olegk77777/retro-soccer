@@ -61,3 +61,26 @@ export class TabletFrames {
     return this.limited;
   }
 }
+
+// Один отсчёт на показанный кадр. В отличие от физики, здесь важна вся
+// задержка, даже если кадр занял больше 100 мс.
+export class FrameRate {
+  constructor(){this.reset();}
+  reset(){
+    this.start=null;
+    this.frames=0;
+  }
+  sample(now){
+    if(this.start===null){
+      this.start=now;
+      return null;
+    }
+    this.frames++;
+    const elapsed=now-this.start;
+    if(elapsed<1000)return null;
+    const fps=Math.round(1000*this.frames/elapsed);
+    this.start=now;
+    this.frames=0;
+    return fps;
+  }
+}

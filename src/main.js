@@ -29,7 +29,7 @@ import { Commentary } from './commentary.js';
 import { Voice } from './voice.js';
 import { loadCrowd, setCrowdVolume } from './crowd.js';
 import { Radar } from './radar.js';
-import { pictureSize, TabletFrames } from './resolution.js';
+import { pictureSize, TabletFrames, FrameRate } from './resolution.js';
 import { forceAudio, denyAudio, onAudioUnlock } from './audioctx.js';
 
 await yieldUI();
@@ -139,6 +139,16 @@ let still=false;
 // с панелью ручек, и окно заметно шире кадра (src/tvset.js → screenRect).
 let displayDensity;
 const tabletFrames=new TabletFrames();
+const fpsCounter=el('fps-counter'),fpsValue=el('fps-value');
+let fps=null;
+function resetFPS(){
+  fps?.reset();
+  fpsCounter.hidden=true;
+}
+function showFPS(enabled){
+  resetFPS();
+  fps=enabled ? new FrameRate() : null;
+}
 const keySharp=el('key-sharp');
 const resolution=el('set-sharp');
 const actualPixels=el('actual-pixels');
@@ -320,6 +330,7 @@ window.addEventListener('keydown',e=>{
   }
 },true);
 document.addEventListener('visibilitychange',()=>{
+  resetFPS();
   lastFrame=performance.now();
   if(document.hidden) commentary.quiet();
   if(document.hidden && !paused && match?.state==='play') togglePause();
@@ -367,6 +378,8 @@ function frame() {
   startWasDown=startDown;
   const stopped=gateOpen || paused || review?.active || settingsPanel.classList.contains('show');
   if(stopped!==input.suspended) { input.clear(); input.suspended=stopped; }
+  const countFPS=fps && !stopped && !document.hidden && !match.interval;
+  if(!countFPS && fps?.start!=null)resetFPS();
   // За непрозрачной афишей не крутим стадион на каждом кадре.
   const livePicture=previewing();
   if(gateOpen && !livePicture) {
@@ -458,6 +471,13 @@ function frame() {
     broadcast.restoreVisibility();
     review?.restore();
     motion?.restore();
+  }
+  if(countFPS){
+    const rate=fps.sample(now);
+    if(rate!==null){
+      fpsValue.textContent=String(rate);
+      fpsCounter.hidden=false;
+    }
   }
   requestAnimationFrame(frame);
 }
@@ -642,7 +662,7 @@ lobby.review=review;
 lobby.input=input;
 input.menuButton=lobby.button;
 lobby.game={
-  input,renderer,match,scene,roof,radar,broadcast,crt,
+  input,renderer,match,scene,roof,radar,broadcast,crt,showFPS,
   volume(name,v){
     if(name==='voice') {
       voice.setVolume(v);

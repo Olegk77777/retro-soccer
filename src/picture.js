@@ -27,6 +27,10 @@ export function mountPicture(fields,menu) {
   });
   keySharp.onclick=()=>stepValue(sharp,1);
 
+  select('fps','fps',(value,game)=>{
+    if(game)game.showFPS(value==='1');
+  });
+
   if(presets.length) {
     const channel=el('set-channel');
     for(const p of presets)channel.add(new Option(p.name,p.id));

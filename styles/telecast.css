@@ -58,6 +58,29 @@ body.paused :is(#lineups .team-sheet,#matchcard,#goal-card,#goal-flash,#replay-w
   filter: drop-shadow(1px 2px 1px #0008);
 }
 #channel-logo.show { display:block; }
+#fps-counter {
+  position:fixed; z-index:11; top:var(--safe); right:max(3%,env(safe-area-inset-right));
+  pointer-events:none; user-select:none; white-space:nowrap;
+  background:var(--tv-ink); color:var(--tv-white); transform:skewX(var(--tv-skew));
+  padding:.23em .6em .25em .48em; border-left:.16em solid var(--tv-gold);
+  font:700 clamp(14px,min(2.15cqh,2.15cqw),22px)/1.15 var(--tv-font); letter-spacing:.025em;
+}
+#fps-value {
+  display:inline-block; min-width:2ch; text-align:right; font-size:1.22em;
+  font-variant-numeric:tabular-nums; color:var(--tv-gold);
+}
+.touch #fps-counter { right:calc(max(13px,env(safe-area-inset-right)) + 56px); }
+@container (max-width:590px) {
+  #tv-screen #fps-counter { right:max(10px,env(safe-area-inset-right)); font-size:13px; }
+  .touch[data-match=intro] #tv-screen #fps-counter { right:calc(max(13px,env(safe-area-inset-right)) + 56px); }
+}
+@container (max-width:425px) {
+  #tv-screen #fps-counter { font-size:11px; padding-inline:.4em; text-align:center; }
+  #fps-value { display:block; text-align:center; }
+}
+@container (max-height:505px) and (min-width:430px) and (max-width:590px) {
+  .touch #tv-screen #fps-counter { top:calc(var(--safe) + 42px); }
+}
 .flag {
   display:inline-block; flex:none; width:1.42em; aspect-ratio:3/2;
   background-size:100% 100%; box-shadow:0 0 0 1px #fff6, .07em .09em .04em #030e37b3;

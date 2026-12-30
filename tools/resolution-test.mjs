@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pictureSize,displayChoice,signalDetail,TabletFrames} from '../src/resolution.js';
+import {pictureSize,displayChoice,signalDetail,TabletFrames,FrameRate} from '../src/resolution.js';
 
 test('4К сохраняет чёткость RGB и характер каждого телевизионного канала',()=>{
   for(const id of ['rgb','tv98','efir98','vhs','other',undefined]) {
@@ -84,4 +84,26 @@ test('Авто на планшете реагирует только на уст
   assert.equal(pictureSize(800,480,opts).h,960);
   meter.reset();
   assert.equal(meter.limited,false);
+});
+
+test('FPS считает кадры за реальное время, в том числе при длинном кадре и на 120 Гц',()=>{
+  const meter=new FrameRate();
+  for(const hz of [30,60,90,120]){
+    meter.reset();
+    for(let i=0;i<hz;i++)assert.equal(meter.sample(i*1000/hz),null);
+    assert.equal(meter.sample(1000),hz);
+    assert.equal(meter.sample(1010),null);
+  }
+  meter.reset();
+  meter.sample(0);
+  for(let i=1;i<=45;i++)meter.sample(i*16);
+  assert.equal(meter.sample(1150),40);
+});
+
+test('После паузы FPS ждёт полную секунду новых кадров',()=>{
+  const meter=new FrameRate();
+  for(let i=0;i<20;i++)meter.sample(i*25);
+  meter.reset();
+  for(let i=0;i<60;i++)assert.equal(meter.sample(55000+i*1000/60),null);
+  assert.equal(meter.sample(56000),60);
 });
