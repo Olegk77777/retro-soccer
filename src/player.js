@@ -12,7 +12,7 @@ import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs } from './headshape.js';
 import { NEUTRAL, shotError, passFactor } from './skills.js';
 import { Fitness } from './fitness.js';
-import { airPoint, airRead, approaching, cushion, shapeReceive, advanceReceive } from './air-receive.js';
+import { airPoint, airRead, firstTimePoint, approaching, cushion, shapeReceive, advanceReceive } from './air-receive.js';
 import { gatherBall, guideMove } from './moves.js';
 import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
@@ -45,7 +45,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=field145')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=layoff146')
       .then(prepareBody)
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
@@ -3069,7 +3069,17 @@ export class Player {
     // заявку нельзя было подать в принципе — ноги трогались с места лишь в
     // последнюю секунду. Условие «мяч уже снижается» тоже снято: на восходящей
     // ветке подачи бежать под неё как раз и надо.
-    const claiming = aiming || input.pass.held || input.through.held;
+    const passOrder=input.pass.held || input.through.held ||
+      input.pass.consumePeek()!==null || input.through.consumePeek()!==null ||
+      this.pendingStrike?.type==='pass' || this.pendingStrike?.type==='through';
+    const rcvTeam = this.team;
+    const assigned=rcvTeam?.receiver===this && rcvTeam.receiveTimer>0;
+    // В последние такты игрок уже подставил грудь или поднял ногу.
+    // Сохраняем эту позу и шаг до встречи, даже если ПАС уже отпустили.
+    const redirect=assigned && passOrder && !aiming && !input.hasSwipe &&
+      !this.aerialStrike && this.steps && !this.airPose?.hit && this.airPose?.lead<=P.trap.plant &&
+      rcvTeam.match.possession===rcvTeam && rcvTeam.match.lastTouch!==this;
+    const claiming = aiming || (passOrder && !redirect);
     const CL = P.aerial.claim;
     const claimReach = CL.lead * (this._runSpeedCap() || P.speed) + APP.strikePursuitRange;
     const dClaim = Math.hypot(bpEarly.x - pos.x, bpEarly.z - pos.z);
@@ -3179,15 +3189,13 @@ export class Player {
     // и пока подача летит, и когда мяч уже опустился и катится в штрафной).
     // Нажатый удар (pendingStrike) ведёт своей веткой ниже — цель та же.
     let receiverMove = null;
-    const rcvTeam = this.team;
     // Приём и скидка в касание — разные намерения. В штрафной действуют
     // те же правила. Удержание или очередь удара забирают приоритет сразу.
-    const assigned=rcvTeam?.receiver===this && rcvTeam.receiveTimer>0;
     const receivingLob=assigned && rcvTeam.waitingForLob;
     const receiveFree=!input.strikeCommitted && !input.hasSwipe && !this.pendingStrike &&
       !this.aerialStrike && !aerialIntent && !downed && this.diveT<=0 &&
       rcvTeam?.match?.possession===rcvTeam && rcvTeam?.match?.lastTouch!==this;
-    const air=receiveFree ? airRead(this,ball,assigned) : null;
+    const air=receiveFree || redirect ? airRead(this,ball,assigned) : null;
     shapeReceive(this,air,false,input.move);
     if (assigned && (!this.hasBall || receivingLob) && !downed && this.diveT <= 0 && !brake &&
         this.kickCooldown <= 0) {
@@ -3351,7 +3359,7 @@ export class Player {
 
     // Бег адресата на мяч — ниже latch/удара по приоритету, но выше
     // бокового стика: пока удар не нажат, ноги идут к мячу/точке прилёта
-    if (receiverMove && !this.pendingStrike && !approachMove && !strikeMove) {
+    if (receiverMove && (!this.pendingStrike || redirect) && !approachMove && !strikeMove) {
       mvx = receiverMove.x;
       mvz = receiverMove.z;
       // airRead задаёт долю полного спринта. На коротком последнем
@@ -3370,7 +3378,17 @@ export class Player {
       const tMeet = this.aerialStrike
         ? this.aerialStrike.hitAt - this.aerialStrike.t
         : (aerialTarget.t != null ? aerialTarget.t : null);
-      aerialMove = this.strikeApproach(aerialTarget.x, aerialTarget.z, tMeet);
+      if(this.aerialStrike?.passKind) {
+        // За оставшиеся шаги погасить боковую скорость. На последнем
+        // шаге не проезжать мимо мяча по инерции обычного замыкания.
+        maxSpeed=P.speed*P.sprintFactor*this.fitness.pace(1);
+        const k=Math.min(1,dt*APP.accel);
+        const coast=dt*(1-k)/k*(1-Math.pow(1-k,Math.max(0,tMeet/dt)));
+        const dx=aerialTarget.x-pos.x-this.vel.x*coast;
+        const dz=aerialTarget.z-pos.z-this.vel.z*coast;
+        const den=Math.max(.001,Math.hypot(dx,dz),maxSpeed*(tMeet-coast));
+        aerialMove={x:dx/den,z:dz/den};
+      } else aerialMove = this.strikeApproach(aerialTarget.x, aerialTarget.z, tMeet);
       mvx = aerialMove.x;
       mvz = aerialMove.z;
     }
@@ -3760,7 +3778,9 @@ export class Player {
     }
 
     const diving = this.diveT > 0;
-    if (canKick && !diving && !downed && this.pendingStrike &&
+    // У самой стопы даём завершить скидку. Иначе за такт до контакта
+    // низовой пас назад подменяет её случайным ударом пяткой.
+    if (canKick && !(redirect && air) && !diving && !downed && this.pendingStrike &&
         !(turning && this.pendingStrike.type==='shot')) {
       const s = this.pendingStrike;
       this.pendingStrike = null;
@@ -3896,8 +3916,12 @@ export class Player {
     // Горизонтальное сближение (closingClaim) при этом обязательно: за
     // улетающим прочь мячом зажатая кнопка тянуть не должна.
     const claimPrep = claiming && bp.y > P.kickMaxBallY && closingClaim;
-    let canAerialPrep = this.kickCooldown <= 0 && !downed && !diving &&
-      !this.aerialStrike && ((dist < A.prepareRadius && closingAerial) || claimPrep);
+    const wantPass = this.pendingStrike &&
+      (this.pendingStrike.type === 'pass' || this.pendingStrike.type === 'through');
+    const layoff=!input.shot.held && (wantPass || (!this.pendingStrike && (input.pass.held || input.through.held)));
+    let passPoint=null,direct=null;
+    let canAerialPrep = this.kickCooldown <= 0 && !downed && !diving && this.tackleT<=0 &&
+      !this.aerialStrike && ((dist < A.prepareRadius && closingAerial) || claimPrep || (redirect && air));
     if (canAerialPrep) {
       // Решает ПРОГНОЗНАЯ высота контакта, а не сегодняшняя высота мяча.
       // Проверка «мяч уже ниже maxY» откладывала замах до последнего мига:
@@ -3908,16 +3932,34 @@ export class Player {
       // Это же условие и отвечает за «не 100 % мячей замыкаются»: заявка не
       // принимается, если игрок к точке встречи физически не поспевает —
       // прогноз симулирует его бег и честно возвращает промах.
-      const pre = this.predictAerialContact(ball, claimPrep ? A.claim.lead : A.readHorizon);
-      canAerialPrep = pre.y >= P.kickMaxBallY && pre.y <= A.maxY &&
-        pre.dist <= A.sync.hitRadius * 1.5;
+      const horizon=claimPrep ? A.claim.lead : A.readHorizon;
+      if(layoff && redirect && air) {
+        const c=this.bodyContactPoint(bp);
+        if(approaching(this,ball,c)) {
+          const s=this.steps;
+          const parts=c.part==='head'?[s.head]:c.part==='chest'?[s.chest,s.mid]:
+            s.limbs.map(l=>c.part==='thigh'?l.lower:l.toe);
+          for(const bone of parts) {
+            const sp=bone.getWorldPosition(_handA);
+            if(this._strikeGap(sp,ball,dt)<=A.sync.contactRadius && !this._aerialContestLost(ball,dt,sp)) {
+              direct=c;
+              break;
+            }
+          }
+        }
+        canAerialPrep=!!direct;
+      } else if(layoff && (bp.y>=A.sync.kneeFrom || ball.vel.y>0)) {
+        passPoint=firstTimePoint(this,ball,horizon);
+        canAerialPrep=!!passPoint;
+      } else {
+        const pre = this.predictAerialContact(ball,horizon);
+        canAerialPrep = pre.y >= P.kickMaxBallY && pre.y <= A.maxY &&
+          pre.dist <= A.sync.hitRadius * 1.5;
+      }
     }
     const wantShot = this.pendingStrike &&
       (this.pendingStrike.type === 'shot' ||
         (this.pendingStrike.type === 'swipe' && this.pendingStrike.v.kind === 'shot'));
-    // Заявка на ПАС по мячу, который ещё в воздухе, — это игра в касание
-    const wantPass = this.pendingStrike &&
-      (this.pendingStrike.type === 'pass' || this.pendingStrike.type === 'through');
     if (canAerialDive && wantShot) {
       const s = this.pendingStrike;
       this.pendingStrike = null;
@@ -3941,7 +3983,7 @@ export class Player {
           input, ball, { claim: true });
         this._eatEdge.shot = true; // событие отпускания D не должно дать второй удар
       }
-    } else if (canAerialPrep && (wantPass || input.pass.held || input.through.held)) {
+    } else if (canAerialPrep && layoff) {
       // ПАС С ЛЁТА. Тот же замах в одно касание, только в кадре контакта мяч
       // уходит не в ворота, а партнёру. Ветка одного касания раньше принимала
       // ТОЛЬКО удар — заявка на пас по мячу в воздухе не исполнялась в принципе.
@@ -3949,15 +3991,17 @@ export class Player {
       // удара ИЛИ ПАСА, пока мяч летит к игроку, это считается заявкой».
       // Раньше пас с лёта заказывался только отпусканием, то есть держать
       // кнопку под навес было бессмысленно — заявка не подавалась вовсе.
-      if (wantPass) {
-        this.beginAerialStrike(this.pendingStrike, input, ball, { claim: claimPrep });
-        this.pendingStrike = null;
+      const kind = wantPass ? this.pendingStrike.type : input.pass.held ? 'pass' : 'through';
+      const act = input[kind];
+      const order=wantPass ? this.pendingStrike :
+        {type:kind,v:Math.max(.15,act.charge01),aim:act.aim,combo:act.mod};
+      if (!wantPass) this._eatEdge[kind] = true;
+      if(direct) {
+        this.pendingStrike=null;
+        this.finishAerial({styleName:direct.part==='head'?'header':'volley',redirect:true,
+          passKind:kind,passAim:order.aim,passCombo:order.combo,charge:order.v,input},ball);
       } else {
-        const kind = input.pass.held ? 'pass' : 'through';
-        const act = kind === 'pass' ? input.pass : input.through;
-        this.beginAerialStrike({ type: kind, v: Math.max(0.15, act.charge01) },
-          input, ball, { claim: true });
-        this._eatEdge[kind] = true;
+        this.beginAerialStrike(order,input,ball,{claim:claimPrep || !wantPass,passPoint});
       }
     } else if (wantShot && !diving && !downed && this.kickCooldown <= 0 &&
         dist >= A.reach && dist < DV.reach &&
@@ -4714,7 +4758,7 @@ export class Player {
     // и точка встречи уточнялась в последний момент (замер: зазор 1.14 м).
     const claimed = !!opts.claim;
     const horizon = claimed ? A.claim.lead : A.readHorizon;
-    const hit = this.predictAerialContact(ball, horizon);
+    const hit = opts.passPoint || this.predictAerialContact(ball, horizon);
     const tHit = Math.max(SY.leadMin,
       Math.min(claimed ? A.claim.lead : A.maxWait, hit.t));
     // Стиль решает ПРОГНОЗНАЯ высота контакта, а не высота мяча сейчас:
@@ -4734,10 +4778,10 @@ export class Player {
       const gdir = new THREE.Vector3(s.v.dir.x, 0, s.v.dir.z).normalize();
       gesture = { dir: gdir, curl: -s.v.curl * CONFIG.shot.swipeCurl };
     }
-    // Куда бьём — туда за время замаха и разворачивается корпус
+    // При скидке корпус встречает мяч, а стик выбирает партнёра.
     let aimRot = null;
-    if (passKind && s.aim) {
-      aimRot = Math.atan2(s.aim.x, s.aim.z);
+    if (passKind && hit.mx!=null) {
+      aimRot = Math.atan2(hit.mx,hit.mz);
     } else if (gesture) {
       aimRot = Math.atan2(gesture.dir.x, gesture.dir.z);
     } else if (claimed && hit.mx != null && (hit.mx || hit.mz)) {
@@ -4968,6 +5012,7 @@ export class Player {
     if (as.input && !as.chargeLocked) {
       const act = as.passKind === 'pass' ? as.input.pass
         : (as.passKind === 'through' ? as.input.through : as.input.shot);
+      if(as.passKind && act.aim)as.passAim=act.aim;
       if (act && act.held) as.charge = Math.max(0.15, act.charge01);
       else as.chargeLocked = true;   // отпустил — сила выбрана, дальше не растёт
     }
@@ -4978,8 +5023,8 @@ export class Player {
 
     // Уточняем прогноз каждый кадр и сглаженно ведём к нему момент удара.
     // Стиль зафиксирован (клип уже играет) — прогноз ищет встречу именно им
-    const hit = this.predictAerialContact(ball, A.readHorizon, as.styleName);
-    if (hit.dist < A.prepareRadius) {
+    const hit = !as.passKind && this.predictAerialContact(ball, A.readHorizon, as.styleName);
+    if (hit && hit.dist < A.prepareRadius) {
       const want = as.t + hit.t;
       as.hitAt += (want - as.hitAt) * Math.min(1, dt * SY.servo);
       as.point.x = hit.tx;
@@ -5014,7 +5059,7 @@ export class Player {
 
     // Мяч прошёл ближайшую точку (начал удаляться) — бьём по нему сейчас;
     // ждать дальше нечего, иначе мяч уйдёт «сквозь» игрока
-    const passed = !wasClosing && as.minDist <= A.prepareRadius && as.t > 0.05;
+    const passed = !as.passKind && !wasClosing && as.minDist <= A.prepareRadius && as.t > 0.05;
     // У заявки человека потолок ожидания — её собственное окно: он держит
     // кнопку и ждёт мяч сознательно (см. beginAerialStrike). У замаха AI своё
     // окно (`aerial.ai.wait`): человеку оно и так больше, а компьютеру его
@@ -5130,6 +5175,14 @@ export class Player {
 
   finishAerial(as,ball) {
     const SY=CONFIG.player.aerial.sync, bp=ball.mesh.position;
+    // Не передаём новому адресату команду на ещё один пас.
+    const act=as.passKind && as.input?.[as.passKind];
+    if(act && this._eatEdge[as.passKind]) {
+      this._eatEdge[as.passKind]=false;
+      const held=act.held;
+      act.cancel();
+      act.ordering=held;
+    }
     if (this.team?.match.onDelivery?.(this, as.styleName === 'header') === false) {
       this.aerialStrike = null;
       return;
@@ -5142,7 +5195,7 @@ export class Player {
     // на две части: ВДОЛЬ полёта мяча (глазу не видно — мяч и так идёт по этой
     // линии, бюджет щедрый) и ПОПЕРЁК (скупой, иначе мяч заметно телепортится).
     // В паре проверен лоб в показанной позе. Мяч остаётся на траектории.
-    const sp = !as.duel && !as.diving && this.strikePointWorld(as.styleName, _handA);
+    const sp = !as.duel && !as.diving && !as.redirect && this.strikePointWorld(as.styleName, _handA);
     if (sp) {
       const dx = sp.x - bp.x;
       const dy = sp.y - bp.y;

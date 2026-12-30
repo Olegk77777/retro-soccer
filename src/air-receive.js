@@ -112,6 +112,39 @@ export function airRead(p,ball,assigned) {
   return best;
 }
 
+// Скидка с лёта. Из нисходящей части дуги выбираем один такт, в котором
+// колено или лоб успеют к мячу. Курс следующего паса на постановку ног
+// не влияет. Проверка по кости остаётся в updateAerialStrike.
+export function firstTimePoint(p,ball,horizon) {
+  const A=P.aerial,S=A.sync,dt=1/60,pos=p.group.position,h=p.tall||1;
+  const v=ball.vel,len=Math.hypot(v.x,v.z);
+  const mx=len>.5?-v.x/len:Math.sin(p.rot), mz=len>.5?-v.z/len:Math.cos(p.rot);
+  const speed=P.speed*P.sprintFactor*p.fitness.pace(1);
+  const side=p.volleyClip(S.kneeHitY)==='knee_l'?1:-1;
+  let best=null,score=Infinity,last=ball.mesh.position.y;
+  flightPath(ball,(x,y,z,t)=>{
+    const falling=y<last;
+    last=y;
+    if(!falling || t<S.leadMin || y>A.maxY)return false;
+    if(y<S.kneeFrom)return true;
+    const head=y>=A.headerY;
+    const height=(head?S.headHitY:S.kneeHitY)*h;
+    const ahead=(head?S.headAhead:S.bootAhead)*h;
+    const lateral=head?0:side*.16*h;
+    const tx=x-mx*ahead-mz*lateral,tz=z-mz*ahead+mx*lateral;
+    const coast=Math.min(t-dt,1/P.approach.accel-dt);
+    const need=Math.hypot(tx-pos.x-p.vel.x*coast,tz-pos.z-p.vel.z*coast);
+    const margin=need-speed*(t-dt-coast);
+    const cost=Math.max(0,margin)*4+need*.14+Math.abs(y-height);
+    if(margin<S.contactRadius && cost<score) {
+      best={x,y,z,t,tx,tz,mx,mz};
+      score=cost;
+    }
+    return false;
+  },horizon,dt);
+  return best;
+}
+
 // Мягкость контакта не меняет границы тела. Считаем её один раз
 // по скорости сближения, прижиму соперника и тому, пришлось ли тянуться.
 export function cushion(p,ball,c,press,technical) {

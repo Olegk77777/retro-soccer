@@ -1,10 +1,10 @@
 # Мимика игрока и Google GNM Head v4
 
-[Открыть 3D-студию](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=field145&pack=retro-legends&view=face&team=away&i=5&gnm=1&yaw=15)
+[Открыть 3D-студию](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=layoff146&pack=retro-legends&view=face&team=away&i=5&gnm=1&yaw=15)
 
 ## Попробовать в браузере
 
-[Крик после гола крупным планом](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=field145&pack=retro-legends&view=face&team=home&i=9&expression=goal&yaw=9&detail=mouth). В камере «Лицо» галочка «Рот крупно» держит в кадре губы и зубы. Её можно переключать во время движения и на паузе.
+[Крик после гола крупным планом](https://olegk77777.github.io/retro-soccer/tools/model-preview.html?v=layoff146&pack=retro-legends&view=face&team=home&i=9&expression=goal&yaw=9&detail=mouth). В камере «Лицо» галочка «Рот крупно» держит в кадре губы и зубы. Её можно переключать во время движения и на паузе.
 
 1. Выбери футболиста. В камере «Лицо» есть две вкладки. «Как в матче» показывает игровые реакции, а «GNM v4 · OpenXR» открывает управление мимикой. Восьмисекундная проба включает улыбку, моргание, взгляд в сторону, крик и напряжение.
 2. Потяни «Кадр», чтобы остановиться на выражении. Поверни камеру мышью или пальцем. Смени игрока и сравни то же выражение. «Движение» возобновляет показ.

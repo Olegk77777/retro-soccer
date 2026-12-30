@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {airPoint,approaching,airRead,shapeReceive,advanceReceive,cushion} from '../src/air-receive.js';
+import {airPoint,approaching,airRead,firstTimePoint,shapeReceive,advanceReceive,cushion} from '../src/air-receive.js';
 import {CONFIG} from '../src/config.js';
 const T=CONFIG.player.trap;
 
@@ -48,6 +48,25 @@ test('Игрок подстраивается только под достижи
   const forward=airRead(p,ball,true);
   assert.ok(forward.rolling && Math.sin(forward.face)>0);
   assert.ok(Math.hypot(forward.move.x,forward.move.z)<=1.00001);
+});
+
+test('Для скидки навстречу подаче учитываются рабочая нога, разбег и время до мяча',()=>{
+  const {p,ball,b}=scene();
+  p.fitness={pace:()=>1};
+  p.volleyClip=()=>'knee_l';
+  Object.assign(b,{x:3.4,y:1.52,z:0});
+  const left=firstTimePoint(p,ball,1);
+  p.volleyClip=()=>'knee_r';
+  const right=firstTimePoint(p,ball,1);
+  assert.ok(left && right && left.t===right.t && left.y<b.y);
+  assert.ok(left.mx>.99 && left.tx<left.x && left.tz>0 && right.tz<0);
+  assert.equal(firstTimePoint(p,ball,.04),null);
+  p.vel.x=-8;
+  b.z=6;
+  assert.equal(firstTimePoint(p,ball,1),null);
+  b.z=0;
+  b.y=.4;
+  assert.equal(firstTimePoint(p,ball,1),null);
 });
 
 test('Верховой приём плавно угасает. Удар и отбор забирают позу сразу',()=>{

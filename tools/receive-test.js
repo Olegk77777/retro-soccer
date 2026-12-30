@@ -2,7 +2,67 @@
 // неподвижного игрока, обычный шаг матча, расстояния по видимым костям.
 import { Vector3 } from 'three';
 import { matchRandom,sequence } from '../src/match-random.js';
-import { flightPath } from '../src/ai/steering.js';
+import { flightPath, predictLanding } from '../src/ai/steering.js';
+
+// Навес, затем ПАС третьему. Сравниваем тап между тактами с удержанием.
+// Сам замах ещё ничего не доказывает, проверяем автора и вылет мяча.
+export function checkFirstTimePass({match:m,input,ball,goals,CONFIG:C}) {
+  const old=matchRandom.next,human=m.teams.indexOf(m.humanTeam),blocked=input.suspended;
+  const dt=1/60,b=ball.mesh.position,touch=input.touch,rows=[];
+  const event={pointerId:7,clientX:850,clientY:400,timeStamp:10};
+  const pass={el:touch.buttons.find(q=>q.dataset.attack==='pass'),x:850,y:400,r:40};
+  const step=()=>{ball.update(dt);input.update(dt);m.update(dt);goals.update(dt,m.allPlayers);};
+  try {
+    input.suspended=false;
+    for(const id of [0,1])for(const range of [16,22])for(const offset of [false,true])
+    for(const [lead,hold] of [[17,0],[17,5],[4,0],[4,10]]) {
+      matchRandom.next=sequence(38);input.clear();m.chooseTeam(id);m.kickoff(0);goals.reset();
+      Object.assign(m,{state:'play',opening:6,introCam:null,clock:30,stoppage:0,score:[0,0]});
+      const team=m.teams[id],s=team.side,opp=m.otherTeam(team),x=range-8;
+      const from=team.players[6],runner=team.players[8],third=team.players[9];
+      const side=offset && range===16?-1:1;
+      for(const [i,p] of m.allPlayers.entries())p.reset(s*(-27-i*.6),-side*26,0);
+      opp.keeper.reset(s*52,0,0);opp.players[1].reset(s*42,-side*24,0);
+      from.reset(-s*8.5,0,s*Math.PI/2);
+      runner.reset(s*x,offset?side*2:0,s*Math.PI/2);
+      if(offset)runner.vel.set(s*2,0,-side*2.2);
+      third.reset(s*(x+5),side*14,side>0?Math.PI:0);
+      b.set(-s*8,C.ball.radius,0);ball.vel.set(0,0,0);ball.spin=0;
+      m.setControlled(from,.6);m.contact(from);m.toucher=from;
+      from.isToucher=from.keptTouch=team.attacking=true;
+      from.doCross({charge:.38,taps:1,aim:{x:s,z:0},directional:true},input,ball);
+      const land=predictLanding(ball,team.receiveTarget?.height||1),seq=ball.seq;
+      if(!land || m.controlled!==runner)throw Error('Не назначен принимающий');
+      for(let n=0;n<Math.round(land.t/dt)-lead;n++)step();
+      const a=runner.group.position,q=third.group.position;
+      const dx=q.x-a.x,dz=q.z-a.z,d=Math.hypot(dx,dz);
+      touch.sync('play','attack');
+      Object.assign(touch.stick,{id:5,radius:80,ox:160,oy:220,cx:160,cy:220});
+      touch.moveStick(160+80*dx/d,220+80*dz/d);
+      touch.hand={id:7,buttons:[pass],size:80};
+      touch.startAction(pass,event);
+      let held=0;
+      while(held<hold && ball.seq===seq) {step();held++;}
+      if(held===hold) {touch.up(event,false);touch.endStick();}
+      for(let n=0;n<30 && m.lastTouch===from && ball.seq===seq;n++)step();
+      const v=ball.vel,speed=Math.hypot(v.x,v.z),cos=(dx*v.x+dz*v.z)/(d*speed);
+      const row={id,range,offset,lead,hold,cos,speed,height:b.y,style:runner.lastStrikeStyle};
+      if(m.lastTouch!==runner || ball.seq!==seq+1 || runner.airPose?.hit || team.receiver!==third ||
+         !(cos>.84 && speed>8 && b.y>C.ball.radius+.01))throw Error('Пас в касание '+JSON.stringify(row));
+      if(held<hold) {
+        while(held<hold) {step();held++;}
+        touch.up(event,false);touch.endStick();
+      }
+      step();
+      if(third.pendingStrike || third.aerialStrike || ball.seq!==seq+1 || runner._eatEdge.pass)
+        throw Error('Повторный пас после смены игрока '+JSON.stringify(row));
+      rows.push(row);
+    }
+    return rows;
+  } finally {
+    input.clear();input.suspended=blocked;matchRandom.next=old;m.chooseTeam(human);m.kickoff(0);
+  }
+}
 
 export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
   const before=matchRandom.next, suspended=input.suspended, dt=1/60;
@@ -51,6 +111,7 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
       let part=null, seen=0, prep=0, w=0, h=-1, drift=0, gap=Infinity, head=0, toes=0, floor=99;
       let out=null, arm=0,knee=0,travel=0,atBody=false,shot=false,replay=false, count=0;
       let settled=-1, rebound=0, bootGap=null, separation=Infinity;
+      const seq=ball.seq||0;
       const r=m.replay;
       for(let j=0;j<=Math.ceil(C.replay.minSeconds*r.rate);j++) {
         r.elapsed+=1/r.rate;
@@ -79,7 +140,7 @@ export function checkCushions({match:m,input,ball,goals,CONFIG:C}) {
             knee=Math.max(knee,...s.limbs.map(l=>at(l.lower).y));
           }
         }
-        if(p.aerialStrike || m.shotBy===p || m.kickedBy===p)shot=true;
+        if(name==='pass' ? m.lastTouch===p && ball.seq===seq+1 : p.aerialStrike || m.shotBy===p || m.kickedBy===p)shot=true;
         if(s.receivedAt===t0 && m.lastTouch===p) {
           // Отдельно считаем верховой приём и следующий контакт бутсы.
           if(s.first?.taken && h>=0 && b.y<=C.ball.radius*2.2) {

@@ -62,7 +62,7 @@ export class Voice {
     this.bus.connect(tvOutput(ctx));
     const warn=e=>console.warn('[эфир] Пропущена запись',e);
     this.loading=(async()=>{
-      const url='./data/commentary.json?v=field145';
+      const url='./data/commentary.json?v=layoff146';
       const doc=await (await read(url)).json();
       const path=doc.packs[this.pack.id];
       const roster=async()=>{
