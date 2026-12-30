@@ -346,7 +346,7 @@ Promise.all([prefs,album]).then(async()=>{
   model.as='fetch';
   model.crossOrigin='anonymous';
   // У меню и модели разные версии. Адрес сверяем с загрузчиком в player.js.
-  model.href='./models/player.glb?v=stride149';
+  model.href='./models/player.glb?v=wing151';
   document.head.append(model);
   return import('./main.js');
 }).catch(fail);

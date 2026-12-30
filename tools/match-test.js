@@ -82,10 +82,35 @@ export function runMatchTests(game = window.DBG) {
       m.controlled.vel.length() < 0.45 && ball.vel.length() < 0.45,
       'Нет самопроизвольного бега после приёма'
     );
+    // После долгой остановки на приёме соперник успевает накрыть
+    // ведущего. Сначала проверяем выход с мячом, затем сам прессинг.
+    const carrier=m.controlled, startX=ball.mesh.position.x;
+    key('ArrowRight', true);
+    step(30);
+    ok(m.controlled===carrier && m.toucher===carrier && ball.mesh.position.x>startX+1,
+      'Ведение с центра до сближения с соперником');
+    step(20);
+    key('ArrowRight', false);
+    const pressure=Math.min(...away.fieldPlayers.map(p=>p.group.position.distanceTo(ball.mesh.position)));
+    ok(m.state==='play' && pressure<=away.defence.jockeyDist && ball.mesh.position.x>startX+2,
+      'После задержки на приёме соперник встречает у мяча',pressure);
+
+    // Тот же розыгрыш без отбора. Полные 50 тактов владения проверяем
+    // при свободном коридоре, не отключая ИИ и физику мяча.
+    matchRandom.next = sequence(1230);
+    m.clock=0;
+    m.kickoff(0);
+    step(95);
+    tap('KeyS', 0);
+    step(80);
+    for(const p of away.fieldPlayers) {
+      const q=p.group.position;
+      if(q.x<16)p.reset(16,q.z,p.rot);
+    }
     key('ArrowRight', true);
     step(50);
     ok(
-      m.toucher === m.controlled && ball.mesh.position.x > -0.9,
+      m.controlled === home.players[10] && m.toucher === m.controlled && ball.mesh.position.x > startX+2,
       'Можно пройти с мячом после розыгрыша',
       ball.mesh.position.x
     );

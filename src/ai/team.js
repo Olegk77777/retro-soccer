@@ -4,7 +4,7 @@
 // назначения, «головы» игроков (fieldplayer.js) их исполняют.
 
 import { matchRandom } from '../match-random.js';
-import { attackBase, chaseCost, supportAngles, routeValue, leadForRun, leadChannel, throughWindow } from './shape.js';
+import { arrival, attackBase, chaseCost, supportAngles, routeValue, leadForRun, leadChannel, throughWindow } from './shape.js';
 import { wallTarget, findThird, liveLink, continuation, corridor } from './combination.js';
 import {checkSupport,releaseSupport,nearTarget,makeRoom} from './request.js';
 import { intent, trapOutlet, observeEntry, wingShift } from './tactics.js';
@@ -12,7 +12,7 @@ import { loftForRunner, switchWing } from './loft.js';
 import { attackingPoint, defendingPoint, cornerBias, buildUp } from './patterns.js';
 import { guidance } from '../skills.js';
 import { coverPoint } from './cover.js';
-import {boxTargets,cutbackChance} from './finish.js';
+import {atByline,boxTargets,cutbackChance} from './finish.js';
 import { legalDepth } from '../line.js';
 import { CONFIG } from '../config.js';
 import {
@@ -22,6 +22,22 @@ import {
 import { setPieces, spotToWorld } from '../setpieces.js';
 import { rebuildTeam, NEUTRAL_MODS } from '../roles.js';
 import { buildFoeDefence, currentLevel } from '../difficulty.js';
+
+// У лицевой остаётся время на одно подключение. Считаем по движению
+// и запасу сил игрока, включая разгон при смене направления.
+function canJoin(p,x,z) {
+  const q=p.group.position;
+  const top=CONFIG.player.speed*CONFIG.player.sprintFactor*CONFIG.ai.speedFactor;
+  return arrival(p,x-q.x,z-q.z,top)<=CONFIG.ai.combo.overlap.durationSec;
+}
+
+// Уводить можно только реального опекуна в зоне завершения.
+function drawsMarker(t,p) {
+  const q=p.group.position;
+  return Math.abs(t.attackGoalX-q.x)<=CONFIG.ai.attack.cross.finalThird &&
+    t.opponents.some(o=>!o.isKeeper && !o.fall && !(o.downT>0 || o.tackleT>0) &&
+      Math.hypot(q.x-o.group.position.x,q.z-o.group.position.z)<CONFIG.ai.combo.thirdMan.markerDist);
+}
 
 export class Team {
   // side: +1 — атакуем ворота на +X, −1 — на −X. players[0] — вратарь.
@@ -326,7 +342,9 @@ export class Team {
     // Подключение фулбека: живёт durationSec или пока не потеряли мяч
     if (this.overlapper) {
       this.overlapTimer -= dt;
-      if (this.overlapTimer <= 0 || !this.attacking) {
+      if (this.overlapTimer <= 0 || !this.attacking ||
+          (atByline(ball.mesh.position,this.attackGoalX) && this.overlapTarget &&
+           !canJoin(this.overlapper,this.overlapTarget.x,this.overlapTarget.z))) {
         this.overlapper = null;
         this.overlapTarget = null;
       }
@@ -357,7 +375,8 @@ export class Team {
     // Ложный рывок живёт своё окно и НИКОГДА не просит мяч (см. choosePass)
     if (this.decoy) {
       this.decoyTimer -= dt;
-      if (this.decoyTimer <= 0 || !this.attacking) {
+      if (this.decoyTimer <= 0 || !this.attacking ||
+          (atByline(ball.mesh.position,this.attackGoalX) && !drawsMarker(this,this.decoy))) {
         this.decoy = null;
         this.decoyTarget = null;
       }
@@ -740,6 +759,7 @@ export class Team {
 
     const wide=CONFIG.ai.attack.cross;
     const targets=boxTargets(bp,goalX,this.style.boxRunners,this.line);
+    const deep=atByline(bp,goalX);
     // Кандидаты: атакующая шестёрка, кроме занятых ролями. Поддерживающего
     // НЕ забираем: если в штрафную уйдут все, владельцу некому отдать, он
     // упрётся в защитника и потеряет мяч — замер показал падение ударов
@@ -764,9 +784,10 @@ export class Team {
     }
     for (const t of targets) {
       if (!pool.length) break;
-      let bi = 0;
+      let bi = -1;
       let bd = Infinity;
       pool.forEach((p, i) => {
+        if(deep && !canJoin(p,t.x,t.z))return;
         const pp = p.group.position;
         // Фора прежнему исполнителю ЭТОЙ ЖЕ точки: назначения пересчитываются
         // каждые coachTick, и без гистерезиса игроки меняются точками на бегу
@@ -783,6 +804,7 @@ export class Team {
           bi = i;
         }
       });
+      if(bi<0)continue; // Никто не успеет к штанге, проверим следующую точку.
       this.boxRuns.set(pool[bi], t);
       pool.splice(bi, 1);
     }
@@ -866,6 +888,7 @@ export class Team {
     if (!main || !target) return;
     const bp = ball.mesh.position;
     if (this.side * bp.x < F.length / 2 - 40) return; // только у чужих ворот
+    const deep=atByline(bp,this.attackGoalX);
 
     let best = null;
     let bestD = Infinity;
@@ -874,6 +897,7 @@ export class Team {
           p.runCd>0 || p===this.match.toucher || p.downT>0 || p.tackleT>0 || p.fall) continue;
       if (p === this.receiver || p === this.shortRunner ||
           p === this.match.controlled || this.boxRuns.has(p)) continue;
+      if(deep && !drawsMarker(this,p))continue;
       const pp = p.group.position;
       const d = Math.hypot(pp.x - target.x, pp.z - target.z);
       if (d < bestD) {
@@ -1262,6 +1286,7 @@ export class Team {
     const preference=fb.ability.traits.cutIn ? 2 : fb.ability.traits.cross ? -2 : 0;
     const tz = freeSpace(tx, innerZ, this.opponents) + C.underlapBias + preference >=
       freeSpace(tx, wideZ, this.opponents) ? innerZ : wideZ;
+    if(atByline(op,this.attackGoalX) && !canJoin(fb,tx,tz))return;
     this.overlapper = fb;
     this.overlapTarget = { x: tx, z: tz };
     this.overlapTimer = C.durationSec;

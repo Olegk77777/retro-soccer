@@ -131,6 +131,29 @@ export function checkCombinations({match:m,input,ball,goals,CONFIG:C}) {
         check([id,mode,'wall'].join('-'),{sent,switched,got,auto,returned,ok},
           sent && switched && got && !auto && returned && ok===1);
       }
+      // У лицевой сохраняем свободного игрока под прострел. Реальный
+      // опекун, напротив, даёт смысл рывку в сторону от подключения.
+      for(const wing of [-1,1])for(const state of ['far','near','marked']) {
+        const {t,s,a,via,opp}=setup(id,true),z=wing*s;
+        a.reset(48*s,16*z,z>0?Math.PI:0);
+        via.reset(40*s,2*z,s*Math.PI/2);
+        b.set(48*s,C.ball.radius,15.54*z);
+        const fb=t.fullbacks[wing<0?0:1];
+        fb.reset((state==='far'?-10:41)*s,18*z,s*Math.PI/2);
+        const marker=opp.players[3];
+        if(state==='marked')marker.reset(39*s,3*z,0);
+        t.tryOverlap();
+        t.tryDecoy(ball);
+        const joined=t.overlapper===fb,draw=t.decoy===via;
+        if(state==='marked') {
+          marker.reset(24*s,13*z,0);
+          t.update(dt,ball);
+        }
+        t.updateBoxRuns(ball);
+        const stranded=[...t.boxRuns.keys()].some(p=>p.group.position.x*s<0);
+        check([id,wing,'join',state].join('-'),{joined,draw,stranded,free:t.decoy!==via},
+          joined===(state!=='far') && draw===(state==='marked') && !stranded && t.decoy!==via);
+      }
       for(const wing of [-1,1])for(const closed of [false,true]) {
         const {t,s,a,via,opp}=setup(id,true);
         const z=wing*s;

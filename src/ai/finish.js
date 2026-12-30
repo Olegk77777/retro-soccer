@@ -86,11 +86,16 @@ export function squareChance(pass, b, goal) {
   return Math.hypot(goal - b.x, b.z) - dist > C.gain || Math.abs(b.z) - Math.abs(t.z) > C.cutback;
 }
 
+export function atByline(b,goal) {
+  const C=CONFIG.ai.attack.cross.pullback;
+  return Math.abs(b.z)>=C.wide && Math.abs(goal-b.x)<=C.deep;
+}
+
 // У лицевой защитник обычно бежит к своим воротам. Возврат за его
 // спину ценен, только если второму игроку действительно есть куда бить.
 export function cutbackChance(t,b,target,flight,route,safety) {
   const A=CONFIG.ai,C=A.attack.cross.pullback;
-  if(Math.abs(b.z)<C.wide || Math.abs(t.attackGoalX-b.x)>C.deep ||
+  if(!atByline(b,t.attackGoalX) ||
       (b.x-target.x)*t.side<C.back || Math.abs(target.z)>A.finish.channel ||
       Math.hypot(t.attackGoalX-target.x,target.z)>A.finish.box ||
       flight>C.wait || route<C.route || safety<C.safe)return false;
