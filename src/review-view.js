@@ -106,7 +106,7 @@ export class ReviewView {
     this.cues=[];
     this.ballInFrame=this.r.ball.mesh.position.clone();
     this.speeds=[.25,.5,1];
-    this.speed=1;
+    this.speed=this.speeds.indexOf(1);
     this.shot={};
   }
 
@@ -191,12 +191,7 @@ export class ReviewView {
   startAngle() {return this.fromReport?cinema:0;}
 
   playbackRate() {
-    if(this.speed<this.speeds.length)return this.speeds[this.speed];
-    const peak=this.r.goalFrame;
-    if(peak<0)return 1;
-    const time=(this.pos-peak)/this.r.rate;
-    const k=clamp(Math.min((time+1.2)/.78,(1.1-time)/.78),0,1);
-    return 1-.53*k*k*(3-2*k);
+    return this.speeds[this.speed];
   }
 
   // В каждый момент берём одну и ту же точку пути, в том числе при

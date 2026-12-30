@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pictureSize,displayChoice,signalDetail} from '../src/resolution.js';
+import {pictureSize,displayChoice,signalDetail,TabletFrames} from '../src/resolution.js';
 
 test('4К сохраняет чёткость RGB и характер каждого телевизионного канала',()=>{
   for(const id of ['rgb','tv98','efir98','vhs','other',undefined]) {
@@ -25,6 +25,16 @@ test('Режим авто выводит весь экран Mac Retina и ши�
   }
 });
 
+test('Авто учитывает плотность и поворот планшета, а в маленьком окне не рисует лишнее',()=>{
+  for(const [w,h,density,x,y] of [[1180,820,2,2360,1640],[820,1180,2,1640,2360],
+      [1366,1024,2,2732,2048],[390,844,3,1170,2532],[800,600,1,800,600],[1024,768,1.5,1536,1152]]) {
+    const p=pictureSize(w,h,{density,touch:true});
+    assert.deepEqual([p.w,p.h,p.outW,p.outH],[x,y,x,y]);
+  }
+  assert.equal(pictureSize(1280,720,{density:1}).h,720);
+  assert.equal(pictureSize(820,1180,{density:2,touch:true,limit:2048}).outH,2048);
+});
+
 test('Оба профиля работают и в небольшом окне, без растяжения мяча',()=>{
   for(const [height,w,h,x,y] of [[2160,1920,1080,3840,2160],[1600,1920,800,3840,1600],
       [1600,2400,1000,3840,1600],[2160,3840,1600,3840,1600],[1600,2000,1000,3200,1600]]){
@@ -38,13 +48,12 @@ test('Пределы буферов, маленький экран и очень
     for(const height of [0,240,480,720,1080,1440,1600,2160]) {
       const p=pictureSize(x,y,{height,density:2,limit:3072});
       for(const [w,h] of [[p.w,p.h],[p.outW,p.outH]]) {
-        assert.ok(w>=1 && w<=3072 && h>=1 && h<=2160);
+        assert.ok(w>=1 && w<=3072 && h>=1 && h<=(y>x && !height?3072:2160));
         if(x && y)assert.ok(Math.abs(w*y-h*x)<=Math.max(x,y));
       }
     }
   }
-  const touch=pictureSize(1180,820,{density:2,touch:true});
-  assert.equal(touch.h,1080);assert.ok(touch.outH<=1080);
+
   assert.equal(pictureSize(1920,1080,{height:480}).h,480);
   assert.equal(pictureSize(3840,1600,{height:1080}).w,2592);
   assert.equal(pictureSize(1920,1080,{density:2,height:1080}).outH,1080);
@@ -58,4 +67,21 @@ test('Обычная ссылка сохраняет выбор. Временн�
   assert.equal(displayChoice('auto','1080'),0);
   assert.equal(displayChoice('other','480'),480);
   assert.equal(displayChoice(null,'null'),0);
+});
+
+test('Авто на планшете реагирует только на устойчивую просадку. Вывод остаётся родным',()=>{
+  const meter=new TabletFrames();
+  for(let i=0;i<180;i++)assert.equal(meter.sample(i===40?.09:1/60),false);
+  meter.reset();
+  for(let i=0;i<60;i++)assert.equal(meter.sample(1/40),false);
+  let changed=0;
+  for(let i=0;i<160;i++)if(meter.sample(1/40))changed++;
+  assert.equal(changed,1);
+  const opts={touch:true,density:2,limited:meter.limited};
+  assert.deepEqual(pictureSize(1180,820,opts),{w:1554,h:1080,outW:2360,outH:1640});
+  assert.equal(pictureSize(1180,820,{...opts,height:1440}).h,1440);
+  assert.equal(pictureSize(1180,820,{...opts,touch:false}).h,1640);
+  assert.equal(pictureSize(800,480,opts).h,960);
+  meter.reset();
+  assert.equal(meter.limited,false);
 });

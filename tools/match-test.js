@@ -737,8 +737,12 @@ export function runMatchTests(game = window.DBG) {
       hitY = 0,
       samples = 0,
       ballError = 0;
+    let rateError=0;
     for (let n = 0; n < 2400; n++) {
+      const segment=r.seg, position=r.pos;
       step();
+      if(m.state==='replay' && segment && segment===r.seg)
+        rateError=Math.max(rateError,Math.abs(r.pos-position-dt*r.rate));
       if (!n) {
         // Удар между двумя кадрами заполненного кольца. Эталон берём
         // у живого игрока до начала повтора, с точностью упаковки позы.
@@ -850,7 +854,8 @@ export function runMatchTests(game = window.DBG) {
     ok(cheer > 24 && echo > 6 && before === 0, 'Реакция автора на гол видна и в повторе только после гола', [cheer, echo, before]);
     ok(face.morphTargetInfluences[morph.shout] === 0 && face.material.map === neutral &&
       face.material.emissiveMap === neutral, 'К розыгрышу лицо возвращается в исходную позу');
-    ok(ballError < 0.001, 'Вращение и тень мяча при замедлении', ballError);
+    ok(rateError<1e-7,'Ровный темп всех планов повтора',rateError);
+    ok(ballError < 0.001, 'Вращение и тень мяча в повторе', ballError);
     // За экранным ромбом проверяем реальные игровые последствия. Контакты
     // и команды те же, что на планшете. Координаты здесь в условном стекле.
     const touch = input.touch;

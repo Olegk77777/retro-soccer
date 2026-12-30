@@ -356,9 +356,8 @@ export class Replay {
     return Math.max(0, fromFrame - back);
   }
 
-  // Запуск СЕРИИ повторов. Каждый сегмент — свой кусок записи, свой ракурс
-  // и свой темп: сначала вся комбинация, потом завершение крупнее и медленнее,
-  // потом празднование. Ракурсы не повторяются внутри серии.
+  // Вся комбинация, завершение крупнее и празднование в темпе матча.
+  // Ракурсы не повторяются внутри серии.
   start(scorerIdx) {
     const R = CONFIG.replay;
     if (this.count < R.minSeconds * this.rate) return false;
@@ -380,21 +379,15 @@ export class Replay {
       from: this._attackStart(scorerIdx, goal),
       to: clamp(goal + sec(R.afterGoal)),
       angle: wide[0],
-      speed: R.speed,
-      slowFrom: clamp(goal - sec(R.slowTail)),
-      slowSpeed: R.slowSpeed,
       target: 'ball',
     });
-    // 2. Завершение крупнее и медленнее — другой ракурс
+    // 2. Завершение крупнее — другой ракурс
     const finishFrom = clamp(goal - sec(R.finishLead));
     if (goal - finishFrom > sec(0.8)) {
       segments.push({
         from: finishFrom,
         to: clamp(goal + sec(R.afterGoal)),
         angle: finish[0] || 'behindGoal',
-        speed: R.finishSpeed,
-        slowFrom: clamp(goal - sec(R.slowTail * 0.7)),
-        slowSpeed: R.slowSpeed * 0.8,
         target: 'ball',
       });
     }
@@ -415,9 +408,6 @@ export class Replay {
         from: partyFrom,
         to: clamp(Math.min(last, partyFrom + sec(R.partyMax))),
         angle: 'closeup',
-        speed: R.partySpeed,
-        slowFrom: null,
-        slowSpeed: R.partySpeed,
         target: 'scorer',
       });
     }
@@ -473,14 +463,8 @@ export class Replay {
     if (!this.playing || !this.seg) return false;
     const seg = this.seg;
 
-    // Темп как в трансляции: основная часть в своей скорости, а последние
-    // кадры перед голом уходят в слоу-мо
-    let speed = seg.speed;
-    if (seg.slowFrom != null && this.pos > seg.slowFrom) {
-      const k = Math.min(1, (this.pos - seg.slowFrom) / Math.max(1, seg.to - seg.slowFrom));
-      speed = seg.speed + (seg.slowSpeed - seg.speed) * (k * k * (3 - 2 * k));
-    }
-    this.pos += dt * this.rate * speed;
+    // Матч уже передал игровой шаг с учётом выбранного темпа.
+    this.pos += dt * this.rate;
     if (this.pos >= seg.to) return this._nextSegment();
     return this._showFrame(dt);
   }

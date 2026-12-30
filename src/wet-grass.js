@@ -47,7 +47,7 @@ export const filmGLSL=/* glsl */`
     float wave=exp2(-front*front)*front*age*(1.-age);
     return d/max(.001,r)*wave;
   }
-  vec3 rainFilm(vec3 base,vec2 p,vec4 soil,float rough,float tuft,float blade,float chalk,float dist,float torn) {
+  vec3 rainFilm(vec3 base,vec2 p,vec4 soil,float rough,float tuft,float blade,float chalk,float dist,float torn,float sunLight,float skyFactor) {
     float level=soil.r-uLevel;
     float footprint=max(length(dFdx(p)),length(dFdy(p)));
     float edge=.027+min(.085,fwidth(level)*.52);
@@ -64,12 +64,15 @@ export const filmGLSL=/* glsl */`
     float lip=0.;
     if(close>.0) {
       float fade=close*(1.-smoothstep(.013,.067,footprint));
-      vec2 q=p*1.86;
-      mat2 rot=mat2(.837,.547,-.547,.837);
-      vec2 rings=fade*(drops(q,uWetTime*1.6,footprint)*.172+
-        drops(rot*q*1.47+8.34,uWetTime*1.91,footprint)*rot*.123);
-      slope+=rings;
-      lip=abs(rings.x*.67+rings.y)*.92;
+      // Вдали кольцо меньше пикселя. Не считаем два узора при нулевом весе.
+      if(fade>0.) {
+        vec2 q=p*1.86;
+        mat2 rot=mat2(.837,.547,-.547,.837);
+        vec2 rings=fade*(drops(q,uWetTime*1.6,footprint)*.172+
+          drops(rot*q*1.47+8.34,uWetTime*1.91,footprint)*rot*.123);
+        slope+=rings;
+        lip=abs(rings.x*.67+rings.y)*.92;
+      }
       slope+=.0012*close*sin(vec2(p.y*17.+p.x*8.,p.x*14.-p.y*4.)+uWetTime*vec2(2.3,-1.8));
       for(int i=0;i<8;i++){
         if(i>=uWaveCount)break;
@@ -94,7 +97,7 @@ export const filmGLSL=/* glsl */`
     vec3 mirror=reflect(-V,n);
     float fresnel=.023+.93*pow(1.-clamp(dot(V,n),0.,1.),4.7);
     vec3 reflected=stadiumRadiance(point,mirror,.24-.16*deep);
-    reflected*=mix(.84,1.,skyLight(point));
+    reflected*=mix(.84,1.,skyFactor);
     float local=uMirrorGain*(1.-smoothstep(17.,28.,dist))*smoothstep(-.008,.071,level);
     if(local>0.) {
       vec2 screen=vWaterClip.xy/vWaterClip.w*vec2(.5,-.5)+.5;
@@ -113,7 +116,7 @@ export const filmGLSL=/* glsl */`
     if(uDay>.5){
       vec3 sun=normalize(vec3(uRoof.x,1.,uRoof.y));
       float cone=max(0.,dot(sun,mirror));
-      reflected+=vec3(1.,.84,.58)*daylight(point)*pow(cone,166.)*2.6;
+      reflected+=vec3(1.,.84,.58)*sunLight*pow(cone,166.)*2.6;
     }
     if(uFlood>0.)for(int i=0;i<4;i++) {
       vec3 l=normalize(uFloods[i]-point);

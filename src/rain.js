@@ -37,7 +37,11 @@ const vertex=/* glsl */`
     float fade=(1.-smoothstep(.38,.5,max(abs(delta.x),abs(delta.y))/extent.x)) *
       (closeUp ? smoothstep(.48,1.45,depth)*(1.-smoothstep(4.,8.,depth))*.63
                : smoothstep(.85,4.8,depth)*(1.-smoothstep(32.,63.,depth)));
-    if(fade<.001){
+    // Длина штриха ограничена 15 пикселями, полуширина — 1,28.
+    // С запасом отсекаем только целые капли за кадром до чтения карты крыши.
+    float margin=depth+34.*depth/height;
+    if(fade<.001 || abs(view.y*projectionMatrix[1][1])>margin ||
+       abs(view.x*projectionMatrix[0][0])>depth+34.*depth/height*projectionMatrix[0][0]/projectionMatrix[1][1]){
       vAlpha=0.;
       gl_Position=vec4(2.,2.,2.,1.);
       return;

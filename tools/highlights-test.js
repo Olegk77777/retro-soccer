@@ -53,9 +53,13 @@ export function checkHighlights({match:m,ball:b,goals:g,input,CONFIG:C,review:v,
     const base=current(),speed=v.speed;
     document.getElementById('report-review').click();
     ok(v.active && v.r===goal,'С первого момента');
-    ok(v.view.shot==='auto' && v.speed===v.speeds.length,'В отчёте начинается Кино');
+    ok(v.view.shot==='auto' && v.playbackRate()===1,'В отчёте начинается Кино');
     v.seek(v.r.goalFrame);
-    ok(v.playbackRate()<.6,'Замедление у ворот');
+    ok(v.playbackRate()===1,'Гол в обычном темпе');
+    for(const rate of [.25,.5,1]){
+      document.getElementById('review-rate').click();
+      ok(v.playbackRate()===rate,'Ручной темп '+rate);
+    }
     try {
       v.show(camera,camLook,0);
       ok(camera.position.distanceTo(b.mesh.position)>16,'Дальний план атаки');

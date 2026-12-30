@@ -19,6 +19,7 @@
 
 let ctx = null;
 let unlocked = false;
+let priming = false;
 // Просмотр освещения стрелками ещё не означает согласие включить звук.
 let denied = !!document.getElementById('sound-gate');
 let output = null;
@@ -27,7 +28,19 @@ const waiting = [];
 export function audioCtx() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) ctx = new AC();
+    if (AC) {
+      ctx = new AC();
+      // На новой странице Кубка разрешение иногда приходит уже после
+      // resume(). Оповещаем зал и диктора при фактическом запуске.
+      ctx.addEventListener('statechange', () => {
+        if (ctx.state === 'running') {
+          if (!priming) finishUnlock(ctx);
+        } else if (!denied && document.visibilityState === 'visible' &&
+                   (ctx.state === 'interrupted' || ctx.state === 'suspended')) {
+          unlock();
+        }
+      });
+    }
     // iOS 16.4+: без этой строки WebAudio живёт в категории «ambient», а её
     // глушит боковой переключатель звонка и режим «Не беспокоить». Звук при
     // этом честно играет — просто не идёт в динамик, и снаружи это выглядит
@@ -97,7 +110,7 @@ function finishUnlock(c) {
   // Пользователь мог вернуться в меню, пока браузер выполнял resume().
   // Проверяем запрет ещё раз в самом конце цепочки.
   if (denied) {
-    if (c && c.state === 'running') c.suspend().catch(() => {});
+    if (!priming && c && c.state === 'running') c.suspend().catch(() => {});
     return false;
   }
   if (!c || c.state !== 'running') return false;
@@ -116,30 +129,29 @@ function finishUnlock(c) {
 function unlock() {
   if (denied) return;
   const c = audioCtx();
-  if (!c) return;
-  // resume асинхронный: проверяем состояние уже после его обещания, иначе
-  // очередь сработает вхолостую на первом же касании
-  Promise.resolve(c.state === 'running' ? null : c.resume())
-    .then(() => finishUnlock(c))
-    .catch(() => { /* браузер ещё не считает жест достаточным — ждём следующего */ });
+  if (!c || (c.state === 'running' && unlocked && !waiting.length)) return;
+  return forceAudio();
 }
 
-// Первый тап принимаем и во время сборки стадиона. Запускаем только
-// тишину. Очередь ждёт реального начала матча, а «Назад» ничего не озвучит.
+// После выбора пары документ загружается заново. Ставим тишину прямо
+// в обработчике нажатия, пока браузер ещё признаёт жест пользователя.
+// Настоящие источники дождутся выхода на поле.
 export function primeAudio() {
   const c=audioCtx();
-  if(c) c.resume().then(()=>kick(c)).catch(()=>{});
+  if (!c) return;
+  priming=true;
+  kick(c);
+  c.resume().catch(()=>{});
 }
 
-// Вызываем прямо из нажатия. Для отложенного старта контекст уже разбудил
-// primeAudio. Если жеста не хватило, на поле останется кнопка звука.
 export function forceAudio() {
-  denied = false;
-  const c = audioCtx();
+  priming=false;
+  denied=false;
+  const c=audioCtx();
   if (!c) return Promise.resolve(false);
-  return Promise.resolve(c.state === 'running' ? null : c.resume())
-    .then(() => finishUnlock(c))
-    .catch(() => false);
+  if (c.state === 'running') return Promise.resolve(finishUnlock(c));
+  kick(c);
+  return c.resume().then(()=>finishUnlock(c)).catch(()=>false);
 }
 
 // Выключенный динамик на обложке. Одной громкости зала тут
@@ -148,22 +160,17 @@ export function forceAudio() {
 // выдал бы игру. Поэтому глушим контекст целиком и запрещаем разблокировку
 // по жестам — иначе первое же нажатие в игре завело бы звук обратно.
 export function denyAudio() {
+  priming = false;
   denied = true;
   const c = ctx;
   if (c && c.state === 'running') c.suspend().catch(() => {});
 }
 
-for (const ev of ['pointerdown', 'keydown', 'touchstart']) {
+for (const ev of ['pointerdown', 'keydown', 'touchstart', 'touchend']) {
   window.addEventListener(ev, unlock, { passive: true });
 }
 
-// iOS уводит контекст в 'interrupted' на звонке, будильнике и переключении
-// приложения — и обратно сам не возвращает. Слушатели жестов выше это
-// вылечат при первом касании, но зал не должен молчать до него: вкладка
-// снова видна — пробуем вернуться сами. Без прежнего разрешения это не
-// сработает и ничего не сломает, потому что resume просто отклонится.
+// Возврат из другой вкладки может совпасть с первым запуском звука.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !unlocked || denied) return;
-  const c = ctx;
-  if (c && c.state !== 'running') c.resume().catch(() => {});
+  if (document.visibilityState === 'visible') unlock();
 });

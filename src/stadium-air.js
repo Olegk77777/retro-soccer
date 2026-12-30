@@ -12,6 +12,7 @@ export const airRig={
   uSky:{value:gradient},
   uWinter:{value:new THREE.Vector3()}, // слой снега, туман, ход ветра
   uFogBall:{value:new THREE.Vector4()},
+  uPenumbra:{value:Array.from({length:8},()=>new THREE.Vector2())},
   uBeacons:{value:Array.from({length:4},()=>new THREE.Vector3())},
   uAir:{value:new THREE.Vector4()}, // приземная дымка, тепло, дождь, закат
 };
@@ -96,6 +97,19 @@ export function airState(profile,state,wet) {
   const blue=lighting.modes.night.horizon;
   const haze=Math.max(wet ? .78 : 0,mist);
   airRig.uAir.value.set(haze,warm,wet?1:0,twilight);
+  // Восемь направлений по диску солнца одинаковы у всех пикселей дымки.
+  // На видеокарте остаются реальные глубины и преграды каждого луча.
+  if(haze>=.01 && state.sun>.02) {
+    const {x,z}=state;
+    let a=.59,b=.57;
+    for(const ray of airRig.uPenumbra.value) {
+      const skew=.19*(x*a+z*b);
+      ray.set(a+x*skew,b+z*skew);
+      const next=-.73737*a-.67549*b;
+      b=.67549*a-.73737*b;
+      a=next;
+    }
+  }
   for(let i=0;i<4;i++) {
     gradient[i].set(profile.horizon[i])
       .lerp(swatch.set(CONFIG.weather.sky[i]),wet?1:.7*cover)
@@ -114,6 +128,7 @@ export const mistGLSL=roofGLSL+/* glsl */`
   uniform vec4 uAir;
   uniform vec3 uWinter,uBeacons[4];
   uniform vec4 uFogBall;
+  uniform vec2 uPenumbra[8];
 
   // Туман долины. У высокой камеры часть пути до газона проходит
   // над самым плотным слоем. Два неоднородных пласта несёт ветром.
@@ -190,13 +205,10 @@ export const mistGLSL=roofGLSL+/* glsl */`
       float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
       // Солнечный диск имеет ширину. Распределяем восемь лучей
       // по его площади, чтобы от узкой балки не тянулась чёрная полоса.
-      vec2 penumbra=vec2(.59,.57);
       for(int i=0;i<8;i++) {
         vec3 p=mix(a,b,(float(i)+jitter)*.125);
         vec2 q=.5+(p.xz+uRoof.xy*(uRoof.z-p.y)+uShift)*uCanopyScale;
-        vec2 offset=penumbra+.19*uRoof.xy*dot(uRoof.xy,penumbra);
-        q+=uCanopyScale*offset*max(.0,uRoof.z-p.y)*.006;
-        penumbra=mat2(-.73737,.67549,-.67549,-.73737)*penumbra;
+        q+=uCanopyScale*uPenumbra[i]*max(.0,uRoof.z-p.y)*.006;
         float lit=texture(uBowl,vec3(q,1.-p.y/48.));
         light+=mix(1.,lit,uRoof.w)*exp2(-max(0.,p.y)*.46);
       }

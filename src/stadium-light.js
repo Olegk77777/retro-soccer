@@ -86,7 +86,7 @@ const surface =
     float flash=exp2(-d);
     return flash*(.124+fibre*.136+flash*flash*flash*(.35+.47*fibre));
   }
-  vec3 wetLight(vec3 point,float grain,float lean,vec2 nap,float water,float lay){
+  vec3 wetLight(vec3 point,float grain,float lean,vec2 nap,float water,float lay,float sunLight){
     vec3 V=normalize(cameraPosition-point);
     vec2 slope=vec2(grain*.19,lean*.26)+nap*(.083*lay+.026*grain);
     vec3 R=reflect(-V,normalize(vec3(slope.x,1.,slope.y)));
@@ -98,7 +98,7 @@ const surface =
     if(uDay>.5){
       vec3 sun=normalize(vec3(uRoof.x,1.,uRoof.y));
       vec3 hue=mix(vec3(.96,.96,.95),vec3(1.,.75,.48),uAir.y);
-      light+=hue*grassFlash(sun,R,nap,fibre)*daylight(point)*1.42;
+      light+=hue*grassFlash(sun,R,nap,fibre)*sunLight*1.42;
     }
     if(uFlood>0.) {
       vec3 flood=vec3(.010,.017,.029);
@@ -262,9 +262,10 @@ export function surfaceLight(shader, kind) {
       float edgeTone=dot(outgoingLight,vec3(.24,.65,.11));
       outgoingLight=mix(outgoingLight,vec3(edgeTone),.16*verge);
       vec3 tint=mix(vec3(1.04),uTurfDay*.94,verge);
-      vec3 apron=tint*mix(uTurfShade*uDiffuse*skyLight(vStadium),vec3(1.),daylight(vStadium));
+      float apronSun=daylight(vStadium);
+      vec3 apron=tint*mix(uTurfShade*uDiffuse*skyLight(vStadium),vec3(1.),apronSun);
       outgoingLight*=mix(apron,fieldLight(vStadium.xz)*vec3(.68,.75,.91),uFlood);
-      if(uWet>.5) outgoingLight=outgoingLight*.72+wetLight(vStadium,grain,clump,vec2(0.,1.),.56,0.)*mix(1.2,.62,verge);
+      if(uWet>.5) outgoingLight=outgoingLight*.72+wetLight(vStadium,grain,clump,vec2(0.,1.),.56,0.,apronSun)*mix(1.2,.62,verge);
       if(uWinter.x>.0) {
         float outside=texture2D(uCanopy,.5+vStadium.xz*uCanopyScale).r;
         float dust=smoothstep(.18,.63,uWinter.x+grain*.46+clump*.31);
@@ -434,6 +435,9 @@ export function surfaceLight(shader, kind) {
       outgoingLight*=max(.12,1.+blades*uBlades*(1.-.71*torn));
       if(uWinter.x>.0)outgoingLight=snowOnGrass(outgoingLight,p,soil,white,fine,rough,tuft,clump);
       vec3 lit;
+      // На плоскости поля трава, блик и лужа видят одну тень крыши.
+      // Считаем пять проб тени и облака один раз на пиксель.
+      float skyFactor=skyLight(vStadium);
       float sun=0.;
       if(uDay>.5) {
         sun=daylight(vStadium);
@@ -458,7 +462,7 @@ export function surfaceLight(shader, kind) {
         outgoingLight*=1.+sun*(1.-white)*(.24*slope-.018*lean);
         vec3 sky=mix(uTurfShade*uDiffuse,vec3(.35,.43,.57)*uDiffuse,white);
         sky+=vec3(.042,.034,.06)*(darkPatch-.31);
-        sky*=skyLight(vStadium);
+        sky*=skyFactor;
         lit=tint*mix(sky,vec3(1.03,1.,.96),sun);
         outgoingLight+=vec3(.133,.179,.084)*tips*sun*(1.-white)*(1.-torn);
       } else lit=vec3(0.);
@@ -474,7 +478,7 @@ export function surfaceLight(shader, kind) {
       }
       if(uWinter.x>.0) {
         // Рассеянный свет облаков. Тени на снегу чуть холоднее, чем на траве.
-        vec3 overcast=vec3(.84,.912,.947)*skyLight(vStadium);
+        vec3 overcast=vec3(.84,.912,.947)*skyFactor;
         vec3 pool=fieldLight(p)*vec3(.78,.84,.91);
         lit=mix(lit,mix(overcast,pool,uFlood),.78);
       }
@@ -492,10 +496,10 @@ export function surfaceLight(shader, kind) {
         float film=clamp(.48*soil.b+.44*soil.r+.21*soil.a-.025,0.,1.);
         float lay=laySign*(1.-.52*bare)*(1.-laid);
         float fibre=rough+fine*.83+streak*.7+.19*(soil.a-.5);
-        vec3 bounce=wetLight(vStadium,fibre,clump+tuft+streak,nap,film,lay);
+        vec3 bounce=wetLight(vStadium,fibre,clump+tuft+streak,nap,film,lay,sun);
         outgoingLight+=bounce*(1.-.84*white)*(1.-.32*torn-.07*laid);
         #ifndef GRASS_TIPS
-          outgoingLight=rainFilm(outgoingLight,p,soil,rough,clump,fine,white,dist,torn);
+          outgoingLight=rainFilm(outgoingLight,p,soil,rough,clump,fine,white,dist,torn,sun,skyFactor);
         #endif
       }
       outgoingLight+=spill(vStadium)*(.08+diffuseColor.rgb);`,
@@ -625,7 +629,9 @@ export class StadiumLight {
     lightRig.uFront.value.set(wind.x*seconds,wind.z*seconds,cover,sun);
     lightRig.uRoof.value.setX(x).setY(z);
     const cloud=Math.max(this.wet ? .61 : 0,cover);
-    this.daylight.intensity=day?p.direct*(1-.33*warm):0;
+    // У материалов без собственной маски крыши прямой свет тоже должен
+    // погаснуть к закату, до переключения на одни прожекторы.
+    this.daylight.intensity=p.direct*(1-.33*warm)*THREE.MathUtils.smoothstep(sun,0,.02);
     if(day) {
       this.sun.x=x;
       this.sun.z=z;

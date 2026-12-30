@@ -572,6 +572,24 @@ export class CRTPipeline {
   // Пересчитать размер внутреннего рендера под аспект окна
   resize(width,height,size=pictureSize(width,height,{height:this.height})) {
     const {w,h}=size;
+    // Если на планшете не хватило времени на полный кадр, считаем
+    // телевизионный сигнал в прежнем размере стекла. На родную сетку
+    // дисплея переносим уже готовое изображение, без второго грейдинга.
+    this.scaleSignal=size.outH>h && h>=CONFIG.render.normal;
+    if(this.scaleSignal) {
+      const scale=Math.min(1,h/height);
+      const x=Math.max(1,Math.round(width*scale)), y=Math.max(1,Math.round(height*scale));
+      if(!this.signal) {
+        this.signal=new THREE.WebGLRenderTarget(x,y,{depthBuffer:false});
+        this.screenScene=makeQuad(new THREE.ShaderMaterial({
+          uniforms:{picture:{value:this.signal.texture}},vertexShader:VERT,
+          fragmentShader:`uniform sampler2D picture;
+            varying vec2 vUv;
+            void main(){gl_FragColor=texture2D(picture,vUv);}`,
+          depthTest:false,depthWrite:false,
+        }));
+      } else this.signal.setSize(x,y);
+    } else this.signal?.dispose();
     if(w===this.size.x && h===this.size.y && this.height===h)return;
     this.height=CONFIG.render.targetHeight=h;
     this.size.set(w, h);
@@ -725,8 +743,12 @@ export class CRTPipeline {
     this.renderer.setRenderTarget(cur);
     this.renderer.render(scene, camera);
     this._renderBloom();
-    this.renderer.setRenderTarget(null);
+    this.renderer.setRenderTarget(this.scaleSignal?this.signal:null);
     this.renderer.render(this.quadScene, this.quadCam);
+    if(this.scaleSignal) {
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.screenScene,this.quadCam);
+    }
 
     this.ping ^= 1;
   }

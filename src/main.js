@@ -29,7 +29,7 @@ import { Commentary } from './commentary.js';
 import { Voice } from './voice.js';
 import { loadCrowd, setCrowdVolume } from './crowd.js';
 import { Radar } from './radar.js';
-import { pictureSize } from './resolution.js';
+import { pictureSize, TabletFrames } from './resolution.js';
 import { forceAudio, denyAudio, onAudioUnlock } from './audioctx.js';
 
 await yieldUI();
@@ -138,6 +138,7 @@ let still=false;
 // Считаем от ЭКРАНА ТЕЛЕВИЗОРА, а не от окна: вокруг него теперь корпус
 // с панелью ручек, и окно заметно шире кадра (src/tvset.js → screenRect).
 let displayDensity;
+const tabletFrames=new TabletFrames();
 const keySharp=el('key-sharp');
 const resolution=el('set-sharp');
 const actualPixels=el('actual-pixels');
@@ -153,6 +154,7 @@ function resize() {
   const height=Number(resolution.value);
   const pixels=pictureSize(r.width,r.height,{
     height,density:displayDensity,touch:input.touch.enabled,limit:pixelLimit,
+    limited:tabletFrames.limited,
   });
   if(canvas.width!==pixels.outW || canvas.height!==pixels.outH)
     renderer.setSize(pixels.outW,pixels.outH,false);
@@ -167,7 +169,8 @@ function resize() {
   keySharp.querySelector('b').textContent=height===2160?'4K':height?height+'p':'АВТО';
   const sceneSize=pixels.w+' × '+pixels.h;
   const output=gl.drawingBufferWidth+' × '+gl.drawingBufferHeight;
-  actualPixels.textContent=sceneSize===output?'Кадр '+sceneSize:'Сцена '+sceneSize+'\nВывод '+output;
+  const signal=crt.scaleSignal?' · ТВ '+crt.signal.width+' × '+crt.signal.height:'';
+  actualPixels.textContent=sceneSize===output?'Кадр '+sceneSize:'Сцена '+sceneSize+signal+'\nВывод '+output;
   keySharp.title=actualPixels.textContent.replace('\n',' · ');
 }
 // screenRect кэширует прямоугольник и сбрасывает кэш по своему слушателю
@@ -225,6 +228,7 @@ el('leave-confirm').onclick=home;
 function home() {
   if(gateOpen)return;
   gateOpen=true;
+  tabletFrames.reset();
   clearTimeout(audioTimer);
   audioTap.hidden=true;
   commentary.reset();
@@ -382,6 +386,10 @@ function frame() {
       return;
     }
   }
+  // Время меню, загрузки, паузы и крупных планов не характеризует игру.
+  if(!stopped && match.state==='play' && !match.inCut && !document.hidden &&
+     input.touch.enabled && resolution.value==='0' && crt.height>CONFIG.render.normal &&
+     tabletFrames.sample(dt))resize();
   still=freeze;
   stadiumTime+=dt;
   const t=stadiumTime;

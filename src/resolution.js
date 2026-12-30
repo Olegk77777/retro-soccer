@@ -22,19 +22,42 @@ export function signalDetail(height,id) {
   return {pitch:rgb?1:2.15,amount};
 }
 
-export function pictureSize(width,heightCSS,{height=0,density=1,touch=false,limit=Infinity}={}) {
+export function pictureSize(width,heightCSS,{height=0,density=1,touch=false,limited=false,limit=Infinity}={}) {
   const screenH=Math.max(1,heightCSS),aspect=Math.max(1,width)/screenH;
   const native=screenH*density;
-  const maxW=Math.min(limit,R.maxWidth),maxH=Math.min(limit,R.maxHeight);
+  const portrait=!height && aspect<1;
+  const maxW=Math.min(limit,portrait?R.maxHeight:R.maxWidth);
+  const maxH=Math.min(limit,portrait?R.maxWidth:R.maxHeight);
   function fit(h) {
     const y=Math.min(maxH,h,maxW/aspect);
     return [Math.max(1,Math.round(y*aspect)),Math.max(1,Math.round(y))];
   }
-  // На планшете оставляем привычные 1080 строк и прежнюю нагрузку.
-  // Слабые режимы также снижают цену экранного прохода на 4К-мониторе.
-  const requested=height || (touch?R.normal:Math.max(R.normal,native));
-  const [w,h]=fit(requested);
-  const [outW,outH]=height>R.normal ? [w,h]
-    : fit(Math.min(touch?screenH:native,(height || touch)?R.normal:maxH));
+  // Авто следует за видимой частью игры, включая поворот и разделённый экран.
+  // Вручную по-прежнему можно выбрать ретро-разрешение или отдельный профиль 4К.
+  const [w,h]=fit(height || (touch && limited?Math.min(native,R.normal):native));
+  const [outW,outH]=!height ? fit(native) : height>R.normal ? [w,h]
+    : fit(Math.min(touch?screenH:native,R.normal));
   return {w,h,outW,outH};
+}
+
+// Один переход за матч. Два медленных интервала подряд отсекают короткие
+// задержки загрузки. Вывод, управление и плотность эффектов не переключаем.
+export class TabletFrames {
+  constructor(){this.reset();}
+  reset(){
+    this.limited=false;
+    this.slow=false;
+    this.frames=this.time=0;
+  }
+  sample(dt){
+    if(this.limited)return false;
+    this.frames++;
+    this.time+=dt;
+    if(this.time<1)return false;
+    const slow=this.frames/this.time<50;
+    this.limited=slow && this.slow;
+    this.slow=slow;
+    this.frames=this.time=0;
+    return this.limited;
+  }
 }
