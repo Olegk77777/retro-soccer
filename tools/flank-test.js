@@ -58,3 +58,57 @@ export function checkFlanks({match:m,input,ball,goals,CONFIG:C}) {
   if(errors.length)throw Error(errors.join('\n'));
   return rows;
 }
+
+// Направление проверяем по скорости мяча, включая пустую бровку.
+// Левый палец направлен в противоположную сторону во время отпускания.
+export function checkSwipeFlight({match:m,input,ball,goals,CONFIG:C}) {
+  const old=matchRandom.next,human=m.teams.indexOf(m.humanTeam),blocked=input.suspended;
+  const dt=1/60,b=ball.mesh.position,t=input.touch,rows=[];
+  const step=()=>{input.update(dt);m.update(dt);ball.update(dt);goals.update(dt,m.allPlayers);};
+  const e=(x,y)=>({pointerId:7,clientX:x,clientY:y,timeStamp:1});
+  const pass={el:t.buttons.find(q=>q.dataset.attack==='pass'),x:850,y:400,r:40};
+  try {
+    input.suspended=false;
+    for(const id of [0,1])for(const wing of [-1,1])for(const mode of ['line','box','back','corner','free','offside']) {
+      matchRandom.next=sequence(38);
+      input.clear();m.chooseTeam(id);m.kickoff(0);goals.reset();
+      Object.assign(m,{state:'play',opening:6,introCam:null,clock:30,stoppage:0,score:[0,0]});
+      const team=m.teams[id],s=team.side,from=team.players[4],opp=m.otherTeam(team);
+      const dx=mode==='line'?s:mode==='back'?-s:mode==='corner'?-.32*s:0;
+      const dz=mode==='line'||mode==='back'?0:-wing;
+      if(['corner','free','offside'].includes(mode)) {
+        const corner=mode==='corner';
+        m.beginRestart(mode,team,s*(corner?52:14),wing*(corner?33:20));
+        for(let n=0;n<360 && m.restart?.phase!=='ready';n++)step();
+        if(m.restart?.phase!=='ready')throw Error('Нет свистка '+mode);
+      } else {
+        for(const [i,p] of m.allPlayers.entries())p.reset(s*(-25-i),-wing*24,0);
+        opp.keeper.reset(s*51,0,0);opp.players[1].reset(s*48,-wing*24,0);
+        from.reset(s*36,wing*26,s*Math.PI/2);
+        team.players[9].reset(s*40,wing*2,s*Math.PI/2);
+        b.set(s*36.54,C.ball.radius,wing*26);ball.vel.set(0,0,0);ball.spin=0;
+        m.setControlled(from,.6);m.contact(from);m.toucher=from;
+        from.isToucher=from.keptTouch=true;
+        m.possession=team;team.attacking=true;
+      }
+      m.updateHUD();
+      t.hand={id:7,buttons:[pass],size:80};
+      t.startAction(pass,e(850,400));
+      t.move(e(850+32*dx,400+32*dz));
+      for(let n=0;n<8;n++)step();
+      Object.assign(t.stick,{id:5,radius:80,ox:160,oy:220,cx:160,cy:220});
+      t.moveStick(160-80*dx,220-80*dz);
+      t.up(e(850+32*dx,400+32*dz),false);
+      const before=ball.seq;
+      for(let n=0;n<60 && ball.seq===before;n++)step();
+      const v=ball.vel,cos=(v.x*dx+v.z*dz)/(Math.hypot(v.x,v.z)*Math.hypot(dx,dz));
+      const row={id,wing,mode,cos,lift:v.y,cross:team.crossAir>0};
+      if(ball.seq===before || ball.afterTouch>0 || !(cos>.88 && v.y>2) || mode==='box' && !row.cross ||
+         mode==='line' && (cos<.99 || row.cross))throw Error('Курс навеса '+JSON.stringify(row));
+      rows.push(row);
+    }
+  } finally {
+    input.clear();input.suspended=blocked;matchRandom.next=old;m.chooseTeam(human);m.kickoff(0);
+  }
+  return rows;
+}

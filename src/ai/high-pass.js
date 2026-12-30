@@ -8,6 +8,13 @@ import {airRoute} from './loft.js';
 const C=CONFIG.cross, H=C.longPass, F=CONFIG.field;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 
+// Пальцем можно задать любой угол. При помощи 10–30% допускаем
+// поправку примерно на 15–25° и для партнёра, и для зоны в штрафной.
+export function swipeCone() {
+  const s=CONFIG.touch.passSwipe;
+  return s.coneCos-CONFIG.ai.humanPass.assist.level*s.coneWiden;
+}
+
 export function boxCross(from,aim,pass) {
   const t=from.team,p=from.group.position,s=t?.side ?? Math.sign(p.x||1);
   if(t?.match?.restart?.type==='corner')return true;
@@ -24,13 +31,14 @@ export function boxCross(from,aim,pass) {
 
 // Упреждение ограничено несколькими шагами. Давление в точке важнее
 // защитника посередине, над которым мяч ещё пролетит высоко.
-function address(from,b,aim,charge,preferred) {
+function address(from,b,aim,charge,preferred,directional) {
   const t=from.team, s=t.side, assist=CONFIG.ai.humanPass.assist.level;
   const len=aim ? Math.hypot(aim.x,aim.z) : 0;
   const aimed=len>.3;
   const fx=aimed ? aim.x/len : s, fz=aimed ? aim.z/len : 0;
   const want=H.wantNear+(H.wantFar-H.wantNear)*clamp((charge-.15)/.85,0,1);
   const limit=legalDepth(t.opponents,s,b.x)+CONFIG.match.lineTolerance, w=H.weight;
+  const cone=directional ? swipeCone() : H.coneCos-assist*H.coneWiden;
   let best=null, score=-Infinity;
   for(const mate of t.players) {
     if(mate===from || mate.isKeeper || mate.downT>0 || mate.tackleT>0 ||
@@ -38,7 +46,7 @@ function address(from,b,aim,charge,preferred) {
     const p=mate.group.position, dx=p.x-b.x,dz=p.z-b.z, d=Math.hypot(dx,dz);
     if(d<H.minDist || d>H.maxDist || t.match.state==='play' && p.x*s>limit)continue;
     const alignment=(dx*fx+dz*fz)/d;
-    if(alignment<H.coneCos-assist*H.coneWiden)continue;
+    if(alignment<cone)continue;
     const lead=Math.min(H.lead,d*H.leadPerM,H.maxLead/Math.max(.1,Math.hypot(mate.vel.x,mate.vel.z)));
     const x=p.x+lead*mate.vel.x,z=p.z+lead*mate.vel.z;
     let room=H.room;
@@ -53,14 +61,16 @@ function address(from,b,aim,charge,preferred) {
     const value=alignment*(aimed?w.aim:w.auto)-across*w.across-
       Math.abs(d-want)*w.range+room*(w.space+w.assist*assist);
     if(value<=score && mate!==preferred)continue;
-    score=value;
     // Ближнее к подающему плечо. Под опекой встречаем подачу на шаг раньше.
     const short=Math.min(d-H.minDist,.36+.9*(1-room/H.room));
     const tx=clamp(x-short*dx/d,-F.length/2+1,F.length/2-1);
     const tz=clamp(z-short*dz/d,-F.width/2+1,F.width/2-1);
+    const distance=Math.hypot(tx-b.x,tz-b.z);
+    if(directional && (tx-b.x)*fx+(tz-b.z)*fz<cone*distance)continue;
+    score=value;
     // У противоположной бровки партнёр успевает сделать несколько
     // шагов к мячу. Ограничиваем дальность удара, сохраняя адресата.
-    const k=Math.min(1,H.range/Math.hypot(tx-b.x,tz-b.z));
+    const k=Math.min(1,H.range/distance);
     best={mate,alignment,target:{x:b.x+(tx-b.x)*k,z:b.z+(tz-b.z)*k}};
     // Между отпусканием кнопки и махом нога ещё делает шаг.
     // Оставляем увиденного игрока, если он по-прежнему доступен.
@@ -69,9 +79,9 @@ function address(from,b,aim,charge,preferred) {
   return best;
 }
 
-export function highPass(from,b,type,charge,aim,foot='R',preferred=null) {
+export function highPass(from,b,type,charge,aim,foot='R',preferred=null,directional=false) {
   if(!from.team)return null;
-  const pass=address(from,b,aim,charge,preferred);
+  const pass=address(from,b,aim,charge,preferred,directional);
   if(!pass)return null;
   const {target,mate}=pass,dx=target.x-b.x,dz=target.z-b.z,d=Math.hypot(dx,dz);
   const dir={x:dx/d,z:dz/d};

@@ -707,6 +707,8 @@ export class Match {
       kt.commitPass({mate:second,target,kind:'centre'},first);
       if (kt===this.humanTeam) this.setControlled(first,0);
       this.state='play';
+      if(kt===this.humanTeam && this.input.touch?.enabled && !this.input.padConnected && this.clock===0)
+        this._setTempHint('НАВЕС · СМАХНИ С ПАСА В НУЖНУЮ СТОРОНУ',3);
     }
   }
 
@@ -1809,6 +1811,11 @@ export class Match {
       p.vel.multiplyScalar(.46);
       p.lastKick={foot:p.kickFoot(this.ball),contact:'instep'};
       p.faceStrike(Math.atan2(k.dir.x,k.dir.z));
+      if(k.cross) {
+        p.doCross(k.cross,input,this.ball);
+        this._finishRestart();
+        return;
+      }
       if (k.pass) {
         this.executeRestartPass(r,k.pass,k.charge,k.dir);
         return;
@@ -1863,7 +1870,8 @@ export class Match {
         : swipe?.dir.z ?? released?.z ?? input.move.z;
       if(!penalty && shot===null && swipe?.kind!=='shot') {
         const dir=swipe?.dir || this._restartAim(r, released);
-        r.kick={pass:through!==null || cross || swipe?'through':'pass',charge,dir};
+        r.kick=cross?.directional ? {cross,dir:cross.aim}
+          : {pass:through!==null || cross || swipe?'through':'pass',charge,dir};
       }
     }
     r.phase='approach';
@@ -1941,10 +1949,13 @@ export class Match {
     const cross = this.input.consumeCross();
     const shot = this.input.shot.consume();
     const swipe = this.input.consumeSwipe();
-    const aim = this._restartAim(r, this.input.releasedAim(pass, through, shot));
+    const aim = this._restartAim(r, cross?.directional ? cross.aim : this.input.releasedAim(pass, through, shot));
 
     if (r.type==='offside') {
-      if (pass!==null || shot!==null || through!==null || cross || swipe)
+      if(cross?.directional) {
+        r.taker.doCross(cross,this.input,this.ball);
+        this._finishRestart();
+      } else if (pass!==null || shot!==null || through!==null || cross || swipe)
         this.executeRestartPass(r, through !== null ? 'through' : 'pass',
           pass ?? through ?? shot ?? cross?.charge ?? .4, aim);
     } else if (r.type === 'corner') {
@@ -2280,7 +2291,7 @@ export class Match {
       const aim = this.input.releasedAim(pass, through, shot) || this._keeperAim(p);
 
       if (shot !== null || cross) {
-        this._keeperPunt(p, aim, shot !== null ? shot : cross.charge); // выбить ногой
+        this._keeperPunt(p, cross?.directional ? cross.aim : aim, shot !== null ? shot : cross.charge); // выбить ногой
       } else if (pass !== null || through !== null) {
         const t = through !== null ? 'through' : 'pass';
         this._keeperThrow(p, t, through !== null ? through : pass, aim); // бросок рукой

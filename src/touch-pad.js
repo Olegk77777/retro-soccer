@@ -14,14 +14,15 @@ const charged = action => action === 'pass' || action === 'shot' || action === '
 const byId = id => document.getElementById(id);
 
 function label(el, action, series=false) {
-  const alt = !series && flickFor(action, 0, -C.flick*1.1, 1);
+  const alt = !series && (action==='pass' ? 'cross' : flickFor(action, 0, -C.flick*1.1, 1));
   el.textContent = names[action];
   if (alt) {
     const sub = document.createElement('i');
     sub.textContent = names[alt];
     el.append(sub);
   }
-  el.setAttribute('aria-label', names[action] + (alt ? ', вверх — ' + names[alt] :
+  el.setAttribute('aria-label', names[action] + (alt==='cross' ? ', смахни в сторону навеса' :
+    alt ? ', вверх — ' + names[alt] :
     action==='switch' ? ', проведи к нужному защитнику' : ''));
 }
 
@@ -154,10 +155,6 @@ export class TouchPad {
     const s = this.stick;
     stickMotion(s, x, y, !this.layout.fixed);
     this.input._rememberAim(s.x, s.y);
-    if(this.action==='cross') {
-      const d=Math.hypot(s.x,s.y);
-      if(d>.3)this.hand.aim={x:s.x/d,z:s.y/d};
-    }
     this.base.style.transform = 'translate(' + (s.ox-s.cx) + 'px,' + (s.oy-s.cy) + 'px)';
     this.knob.style.transform = 'translate(' + (s.x*s.radius) + 'px,' + (s.y*s.radius) + 'px)';
   }
@@ -188,7 +185,29 @@ export class TouchPad {
     h.lastX = e.clientX;
     h.lastY = e.clientY;
     if(this.series) return;
+    // После РЫВКА началом свайпа служит ближайшая к центру ПАСА точка
+    // пути пальца. Сам переход от края к центру не даёт навес.
+    if(this.action==='pass' && h.rolled) {
+      const dx=e.clientX-h.x,dy=e.clientY-h.y;
+      const k=Math.max(0,Math.min(1,((h.button.x-h.x)*dx+(h.button.y-h.y)*dy)/(dx*dx+dy*dy || 1)));
+      h.x+=dx*k;
+      h.y+=dy*k;
+    }
     const dx = e.clientX - h.x, dy = e.clientY - h.y;
+    if(this.action==='pass' || this.action==='cross') {
+      // При возврате внутрь мёртвой зоны сохраняем последний явный курс.
+      if(!flickFor('pass',dx,dy,h.size))return;
+      if(this.action==='pass') {
+        this.input.pass.cancel();
+        this.action=h.alt='cross';
+        label(h.button.el,h.alt);
+        h.button.el.classList.add('alt');
+      }
+      const d=Math.hypot(dx,dy);
+      h.aim={x:dx/d,z:dy/d};
+      h.button.el.style.setProperty('--pass-angle',Math.atan2(dy,dx)+'rad');
+      return;
+    }
     if(this.action==='switch') {
       h.aim=Math.hypot(dx,dy)>=h.size*C.flick ? {x:dx,z:dy} : null;
       return;
@@ -202,9 +221,9 @@ export class TouchPad {
         return;
       }
     }
-    const continued=h.rolled && (this.action==='through' || this.action==='pass');
+    const continued=h.rolled && this.action==='through';
     if (!h.alt && (!h.rolled || continued)) {
-      // С РЫВКА можно дойти до центра ПАС или НА ХОД и продолжить вверх.
+      // С РЫВКА можно дойти до центра НА ХОД и продолжить вверх.
       // Часть движения внутри круга не засчитывается как смахивание.
       let alt = continued
         ? flickFor(this.action,e.clientX-h.button.x,e.clientY-Math.min(h.y,h.button.y),h.size)
@@ -219,7 +238,6 @@ export class TouchPad {
           h.points.push({...toScreen(e),t:e.timeStamp});
         } else if (alt === 'lob') this.input.through.mod = true;
         else {
-          if (alt === 'cross') h.aim = this.input.pass.aim;
           if (charged(this.action)) this.input[this.action].cancel();
           this.action = alt;
           if (alt === 'feint') h.t = 0;
@@ -255,6 +273,10 @@ export class TouchPad {
       ? Math.min(CONFIG.player.chargeOverCap, this.hand.t / CONFIG.player.chargeTime) : 0;
   }
 
+  get crossOrder() {
+    return {charge:Math.max(.15,this.crossPower),taps:1,aim:this.hand.aim,directional:true};
+  }
+
   up(e, cancelled) {
     if (e.pointerId === this.stick.id) {
       // Если оба пальца подняты между двумя шагами, порядок pointerup
@@ -278,7 +300,7 @@ export class TouchPad {
     const i = this.input;
     switch (this.action) {
       case 'cross':
-        i._crossEvent = {charge:Math.max(.15, this.crossPower), taps:1, aim:h.aim || {x:0,z:0}};
+        i._crossEvent = this.crossOrder;
         break;
       case 'feint':
       case 'fake':

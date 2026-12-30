@@ -19,8 +19,8 @@ function passInput(input,device,dx,dz,pad) {
         const pass={el:touch.buttons.find(q=>q.dataset.attack==='pass'),x:850,y:400,r:40};
         touch.hand={id:7,buttons:[pass],size:80};
         touch.startAction(pass,event(850,400));
-        touch.move(event(850,335));
-      } else {touch.up(event(850,335),false);touch.endStick();}
+        touch.move(event(850+45*dx,400+45*dz));
+      } else {touch.up(event(850+45*dx,400+45*dz),false);touch.endStick();}
     } else {
       for(const code of keys)key(code,held);
       key('KeyA',held);
@@ -147,13 +147,44 @@ export function checkHighInput({input}) {
       if(roll) {t.move(e(830,422));t.move(e(850,400));}
       if(t.action!=='pass')throw Error('Ложный навес при переходе на ПАС');
       t.move(e(850,335));input.update(1/60);
-      t.move(e(160,140,5));
-      if(stickFirst)t.up(e(160,140,5),false);
+      t.move(e(160,300,5));
+      if(stickFirst)t.up(e(160,300,5),false);
       t.up(e(850,335),false);
-      if(!stickFirst)t.up(e(160,140,5),false);
+      if(!stickFirst)t.up(e(160,300,5),false);
       const ev=input.consumeCross();
       if(ev?.aim?.z!==-1 || input.pass.consumePeek()!==null || input.consumeCross())
-        throw Error('Последнее движение стика '+JSON.stringify({roll,stickFirst,ev}));
+        throw Error('Стик изменил прицел навеса '+JSON.stringify({roll,stickFirst,ev}));
+      rows.push(ev);
+    }
+    const pass=button('pass',850,400), sprint=button('sprint',760,310);
+    for(const roll of [false,true])for(const n of [-1,0,1,2,3,4,5,6,7]) {
+      input.clear();t.sync('play','attack');
+      t.hand={id:7,buttons:[pass,sprint],size:80};
+      if(roll) {
+        t.startAction(sprint,e(760,310));
+        for(let d=24;d>=0;d-=4)t.move(e(850-d,400-d));
+      } else t.startAction(pass,e(850,400));
+      for(let i=0;i<36;i++)input.update(1/60);
+      if(!input.pass.held || input.crossPreview)throw Error('Удержание ПАСА');
+      const x=Math.cos(n*Math.PI/4),z=Math.sin(n*Math.PI/4),d=n<0?8:24;
+      // Последняя координата быстрого движения пришла только в pointerup.
+      t.up(e(850+x*d,400+z*d),false);input.update(1/60);
+      const ev=input.consumeCross(),low=input.pass.consume();
+      if(n<0 ? ev || !low : low!==null || !ev?.directional || ev.aim.x*x+ev.aim.z*z<.999)
+        throw Error('Отпускание ПАСА '+JSON.stringify({roll,n,ev,low}));
+      rows.push(ev || low);
+    }
+    for(const cancel of [false,true]) {
+      input.clear();t.sync('play','attack');
+      t.hand={id:7,buttons:[pass],size:80};
+      t.startAction(pass,e(850,400));
+      t.move(e(880,400));t.move(e(850,435));t.move(e(852,404));
+      const q=input.crossPreview;
+      if(!q?.directional || q.aim.z!==1)throw Error('Доворот и возврат пальца');
+      t.up(e(852,404),cancel);input.update(1/60);
+      const ev=input.consumeCross();
+      if((cancel ? ev : ev?.aim.z!==1) || input.pass.consume()!==null || input.crossPreview)
+        throw Error('Завершение навеса '+JSON.stringify({cancel,ev}));
       rows.push(ev);
     }
   } finally {input.clear();input.suspended=suspended;}

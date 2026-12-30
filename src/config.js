@@ -34,6 +34,8 @@ export const CONFIG = {
   touch: {
     stickTravel: .30, dead: .105, response: .82,
     hitSlop: .21, flick: .41, vertical: 1.45, roll: .90, hold: .23,
+    // Смахивание с ПАСА в любую сторону. Порог в долях кнопки с пределами в CSS-пикселях.
+    passSwipe: { fraction:.24, min:12, max:21, coneCos:.995, coneWiden:.30 },
     // Для нарисованной траектории надо сознательно выйти за край кнопки.
     drawShot: .79, drawField: .64, fullStroke: .35,
     // Пока держат ПРЕСС, выбираем курс. Темп и отбор остаются общими.

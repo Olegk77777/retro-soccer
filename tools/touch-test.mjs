@@ -57,6 +57,16 @@ test('Скольжение с рывка на удар не превращает
   assert.equal(flickFor('press', 0, -120, 86), null);
 });
 
+test('ПАС отличает дрожание от короткого смахивания по кругу при любом размере кнопок', () => {
+  for(const size of [46,56,80,92,120])for(let n=0;n<16;n++) {
+    const x=Math.cos(n*Math.PI/8),y=Math.sin(n*Math.PI/8);
+    assert.equal(flickFor('pass',x*10,y*10,size),null);
+    assert.equal(flickFor('pass',x*22,y*22,size),'cross');
+  }
+  assert.equal(flickFor('through',60,0,80),null);
+  assert.equal(flickFor('mark',0,60,80),null);
+});
+
 test('Обе руки остаются на своей стороне при повороте и смене размера', () => {
   for (const [w,h,r] of [[1024,768,113],[1180,820,143],[844,390,84],[375,740,72]]) {
     // Координаты отсчитываются от своего угла, в пикселях стекла.

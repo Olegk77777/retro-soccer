@@ -459,8 +459,7 @@ export class Input {
 
   get crossPreview() {
     const c=this._cross;
-    if(this.touch.action==='cross')
-      return {charge:Math.max(.15,this.touch.crossPower),aim:this.touch.hand.aim,taps:1};
+    if(this.touch.action==='cross')return this.touch.crossOrder;
     if(c.state==='charging')return {charge:Math.max(.15,c.charge),aim:c.aim,taps:1};
     return this.releasedCross;
   }

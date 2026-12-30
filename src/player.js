@@ -33,7 +33,7 @@ import { bakeClothMask, makeClothMaterial, updateCloth } from './cloth.js';
 import { kitGeometry, skinGeometry } from './sleeves.js';
 import { addRim } from './rimlight.js';
 import { bodyLight } from './body-light.js';
-import { highPass,boxCross } from './ai/high-pass.js';
+import { highPass,boxCross,swipeCone } from './ai/high-pass.js';
 import { predictLanding, pursuitBall, passPower, meetGround } from './ai/steering.js';
 import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.js';
 
@@ -45,7 +45,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=grass138')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=swipe141')
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -3990,9 +3990,13 @@ export class Player {
   // Один расчёт для маркера на поле, радара и самого удара.
   crossPlan(type,charge,aim,ball,order=null) {
     const preferred=order?.from===this ? order.mate : null;
-    const pass=highPass(this,ball.mesh.position,type,charge,aim,this.kickFoot(ball),preferred);
+    const pass=highPass(this,ball.mesh.position,type,charge,aim,this.kickFoot(ball),preferred,order?.directional);
     if(pass && pass.mate===preferred)return {box:false,pass};
-    return boxCross(this,aim,pass) ? {box:true,pass:null} : {box:false,pass};
+    if(!boxCross(this,aim,pass))return {box:false,pass};
+    // Вблизи вместо сильной подачи через партнёра нужна короткая дуга.
+    if(order?.directional && pass && Math.hypot(pass.target.x-ball.mesh.position.x,
+      pass.target.z-ball.mesh.position.z)<CONFIG.cross.aim.minDist)return {box:false,pass};
+    return {box:true,pass:null,target:order?.directional ? pass?.target : null};
   }
 
   // Адрес внутри штрафной по полоске силы и направлению подачи.
@@ -4017,9 +4021,12 @@ export class Player {
     targetZ += input.move.z * A.aimSide;
     const targetX = goalX - atk * depth;
 
-    const dx = targetX - bp.x;
-    const dz = targetZ - bp.z;
+    // При подаче пальцем ищем партнёра в секторе свайпа. Зона навеса
+    // может помочь при пустом секторе, только если она на том же курсе.
+    const dx = (input.target?.x ?? targetX) - bp.x;
+    const dz = (input.target?.z ?? targetZ) - bp.z;
     const dist = Math.hypot(dx, dz);
+    if(input.directional && dx*input.move.x+dz*input.move.z<dist*swipeCone())return null;
     if (dist < A.minDist) return null; // сам уже в точке адреса — навод не нужен
 
     // Баллистика под адрес: угол дуги задан типом, скорость — чтобы долететь.
@@ -4058,9 +4065,9 @@ export class Player {
     const C=CONFIG.cross;
     const type=ev.taps===1 ? C.high : ev.taps===2 ? C.mid : C.low;
     const aim=ev.aim || input.move;
-    const {box,pass}=this.crossPlan(type,ev.charge,aim,ball,ev);
+    const {box,pass,target}=this.crossPlan(type,ev.charge,aim,ball,ev);
     if(pass)return this.loftedPass(pass,ball);
-    const sol=box && this.crossSolution(type,ev.charge,{move:aim},ball);
+    const sol=box && this.crossSolution(type,ev.charge,{move:aim,directional:ev.directional,target},ball);
     if(sol) {
       if(!this.sendBall(ball,sol.dir,sol.power,sol.lift,sol.spin,'cross'))return;
       this.lastKick={foot:sol.foot,contact:'inside'};
@@ -4073,10 +4080,12 @@ export class Player {
       if(!this.sendBall(ball,dir,power,power*Math.tan(type.angle*Math.PI/180),curl,'pass'))return;
       this.faceStrike(Math.atan2(dir.x,dir.z));
     }
+    // Левый палец уже ведёт игрока и не должен докручивать подачу правого.
+    if(ev.directional)ball.afterTouch=0;
     this.kickCooldown=CONFIG.player.kickCooldown;
     this.ownEpisodeT=0;
     this.playStrike('cross');
-    if(box)this.afterCross(ball);
+    if(box && (sol || !ev.directional))this.afterCross(ball);
   }
 
   loftedPass(pass,ball) {

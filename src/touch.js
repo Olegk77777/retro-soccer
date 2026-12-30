@@ -38,9 +38,13 @@ export function buttonHit(buttons, x, y, reach = 1 + C.hitSlop) {
   return found;
 }
 
-const flicks = { pass: 'cross', through: 'lob', sprint: 'feint', mark: 'keeper' };
+const flicks = { through: 'lob', sprint: 'feint', mark: 'keeper' };
 
 export function flickFor(action, dx, dy, size) {
+  if(action==='pass') {
+    const s=C.passSwipe;
+    return Math.hypot(dx,dy)>=Math.min(s.max,Math.max(s.min,size*s.fraction)) ? 'cross' : null;
+  }
   if (-dy < size * C.flick || -dy < Math.abs(dx) * C.vertical) return null;
   if(action==='shot') return Math.hypot(dx,dy)<size*C.drawShot ? 'chip' : null;
   return flicks[action] || null;

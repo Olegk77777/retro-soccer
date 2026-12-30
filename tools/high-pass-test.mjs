@@ -70,6 +70,24 @@ for(const s of [-1,1]) {
     }
   });
 }
+test('Помощник навеса учитывает настройку и не уводит свайп к игроку в стороне',()=>{
+  const assist=CONFIG.ai.humanPass.assist,level=assist.level;
+  try {
+    const {from,b,add}=scene(1,-10,0);
+    const aim={x:1,z:0},send=()=>highPass(from,b,high,.45,aim,'R',null,true);
+    const mate=add(10,7);
+    assist.level=.1;
+    assert.equal(send(),null);
+    assist.level=.3;
+    assert.equal(send()?.mate,mate);
+    mate.group.position.z=15;
+    assert.equal(send(),null);
+    assert.equal(highPass(from,b,high,.45,aim)?.mate,mate);
+    mate.group.position.z=0;
+    assert.equal(send()?.mate,mate);
+  } finally {assist.level=level;}
+});
+
 test('Удержание выше шкалы оставляет риск перелёта. У боковой упреждение остаётся в поле',()=>{
   const {from,b,add}=scene(1,0,0);
   const q=add(0,33);q.vel.z=7;
