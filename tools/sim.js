@@ -56,8 +56,7 @@ function newProbe() {
     contacts:zero2(), midContacts:zero2(), // вплотную к ведущему мяч сопернику
     freeKicks:zero2(), midFreeKicks:zero2(), // в пользу команды, без пенальти
     lastContact:new Map(),
-    intercepts: zero2(),     // перехватов (владение сменилось без удара соперника)
-    goals: zero2(),
+    play: newPlay(),
     // Кадров по состояниям матча: первый признак, что стенд где-то завис
     // (например, стандарт ждёт кнопку, которую в симуляции никто не нажмёт)
     states: {},
@@ -67,6 +66,97 @@ function newProbe() {
 // Матч → номер команды
 function teamIdx(match, team) {
   return match.teams.indexOf(team);
+}
+
+// РИСУНОК ИГРЫ: где теряют мяч, у кого он бывает, какого размера блок и как
+// плотно встречают. Счёт восьми матчей гуляет на полгола, а эти величины
+// повторяются от серии к серии, поэтому о правке ИИ судим по ним.
+const PLAY = {
+  every: 30,    // шагов между отсчётами: полсекунды игры
+  middle: 17.5, // м от центра поля: мяч в средней трети, блок уже встал
+  press: 10.5,  // м за центром: 60 % поля, где считаем передачи на отбор
+  loft: 3,      // м/с вверх на отпускании: передача ушла верхом
+};
+const LINES = ['GK','CB','FB','DM','CM','AM','ST'];
+
+function newPlay() {
+  return {
+    frame:0, owner:null, ownerAt:0, holder:null, kickAt:[-99,-99], header:false, headGoals:zero2(),
+    teams:[0,1].map(()=>({feet:0, passed:0, touches:0, held:new Map(), near:[],
+      block:{n:0,length:0,width:0,far:0}, allowed:0, actions:0, passes:0, lofted:0})),
+  };
+}
+
+const deep = (team,x) => team.side*x > -PLAY.press;
+
+// Мяч ушёл от команды сразу после передачи или был потерян при ведении.
+function watchOwner(match,ball,play) {
+  play.frame++;
+  if(match.state!=='play' || !match.toucher)return;
+  const p=match.toucher, last=play.owner;
+  if(last && last.team!==p.team) {
+    const i=teamIdx(match,p.team), from=play.teams[1-i];
+    from[play.kickAt[1-i]>=play.ownerAt-3 ? 'passed' : 'feet']++;
+    if(deep(p.team,ball.mesh.position.x))play.teams[i].actions++;
+  }
+  play.owner=p;
+  play.ownerAt=play.frame;
+}
+
+function samplePlay(match,ball,play) {
+  if(play.frame%PLAY.every || match.state!=='play')return;
+  const b=ball.mesh.position, p=match.toucher;
+  if(p) {
+    const t=play.teams[teamIdx(match,p.team)], row=t.held.get(p) || {time:0,spells:0};
+    row.time++;
+    if(play.holder!==p) {row.spells++;t.touches++;}
+    t.held.set(p,row);
+  }
+  play.holder=p ?? null;
+  if(!match.possession)return;
+  const own=teamIdx(match,match.possession), foes=match.teams[1-own];
+  if(p?.team===match.possession) {
+    let near=99;
+    for(const o of foes.fieldPlayers)
+      near=Math.min(near,Math.hypot(o.group.position.x-b.x,o.group.position.z-b.z));
+    play.teams[own].near.push(near);
+  }
+  if(Math.abs(b.x)>PLAY.middle || foes.fieldPlayers.length<10)return;
+  let back=99,front=-99,left=99,right=-99;
+  for(const o of foes.fieldPlayers) {
+    const x=foes.side*o.group.position.x, z=o.group.position.z;
+    back=Math.min(back,x); front=Math.max(front,x);
+    left=Math.min(left,z); right=Math.max(right,z);
+  }
+  const k=play.teams[1-own].block;
+  k.n++; k.length+=front-back; k.width+=right-left;
+  k.far+=CONFIG.field.width/2+(b.z>=0 ? left : -right);
+}
+
+function playReport(play,matches) {
+  const round=(v,n=1)=>+(v || 0).toFixed(n), per=v=>round(v/matches);
+  return play.teams.map((t,i)=>{
+    const time=[...t.held.values()].reduce((a,r)=>a+r.time,0) || 1, spells=t.touches || 1;
+    const near=t.near.sort((a,b)=>a-b), n=near.length || 1, k=t.block, foe=play.teams[1-i];
+    const share=test=>round(100*[...t.held].reduce((a,[p,r])=>a+(test(p) ? r.spells : 0),0)/spells);
+    const top=[...t.held].map(([p,r])=>({who:p.name || p.number,line:p.look?.profile?.position,
+      creator:!!p.ability.traits.creator,share:round(100*r.spells/spells),time:round(100*r.time/time)}))
+      .sort((a,b)=>b.share-a.share);
+    return {
+      lostFeet:per(t.feet), lostPass:per(t.passed),
+      // Разыгрывающий и форвард берутся по самому загруженному игроку
+      // своей роли: у части сборных таких двое.
+      creator:Math.max(0,...top.filter(r=>r.creator).map(r=>r.share)),
+      forward:Math.max(0,...top.filter(r=>r.line==='ST').map(r=>r.share)),
+      lines:Object.fromEntries(LINES.map(line=>[line,share(p=>p.look?.profile?.position===line)])), top,
+      near3:round(100*near.filter(v=>v<3).length/n), near5:round(100*near.filter(v=>v<5).length/n),
+      nearMedian:round(near[Math.floor(near.length/2)]),
+      block:k.n ? {length:round(k.length/k.n),width:round(k.width/k.n),far:round(k.far/k.n)} : null,
+      ppda:round(foe.allowed/Math.max(1,t.actions)),
+      lofted:round(100*t.lofted/Math.max(1,t.passes)),
+      headGoals:play.headGoals[i],
+    };
+  });
 }
 
 export async function runSim(opts = {}) {
@@ -103,6 +193,7 @@ export async function runSim(opts = {}) {
   // --- Сохраняем всё, что будем патчить ---
   const saved = {
     beginRestart: match.beginRestart,
+    onDelivery: match.onDelivery,
     setControlled: match.setControlled,
     updateSwitching: match.updateSwitching,
     startIntro: match.startIntro,
@@ -154,6 +245,14 @@ export async function runSim(opts = {}) {
       origBump.call(this, key, n);
       const i = teamIdx(match, this);
       if (i < 0) return;
+      const {play}=probe, x=ball.mesh.position.x;
+      if (key === 'pass' || key === 'shot' || key === 'cross') play.kickAt[i]=play.frame+1;
+      if (key === 'pass') {
+        play.teams[i].passes++;
+        if(ball.vel.y>PLAY.loft)play.teams[i].lofted++;
+        if(deep(match.teams[1-i],x))play.teams[i].allowed++;
+      }
+      if (key === 'foul' && deep(this,x))play.teams[i].actions++;
       if (key === 'shot') {
         const shooter=match.shotBy;
         if (shooter?.team===this) {
@@ -181,8 +280,15 @@ export async function runSim(opts = {}) {
     };
     PlayerProto.startTackle = function (...args) {
       const i = this.team ? teamIdx(match, this.team) : -1;
-      if (i >= 0) probe.tackles[i]++;
+      if (i >= 0) {
+        probe.tackles[i]++;
+        if(deep(this.team,ball.mesh.position.x))probe.play.teams[i].actions++;
+      }
       return origTackle.apply(this, args);
+    };
+    match.onDelivery = function (p,header=false) {
+      probe.play.header=header;
+      return saved.onDelivery.call(this,p,header);
     };
 
     initSeed(0);
@@ -261,6 +367,7 @@ export async function runSim(opts = {}) {
     TeamProto.bump = origBump;
     PlayerProto.startTackle = origTackle;
     match.beginRestart = saved.beginRestart;
+    match.onDelivery = saved.onDelivery;
     match.setControlled = saved.setControlled;
     match.updateSwitching = saved.updateSwitching;
     match.startIntro = saved.startIntro;
@@ -314,6 +421,10 @@ function step(match, ball, goals, probe, F, boxDepth, boxHalfZ, FRAME) {
   const event = replaying ? null : ball.update(FRAME);
   if (!replaying) goals.update(FRAME,match.allPlayers);
   if (event === 'goal') match.onGoal();
+  if (event === 'goal' && probe.play.header && match.state==='goalpause')
+    probe.play.headGoals[match.teams.findIndex(t=>t.side*ball.mesh.position.x>0)]++;
+  watchOwner(match,ball,probe.play);
+  samplePlay(match,ball,probe.play);
 
   probe.states[match.state] = (probe.states[match.state] || 0) + 1;
   if (match.state !== 'play' && match.state !== 'kickoff') return;
@@ -490,12 +601,14 @@ function summarize(perMatch, probe, ms) {
     chain: st('chain'),
     carry: st('carry'),
     carryFree: st('carryFree'),
+    play: playReport(probe.play,n),
     seconds: Math.round(ms / 100) / 10,
   };
 }
 
 function format(r) {
   const p = (a) => `${Math.round(a[0] * 10) / 10} / ${Math.round(a[1] * 10) / 10}`;
+  const q = f => r.play.map(f).join(' / ');
   return [
     `=== АВТОСИМУЛЯЦИЯ: ${r.matches} матч(ей) за ${r.seconds} с ===`,
     `счета: ${r.scores.join(', ')}   голов за матч: ${Math.round(r.goalsPerMatch * 100) / 100}`,
@@ -513,6 +626,12 @@ function format(r) {
     `серий 4+ передач: ${p(r.seqLong)}  ударов после 3+ передач: ${p(r.shotAfter3)}  переводов фланга: ${p(r.switches)}  перерешений (метание): ${p(r.flips)}`,
     `горизонт (цепочка поменяла адресата): ${p(r.chain)}`,
     `ведение — решений «веду»: ${p(r.carry)}  из них в свободную зону: ${p(r.carryFree)}`,
+    `--- рисунок игры ---`,
+    `потери за матч — в ногах: ${q(t=>t.lostFeet)}  после паса: ${q(t=>t.lostPass)}`,
+    `средний блок, м: ${q(t=>t.block ? `${t.block.length} × ${t.block.width}, до дальней бровки ${t.block.far}` : 'нет')}`,
+    `соперник у мяча ближе 3 м, %: ${q(t=>t.near3)}  ближе 5 м: ${q(t=>t.near5)}  медиана, м: ${q(t=>t.nearMedian)}`,
+    `передач соперника на отбор (PPDA): ${q(t=>t.ppda)}  верховых передач, %: ${q(t=>t.lofted)}  голов головой: ${q(t=>t.headGoals)}`,
+    `касания, % — разыгрывающий: ${q(t=>t.creator)}  форвард: ${q(t=>t.forward)}  ${LINES.map(k=>`${k} ${q(t=>t.lines[k])}`).join('  ')}`,
   ].join('\n');
 }
 
