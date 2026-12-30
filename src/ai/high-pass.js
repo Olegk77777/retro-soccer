@@ -1,8 +1,9 @@
 // Верхом в ноги или на грудь. В отличие от заброса на ход здесь
 // приоритет у указанного партнёра, даже при переводе назад.
 import {CONFIG} from '../config.js';
-import {legalDepth} from '../line.js';
-import {loftPower,passPower} from './steering.js';
+import {flagged,legalDepth} from '../line.js';
+import {loftPower,passPower,predictLanding} from './steering.js';
+import {arrival} from './shape.js';
 import {airRoute} from './loft.js';
 
 const C=CONFIG.cross, H=C.longPass, F=CONFIG.field;
@@ -29,6 +30,28 @@ export function boxCross(from,aim,pass) {
   return aim.x*s>=-.34 && Math.sign(p.z)*aim.z<=.45;
 }
 
+function available(from,mate) {
+  return mate!==from && !mate.isKeeper && !(mate.downT>0 || mate.tackleT>0 ||
+    mate.slideRecover || mate.diveT>0 || mate.aerialStrike);
+}
+
+// Свайп прошёл мимо всех партнёров. Мяч уже в полёте, менять удар
+// поздно. Ищем того, кто успеет к нему с учётом разбега и усталости.
+export function runOnPass(from,ball) {
+  const t=from.team,P=CONFIG.player,height=P.trap.runHeight;
+  if(t?.match?.state!=='play')return null;
+  const land=predictLanding(ball,height);
+  if(!land || Math.abs(land.x)>=F.length/2 || Math.abs(land.z)>=F.width/2)return null;
+  let mate=null,best=land.t;
+  for(const p of t.players) {
+    if(!available(from,p) || p.kickCooldown>land.t || flagged(t.match.offside,p))continue;
+    const q=p.group.position;
+    const eta=arrival(p,land.x-q.x,land.z-q.z,P.speed*P.sprintFactor);
+    if(eta<=best) {mate=p;best=eta;}
+  }
+  return mate && {mate,target:{x:land.x,z:land.z,height},flight:land.t,space:true,lob:true};
+}
+
 // Упреждение ограничено несколькими шагами. Давление в точке важнее
 // защитника посередине, над которым мяч ещё пролетит высоко.
 function address(from,b,aim,charge,preferred,directional) {
@@ -41,8 +64,7 @@ function address(from,b,aim,charge,preferred,directional) {
   const cone=directional ? swipeCone() : H.coneCos-assist*H.coneWiden;
   let best=null, score=-Infinity;
   for(const mate of t.players) {
-    if(mate===from || mate.isKeeper || mate.downT>0 || mate.tackleT>0 ||
-       mate.slideRecover || mate.diveT>0 || mate.aerialStrike)continue;
+    if(!available(from,mate))continue;
     const p=mate.group.position, dx=p.x-b.x,dz=p.z-b.z, d=Math.hypot(dx,dz);
     if(d<H.minDist || d>H.maxDist || t.match.state==='play' && p.x*s>limit)continue;
     const alignment=(dx*fx+dz*fz)/d;

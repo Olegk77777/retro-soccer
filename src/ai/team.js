@@ -253,9 +253,11 @@ export class Team {
       // приёмщика снимало через 3 с, а мяч летел 4 с)
       const bpR = ball.mesh.position;
       const inFlight = bpR.y > CONFIG.player.kickMaxBallY;
+      // На отскоке toucher даёт право сыграть ещё до шага.
+      // Ведём получателя навеса до самого касания.
       const done = this.receiveTimer <= 0 ||
         (!inFlight && this.match.possession === this.match.otherTeam(this)) ||
-        this.match.toucher === this.receiver;
+        (this.match.toucher === this.receiver && !this.waitingForLob);
       if (done) {
         this._passLive = null;
         this.receiver = null;
@@ -1038,8 +1040,9 @@ export class Team {
     }
     if (!best) return null;
     this.receiver = best;
-    this.receiveSpace = false;
+    this.receiveSpace = ball.vel.y>2 && this.leadsRunner(best,ball,land);
     this.receiveTarget = { x: land.x, z: land.z };
+    if(ball.vel.y>2 && this===this.match.humanTeam)this.receiveTarget.crosser=this.match.lastTouch;
     this.receiveTimer = Math.max(CONFIG.ai.receiveGiveUp, land.t + 0.8);
     return best;
   }
@@ -2126,6 +2129,26 @@ export class Team {
     return pass;
   }
 
+  // Длинная подача тоже бывает на ход. Если до прилёта нужно
+  // продолжать рывок вдоль мяча, встречаем его вполоборота.
+  leadsRunner(p,ball,land) {
+    if(this!==this.match.humanTeam || ball.vel.x*this.side<=0)return false;
+    const v=p.vel,q=p.group.position,k=CONFIG.player.trap.knock;
+    const speed=Math.hypot(v.x,v.z);
+    if(speed<k.fromSpeed)return false;
+    const dx=v.x/speed,dz=v.z/speed;
+    const along=dx*ball.vel.x+dz*ball.vel.z;
+    const lead=(land.x-q.x)*dx+(land.z-q.z)*dz;
+    return along>=k.alignCos*Math.hypot(ball.vel.x,ball.vel.z) && lead>k.fromSpeed*land.t;
+  }
+
+  get waitingForLob() {
+    if(this!==this.match.humanTeam)return false;
+    const crosser=this.receiveTarget?.crosser;
+    if(crosser)return this.match.lastTouch===crosser;
+    return this._passWait?.lob && this._passWait.mate===this.receiver;
+  }
+
   // Зафиксировать пас: адресат бросается на мяч, тренер помнит назначение.
   // from — пасующий: короткий пас под прессингом предлагает ему стеночку
   finishPass(p) {
@@ -2180,6 +2203,7 @@ export class Team {
       if (land) {
         this.receiveTarget = { x: land.x, z: land.z };
         if(pass.height)this.receiveTarget.height=pass.height;
+        if(pass.lob && !this.receiveSpace)this.receiveSpace=this.leadsRunner(pass.mate,ball,land);
         this.receiveTimer = Math.max(this.receiveTimer, land.t + 0.8);
       }
     }

@@ -90,7 +90,7 @@ export function airRead(p,ball,assigned) {
       const runTime=t-ahead-(rolling ? 0 : T.plant);
       const k=1/Math.max(need,.001,Math.max(.082,runTime)*speed);
       best={x,y,z,part,t,tx,tz,face:Math.atan2(fx,fz),
-        move:{x:ax*k,z:az*k},margin,rolling};
+        move:{x:ax*k,z:az*k},speed,margin,rolling};
     }
     return false;
   }

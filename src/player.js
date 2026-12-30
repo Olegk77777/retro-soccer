@@ -33,7 +33,7 @@ import { bakeClothMask, makeClothMaterial, updateCloth } from './cloth.js';
 import { kitGeometry, skinGeometry, prepareBody, chooseBody } from './sleeves.js';
 import { addRim } from './rimlight.js';
 import { bodyLight } from './body-light.js';
-import { highPass,boxCross,swipeCone } from './ai/high-pass.js';
+import { highPass,boxCross,swipeCone,runOnPass } from './ai/high-pass.js';
 import { predictLanding, pursuitBall, passPower, meetGround } from './ai/steering.js';
 import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.js';
 
@@ -45,7 +45,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=body139')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=receive143')
       .then(prepareBody)
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
@@ -3183,13 +3183,13 @@ export class Player {
     // Приём и скидка в касание — разные намерения. В штрафной действуют
     // те же правила. Удержание или очередь удара забирают приоритет сразу.
     const assigned=rcvTeam?.receiver===this && rcvTeam.receiveTimer>0;
+    const receivingLob=assigned && rcvTeam.waitingForLob;
     const receiveFree=!input.strikeCommitted && !input.hasSwipe && !this.pendingStrike &&
       !this.aerialStrike && !aerialIntent && !downed && this.diveT<=0 &&
       rcvTeam?.match?.possession===rcvTeam && rcvTeam?.match?.lastTouch!==this;
     const air=receiveFree ? airRead(this,ball,assigned) : null;
     shapeReceive(this,air,false,input.move);
-    if (rcvTeam && rcvTeam.receiver === this && rcvTeam.receiveTimer > 0 &&
-        !this.hasBall && !downed && this.diveT <= 0 && !brake &&
+    if (assigned && (!this.hasBall || receivingLob) && !downed && this.diveT <= 0 && !brake &&
         this.kickCooldown <= 0) {
       let tgt = null;
       if (bpEarly.y > P.kickMaxBallY) {
@@ -3354,6 +3354,9 @@ export class Player {
     if (receiverMove && !this.pendingStrike && !approachMove && !strikeMove) {
       mvx = receiverMove.x;
       mvz = receiverMove.z;
+      // airRead задаёт долю полного спринта. На коротком последнем
+      // шаге сохраняем рассчитанный темп при любом положении кнопки.
+      if(air)maxSpeed=air.speed;
     }
 
     // Замах замыкания — приоритет надо всем: ноги ДОБЕГАЮТ до точки контакта,
@@ -3560,7 +3563,9 @@ export class Player {
     // Пока добегаем до мяча или готовим удар, не тратим касание на ведение.
     if (this.hasBall && !this.feint && !feintMove && !this.ballApproach && !strikeRunLock &&
         !this.pendingStrike && input.pass.consumePeek()===null && input.through.consumePeek()===null && input.shot.consumePeek()===null) {
-      if (input.sprint && speed > P.sprintTouchMinSpeed && !input.feintHeld && !atBoot(this,ball,dist) &&
+      // У бокового отскока сначала подставляем стопу. Длинный толчок
+      // на рывке доступен со следующего шага.
+      if (input.sprint && !receivingLob && speed > P.sprintTouchMinSpeed && !input.feintHeld && !atBoot(this,ball,dist) &&
           (this.keptTouch || Math.hypot(ball.vel.x-this.vel.x,ball.vel.z-this.vel.z)<P.ground.fast)) {
         // Дриблинг на спринте — ТОЛЧКАМИ (фидбек Олега, 17.07.2026):
         // игрок пинает мяч вперёд, тот катится и тормозит (трение в ball.update),
@@ -4091,6 +4096,10 @@ export class Player {
     this.ownEpisodeT=0;
     this.playStrike('cross');
     if(box && (sol || !ev.directional))this.afterCross(ball);
+    else if(ev.directional && type!==C.low) {
+      const run=runOnPass(this,ball);
+      if(run)this.team.commitPass(run,this);
+    }
   }
 
   loftedPass(pass,ball) {

@@ -99,3 +99,77 @@ export function checkDiagonal({match:m,ball,goals,input,CONFIG:C}=window.DBG) {
     matchRandom.next=old;input.clear();m.chooseTeam(human);m.kickoff(0);
   }
 }
+
+// Свайп мимо текущей позиции нападающего. Стик смотрит вперёд,
+// адресату нужно сместиться поперёк и продолжить бег после приёма.
+export function checkRunOn({match:m,ball,goals,input,CONFIG:C}=window.DBG) {
+  const dt=1/60,old=matchRandom.next,human=m.teams.indexOf(m.humanTeam);
+  const suspended=input.suspended,b=ball.mesh.position,rows=[];
+  try {
+    input.suspended=false;
+    const cases=[['swipe',6],['swipe',-6],['empty',22],['bounce',1.01],['long',5]];
+    for(const id of [0,1])for(const sprint of [true,false])for(const [mode,z] of cases) {
+      matchRandom.next=sequence(38);input.clear();m.chooseTeam(id);m.kickoff(0);goals.reset();
+      Object.assign(m,{state:'play',opening:6,introCam:null,clock:30,stoppage:0,score:[0,0]});
+      const t=m.teams[id],s=t.side,opp=m.otherTeam(t),from=t.players[7],runner=t.kickPair[0];
+      for(const [i,p] of m.allPlayers.entries())p.reset(s*(-25-i*.6),27,0);
+      opp.keeper.reset(s*52,0,0);opp.players[1].reset(s*42,-24,0);
+      from.reset(s*5.57,0,s*Math.PI/2);
+      const bounce=mode==='bounce';
+      runner.reset(s*18,bounce?0:z,s*Math.PI/2);
+      runner.vel.x=s*8;runner.vel.z=-2*Math.sign(z);
+      b.set(s*6,C.ball.radius,0);ball.vel.set(0,0,0);ball.spin=0;
+      m.setControlled(from);m.contact(from);m.toucher=from;
+      from.isToucher=from.keptTouch=t.attacking=true;
+      if(bounce) {
+        // Последний шаг перед отскоком. Право сыграть уже есть,
+        // но мяч ещё сбоку за пределом толчка на рывке.
+        b.set(s*17.95,.17,z);ball.vel.set(s*7.5,-3,0);
+        runner.vel.set(s*7.5,0,0);runner.sprintBoost=1;
+        t.commitPass({mate:runner,target:{x:s*17,z},space:true,lob:true},from);
+        input.keys.add('ArrowUp');
+      } else if(mode==='long') {
+        // Адресный мяч перелетел точку встречи. До новой точки
+        // нужно бежать вперёд, разворот к подающему сорвёт приём.
+        runner.reset(s*14.5,z,s*Math.PI/2);runner.vel.x=s*6;
+        const arc=spaceArc(20,32.5),dir={x:s,z:0};
+        if(!from.aiKick(ball,dir,arc.power,arc.lift,0,'cross'))throw Error('Нет удара');
+        t.commitPass({mate:runner,target:{x:s*26,z:0},dir,lob:true,...arc},from);
+        m.setControlled(runner,.4);
+      } else from.doCross({charge:.15,taps:1,aim:{x:s,z:0},directional:true},input,ball);
+      const row={id,sprint,mode,z,assigned:t.receiver===runner,hit:null};
+      rows.push(row);
+      if((mode==='swipe' || mode==='empty') && (ball.vel.x*s<14 || Math.abs(ball.vel.z)>.6 || ball.afterTouch>0))
+        throw Error('Изменился курс свободного навеса '+JSON.stringify(row));
+      if(mode==='empty') {
+        if(t.receiver || m.controlled!==from)throw Error('Недостижимая подача '+JSON.stringify(row));
+        continue;
+      }
+      input.keys.add(s>0?'ArrowRight':'ArrowLeft');
+      if(sprint)input.keys.add('KeyE');
+      const a=runner.group.position;
+      let frame=-1,start=0;
+      for(let n=0;n<145;n++) {
+        if(!bounce || n)ball.update(dt);
+        input.update(dt);m.update(dt);goals.update(dt,m.allPlayers);
+        if(bounce && n===0 && m.lastTouch===from && t.receiver!==runner)
+          throw Error('Назначение снято до касания '+JSON.stringify(row));
+        if(m.lastTouch===runner && frame<0) {
+          frame=n;start=a.x;row.hit=runner.airPose?.hit ? runner.airPose.part : bounce && 'boot';
+        }
+        if(frame>=0 && n-frame===30) {
+          row.gap=Math.hypot(a.x-b.x,a.z-b.z);
+          row.run=s*(a.x-start);
+          break;
+        }
+      }
+      const ahead=s*(b.x-a.x)-(bounce?b.z-a.z:0);
+      if(!row.assigned || !row.hit || t.receiver || m.lastTouch!==runner || m.controlled!==runner ||
+         !(row.gap<1.7 && row.run>0 && ahead>0 && b.y<C.player.kickMaxBallY))
+        throw Error('Пробежал мимо навеса '+JSON.stringify(row));
+    }
+    return rows;
+  } finally {
+    input.clear();input.suspended=suspended;matchRandom.next=old;m.chooseTeam(human);m.kickoff(0);
+  }
+}

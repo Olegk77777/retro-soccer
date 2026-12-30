@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {CONFIG} from '../src/config.js';
-import {boxCross,highPass} from '../src/ai/high-pass.js';
+import {boxCross,highPass,runOnPass} from '../src/ai/high-pass.js';
 import {flightPath} from '../src/ai/steering.js';
 
 function scene(s,x,z) {
@@ -12,6 +12,28 @@ function scene(s,x,z) {
   return {from,team,b,add,player};
 }
 const {high,mid}=CONFIG.cross;
+test('На свободном навесе учитываем разбег и офсайд, сохраняем курс мяча',()=>{
+  for(const s of [-1,1]) {
+    const {from,b,team,add}=scene(s,0,0);
+    const ball={mesh:{position:b},vel:{x:s*15,y:8.5,z:0},spin:1};
+    const before=structuredClone(ball);
+    const runner=add(10,6),other=add(10,-6),beyond=add(14,1);
+    runner.vel={x:5*s,z:-5};
+    other.vel={x:-5*s,z:-5};
+    team.match.offside={team,beyond:[beyond]};
+    const pass=runOnPass(from,ball);
+    assert.equal(pass.mate,runner);
+    assert.ok(pass.space && pass.lob && pass.target.x*s>10);
+    assert.deepEqual(ball,before);
+    runner.downT=.4;
+    assert.equal(runOnPass(from,ball),null);
+    runner.downT=0;
+    b.x=45*s;
+    runner.group.position.x=48*s;
+    assert.equal(runOnPass(from,ball),null);
+  }
+});
+
 for(const s of [-1,1]) {
   test('Пас поперёк, назад и подача в штрафную различаются при обоих направлениях атаки '+s,()=>{
     const {from,add,team,b}=scene(s,-30,22);
