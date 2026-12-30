@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {skillsFor, rate, attachSkills, shotError, passFactor, SKILLS, TRAITS, NEUTRAL, guidance, WEIGHTS} from '../src/skills.js';
+import {skillsFor, rate, attachSkills, shotError, shotPrice, passFactor, SKILLS, TRAITS, NEUTRAL, guidance, WEIGHTS} from '../src/skills.js';
 import {assignLines} from '../src/lineup.js';
 import {Fitness} from '../src/fitness.js';
 import {separateBodies} from '../src/ground.js';
@@ -209,4 +209,21 @@ test('У основы и скамейки своя техника приёма �
   const player=make(roster('home')[9]);
   attachSkills(player,false);
   assert.deepEqual(player.ability.receive,NEUTRAL.receive);
+});
+
+test('Удар • рывок, мяч на ходу, корпус, опека и передержка прибавляют свою ошибку, прощение слабеет',()=>{
+  const calm={dist:18,charge:.5}, base=shotPrice(calm);
+  assert.equal(base.help,1);
+  for(const worse of [{sprint:1},{ball:9},{angle:45},{pressure:.6},{charge:1.2}])
+    assert.ok(shotPrice({...calm,...worse}).error>base.error+.4,JSON.stringify(worse));
+  for(const worse of [{sprint:1},{pressure:.6},{dist:26}])
+    assert.ok(shotPrice({...calm,...worse}).help<.75,JSON.stringify(worse));
+  // Замах внутри шкалы бесплатный, платить начинаем за передержку.
+  assert.equal(shotPrice({...calm,charge:.7}).error,base.error);
+  // Одно и то же решение вблизи обходится дешевле, чем издали.
+  const cost=dist=>shotPrice({dist,charge:.5,sprint:1}).error-shotPrice({dist,charge:.5}).error;
+  assert.ok(cost(9)<cost(18)*.6 && cost(25)>cost(18)*1.3);
+  // Рисунок пальцем не платит за дистанцию второй раз, но за рывок платит.
+  assert.equal(shotPrice({dist:25,drawn:true}).error,0);
+  assert.ok(shotPrice({dist:25,drawn:true,sprint:1}).error>1);
 });

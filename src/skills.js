@@ -122,6 +122,20 @@ export function shotError(p,dist,header=false) {
   return header ? a.header : a.finish+(a.distance-a.finish)*clamp((dist-14)/10,0,1);
 }
 
+// Во что обходится удар с земли: разброс на линии ворот в метрах и доля,
+// с которой помощь прощает промах. Точнее всего с места по лежащему мячу.
+// Нарисованный пальцем удар уже содержит ошибку руки, дистанция его не портит.
+export function shotPrice({dist,angle=0,charge=0,sprint=0,ball=0,pressure=0,drawn=false}) {
+  const S=CONFIG.shot, C=S.price, far=dist/C.range;
+  const over=Math.max(0,charge-C.over)/(CONFIG.player.chargeOverCap-C.over);
+  return {
+    error:(drawn ? 0 : C.settled*far**C.far)+far*(sprint*C.sprint+ball*C.ball+
+      angle/S.assistAngle*C.angle+pressure*C.pressure+over*over*C.force),
+    help:(1-sprint*C.sprintHelp)*(1-Math.min(1,pressure)*C.pressHelp)*
+      (1-C.farHelp*clamp((far-1)*2,0,1)),
+  };
+}
+
 // С точки важны техника стандарта, реализация и выдержка. По тому же
 // разбросу тренер выбирает очерёдность после штатного пенальтиста.
 export function penaltyError(p) {

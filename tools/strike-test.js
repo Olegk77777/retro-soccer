@@ -2,6 +2,7 @@
 // Проверяем момент отправки мяча настоящей кнопкой, а позу — по костям после всех слоёв.
 import { Vector3 } from 'three';
 import { matchRandom, sequence } from '../src/match-random.js';
+import { predictGoalPlane } from '../src/ai/steering.js';
 
 export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
   if (m.state !== 'intro' || !m.teams[0].players[9]?.steps)
@@ -170,4 +171,81 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
   }
   if (fail.length) throw Error(fail.join('\n'));
   return results;
+}
+
+// Цена удара — (await import('./tools/strike-test.js')).checkShotPrice(DBG).
+// Команду отдаёт настоящая кнопка, исход той же команды разыгрываем 400 раз.
+export function checkShotPrice({ match: m, input, ball, goals, CONFIG: C }) {
+  if (m.state !== 'intro' || !m.teams[0].players[9]?.steps)
+    throw Error('Нужна новая вкладка с загруженными моделями');
+  const dt = 1/60, prev = matchRandom.next, blocked = input.suspended, N = 400;
+  const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
+  const tick = n => { while (n-- > 0) {
+    input.update(dt); m.update(dt);
+    if (!m.inCut) ball.update(dt);
+    goals.update(dt, m.allPlayers);
+  } };
+  const [home, away] = m.teams, post = C.goal.width/2-C.ball.radius, bar = C.goal.height-C.ball.radius;
+  const play = (i, range, hold, mode) => {
+    matchRandom.next = sequence(38);
+    input.clear(); m.kickoff(0); goals.reset();
+    Object.assign(m, { state: 'play', opening: 5, introCam: null, clock: 30, stoppage: 0, score: [0, 0] });
+    // Обе команды далеко за спиной: рядом только тот, кого поставили сами.
+    for (const team of m.teams) for (const [j, p] of team.players.entries())
+      p.reset(team === away && !j ? 50 : -32-j, j ? -29+j*5.6 : 0, Math.PI/2);
+    const run = mode === 'sprint', x = C.field.length/2-range-(run ? 4.6+hold*.12 : 0), p = home.players[i];
+    p.reset(x, -3, Math.PI/2);
+    ball.mesh.position.set(x+.56, C.ball.radius, -3);
+    ball.vel.set(0, 0, 0);
+    m.setControlled(p, .25); m.contact(p); m.toucher = p;
+    if (mode === 'pressed') away.players[2].reset(x-1.1, -3, Math.PI/2);
+    tick(12);
+    if (run) { key('ArrowRight', true); key('KeyE', true); tick(32); }
+    key('KeyD', true); key('ArrowDown', true); tick(hold);
+    const own = Object.hasOwn(p, 'shoot') ? p.shoot : null, shoot = p.shoot;
+    let hits = 0, speed = 0, z = 0, count = 0;
+    p.shoot = function(charge, inp, b, gesture, opts) {
+      const cd = this.kickCooldown, random = matchRandom.next;
+      matchRandom.next = Math.random;
+      for (; count < N; count++) {
+        const r = this.constructor.prototype.shoot.call(this, charge, inp, b, gesture, { ...opts, compute: true });
+        const at = predictGoalPlane({ mesh: b.mesh, vel: r.vel, spin: r.spin }, C.field.length/2, 4, 1);
+        speed += r.vel.length()/N;
+        if (!at) continue;
+        z += Math.abs(at.z)/N;
+        if (Math.abs(at.z) < post && at.y < bar) hits++;
+      }
+      matchRandom.next = random;
+      this.kickCooldown = cd;
+      return shoot.call(this, charge, inp, b, gesture, opts);
+    };
+    key('KeyD', false);
+    tick(1);
+    if (own) p.shoot = own; else delete p.shoot;
+    for (const code of ['ArrowDown', 'ArrowRight', 'KeyE']) key(code, false);
+    if (!count) throw Error('Нет удара в такт отпускания: '+[i, range, hold, mode]);
+    return { share: hits/N, speed, z };
+  };
+  const rows = {}, fail = [];
+  try {
+    input.suspended = false;
+    // Нападающий, полузащитник и защитник: личная точность усредняется.
+    for (const [name, range, mode, lo, hi] of [
+      ['стоя', 18, 'still', .78, .95], ['с рывка', 18, 'sprint', .42, .68],
+      ['под опекой', 18, 'pressed', .45, .72], ['25 м', 25, 'still', .35, .62],
+    ]) {
+      const parts = [9, 6, 4].flatMap(i => [18, 28].map(hold => play(i, range, hold, mode).share));
+      const share = rows[name] = parts.reduce((a, b) => a+b)/parts.length;
+      if (share < lo || share > hi) fail.push(name+' — в створ '+share.toFixed(2));
+    }
+    const tap = play(9, 18, 4, 'still'), held = play(9, 18, 18, 'still');
+    Object.assign(rows, { tap, held });
+    if (tap.speed > held.speed-2 || tap.z > held.z-.5) fail.push('тычок бьёт как удар с замахом');
+  } finally {
+    input.clear();
+    input.suspended = blocked;
+    matchRandom.next = prev;
+  }
+  if (fail.length) throw Error(fail.join('\n')+'\n'+JSON.stringify(rows));
+  return rows;
 }

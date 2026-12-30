@@ -10,7 +10,7 @@ import { drive, closePace, cutAround, atBoot, playTouch, pressMove, rollPush, ro
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs, chooseHead } from './headshape.js';
-import { NEUTRAL, shotError, passFactor } from './skills.js';
+import { NEUTRAL, shotError, shotPrice, passFactor } from './skills.js';
 import { Fitness } from './fitness.js';
 import { airPoint, airRead, firstTimePoint, approaching, cushion, shapeReceive, advanceReceive } from './air-receive.js';
 import { gatherBall, guideMove } from './moves.js';
@@ -4385,6 +4385,17 @@ export class Player {
     return { foot, contact, powerF, curlF, noiseF };
   }
 
+  // Насколько соперник дышит в спину: 0 дальше space, 1 вплотную к мячу.
+  pressedAt(point,space) {
+    let pressure=0;
+    for(const o of this.team?.opponents || []) {
+      if(o.downT>0) continue;
+      const q=o.group.position;
+      pressure=Math.max(pressure,1-Math.hypot(q.x-point.x,q.z-point.z)/space);
+    }
+    return pressure;
+  }
+
   // Выбор типа удара (сам, по контексту — решение Олега, 17.07.2026):
   // короткий тап -> НОСОК (тычок в касание); на скорости или по приходящему
   // мячу (пас на ход) -> ПОДЪЁМ (с лёта, driven); иначе -> ЩЕЧКА (плассированный)
@@ -4572,7 +4583,7 @@ export class Player {
         : bp.z + (f.z / f.x) * (goalX - bp.x);
       const aimZ = gesture && !opts.aerial ? 0 : opts.aim?.z || 0;
       const maxZ = G.width / 2 + S.aimSlack;
-      let targetZ;
+      let targetZ, help = 1;
       if (gesture || opts.aerial) {
         // Свайп уже содержит угол, верховой мяч направляется отдельно.
         targetZ = Math.max(-maxZ, Math.min(maxZ, baseZ)) + aimZ*S.aimRange;
@@ -4581,20 +4592,15 @@ export class Player {
         // При полном отклонении можно пробить в дальний даже с фланга.
         const manual = Math.sqrt(Math.min(1,Math.abs(aimZ)));
         const neutral = S.neutralAim*Math.tanh(baseZ/S.aimEase);
-        targetZ = neutral*(1-manual)+Math.sign(aimZ)*manual*S.aimRange;
-        let pressure=0;
-        for(const o of this.team?.opponents || []) {
-          if(o.downT>0) continue;
-          const op=o.group.position;
-          const d=Math.hypot(op.x-bp.x,op.z-bp.z);
-          pressure=Math.max(pressure,1-d/S.space);
-        }
-        const rushed=pressure*S.pressureError*this.ability.pressure+this.sprintBoost*S.sprintError;
-        const distance=Math.max(0,dist-S.settledRange)*S.shotError;
-        const force=Math.max(0,effCharge-S.riskFrom)*S.powerError;
-        const error=(rushed+distance+angle/S.assistAngle*S.angleError+force)*noiseK;
-        nz+=error;
-        ny+=error*S.riseError;
+        targetZ = neutral*(1-manual)+Math.sign(aimZ)*manual*(st.aimRange ?? S.aimRange);
+      }
+      if (!opts.aerial) {
+        const price=shotPrice({dist,angle,charge:effCharge,sprint:this.sprintBoost,
+          ball:Math.hypot(ball.vel.x-this.vel.x,ball.vel.z-this.vel.z),
+          pressure:this.pressedAt(bp,S.price.space)*this.ability.pressure,drawn:!!gesture});
+        nz+=price.error*noiseK;
+        ny+=price.error*noiseK*S.price.rise;
+        help=price.help;
       }
       const idealHeight = (S.heightMin + (S.heightMax - S.heightMin) *
         Math.min(effCharge / S.overchargeFrom, 1)) * (st.heightFactor || 1);
@@ -4624,7 +4630,7 @@ export class Player {
       // штангу (0.24 м), то есть промахнуться было невозможно в принципе.
       // Тот же приём, что у акробатики (`trick.assistK`): сознательно
       // рискованный удар обязан оставаться рискованным
-      const forgive = AS.level * AS.pullMeters * (TR ? TR.assistK : 1) * claimAssistK;
+      const forgive = AS.level * AS.pullMeters * (TR ? TR.assistK : 1) * claimAssistK * help;
       const postEdge = G.width / 2 - B.radius;  // прицел, при котором мяч ещё в створе
       if (Math.abs(targetZ) > postEdge) {
         const miss = Math.abs(targetZ) - postEdge;
