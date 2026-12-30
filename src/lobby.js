@@ -2,7 +2,7 @@ import {cupPortrait} from './strips.js';
 import {afterPicker} from './warmup.js';
 // Первый экран работает без WebGL, модели футболиста и даже без ответа
 // сервера о составе. Матч подхватывает уже сделанный выбор при подключении.
-import {el,active,pressed,icon,label,stepFocus,stepValue,spatialFocus,focusable,cycle} from './menu-ui.js';
+import {el,active,pressed,icon,label,stepFocus,stepValue,spatialFocus,focusable,cycle,slideCursor} from './menu-ui.js';
 import {mountDisplay,appleTouch} from './display.js';
 import {mountMenuPad} from './menu-pad.js';
 import {mountSettings} from './settings.js';
@@ -12,7 +12,7 @@ import {primeAudio,denyAudio} from './audioctx.js';
 const gate=el('sound-gate'),wait=el('kick-wait');
 const quick=el('quick-menu'),pens=el('pens-menu');
 const launch=el('sg-yes'),sound=el('sg-sound'),back=el('kick-back');
-const column=gate.querySelector('.menu-column'),cursor=el('menu-cursor');
+const column=gate.querySelector('.menu-column');
 const query=new URLSearchParams(location.search);
 const sides=['home','away','watch'];
 let previous='home',pending,trigger,owner,begin,failed=false,requested='';
@@ -69,36 +69,9 @@ export const lobby={
 };
 
 // --- Выбранный пункт ---
-// Жёлтая плашка одна на всю колонку. На сенсорном экране она остаётся
-// на «Играть», там выделение после возврата читалось бы как ошибка.
-let chosen=launch;
-function highlight(node=chosen) {
-  if(!column.contains(node) || lobby.device==='touch')node=launch;
-  chosen=node;
-  for(const b of column.querySelectorAll('.on'))b.classList.remove('on');
-  node.classList.add('on');
-  // Обложка могла открыться в скрытой вкладке, без размеров.
-  if(!node.offsetHeight)return;
-  const box=column.getBoundingClientRect(),r=node.getBoundingClientRect(),k=column.offsetWidth/box.width||1;
-  cursor.style.setProperty('--x',(r.left-box.left)*k+'px');
-  cursor.style.setProperty('--y',(r.top-box.top)*k+'px');
-  cursor.style.setProperty('--w',r.width*k+'px');
-  cursor.style.setProperty('--h',r.height*k+'px');
-}
+slideCursor(column,launch,()=>lobby.device==='touch');
 function note(text='') {el('cover-note').textContent=text;}
-column.addEventListener('focusin',e=>{
-  highlight(e.target);
-  note(e.target.dataset.about);
-});
-column.addEventListener('focusout',e=>{if(!column.contains(e.relatedTarget))highlight(launch);});
-// Мышь выбирает так же, как стрелки. Без движения руки выбор не прыгает,
-// даже если под неподвижным указателем поменялась раскладка.
-column.addEventListener('pointermove',e=>{
-  if(e.pointerType!=='mouse' || !(e.movementX||e.movementY))return;
-  const b=e.target.closest('button');
-  if(b && b!==document.activeElement)b.focus({preventScroll:true});
-},{passive:true});
-if(window.ResizeObserver)new ResizeObserver(()=>highlight()).observe(column);
+column.addEventListener('focusin',e=>note(e.target.dataset.about));
 
 // Ряды собираются по видимой раскладке. Меню и титр с командами — два
 // столбца, на вертикальном экране они идут друг за другом.
@@ -402,7 +375,6 @@ function earlyPad(now) {
 }
 requestAnimationFrame(earlyPad);
 gate.removeAttribute('aria-busy');
-highlight(launch);
 if(query.get('mode')==='pens')mode(true);
 else if(lobby.device!=='touch')launch.focus({preventScroll:true});
 // Команды выбраны на прошлой странице, матч начинается без второго нажатия.

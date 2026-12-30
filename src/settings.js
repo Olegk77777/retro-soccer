@@ -90,7 +90,7 @@ export function mountSettings(menu) {
   for(const b of pages.children)b.onclick=()=>show(b.dataset.page);
   for(const [id,page] of Object.entries({
     'sg-settings':null,'sg-guide':'guide','pause-settings':null,'pause-guide':'guide',
-    'pause-stadium':'stadium','pause-sound':'sound','key-menu':null,
+    'pause-sound':'sound','key-menu':null,
   }))el(id).onclick=e=>{
     e.stopPropagation();
     if(opened())close();else open(e.currentTarget,page);

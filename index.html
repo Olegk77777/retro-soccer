@@ -629,24 +629,31 @@
   <button type="button" aria-label="Пауза или продолжение игры" title="Пауза (P)" id="scoreboard"><span class="sb-mark" id="sb-home-mark"></span><span class="sb-team" id="sb-home">КРА</span><span id="sb-score">0:0</span><span class="sb-team" id="sb-away">СИН</span><span class="sb-mark" id="sb-away-mark"></span><span id="sb-time">00:00</span><span id="sb-period" aria-label="Тайм">I</span><span id="sb-total" hidden></span><span id="sb-advantage" hidden>ПРЕИМУЩЕСТВО</span></button>
   <section role="dialog" aria-modal="true" aria-label="Пауза" hidden id="pause-card">
     <div class="pause-sheet">
-      <header><strong>Пауза</strong><span id="screen-pause"></span><span id="pause-clock"></span></header>
-      <div id="pause-summary">
-        <span id="ps-home-mark"></span><span id="ps-home"></span><strong id="ps-score"></strong>
-        <span id="ps-away"></span><span id="ps-away-mark"></span>
-      </div>
-      <button type="button" id="pause-resume" class="primary"><svg class="glyph" aria-hidden="true"><use href="#i-play"/></svg>Продолжить<svg class="glyph" aria-hidden="true"><use href="#i-right"/></svg></button>
-      <div class="pause-nav">
-        <button type="button" id="pause-plan"><svg class="glyph" aria-hidden="true"><use href="#i-tactics"/></svg>Тактика и замены</button>
-        <button type="button" id="pause-report"><svg class="glyph" aria-hidden="true"><use href="#i-level"/></svg>Статистика</button>
-        <button type="button" id="pause-review" hidden><svg class="glyph" aria-hidden="true"><use href="#i-replay"/></svg>Повтор</button>
-        <button type="button" id="pause-roster"><svg class="glyph" aria-hidden="true"><use href="#i-players"/></svg>Составы</button>
-        <button type="button" id="pause-stadium"><svg class="glyph" aria-hidden="true"><use href="#i-stadium"/></svg>Стадион</button>
-        <button type="button" id="pause-sound"><svg class="glyph" aria-hidden="true"><use href="#i-sound"/></svg>Звук</button>
-        <button type="button" id="pause-guide"><svg class="glyph" aria-hidden="true"><use href="#i-pad"/></svg>Управление</button>
-        <button type="button" id="touch-edit"><svg class="glyph" aria-hidden="true"><use href="#i-touch"/></svg>Настроить кнопки</button>
-        <button type="button" id="pause-settings"><svg class="glyph" aria-hidden="true"><use href="#i-gear"/></svg>Настройки</button>
-      </div>
-      <button type="button" id="pause-exit"><svg class="glyph" aria-hidden="true"><use href="#i-exit"/></svg>В главное меню</button>
+      <header>
+        <strong>Пауза</strong><span id="pause-clock"></span>
+        <button type="button" id="pause-sound" aria-label="Звук"><svg class="glyph" aria-hidden="true"><use href="#i-sound"/></svg></button>
+        <div id="screen-pause"></div>
+      </header>
+      <nav class="column rows" id="pause-list" aria-label="Меню паузы">
+        <i class="cursor" aria-hidden="true"></i>
+        <button type="button" id="pause-resume" class="lead">Продолжить<svg class="glyph" aria-hidden="true"><use href="#i-play"/></svg></button>
+        <button type="button" id="pause-plan">Тактика и замены<span></span></button>
+        <button type="button" id="pause-review" hidden>Повторы<span></span></button>
+        <button type="button" id="pause-roster">Составы<span>Навыки и финты</span></button>
+        <button type="button" id="touch-edit">Настроить кнопки<span>Размер и место</span></button>
+        <button type="button" id="pause-guide">Управление<span>Кнопки и приёмы</span></button>
+        <button type="button" id="pause-settings">Настройки<span>Камера, стадион</span></button>
+        <button type="button" id="pause-exit"><svg class="glyph" aria-hidden="true"><use href="#i-exit"/></svg>В главное меню</button>
+      </nav>
+      <section class="pause-facts" aria-label="Сводка матча">
+        <div id="pause-summary">
+          <span id="ps-home-mark"></span><span id="ps-home"></span><strong id="ps-score"></strong>
+          <span id="ps-away"></span><span id="ps-away-mark"></span>
+        </div>
+        <div id="ps-log" class="event-log"></div>
+        <div id="ps-stats"></div>
+        <button type="button" id="pause-report" class="line-button">Вся статистика и карта ударов</button>
+      </section>
     </div>
     <div id="leave-game" role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-note" hidden>
       <h2 id="leave-title">Закончить матч?</h2>
@@ -711,27 +718,30 @@
   <canvas id="radar"></canvas>
   <section id="stats-card" role="dialog" aria-labelledby="report-title">
     <h2 id="report-title">Статистика</h2>
-    <div id="stats-title">
-      <span id="st-home-mark"></span><span id="st-home"></span>
-      <strong id="st-score"></strong>
-      <span id="st-away"></span><span id="st-away-mark"></span>
-    </div>
-    <div class="match-breakdown">
-      <div id="stats-body"></div>
-      <div class="shot-chart">
-        <div class="shot-labels"><b></b><span>КАРТА УДАРОВ</span><b></b></div>
-        <canvas id="shot-map" width="630" height="408" aria-label="Карта ударов"></canvas>
-        <div class="shot-key"><span>Удар</span><span>Сейв</span><span>Блок</span><span>Гол</span></div>
-      </div>
-    </div>
-    <div id="series-result" hidden></div>
-    <div id="goal-log"></div>
-    <div class="report-actions">
+    <div class="report-actions column rows">
+      <i class="cursor" aria-hidden="true"></i>
+      <button type="button" id="report-next" class="lead">ВТОРОЙ ТАЙМ</button>
+      <button type="button" id="report-plan">ТАКТИКА И ЗАМЕНЫ</button>
       <button type="button" id="report-review" hidden>ПОВТОР</button>
-      <button type="button" id="report-plan">ТАКТИКА</button>
       <button type="button" id="report-penalties" hidden>ПЕНАЛЬТИ</button>
       <button type="button" id="report-menu">В МЕНЮ</button>
-      <button type="button" id="report-next">ВТОРОЙ ТАЙМ</button>
+    </div>
+    <div class="report-panel">
+      <div id="stats-title">
+        <span id="st-home-mark"></span><span id="st-home"></span>
+        <strong id="st-score"></strong>
+        <span id="st-away"></span><span id="st-away-mark"></span>
+      </div>
+      <div class="match-breakdown">
+        <div id="stats-body"></div>
+        <div class="shot-chart">
+          <div class="shot-labels"><b></b><span>КАРТА УДАРОВ</span><b></b></div>
+          <canvas id="shot-map" width="630" height="408" aria-label="Карта ударов"></canvas>
+          <div class="shot-key"><span>Удар</span><span>Сейв</span><span>Блок</span><span>Гол</span></div>
+        </div>
+      </div>
+      <div id="series-result" hidden></div>
+      <div id="goal-log" class="event-log"></div>
     </div>
   </section>
 
@@ -899,6 +909,9 @@
     <div class="team-sheet"></div>
     <button type="button" id="lineups-skip" aria-label="Пропустить заставку и разыграть мяч"></button>
   </div>
+  <button type="button" id="intro-skip" hidden>
+    <kbd data-for="keys">Пробел</kbd><kbd data-for="pad" class="round">A</kbd>Пропустить
+  </button>
   <section id="screen-help" role="dialog" aria-modal="true" aria-labelledby="screen-caption" hidden>
     <div>
       <h2 id="screen-caption"></h2>
@@ -933,15 +946,15 @@
         <div id="screen-cover"><div id="screen-mode" class="segments" role="group" aria-label="Размер картинки"><button type="button" value="tv"><svg class="glyph" aria-hidden="true"><use href="#i-tv"/></svg><span>Телевизор</span></button><button type="button" value="full"><svg class="glyph" aria-hidden="true"><use href="#i-full"/></svg><span>Весь экран</span></button></div></div>
       </div>
     </header>
-    <nav class="menu-column" aria-label="Меню игры">
-      <i id="menu-cursor" aria-hidden="true"></i>
-      <button id="sg-yes"><strong>Играть</strong><span class="play-pair"><i></i><b id="sg-teams">Загружаем составы</b><i></i></span><svg class="glyph" aria-hidden="true"><use href="#i-play"/></svg><i class="play-load" aria-hidden="true"></i></button>
+    <nav class="menu-column column" aria-label="Меню игры">
+      <i class="cursor" aria-hidden="true"></i>
+      <button id="sg-yes" class="lead"><strong>Играть</strong><span class="play-pair"><i></i><b id="sg-teams">Загружаем составы</b><i></i></span><svg class="glyph" aria-hidden="true"><use href="#i-play"/></svg><i class="play-load" aria-hidden="true"></i></button>
       <div class="match-options" role="group" aria-label="Параметры матча">
         <button id="sg-level"><span>Сложность</span><strong>Уровень</strong><i class="pips" aria-hidden="true"></i></button>
         <button id="sg-duration"><span>Тайм</span><strong>Минуты</strong><i class="pips" aria-hidden="true"></i></button>
         <button id="sg-weather" aria-expanded="false" aria-controls="quick-menu"><svg class="glyph" aria-hidden="true"><use href="#i-sun"/></svg><span>Условия</span><strong>Погода</strong><svg class="glyph" aria-hidden="true"><use href="#i-right"/></svg></button>
       </div>
-      <div id="cover-links">
+      <div id="cover-links" class="rows">
         <button id="sg-continue" hidden><b>Продолжить</b><span></span></button>
         <button id="sg-match" aria-controls="competitions" aria-pressed="true"><b>Выбор команд</b><span>Сборные и клубы</span></button>
         <button id="sg-cup" aria-controls="competitions" aria-pressed="false"><b>Турниры</b><span>Кубок мира · Лига корон</span></button>

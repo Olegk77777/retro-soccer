@@ -33,6 +33,37 @@ export function stepValue(field,dir) {
   } else if(field.matches('[role=switch]'))field.click();
 }
 
+// Жёлтая плашка одна на список и переезжает к выбранному пункту. Мышь
+// выбирает так же, как стрелки. На сенсорном экране плашка остаётся на
+// главном действии, след касания читался бы там как ошибка.
+export function slideCursor(column,home,taps) {
+  const cursor=column.querySelector('.cursor');
+  let chosen=home;
+  function to(node=chosen) {
+    if(!column.contains(node) || taps())node=home;
+    chosen=node;
+    for(const b of column.querySelectorAll('.on'))b.classList.remove('on');
+    node.classList.add('on');
+    // Список мог открыться в скрытой вкладке, без размеров.
+    if(!node.offsetHeight)return;
+    const box=column.getBoundingClientRect(),r=node.getBoundingClientRect(),k=column.offsetWidth/box.width||1;
+    for(const [name,v] of [['x',r.left-box.left],['y',r.top-box.top],['w',r.width],['h',r.height]])
+      cursor.style.setProperty('--'+name,v*k+'px');
+  }
+  column.addEventListener('focusin',e=>to(e.target));
+  column.addEventListener('focusout',e=>{if(!column.contains(e.relatedTarget))to(home);});
+  // Без движения руки выбор не прыгает, даже если под неподвижным
+  // указателем поменялась раскладка.
+  column.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='mouse' || !(e.movementX||e.movementY))return;
+    const b=e.target.closest('button');
+    if(b && b!==document.activeElement)b.focus({preventScroll:true});
+  },{passive:true});
+  if(window.ResizeObserver)new ResizeObserver(()=>to()).observe(column);
+  to();
+  return to;
+}
+
 export function focusable(root) {
   return [...root.querySelectorAll('button,select,input,summary,a[href],[tabindex="0"]')]
     .filter(node=>!node.disabled && node.tabIndex>=0 && node.getClientRects().length &&

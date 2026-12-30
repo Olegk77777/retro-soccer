@@ -59,22 +59,13 @@
 #sg-sound[aria-pressed=true] .glyph:last-child,#sg-sound[aria-pressed=false] .glyph:first-child { display:none; }
 #sg-sound[aria-pressed=false] { color:var(--lemon); border-color:#ffdd3680; }
 
-/* Колонка действий. Жёлтая плашка одна и переезжает к выбранному пункту. */
+/* Колонка действий. */
 .menu-column, .column-page { position:absolute; left:var(--xl); width:var(--column); top:var(--top); isolation:isolate; }
 .menu-column.away { visibility:hidden; }
-#menu-cursor {
-  position:absolute; z-index:-1; left:0; top:0; width:var(--w,100%); height:var(--h,15cqh);
-  background:var(--lemon); transform:translate(var(--x,0px),var(--y,0px)) skewX(var(--skew));
-  transform-origin:0 50%;
-}
-.menu-column > button, #cover-links button { position:relative; width:100%; color:var(--ice); text-transform:uppercase; }
+.menu-column > button { position:relative; width:100%; color:var(--ice); text-transform:uppercase; }
 #sg-yes {
   display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:center; justify-items:start;
   height:15cqh; min-height:78px; padding:0 1.7em 0 1.5em; column-gap:1em; row-gap:.8cqh; text-align:left;
-}
-#sg-yes::before {
-  content:""; position:absolute; z-index:-2; inset:0; background:#0b1a40eb; border-left:5px solid var(--lemon);
-  transform:skewX(var(--skew));
 }
 #sg-yes strong { font:700 max(38px,min(4.4cqw,7.4cqh))/.98 var(--sport); letter-spacing:-.005em; }
 #sg-yes .play-pair {
@@ -90,7 +81,6 @@
   transition:width .26s ease;
 }
 .ready .play-load,.failed .play-load { opacity:0; }
-.on { color:var(--ink) !important; }
 
 /* Параметры матча. Уровень и время переключаются прямо здесь. */
 .match-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin:6px 0 2.6cqh; }
@@ -114,23 +104,13 @@
 #sg-weather .glyph:last-child { grid-area:1/3/3/4; align-self:center; width:.95em; height:.95em; color:var(--muted); }
 #sg-weather[data-random=true] span { display:none; }
 #sg-weather[data-random=true] strong { grid-area:1/2/3/3; align-self:center; }
-.on:is(.match-options *), .on :is(span,.glyph) { color:var(--ink) !important; }
 .match-options .on { background:none; border-color:transparent; }
 .on .pips i { background:#0c153047; }
 .on .pips i.lit { background:var(--ink); }
 
 /* Пункты. Слева название, справа мелко то, что внутри. */
-#cover-links button {
-  display:flex; justify-content:space-between; align-items:center; gap:1em; min-height:var(--row); padding:0 1.35em 0 1.5em;
-  border-top:1px solid var(--hair);
-}
+#cover-links button { font-size:max(20px,min(2.5cqw,4.05cqh)); }
 #cover-links button:last-child { border-bottom:1px solid var(--hair); }
-#cover-links b { font:600 max(20px,min(2.5cqw,4.05cqh))/1.1 var(--sport); letter-spacing:.004em; transition:transform var(--fast) var(--snap); white-space:nowrap; }
-#cover-links span {
-  font:500 max(12px,.8em)/1.2 var(--ui); color:var(--muted); text-transform:none; text-align:right;
-  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
-}
-#cover-links .on b { transform:translateX(.18em); }
 #sg-continue b { color:var(--lemon); }
 #sg-continue.on b { color:inherit; }
 
@@ -237,11 +217,9 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
   #side-modes button[value=watch]:hover, #sg-pair:hover, #sg-guide:hover, #cover-pair button:hover { color:var(--ice); }
   .column-page header button:hover, .page-body button[aria-pressed=false]:hover { background:var(--raise); }
 }
-#tv-screen #sound-gate .menu-column button { outline:none; box-shadow:none; }
 #sound-gate button[data-first] { outline:3px solid var(--lemon); outline-offset:3px; }
 
 @media (prefers-reduced-motion:no-preference) {
-  #menu-cursor { transition:transform .16s var(--snap),height .16s var(--snap),width .16s var(--snap); }
   .menu-column, .fixture { animation:rise-in var(--slow) var(--snap); }
   [data-weather=rain] .air::before { animation:drizzle .6s linear infinite; }
   [data-weather=snow] .air::before { animation:flurry 3.7s linear infinite; }
@@ -281,7 +259,7 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
   #sg-yes .play-pair { font-size:max(14px,min(3.4cqw,1.75cqh)); }
   .match-options { margin-bottom:1.2cqh; }
   .match-options button { min-height:max(50px,5cqh); }
-  #cover-links b { font-size:max(19px,min(4.4cqw,2.9cqh)); }
+  #cover-links button { font-size:max(19px,min(4.4cqw,2.9cqh)); }
   #side-modes button:not([value=watch]) { height:max(76px,8.6cqh); font-size:max(20px,min(6.6cqw,4.1cqh)); }
   #cover-pair button { font-size:max(14px,1.75cqh); }
   /* Подраздел выезжает листом снизу, стадион над ним остаётся на виду. */
@@ -323,7 +301,7 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
   #cover-links button { padding:0 .3em 0 .7em; }
   #cover-links button:not(#sg-continue) span, #sg-venue { display:none; }
   #sg-continue { grid-column:1/-1; }
-  #cover-links b { font-size:min(4.7cqw,21px); }
+  #cover-links button { font-size:min(4.7cqw,21px); }
   #side-modes button[aria-pressed=false] span { display:none; }
   .fixture-line { padding-right:.9em; }
   #side-modes button:not([value=watch]) { font-size:min(6.7cqw,30px); }
@@ -333,5 +311,5 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
   #cover-links button { padding:0 .3em 0 .7em; }
   #cover-links button:not(#sg-continue) span { display:none; }
   #sg-continue { grid-column:1/-1; }
-  #cover-links b { font-size:19px; }
+  #cover-links button { font-size:19px; }
 }

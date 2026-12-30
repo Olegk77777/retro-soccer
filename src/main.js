@@ -259,7 +259,7 @@ function home() {
   input.clear();
   input.suspended=true;
   paused=false;
-  pauseCard.hidden=leave.hidden=true;
+  pauseCard.hidden=leave.hidden=skipIntro.hidden=true;
   pauseSheet.hidden=false;
   document.body.classList.remove('paused','pad-edit');
   document.body.classList.add('front');
@@ -289,6 +289,7 @@ function togglePause() {
     el('pause-clock').textContent=match.shootout?'Серия пенальти':
       match.fixture.period+'-й тайм  ·  '+match.hud.time.textContent;
     el('ps-score').textContent=(match.shootout?.series.score || match.score).join(' : ');
+    fixtureControls.brief();
     match.shootout?.view.cancel();
     lobby.guideTopic=match.shootout || match.restart ? 'set' :
       match.possession && match.possession!==match.humanTeam ? 'defend' : 'attack';
@@ -309,6 +310,8 @@ document.getElementById('lineups-skip').addEventListener('click', () => {
   if (match?.showingLineups && !gateOpen && !paused && !settingsPanel.classList.contains('show'))
     match.skipLineups = true;
 });
+const skipIntro=el('intro-skip');
+skipIntro.onclick=()=>{ if(!skipIntro.hidden)match.skipLineups=true; };
 document.getElementById('touch-edit').addEventListener('click', e => {
   e.stopPropagation();
   document.body.classList.add('pad-edit');
@@ -332,6 +335,7 @@ window.addEventListener('keydown',e=>{
     if(!e.repeat)togglePause();
     return;
   }
+  if(!paused && !e.repeat && !skipIntro.hidden && (e.key===' '||e.key==='Enter'))return skipIntro.click();
   if(!paused || pauseCard.hidden || e.ctrlKey || e.metaKey || e.altKey)return;
   e.preventDefault();
   e.stopImmediatePropagation();
@@ -461,6 +465,10 @@ function frame() {
       commentary.step(match,playStep);
     }
   }
+  // Заставку можно пропустить целиком. Перед первым касанием кнопки нет,
+  // там ждут паса.
+  const film=!gateOpen && match.state==='intro' && match.introPhase!=='wait';
+  if(skipIntro.hidden===film)skipIntro.hidden=!film;
   // Атмосфера: веер теней ставится ПОСЛЕ движения игроков, вспышки живут сами
   if (scene.userData.flashes) scene.userData.flashes.update(dt);
   if (scene.userData.flares) scene.userData.flares.update(dt);

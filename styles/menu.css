@@ -1,6 +1,5 @@
 /* Окна поверх обложки и матча. Рамка, заголовки и кнопки — в shell.css. */
 .curtain p,#leave-game p { color:var(--muted); font-size:.97em; margin:.72em 0 1.48em; }
-.pause-sheet header { display:flex; justify-content:space-between; align-items:center; gap:.6em; margin-bottom:.94em; }
 .kick-sides { display:flex; align-items:center; gap:.83em; margin-bottom:1.25em; color:#e4edff; font-weight:600; }
 #kick-tip { margin:0 0 1.5em; font-size:.93em; line-height:1.46; color:#cbdaf0; }
 .meter { height:5px; background:#a1b5f133; overflow:hidden; margin-bottom:1.4em; }
@@ -208,84 +207,90 @@
   #settings-done { min-width:6.6em; }
 }
 
-/* Пауза. Возобновление и счёт остаются на первом плане. */
-#pause-card {
-  background:linear-gradient(115deg,#020817e0 2%,#06173a8a 61%,#0e277447);
-  --hit:clamp(44px,6cqh,60px); font-size:clamp(15px,min(1.53cqw,2.33cqh),23px);
+/* Пауза и протокол собраны одинаково: слева действия, справа сводка.
+   Застывший кадр матча виден между ними. */
+#pause-card, #stats-card {
+  --row:max(44px,7cqh); --hit:max(44px,min(4cqw,6cqh));
+  padding:max(4.4cqh,var(--safe-t)) max(5cqw,var(--safe-r)) max(4cqh,var(--safe-b)) max(5cqw,var(--safe-l));
+  background:linear-gradient(90deg,#040a1bf7 0,#050d22e8 33%,#071230b8 60%,#0712307a);
+  font:500 max(14px,min(1.22cqw,2.1cqh))/1.3 var(--ui); color:var(--ice); text-shadow:none; text-align:left; box-sizing:border-box;
 }
-.pause-sheet { width:min(100%,37em); padding:var(--pad); }
-.pause-sheet header { margin-bottom:.3em; }
-.pause-sheet header strong { margin-right:auto; }
-#pause-clock { color:#c8dcfe; font:500 1.06em/1 var(--sport); order:1; white-space:pre; }
-#screen-pause { order:2; }
-#screen-pause #key-full { font-size:.96em; }
-#pause-summary {
-  display:grid; grid-template-columns:auto 1fr auto 1fr auto; align-items:center; gap:.6em;
-  margin:.72em 0 1.2em; padding:1.05em .63em; border-block:1px solid var(--line);
-  background:radial-gradient(ellipse at 48% 50%,#2254b099,transparent 80%);
-  font:600 1.1em/1.1 var(--sport);
+#pause-card { display:grid; }
+.pause-sheet, #stats-card.show {
+  display:grid; grid-template-columns:minmax(15.5em,33.5cqw) minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);
+  gap:2.6cqh 5cqw; align-items:start; min-height:0;
 }
-#pause-summary .flag { width:1.82em; }
-#ps-away { text-align:right; }
-#ps-score { font-size:2.26em; color:var(--lemon); letter-spacing:-.025em; }
-#pause-resume { width:100%; font-size:1.17em; min-height:3em; }
-#pause-resume .glyph:first-child { fill:currentColor; height:1em; width:1em; }
-#pause-resume .glyph:last-child { margin-left:auto; }
-.pause-nav {
-  margin:.91em 0 1em; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45em;
+.pause-sheet header { grid-column:1/-1; display:flex; align-items:center; gap:.6em; min-height:var(--hit); }
+.pause-sheet header strong, #stats-card h2 { font:700 max(26px,min(3.2cqw,5.4cqh))/1.1 var(--sport); text-transform:uppercase; letter-spacing:-.005em; }
+#pause-clock { margin:.3em auto 0 .5em; color:var(--lemon); font:600 1.25em/1 var(--sport); white-space:pre; }
+#pause-sound { width:var(--hit); padding:0; }
+.rows #pause-exit { justify-content:flex-start; margin-top:1.8cqh; font-size:max(16px,min(1.5cqw,2.6cqh)); color:var(--muted); border:0; }
+#pause-exit .glyph { width:1.1em; height:1.1em; }
+#pause-review, #touch-edit { display:flex; }
+body:not(.touch) #touch-edit { display:none; }
+.pause-facts, .report-panel {
+  position:relative; isolation:isolate; justify-self:end; width:min(100%,33em); max-height:100%; overflow:auto; overscroll-behavior:contain;
+  touch-action:pan-y; scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent;
+  background:#0b1a40f2; border:1px solid var(--line); border-radius:var(--r); padding:1.4em 1.5em 1.3em; box-sizing:border-box;
 }
-.pause-nav button {
-  border:1px solid #bed5ff33; border-radius:6px; background:#91b3ff12; text-align:left;
-  font-size:.94em; min-height:max(3.22em,var(--hit)); padding:.6em .93em;
-  font-weight:600; justify-content:flex-start; gap:.86em;
+#pause-summary, #stats-title {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto; align-items:center; gap:.6em;
+  font:600 1.12em/1.1 var(--sport); text-transform:uppercase; padding-bottom:.7em; border-bottom:1px solid var(--line);
 }
-.pause-nav .glyph { color:#99bdfd; }
-.touch .pause-nav #touch-edit { display:inline-flex; }
-#pause-exit { background:none; border:0; width:100%; color:#cedaf2; font-size:.91em; }
-#leave-game { text-align:center; }
+:is(#pause-summary,#stats-title) .flag { width:1.9em; }
+#ps-away, #st-away { text-align:right; }
+#ps-score, #st-score { font:700 2.5em/1 var(--sport); color:var(--lemon); letter-spacing:-.01em; white-space:nowrap; }
+.event-log { display:flex; flex-wrap:wrap; gap:.4em 1.3em; padding:.8em 0; border-bottom:1px solid var(--line); font-size:.94em; }
+.event-log span { display:flex; align-items:center; gap:.45em; }
+.event-log .flag { width:1.3em; }
+.event-log b { color:var(--good); }
+.event-log .foul-mark { width:.61em; height:.9em; flex:none; }
+.event-log .second { box-shadow:-.22em -.05em var(--lemon); }
+#ps-log { max-height:7em; overflow:auto; }
+/* Показатель: числа по краям, полоски сходятся к середине. */
+.st-row { display:grid; grid-template-columns:3.4em minmax(0,1fr) 3.4em; align-items:center; padding:.5em 0; }
+.st-a, .st-b { font:600 1.2em/1 var(--sport); color:var(--ice); }
+.st-b { text-align:right; }
+.st-label { position:relative; text-align:center; font-size:max(12px,.88em); line-height:1.2; color:var(--muted); padding-bottom:.6em; text-transform:lowercase; }
+.st-label::first-letter { text-transform:uppercase; }
+.st-label::before, .st-label::after { content:""; position:absolute; bottom:0; height:4px; width:calc(50% - 2px); }
+.st-label::before { left:0; background:linear-gradient(270deg,var(--lemon) calc(var(--a)*100%),#ffffff1f 0); }
+.st-label::after { right:0; background:linear-gradient(90deg,#7fabff calc(var(--b)*100%),#ffffff1f 0); }
+#ps-stats { padding:.5em 0 1em; }
+#pause-report { width:100%; }
+body:is(.watching,.shootout) #pause-plan, .shootout :is(#ps-stats,#pause-report) { display:none; }
+#leave-game { place-self:center; text-align:center; }
 #leave-game button { min-width:46%; font-size:1em; padding:.7em; min-height:var(--hit); }
 #leave-game h2 { margin-top:.3em; }
-@media (hover:hover) {
-  .pause-nav button:hover { color:white; background:#224884; border-color:#8ab6f5a6; }
-  .pause-nav button:hover .glyph { color:var(--lemon); }
+
+@container (max-aspect-ratio:1/1) {
+  #pause-card, #stats-card { --row:max(46px,4.7cqh); font-size:max(14px,min(2.1cqw,1.6cqh)); overflow:auto; background:#040a1be8; padding-inline:max(4cqw,var(--safe-l)) max(4cqw,var(--safe-r)); }
+  .pause-sheet, #stats-card.show { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; align-content:start; gap:1.6cqh; }
+  .pause-facts, .report-panel { width:100%; max-height:none; }
+  .rows button { font-size:max(19px,min(4.2cqw,2.7cqh)); }
+  .rows .lead { min-height:max(60px,7cqh); font-size:max(26px,min(6cqw,3.8cqh)); }
 }
-@container (max-width:600px) {
-  #pause-card { --pad:15px; }
-  .pause-nav button { font-size:.89em; padding:.72em .63em; gap:.56em; }
-  #pause-summary { font-size:min(4.15cqw,18px); padding:.94em .46em; gap:.52em; }
-  #ps-score { font-size:1.97em; }
-  #pause-clock { font-size:.98em; }
-  #screen-pause { font-size:.95em; }
-  #leave-game button { font-size:.89em; }
-}
-@container (max-width:365px) {
-  .pause-nav button { font-size:.85em; padding:.68em .48em; }
-  #pause-summary { gap:.36em; }
-  #pause-card { --pad:13px; }
+@container (max-width:700px) {
+  .pause-sheet header strong, #stats-card h2 { font-size:26px; }
+  #pause-clock { font-size:16px; margin-left:.2em; }
+  .pause-facts, .report-panel { padding:1em; }
+  #pause-summary, #stats-title { font-size:min(4vw,17px); gap:.4em; }
 }
 @container (max-height:560px) and (min-aspect-ratio:1/1) {
-  #pause-card {
-    --pad:13px; --hit:40px; font-size:clamp(13px,3.62cqh,16px);
-    padding-block:max(6px,var(--safe-t)) max(6px,var(--safe-b));
-  }
-  .pause-sheet {
-    width:min(100%,49em); display:grid; align-items:stretch; gap:.76em 1.15em;
-    grid-template-columns:.92fr 1.14fr; grid-template-rows:auto auto auto auto;
-  }
-  .pause-sheet header { margin-bottom:0; }
-  .pause-sheet header strong { font-size:1.39em; }
-  #pause-clock { font-size:.94em; }
-  .pause-nav { grid-area:1/2/5/3; margin:0; gap:.32em; }
-  .pause-nav button { padding:.46em .62em; gap:.5em; min-height:var(--hit); font-size:.93em; }
-  #pause-summary { margin:0; padding:1.25em .24em; font-size:1.1em; gap:.39em; }
-  #ps-score { font-size:1.83em; }
-  #pause-resume { min-height:var(--hit); padding:.61em .8em; }
-}
-@container (max-height:370px) and (min-aspect-ratio:1/1) {
-  #pause-card { --pad:10px; --hit:38px; font-size:13px; }
-  .pause-sheet { gap:.52em .8em; }
-  #pause-summary { padding:.92em .28em; font-size:1em; }
-  .pause-nav button { font-size:.9em; }
+  #pause-card, #stats-card { --row:44px; --hit:44px; font-size:14px; padding:max(8px,var(--safe-t)) max(3cqw,var(--safe-r)) max(8px,var(--safe-b)) max(3cqw,var(--safe-l)); }
+  .pause-sheet, #stats-card.show { gap:6px 3cqw; grid-template-columns:minmax(0,48cqw) minmax(0,1fr); }
+  .pause-sheet header strong, #stats-card h2 { font-size:24px; }
+  /* Высоты на семь строк нет, вторые пункты встают рядом. */
+  #pause-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 8px; }
+  #pause-list .lead { grid-column:1/-1; min-height:54px; font-size:24px; }
+  #pause-list button { font-size:17px; padding:0 .3em 0 .7em; }
+  #pause-list span { display:none; }
+  .rows #pause-exit { margin:0; font-size:15px; border-top:1px solid var(--hair); }
+  .pause-facts, .report-panel { padding:.9em 1em; }
+  #ps-score, #st-score { font-size:1.9em; }
+  .st-row { padding:.3em 0; }
+  #ps-log { max-height:3.4em; padding:.5em 0; }
+  #ps-stats { padding:.2em 0 .6em; }
 }
 .thumb-guide {
   display:flex; align-items:center; gap:1.2em; margin:0 0 .52em;

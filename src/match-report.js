@@ -4,6 +4,7 @@ import { mountPlan } from './game-plan.js';
 import { CONFIG } from './config.js';
 import { paintFlag } from './telecast.js';
 import { showSeries } from './shootout-view.js';
+import { slideCursor } from './menu-ui.js';
 
 const el = id => document.getElementById(id);
 
@@ -56,6 +57,32 @@ function drawShots(canvas,match) {
   }
 }
 
+// Голы, карточки и замены по порядку. Одна строка событий для паузы и протокола.
+function logEvents(m,node) {
+  node.replaceChildren();
+  const events=[...m.fixture.goals,...m.book.history,...m.teams.flatMap(t=>t.bench.history)];
+  node.hidden=!events.length;
+  for (const g of events.sort((a,b)=>a.period-b.period || a.clock-b.clock)) {
+    const tag=document.createElement('span'),flag=document.createElement('i');
+    paintFlag(flag,m.teams[g.team??g.side].data);
+    tag.append(flag,g.minute+' '+(g.name||g.player?.name||''));
+    if(g.on) {
+      const swap=document.createElement('b');
+      swap.textContent='→';
+      tag.title='Замена';
+      tag.append(g.off.name,swap,g.on.name);
+    } else if(g.kind) {
+      const card=document.createElement('i');
+      card.className='foul-mark '+(g.kind==='yellow'?'yellow':'red');
+      tag.title=g.kind==='yellow'?'Предупреждение':g.kind==='red'?'Удаление':'Вторая жёлтая';
+      if(g.kind==='second')card.classList.add('second');
+      card.setAttribute('aria-label',tag.title);
+      tag.append(card);
+    }
+    node.append(tag);
+  }
+}
+
 export function presentReport(m) {
   const half=m.state==='halftime', end=m.state==='fulltime';
   el('report-title').textContent=m.fixture.abandoned ? 'Матч прерван · меньше семи игроков' : half ? 'Перерыв' : end ? 'Матч окончен' : 'Статистика · '+m.hud.time.textContent;
@@ -88,29 +115,7 @@ export function presentReport(m) {
   const moments=m.replay.highlights.clips.length;
   el('report-review').hidden=!(half || end) || (!moments && m.replay.count<.5*m.replay.rate);
   el('report-review').textContent=moments?'МОМЕНТЫ':'ПОВТОР';
-  const goals=el('goal-log');
-  goals.replaceChildren();
-  const events=[...m.fixture.goals,...m.book.history,...m.teams.flatMap(t=>t.bench.history)];
-  goals.hidden=!events.length;
-  for (const g of events.sort((a,b)=>a.period-b.period || a.clock-b.clock)) {
-    const tag=document.createElement('span'),flag=document.createElement('i');
-    paintFlag(flag,m.teams[g.team??g.side].data);
-    tag.append(flag,g.minute+' '+(g.name||g.player?.name||''));
-    if(g.on) {
-      const swap=document.createElement('b');
-      swap.textContent='→';
-      tag.title='Замена';
-      tag.append(g.off.name,swap,g.on.name);
-    } else if(g.kind) {
-      const card=document.createElement('i');
-      card.className='foul-mark '+(g.kind==='yellow'?'yellow':'red');
-      tag.title=g.kind==='yellow'?'Предупреждение':g.kind==='red'?'Удаление':'Вторая жёлтая';
-      if(g.kind==='second')card.classList.add('second');
-      card.setAttribute('aria-label',tag.title);
-      tag.append(card);
-    }
-    goals.append(tag);
-  }
+  logEvents(m,el('goal-log'));
   document.querySelectorAll('.shot-labels b').forEach((b,i)=>{
     b.textContent=m.teams[i].data.short;
     b.style.setProperty('--kit',m._teamColors[i]);
@@ -118,10 +123,22 @@ export function presentReport(m) {
   drawShots(el('shot-map'),m);
 }
 
+// Четыре главных показателя для паузы. Полная таблица остаётся в протоколе.
+function facts(m) {
+  const since=(key,i)=>m.stats[key][i]-(m._statsMark?.[key]?.[i]||0);
+  const [a,b]=m._possFrames,share=a+b?Math.round(100*a/(a+b)):50;
+  const exact=i=>Math.round(100*since('passOk',i)/Math.max(1,since('pass',i)));
+  return [['Удары',since('shot',0),since('shot',1)],['Владение',share,100-share,'%'],
+    ['Точность паса',exact(0),exact(1),'%'],['Нарушения',since('foul',0),since('foul',1)]];
+}
+
 export function mountFixtureControls(m,pauseCard,stepFocus,home) {
   const plan=mountPlan(m,pauseCard,stepFocus);
   el('report-penalties').onclick=()=>m.startShootout();
   const card=m.hud.statsCard;
+  const taps=()=>m.input.touch.enabled && !document.body.classList.contains('menu-pad');
+  slideCursor(el('pause-list'),el('pause-resume'),taps);
+  slideCursor(card.querySelector('.report-actions'),el('report-next'),taps);
   const opened=()=>card.classList.contains('show');
   el('pause-report').addEventListener('click',()=>{
     pauseCard.hidden=true;
@@ -150,6 +167,26 @@ export function mountFixtureControls(m,pauseCard,stepFocus,home) {
   },true);
   return {
     plan,
+    brief(){
+      logEvents(m,el('ps-log'));
+      el('ps-stats').replaceChildren(...facts(m).map(([name,a,b,unit=''])=>{
+        const row=document.createElement('div'),max=unit?100:Math.max(1,a,b);
+        row.className='st-row';
+        row.style.setProperty('--a',a/max);
+        row.style.setProperty('--b',b/max);
+        for(const [cls,text] of [['st-a',a+unit],['st-label',name],['st-b',b+unit]]){
+          const cell=document.createElement('span');
+          cell.className=cls;
+          cell.textContent=text;
+          row.append(cell);
+        }
+        return row;
+      }));
+      const left=m.humanTeam?.bench?.left;
+      el('pause-plan').lastChild.textContent=left?'Замен: '+left:'Замен нет';
+      const n=m.replay.highlights.clips.length;
+      el('pause-review').lastChild.textContent=n?'Моментов: '+n:'Последние секунды';
+    },
     panel:()=>plan.opened() ? plan.card : opened() ? card : !pauseCard.hidden ? pauseCard : null,
     choose(box,key) {
       if(key.startsWith('Arrow')) stepFocus(box,key==='ArrowLeft'||key==='ArrowUp');

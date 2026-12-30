@@ -10,6 +10,7 @@
   --sport:Oswald,"Arial Narrow",sans-serif;
   --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
   --skew:-6deg; --r:3px;
+  --pad:clamp(16px,min(2.6cqw,3.2cqh),44px);
   --fast:.14s; --slow:.22s; --snap:cubic-bezier(.2,.8,.2,1);
   --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
@@ -50,30 +51,62 @@
   transform:skewX(var(--skew)); transition:background-color var(--fast);
 }
 .primary .glyph:last-child { stroke-width:2.3; }
+#tv-screen button.primary:focus-visible, .menu-pad #tv-screen button.primary:focus { outline:none; box-shadow:none; }
+.primary:focus-visible::before, .menu-pad .primary:focus::before { box-shadow:0 0 0 3px var(--night),0 0 0 6px var(--lemon); }
+
+/* Список действий один и тот же на главном экране, в паузе и в протоколе.
+   Жёлтая плашка переезжает к выбранному пункту. */
+.column { isolation:isolate; position:relative; }
+.cursor {
+  position:absolute; z-index:-1; left:0; top:0; width:var(--w,100%); height:var(--h,0); background:var(--lemon);
+  transform:translate(var(--x,0px),var(--y,0px)) skewX(var(--skew)); transform-origin:0 50%;
+}
+.column .on, .column .on :is(span,.glyph) { color:var(--ink) !important; }
+#tv-screen .column button:not(#_) { outline:none; box-shadow:none; }
+.rows button {
+  position:relative; width:100%; min-height:var(--row); display:flex; align-items:center; justify-content:space-between; gap:1em;
+  padding:0 1.35em 0 1.5em; border:0; border-top:1px solid var(--hair); border-radius:0; background:none; cursor:pointer;
+  font:600 max(19px,min(2.3cqw,3.7cqh))/1.1 var(--sport); letter-spacing:.004em;
+  color:var(--ice); text-transform:uppercase; text-align:left; white-space:nowrap;
+}
+.rows b { font:inherit; }
+.rows b, .rows span { transition:transform var(--fast) var(--snap); }
+.rows span {
+  font:500 max(12px,min(.98cqw,1.7cqh))/1.2 var(--ui); letter-spacing:0; color:var(--muted); text-transform:none; text-align:right;
+  overflow:hidden; text-overflow:ellipsis; min-width:0;
+}
+.rows .on b { transform:translateX(.18em); }
+/* Главное действие. Тёмная подложка видна, пока выбран другой пункт. */
+.rows .lead, .column > .lead { min-height:max(56px,9.4cqh); border-top:0; font-weight:700; font-size:max(26px,min(3cqw,5cqh)); }
+.lead::before {
+  content:""; position:absolute; z-index:-2; inset:0; background:#0b1a40eb; border-left:5px solid var(--lemon);
+  transform:skewX(var(--skew));
+}
+.rows .lead .glyph { width:.8em; height:.8em; fill:currentColor; stroke-width:1.2; }
 
 /* Окно поверх поля. Верхняя кромка в три цвета — общий знак игры. */
-.curtain,#pause-card,#settings.show {
+.curtain,#settings.show {
   display:grid; grid-template-rows:minmax(0,1fr); grid-template-columns:minmax(0,1fr); place-items:center;
   padding:max(2cqh,var(--safe-t)) max(3cqw,var(--safe-r)) max(2cqh,var(--safe-b)) max(3cqw,var(--safe-l));
-  --hit:clamp(44px,min(4cqw,6.5cqh),62px); --pad:clamp(16px,min(2.6cqw,3.2cqh),44px);
+  --hit:clamp(44px,min(4cqw,6.5cqh),62px);
   font:500 clamp(15px,min(1.42cqw,2.3cqh),23px)/1.32 var(--ui);
 }
 .curtain { position:absolute; inset:0; z-index:3; background:#040a1bcc; }
-.curtain > section,.settings-window,.pause-sheet,#leave-game {
+.curtain > section,.settings-window,#leave-game {
   position:relative; isolation:isolate; overflow:auto; max-height:100%; overscroll-behavior:contain;
   touch-action:pan-y; scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent;
   color:var(--ice); background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
   box-shadow:0 24px 80px #02071682; padding:var(--pad); width:min(100%,27em);
 }
-.curtain > section::before,.settings-window::before,.pause-sheet::before,#leave-game::before,.ribbon {
+.curtain > section::before,.settings-window::before,.pause-facts::before,#leave-game::before,.report-panel::before,#tactics::before,.ribbon {
   content:""; position:absolute; inset:0 0 auto; height:4px; z-index:2; background:var(--tricolor);
 }
-.curtain h2,#leave-game h2,.pause-sheet header strong,.settings-head h2,.column-page h2 {
+.curtain h2,#leave-game h2,.settings-head h2,.column-page h2 {
   font:700 1.78em/1.12 var(--sport); text-transform:uppercase; margin:0; letter-spacing:.006em;
 }
 
 /* Второстепенные кнопки. Прозрачная подложка, тонкая линия. */
-.line-button, #kick-back, #leave-confirm, #settings-close, .restore, #pause-exit {
+.line-button, #kick-back, #leave-confirm, #settings-close, .restore, #pause-sound {
   min-height:var(--hit); border-radius:var(--r); padding:0 1em; font-weight:600;
   background:#789ff31c; color:var(--ice); border:1px solid var(--line);
 }
@@ -87,7 +120,7 @@
 
 @media (hover:hover) {
   .primary:hover::before { background:#ffea73; }
-  :is(.line-button,#kick-back,#settings-close,#leave-confirm,#pause-exit,.restore):hover { background:var(--raise); }
+  :is(.line-button,#kick-back,#settings-close,#leave-confirm,.restore,#pause-sound):hover { background:var(--raise); }
   .segments button[aria-pressed=false]:hover { background:var(--raise); color:var(--ice); }
 }
 #tv-screen :is(#sound-gate,#pause-card,#settings) button:active { transform:scale(.98); transition-duration:.05s; }
@@ -99,8 +132,10 @@
 @keyframes rise-in { from { transform:translateY(16px); opacity:0; } }
 @keyframes air-in { from { opacity:0; } }
 @media (prefers-reduced-motion:no-preference) {
+  .cursor { transition:transform .16s var(--snap),height .16s var(--snap),width .16s var(--snap); }
   .curtain, #pause-card, #settings.show { animation:air-in var(--fast) ease-out; }
-  .curtain > section, #leave-game, .pause-sheet, .settings-window { animation:rise-in var(--slow) var(--snap); }
+  .curtain > section, #leave-game, .pause-facts, .settings-window, #stats-card.show .report-panel { animation:rise-in var(--slow) var(--snap); }
+  #pause-list, .report-actions { animation:page-in .18s var(--snap); }
   #setting-body section, #guide-list, .column-page { animation:page-in .18s var(--snap); }
   #match-book > :is(#album,#dossier,#roster) { animation:air-in var(--slow) var(--snap); }
 }

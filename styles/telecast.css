@@ -319,6 +319,17 @@ body[data-match=intro] #hint:not(:empty) { top:var(--safe); }
   appearance:none; background:none; border:0; pointer-events:auto;
 }
 #tv-screen #lineups-skip:focus-visible { outline-offset:-5px; }
+/* Подсказка появляется, когда составы уже раскрылись. */
+#intro-skip {
+  position:fixed; z-index:12; right:max(3%,env(safe-area-inset-right)); bottom:max(4%,env(safe-area-inset-bottom));
+  display:flex; align-items:center; gap:.6em; min-height:44px; padding:0 1em; border:1px solid var(--line); border-radius:var(--r);
+  background:#071128d9; color:var(--ice); font:600 max(14px,min(1.2cqw,2.2cqh))/1 var(--ui); cursor:pointer;
+}
+#intro-skip kbd { font:600 .9em/1 var(--ui); padding:.4em .6em; border:1px solid var(--line); border-radius:var(--r); background:#0b1a40; }
+#intro-skip kbd.round { border-radius:50%; padding:.45em .55em; }
+body:not(.menu-pad) #intro-skip [data-for=pad], .menu-pad #intro-skip [data-for=keys], .touch:not(.menu-pad) #intro-skip kbd, .paused #intro-skip { display:none; }
+@media (prefers-reduced-motion:no-preference) { #intro-skip { animation:air-in .25s .8s both; } }
+@media (hover:hover) { #intro-skip:hover { background:var(--raise); } }
 #lineups, #channel-logo { --sheet-top:var(--safe); }
 #lineups .team-sheet {
   top:var(--sheet-top); transform:translateX(-50%); width:min(91%,92cqh); gap:7%;
@@ -362,32 +373,6 @@ body[data-match=intro] #tv-screen:has(#lineups.show) #channel-logo {
   #lineups .roster-row.long .tv-caption { font-size:1.02em; }
   #lineups .roster-num { padding-right:.64em; }
 }
-
-/* Статистика относится только к завершившемуся матчу. */
-#stats-card {
-  display:none; left:50%; top:50%; transform:translate(-50%,-50%);
-  width:min(70cqw,68cqh); text-align:center; color:var(--tv-white);
-  font:700 min(3.1cqh,3.4cqw)/1.26 var(--tv-font);
-  text-shadow:var(--tv-shade); background:var(--tv-slab);
-  box-shadow:.07em .15em .1em #05123970;
-}
-#stats-card.show { display:block; animation:caption-in .33s ease-out; }
-#stats-card h2 {
-  margin:0; padding:.25em .55em; color:var(--tv-gold); background:var(--tv-head);
-  font:700 1.27em/1.36 var(--tv-font); letter-spacing:.035em; font-style:italic;
-}
-#stats-title {
-  display:flex; justify-content:space-evenly; gap:.45em; padding:.38em .65em;
-  align-items:center; font:italic 700 1.12em/1.2 var(--tv-font);
-  border-bottom:.1em dotted var(--tv-white);
-}
-#st-score { color:var(--tv-gold); font-size:1.33em; }
-#st-away,#st-home { flex:1; }
-#stats-body { padding:.38em .48em .55em; }
-.st-row { display:grid; grid-template-columns:1fr 2.7fr 1fr; align-items:center; padding:.29em 0; }
-.st-row:nth-child(odd) { background:#081d703f; }
-.st-a,.st-b { color:var(--tv-gold); font-weight:700; font-variant-numeric:tabular-nums; }
-.st-label { font-size:.9em; letter-spacing:.015em; transform:skewX(var(--tv-skew)); }
 
 /* Геометрия радара остаётся прямой. Шкала из делений загорается по мере замаха. */
 #radar,#power {
@@ -452,7 +437,6 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
 .touch #touch-pause { background-color:#0d2664aa; }
 @container (max-width: 800px) {
   .touch #nameplate { left:2%; font-size:13px; }
-  #stats-card { width:min(84cqw,74cqh); }
   #mc-teams { font-size:min(4.85cqw,4.65cqh); }
 }
 @container (max-width: 590px) {
@@ -463,8 +447,6 @@ body:not(.pad-edit):is([data-match=fulltime],[data-match=goalpause],[data-match=
   #sb-time { margin-left:.35em; min-width:3.48em; }
   .touch #touch-pause { top:calc(var(--safe) + max(8.6cqw,46px)); }
   .touch #hint:not(:empty) { top:calc(var(--safe) + max(8.6cqw,46px) + 49px); }
-  #stats-card { font-size:3.72cqw; width:90%; }
-  #stats-title { font-size:1.05em; }
   #matchcard { bottom:max(6cqh,var(--bottom)); }
   #goal-card { font-size:4.4cqw; }
   body[data-match=goalpause] #goal-flash { bottom:calc(12% + 8cqw); }
