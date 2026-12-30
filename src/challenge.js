@@ -112,7 +112,7 @@ function charge(a,b,x,z,closing,angle,bp) {
       // Прижать плечом можно, даже чуть отстав. Смотрим, ушёл ли мяч
       // за дальнюю ногу поперёк корпуса владельца. Прокат вперёд не мешает.
       const f=b.facing,side=Math.sign(x*f.z-z*f.x);
-      if((dx*f.z-dz*f.x)*side<=C.aside)return null;
+      if(speed<C.across || (dx*f.z-dz*f.x)*side<=C.farSide)return null;
     }
   }
   return {shoulder:true,owned:true,played:false,back,angle,gap,height:bp.y,speed,

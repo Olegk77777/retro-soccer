@@ -3,6 +3,28 @@
 import {CONFIG} from './config.js';
 
 const F=CONFIG.player.fall,T=CONFIG.player.tackle;
+
+// До выбивания проверяем путь ноги к мячу. Соперник может закрывать мяч,
+// хотя сам защитник ещё не доехал до него. После отскока путь не пересчитываем.
+export function slideContact(pos,dir,players,ball) {
+  let victim=null,nearest=T.bodyReach,blocked=false;
+  const bx=ball ? ball.x-pos.x : 0,bz=ball ? ball.z-pos.z : 0;
+  const distance=Math.hypot(bx,bz);
+  for(const o of players) {
+    if(o.downT>0 || (o.isKeeper && o.ai?.holding))continue;
+    const p=o.group.position,x=p.x-pos.x,z=p.z-pos.z;
+    if(x*dir.x+z*dir.z<0)continue;
+    const gap=Math.hypot(x,z);
+    if(gap<=nearest && Math.abs(x*dir.z-z*dir.x)<=T.bodyWidth) {
+      nearest=gap;
+      victim=o;
+    }
+    if(gap<distance && x*bx+z*bz>0 && Math.abs(x*bz-z*bx)<T.screen*distance)
+      blocked=true;
+  }
+  return {victim,blocked};
+}
+
 export function impact(face,dir,approach,gap,speed,clean,number) {
   const straight=approach/Math.max(.01,gap);
   const cross=face.x*dir.z-face.z*dir.x;

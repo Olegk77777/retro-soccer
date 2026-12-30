@@ -17,7 +17,7 @@ import { gatherBall, guideMove } from './moves.js';
 import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
 import { Footwork } from './footwork.js';
-import { impact,fallTimes } from './fall.js';
+import { impact,fallTimes,slideContact } from './fall.js';
 import { canSlip } from './player-grip.js';
 import { fallPose,fallSupport } from './fall-motion.js';
 import { raiseArms } from './celebration.js';
@@ -45,7 +45,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=crowns98')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=whistle160')
       .then(prepareBody)
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
@@ -1519,6 +1519,7 @@ export class Player {
     this.tackleT = 0;
     this.tackleDir = null;
     this.tackleHit = false;
+    this.tacklePlay = null;
     this.tackleFoul = false;
     this.tackleCd = 0;
     this.tackleSpeed = 0;
@@ -5733,9 +5734,8 @@ export class Player {
     const ax = gx - bp.x;
     const az = -bp.z;
     const al = Math.hypot(ax, az) || 1;
-    this.slideFinish = { dir: { x: ax / al, z: az / al } };
     this._slideCd = F.cooldown;
-    this.startTackle(toB.x, toB.z);
+    this.startTackle(toB.x, toB.z, { dir: { x: ax / al, z: az / al } });
     return true;
   }
 
@@ -5829,12 +5829,14 @@ export class Player {
     };
   }
 
-  startTackle(dx, dz) {
+  startTackle(dx, dz, finish=null) {
     const TK = CONFIG.player.tackle;
     const dl = Math.hypot(dx, dz) || 1;
     this.tackleT = TK.time;
     this.tackleDir = { x: dx / dl, z: dz / dl };
+    this.slideFinish = finish;
     this.tackleHit = false;
+    this.tacklePlay = null;
     this.tackleFoul = false;
     this.tackleCd = TK.cooldown;
     this._tackleVictim = null;
@@ -5872,7 +5874,9 @@ export class Player {
     // Активное окно ног (GFootball: кадры 5–28 слайда): в самом начале
     // и на затухании ни отбора, ни сноса нет — только средняя фаза
     const prog = 1 - Math.max(0, this.tackleT) / TK.time;
-    const active = this.team?.match.state === 'play' && prog >= TK.activeFrom && prog <= TK.activeTo;
+    const m=this.team?.match;
+    // При преимуществе виновник уже не может выбить мяч тем же подкатом.
+    const active = m?.state === 'play' && !this.tackleFoul && prog >= TK.activeFrom && prog <= TK.activeTo;
 
     // Выбивание: отскок с разбросом — подбор 50/50, владение не телепортируется
     const knock = () => {
@@ -5880,7 +5884,7 @@ export class Player {
       const a = ((matchRandom.next() * 2 - 1) * TK.knockSpread * Math.PI) / 180;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      this.sendBall(ball,
+      return this.sendBall(ball,
         {
           x: this.tackleDir.x * ca - this.tackleDir.z * sa,
           z: this.tackleDir.x * sa + this.tackleDir.z * ca,
@@ -5888,9 +5892,6 @@ export class Player {
         TK.knockBase + spd * TK.knockRun,
         TK.knockLift * (0.5 + matchRandom.next()),
       );
-      ball.afterTouch = 0; // выбитый мяч не докручивают
-      this.tackleHit = true;
-      this.kickCooldown = CONFIG.player.kickCooldown;
     };
 
     const dBall = Math.hypot(bp.x - pos.x, bp.z - pos.z);
@@ -5902,12 +5903,18 @@ export class Player {
     const legHit = () => {
       if (!active || bp.y >= TK.ballMaxY) return false;
       if (dBall > TK.ballReach + TK.legAhead) return false; // грубый предфильтр
+      const reach=this.slideFinish ? CONFIG.player.slideFinish.reach : TK.legReach;
       const lp = this.strikePointWorld('tackle', _handB);
-      if (lp) return Math.hypot(bp.x - lp.x, bp.y - lp.y, bp.z - lp.z) < TK.legReach;
+      if (lp) return Math.hypot(bp.x - lp.x, bp.y - lp.y, bp.z - lp.z) < reach;
       const d = this.tackleDir || { x: this.facing.x, z: this.facing.z };
       return Math.hypot(bp.x - (pos.x + d.x * TK.legAhead),
-        bp.z - (pos.z + d.z * TK.legAhead)) < TK.legReach;
+        bp.z - (pos.z + d.z * TK.legAhead)) < reach;
     };
+
+    const atBoot=!this.tackleHit && legHit();
+    const contact=active && !this._tackleVictim
+      ? slideContact(pos,this.tackleDir,m.otherTeam(this.team).players,atBoot ? bp : null) : null;
+    const canPlay=atBoot && !contact?.blocked;
 
     // Вытянутая нога достаёт мяч — выбить
     // ЗАВЕРШЕНИЕ В ПАДЕНИИ. Тот же слайд, но нога не ВЫБИВАЕТ мяч, а бьёт по
@@ -5919,82 +5926,65 @@ export class Player {
     // Переиспользуем подкат, а не заводим новый клип: у него УЖЕ есть честное
     // падение, вымеренное окно подметания и вынос носка на 1.07 м вперёд от
     // таза — те самые лишние полтора метра, ради которых в падение и идут.
-    if (!this.tackleHit && this.slideFinish && legHit()) {
-      const sf = this.slideFinish;
-      const spd = Math.hypot(this.vel.x, this.vel.z);
-      const F = CONFIG.player.slideFinish;
-      // Бьём слабее и грязнее обычного: опоры нет, и это цена риска
-      const power = F.power * (0.75 + 0.25 * Math.min(1, spd / 6));
-      const nz = (matchRandom.next() * 2 - 1) * F.noise;
-      const d = { x: sf.dir.x + nz * -sf.dir.z, z: sf.dir.z + nz * sf.dir.x };
-      const dl = Math.hypot(d.x, d.z) || 1;
-      if (!this.sendBall(ball, { x: d.x / dl, z: d.z / dl }, power, F.lift,0,'kick')) return;
+    if (canPlay) {
+      const rival=m.toucher?.team===this.team ? null : m.toucher;
+      if (this.slideFinish) {
+        const sf = this.slideFinish;
+        const spd = Math.hypot(this.vel.x, this.vel.z);
+        const F = CONFIG.player.slideFinish;
+        // Бьём слабее и грязнее обычного: опоры нет, и это цена риска
+        const power = F.power * (0.75 + 0.25 * Math.min(1, spd / 6));
+        const nz = (matchRandom.next() * 2 - 1) * F.noise;
+        const d = { x: sf.dir.x + nz * -sf.dir.z, z: sf.dir.z + nz * sf.dir.x };
+        const dl = Math.hypot(d.x, d.z) || 1;
+        if (!this.sendBall(ball, { x: d.x / dl, z: d.z / dl }, power, F.lift,0,'kick')) return;
+        this.lastStrikeStyle = 'slide';
+        if (this.team) this.recordShot();
+        this.slideFinish = null;
+      } else if (!knock()) return;
       ball.afterTouch = 0;
       this.tackleHit = true;
-      this.lastStrikeStyle = 'slide';
+      this.tacklePlay = {time:this.tackleT,rival,seq:ball.seq};
       this.kickCooldown = CONFIG.player.kickCooldown;
-      if (this.team) this.recordShot();
-      this.slideFinish = null;
-    } else if (!this.tackleHit && legHit()) knock();
+    }
 
-    // Столкновение с соперником (одна жертва за слайд)
-    const m = this.team && this.team.match;
-    if (m && active && !this._tackleVictim) {
-      for (const o of m.otherTeam(this.team).players) {
-        if (o.downT > 0) continue;
-        // Кипера с мячом в руках не сносим — это всегда свисток
-        if (o.isKeeper && o.ai && o.ai.holding) continue;
-        const op = o.group.position;
-        if (Math.hypot(op.x - pos.x, op.z - pos.z) > TK.bodyReach) continue;
-        this._tackleVictim = o;
-        const speedX=o.vel.x, speedZ=o.vel.z;
-        const owned=m.toucher===o || o.keptTouch || m.lastTouch===o;
-        o.vel.x += this.tackleDir.x * TK.victimPush;
-        o.vel.z += this.tackleDir.z * TK.victimPush;
-        const approach = (op.x-pos.x)*this.tackleDir.x + (op.z-pos.z)*this.tackleDir.z;
-        const fromBehind = approach > 0 &&
-          (this.tackleDir.x * o.facing.x + this.tackleDir.z * o.facing.z) > TK.backCos;
-        // Мяч у ног владельца: пороги ноги и тела пересекаются в один кадр,
-        // и дискретность превращала бы честный подкат сбоку-в-мяч в снос.
-        // Нога впереди корпуса — если мяч в досягаемости, она играет ПЕРВОЙ
-        // (сзади мяч экранирован телом — туда нога не дотягивается)
-        if (active && !this.tackleHit && !fromBehind &&
-            dBall < TK.ballReach * 1.15 && bp.y < CONFIG.player.tackle.ballMaxY) {
-          knock();
-        }
-        // Мяч у ног сбитого соперника освобождается в сторону слайда — даже
-        // при сносе сзади (фидбек Олега: после отбора мяч оставался на месте).
-        // Соперник потерял контроль — мяч катится, куда шёл подкат
-        const opBall = Math.hypot(bp.x - op.x, bp.z - op.z);
-        if (!this.tackleHit && !fromBehind && opBall < CONFIG.player.controlKeepRadius &&
-            bp.y < CONFIG.player.tackle.ballMaxY) {
-          knock();
-        }
-        // Мяч заметно сбоку от корпуса жертвы — дотянуться можно и сзади-сбоку
-        const side = Math.abs(
-          o.facing.x * (bp.z - op.z) - o.facing.z * (bp.x - op.x));
-        const clean=this.tackleHit && (!fromBehind || side>TK.sideClear);
-        const hit=impact(o.facing,this.tackleDir,approach,Math.hypot(op.x-pos.x,op.z-pos.z),
-          Math.hypot(this.vel.x-speedX,this.vel.z-speedZ),clean,o.number);
-        if(hit.duration) o.startFall(hit.duration,hit);
-        else {
-          // Скользящее касание. Споткнулся, но остался на ногах.
-          o.kickCooldown=Math.max(o.kickCooldown,TK.victimTrip);
-          o.controlling=false;
-          o.playOneShot(hit.side<0 && o.actions.trip_other?'trip_other':'trip',
-            1,0,CONFIG.player.fall.brushEnd,blendTime('fall'));
-        }
-        if(!clean) {
-          this.tackleFoul = true;
-          crowdJeer();
-          m.foul(this,o,{
-            speedX,speedZ,owned,back:fromBehind,played:this.tackleHit,
-            gap:opBall,height:bp.y,speed:Math.hypot(this.vel.x,this.vel.z),
-            angle:this.tackleDir.x*o.facing.x+this.tackleDir.z*o.facing.z,
-            straight:approach/Math.max(.01,Math.hypot(op.x-pos.x,op.z-pos.z)),
-          });
-        }
-        break;
+    // Мяч может тут же отскочить от ноги того же соперника. Новый пас
+    // или удар меняет номер касания даже при игре в одно касание.
+    const o=contact?.victim;
+    if (o) {
+      const op=o.group.position;
+      this._tackleVictim = o;
+      const speedX=o.vel.x, speedZ=o.vel.z;
+      const owned=m.toucher===o || o.keptTouch || m.lastTouch===o;
+      o.vel.x += this.tackleDir.x * TK.victimPush;
+      o.vel.z += this.tackleDir.z * TK.victimPush;
+      const approach = (op.x-pos.x)*this.tackleDir.x + (op.z-pos.z)*this.tackleDir.z;
+      const fromBehind = approach > 0 &&
+        (this.tackleDir.x * o.facing.x + this.tackleDir.z * o.facing.z) > TK.backCos;
+      const play=this.tacklePlay;
+      const elapsed=play ? play.time-this.tackleT : Infinity;
+      const ricochet=elapsed<=TK.ricochet && play.rival===o && m.lastTouch===o;
+      const clean=elapsed<=TK.follow && ball.seq===play.seq && (!play.rival || play.rival===o) &&
+        (m.lastTouch===this || ricochet);
+      const hit=impact(o.facing,this.tackleDir,approach,Math.hypot(op.x-pos.x,op.z-pos.z),
+        Math.hypot(this.vel.x-speedX,this.vel.z-speedZ),clean,o.number);
+      if(hit.duration) o.startFall(hit.duration,hit);
+      else {
+        // Скользящее касание. Споткнулся, но остался на ногах.
+        o.kickCooldown=Math.max(o.kickCooldown,TK.victimTrip);
+        o.controlling=false;
+        o.playOneShot(hit.side<0 && o.actions.trip_other?'trip_other':'trip',
+          1,0,CONFIG.player.fall.brushEnd,blendTime('fall'));
+      }
+      if(!clean) {
+        this.tackleFoul = true;
+        crowdJeer();
+        m.foul(this,o,{
+          speedX,speedZ,owned,back:fromBehind,played:false,
+          gap:Math.hypot(bp.x-op.x,bp.z-op.z),height:bp.y,speed:Math.hypot(this.vel.x,this.vel.z),
+          angle:this.tackleDir.x*o.facing.x+this.tackleDir.z*o.facing.z,
+          straight:approach/Math.max(.01,Math.hypot(op.x-pos.x,op.z-pos.z)),
+        });
       }
     }
 
@@ -6008,6 +5998,8 @@ export class Player {
       this.downDur = rec;
       this.slideRecover = true;
       this.tackleDir = null;
+      this.slideFinish = null;
+      this.tacklePlay = null;
       this._tackleVictim = null;
       // ХВОСТ КЛИПА УСКОРЯЕМ, а не держим игрока выключенным дольше.
       // Развилка тут неочевидная. Клип `tackle` доигрывает вставание только к

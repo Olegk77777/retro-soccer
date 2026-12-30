@@ -275,7 +275,7 @@ function strandTexture() {
     crown();
     strands.needsUpdate=true;
   }).catch(()=>console.warn('Нет карты макушки, оставляем базовые пряди'));
-  const locks=new THREE.ImageLoader().loadAsync('./textures/faces/locks.png?v=crowns98').then(img=>{
+  const locks=new THREE.ImageLoader().loadAsync('./textures/faces/locks.png?v=whistle160').then(img=>{
     tex.clearRect(1024,0,1024,1024);
     tex.drawImage(img,1024,0,1024,1024);
     strands.needsUpdate=true;

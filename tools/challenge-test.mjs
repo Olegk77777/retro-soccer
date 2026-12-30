@@ -171,13 +171,31 @@ test('При догонянии небольшой упор в спину не �
     a.team.chaser=a;
     m.lastTouch=b;b.keptTouch=true;
     b.facing={x:1,z:0};
-    a.vel.x=6.6;b.vel.x=4.1;
+    a.vel.x=6.6;b.vel.x=2.8;
     m.foul=()=>assert.fail('Небольшая разница скоростей');
     const before=JSON.stringify([ball,b.vel]);
     if(ordered)assert.ok(askChallenge(a,ball));
     assert.ok(meetChallenge(m));
     assert.ok(b.keptTouch && !b.kickCooldown);
     assert.equal(JSON.stringify([ball,b.vel]),before);
+  }
+});
+
+test('Можно оттеснять даже при смещении мяча и на быстром параллельном ходу',()=>{
+  for(const side of [-1,1])for(const ordered of [true,false]) {
+    for(const [speed,offset] of [[5.2,.65],[6.8,.4]]) {
+      const {m,a,b,ball}=duel(.64,side);
+      a.team.chaser=a;
+      m.lastTouch=b;b.keptTouch=true;
+      a.vel={x:speed*side,z:4};b.vel.z=4;
+      ball.mesh.position.x=offset*side;
+      m.foul=()=>assert.fail('Обычный контакт плечом');
+      b.startFall=()=>assert.fail('Не должен падать');
+      if(ordered)assert.ok(askChallenge(a,ball));
+      assert.ok(meetChallenge(m,a));
+      assert.ok(a.brace.impact>0 && b.brace.impact<0);
+      assert.equal(b.keptTouch,!ordered);
+    }
   }
 });
 
@@ -245,7 +263,7 @@ test('При толчке без падения судья видит исход
   const {m,a,b,ball}=duel(.66);
   b.facing={x:1,z:0};
   b.keptTouch=b.controlling=b.hasBall=true;
-  a.vel.x=4;b.vel.x=1;
+  a.vel.x=5.3;b.vel.x=1;
   const calls=[];
   m.foul=(...args)=>calls.push(args);
   const before=JSON.stringify(ball);
@@ -254,7 +272,7 @@ test('При толчке без падения судья видит исход
   assert.equal(meetChallenge(m),null);
   assert.equal(calls.length,1);
   assert.equal(calls[0][2].speedX,1);
-  assert.equal(calls[0][2].speed,3);
+  assert.equal(calls[0][2].speed,4.3);
   assert.equal(JSON.stringify(ball),before);
   assert.ok(!b.fall && b.kickCooldown>0 && !b.keptTouch && !b.controlling && !b.hasBall);
   assert.ok(a.brace.impact<0 && b.brace.impact<0);

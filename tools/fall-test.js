@@ -6,7 +6,8 @@ import {matchRandom,sequence} from '../src/match-random.js';
 const dt=1/60;
 
 export function collide({match:m,ball:b,input,CONFIG:C},
-    {team=0,side=1,slot=9,clean=false,glance=false,preparing=false,run=4.7,x=16,z=3}={}) {
+    {team=0,side=1,slot=9,clean=false,glance=false,miss=false,pass=false,after=null,
+      preparing=false,run=4.7,x=16,z=3}={}) {
   m.clock=0;m.chooseTeam(team);m.kickoff(team);
   m.state='play';m.opening=7;m.introCam=null;m.clock=1284;m.stoppage=0;
   input.clear();
@@ -30,10 +31,40 @@ export function collide({match:m,ball:b,input,CONFIG:C},
     victim.feint={t:0};
     t.receiver=victim;t.receiveTimer=.7;
   }
-  const dx=(clean?-1:1)*s,dz=s*side*(clean?.32:.15);
-  defender.reset(x*s-dx*(glance?.07:.88),z-(glance?side*s*.93:dz*.88),Math.atan2(dx,dz));
-  defender.startTackle(dx,glance?0:dz);
-  defender.tackleT=C.player.tackle.time*.74;
+  const dx=(clean || miss ? -1 : 1)*s,dz=glance ? 0 : s*side*(clean || miss ? .32 : .15);
+  const end=victim.group.position.clone();
+  end.x-=dx*(glance?.07:.88);
+  end.z-=glance ? side*s*.64 : dz*.88;
+  const lead=glance ? 1.92 : 1.6;
+  defender.reset(end.x-dx*lead,end.z-dz*lead,Math.atan2(dx,dz));
+  defender.startTackle(dx,dz);
+  // Дать клипу развернуть ногу до контакта. При чистом отборе первым
+  // должен быть настоящий удар бутсой до сближения с соперником.
+  for(let j=0;j<7;j++) {
+    defender.tackleT-=dt;
+    defender.aiUpdate(dt,defender.tackleDir);
+  }
+  if(clean) {
+    defender.strikePointWorld('tackle',b.mesh.position);
+    defender.updateTackle(dt,b);
+    if(!defender.tackleHit || defender._tackleVictim)throw Error('Нет первого касания мяча');
+    const wait=after==='late' ? 12 : after==='ricochet' || after==='kick' ? 3 : 7;
+    for(let j=0;j<wait;j++) {
+      b.update(dt);
+      defender.updateTackle(dt,b);
+      defender.aiUpdate(dt,defender.tackleDir);
+    }
+    if(after==='rebound' || after==='ricochet')m.contact(victim);
+    if(after==='kick')victim.sendBall(b,{x:s,z:0},12,0);
+  }
+  defender.group.position.copy(end);
+  if(miss)b.mesh.position.set(x*s,C.ball.radius,z+side*s*.95);
+  if(pass) {
+    t.roster[5].reset((x+10)*s,z,s*Math.PI/2);
+    b.mesh.position.set((x+2)*s,C.ball.radius,z);
+    b.vel.set(14*s,0,0);
+    m.lastTouch=m.kickedBy=victim;
+  }
   defender.updateTackle(dt,b);
   return {victim,defender};
 }
@@ -54,6 +85,24 @@ export function checkFalls(game=window.DBG) {
     input.suspended=false;matchRandom.next=sequence(38);
     for(const i of [0,1])for(const side of [1,-1]) {
       const title=' '+i+'/'+side;
+      const miss=collide(game,{team:i,side,miss:true,x:side===1?16:43});
+      ok(miss.defender.tackleFoul && !miss.defender.tackleHit && miss.victim.fall?.rough &&
+        m.restart?.type===(side===1?'free':'penalty'),'Снос мимо мяча у ног владельца'+title);
+      const {defender:late}=collide(game,{team:i,side,pass:true});
+      ok(late.tackleFoul && !late.tackleHit && m.advantage?.offender===late &&
+        m.state==='play','После сноса судья дал закончить передачу'+title);
+      const speed=b.vel.clone();
+      late.strikePointWorld('tackle',b.mesh.position);
+      late.updateTackle(dt,b);
+      ok(!late.tackleHit && m.advantage && b.vel.equals(speed),'Нельзя сорвать преимущество тем же подкатом'+title);
+      const bounce=collide(game,{team:i,side,clean:true,after:'ricochet'});
+      ok(bounce.defender.tackleHit && !bounce.defender.tackleFoul && bounce.victim.fall &&
+        m.state==='play','Мгновенный рикошет после чистого отбора'+title);
+      for(const after of ['late','rebound','kick']) {
+        const q=collide(game,{team:i,side,clean:true,after});
+        ok(q.defender.tackleHit && q.defender.tackleFoul && q.victim.fall?.rough,
+          (after==='late'?'Запоздалый снос':after==='kick'?'Снос после передачи':'Снос после подбора')+title);
+      }
       const {victim:p}=collide(game,{team:i,side,clean:true,preparing:true});
       input.keys.add(i?'ArrowLeft':'ArrowRight');
       input.keys.add('ShiftLeft');
@@ -196,7 +245,8 @@ export function checkFalls(game=window.DBG) {
       ok(pause>=1 && film>2.6,'После свистка остаётся на газоне'+title,[pause,film]);
       ok(!q.fall && !q._fallPhase && !m.inCut && m.restart?.phase==='ready','Карточка и стандарт после восстановления'+title);
       const brush=collide(game,{team:i,side,clean:true,glance:true});
-      ok(brush.defender.tackleHit && !brush.victim.fall && m.state==='play','Зацеп вскользь'+title);
+      ok(brush.defender.tackleHit && brush.defender._tackleVictim===brush.victim &&
+        !brush.victim.fall && m.state==='play','Зацеп вскользь'+title);
       for(let j=0;j<29;j++)brush.victim.aiUpdate(dt,{x:0,z:0});
       ok(!brush.victim.oneShot && brush.victim.steps.hips.getWorldPosition(point).y>.78,'Остался на ногах'+title);
     }
