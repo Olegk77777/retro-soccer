@@ -2,7 +2,7 @@
 // Пока строится стадион, меняются только параметры. При подключении
 // применяем актуальные значения, не читаем старые из URL второй раз.
 import {CONFIG} from './config.js';
-import {applyDifficulty,buildFoeDefence,LEVELS,DEFAULT_LEVEL} from './difficulty.js';
+import {applyDifficulty,LEVELS,DEFAULT_LEVEL} from './difficulty.js';
 import {chooseConditions,randomConditions} from './conditions.js';
 import {mountPicture} from './picture.js';
 import {el,pressed,stepValue} from './menu-ui.js';
@@ -96,7 +96,6 @@ function difficulty(menu,{range,load,remember,save,select,get}) {
     for(const {assist,update} of sliders)update(Math.round(assist.level*100));
     // Меняя один регулятор позже, не оживляем второй от другого уровня.
     remember('assistOwner',null);
-    for(const team of menu.game?.match.teams||[])team._defFoe=buildFoeDefence(sel.value);
   });
   // Пара хранится целиком, даже если тронули только один ползунок.
   for(const id of ['assist','pass-assist'])field(id).addEventListener('input',()=>{

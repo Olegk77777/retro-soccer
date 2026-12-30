@@ -1853,7 +1853,7 @@ export class Match {
         // Решение вратаря фиксируется до того, как он узнает траекторию.
         const dz=humanKeeper ? (r.series ? this.shootout.view.aim() : input.move.z) : r.guess;
         if (Math.abs(dz)>CONFIG.match.penalties.aimFloor) {
-          const G=CONFIG.ai.keeper;
+          const G=foe.ai.keeper;
           foe.keeper.startKeeperDive(0,Math.sign(dz),{
             dur:G.diveTime, speed:G.diveSpeed, recover:G.recover, lift:.23,
             liftIn:.21,face:Math.atan2(foe.side,0),
