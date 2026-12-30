@@ -590,6 +590,7 @@
   <symbol id="i-rain" viewBox="0 0 24 24"><path d="M5 15a4.5 4.5 0 0 1 .9-8.8A6.8 6.8 0 0 1 18.8 8a3.7 3.7 0 0 1 .2 7M9 13l-3 7m8-7-4 9m9-9-3 7"/></symbol>
   <symbol id="i-fog" viewBox="0 0 24 24"><path d="M2 7h14m3 0h3M2 12h4m3 0h13M2 17h12m3 0h4"/></symbol>
   <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20m-3-18 3 3 3-3M9 20l3-3 3 3M3 7l18 10M3 11l4-2-1-4m15 8-4 2 1 4M3 17 21 7m-3-2-1 4 4 2M6 19l1-4-4-2"/></symbol>
+  <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M8 3 2.5 6l2 5L7 10v11h10V10l2.5 1 2-5L16 3q-4 3-8 0z"/></symbol>
   <symbol id="i-random" viewBox="0 0 24 24"><path d="M3 6h2c6 0 8 12 13 12h3m-3 3 3-3-3-3M3 18h2q2 0 4-3m6-7q1-2 3-2h3m-3-3 3 3-3 3"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><path d="M21.5 12A9.5 9.5 0 1 1 2.5 12a9.5 9.5 0 0 1 19 0M12 6v6l4 2.5"/></symbol>
   <symbol id="i-level" viewBox="0 0 24 24"><path d="M3 19V14h3v5Zm7.5 0V9h3v10ZM18 19V4h3v15Z"/></symbol>
@@ -608,6 +609,8 @@
   <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h9m4 0h5M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0m4 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></symbol>
 </defs></svg>
 <script>
+  // У выбранной пары свои герои. Прежние портреты не успевают мелькнуть.
+  document.body.classList.toggle('new-pair', /[?&]pair=/.test(location.search));
   // Заранее выбираем размер стекла, чтобы первый кадр не прыгал на планшете.
   try {
     // Выбор без корпуса раньше хранился вместе с полноэкранным режимом.

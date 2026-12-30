@@ -5,13 +5,19 @@ export function difference(a,b) {
   return Math.hypot(r*.65,g*.88,h*.55)+Math.abs(.3*r+.58*g+.12*h)*.55;
 }
 
+// Кто из двоих выйдет в запасной форме: 0 хозяева, 1 гости, −1 никто.
+export function changing(pair,colors=pair.map(t=>t.colors.primary)) {
+  if(difference(...colors)>=153)return -1;
+  // Обычно переодеваются гости. Для двух похожих запасных форм
+  // допускается смена у хозяев, если так заметно лучше.
+  const scores=pair.map((t,i)=>difference(t.change.color,colors[1-i]));
+  return scores[0]>scores[1]+55?0:1;
+}
+
 export function dressTeams(teams,pair,keepers) {
   const colors=teams.map(t=>t.colors.primary);
-  if(difference(...colors)<153) {
-    // Обычно переодеваются гости. Для двух похожих запасных форм
-    // допускается смена у хозяев, если так заметно лучше.
-    const scores=pair.map((t,i)=>difference(t.change.color,colors[1-i]));
-    const i=scores[0]>scores[1]+55?0:1;
+  const i=changing(pair,colors);
+  if(i>=0) {
     teams[i].kits.home=pair[i].change.path;
     teams[i].colors.primary=colors[i]=pair[i].change.color;
   }

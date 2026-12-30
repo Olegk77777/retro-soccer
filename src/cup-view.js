@@ -1,6 +1,7 @@
 // Экран турнира работает ещё до загрузки стадиона.
 import {el,icon,pressed,stepFocus,spatialFocus} from './menu-ui.js';
 import {paintFlag,caption} from './telecast.js';
+import {changing} from './strips.js';
 import {currentGame,standings,thirds,stagesFor,whenAndWhere,podium,winner} from './cup.js';
 
 import {aggregate,runnersUp} from './europe.js';
@@ -35,7 +36,7 @@ export function mountCupView(teams,pair,ctrl) {
   const panel=el('competitions'), main=el('cup-content'), closeButton=el('cup-close');
   const team=id=>teams.find(t=>t.id===id);
   const tabs=[el('cup-tab'),el('league-tab'),el('friendly-tab')];
-  let page,selected,first,opener,clubs;
+  let page,opener,clubs,slot=0,chosen,turn;
   tabs[0].onclick=()=>ctrl.show('cup');
   tabs[1].hidden=!ctrl.hasClubs;
   tabs[1].onclick=()=>ctrl.show('league');
@@ -50,16 +51,17 @@ export function mountCupView(teams,pair,ctrl) {
   }
   function back(){
     if(page==='new' && ctrl.cup)return show('cup');
-    if(page==='opponent')return show('friendly',clubs);
+    if(page==='friendly' && slot)return turn(0,true);
     close();
   }
   function show(next,clubList=ctrl.league){
     if(panel.hidden)opener=document.activeElement;
     panel.hidden=false;
     page=next==='cup' && !ctrl.cup?'new':next;
-    const friendly=page==='friendly'||page==='opponent';
+    const friendly=page==='friendly';
     clubs=clubList;
     panel.classList.toggle('league',clubs);
+    panel.classList.toggle('picking',page!=='cup');
     tabs.forEach((b,i)=>pressed(b,i===(friendly?2:clubs?1:0)));
     main.replaceChildren();
     if(ctrl.warning)main.append(tag('p','cup-warning',ctrl.warning));
@@ -70,93 +72,150 @@ export function mountCupView(teams,pair,ctrl) {
     if(current?.matches('[data-team]') && (document.body.classList.contains('menu-pad') || current.matches(':focus-visible')))
       current.scrollIntoView({block:'nearest'});
   }
-  function picker(friendly) {
-    const away=page==='opponent';
-    const pools=clubs?clubGroups:draw98;
-    const ids=pools.flat();
-    const hosts=ids.includes(pair[0])?pair:pools[0];
-    if(!ids.includes(first))first=null;
-    selected=away?(hosts[1]===first?hosts[0]:hosts[1]):friendly && first?first:hosts[0];
-    const header=tag('div','cup-heading');
-    const title=away?'Выбери гостей':friendly?'Выбери хозяев':clubs?'Выбери клуб':'Выбери сборную';
-    header.append(tag('h2','',title));
-    if(away){
-      const host=button('',()=>show('friendly',clubs),'cup-host');
-      host.append(flag(team(first)),team(first).country,tag('span','','Сменить хозяев'));
-      header.append(host,tag('span','cup-note','Товарищеский матч · 2 из 2'));
+  // Карточка команды. Линии сравниваем от 70: ниже в каталоге никого нет,
+  // от нуля все полоски вышли бы одинаковыми.
+  function card(t,side,kit) {
+    const identity=tag('div','cup-id'), headshot=tag('img','cup-photo');
+    headshot.alt='';
+    headshot.src=(t.portrait.includes('-gk-')?t.portrait:'./textures/tv/cup-'+t.id+(kit?'-alt':'')+'-0.webp')
+      .replace(/-0\.webp$/,'-'+side+'.webp')+new URL(import.meta.url).search;
+    identity.append(headshot,flag(t));
+    if(t.club)identity.append(tag('span','club-nation',t.nation));
+    identity.append(tag('h3',t.name.length>12?'long':'',t.name),tag('div','cup-star','№'+t.number+'  '+caption(t.star)));
+    const lines=tag('div','cup-lines');
+    for(const [name,value] of [['Атака',t.attack],['Центр',t.middle],['Защита',t.defence]]){
+      const row=tag('div','',name), bar=tag('i');
+      bar.style.setProperty('--n',Math.max(4,(value-70)/30*100)+'%');
+      row.append(bar,tag('b','',value));
+      lines.append(row);
     }
-    else if(friendly && ctrl.hasClubs){
-      const types=tag('div','cup-types');
-      for(const [i,title] of ['Сборные','Клубы'].entries()){
-        const b=button(title,()=>show('friendly',!!i));
-        pressed(b,!!i===clubs);
-        types.append(b);
+    const shirt=icon('shirt'), wear=tag('div','cup-kit');
+    shirt.style.setProperty('--kit',kit?t.change.color:t.colors.primary);
+    wear.append(shirt,kit?'Запасная форма':'Основная форма');
+    const info=tag('div','cup-info');
+    info.append(tag('strong','',t.scheme+' · '+t.title),tag('p','',t.description));
+    return [identity,lines,wear,info];
+  }
+  const byKeys=()=>document.body.classList.contains('menu-pad') || document.activeElement?.matches(':focus-visible');
+  function picker(friendly) {
+    const pools=clubs?clubGroups:draw98, ids=pools.flat();
+    slot=0;
+    chosen=ids.includes(pair[0])?[...pair]:[pools[0][0],pools[0][1]];
+    const header=tag('div','cup-heading');
+    header.append(tag('h2','',friendly?'Выбери команды':clubs?'Выбери клуб':'Выбери сборную'));
+    if(friendly){
+      header.classList.add('versus-head');
+      if(ctrl.hasClubs){
+        const types=tag('div','segments cup-types');
+        for(const [i,title] of ['Сборные','Клубы'].entries()){
+          const b=button(title,()=>show('friendly',!!i));
+          pressed(b,!!i===clubs);
+          types.append(b);
+        }
+        header.append(types);
       }
-      header.append(types);
-    } else if(clubs) {
-      header.classList.add('league-heading');
-      header.append(tag('span','cup-note','Сезон 98/99 · 24 клуба · 6 групп · 85 матчей'));
-    } else header.append(tag('span','cup-note',friendly?'Товарищеский матч · 1 из 2':'Франция 98 · 32 сборные · 8 групп · 64 матча'));
-    const wrap=tag('div','cup-pick'), grid=tag('div','cup-grid'), scout=tag('div','cup-scout');
+      const chance=button('',()=>{
+        const rest=ids.filter(id=>id!==chosen[0] && id!==chosen[1]);
+        chosen[1]=rest[Math.floor(Math.random()*rest.length)];
+        turn(1);
+        if(byKeys())focus(go);
+      },'line-button cup-random');
+      chance.append(icon('random'),'Случайный соперник');
+      header.append(chance);
+    } else {
+      if(clubs)header.classList.add('league-heading');
+      header.append(tag('span','cup-note',clubs?'Сезон 98/99 · 24 клуба · 6 групп · 85 матчей':'Франция 98 · 32 сборные · 8 групп · 64 матча'));
+    }
+    const wrap=tag('div','cup-pick'), grid=tag('div','cup-grid');
+    wrap.classList.toggle('versus',friendly);
+    const cards=Array.from({length:friendly?2:1},()=>tag('section','cup-side'));
     const buttons=[];
     for(const [index,ids] of pools.entries()){
       const pool=tag('section','cup-pool');
       pool.append(tag('b','','Группа '+letters[index]));
       for(const id of ids) {
-        const t=team(id);
-        const b=button('',()=>pick(t,true));
+        const t=team(id), b=button('',()=>pick(id));
         b.append(flag(t),tag('span','',t.country));
-        b.disabled=away && t.id===first;
-        b.dataset.team=t.id;
+        b.dataset.team=id;
         pool.append(b);
         buttons.push(b);
       }
       grid.append(pool);
     }
-    const draw=()=>{
-      if(away)return ctrl.friendly([first,selected]);
-      if(friendly){first=selected;show('opponent',clubs);return;}
+    const start=()=>{
+      if(friendly)return slot?ctrl.friendly(chosen):turn(1,true);
       if(ctrl.cup && currentGame(ctrl.cup)){
         const box=tag('div','cup-confirm');
         box.append(tag('strong','','Заменить текущий турнир?'),tag('span','','Сыгранные матчи этого турнира будут потеряны.'),
-          button('Вернуться к турниру',()=>show('cup'),'cup-link'),button('Начать заново',()=>ctrl.create(selected),'primary'));
-        scout.replaceChildren(box);
+          button('Вернуться к турниру',()=>show('cup'),'cup-link'),button('Начать заново',()=>ctrl.create(chosen[0]),'primary'));
+        cards[0].replaceChildren(box);
         box.querySelector('button').focus();
-      } else ctrl.create(selected);
+      } else ctrl.create(chosen[0]);
     };
-    const go=action(away?'На афишу':friendly?'Выбрать соперника':clubs?'Начать лигу':'Начать чемпионат',draw);
-    function pick(t,confirm=false){
-      selected=t.id;
-      if(away)go.firstChild.textContent='На афишу · '+team(first).short+' — '+t.short;
-      buttons.forEach(b=>pressed(b,b.dataset.team===selected));
-      const leader=tag('div','cup-star','№'+t.number+'  '+caption(t.star));
-      const ratings=tag('div','cup-ratings');
-      for(const [name,value] of [['Атака',t.attack],['Центр',t.middle],['Защита',t.defence]]){
-        const mark=tag('span','',name);
-        mark.append(tag('b','',value));
-        ratings.append(mark);
+    const go=action('Играть',start);
+    function render() {
+      const kit=friendly?changing(chosen.map(team)):-1;
+      for(const [i,box] of cards.entries()){
+        const now=i===slot;
+        box.classList.toggle('cup-scout',now);
+        const parts=card(team(chosen[i]),i,kit===i);
+        if(friendly){
+          const label=button(i?'Гости':'Хозяева',()=>turn(i,true),'cup-role');
+          pressed(label,now);
+          if(ctrl.side===['home','away'][i])label.append(tag('span','cup-me','Вы'));
+          parts.unshift(label);
+        }
+        box.replaceChildren(...parts);
+        if(now)box.append(go);
       }
-      const info=tag('div','cup-info');
-      info.append(tag('strong','',t.scheme+' · '+t.title),tag('p','',t.description));
-      const identity=tag('div','cup-id');
-      const headshot=tag('img','cup-photo');
-      headshot.alt='';
-      headshot.src=t.portrait+new URL(import.meta.url).search;
-      identity.append(headshot,flag(t));
-      if(t.club)identity.append(tag('span','club-nation',t.nation));
-      identity.append(tag('h3','',t.name),leader);
-      scout.replaceChildren(identity,ratings,info,go);
-      if(confirm && (document.body.classList.contains('menu-pad') || document.activeElement?.matches(':focus-visible')))go.focus();
+      go.firstChild.textContent=friendly?(slot?'Играть':'Выбрать гостей'):clubs?'Начать лигу':'Начать чемпионат';
+      for(const b of buttons){
+        const id=b.dataset.team;
+        pressed(b,id===chosen[slot]);
+        b.disabled=friendly && slot===1 && id===chosen[0];
+        b.classList.toggle('taken',friendly && id===chosen[1-slot]);
+      }
     }
-    wrap.append(grid,scout);
+    // Активная карточка. Список под ней общий, поэтому выбор хозяев
+    // сразу переводит к гостям.
+    turn=(i,move=false)=>{
+      slot=i;
+      render();
+      if(move)focus(buttons.find(b=>b.dataset.team===chosen[slot]));
+    };
+    function pick(id) {
+      const keys=byKeys(), same=id===chosen[slot];
+      if(!slot && friendly && id===chosen[1])chosen[1]=chosen[0];
+      chosen[slot]=id;
+      if(friendly && !slot && !(keys && same))return turn(1,keys);
+      render();
+      if(keys)focus(go);
+    }
+    for(const [i,box] of cards.entries())box.onclick=e=>{
+      if(friendly && i!==slot && !e.target.closest('button'))turn(i);
+    };
+    wrap.append(...(friendly?[cards[0],grid,cards[1]]:[grid,cards[0]]));
     main.append(header,wrap);
-    const note=tag('p','cup-note',friendly?'На афише можно выбрать сторону или включить режим зрителя. Оба турнира сохраняются отдельно.':
-      clubs?'Шесть туров дома и в гостях. В 1/4 финала выйдут победители групп и два лучших клуба со вторых мест. В четвертьфинале и полуфинале действует правило выездного гола. Финал в Барселоне.':
-      'Из каждой группы в 1/8 финала выходят две сборные. При ничьей в плей-офф играем до золотого гола, максимум 2 × 15 минут. Затем пенальти.');
-    main.append(note);
-    if(!friendly)main.append(tag('small','cup-note',ctrl.note));
-    pick(team(selected));
-    focus(buttons.find(b=>b.dataset.team===selected));
+    if(friendly){
+      const bar=tag('div','cup-bar'), who=tag('div','segments');
+      who.setAttribute('role','group');
+      who.setAttribute('aria-label','За кого играть');
+      for(const [id,title] of [['home','Играю за хозяев'],['away','Играю за гостей'],['watch','Смотрю матч']]){
+        const b=button(title,()=>{
+          ctrl.choose(id);
+          for(const n of who.children)pressed(n,n===b);
+          render();
+        });
+        pressed(b,ctrl.side===id);
+        who.append(b);
+      }
+      bar.append(who);
+      main.append(bar);
+    } else main.append(tag('p','cup-note',clubs?'Шесть туров дома и в гостях. В 1/4 финала выйдут победители групп и два лучших клуба со вторых мест. В четвертьфинале и полуфинале действует правило выездного гола. Финал в Барселоне.':
+      'Из каждой группы в 1/8 финала выходят две сборные. При ничьей в плей-офф играем до золотого гола, максимум 2 × 15 минут. Затем пенальти.'),
+      tag('small','cup-note',ctrl.note));
+    render();
+    focus(buttons.find(b=>b.dataset.team===chosen[0]));
   }
   function board(cup) {
     const game=currentGame(cup), medals=podium(cup), stages=stagesFor(cup);

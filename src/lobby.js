@@ -191,6 +191,7 @@ function teams(pack) {
     for(const [i,id] of pack.pair.entries())
       gate.querySelector('.runner.'+sides[i]).src=cupPortrait(id,pack.teams[i],i)+new URL(import.meta.url).search;
   }
+  document.body.classList.remove('new-pair');
   // Длинное название уменьшаем, чтобы рядом осталось место для метки «Вы».
   const longest=Math.max(...pack.teams.map(t=>t.name.length));
   el('side-modes').dataset.width=longest>13?'wide':longest>8?'medium':'normal';

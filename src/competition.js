@@ -86,7 +86,8 @@ export function mountCompetition(menu,pack,{side,mode}) {
   const navigate=(ids,event=null)=>{
     const url=address(event);
     url.searchParams.set('pair',ids.join('-'));
-    url.searchParams.delete('side');
+    if(event)url.searchParams.delete('side');
+    else url.searchParams.set('side',gate.dataset.side);
     url.searchParams.set('sound',active(el('sg-sound'))?'1':'0');
     url.searchParams.set('start','1');
     location.assign(url);
@@ -95,6 +96,8 @@ export function mountCompetition(menu,pack,{side,mode}) {
   const view=mountCupView([...catalog,...clubs],pair,{
     get cup(){return cup;},
     get league(){return tab==='league';},
+    get side(){return gate.dataset.side;},
+    choose:side,
     hasClubs:!!clubs.length,
     get warning(){return warning;},
     note:!db?'Для турнира нужен доступ к хранилищу браузера.':

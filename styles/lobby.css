@@ -16,7 +16,8 @@
 #sound-gate.live { background:none; }
 .live .cover-poster { opacity:0; visibility:hidden; }
 .arena { background:url(../textures/tv/arena.webp) 50% 70% / cover; opacity:.8; }
-.runner { position:absolute; height:auto; }
+.runner { position:absolute; height:auto; transition:opacity .2s; }
+.new-pair .runner { opacity:0; }
 .runner { -webkit-mask-image:linear-gradient(#000 74%,transparent 99%); mask-image:linear-gradient(#000 74%,transparent 99%); }
 .runner.home { width:min(52cqw,84cqh); left:43%; top:15%; }
 .runner.away { width:min(47cqw,80cqh); left:66.5%; top:14%; }
@@ -55,7 +56,6 @@
 #screen-mode { margin:0; height:var(--hit); border:1px solid var(--line); background:#071128b8; font-size:.94em; }
 #screen-mode button { min-height:0; padding:0 .95em; gap:.5em; white-space:nowrap; }
 #screen-mode .glyph { width:1.35em; height:1.35em; }
-#screen-mode button[aria-pressed=true] { color:var(--ice); background:#2357b4; }
 #sg-sound[aria-pressed=true] .glyph:last-child,#sg-sound[aria-pressed=false] .glyph:first-child { display:none; }
 #sg-sound[aria-pressed=false] { color:var(--lemon); border-color:#ffdd3680; }
 
@@ -223,7 +223,7 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
 .page-body :is(#level-modes,#duration-modes,#light-modes,#weather-modes) button, #random-conditions {
   min-height:var(--hit); padding:.35em .4em; background:#0b1a40db; border-bottom:2px solid var(--line); font-weight:600; gap:.45em;
 }
-.page-body button[aria-pressed=true] { background:var(--lemon) !important; color:var(--ink); border-color:transparent; }
+.page-body button[aria-pressed=true] { background:var(--pick) !important; color:#fff; border-color:var(--lemon); }
 #light-modes button,#weather-modes button { flex-direction:column; gap:.2em; padding-block:.5em; font-size:.94em; }
 #random-conditions { width:100%; margin-top:8px; }
 #random-conditions[aria-pressed=false] .glyph:last-child { visibility:hidden; }
