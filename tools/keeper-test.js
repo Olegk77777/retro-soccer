@@ -84,8 +84,9 @@ export function checkKeepers({match:m, ball, goals, camera, CONFIG:C}) {
       }
 
       // Вблизи корпуса часть вратарей успевает отбить стоя, особенно в дождь.
-      // Более широкий удар обязательно проверяет бросок и выход из него.
-      for(const offset of [1.13,1.32]) {
+      // На «Профессионале» даже удар в 1,32 м от центра берут стоя.
+      // Второй удар должен проверять бросок и подъём на всех уровнях.
+      for(const offset of [1.13,1.60]) {
         start(1.48);
         matchRandom.next=sequence(13);
         b.set(gx+s*10.5,C.ball.radius,0);
@@ -121,25 +122,40 @@ export function checkKeepers({match:m, ball, goals, camera, CONFIG:C}) {
           'Доворот к отскоку '+offset+' / '+s,{dived,after});
       }
 
-      // Проверяем направление лица по кости, без поворота камеры.
-      start(1.48);
-      matchRandom.next=sequence(64);
-      const time=(16-1.85)/23;
-      b.set(gx+s*16,C.ball.radius,0);
-      strike(23,2.2*23/16);
-      ball.vel.y=(1.96-C.ball.radius)/time-time*C.ball.gravity*.57;
-      let focus, farHand;
-      for(let i=0;i<70 && focus==null;i++) {
-        updateKeeper(k,dt,ball);
-        if(ball.flightContact && !ball.flightContact.played) {
-          const head=joint(k.steps.head);
-          focus=k.steps.head.getWorldDirection(b.clone()).dot(b.clone().sub(head).normalize());
-          const trailing=k.steps.limbs.find(l=>l.side!==k.steps.keeper.dive?.side);
-          farHand=joint(trailing.hand).distanceTo(head);
+      // Направление лица берём по кости. Ближний из двух ударов
+      // на «Профессионале» позволяет проверить подхват второй рукой.
+      for(const offset of [1.95,2.2]) {
+        start(1.48);
+        matchRandom.next=sequence(64);
+        const time=(16-1.85)/23;
+        b.set(gx+s*16,C.ball.radius,0);
+        strike(23,offset*23/16);
+        ball.vel.y=(1.96-C.ball.radius)/time-time*C.ball.gravity*.57;
+        let focus, farHand, prev, peak=0;
+        for(let i=0;i<70;i++) {
+          if(k.ai.holding)m.updateKeeperHold(k,dt);
+          else updateKeeper(k,dt,ball);
+          const dive=k.steps.keeper.dive;
+          if(dive) {
+            const wrist=joint(k.steps.limbs.find(l=>l.side!==dive.side).hand);
+            if(prev)peak=Math.max(peak,wrist.distanceTo(prev));
+            prev=wrist;
+            if(focus==null && ball.flightContact && !ball.flightContact.played) {
+              const head=joint(k.steps.head);
+              focus=k.steps.head.getWorldDirection(b.clone()).dot(b.clone().sub(head).normalize());
+              farHand=wrist.distanceTo(head);
+            }
+          }
+          ball.update(dt);goals.update(dt,m.allPlayers);
+          if(focus!=null && (!k.ai.holding || k.ai.holdAge>=C.ai.keeper.pose.absorb))break;
         }
-        ball.update(dt);goals.update(dt,m.allPlayers);
+        ok(focus>.36 && farHand>.32 && peak<.22,'Видит мяч в верхнем броске '+offset+' / '+s,
+          {focus,farHand,peak});
+        if(k.ai.holding) {
+          const gap=Math.max(...k.steps.limbs.map(l=>joint(l.hand).distanceTo(b)));
+          ok(gap<.23,'Подхватил второй рукой '+offset+' / '+s,{gap});
+        }
       }
-      ok(focus>.36 && farHand>.32,'Видит мяч в верхнем броске '+s,{focus,farHand});
 
       start();
       matchRandom.next=sequence(s===1 ? 1273 : 1393);

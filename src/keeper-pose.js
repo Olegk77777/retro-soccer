@@ -256,7 +256,10 @@ export class KeeperPose {
     // сначала вытягиваются плечо и ведущая рука, затем ноги догоняют таз.
     const stretch=ease((Math.abs(d.point.x)-.3)/.63);
     d.stretch+=(stretch-d.stretch)*(1-Math.exp(-dt*22));
-    const balance=ease((d.point.y-.8)/.46)*ease((Math.abs(d.point.x)-.36)/.32);
+    // На уровне лица вторая рука остаётся перед грудью даже при
+    // коротком броске, когда вратарь успел сделать шаг к мячу.
+    const high=ease((d.point.y-1.26)/.42);
+    const balance=ease((d.point.y-.8)/.46)*ease((Math.abs(d.point.x)-.36+.25*high)/.32);
     d.balance+=(balance-d.balance)*(1-Math.exp(-dt*22));
     d.high=d.stretch*ease((d.point.y-.85)/.52)*(1-land);
     const bank=1.27-.87*h+d.stretch*(.22+.14*h);
@@ -654,8 +657,10 @@ export class KeeperPose {
     }
     // Дальняя рука страхует перед грудью. В высоком прыжке через
     // голову тянется только ближняя к мячу ладонь.
-    if (this.dive && !p.ai?.holding && this.dive.side!==side) {
-      aim.lerp(from.set(side*.205,1.31,.53),this.dive.balance*(1-this.dive.brace));
+    if (this.dive && this.dive.side!==side) {
+      // При ловле дальняя кисть обхватывает мяч по мере гашения скорости.
+      const free=p.ai?.holding ? 1-ease(p.ai.holdAge/C.absorb) : 1-this.dive.brace;
+      aim.lerp(from.set(side*.205,1.31,.53),this.dive.balance*free);
     } else if (!this.dive && !this.action && !p.ai?.holding && this.center.x*side<0) {
       const high = ease((this.center.y-1.22)/.45);
       const across = ease((Math.abs(this.center.x)-.20)/.31);
