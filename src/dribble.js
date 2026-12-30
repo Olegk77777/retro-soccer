@@ -55,6 +55,7 @@ export class Dribble {
     this.side = this.load = this.bend = this.drive = this.adjust = 0;
     this.exitX = this.exitZ = this.w = this.arm = 0;
     this.aim = this.target = 0;
+    this.release = CONFIG.player.stride.dribble.release;
   }
 
   // Таз начинает смещаться при смене команды. Плечи и внешняя рука
@@ -68,7 +69,7 @@ export class Dribble {
       m.lastTouch === p && (!m.toucher || m.toucher === p) && !p.keptTouch &&
       !steps.kick && !p.pendingStrike && m.controlled === p;
     this.planning = false;
-    if (this.brushed && steps.age >= C.release) this.brushed = false;
+    if (this.brushed && steps.age >= this.release) this.brushed = false;
     this.active = m.state === 'play' && !steps.kick && !p.oneShot && !p.feint &&
       !p.pendingStrike && p.kickCooldown <= 0 && p.downT <= 0 && p.tackleT <= 0 &&
       !p.aerialStrike && (p.keptTouch || this.chasing) && !steps.first.ready &&
@@ -123,9 +124,14 @@ export class Dribble {
     // Чуть удлинить шаг или переступить. Плавно сводим фазу выноса
     // с моментом толчка без перемотки цикла и без паузы в управлении.
     const short = t < .077 && previous < .13;
-    const swing = Math.cos(2 * Math.PI * (phase - .73)) >= 0 ? 1 : -1;
-    if (!this.side || (t > C.lead && previous < .12) || short) {
-      this.side = Math.abs(side) > .096 && t > .085 ? Math.sign(side) : swing;
+    // В узком ведении нога касается мяча, пока вторая под тазом.
+    // Оставляем время опустить бутсу перед следующим переносом веса.
+    const compact=p.touchPeriod===P.ground.closeStep;
+    const contact=compact ? C.contact : C.runContact;
+    const lead=compact ? C.quickLead : C.lead;
+    const swing = Math.cos(2 * Math.PI * (phase - contact)) >= 0 ? 1 : -1;
+    if (!this.side || (t > lead && previous < .12) || short) {
+      this.side = Math.abs(side) > (compact ? .18:.12) && t > .085 ? Math.sign(side) : swing;
       if (short) {
         const [left, right] = steps.motion.feet;
         if (left.valid && right.valid) {
@@ -134,20 +140,22 @@ export class Dribble {
         }
       }
     }
-    const aim = this.side === 1 ? .73 : .23;
+    const aim = this.side === 1 ? contact : contact-.5;
     const diff = aim - phase;
     this.target = clamp((diff - Math.round(diff)) / Math.max(t, .23), -.46, .39) * smooth(t / .077);
-    if (t > C.lead) return;
+    if (t > lead) return;
     this.planning = true;
     steps.mx = side;
     steps.mz = forward;
     steps.meetSide = this.side;
-    steps.meet = smooth(1 - t / C.lead);
+    steps.meet = smooth(1 - t / lead);
   }
 
   touch(p, steps, b) {
     this.chasing = false;
     this.brushed = true;
+    const C=CONFIG.player.stride.dribble;
+    this.release=p.touchPeriod===CONFIG.player.ground.closeStep ? C.quickRelease:C.release;
     // При неожиданной команде доворот идёт с ближайшей ноги.
     // Первые сантиметры проводки укладываются в начало нового шага.
     this.impulse = Math.max(steps.meet, .78);
@@ -165,7 +173,7 @@ export class Dribble {
     const load = this.load * weight;
     const reaching = steps.carry * steps.move * weight * smooth((steps.speed - 3.3) / 4.2);
     const reach = this.planning ? steps.meet : 0;
-    const carry = this.brushed ? (1 - smooth(steps.age / C.release)) * this.impulse : 0;
+    const carry = this.brushed ? (1 - smooth(steps.age / this.release)) * this.impulse : 0;
     this.arm = (steps.side * carry + steps.meetSide * reach) * weight;
     this.w = Math.max(reach, carry) * weight;
     // При срезке сначала опускается внешнее бедро. На выходе таз
@@ -185,8 +193,11 @@ export class Dribble {
     const x = going ? steps.mx : steps.tx, z = going ? steps.mz : steps.tz;
     const stretch = smooth((Math.hypot(x,z) - .52) / .35) * this.w;
     root.x += .07 * stretch * clamp(x * 2, -1, 1);
-    root.y -= .072 * stretch;
-    root.z += .084 * stretch * clamp(z * 2, -1, 1);
+    // На длинном касании в рывке дотягиваемся переносом таза вперёд.
+    // При срезке поперёк и при остановке сохраняем глубокую опору.
+    const forward = smooth((steps.speed-4)/3)*smooth((z-.2)/.4);
+    root.y -= (.072-.035*forward)*stretch;
+    root.z += (.084+.035*forward)*stretch*clamp(z*2,-1,1);
   }
 
   // Короткая проводка внешней стороной подъёма. Сразу после касания
@@ -195,13 +206,13 @@ export class Dribble {
     const C = CONFIG.player.stride.dribble, side = leg.side;
     const lead = this.planning && side === steps.meetSide ? steps.meet : 0;
     const trail = this.brushed && side === steps.side
-      ? (1 - smooth(steps.age / C.release)) * this.impulse : 0;
+      ? (1 - smooth(steps.age / this.release)) * this.impulse : 0;
     const w = Math.max(lead, trail) * weight;
     this.open = w;
     if (w > 0) {
       const scale = p.model.scale;
       const next = lead / (lead + trail);
-      const age = Math.min(steps.age, C.release);
+      const age = Math.min(steps.age, this.release);
       const along = 1 - Math.exp(-age * 19);
       const tx = steps.tx + .034 * this.exitX * along / scale.x;
       const tz = steps.tz + (.033 * this.exitZ * along - steps.speed * age * smooth(age / .091)) / scale.z;
@@ -221,6 +232,32 @@ export class Dribble {
       pitch = lerp(pitch, tip, w);
       turn = lerp(turn, yaw, w);
     }
+    // Резкая смена курса между двумя шагами может отдать мяч другой
+    // ноге. Каждая продолжает движение от своей последней позы на поле.
+    const prev = steps.motion.feet[side === 1 ? 0 : 1];
+    // После отдачи мяча ещё затухает наклон корпуса. Последняя
+    // записанная бутса уже могла остаться за целый клип до этого шага.
+    if ((this.active || this.brushed) && prev.valid && steps.dt && weight > .85) {
+      const x = prev.pos.x - p.group.position.x, z = prev.pos.z - p.group.position.z;
+      const scale = p.model.scale;
+      old.set((x * c - z * s) / scale.x, prev.pos.y / scale.y, (x * s + z * c) / scale.z);
+      const d = old.distanceTo(ankle);
+      const max = (7.7 + (1.04 + .16 * lead) * steps.speed) * steps.dt / scale.x;
+      if (d > max) ankle.lerp(old, 1 - max / d);
+      // Отклонение опоры войдёт в поворот ниже. Не накапливаем его
+      // второй раз, пока игрок разворачивается вслед за передачей.
+      if (w > 0) {
+        const from = prev.turn - p.rot;
+        const delta = Math.atan2(Math.sin(turn - from), Math.cos(turn - from));
+        turn = clamp(turn + clamp(delta,-17*steps.dt,17*steps.dt) - delta,-1.04,1.04);
+        pitch = clamp(pitch, prev.pitch - .24, prev.pitch + .24);
+      }
+    }
+    this.pitch = pitch;
+    this.turn = turn;
+  }
+
+  clear(p,leg,ankle,pitch,turn,weight) {
     // Огибаем сферу и свободной ногой. Учитываем отрезок от пятки
     // до носка, чтобы подвод мяча на другую ногу не резал бутсу.
     if (this.active && ankle.distanceToSquared(this.ball) < .32) {
@@ -237,22 +274,5 @@ export class Dribble {
         ankle.z += k * old.z;
       }
     }
-    // Резкая смена курса между двумя шагами может отдать мяч другой
-    // ноге. Каждая продолжает движение от своей последней позы на поле.
-    const prev = steps.motion.feet[side === 1 ? 0 : 1];
-    if (prev.valid && steps.dt && weight > .85) {
-      const x = prev.pos.x - p.group.position.x, z = prev.pos.z - p.group.position.z;
-      const scale = p.model.scale;
-      old.set((x * c - z * s) / scale.x, prev.pos.y / scale.y, (x * s + z * c) / scale.z);
-      const d = old.distanceTo(ankle);
-      const max = (7.7 + (1.04 + .16 * lead) * steps.speed) * steps.dt / scale.x;
-      if (d > max) ankle.lerp(old, 1 - max / d);
-      const from = prev.turn - p.rot;
-      const delta = Math.atan2(Math.sin(turn - from), Math.cos(turn - from));
-      turn += clamp(delta, -17 * steps.dt, 17 * steps.dt) - delta;
-      pitch = clamp(pitch, prev.pitch - .24, prev.pitch + .24);
-    }
-    this.pitch = pitch;
-    this.turn = turn;
   }
 }

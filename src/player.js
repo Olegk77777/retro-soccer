@@ -6,7 +6,7 @@ import { matchRandom, sequence } from './match-random.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
-import { drive, cutAround, atBoot, playTouch, pressMove, setForTurn, sprintCut, sprintTouchIn } from './ground.js';
+import { drive, closePace, cutAround, atBoot, playTouch, pressMove, setForTurn, sprintCut, sprintTouchIn } from './ground.js';
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs } from './headshape.js';
@@ -45,7 +45,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=play142')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=stride149')
       .then(prepareBody)
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
@@ -952,6 +952,15 @@ export class Player {
     if (this._upAxis !== 'x') p.x = r.x;
     if (this._upAxis !== 'y') p.y = r.y;
     if (this._upAxis !== 'z') p.z = r.z;
+    // Задета нога в середине шага. Даём тазу вернуться с последней
+    // опоры, без дополнительного перемещения из исходного клипа.
+    if(this.fall?.stance && this._fallPhase==='drop') {
+      const hold=1-THREE.MathUtils.smoothstep(this.fall.age,0,CONFIG.player.fall.entry*.62);
+      const from=this.fall.stance;
+      if(this._upAxis!=='x')p.x+=(from.x-r.x)*hold;
+      if(this._upAxis!=='y')p.y+=(from.y-r.y)*hold;
+      if(this._upAxis!=='z')p.z+=(from.z-r.z)*hold;
+    }
     // В высокой ловле полёт уже даёт startJump. Сохраняем подсед
     // и подъём колена из клипа, убираем повторный подъём таза.
     if (this.currentName==='gk_catch_hi') {
@@ -2925,9 +2934,9 @@ export class Player {
   }
 
   // Компьютер сам выбирает курс, расстояние и сила касания общие с человеком.
-  aiDribble(dt, ball, dirX, dirZ) {
+  aiDribble(dt, ball, dirX, dirZ, sprint = false) {
     if (this.feint || this.tackleT>0 || this.aerialStrike || this.downT>0) return;
-    playTouch(this,ball,dirX,dirZ,false);
+    playTouch(this,ball,dirX,dirZ,false,sprint);
   }
 
   recordShot() {
@@ -3287,8 +3296,14 @@ export class Player {
     let maxSpeed = P.speed * (this.hasBall && ballAtFoot ? P.dribbleSpeedFactor : 1);
     maxSpeed *= (1 + (P.sprintFactor - 1) * this.sprintBoost) * this.fitness.pace(this.sprintBoost);
     // Ближний контроль стоит темпа — иначе он был бы бесплатным улучшением
-    if (input.feintHeld && this.hasBall && ballAtFoot) {
-      maxSpeed *= CONFIG.player.feint.close.speedK;
+    if (input.feintHeld) {
+      if (this.ballApproach?.kind === 'dribble') {
+        // Дотягиваемся до своего проброса на уже набранной скорости.
+        maxSpeed = Math.max(maxSpeed, Math.min(speedNow, P.speed * P.sprintFactor));
+      } else if (this.hasBall && ballAtFoot) {
+        // С первым касанием остаток рывка больше не разгоняет короткий шаг.
+        maxSpeed = closePace(this);
+      }
     }
     let mvx = (brake || downed) ? 0 : input.move.x;
     let mvz = (brake || downed) ? 0 : input.move.z;
@@ -3440,7 +3455,7 @@ export class Player {
       const k=Math.min(1,dt*((urgent || feintMove) ? APP.accel : P.accel));
       this.vel.x+=(mvx*maxSpeed-this.vel.x)*k;
       this.vel.z+=(mvz*maxSpeed-this.vel.z)*k;
-    } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,urgent || jockey || pressing);
+    } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,urgent || jockey || pressing,sprinting);
     pos.x += this.vel.x * dt;
     pos.z += this.vel.z * dt;
 
@@ -3647,7 +3662,7 @@ export class Player {
         // Ближние касания при замедлении и манёврах.
         // Обычный шаг и короткие касания при зажатом финте.
         const dir = Math.hypot(input.move.x,input.move.z)>.25 ? input.move : this.facing;
-        playTouch(this,ball,dir.x,dir.z,input.feintHeld);
+        playTouch(this,ball,dir.x,dir.z,input.feintHeld,sprinting);
       }
     }
 
@@ -5543,6 +5558,7 @@ export class Player {
     const clip=side<0?'_other':'';
     const timing=fallTimes(dur??CONFIG.player.tackle.victimDown,hit,this.actions.getup?.getClip().duration || 1.7);
     this.fall={...timing,age:0,rot:this.rot,side,clip,rough:!!hit.rough,power:hit.power??.63};
+    this.fall.stance=this._hips?.position.clone();
     this.downT=this.downDur=timing.duration;
     this.downTiltAmp=0;
     this.slideRecover=this._gotUp=false;

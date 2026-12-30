@@ -62,7 +62,8 @@ export function checkFalls(game=window.DBG) {
       ok(p.fall?.side===side && m.state==='play' && b.vel.length()>1,'Сначала мяч, затем потеря опоры'+title);
       ok(!p.isToucher && !p.hasBall && !p.keptTouch && !p.controlling && m.toucher!==p,'Отпускает мяч сразу'+title);
       const before=p.rot,steps=p.steps,point=b.vel.clone();
-      let lowest=5,palm=5,feet=5,head=5,first=0,rest=0,rise=0,turned=0;
+      const boots=steps.limbs.map(q=>q.foot.quaternion.clone());
+      let lowest=5,palm=5,feet=5,head=5,first=0,rest=0,rise=0,turned=0,ankle=0;
       for(let j=0;j<305 && p.fall;j++) {
         step();
         if(j===0)ok(m.controlled!==p && m.controlled?.team===p.team,'Пульт у партнёра'+title);
@@ -82,7 +83,12 @@ export function checkFalls(game=window.DBG) {
           }
         }
         if(p._fallPhase==='rise')rise+=dt;
-        for(const q of steps.limbs) {
+        for(const [leg,q] of steps.limbs.entries()) {
+          if(j*dt<C.player.fall.entry) {
+            if(Math.abs(q.foot.quaternion.lengthSq()-1)>.0001)throw Error('Искажён поворот бутсы'+title);
+            ankle=Math.max(ankle,boots[leg].angleTo(q.foot.quaternion));
+            boots[leg].copy(q.foot.quaternion);
+          }
           const knee=q.lower.getWorldPosition(point).y;
           const wrist=q.hand.getWorldPosition(point).y;
           const toe=q.toe.getWorldPosition(point).y;
@@ -94,6 +100,7 @@ export function checkFalls(game=window.DBG) {
         head=Math.min(head,height);
         if(height<.48 && !first)first=j;
       }
+      ok(ankle<.48,'Стопа не выворачивается при зацепе'+title,ankle);
       ok(first>=31 && first<=54 && head>.11,'Плечо опускается без скачка'+title,[first,head]);
       ok(turned<.01 && rest>=C.player.fall.minRest-dt && rise>=1.13,'Пауза и подъём'+title,[turned,rest,rise]);
       ok(lowest>.018 && palm>.02 && feet>-.035,'Колени, кисти и бутсы над газоном'+title,[lowest,palm,feet]);

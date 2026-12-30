@@ -23,7 +23,7 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
     for (const [name, hold, run = 0, angle = 0] of [
       ['tap', 0], ['toe', 5], ['side', 18], ['drive', 29], ['mirror', 30],
       ['sprint', 9, 28], ['close', 8, 40], ['carry', 22, 24],
-      ['turn', 21, 0, -Math.PI], ['penalty', 22], ['chip',16], ['chip-run',15,27],
+      ['turn', 21, 0, -Math.PI], ['penalty', 22], ['chip',16], ['chip-run',15,27], ['hold',22],
     ]) {
       matchRandom.next = sequence(38);
       input.clear();
@@ -108,6 +108,10 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
       const d = b.feet[plant].distanceTo(a.feet[plant]);
       const hip = b.center.distanceTo(a.center), head = b.head.distanceTo(a.head);
       const wrist = Math.max(...b.hands.map((v,i) => v.distanceTo(a.hands[i])));
+      const travel = b.feet[swing].distanceTo(a.feet[swing]);
+      // Шесть тактов перед отпусканием. Удар уже пошёл вперёд
+      // к концу короткого замаха, при долгом удержании нога готова.
+      const approach = a.feet[swing].x - frames.at(-26).feet[swing].x;
       const gap = b.feet[swing].distanceTo(new Vector3(k.x, k.y, k.z));
       const peak = Math.max(...frames.slice(-18).map(f => f.feet[swing].y));
       const heel = Math.max(...frames.slice(-30, -19).map(f => f.heels[swing].y));
@@ -116,6 +120,9 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
       check(hit === (penalty ? Math.ceil(C.restart.free.runTime / dt) : 0), 'задержка ' + hit);
       check(space >= C.ball.radius, 'носок внутри мяча при замахе ' + space);
       check(!hold || run || a.wind === k.side, 'смена ноги при отпускании');
+      if (['side','hold','drive','mirror'].includes(name))
+        check(travel < .215, 'скачок бутсы к мячу ' + travel);
+      if (name === 'side') check(approach > .075, 'нога запоздала с разгоном ' + approach);
       if (name === 'mirror') check(k.side === -1, 'мяч у правой ноги');
       if (run) check(b.feet[swing].x - a.feet[swing].x > -.04, 'обратный мах у мяча');
       if(name.startsWith('chip')) {
@@ -154,7 +161,7 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
       check(fabricError < .000126, 'расхождение ткани при ударе '+fabricError);
       check(replayError < .001, 'расхождение повтора в точке удара ' + replayError);
       r.stop();
-      results.push({ name, hit, side: k.side, gap, d, hip, head, wrist, heel, peak, turn, sample, replayError, fabricError });
+      results.push({ name, hit, side: k.side, gap, d, hip, head, wrist, heel, peak, turn, travel, approach, sample, replayError, fabricError });
     }
   } finally {
     input.clear();

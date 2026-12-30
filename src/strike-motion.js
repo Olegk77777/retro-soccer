@@ -99,11 +99,14 @@ export class StrikeMotion {
     const side = this.side;
     const u = direct ? (C.runUp - left) / (C.runUp - .06) : this.time / (C.plant - .039 * run);
     this.weight = smooth(u);
-    const whip = direct ? smooth(1 - left / C.whip) : smooth((this.time - .215) / .31);
-    const load = smooth((this.time - .086) / .159);
+    // В открытой игре колено начинает идти вперёд ещё при наборе силы.
+    // Голень догоняет его чуть позже. На разбеге точный момент уже известен.
+    const load = smooth((this.time - .05) / .108);
+    const drive = smooth((this.time - .134) / .153);
+    const whip = direct ? smooth(1 - left / C.whip) : smooth((this.time - .155) / .178);
     const chip = !direct && m.input.shot.mod;
-    const pull = direct ? 1 - whip : (.54 + .34 * load - .41 * whip)*(chip ? .64 : 1);
-    this.coil = pull * (1 - .47 * run);
+    const pull = direct ? 1 - whip : (.46 + .52 * load - .69 * whip)*(chip ? .64 : 1);
+    this.coil = (direct ? pull : (.54 + .36 * load - .35 * drive)*(chip ? .64 : 1)) * (1 - .47 * run);
     this.arm = direct ? 1 : .49 + .43 * smooth(this.time / .455);
     this.lunge = direct ? smooth((C.runUp - left) / .16) : 0;
     const stanceX = side * clamp(x * side - C.width, -.221, -.105);
@@ -113,8 +116,8 @@ export class StrikeMotion {
     const stanceZ = clamp(z - C.depth + .145 * run + .158 * pivot, -.48, direct ? .505 : .33);
     this.plant.set(stanceX, .085 + (direct ? .105 * smooth((left - .055) / .13) : .041 * Math.sin(Math.PI * this.weight)), stanceZ);
     const forward = clamp(z - .248, -.59, .64);
-    const back = .222 - .126 * run;
-    const height = direct ? .415 : .16 - .07 * run;
+    const back = .253 - .157 * run;
+    const height = direct ? .415 : .192 - .102 * run;
     this.trail = direct ? 0 : clamp(.255 - z, 0, .54) * (.46 + .42 * run) -
       clamp(z - .42, 0, .48) * .52 * run;
     this.direct = direct;
@@ -129,7 +132,7 @@ export class StrikeMotion {
     this.boot.set(
       lerp(clamp(x - side * .028, -.4, .4), side * .135, .42 * pull * (1 - .74 * run)),
       .137 + height * pull,
-      direct ? lerp(-.455, .229, whip) : clamp(forward - back * pull, -.644, .16 + .36 * run)
+      direct ? lerp(-.455, .229, whip) : clamp(forward - back * pull + .037 * (drive-whip) * (1-run), -.644, .185 + .335 * run)
     );
     this.pitch = .15 + (direct ? 1.01 : .49 - .28 * run) * pull;
     this.turn = side * (.12 + .21 * (1 - pull)) + .35 * clamp(x, -.36, .36);
@@ -216,6 +219,8 @@ export class StrikeMotion {
   load(steps, root, body) {
     const w = this.weight, side = this.side, arc = this.coil;
     const over = this.lunge;
+    const plant = this.passing || this.direct ? 0 : (1-this.run) * w *
+      (1-smooth((this.time-.143)/.205));
     const lift = w * smooth((this.arm - .55) / .36);
     // Под замах переносим вес на опору. Если мяч под корпусом,
     // заранее открываем бедро бьющей ноги, сохраняя взгляд на мяче.
@@ -223,6 +228,9 @@ export class StrikeMotion {
     root.x = lerp(root.x, .32 * this.plant.x - .018 * side, w) - .03 * side * lift;
     root.y = lerp(root.y, .936 - .026 * over - .02 * smooth(-this.boot.z / .54), w);
     root.z = lerp(root.z, .12 * this.plant.z + .075 * this.boot.z + .027 * over - this.trail, w);
+    // Мягкое сгибание опорного колена. Вес подаётся к мячу до выноса.
+    root.y -= .036 * plant;
+    root.z -= .043 * plant;
     rotate(body, 0, side * (w * (.03 + .185 * arc) + open), -.038 * w * side);
     rotate(steps.spine.quaternion, w * (.118 - .04 * arc - .09 * over), side * (.09 * w - .36 * open), .12 * w * side);
     rotate(steps.chest.quaternion, .04 * w, w * side * (.125 * arc - .045), .081 * side * w);
@@ -287,6 +295,13 @@ export class StrikeMotion {
         this.origin.x += lunge * .058 * atX / dist;
         this.origin.y -= lunge * .058;
         this.origin.z += lunge * .058 * atZ / dist;
+        // Когда таз высоко, мяч сбоку за спиной может остаться дальше
+        // длины ноги. Доводим вес к бутсе на недостающие сантиметры.
+        V.copy(leg.upper.position).multiplyScalar(.01).applyQuaternion(this.pelvis)
+          .add(this.origin).sub(this.impact);
+        const span = V.length();
+        const shortfall = span - (leg.a + leg.b - stride.slack);
+        if (shortfall > 0) this.origin.addScaledVector(V, -lunge * Math.min(.045,shortfall) / span);
       }
       if (this.inAir) {
         this.fromY = Math.min(.115, this.fromY);
@@ -440,7 +455,7 @@ export class StrikeMotion {
     const h = lerp(this.impact.y, height, rise);
     const reach = leg.a + leg.b - (this.jab ? .073 : .001 + .052 * this.run);
     const radius = Math.sqrt(Math.max(.01, reach * reach - (V.y - h) ** 2));
-    const extension = 1 - (1 - up) ** (this.jab ? 2 : 3.2);
+    const extension = 1 - (1 - up) ** (this.jab ? 2 : 2.64);
     this.boot.copy(this.impact).applyQuaternion(Q.setFromEuler(E.set(0, correction, 0)));
     this.boot.x = lerp(this.boot.x, V.x + Math.sin(sweep + correction) * radius, extension);
     this.boot.y = h;

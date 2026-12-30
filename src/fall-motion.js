@@ -33,7 +33,19 @@ function heading(k) {
 // Совмещаем продольные оси фигур до инерционного смешивания суставов.
 export function fallPose(p) {
   const k=p.steps,f=p.fall;
-  if(p._fallPhase==='drop')return;
+  if(p._fallPhase==='drop') {
+    // Грудь идёт за задетой ногой, подбородок подбирается перед
+    // перекатом. Удар плечом гасит наклон уже после касания поля.
+    const t=f.age;
+    const curl=ease(t,.19,.47)*(1-ease(t,F.dropGround,F.dropGround+.29));
+    if(!curl)return;
+    const tuck=(.09+.095*f.power)*curl;
+    k.spine.rotateX(.52*tuck);
+    k.neck.rotateX(.68*tuck);
+    k.head.rotateX(.47*tuck);
+    k.chest.rotateZ(f.side*.48*tuck);
+    return;
+  }
   const t=f.age-f.roll, rise=Math.max(0,f.rise-p.downT);
   const lead=ease(t,0,.38);
   const weight=lead*(1-ease(rise,0,.46));
@@ -62,7 +74,7 @@ function directChild(node,child,world) {
 
 // Возвращаем кисть и локоть на поверхность, сохраняя длину обеих
 // частей руки. Направление сгиба берём из позы, не из направления бега.
-function support(arm,fore,hand,height,jointHeight,weight=0,plant=0) {
+function support(arm,fore,hand,height,jointHeight,weight=0,plant=0,knee=false) {
   hand.getWorldPosition(end);
   fore.getWorldPosition(elbow);
   if(!weight && !plant && end.y>=height && elbow.y>=jointHeight)return;
@@ -80,7 +92,18 @@ function support(arm,fore,hand,height,jointHeight,weight=0,plant=0) {
   // проекции локоть может перескочить через линию плечо — кисть.
   if(!weight) pole.applyQuaternion(turn.setFromUnitVectors(axis,dir));
   if(weight)pole.lerp(lean,weight);
-  pole.addScaledVector(dir,-pole.dot(dir)).normalize();
+  pole.addScaledVector(dir,-pole.dot(dir));
+  if(knee) {
+    // На прямой ноге плоскость сгиба по трём точкам не определена.
+    // В эти несколько кадров берём направление коленной чашечки
+    // от бедра. При сгибании возвращаем направление исходной позы.
+    arm.getWorldQuaternion(parent);
+    rest.set(0,0,1).applyQuaternion(parent);
+    rest.addScaledVector(dir,-rest.dot(dir)).normalize();
+    const blend=ease(pole.dot(rest),.012,.126);
+    pole.normalize().lerp(rest,1-blend);
+  }
+  pole.normalize();
   clearTurf(pole,dir,root.y+x*dir.y,h,jointHeight);
   end.copy(dir).multiplyScalar(d);
   elbow.copy(dir).multiplyScalar(x).addScaledVector(pole,h);
@@ -91,24 +114,39 @@ function support(arm,fore,hand,height,jointHeight,weight=0,plant=0) {
 
 // Во время смены опорной ноги клипы бега и подножки могут
 // выпрямить обе ноги сразу. Не поднимаем при этом всего игрока.
-function boot({upper,lower,foot,toe}) {
+function boot({upper,lower,foot,toe},entry,rise) {
   toe.getWorldPosition(point);
   foot.getWorldPosition(root);
-  const heel=.102,tip=.052+.024*ease(root.y-point.y,.075,.183);
-  if(root.y>=heel && point.y>=tip)return;
-  rest.subVectors(point,root);
-  const length=rest.length();
-  const desired=clamp(rest.y,tip-Math.max(heel,root.y),length);
-  if(root.y<heel)support(upper,lower,foot,heel,.084);
-  toe.getWorldPosition(point);
-  foot.getWorldPosition(root);
-  dir.subVectors(point,root);
-  if(dir.y>=desired)return;
-  const side=Math.hypot(dir.x,dir.z);
-  if(side>.0001) {
-    dir.multiplyScalar(Math.sqrt(Math.max(0,length*length-desired*desired))/side);
-    dir.y=desired;
-    directChild(foot,toe,dir);
+  // При зацепе носок может смотреть почти отвесно. Разворот вектора
+  // стопы у этой оси заставлял шипы перескакивать на другую сторону.
+  // Подбираем колено и поднимаем голеностоп, сохраняя угол самой бутсы.
+  const sole=ease(root.y-point.y,.08,.19);
+  const heel=.102,tip=.012+.04*entry+.023*sole;
+  const lift=Math.max(heel-root.y,tip-point.y);
+  if(lift<=0)return;
+  if (rise > .19) {
+    // При вставании колено уже держит тело. Перекатываем носок
+    // вокруг щиколотки, чтобы не увести опору вслед за стопой.
+    if(root.y<heel)support(upper,lower,foot,heel,.084);
+    toe.getWorldPosition(point);
+    foot.getWorldPosition(root);
+    if(point.y<tip) {
+      dir.subVectors(point,root);
+      const len=dir.length(), d=Math.hypot(dir.x,dir.z);
+      const h=clamp(tip-root.y,-len,len);
+      if(d>.0001) {
+        dir.multiplyScalar(Math.sqrt(Math.max(0,len*len-h*h))/d);
+        dir.y=h;
+        directChild(foot,toe,dir);
+      }
+    }
+  } else {
+    // Рост и ширина модели масштабируются по-разному. Общую ориентацию
+    // бутсы берём относительно таза, без масштаба из мировой матрицы.
+    orient.multiplyQuaternions(upper.quaternion,lower.quaternion).multiply(foot.quaternion);
+    support(upper,lower,foot,root.y+lift,.084,0,0,true);
+    parent.multiplyQuaternions(upper.quaternion,lower.quaternion).invert();
+    foot.quaternion.multiplyQuaternions(parent,orient).normalize();
   }
 }
 
@@ -204,7 +242,10 @@ export function fallSupport(p) {
   const k=p.steps,f=p.fall;
   const rise=1-p.downT/f.rise;
   if(rise>.17)pushUp(k,rise);
-  if(f.age<.43 || rise>.19)for(const limb of k.limbs)boot(limb);
+  if(f.age<.43 || rise>.19) {
+    const entry=ease(f.age,.03,.175)*(1-ease(rise,.72,.98));
+    for(const limb of k.limbs)boot(limb,entry,rise);
+  }
   if(f.age<F.dropGround-.19)return;
   onGrass(p);
   if(p.downT<.24)return;

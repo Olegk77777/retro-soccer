@@ -92,6 +92,58 @@ test('Спринт нельзя развернуть на месте, разго
   for (let i = 0; i < 30; i++) drive(b, 7, 0, 1 / 120, false);
   assert.ok(Math.abs(a.vel.x - b.vel.x) < 0.15);
 });
+test('Под опекой мяч ведут коротким шагом, отпускание рывка не обрывает движение', () => {
+  const press=(x,z,urgent,carry=true,long=false,sprint=false)=>{
+    const p=player(0,0,6);
+    p.team={opponents:[player(x,z)]};
+    p.isToucher=p.keptTouch=carry;
+    const C=CONFIG.player.ground;
+    p.touchPeriod=long ? C.carry.period : C.step;
+    const trace=[];
+    for(let i=0;i<42;i++) {
+      drive(p,6,0,1/60,urgent,sprint);
+      trace.push(p.vel.x);
+    }
+    return trace;
+  };
+  const near=press(1.5,.3,false);
+  assert.ok(near[0]>5.4 && near.at(-1)<4.1 && near.at(-1)>3);
+  assert.ok(press(2.5,0,false).at(-1)>near.at(-1));
+  assert.equal(press(4,.3,false).at(-1),6);
+  assert.equal(press(-1.8,0,false).at(-1),6);
+  assert.equal(press(1.5,.3,false,false).at(-1),6);
+  assert.equal(press(1.5,.3,true).at(-1),6);
+  assert.equal(press(1.5,.3,false,true,true).at(-1),6);
+  assert.equal(press(1.5,.3,false,true,false,true).at(-1),6);
+});
+
+test('При сближении с защитником мяч остаётся в досягаемости следующего шага', () => {
+  const P = CONFIG.player, dt = 1/60;
+  for (const side of [-1,1]) for (const gap of [1.52,2.1,2.7]) {
+    const p = player(0, 0, 5.82), q = player(0, gap*side);
+    const b = ball(.55, -.11, 5.82);
+    p.team = {opponents:[q]};
+    p.isToucher = p.keptTouch = true;
+    p.touchSpeed = 5.82;
+    p.touchPeriod = P.ground.carry.period;
+    let touches = 0;
+    for (let i=0; i<65; i++) {
+      q.group.position.x = p.group.position.x;
+      drive(p,5.82,0,dt,false);
+      p.group.position.x += p.vel.x*dt;
+      p.touchCd = Math.max(0,p.touchCd-dt);
+      const pos = b.mesh.position;
+      assert.ok(Math.hypot(pos.x-p.group.position.x,pos.z) < P.stickyRadius, 'недосягаемый мяч '+gap+'/'+i);
+      if (playTouch(p,b,1,0,false)) touches++;
+      b.vel.x *= CONFIG.ball.rollFriction;
+      b.vel.z *= CONFIG.ball.rollFriction;
+      pos.x += b.vel.x*dt;
+      pos.z += b.vel.z*dt;
+    }
+    assert.ok(touches>=4);
+  }
+});
+
 for(const side of [-1,1]) {
   test('После удара с бега импульс живёт до следующего решения, сторона '+side,()=>{
     function run(rate,change='') {
@@ -456,6 +508,23 @@ test('На просторе можно догнать мяч за два шаг�
   p.touchCd -= .05;
   assert.ok(playTouch(p,b,0,1,false));
   assert.ok(b.vel.z > 0);
+});
+
+test('Укоротить шаг после рывка можно только с возвратом ноги и одним касанием', () => {
+  const P = CONFIG.player, p = player(0, 0, 8.1), b = ball(.78, 0, 8.5);
+  p.team = { match: { controlled: p, input: { feintHeld: true, move: {x:1,z:0} } } };
+  p.keptTouch = true;
+  p.touchPeriod = P.sprintTouchInterval;
+  p.touchCd = p.touchPeriod - .07;
+  assert.equal(playTouch(p, b, 1, 0, true), false);
+  assert.equal(b.vel.x, 8.5);
+  p.touchCd -= .06;
+  assert.ok(playTouch(p, b, 1, 0, true));
+  assert.equal(p.touchPeriod, P.ground.closeStep);
+  assert.ok(b.vel.x > 3 && b.vel.x < 6);
+  const roll = {...b.vel};
+  assert.equal(playTouch(p, b, 1, 0, true), false);
+  assert.deepEqual(b.vel, roll);
 });
 
 test('Небольшой ход стика не сокращает паузу на прямой', () => {

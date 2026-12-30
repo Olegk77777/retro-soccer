@@ -2,10 +2,40 @@
 import { CONFIG } from './config.js';
 import { turnGrip } from './player-grip.js';
 
+// Игрок и мяч ориентируются на один темп ближнего контроля.
+export function closePace(p) {
+  const P = CONFIG.player;
+  return P.speed * P.dribbleSpeedFactor * P.feint.close.speedK * (p.fitness?.pace(0) ?? 1);
+}
+
+// На границе свободного коридора остаётся полный темп, рядом
+// с защитником набираем короткий шаг. Медленная ходьба не ускоряется.
+function trafficPace(speed, free) {
+  const {contain, carry} = CONFIG.player.ground;
+  if (free >= carry.space || speed <= carry.traffic) return speed;
+  const t = Math.max(0, (free - contain) / (carry.space - contain));
+  const top = Math.max(speed, CONFIG.player.speed);
+  return Math.min(speed, carry.traffic + (top - carry.traffic) * t*t*(3 - 2*t));
+}
+
 // В повороте сначала гасим старый импульс. Лимит на ДЛИНУ изменения
 // скорости (диагональ не быстрее). Небольшие доводки остаются отзывчивыми.
-export function drive(p, vx, vz, dt, urgent) {
+export function drive(p, vx, vz, dt, urgent, sprint = false) {
   const C = CONFIG.player.ground;
+  // Под опекой касание короче. Тот же запас места задаёт скорость
+  // подхода к нему и для ИИ, и для человека. Разгон и торможение ниже
+  // остаются общими. Соперник сзади не мешает убежать.
+  // Уже сыгранный длинный толчок сначала надо догнать.
+  if (!urgent && !sprint && p.keptTouch && p.isToucher && p.touchPeriod !== C.carry.period &&
+      !p.chargeRun && !p.pendingStrike) {
+    const R = C.carry, speed = Math.hypot(vx, vz);
+    if (speed > R.traffic) {
+      const free = room(p, vx/speed, vz/speed, R.space);
+      const k = trafficPace(speed, free) / speed;
+      vx *= k;
+      vz *= k;
+    }
+  }
   const v = p.vel, s = Math.hypot(v.x, v.z);
   // Пока удар ещё летит, на отпущенном стике делаем шаг по инерции.
   // Разворот, отскок назад или касание вратаря сразу возвращают обычное
@@ -71,6 +101,8 @@ export function touchIn(p, ball, dx, dz) {
   // На длинном прокате новый курс или торможение вызывают ближнее
   // касание. Пока стопа возвращается, мяч сохраняет полученный импульс.
   const aligned = (rx * dx + rz * dz) / Math.max(.01, gap * Math.hypot(dx, dz));
+  if (p.touchPeriod === CONFIG.player.sprintTouchInterval &&
+      p.team?.match?.controlled === p && p.team.match.input?.feintHeld) return next;
   if (p.touchPeriod === C.carry.period) {
     if (aligned < .89 || speed < p.touchSpeed - .18 || gap < C.inside) return next;
   }
@@ -97,14 +129,16 @@ export function sprintTouchIn(p, cut, dt = 0) {
 }
 
 // Защитник рядом или впереди заставляет вести мяч коротким шагом.
-function hasRoom(p, dx, dz, range) {
+function room(p, dx, dz, range) {
+  let nearest = range * range;
   const pos = p.group.position;
   for (const q of p.team?.opponents ?? []) {
     if (q.downT > 0 || q.tackleT > 0) continue;
     const x = q.group.position.x - pos.x, z = q.group.position.z - pos.z;
-    if (x * x + z * z < range * range && x * dx + z * dz > -1.2) return false;
+    const d2 = x*x + z*z;
+    if (d2 < nearest && x * dx + z * dz > -1.2) nearest = d2;
   }
-  return true;
+  return Math.sqrt(nearest);
 }
 
 // При срезке нельзя провести мяч по прямой сквозь опорную ногу.
@@ -145,7 +179,7 @@ export function atBoot(p,ball,gap) {
 
 // Мяч свободно катится до следующего контакта. В расчёт входит затухание
 // скорости на траве. При развороте и остановке мяч остаётся у опорной ноги.
-export function playTouch(p, ball, dx, dz, close) {
+export function playTouch(p, ball, dx, dz, close, sprint = false) {
   const P = CONFIG.player,
     C = P.ground;
   const bp = ball.mesh.position,
@@ -190,8 +224,9 @@ export function playTouch(p, ball, dx, dz, close) {
   const human = p.team?.match?.controlled === p;
   const input = human && p.team.match.input;
   const stop = input && Math.hypot(input.move.x, input.move.z) < .25;
+  const free = !close && !turn && !stop && speed > R.traffic ? room(p, dx, dz, R.space) : R.space;
   const carry = !first && !close && !turn && !stop && speed >= R.speed &&
-    fwd > .976 && ahead > .27 && hasRoom(p, dx, dz, R.space);
+    fwd > .976 && ahead > .27 && free >= R.space;
   const cadence = close ? C.closeStep : turn ? C.turnStep : carry ? R.period : C.step;
   const foot = cushioning ? p.ability?.receive?.foot ?? 0 : 0;
   const period = cadence * (1 - C.drop.step * foot);
@@ -206,7 +241,14 @@ export function playTouch(p, ball, dx, dz, close) {
   const lateral = rx * dz - rz * dx;
   const preferred = Math.abs(lateral) > .045 ? Math.sign(lateral) : p.touchFoot || 1;
   const sideStep = carry ? preferred * R.lane : side || (p.touchFoot === 1 ? -1 : 1) * C.offset;
-  const carrySpeed = speed * (cushioning ? 0.48 : turn ? 0.33 : stop ? .41 : 1);
+  let carrySpeed = speed * (cushioning ? 0.48 : turn ? 0.33 : stop ? .41 : 1);
+  if (!turn && !stop && !cushioning && (close || (!sprint && free < R.space))) {
+    // Пока игрок тормозит, за шаг он проходит примерно полпути на
+    // прежней скорости. Мяч замедляем только касанием, затем он катится сам.
+    const pace = close ? closePace(p) : trafficPace(speed, free);
+    const slow = Math.min(Math.max(0, speed - pace), C.brake * period * (p.ability?.turn ?? 1));
+    carrySpeed -= .52 * slow;
+  }
   const starting = speed < 3 && speed > 0.45 && !turn && !cushioning;
   const accelerating = speed > (p.touchSpeed || 0) + .31;
   const throttle = input ? Math.min(1, Math.hypot(input.move.x, input.move.z)) : 1;
@@ -235,9 +277,11 @@ export function playTouch(p, ball, dx, dz, close) {
   ball.spin = 0;
   ball.afterTouch = 0;
   p.touchFoot = sideStep > 0 ? 1 : -1;
+  // Время проводки зависит от нового шага. При переходе с рывка
+  // на короткий контроль прошлый период уже не подходит.
+  p.touchCd = p.touchPeriod = period;
   p.steps?.touch(p, ball, p.touchFoot, cushioning,vertical ? Math.hypot(rel,oldY) : null);
   p.touchSpeed = speed;
-  p.touchCd = p.touchPeriod = period;
   p.keptTouch = true;
   return true;
 }

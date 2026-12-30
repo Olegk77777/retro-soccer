@@ -487,7 +487,7 @@ export function updateFieldPlayer(p, dt, ball) {
 
   // Ведение: контроль мяча у ноги в сторону текущего курса
   if (p.isToucher && p.ai.dribDir) {
-    p.aiDribble(dt, ball, p.ai.dribDir.x, p.ai.dribDir.z);
+    p.aiDribble(dt, ball, p.ai.dribDir.x, p.ai.dribDir.z, sprint);
   }
 }
 

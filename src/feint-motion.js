@@ -15,6 +15,8 @@ export class FeintMotion {
     this.anchor = new Vector3();
     this.from = [new Vector3(),new Vector3()];
     this.lastFoot = [new Vector3(),new Vector3()];
+    this.entry = [new Vector3(),new Vector3()];
+    this.face = [0,0];
   }
 
   // Переход со спринта в работу подошвой. Смешиваем координаты стоп
@@ -26,6 +28,9 @@ export class FeintMotion {
       const i=leg.side>0 ? 0 : 1;
       const a=leg.foot.getWorldPosition(this.from[i]);
       this.lastFoot[i].copy(a);
+      this.entry[i].copy(a);
+      const recorded=steps.motion.feet[i];
+      this.face[i]=recorded.valid ? recorded.turn : p.rot;
       p.group.worldToLocal(a).divide(p.model.scale);
     }
     this.lead=this.from[0].z>this.from[1].z ? 1 : -1;
@@ -81,6 +86,16 @@ export class FeintMotion {
     pose(steps.spine,pitch,.22*shift,roll*.72,w);
     pose(steps.chest,.05,.25*shift+.22*side*kick,roll*.28,w);
     pose(steps.neck,-pitch*.66,-.23*shift,-roll*.64,w);
+    // Касание может сразу перейти в финт. Первые несколько кадров
+    // сохраняем инерцию корпуса, пока вес переходит на другую стопу.
+    const prev=steps.motion, enter=.64*(1-smooth((f.dur-f.t)/.081));
+    if (prev?.ready && enter>0) {
+      root.lerp(prev.origin,enter);
+      body.slerp(prev.pelvis,enter);
+      steps.spine.quaternion.slerp(prev.spine,enter);
+      steps.chest.quaternion.slerp(prev.chest,enter);
+      steps.neck.quaternion.slerp(prev.neck,enter);
+    }
     const b=p.team.match.ball.mesh.position, a=p.group.position;
     this.bx=((b.x-a.x)*c-(b.z-a.z)*s)/p.model.scale.x;
     this.bz=((b.z-a.z)*c+(b.x-a.x)*s)/p.model.scale.z;
@@ -251,19 +266,35 @@ export class FeintMotion {
       }
     }
     if (this.started===f) {
-      const src=this.from[side>0 ? 0 : 1];
+      // При резком повороте исходная стойка остаётся на поле.
+      // Стопа в воздухе продолжает замах, опорная сначала разгружается.
+      const i=side>0 ? 0:1, src=this.entry[i];
       const dt=f.dur-f.t;
-      if (dt<.093) ankle.lerp(src,1-smooth(dt/.093));
+      if(dt<.093) {
+        const t=1-smooth(dt/.093), x=src.x-pos.x, z=src.z-pos.z;
+        const floor=1-smooth((src.y/scale.y-.104)/.139);
+        boot.set((x*c-z*s)/scale.x,src.y/scale.y,(x*s+z*c)/scale.z);
+        boot.lerp(this.from[i],1-floor);
+        ankle.lerp(boot,t);
+        const delta=this.face[i]-p.rot-this.turn;
+        this.turn+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-.63,.63)*t*floor;
+      }
       // Ограничиваем перемещение на поле, включая движение самого игрока.
-      const prev=this.lastFoot[side>0 ? 0 : 1];
+      const prev=this.lastFoot[i];
       boot.set(pos.x+ankle.x*c*scale.x+ankle.z*s*scale.z,ankle.y*scale.y,
                pos.z-ankle.x*s*scale.x+ankle.z*c*scale.z);
-      const step=boot.distanceTo(prev), cap=14.4*p.steps.dt;
+      // Шипы с нагруженной ноги нельзя сдёрнуть горизонтально через газон.
+      // Приподнимаем носок, если надо быстро перенести ногу к следующей опоре.
+      const travel=Math.hypot(boot.x-prev.x,boot.z-prev.z);
+      const free=smooth((travel-.028)/.118)*(1-smooth((u-.75)/.25));
+      if (free) boot.y=Math.max(boot.y,scale.y*(.085+.059*free+.155*Math.max(0,Math.sin(this.pitch))));
+      const step=boot.distanceTo(prev);
+      const cap=(14.4-4.6*(1-smooth((boot.y/scale.y-.092)/.142)))*p.steps.dt;
       if (step>cap) {
         boot.lerp(prev,(1-cap/step)*(1-smooth((u-.75)/.25)));
-        const dx=boot.x-pos.x,dz=boot.z-pos.z;
-        ankle.set((dx*c-dz*s)/scale.x,boot.y/scale.y,(dx*s+dz*c)/scale.z);
       }
+      const fx=boot.x-pos.x,fz=boot.z-pos.z;
+      ankle.set((fx*c-fz*s)/scale.x,boot.y/scale.y,(fx*s+fz*c)/scale.z);
       prev.copy(boot);
       // Большой шаг не должен вынуждать подошву войти в газон.
       ankle.y=Math.max(ankle.y,.085+.186*Math.max(0,Math.sin(this.pitch)));

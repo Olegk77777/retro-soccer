@@ -12,7 +12,7 @@ export function checkDribble({match: m, input, ball, goals, CONFIG: C}) {
   const results = {}, errors = [];
   try {
     input.suspended = false;
-    for (const name of ['run', 'sprint', 'close', 'left', 'right', 'back', 'stop', 'cut', 'reverse', 'weave']) {
+    for (const name of ['run', 'sprint', 'close', 'left', 'right', 'back', 'stop', 'cut', 'reverse', 'weave', 'brake']) {
       matchRandom.next = sequence(38);
       input.clear();
       m.kickoff(0);
@@ -27,10 +27,13 @@ export function checkDribble({match: m, input, ball, goals, CONFIG: C}) {
       m.toucher = p;
       const turn = {left:'ArrowUp', right:'ArrowDown', back:'ArrowLeft',
         cut:'ArrowUp', reverse:'ArrowLeft', weave:'ArrowDown'}[name];
-      const sprint = name === 'sprint' || name === 'cut' || name === 'reverse';
-      const change = {cut:72, reverse:74, weave:66}[name] ?? 85;
+      const sprint = name === 'sprint' || name === 'cut' || name === 'reverse' || name === 'brake';
+      const change = {cut:72, reverse:74, weave:66, brake:55}[name] ?? 85;
       let min = Infinity, max = 0, jump = 0, slip = 0, reach = 0, shift = 0, toe = Infinity;
       let last, first, stand, hits = 0, prev = null, peak = 0, free = 0;
+      // Движение по полю и точка опоры после всех поправок скелета.
+      // Ближайшая к мячу нога может вообще не нести вес.
+      let distance=0, steps=0, frames=0, floating=0, air=0, longest=0, contacts=0, drift=0;
       let boot = Infinity, dragError = 0, coast = 0;
       const fail = msg => errors.push(name+' — '+msg);
       for (let n = -23; n < (sprint ? 150 : 174); n++) {
@@ -38,6 +41,10 @@ export function checkDribble({match: m, input, ball, goals, CONFIG: C}) {
           key('ArrowRight',true);
           if (sprint) key('KeyE',true);
           if (name === 'close') key('ShiftLeft',true);
+        }
+        if (n === change && name === 'brake') {
+          key('KeyE',false);
+          key('ShiftLeft',true);
         }
         if (n === change && (turn || name === 'stop')) {
           key('ArrowRight',false);
@@ -55,8 +62,22 @@ export function checkDribble({match: m, input, ball, goals, CONFIG: C}) {
           jump = Math.max(jump, ...delta);
           shift = Math.max(shift, head.distanceTo(prev.head));
           toe = Math.min(toe, t[0].y, t[1].y);
-          if (n >= (sprint ? 24 : 59)) {
-            if (name === 'run' || name === 'close' || name === 'sprint') {
+          if (n >= (name === 'brake' ? change+34 : sprint ? 24 : 59)) {
+            if (name === 'run' || name === 'close' || name === 'sprint' || name === 'brake') {
+              distance += p.group.position.distanceTo(prev.pos);
+              steps += 2*((s.phase-prev.phase+1)%1);
+              frames++;
+              if (Math.min(t[0].y,t[1].y)>.045) {
+                floating++;
+                longest=Math.max(longest,++air);
+              } else air=0;
+              for(let i=0;i<2;i++) {
+                const a=prev.t[i], b=t[i];
+                if(Math.max(a.y,b.y)<.035) {
+                  contacts++;
+                  drift+=Math.hypot(b.x-a.x,b.z-a.z);
+                }
+              }
               boot = Math.min(boot, ...t.map(point => point.distanceTo(bp)));
               if (s.age !== 0) {
                 const error = Math.hypot(ball.vel.x - vx, ball.vel.z - vz);
@@ -82,7 +103,7 @@ export function checkDribble({match: m, input, ball, goals, CONFIG: C}) {
           }
           if (n === change-1) stand = hip.y;
         }
-        prev = {t,head};
+        prev = {t,head,pos:p.group.position.clone(),phase:s.phase};
         ball.update(dt);
         goals.update(dt,m.allPlayers);
       }
@@ -92,10 +113,20 @@ export function checkDribble({match: m, input, ball, goals, CONFIG: C}) {
       if (name === 'run' && (max-min < .13 || free < 22 || reach > .265)) fail('прокат или контакт '+[min,max,free,reach]);
       if (name === 'sprint' && (min < .3 || max < 1.12 || reach > .275)) fail('рывок '+[min,max]);
       if (name === 'close' && (max > .72 || max - min < .06 || hits < 8)) fail('близкий контроль');
+      const gait=frames && {speed:distance/(frames*dt),length:distance/steps,
+        air:floating/frames,longest:longest*dt,contacts,mm:1000*drift/Math.max(1,contacts)};
+      if (name==='close') {
+        if (!(gait.speed>2 && gait.speed<.58*results.run.gait.speed &&
+            gait.length<.62*results.run.gait.length && gait.air<.18 && gait.longest<.1 &&
+            contacts>68 && gait.mm<5)) fail('семенит без опоры '+JSON.stringify(gait));
+      }
+      if (name==='brake' && !(hits>=3 && gait.speed<3.1 && gait.length<.82 && max<.83 &&
+          gait.longest<.1 && gait.mm<6))
+        fail('рывок не перешёл в короткий шаг '+JSON.stringify({hits,max,gait}));
       if (name === 'stop' && (ball.vel.length() > .1 || ball.mesh.position.distanceTo(p.group.position) > .92)) fail('не остановил мяч');
       if (toe < -.024 || shift > .18 || jump > .415) fail('скачок позы '+[toe,shift,jump]);
       if (m.controlled !== p || m.lastTouch !== p) fail('потеря игрока');
-      results[name] = {min,max,hits,free,reach,slip,jump,shift,toe,first,peak,coast,dragError,boot:coast ? boot : null};
+      results[name] = {gait,min,max,hits,free,reach,slip,jump,shift,toe,first,peak,coast,dragError,boot:coast ? boot : null};
     }
   } finally {
     input.clear();

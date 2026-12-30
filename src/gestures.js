@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 const parent=new Quaternion(), upper=new Quaternion(), lower=new Quaternion(), turn=new Quaternion();
 const across=new Vector3(1,0,0), vertical=new Vector3(0,1,0);
 const axis=new Vector3(), upDir=new Vector3();
-const {smoothstep}=MathUtils;
+const {smoothstep,lerp}=MathUtils;
 
 export function pointArm(p,leg,x,y,z,open,bend,roll,weight) {
   if(weight<=0) return;
@@ -33,13 +33,16 @@ export function pointArm(p,leg,x,y,z,open,bend,roll,weight) {
 export function shoulderPose(p,dt) {
   const C=CONFIG.player.challenge, b=p.brace, m=p.team.match;
   const t=m.replay.elapsed;
-  if(!p.steps?.balance || m.state!=='play'||p.downT>0||p.tackleT>0||p.aerialStrike||p.oneShot||p.cheer) {
+  if(!p.steps?.balance || p.downT>0||p.tackleT>0||p.aerialStrike||p.oneShot||p.cheer) {
     p.brace=null;
     return;
   }
   const age=t-b.time, speed=1-Math.exp(-dt*C.load);
-  const load=age<.041;
-  const shock=t-b.hit;
+  // При свистке контакт заканчивается, но локоть не распрямляется
+  // скачком. В остановленном матче отсчитываем остаток отдачи по шагу.
+  const load=m.state==='play' && age<.041;
+  const shock=m.state==='play' ? t-b.hit : (b.shock??t-b.hit)+dt;
+  b.shock=shock;
   const hit=b.impact*smoothstep(shock,0,C.rise)*(1-smoothstep(shock,C.rise,C.recoil));
   if(shock>C.recoil) b.impact=0;
   b.weight+=((load?b.target:0)-b.weight)*(load?speed:1-Math.exp(-dt*C.recover));
@@ -48,7 +51,7 @@ export function shoulderPose(p,dt) {
   const s=Math.sin(p.rot),c=Math.cos(p.rot);
   const across=b.x*c-b.z*s, front=b.x*s+b.z*c;
   b.lean+=(across-b.lean)*speed;
-  const side=b.lean<0?-1:1, power=b.weight, kick=Math.abs(hit);
+  const power=b.weight, kick=Math.abs(hit);
   const weight=Math.min(1,power+.62*kick), sideways=Math.abs(b.lean);
   // Шаг уже переносит вес по ускорению. На входе гасим лишний
   // завал от виража, оставляя заданный угол плеча над опорой.
@@ -59,11 +62,14 @@ export function shoulderPose(p,dt) {
   p._applyBone(p._chestBone,-b.lean*(power*.23+.095*hit),.034*power,.43*roll);
   p._applyBone(p._headBoneLook,b.lean*.16*power,-pitch*.44,-roll*.72);
   for(const l of p.steps.limbs) {
-    const inside=l.side===side;
+    // Соперник пересекает ось корпуса. Сначала отпускаем один локоть,
+    // затем закрываем другой, не перекидывая кисти через грудь за кадр.
+    const inside=smoothstep(l.side*b.lean,-.62,.62);
     const guard=weight*(.66+.34*sideways);
-    if(inside) pointArm(p,l,.044*side,-.94,-.075,-.53,1.86,-.51,1-(1-guard)**3);
-    else pointArm(p,l,l.side*(.42+.41*kick),-.75+.52*kick,.05-.48*front,
-      .26,.85-.44*kick,-.16,guard*.93);
+    pointArm(p,l,l.side*lerp(.42+.41*kick,.044,inside),
+      lerp(-.75+.52*kick,-.94,inside),lerp(.05-.48*front,-.075,inside),
+      lerp(.26,-.53,inside),lerp(.85-.44*kick,1.86,inside),lerp(-.16,-.51,inside),
+      lerp(guard*.93,1-(1-guard)**3,inside));
   }
 }
 

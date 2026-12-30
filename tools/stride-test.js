@@ -382,3 +382,98 @@ export function checkCuts(match) {
     throw Error('Защитник перекрестил или слишком широко расставил ноги ' + report.mark.width);
   return report;
 }
+
+// Игрок поворачивается на месте. Точка опоры должна меняться, даже когда
+// линейная скорость равна нулю. Проверяем обе стороны и разные фазы шага.
+export function checkPivot(match) {
+  if(match.state!=='intro') throw Error('Нужна свежая вкладка до свистка');
+  const p=match.teams[0].players[8], dt=1/60, point=new THREE.Vector3();
+  match.controlled=match.toucher=null;
+  match.state='play';
+  match.ball.mesh.position.set(18,CONFIG.ball.radius,0);
+  const result=[];
+  for(const side of [-1,1]) for(let i=0;i<6;i++) {
+    p.reset(0,0,0);
+    p.locoPhase=i/6;
+    const prev=p.steps.limbs.map(()=>point.clone());
+    const height=[0,0];
+    let contacts=0, distance=0, gap=0;
+    for(let j=-24;j<90;j++) {
+      p.rot=p.group.rotation.y=side*Math.PI*THREE.MathUtils.smoothstep(j,0,29);
+      p._updateAnim(dt,0);
+      p.steps.limbs.forEach((leg,k)=>{
+        leg.toe.getWorldPosition(point);
+        if(j>=0 && j<36) {
+          height[k]=Math.max(height[k],point.y);
+          if(Math.max(point.y,prev[k].y)<.035) {
+            distance+=Math.hypot(point.x-prev[k].x,point.z-prev[k].z);
+            contacts++;
+          }
+        }
+        prev[k].copy(point);
+      });
+      if(j>=0 && j<36 && Math.min(prev[0].y,prev[1].y)>.05)gap++;
+    }
+    const mm=distance*1000/Math.max(1,contacts);
+    const row={side,i,contacts,mm,height,gap};
+    if(!(contacts>=20 && Math.min(...height)>.058 && mm<12 && gap<5 &&
+        Math.max(prev[0].y,prev[1].y)<.035 && p.group.position.length()<1e-6))
+      throw Error('Поворот на двух скользящих стопах '+JSON.stringify(row));
+    result.push(row);
+  }
+  return result;
+}
+
+// Боковые записи S1 и S3 (Arellano и др., PLOS ONE, 2015).
+// Частоту считаем по полным циклам. Колено и толчок — по ногам
+// после всех поправок, чтобы подъём таза не оторвал бутсы от газона.
+export function checkRunForm(match) {
+  if(match.state!=='intro') throw Error('Нужна свежая вкладка до свистка');
+  match.controlled=match.toucher=null;
+  match.state='play';
+  match.ball.mesh.position.set(25,CONFIG.ball.radius,0);
+  const dt=1/60, deg=180/Math.PI, result=[];
+  const hip=new THREE.Vector3(), knee=hip.clone(), ankle=hip.clone(), toe=hip.clone();
+  for(const slot of [8,9]) for(const speed of [3,5.9,9]) {
+    const p=match.teams[0].players[slot];
+    p.reset(0,-16,0);
+    p.locoPhase=.17;
+    p.guarding=false;
+    p.vel.set(0,0,speed);
+    let steps=0, loaded=0, high=0, low=2, bend=0, back=0, lift=0, pass=0, drive=0;
+    for(let n=-45;n<180;n++) {
+      const phase=p.steps.phase;
+      p.group.position.addScaledVector(p.vel,dt);
+      p._updateAnim(dt,speed);
+      if(n<0) continue;
+      steps+=2*((p.steps.phase-phase+1)%1);
+      for(const leg of p.steps.limbs) {
+        leg.upper.getWorldPosition(hip);
+        leg.lower.getWorldPosition(knee);
+        leg.foot.getWorldPosition(ankle);
+        leg.toe.getWorldPosition(toe);
+        const thigh=Math.atan2(knee.z-hip.z,hip.y-knee.y)*deg;
+        const shin=Math.atan2(ankle.z-knee.z,knee.y-ankle.y)*deg;
+        high=Math.max(high,hip.y);
+        low=Math.min(low,hip.y);
+        lift=Math.max(lift,thigh);
+        back=Math.min(back,thigh);
+        if(toe.y<.035) {
+          loaded++;
+          if(Math.abs(ankle.z-hip.z)<.095) pass++;
+          if(ankle.z<hip.z-.26 && thigh<0) drive++;
+          bend=Math.max(bend,thigh-shin);
+        }
+      }
+    }
+    const rate=steps/(180*dt), rise=(high-low)/p.model.scale.y;
+    const row={slot,speed,rate,loaded,bend,back,lift,pass,drive,rise};
+    const target=speed===3 ? 2.72 : speed===9 ? 4.08 : 3.5;
+    if(!(Math.abs(rate-target)<.16 && loaded>48 && pass>6 && drive>4 &&
+        bend>20 && bend<50 && back < -13 && lift>(speed===9 ? 65 : 39) &&
+        rise>.024 && rise<.10))
+      throw Error('Высота таза, частота или разгибание опорной ноги '+JSON.stringify(row));
+    result.push(row);
+  }
+  return result;
+}

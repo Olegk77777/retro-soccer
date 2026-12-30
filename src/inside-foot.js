@@ -163,14 +163,17 @@ export class FirstTouch {
     // Сильная стопа чуть раньше уступает передаче и мягче провожает мяч.
     const touch = p.ability?.receive?.foot ?? 0;
     const give = smooth(age / (C.give * (1 - .17 * touch)));
+    // На рывке стопа сама проходит под тазом. Подводим её к мячу
+    // постепенно, чтобы первый кадр приёма не удваивал скорость маха.
+    const moving = smooth((steps.speed - 1) / 5);
+    const approach = steps.meet * (1 - .5 * moving * (1 - steps.meet));
     const w = this.w = strength * (this.taken ? (this.contact + (1 - this.contact) * smooth(age / .052)) *
-      (1 - smooth((age - .025) / (C.release - .025))) : steps.meet);
+      (1 - smooth((age - .025) / (C.release - .025))) : approach);
     if (!w) return;
     const yaw = p.group.rotation.y, s = Math.sin(yaw), c = Math.cos(yaw);
     const scale = p.model.scale, pos = p.group.position;
     let x = this.x, z = this.z;
     const speed = smooth((this.speed - 4) / 16);
-    const moving = smooth((steps.speed - 1) / 5);
     const b = p.team.match.ball.mesh.position;
     const dx = b.x - pos.x, dz = b.z - pos.z;
     this.ball.set((dx * c - dz * s) / scale.x, b.y / scale.y, (dx * s + dz * c) / scale.z);
