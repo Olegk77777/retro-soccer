@@ -11,7 +11,7 @@
 
 import {dressTeams} from './strips.js';
 
-const REVISION = '?v=hair152';
+const REVISION = '?v=keeper150';
 const REGISTRY = './data/packs.json' + REVISION;
 
 // Если паки не прочитались, игра обязана открыться: стадион, мяч и управление

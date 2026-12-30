@@ -18,8 +18,9 @@
 
 import { matchRandom } from '../match-random.js';
 import { CONFIG } from '../config.js';
-import { gloveNormal, reachAtHeight, diveSpan } from './save.js';
-import { arrive, seek, interposePoint, predictGoalPlane, flightPath } from './steering.js';
+import { gloveNormal, reachAtHeight, diveSpan, closestTime, keeperArc, breakaway,
+  parrySide, shinHit, inOwnBox, freeWing } from './save.js';
+import { arrive, seek, predictGoalPlane, flightPath } from './steering.js';
 import { ballBlock, gloveCatch } from '../sfx.js';
 
 // Нормальное распределение (Бокс–Мюллер): ошибка чтения удара должна быть
@@ -60,6 +61,8 @@ function gkState(p) {
       claim: null,     // точка выхода на верховой мяч
       claimSeq: -1,    // ball.seq подачи, на которую кипер уже решился
       claimPunch: false, // выход КУЛАКОМ (толпа в точке), а не в руки
+      closeT: 0,       // остаёмся напротив форварда между двумя касаниями
+      spread: 0,       // готовность перекрыть низ голенью
       rushing: false,  // выход 1в1
       shotLive: false, // удар в створ прямо сейчас (для позиции «в стойке»)
       retreating: false, // пятимся к линии: мяч перелетает
@@ -70,12 +73,6 @@ function gkState(p) {
     };
   }
   return p.gk;
-}
-
-// Мяч в своей штрафной? Руками играть можно только здесь (правило).
-function inOwnBox(team, x, z) {
-  const F = CONFIG.field;
-  return -team.side * x > F.length / 2 - 16.5 && Math.abs(z) < 20.16;
 }
 
 // Удар нанесён «из-за спин»? Игрок на линии удар→ворота закрывает вратарю
@@ -111,9 +108,8 @@ function sweptContact(p, ball, dt, reachAt, maxY, highClaim) {
   const rz = bp.z - kp.z;
   const vx = ball.vel.x - p.vel.x;
   const vz = ball.vel.z - p.vel.z;
-  const vv = vx * vx + vz * vz;
-  const speed = Math.sqrt(vv);
-  const closest = vv > 1e-6 ? -(rx * vx + rz * vz) / vv : 0;
+  const speed = Math.sqrt(vx*vx+vz*vz);
+  const closest = closestTime(rx,rz,vx,vz);
   const front = CONFIG.ai.keeper.gloveDepth;
   if ((closest-dt)*speed>front) return null;
   if (closest<0 && rx*p.team.side < -front && ball.vel.x*p.team.side<0) return null;
@@ -146,6 +142,30 @@ function sweptContact(p, ball, dt, reachAt, maxY, highClaim) {
   };
 }
 
+// На выходе быстрый удар может застать вратаря до реакции рук.
+// Проверяем именно показанные голени и бутсы, включая щель между ног.
+function legBlock(p,ball,dt) {
+  const pos=p.group.position, b=ball.mesh.position, K=CONFIG.ai.keeper, C=K.close;
+  if(!p.steps?.keeper || b.y>C.knee ||
+      Math.hypot(b.x-pos.x,b.z-pos.z)>1.4+ball.vel.length()*dt ||
+      ball.vel.length()<C.speed || ball.vel.x*p.team.side>=0)return null;
+  const v=ball.vel.clone().sub(p.vel);
+  let hit=null;
+  for(const leg of p.steps.limbs) {
+    const knee=leg.lower.getWorldPosition(b.clone()), ankle=leg.foot.getWorldPosition(b.clone());
+    const toe=leg.toe.getWorldPosition(b.clone());
+    for(const q of [shinHit(b,v,knee,ankle,C.leg+CONFIG.ball.radius,dt),
+                    shinHit(b,v,ankle,toe,C.boot+CONFIG.ball.radius,dt)]) {
+      if(q && (!hit || q.t<hit.t))hit=q;
+    }
+  }
+  if(!hit)return null;
+  hit.y=b.y+ball.vel.y*hit.t;
+  hit.leg=true;
+  hit.rel=Math.min(1,Math.abs(b.z+v.z*hit.t-pos.z)/K.handReach);
+  return hit;
+}
+
 // Исход контакта: намертво / отбой / скользящий контакт / выронил.
 function resolveContact(p, ball, match, gk, ctx, dt) {
   const K = CONFIG.ai.keeper;
@@ -160,23 +180,37 @@ function resolveContact(p, ball, match, gk, ctx, dt) {
   // Подбор на выходе и прерванный прострел не являются сейвами.
   match.shotBy = null;
   const fromMate = match.kickedBy?.team === team && match.kickedBy !== p;
-  if (!fromMate) {
-    p.steps?.keeper?.meet(p, ball, ctx.t);
+  if (ctx.leg) {
     ball.meetFlight(ctx.t,dt);
+    const v=ball.vel;
+    const impulse=2*Math.min(0,v.x*ctx.nx+v.y*ctx.ny+v.z*ctx.nz);
+    v.x-=impulse*ctx.nx;
+    v.y=Math.max(0,v.y-impulse*ctx.ny);
+    v.z-=impulse*ctx.nz;
+    v.multiplyScalar(K.close.bounce);
+    ball.spin=ball.afterTouch=0;
+    ballBlock(speed);
+    p.kickCooldown=K.catchCooldown;
+    team.bump('parry');
+    return 'parry';
   }
-  if (fromMate && bp.y < .8) {
+  // За штрафной выносим ногой. Проверяем положение мяча в момент
+  // встречи, даже когда за один шаг он пересекает линию штрафной.
+  const handsOk=!fromMate && (K.handleOutsideBox ||
+    inOwnBox(team,bp.x+ball.vel.x*ctx.t,bp.z+ball.vel.z*ctx.t));
+  if (handsOk) p.steps?.keeper?.meet(p, ball, ctx.t);
+  if (!fromMate) ball.meetFlight(ctx.t,dt);
+  if (!handsOk && bp.y<.8 && p.downT<=0 && p.diveT<=0) {
+    if(!fromMate) {
+      p.aiKick(ball,freeWing(p),K.clearPower,K.clearLift,0,'instep');
+      return 'clear';
+    }
     const pass=team.choosePass(p,ball);
     if (pass) {
       if (p.aiKick(ball,pass.dir,pass.power,pass.lift,0,'pass')) team.commitPass(pass,p);
     } else p.aiKick(ball,{x:team.side,z:Math.sign(bp.z||1)*.72},K.clearPower,K.clearLift,0,'instep');
     return 'clear';
   }
-
-  // sweptContact уже проверил высоту в точке встречи с учётом прыжка.
-  // Повторное сравнение с высотой стоящего вратаря превращало чистый
-  // выход на навес в касание кончиками пальцев в сторону своих ворот.
-  const handsOk = !fromMate && (K.handleOutsideBox ||
-    inOwnBox(team, bp.x, bp.z));
 
   // КУЛАКОМ (правило с 28.07.2026). Вышел в сутолоку — не ловим, а выносим:
   // мяч, пойманный между тремя чужими головами, — это аркада. Кулак бьёт
@@ -204,7 +238,7 @@ function resolveContact(p, ball, match, gk, ctx, dt) {
   if (ctx.rel > K.parryTouchFrom || !handsOk) {
     if (handsOk) gloveCatch(speed / CONFIG.audio.field.kickRef * .58,true);
     else ballBlock(speed);
-    deflect(p, ball, K.parryTouchAngle * (0.5 + matchRandom.next()), 0.82, 0.6, ctx);
+    deflect(p, ball, K.parryTouchAngle * (0.5 + matchRandom.next()), 0.82, 0.6, handsOk ? ctx : null);
     return 'touch';
   }
 
@@ -269,7 +303,8 @@ function resolveContact(p, ball, match, gk, ctx, dt) {
   // подставляет ладонь так, чтобы увести мяч от створа. Это единственное
   // место, где решает навык, и именно так это и работает в жизни.
   const skill = 0.45 + 0.55 * handling;
-  const zs = Math.sign(bp.z || ctx.nz || (matchRandom.next()<.5 ? -1 : 1));
+  const side = Math.sign(bp.z || ctx.nz || (matchRandom.next()<.5 ? -1 : 1));
+  const zs = parrySide(team,bp,side);
   const {x:nx,y:ny,z:nz}=gloveNormal(ball.vel,ctx,into,zs,skill);
 
   const vn = ball.vel.x * nx + ball.vel.y * ny + ball.vel.z * nz;
@@ -313,7 +348,12 @@ function resolveContact(p, ball, match, gk, ctx, dt) {
   }
   // Удачно отбил — встаёт быстрее: лежать 0.8 с после чистого отбоя значит
   // подарить добивание (константа recoverHold существовала, но не читалась)
-  if (good && p.downT > 0) p.downT = Math.min(p.downT, K.recoverHold);
+  if (good && p.downT>K.recoverHold) {
+    // Сохраняем фазу подъёма. Иначе за один шаг исчезала часть
+    // опоры на локоть и голова перескакивала на полкорпуса.
+    p.downDur=(p.downDur || p.downT)*K.recoverHold/p.downT;
+    p.downT=K.recoverHold;
+  }
   gloveCatch(speed / CONFIG.audio.field.kickRef,true);
   team.bump(good ? 'parry' : 'loose');
   return good ? 'parry' : 'loose';
@@ -356,7 +396,10 @@ function catchBall(p, ball, match) {
   // присваивание давало до 141° за кадр при потолке игры 10.5°/кадр — та же
   // «телепортация», из-за которой удары перевели на faceStrike.
   // На выходе сначала приземляемся с мячом, затем поворачиваемся в поле.
-  if (p.currentName!=='gk_catch_hi') p.faceStrike(Math.atan2(p.team.side, 0));
+  p.ai.clearDir = null;
+  gkState(p).spread = 0;
+  // Прижимаем мяч в том положении, в котором поймали. Для первого
+  // паса довернёмся уже на ногах, не перенося мяч сквозь корпус.
   ball.vel.set(0,0,0);
   ball.spin=ball.afterTouch=0;
   match.contact(p);
@@ -364,12 +407,11 @@ function catchBall(p, ball, match) {
 
 // ===== Позиция =====
 
-// Точка «дома»: на линии мяч→центр ворот, глубина растёт с дистанцией до мяча.
+// Точка «дома»: делим угол между штангами, глубина растёт с дистанцией до мяча.
 // Мяч в штрафной — кипер почти на ленточке (иначе перебросят), мяч далеко —
 // выдвинут и подчищает за спиной защиты (умеренный свипер 90-х).
 function homeSpot(p, ball, K) {
   const team = p.team;
-  const G = CONFIG.goal;
   const goalX = team.ownGoalX;
   const bp = ball.mesh.position;
   const d = Math.hypot(bp.x - goalX, bp.z);
@@ -389,12 +431,7 @@ function homeSpot(p, ball, K) {
     // а вратарь НА ЛЕНТЕ отдаёт весь угол на обычном ударе с линии штрафной
     depth = K.depthNear + (depth - K.depthNear) * (1 - air * (1 - K.airDepthKeep));
   }
-  const t = interposePoint(goalX, 0, bp.x, bp.z, depth);
-  // Вдоль ворот кипер не уходит за штангу: закрывать ближний угол ценой
-  // распахнутого дальнего — ошибка позиционирования, а не «умный» кипер
-  const lim = Math.min(K.maxZ, G.width / 2 + 0.6);
-  t.z = Math.max(-lim, Math.min(lim, t.z));
-  return t;
+  return keeperArc(team,bp,depth);
 }
 
 // После своего штрафного голкипер разворачивается и бежит к воротам.
@@ -434,7 +471,21 @@ export function updateKeeper(p, dt, ball) {
   // раньше его считали в четырёх местах и в двух ветках (лежим, бросок)
   // не считали вовсе, и кипер там доворачивался по вектору скорости
   const faceBall = Math.atan2(bp.x - pos.x, bp.z - pos.z);
-  gk.collecting = false;
+  gk.collecting = gk.rushing = gk.retreating = false;
+  const C=K.close, owner=match.toucher;
+  const held=owner && owner.team!==team && !match.shotBy && !match.kickedBy;
+  gk.closeT=Math.max(0,gk.closeT-dt);
+  if(owner?.team===team || match.kickedBy || match.shotBy)gk.closeT=0;
+  // При коротком прокате нападающий на долю секунды теряет статус
+  // владельца. Сохраняем стойку, пока мяч рядом, не угадывая сторону удара.
+  const gapBall=Math.hypot(bp.x-pos.x,bp.z-pos.z);
+  const close=held || gk.closeT>0 || (match.shotBy && ball.strikeAge<C.hold && gk.spread>.1);
+  const open=close ? Math.max(0,Math.min(1,(C.open-gapBall)/(C.open-C.full))) : 0;
+  gk.spread+=(open-gk.spread)*(1-Math.exp(-C.response*dt));
+  const watch=p.downT<=0 && p.diveT<=0 && !match.shootout;
+  const shot=watch && !held ? readShot(p,ball,gk,dt,match,K,G) : null;
+  if(held)gk.reactLeft=0;
+  if(watch)gk.shotLive=!!shot;
 
   // ---- Контакт: единственная дверь, через которую мяч попадает в руки ----
   // ПРОВЕРКА СТОИТ ВЫШЕ ВЕТКИ «ЛЕЖИМ» (правило с 29.07.2026). Раньше ветка
@@ -481,7 +532,16 @@ export function updateKeeper(p, dt, ball) {
     const maxY = lying ? K.downMaxY
       : highClaim ? K.claimHandY * p.tall
       : (diving || p.jumpT > 0 ? K.handleMaxY : K.standMaxY);
-    const ctx = sweptContact(p, ball, dt, reachAt, maxY, highClaim);
+    let ctx = sweptContact(p, ball, dt, reachAt, maxY, highClaim);
+    if(ctx && ctx.y>=.8 &&
+        (match.kickedBy?.team===team || (!K.handleOutsideBox &&
+          !inOwnBox(team,bp.x+ball.vel.x*ctx.t,bp.z+ball.vel.z*ctx.t))) &&
+        (ctx.dist>K.bodyReach || ctx.y>CONFIG.player.height+pos.y))ctx=null;
+    if(!diving && !lying && match.shotBy && match.shotBy.team!==team && gk.spread>.1) {
+      const leg=legBlock(p,ball,dt);
+      if(leg && (!ctx || leg.t<=ctx.t || !reacted))ctx=leg;
+      else if(!reacted && bp.y<K.close.knee && !leg)ctx=null;
+    }
     if (ctx) {
       // Мяч под контролем СВОЕГО полевого — вратарь его не отнимает
       const owner = match.toucher;
@@ -497,6 +557,7 @@ export function updateKeeper(p, dt, ball) {
         const danger=match.shotBy && match.shotBy.team!==team && onFrame();
         gk.last = {
           outcome: resolveContact(p, ball, match, gk, ctx, dt),
+          leg: !!ctx.leg,
           rel: ctx.rel,
           y: ctx.y,
         };
@@ -537,10 +598,6 @@ export function updateKeeper(p, dt, ball) {
     return;
   }
 
-  // ---- Чтение удара ----
-  const shot = readShot(p, ball, gk, dt, match, K, G);
-  gk.shotLive = !!shot;
-
   // ---- Медленный мяч НЕ ОТБИВАЮТ, ЕГО ЗАБИРАЮТ (правило с 28.07.2026) ----
   // Просьба Олега прямым текстом: «еле катящиеся мячи издалека — тут его надо
   // просто брать в руки». Живой вратарь на такой мяч ВЫХОДИТ и накрывает его в
@@ -553,11 +610,16 @@ export function updateKeeper(p, dt, ball) {
   // Раньше он жил ВНУТРИ `if (shot)`, то есть работал только для мяча, который
   // дойдёт до линии ворот. Мяч, замирающий в штрафной, ударом не считается —
   // и вратарь за ним не шёл вовсе.
-  if (gk.reactLeft <= 0 && tryCollect(p, dt, ball, match, gk, K, faceBall)) return;
+  if ((!shot || shot.speed<=K.collectSpeed) && gk.reactLeft <= 0 && tryCollect(p, dt, ball, match, gk, K, faceBall)) return;
 
-  if (shot && gk.reactLeft <= 0) {
-    const act = decideSave(p, ball, gk, shot, K, G);
-    if (act === 'dive') return;               // бросок пошёл, кадр закрыт
+  if (shot && (shot.behind || gk.reactLeft <= 0)) {
+    const act = K.handleOutsideBox || inOwnBox(team,pos.x,pos.z)
+      ? decideSave(p,ball,gk,shot,K,G) : {step:shot.z};
+    if (act === 'dive') {
+      // Толчок занимает и первый такт. Иначе до встречи выпадал кадр.
+      p.aiUpdate(dt,{x:0,z:0});
+      return;
+    }
     if (act && act.retreat) {
       // ОТСТУПЛЕНИЕ. Мяч перелетает вытянутые руки, но идёт в ворота —
       // единственный шанс достать его на линии. Кипер пятится СПИНОЙ ВПЕРЁД,
@@ -575,18 +637,10 @@ export function updateKeeper(p, dt, ball) {
     if (act) {
       // Приставной шаг под прочитанную точку: кипер ставит КОРПУС за мяч,
       // а не подставляет кончики пальцев. Глубину держим свою (дуга).
-      const home = homeSpot(p, ball, K);
-      const mv = arrive(pos.x, pos.z, home.x, act.step, 0.8);
-      // СТОЙКА — ЭТО ПОЗА, А НЕ ПОТОЛОК СКОРОСТИ НА ВСЁ ВРЕМЯ ПОЛЁТА.
-      // После того как горизонт прогноза вырос с 1.8 до 3.4 с, «ударом» стал
-      // считаться и медленный мяч, катящийся к воротам с сорока метров, — и
-      // кипер полторы лишние секунды полз к своей точке на 2.6 м/с вместо 4.6.
-      // Пока до точки далеко, идём полным ходом; мельчить шаги начинаем, уже
-      // стоя на месте (то же правило recoverGap, что в ветке «дом»).
-      // …и на МЕДЛЕННЫЙ мяч стойка тоже не нужна: пока он ползёт, кипер
-      // спокойно переходит на его линию нормальным приставным ходом. Стойка
-      // готовности нужна против ПУШКИ, где решают сантиметры и рефлекс.
-      const far = Math.hypot(home.x - pos.x, act.step - pos.z) > K.recoverGap;
+      // Прогноз дан для плоскости вратаря. Не сдаём назад в разгар
+      // удара, иначе и время встречи, и нужная сторона тут же изменятся.
+      const mv = arrive(pos.x, pos.z, pos.x, act.step, .55);
+      const far = Math.abs(act.step-pos.z)>K.recoverGap;
       p.aiUpdate(dt, mv, {
         face: faceBall, faceLock: true,
         speedCap: far || shot.speed < K.collectSpeed ? K.stepSpeed : K.setSpeed,
@@ -601,14 +655,18 @@ export function updateKeeper(p, dt, ball) {
   // по своей ветке (реакция, бросок, отступление). Кипер, побежавший НАВСТРЕЧУ
   // удару, оставляет за спиной пустые ворота — замер 28.07.2026 показал плюс
   // пять голов за два матча, стоило снять это условие.
-  if (!shot && tryClaim(p, dt, ball, match, gk, K, faceBall)) return;
-  if (shot) gk.claim = null;
+  if (!shot && !held && match.kickedBy?.team!==team && tryClaim(p, dt, ball, match, gk, K, faceBall)) return;
+  if (shot || held || match.kickedBy?.team===team) gk.claim=null;
 
   // ---- Мяч за спину защите / выход 1в1 / приказ человека ----
   if (!shot && tryRush(p, dt, ball, match, gk, K, faceBall)) return;
   gk.rushing = false;
 
   // ---- Дом: дуга вратаря ----
+  if(shot && gk.reactLeft>0) {
+    p.aiUpdate(dt,{x:0,z:0},{face:faceBall,faceLock:true});
+    return;
+  }
   const t = homeSpot(p, ball, K);
   const ballNear = Math.hypot(bp.x - goalX, bp.z) < K.setDist;
   let cap = shot || ballNear ? K.setSpeed : K.stepSpeed;
@@ -687,7 +745,7 @@ function readShot(p, ball, gk, dt, match, K, G) {
   return {
     z: at.z + gk.readErrZ,
     y: Math.max(CONFIG.ball.radius, at.y + gk.readErrY),
-    trueZ: at.z,
+    behind: !own && (kp.x-ball.mesh.position.x)*p.team.side>K.gloveDepth,
     t: at.t,
     speed: at.speed,
     // Точка и время на САМОЙ ЛИНИИ: по ним решается, стоит ли пятиться.
@@ -704,6 +762,10 @@ function readShot(p, ball, gk, dt, match, K, G) {
 // Возвращает 'dive' | { step: z } — целевую координату вдоль створа.
 function decideSave(p, ball, gk, shot, K, G) {
   const pos = p.group.position;
+  // Мяч уже прошёл мимо. Боковой бросок из этой точки попадёт
+  // в пустоту. Разворачиваемся на добивание у линии.
+  if (shot.behind) return {retreat:true,x:p.team.ownGoalX+p.team.side*K.retreatGuard,
+    step:Math.min(K.maxZ,Math.max(-K.maxZ,shot.goalZ))};
   const dz = shot.z - pos.z;
   const need = Math.abs(dz);
   // Переступать можно лишь столько, сколько успеваешь ЗА ОСТАВШЕЕСЯ ВРЕМЯ:
@@ -825,13 +887,18 @@ function decideSave(p, ball, gk, shot, K, G) {
   const lift = shot.y > 1.35
     ? Math.min(0.75, (shot.y - 1.35) * 0.7)
     : 0;
+  // Летим вдоль ворот. Плечи обращены к встречному мячу с учётом
+  // собственного хода, в том числе при ударе в ближний угол с фланга.
+  const speed=K.diveSpeed*highK;
+  const across=Math.sign(dz)*speed-ball.vel.z;
+  const forward=Math.max(1,-ball.vel.x*p.team.side);
   p.startKeeperDive(0, Math.sign(dz), {
     dur,
-    speed: K.diveSpeed * highK,
+    speed,
     recover: K.recover,
     lift,
     liftIn: Math.max(0.06, Math.min(0.25, shot.t)),
-    face: Math.atan2(p.team.side, 0),
+    face: Math.atan2(p.team.side*forward,Math.max(-forward,Math.min(forward,across))),
   });
   gk.diving = true;
   return 'dive';
@@ -862,7 +929,10 @@ function tryCollect(p, dt, ball, match, gk, K, faceBall) {
   const seq = ball.seq || 0;
   // Приказ человека ведёт tryRush со своими правилами — двух ветвей выхода
   // одновременно быть не должно
-  if (gk.orderT > 0) return false;
+  if ((bp.x-goalX)*team.side<0 || gk.orderT > 0 || (gk.closeT>0 && !match.kickedBy && !match.shotBy)) return false;
+  // Оба уже за обычной зоной подбора. Передаём выход в tryRush,
+  // иначе вратарь убегает от мяча назад к границе этой зоны.
+  if ((pos.x-goalX)*team.side>K.collectRange && (bp.x-goalX)*team.side>K.collectRange) return false;
   // РЕШЕНИЕ ДЕРЖИТСЯ, ТОЧКА ПЕРЕСЧИТЫВАЕТСЯ — та же развилка, что у выхода на
   // подачу, и здесь она стоила голов. Мяч тормозится о газон, поэтому его
   // скорость ползёт мимо порога туда-обратно: замер дал «своя sp» 8.9 / 9.1 /
@@ -1231,7 +1301,8 @@ function tryRush(p, dt, ball, match, gk, K, faceBall) {
     // подаче. Без этого приказ на навес был заведомо мёртвым: кипер приходил
     // под мяч и стоял, а мяч проходил над ним (замер orderTest: подошёл на
     // 1.24 м при вытянутой руке 0.95 — не хватило тридцати сантиметров).
-    if (aim.y > K.claimJumpFrom && p.jumpT <= 0 && dAim < 1.8 && aim.t < 0.5) {
+    if (aim.y > K.claimJumpFrom && p.jumpT <= 0 && dAim < 1.8 && aim.t < 0.5 &&
+        inOwnBox(team,aim.x,aim.z) && match.kickedBy?.team!==team) {
       jumpForCross(p, aim, K);
     }
     const mv = seek(pos.x, pos.z, aim.x, aim.z);
@@ -1245,20 +1316,42 @@ function tryRush(p, dt, ball, match, gk, K, faceBall) {
     return true;
   }
 
+  // Сначала занять позицию и затормозить. На резком касании
+  // форварда обновляем курс, а не падаем по таймеру в его сторону.
+  if ((owner && owner.team!==team && !match.kickedBy && !match.shotBy) ||
+      (!owner && gk.closeT>0)) {
+    const at=breakaway(p,bp,gk.closeT>0);
+    if(at) {
+      if(owner)gk.closeT=K.close.hold;
+      const slow=K.close.brake;
+      const mv=arrive(pos.x,pos.z,at.x,at.z,slow);
+      const sprint=Math.hypot(at.x-pos.x,at.z-pos.z)>slow;
+      gk.rushing=true;
+      p.aiUpdate(dt,mv,{sprint,face:faceBall,faceLock:true,speedCap:K.lungeSpeed*p.ability.rush});
+      return true;
+    }
+  }
+
   // (1) Свободный мяч за спиной защиты — подчистить (свипер).
   // ЦЕЛЬ — ТОЧКА ПЕРЕХВАТА, А НЕ ТЕНЬ МЯЧА (правило с 29.07.2026, третий случай
   // одной и той же грабли — до этого на ней спотыкались приказ «на выход» и
   // сам tryClaim). Свипер бежал в `bp.x, bp.z`, то есть туда, где мяч СЕЙЧАС;
   // на катящемся мяче это погоня за хвостом, и гонку он вдобавок считал по той
   // же уходящей точке. Обе стороны теперь считаются моделью reachTime.
-  if ((!owner || owner === p) && dGoal < K.sweepRange * p.ability.rush * (p.ability.traits.sweep ? 1.12:1) && bp.y < 1.2) {
+  if ((!owner || owner === p) && (bp.x-goalX)*team.side>=0 && dGoal < K.sweepRange * p.ability.rush * (p.ability.traits.sweep ? 1.12:1) && bp.y < 1.2) {
     const aim = interceptPoint(pos, ball, K.lungeSpeed, K.readHorizon, {
       vel: p.vel,
       reach: K.handReach,
+      strict: true,
+      accept:(x,y,z)=>y<=K.collectMaxY && (x-goalX)*team.side>=0 &&
+        (!K.sweepBoxOnly || inOwnBox(team,x,z)) &&
+        Math.abs(x-goalX)<=K.sweepRange && Math.abs(z)<=CONFIG.field.boxHalfWidth,
     });
+    if(!aim)return false;
     const mine = reachTime(pos.x, pos.z, p.vel.x, p.vel.z, aim.x, aim.z,
       K.lungeSpeed, K.handReach);
-    if (mine < foeReach(match, team, aim.x, aim.z) - K.sweepMargin) {
+    if (mine < foeReach(match, team, aim.x, aim.z) - K.sweepMargin &&
+        (match.kickedBy?.team===team || mine<sideReach(team.players,aim.x,aim.z,p))) {
       const mv = seek(pos.x, pos.z, aim.x, aim.z);
       // Вне штрафной руками нельзя — там кипер просто выносит ногой,
       // обычной механикой удара полевого игрока (aiKick через контакт)
@@ -1273,53 +1366,5 @@ function tryRush(p, dt, ball, match, gk, K, faceBall) {
     }
   }
 
-  // (2) 1в1: соперник ведёт мяч на нас, защитники не успевают
-  if (owner && owner.team !== team && dGoal < K.rushRange * p.ability.rush &&
-      Math.abs(bp.z) < K.rushMaxZ) {
-    let cover = Infinity;
-    for (const d of team.players) {
-      if (d === p) continue;
-      const dp = d.group.position;
-      cover = Math.min(cover, Math.hypot(dp.x - bp.x, dp.z - bp.z));
-    }
-    if (cover > K.rushGap) {
-      const dOpp = Math.hypot(bp.x - pos.x, bp.z - pos.z);
-      // Стоп-дистанция НЕ константа. Раскрытый вплотную вратарь проецируется
-      // на линию ворот как стена: с 8 м он накрывал 92% створа, с 10 м и
-      // дальше — все 100%, и мимо него было физически не попасть. Держим
-      // накрытие около половины створа: чем дальше от ворот, тем раньше стоп
-      const stop = Math.max(K.rushStop, K.rushCoverK * dGoal);
-      if (dOpp > stop) {
-        // Идём на сокращение угла — по линии мяч→центр ворот, но не дальше
-        // rushMaxDepth от линии: вратарь у центрального круга — это не выход
-        const t = interposePoint(goalX, 0, bp.x, bp.z,
-          Math.min(K.rushMaxDepth, Math.max(K.depthNear, dGoal - dOpp * 0.55)));
-        const mv = seek(pos.x, pos.z, t.x, t.z);
-        p.aiUpdate(dt, mv, {
-          sprint: true,
-          face: faceBall,
-          faceLock: true,   // на сокращении угла глаз с мяча не спускают
-          speedCap: K.lungeSpeed,
-        });
-        gk.rushing = true;
-        return true;
-      }
-      // Вплотную — «звезда»: раскрываемся, низом и по центру не пробить.
-      // Дальше сработает обычная проверка контакта (мяч влетит в зону рук).
-      // Клип здесь СВОЙ: раньше играл боковой бросок, и вратарь в момент
-      // выхода один на один валился вбок от мяча, летящего ему в живот.
-      if (!gk.diving) {
-        p.startKeeperDive(team.side, 0, {
-          dur: K.diveTime * 0.7,
-          speed: K.lungeSpeed * 0.5,
-          recover: K.recover,
-          clip: 'gk_block',
-          face: Math.atan2(bp.x - pos.x, bp.z - pos.z),
-        });
-        gk.diving = true;
-      }
-      return true;
-    }
-  }
   return false;
 }

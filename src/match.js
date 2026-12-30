@@ -32,6 +32,7 @@ import {requestSupport,supportAim} from './ai/request.js';
 import { Team } from './ai/team.js';
 import { updateFieldPlayer } from './ai/fieldplayer.js';
 import { updateKeeper, returnFromKick } from './ai/goalkeeper.js';
+import { outlet, freeWing } from './ai/save.js';
 import { distToBall, freeSpace, passPower, passTime } from './ai/steering.js';
 import { solveSpacePass } from './ai/passing.js';
 import { specialist } from './ai/patterns.js';
@@ -2255,7 +2256,7 @@ export class Match {
   }
 
   // ===== Вратарь с мячом в руках (Фаза 2, 22.07.2026) =====
-  // AI держит мяч holdTime и выносит с ноги. Вратарь ЧЕЛОВЕКА получает
+  // ИИ выбирает первый пас до holdTime. Вратарь ЧЕЛОВЕКА получает
   // управление и сам решает: УДАР — выбить ногой (сильно, на фланг/по стику),
   // ПАС / НА ХОД — бросить рукой (настильно и точно, в ноги партнёру). Не
   // выбрал за holdMaxHuman — выносим сами. Вылет мяча синхронён с кадром клипа.
@@ -2336,9 +2337,26 @@ export class Match {
       return;
     }
 
-    // AI-вратарь: подержал пару секунд — выносит с ноги на фланг
-    if (ai.holdAge >= K.holdTime && !ai.act) this._keeperPunt(p, null, 1);
-    p.aiUpdate(dt, { x: 0, z: 0 }, { face: Math.atan2(p.team.side, 0) });
+    // После подъёма ищем открытого партнёра. До начала замаха
+    // перепроверяем коридор, мяч остаётся в перчатках при развороте.
+    const C=K.outlet, scan=C.scan/p.ability.vision*(p.ability.traits.launch ? .8 : 1);
+    let face=ai.holdAge<K.pose.raise ? p.rot : Math.atan2(p.team.side,0);
+    if(ai.holdAge>=scan) {
+      if(ai.holdAge>=K.holdTime && !ai.clearDir)ai.clearDir=freeWing(p);
+      const pass=ai.clearDir ? null : outlet(p);
+      const dir=ai.clearDir || pass?.dir || freeWing(p);
+      face=Math.atan2(dir.x,dir.z);
+      const delta=Math.atan2(Math.sin(face-p.rot),Math.cos(face-p.rot));
+      if(Math.abs(delta)>C.turn*dt) {
+        face=p.rot+Math.sign(delta)*C.turn*dt;
+      } else if(pass) {
+        const clip=pass.lob ? K.puntClip : K.throwClip;
+        ai.act={type:pass.lob?'punt':'throw',pass,dir,power:pass.power,lift:pass.lift,release:clip.release};
+        p.playOneShot(pass.lob?'gk_dropkick':'gk_throw',clip.rate,clip.start);
+      } else if(ai.clearDir)this._keeperPunt(p,dir);
+      p.rot=face;
+    }
+    p.aiUpdate(dt, { x: 0, z: 0 }, {face,faceLock:true});
     p.holdBallInHands(this.ball, K.holdY);
   }
 
@@ -2349,19 +2367,11 @@ export class Match {
     return { x: p.team.side, z: 0 };
   }
 
-  // Выбить ногой: сильный высокий вынос. dir=null (AI) — на свободный фланг
+  // Выбить ногой по выбранному курсу.
   _keeperPunt(p, dir, charge = 1) {
     const K = CONFIG.ai.keeper;
-    const pos = p.group.position;
-    let d;
-    if (dir) {
-      const l = Math.hypot(dir.x, dir.z) || 1;
-      d = { x: dir.x / l, z: dir.z / l };
-    } else {
-      const zs = Math.abs(pos.z) > 2 ? Math.sign(pos.z) : (matchRandom.next() < 0.5 ? -1 : 1);
-      const dl = Math.hypot(p.team.side, zs * 0.55) || 1;
-      d = { x: p.team.side / dl, z: (zs * 0.55) / dl };
-    }
+    const l = Math.hypot(dir.x, dir.z) || 1;
+    const d = { x: dir.x / l, z: dir.z / l };
     const power = K.clearPower * (0.85 + 0.15 * Math.min(1, charge));
     p.ai.act = { type: 'punt', dir: d, power, lift: K.clearLift, release: K.puntClip.release };
     p.rot = Math.atan2(d.x, d.z);
