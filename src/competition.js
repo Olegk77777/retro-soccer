@@ -40,7 +40,18 @@ export function mountCompetition(menu,pack,{side,mode}) {
       return false;
     }
   };
-  const pick=el('sg-pair'), open=el('sg-cup'), gate=el('sound-gate');
+  const pick=el('sg-pair'), open=el('sg-cup'), gate=el('sound-gate'), again=el('sg-continue');
+  // Строка «Продолжить» на обложке. Турнир с афиши в ней не повторяем.
+  const resume=()=>{
+    const list=Object.keys(modes).filter(id=>!live || id!==kind(live)).map(read).filter(c=>c && currentGame(c));
+    const [c]=list;
+    again.hidden=!c;
+    if(!c)return;
+    const name=c=>kind(c)==='league'?'Лига корон':'Кубок мира';
+    again.lastChild.textContent=list.length>1?list.map(name).join(' · '):
+      name(c)+' · '+(currentGame(c).bronze?'Матч за 3-е место':stagesFor(c)[c.round]);
+    again.onclick=()=>show(kind(c));
+  };
   const update=(event=null)=>{
     live=event;
     const game=event && currentGame(event);
@@ -48,10 +59,11 @@ export function mountCompetition(menu,pack,{side,mode}) {
     const title=game?[event.version===3?'Лига корон':'Кубок мира',stage,whenAndWhere(game)].filter(Boolean).join(' · '):venue;
     pack.venue=title;
     el('mc-venue').textContent=el('sg-venue').textContent=title;
-    pick.textContent=game?'К таблице':'Выбрать команды';
+    pick.textContent=game?'К таблице':'Сменить команды';
     gate.classList.toggle('cup-fixture',!!game);
     for(const [i,b] of [...el('side-modes').children].entries())
       b.disabled=!!game && i<2 && pair[i]!==event.player;
+    resume();
     pressed(open,!!game);
     pressed(el('sg-match'),!game && !menu.series);
     if(game) {
@@ -76,8 +88,10 @@ export function mountCompetition(menu,pack,{side,mode}) {
     url.searchParams.set('pair',ids.join('-'));
     url.searchParams.delete('side');
     url.searchParams.set('sound',active(el('sg-sound'))?'1':'0');
+    url.searchParams.set('start','1');
     location.assign(url);
   };
+  el('competitions').addEventListener('close',resume);
   const view=mountCupView([...catalog,...clubs],pair,{
     get cup(){return cup;},
     get league(){return tab==='league';},
@@ -96,7 +110,7 @@ export function mountCompetition(menu,pack,{side,mode}) {
       detach();
       mode(false);
       view.close();
-      el('sg-yes').focus({preventScroll:true});
+      el('sg-yes').click();
     },
     prepare(){
       const game=currentGame(cup);
@@ -104,7 +118,7 @@ export function mountCompetition(menu,pack,{side,mode}) {
       history.replaceState(null,'',address(cup));
       update(cup);
       view.close();
-      el('sg-yes').focus({preventScroll:true});
+      el('sg-yes').click();
     },
   });
   function show(page=live?kind(live):tab){
@@ -120,6 +134,7 @@ export function mountCompetition(menu,pack,{side,mode}) {
   pick.onclick=()=>show(live?kind(live):'friendly');
   el('sg-match').onclick=()=>show('friendly');
   el('sg-penalties').onclick=()=>{detach();mode(true);};
+  resume();
   const game=cup && currentGame(cup);
   if(game && q.get(tab)===ticket(cup) && game.a===pair[0] && game.b===pair[1])update(cup);
   else if(q.has(tab))show(tab);

@@ -1,80 +1,16 @@
-/* Одна система окон поверх обложки и матча. */
-.curtain,#pause-card,#settings.show {
-  display:grid; grid-template-rows:minmax(0,1fr); grid-template-columns:minmax(0,1fr); place-items:center;
-  background:radial-gradient(ellipse at 70% 18%,#12326bb0,#03081aea 85%);
-  padding:max(2cqh,var(--safe-t)) max(3cqw,var(--safe-r)) max(2cqh,var(--safe-b)) max(3cqw,var(--safe-l));
-  --hit:clamp(44px,min(4cqw,6.5cqh),62px); --pad:clamp(16px,min(2.6cqw,3.2cqh),44px);
-  font:500 clamp(15px,min(1.42cqw,2.3cqh),23px)/1.32 var(--ui);
-}
-.curtain { position:absolute; inset:0; z-index:3; }
-.curtain > section,.settings-window,.pause-sheet,#leave-game {
-  position:relative; isolation:isolate; overflow:auto; max-height:100%; overscroll-behavior:contain;
-  touch-action:pan-y; scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent;
-  color:var(--ice); background:linear-gradient(122deg,#122c58 0,#0b1b39 42%,#0a1732 100%);
-  border:1px solid var(--line); border-radius:14px; box-shadow:0 22px 85px #02071682; padding:var(--pad);
-  width:min(100%,27em);
-}
-.curtain > section::before,.settings-window::before,.pause-sheet::before,#leave-game::before {
-  content:""; position:absolute; inset:0 0 auto; height:4px; z-index:2;
-  background:linear-gradient(112deg,#2766e5 0 63%,#fff 63% 64%,#fd4c32 64% 82%,#ffdf35 82%);
-}
-.curtain h2,#leave-game h2,.pause-sheet header strong,.settings-head h2 {
-  font:650 1.78em/1.18 var(--sport); text-transform:uppercase; margin:0; letter-spacing:.012em;
-}
+/* Окна поверх обложки и матча. Рамка, заголовки и кнопки — в shell.css. */
 .curtain p,#leave-game p { color:var(--muted); font-size:.97em; margin:.72em 0 1.48em; }
-.quick-sheet header,.pause-sheet header {
-  display:flex; justify-content:space-between; align-items:center; gap:.6em; margin-bottom:.94em;
-}
-#quick-close, #kick-back, #leave-confirm, #settings-close, .restore, #pause-exit {
-  min-height:var(--hit); border-radius:6px; padding:0 1em; font-weight:600;
-  background:#789ff31c; color:var(--ice); border:1px solid var(--line);
-}
-#quick-close { width:var(--hit); padding:0; border-radius:50%; }
-#level-modes,#duration-modes { display:grid; gap:.54em; }
-#duration-modes { grid-template-columns:1fr 1fr; }
-.quick-sheet button:not(.primary,#quick-close) {
-  justify-content:space-between; text-align:left; gap:.4em; padding:.88em .94em;
-  border:1px solid var(--line); border-radius:7px; background:#7baff514;
-  font-weight:600; min-height:var(--hit); line-height:1.2;
-}
-.quick-sheet small { display:block; color:var(--muted); font-size:.83em; font-weight:400; margin-top:.28em; }
-.quick-sheet button:not(.primary,#quick-close)[aria-pressed=true] { color:var(--lemon); border-color:var(--lemon); background:#ffda310c; }
-.quick-sheet button[aria-pressed=false] .glyph:last-child { visibility:hidden; }
-.quick-sheet h3, #setting-body h3 { color:var(--muted); margin:1.35em 0 .62em; text-transform:uppercase; font-size:.77em; letter-spacing:.08em; }
-#light-modes, #weather-modes { display:grid; gap:.46em; grid-template-columns:repeat(4,1fr); }
-#conditions-modes :is(#light-modes,#weather-modes) button {
-  flex-direction:column; justify-content:center; padding:.8em .24em; font-size:.88em;
-  min-width:0; text-align:center;
-}
-#conditions-modes .glyph:first-child { width:1.65em; height:1.65em; }
-#conditions-modes #random-conditions { margin:1.24em 0 .92em; width:100%; font-size:.9em; justify-content:flex-start; gap:.85em; }
-#random-conditions .glyph:last-child { margin-left:auto; }
-#quick-done { width:100%; justify-content:space-between; min-height:var(--hit); padding:.62em 1em; font-size:1.05em; }
+.pause-sheet header { display:flex; justify-content:space-between; align-items:center; gap:.6em; margin-bottom:.94em; }
 .kick-sides { display:flex; align-items:center; gap:.83em; margin-bottom:1.25em; color:#e4edff; font-weight:600; }
 #kick-tip { margin:0 0 1.5em; font-size:.93em; line-height:1.46; color:#cbdaf0; }
-.meter { height:5px; background:#a1b5f133; border-radius:5px; overflow:hidden; margin-bottom:1.4em; }
+.meter { height:5px; background:#a1b5f133; overflow:hidden; margin-bottom:1.4em; }
 .meter i { display:block; height:100%; width:var(--loaded,6%); background:var(--lemon); transition:width .26s ease; }
-@media (hover:hover) {
-  #quick-menu .quick-sheet button:not(.primary):hover, #kick-back:hover, #settings-close:hover,
-  #leave-confirm:hover, #pause-exit:hover, .restore:hover { background:#274376; }
-}
 @container (max-height:500px) {
-  .curtain { --pad:14px; --hit:38px; font-size:14px; }
-  .curtain .quick-sheet { width:min(100%,33em); }
-  .quick-sheet header { margin-bottom:.6em; }
-  .quick-sheet h2 { font-size:1.4em; }
-  .quick-sheet h3 { margin:.67em 0 .39em; }
-  .quick-sheet button:not(.primary,#quick-close) { padding:.57em .9em; }
-  #conditions-modes :is(#light-modes,#weather-modes) button { flex-direction:row; padding:.39em .2em; }
-  #conditions-modes #random-conditions { margin:.76em 0 .61em; }
+  .curtain { --pad:14px; font-size:14px; }
 }
 @container (max-width:470px) {
   .curtain { --pad:15px; font-size:15px; }
   .curtain h2 { font-size:1.48em; }
-  #light-modes,#weather-modes { gap:5px; }
-  .quick-sheet button:not(.primary,#quick-close) { padding:.85em .67em; }
-  #conditions-modes :is(#light-modes,#weather-modes) button { font-size:.84em; }
-  #conditions-modes #random-conditions { gap:.48em; }
 }
 #settings { display:none; }
 
@@ -178,18 +114,13 @@
 #setting-body .restore { margin-top:1.22em; font-size:.9em; }
 
 /* В справке одновременно видна только одна колонка клавиш. */
-.segments { display:flex; gap:.28em; padding:4px; border-radius:8px; background:#06132b99; margin:.6em 0; }
-.segments button {
-  border-radius:5px; flex:1; font-size:.88em; font-weight:600; color:var(--muted); min-height:var(--hit);
-}
-#guide-device [aria-pressed=true] { color:var(--night); background:var(--lemon); }
 #guide-topic { margin-bottom:.72em; }
-:is(#guide-topic,.section-tabs) [aria-pressed=true] { color:white; background:#2357b4; }
+:is(#guide-topic,.section-tabs) button[aria-pressed=true] { color:var(--ice); background:#2357b4; }
 #guide-list > div { display:flex; align-items:center; justify-content:space-between; gap:1em; padding:.57em 0; border-bottom:1px solid #a2bbec28; }
 #guide-list kbd { max-width:52%; font:600 .92em/1.24 var(--ui); color:#ffde49; text-align:right; }
 #guide-list p:last-child { margin-bottom:.3em; }
 @media (hover:hover) {
-  #setting-pages button:hover,.segments button[aria-pressed=false]:hover,
+  #setting-pages button:hover,
   .selector button:not(:disabled):hover,.option select:not(:disabled):hover { background-color:#284777; color:white; }
 }
 

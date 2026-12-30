@@ -564,6 +564,7 @@
   <link rel="stylesheet" href="./styles/review.css?v=play142">
   <link rel="stylesheet" href="./styles/shootout.css?v=play142">
   <link rel="stylesheet" href="./styles/display.css?v=play142">
+  <link rel="stylesheet" href="./styles/shell.css?v=aaa160">
   <link rel="stylesheet" href="./styles/lobby.css?v=play142">
   <link rel="stylesheet" href="./styles/menu.css?v=play142">
   <link rel="stylesheet" href="./styles/cup.css?v=crowns98">
@@ -575,6 +576,8 @@
   <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><path d="M2.5 5.5h19v13h-19Zm3 2.6h10v7.8h-10ZM18.6 9v.1m0 3v.1M7 21.5l1.4-3m8.6 3-1.4-3"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
@@ -606,8 +609,10 @@
 <script>
   // Заранее выбираем размер стекла, чтобы первый кадр не прыгал на планшете.
   try {
-    const full = localStorage.getItem('f98.fullscreen');
-    if (full === '1' || matchMedia('(pointer: coarse)').matches || navigator.standalone ||
+    // Выбор без корпуса раньше хранился вместе с полноэкранным режимом.
+    const cabinet = localStorage.getItem('f98.cabinet') ||
+      (localStorage.getItem('f98.fullscreen') === '1' ? '0' : '1');
+    if (cabinet === '0' || matchMedia('(pointer: coarse)').matches || navigator.standalone ||
         matchMedia('(display-mode: standalone)').matches)
       document.body.classList.add('tv-full');
   } catch { /* В локальном просмотрщике хранилище может быть отключено. */ }
@@ -906,52 +911,89 @@
 
   <!-- Нажатие старта одновременно даёт Safari жест для звука. -->
   <section id="sound-gate" aria-label="Главное меню" aria-busy="true" data-side="home">
-    <div class="cover-scene" aria-hidden="true">
-      <div class="arena"></div><div class="edition">98</div><div class="tracks"></div>
-      <div class="flood"></div><div class="paper"></div>
+    <!-- Афиша до готовности стадиона. Потом под меню работает живая сцена. -->
+    <div class="cover-poster" aria-hidden="true">
+      <div class="arena"></div>
       <div class="squad-art">
         <img alt="" class="runner away" src="./textures/tv/away.webp" decoding="async">
         <img alt="" class="runner home" src="./textures/tv/home.webp" decoding="async">
-        <img alt="" class="leather" src="./textures/tv/matchball.webp" decoding="async">
       </div>
-      <div class="air"></div><div class="veil"></div><div class="sparks"></div><div class="ribbon"></div>
+      <div class="air"></div>
     </div>
+    <div class="veil" aria-hidden="true"></div>
+    <h1 class="sr-only">Футбол 98</h1>
     <header class="cover-top">
       <img class="cover-title" src="./textures/tv/football98.svg?v=air86" alt="Футбол 98">
-      <nav id="cover-links" aria-label="Меню игры">
-        <button id="sg-cup" aria-controls="competitions" aria-pressed="false">Соревнования</button>
-        <button id="sg-match" aria-controls="competitions" aria-label="Товарищеский матч · сборные или клубы" aria-pressed="true">Матч</button>
-        <button id="sg-penalties" aria-pressed="false">Пенальти</button>
-        <button id="sg-roster">Составы</button>
-        <button id="sg-album">Альбом</button>
-      </nav>
       <div class="cover-tools">
         <button id="sg-sound" aria-pressed="true" aria-label="Звук матча"><svg class="glyph" aria-hidden="true"><use href="#i-sound"/></svg><svg class="glyph" aria-hidden="true"><use href="#i-mute"/></svg></button>
-        <button id="sg-settings" aria-label="Настройки"><svg class="glyph" aria-hidden="true"><use href="#i-gear"/></svg><span>Настройки</span></button>
-        <div id="screen-cover"></div>
+        <div id="screen-cover"><div id="screen-mode" class="segments" role="group" aria-label="Размер картинки"><button type="button" value="tv"><svg class="glyph" aria-hidden="true"><use href="#i-tv"/></svg><span>Телевизор</span></button><button type="button" value="full"><svg class="glyph" aria-hidden="true"><use href="#i-full"/></svg><span>Весь экран</span></button></div></div>
       </div>
     </header>
-    <div class="match-bill">
-      <div class="date-line"><i class="stripes"></i><span id="sg-venue">Подготовка матча</span><button id="sg-pair" aria-controls="competitions">Выбрать команды</button></div>
-      <h1 id="sg-teams" class="sr-only"></h1>
+    <nav class="menu-column" aria-label="Меню игры">
+      <i id="menu-cursor" aria-hidden="true"></i>
+      <button id="sg-yes"><strong>Играть</strong><span class="play-pair"><i></i><b id="sg-teams">Загружаем составы</b><i></i></span><svg class="glyph" aria-hidden="true"><use href="#i-play"/></svg><i class="play-load" aria-hidden="true"></i></button>
+      <div class="match-options" role="group" aria-label="Параметры матча">
+        <button id="sg-level"><span>Сложность</span><strong>Уровень</strong><i class="pips" aria-hidden="true"></i></button>
+        <button id="sg-duration"><span>Тайм</span><strong>Минуты</strong><i class="pips" aria-hidden="true"></i></button>
+        <button id="sg-weather" aria-expanded="false" aria-controls="quick-menu"><svg class="glyph" aria-hidden="true"><use href="#i-sun"/></svg><span>Условия</span><strong>Погода</strong><svg class="glyph" aria-hidden="true"><use href="#i-right"/></svg></button>
+      </div>
+      <div id="cover-links">
+        <button id="sg-continue" hidden><b>Продолжить</b><span></span></button>
+        <button id="sg-match" aria-controls="competitions" aria-pressed="true"><b>Выбор команд</b><span>Сборные и клубы</span></button>
+        <button id="sg-cup" aria-controls="competitions" aria-pressed="false"><b>Турниры</b><span>Кубок мира · Лига корон</span></button>
+        <button id="sg-penalties" aria-controls="pens-menu" aria-pressed="false"><b>Пенальти</b><span>Серия ударов</span></button>
+        <button id="sg-roster" aria-controls="match-book"><b>Составы и альбом</b><span>Навыки</span></button>
+        <button id="sg-settings" aria-controls="settings"><b>Настройки</b><span>Звук, картинка, помощь</span></button>
+      </div>
+    </nav>
+    <section class="fixture" aria-label="Матч на афише">
+      <div class="fixture-line"><i class="stripes"></i><span id="sg-venue">Подготовка матча</span><button id="sg-pair" aria-controls="competitions">Сменить команды</button></div>
       <div id="side-modes" role="group" aria-label="За кого играть">
-        <button value="home" aria-pressed="true" aria-label="Играть за хозяев"><i></i><b>Хозяева</b><span><svg class="glyph" aria-hidden="true"><use href="#i-pad"/></svg>Вы</span></button>
-        <button value="away" aria-pressed="false" aria-label="Играть за гостей"><i></i><b>Гости</b><span><svg class="glyph" aria-hidden="true"><use href="#i-pad"/></svg>Вы</span></button>
+        <button value="home" aria-pressed="true" aria-label="Играть за хозяев"><i></i><b>Хозяева</b><span>Вы</span></button>
+        <button value="away" aria-pressed="false" aria-label="Играть за гостей"><i></i><b>Гости</b><span>Соперник</span></button>
         <button value="watch" aria-pressed="false"><svg class="glyph" aria-hidden="true"><use href="#i-watch"/></svg>Режим зрителя</button>
       </div>
-      <div class="match-options" aria-label="Условия матча">
-        <button id="sg-level" data-quick="level" aria-expanded="false" aria-controls="quick-menu"><svg class="glyph" aria-hidden="true"><use href="#i-level"/></svg><span>Сложность</span><strong>Уровень</strong><svg class="glyph" aria-hidden="true"><use href="#i-down"/></svg></button>
-        <button id="sg-duration" data-quick="duration" aria-expanded="false" aria-controls="quick-menu"><svg class="glyph" aria-hidden="true"><use href="#i-clock"/></svg><span>Длительность</span><strong>Таймы</strong><svg class="glyph" aria-hidden="true"><use href="#i-down"/></svg></button>
-        <button id="sg-weather" data-quick="weather" aria-expanded="false" aria-controls="quick-menu"><svg class="glyph" aria-hidden="true"><use href="#i-sun"/></svg><span>Условия</span><strong>Погода</strong><svg class="glyph" aria-hidden="true"><use href="#i-down"/></svg></button>
-        <div id="sg-series" hidden><svg class="glyph" aria-hidden="true"><use href="#i-pitch"/></svg>По 5 ударов</div>
-      </div>
-      <button id="sg-yes" class="primary"><span>Начать матч</span><svg class="glyph" aria-hidden="true"><use href="#i-right"/></svg></button>
-    </div>
-    <div id="cover-pair" aria-label="Игроки в альбоме"></div>
-    <div class="cover-bottom">
+      <div id="cover-pair" aria-label="Игроки в альбоме"></div>
+    </section>
+    <footer class="cover-bottom">
       <div id="air-loading" role="status">Загружаем составы</div>
+      <p id="cover-note" aria-live="polite"></p>
+      <div class="key-hints" aria-hidden="true">
+        <span data-for="keys"><kbd>↑</kbd><kbd>↓</kbd>Выбрать</span><span data-for="keys"><kbd>Enter</kbd>Открыть</span>
+        <span data-for="pad"><kbd class="round">A</kbd>Открыть</span><span data-for="pad"><kbd class="round">B</kbd>Назад</span>
+      </div>
       <button id="sg-guide"><svg class="glyph" aria-hidden="true"><use href="#i-pad"/></svg>Управление</button>
-    </div>
+    </footer>
+    <!-- Подразделы занимают ту же колонку, стадион справа остаётся на виду. -->
+    <section id="quick-menu" class="column-page" role="dialog" aria-modal="true" aria-labelledby="quick-title" hidden>
+      <header><button id="quick-close" aria-label="Назад"><svg class="glyph" aria-hidden="true"><use href="#i-left"/></svg></button><h2 id="quick-title">Параметры матча</h2></header>
+      <div class="page-body">
+        <h3>Сложность</h3>
+        <div id="level-modes" role="group" aria-label="Сложность"></div>
+        <h3>Длина тайма</h3>
+        <div id="duration-modes" role="group" aria-label="Длина тайма"></div>
+        <div id="conditions-modes">
+          <h3>Начало матча</h3>
+          <div id="light-modes" role="group" aria-label="Время суток"></div>
+          <h3>Погода</h3>
+          <div id="weather-modes" role="group" aria-label="Погода"></div>
+          <button id="random-conditions" aria-pressed="false"><svg class="glyph" aria-hidden="true"><use href="#i-random"/></svg>Случайно<svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg></button>
+        </div>
+      </div>
+      <button class="primary" id="quick-done">Готово</button>
+      <p id="quick-wait">Загружаем параметры…</p>
+    </section>
+    <section id="pens-menu" class="column-page" role="dialog" aria-modal="true" aria-labelledby="pens-title" hidden>
+      <header><button id="pens-close" aria-label="Назад"><svg class="glyph" aria-hidden="true"><use href="#i-left"/></svg></button><h2 id="pens-title">Серия пенальти</h2></header>
+      <div class="page-body">
+        <p>По пять ударов у каждой команды. При равном счёте серия идёт до первого промаха. Ты и бьёшь, и стоишь в воротах.</p>
+        <div class="match-options" role="group" aria-label="Параметры серии">
+          <button id="pens-side"><span>За кого</span><strong></strong><i class="pips" aria-hidden="true"></i></button>
+          <button id="pens-level"><span>Сложность</span><strong></strong><i class="pips" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <button class="primary" id="pens-start">Начать серию</button>
+    </section>
     <section id="competitions" hidden role="dialog" aria-modal="true" aria-label="Соревнования">
       <div class="cup-shell">
         <header class="cup-nav">
@@ -964,22 +1006,6 @@
         <div id="cup-content"></div>
       </div>
     </section>
-    <div id="quick-menu" class="curtain" hidden>
-      <section class="quick-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
-        <header><h2 id="quick-title"></h2><button id="quick-close" aria-label="Закрыть"><svg class="glyph" aria-hidden="true"><use href="#i-close"/></svg></button></header>
-        <div id="level-modes" role="group" aria-label="Сложность" hidden></div>
-        <div id="duration-modes" role="group" aria-label="Длительность матча" hidden></div>
-        <div id="conditions-modes" hidden>
-          <h3>Начало матча</h3>
-          <div id="light-modes" role="group" aria-label="Время суток"></div>
-          <h3>Погода</h3>
-          <div id="weather-modes" role="group" aria-label="Погода"></div>
-          <button id="random-conditions" aria-pressed="false"><svg class="glyph" aria-hidden="true"><use href="#i-random"/></svg>Случайно<svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg></button>
-          <button class="primary" id="quick-done">Готово<svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg></button>
-        </div>
-        <p id="quick-wait">Загружаем параметры…</p>
-      </section>
-    </div>
     <div id="kick-wait" class="curtain" hidden>
       <section role="dialog" aria-modal="true" aria-labelledby="kick-title">
         <div class="kick-sides"><i class="stripes"></i><span id="kick-pair"></span></div>
@@ -990,6 +1016,7 @@
         <button id="kick-back"><svg class="glyph" aria-hidden="true"><use href="#i-left"/></svg>Назад</button>
       </section>
     </div>
+    <div class="ribbon" aria-hidden="true"></div>
   </section>
 
   <section id="match-book" role="dialog" aria-label="Составы и альбом" aria-modal="true" hidden>
@@ -1155,7 +1182,7 @@
       gate.removeAttribute('aria-busy');
       gate.classList.add('failed');
       document.getElementById('sg-yes').onclick=()=>location.reload();
-      document.querySelector('#sg-yes span').textContent='Загрузить заново';
+      document.querySelector('#sg-yes strong').textContent='Загрузить заново';
       document.getElementById('air-loading').textContent='Не удалось открыть меню';
       throw error;
     }

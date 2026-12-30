@@ -2,18 +2,30 @@ import {cupPortrait} from './strips.js';
 import {afterPicker} from './warmup.js';
 // Первый экран работает без WebGL, модели футболиста и даже без ответа
 // сервера о составе. Матч подхватывает уже сделанный выбор при подключении.
-import {el,active,pressed,icon,label,stepFocus,spatialFocus,focusable,cycle} from './menu-ui.js';
+import {el,active,pressed,icon,label,stepFocus,stepValue,spatialFocus,focusable,cycle} from './menu-ui.js';
 import {mountDisplay,appleTouch} from './display.js';
 import {mountMenuPad} from './menu-pad.js';
 import {mountSettings} from './settings.js';
 import {paintFlag} from './telecast.js';
 import {primeAudio,denyAudio} from './audioctx.js';
 
-const gate=el('sound-gate'),quick=el('quick-menu'),wait=el('kick-wait');
+const gate=el('sound-gate'),wait=el('kick-wait');
+const quick=el('quick-menu'),pens=el('pens-menu');
 const launch=el('sg-yes'),sound=el('sg-sound'),back=el('kick-back');
+const column=gate.querySelector('.menu-column'),cursor=el('menu-cursor');
 const query=new URLSearchParams(location.search);
 const sides=['home','away','watch'];
-let previous='home',pending,trigger,begin,failed=false;
+let previous='home',pending,trigger,owner,begin,failed=false,requested='';
+
+// Пункты главного экрана сверху вниз. Новый раздел добавляется одной строкой,
+// кнопку для него меню соберёт само. Пояснение видно в нижней строке экрана.
+const sections=[
+  {id:'sg-match',name:'Выбор команд',about:'Сборные чемпионата мира и клубы Лиги корон',open:()=>competition('friendly')},
+  {id:'sg-cup',name:'Турниры',about:'Группы, плей-офф и таблицы. Результат сохраняется после матча',open:()=>competition('cup')},
+  {id:'sg-penalties',name:'Пенальти',about:'По пять ударов, затем до первого промаха',open:()=>mode(true)},
+  {id:'sg-roster',name:'Составы и альбом',about:'Наклейки, навыки, тактика и личные финты',open:b=>request('showRoster',b)},
+];
+
 export const lobby={
   query,
   get open(){return !gate.classList.contains('hide');},
@@ -21,14 +33,15 @@ export const lobby={
   get device(){return document.body.classList.contains('menu-pad')?'pad':this.touch?'touch':'keys';},
   get side(){return sides.indexOf(gate.dataset.side);},
   get series(){return active(el('sg-penalties'));},
-  panel(){return !wait.hidden ? wait : !el('competitions').hidden ? el('competitions') : !quick.hidden ? quick : gate;},
+  // Стадион под меню виден только без раздела во весь экран.
+  get scene(){return this.open && !this.album?.open && !this.settings.opened() && el('competitions').hidden;},
+  panel(){return [wait,el('competitions'),quick,pens].find(node=>!node.hidden)||gate;},
   sound(on){pressed(sound,on);sound.title=on?'Выключить звук':'Включить звук';},
   storageWarning(){el('save-note').textContent='До закрытия вкладки';},
   progress(text,n){
-    const status=el('air-loading');
-    status.textContent=text;
+    el('air-loading').textContent=text;
     if(pending==='play')el('kick-stage').textContent=text;
-    if(n!=null)wait.style.setProperty('--loaded',n+'%');
+    if(n!=null)gate.style.setProperty('--loaded',n+'%');
   },
   ready(start){
     begin=start;
@@ -38,13 +51,13 @@ export const lobby={
     if(pending==='play')runPending();
   },
   navigate(key,backwards=false){
-    const panel=this.panel(),starter=panel===gate?launch:panel===wait?back:el('quick-close');
+    const panel=this.panel(),starter=panel===gate?launch:panel===wait?back:panel.querySelector('.primary');
     if(panel===el('competitions'))return this.cup.view.navigate(key,backwards);
     if(key==='Tab')stepFocus(panel,backwards);
     else if(key==='Escape'){
       if(panel===wait)back.click();
-      else if(panel===quick)closeQuick();
-      else launch.focus();
+      else if(panel===gate)launch.focus();
+      else closePage();
     } else if(key==='Enter'||key===' '){
       const current=document.activeElement;
       (panel.contains(current)&&current.matches('button')?current:starter).click();
@@ -55,76 +68,156 @@ export const lobby={
   },
 };
 
-// На афише номер команды, эмблема и кнопка старта имеют разную ширину.
-// Ход по строкам сохраняется при смене языка, режима и ширины окна.
+// --- Выбранный пункт ---
+// Жёлтая плашка одна на всю колонку. На сенсорном экране она остаётся
+// на «Играть», там выделение после возврата читалось бы как ошибка.
+let chosen=launch;
+function highlight(node=chosen) {
+  if(!column.contains(node) || lobby.device==='touch')node=launch;
+  chosen=node;
+  for(const b of column.querySelectorAll('.on'))b.classList.remove('on');
+  node.classList.add('on');
+  // Обложка могла открыться в скрытой вкладке, без размеров.
+  if(!node.offsetHeight)return;
+  const box=column.getBoundingClientRect(),r=node.getBoundingClientRect(),k=column.offsetWidth/box.width||1;
+  cursor.style.setProperty('--x',(r.left-box.left)*k+'px');
+  cursor.style.setProperty('--y',(r.top-box.top)*k+'px');
+  cursor.style.setProperty('--w',r.width*k+'px');
+  cursor.style.setProperty('--h',r.height*k+'px');
+}
+function note(text='') {el('cover-note').textContent=text;}
+column.addEventListener('focusin',e=>{
+  highlight(e.target);
+  note(e.target.dataset.about);
+});
+column.addEventListener('focusout',e=>{if(!column.contains(e.relatedTarget))highlight(launch);});
+// Мышь выбирает так же, как стрелки. Без движения руки выбор не прыгает,
+// даже если под неподвижным указателем поменялась раскладка.
+column.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse' || !(e.movementX||e.movementY))return;
+  const b=e.target.closest('button');
+  if(b && b!==document.activeElement)b.focus({preventScroll:true});
+},{passive:true});
+if(window.ResizeObserver)new ResizeObserver(()=>highlight()).observe(column);
+
+// Ряды собираются по видимой раскладке. Меню и титр с командами — два
+// столбца, на вертикальном экране они идут друг за другом.
+const middle=(node,axis)=>{const r=node.getBoundingClientRect();return axis==='x'?r.left+r.width/2:r.top+r.height/2;};
+function lines(selector) {
+  const rows=[];
+  for(const node of focusable(gate.querySelector(selector))){
+    const y=middle(node,'y'),row=rows.find(r=>Math.abs(r.y-y)<14);
+    if(row)row.push(node);
+    else rows.push(Object.assign([node],{y}));
+  }
+  return rows.sort((a,b)=>a.y-b.y).map(row=>row.sort((a,b)=>middle(a,'x')-middle(b,'x')));
+}
+let lastMenu=launch;
 function moveOnCover(key) {
-  const [home,away,watch]=el('side-modes').children;
-  const header=focusable(gate.querySelector('.cover-top'));
-  const pair=focusable(el('cover-pair')), options=focusable(gate.querySelector('.match-options'));
-  const rows=[header,...[home,away].filter(b=>!b.disabled).map(b=>[b]),[watch],options,[launch],[el('sg-guide')]];
-  if(!el('sg-pair').hidden)header.push(el('sg-pair'));
-  if(pair.length)rows.splice(pair[0].getBoundingClientRect().y<home.getBoundingClientRect().y?1:6,0,pair);
-  const b=document.activeElement;
-  const row=rows.find(r=>r.includes(b))||rows.find(r=>r[0]===launch);
+  const head=lines('.cover-top'),menu=lines('.menu-column'),match=lines('.fixture'),foot=lines('.cover-bottom');
+  const stacked=middle(match[0][0],'y')<middle(launch,'y');
+  const b=gate.contains(document.activeElement)?document.activeElement:launch;
+  const inMatch=match.some(row=>row.includes(b));
+  const chain=stacked?[...head,...match,...menu,...foot]:[...head,...(inMatch?match:menu),...foot];
+  const row=chain.find(r=>r.includes(b))||menu[0];
+  if(menu.some(r=>r.includes(b)))lastMenu=b;
   const dir=key==='ArrowLeft'||key==='ArrowUp'?-1:1;
-  if(key==='ArrowLeft'||key==='ArrowRight') {
-    if(row[0]===launch)return options[dir<0?0:options.length-1].focus();
+  if(key==='ArrowLeft'||key==='ArrowRight'){
+    const next=row[row.indexOf(b)+dir];
+    if(next)return next.focus();
+    if(!stacked && !inMatch && dir>0 && menu.includes(row))
+      return (match.flat().find(n=>n.closest('#side-modes') && active(n))||match[0][0]).focus();
+    if(!stacked && inMatch && dir<0)return lastMenu.focus();
     return cycle(row,row.indexOf(b),dir).focus();
   }
-  const next=cycle(rows,rows.indexOf(row),dir);
-  if(next===options)return (lobby.series?options[0]:options[1]).focus();
-  (next.find(active)||next[0]).focus();
+  const next=cycle(chain,chain.indexOf(row),dir);
+  const x=middle(b,'x');
+  (next.find(n=>active(n) && n.closest('#side-modes')) ||
+    [...next].sort((m,n)=>Math.abs(middle(m,'x')-x)-Math.abs(middle(n,'x')-x))[0]).focus();
+}
+
+// --- Подразделы в колонке ---
+function openPage(page,button,first) {
+  closePage();
+  owner=button;
+  column.classList.add('away');
+  button.setAttribute('aria-expanded','true');
+  page.hidden=false;
+  page.querySelector('.page-body').scrollTop=0;
+  first?.focus({preventScroll:true});
+}
+function closePage() {
+  const page=[quick,pens].find(node=>!node.hidden);
+  if(!page)return;
+  page.hidden=true;
+  column.classList.remove('away');
+  owner.setAttribute('aria-expanded','false');
+  if(page===pens)mode(false);
+  owner.focus({preventScroll:true});
 }
 
 function updateAction() {
   const watch=gate.dataset.side==='watch';
-  launch.querySelector('span').textContent=failed?'Загрузить заново':lobby.series
-    ? (watch?'Смотреть серию':'Начать серию') : (watch?'Смотреть матч':'Начать матч');
-  el('sg-duration').hidden=lobby.series;
-  el('sg-series').hidden=!lobby.series;
+  launch.querySelector('strong').textContent=failed?'Загрузить заново':watch?'Смотреть':'Играть';
+  el('pens-start').textContent=watch?'Смотреть серию':'Начать серию';
   lobby.guideTopic=lobby.series?'set':'attack';
 }
 function side(id) {
   if(id!=='watch')previous=id;
   gate.dataset.side=id;
-  for(const b of el('side-modes').children){
+  const list=[...el('side-modes').children];
+  for(const b of list){
     pressed(b,b.value===id);
-    if(b.value!=='watch')b.querySelector('span').lastChild.textContent=b.value===id?'Вы':'Играть';
+    if(b.value!=='watch')b.querySelector('span').textContent=b.value===id?'Вы':b.disabled||id==='watch'?'':'Соперник';
   }
+  const own=list[sides.indexOf(id)],tile=el('pens-side');
+  tile.querySelector('strong').textContent=id==='watch'?'Смотрю':own.querySelector('b').textContent;
+  pips(tile,3,sides.indexOf(id));
   lobby.game?.match.chooseTeam(lobby.side);
   updateAction();
 }
 function mode(series) {
+  if(series===lobby.series)return;
   pressed(el('sg-penalties'),series);
   pressed(el('sg-match'),!series);
   updateAction();
+  if(series)openPage(pens,el('sg-penalties'),el('pens-start'));
+  else if(!pens.hidden)closePage();
 }
 function teams(pack) {
   if(!pack.teams)throw Error('Нет составов для матча');
   el('sg-venue').textContent=pack.venue;
   if(pack.pair && query.has('pair')) {
-    for(const [i,id] of pack.pair.entries()){
-      const photo=gate.querySelector('.runner.'+sides[i]);
-      photo.classList.remove('arrived');
-      photo.src=cupPortrait(id,pack.teams[i],i)+new URL(import.meta.url).search;
-    }
+    for(const [i,id] of pack.pair.entries())
+      gate.querySelector('.runner.'+sides[i]).src=cupPortrait(id,pack.teams[i],i)+new URL(import.meta.url).search;
   }
-  // Оставляем место под плашку «Вы» и соседнюю кнопку зрителя при повороте экрана.
+  // Длинное название уменьшаем, чтобы рядом осталось место для метки «Вы».
   const longest=Math.max(...pack.teams.map(t=>t.name.length));
   el('side-modes').dataset.width=longest>13?'wide':longest>8?'medium':'normal';
-  el('sg-teams').textContent=pack.teams.map(team=>team.name).join(' — ');
-  el('kick-pair').textContent=el('sg-teams').textContent;
+  el('sg-teams').textContent=el('kick-pair').textContent=pack.teams.map(team=>team.name).join(' — ');
+  const flags=launch.querySelectorAll('.play-pair i');
   for(const [i,team] of pack.teams.entries()) {
     const b=el('side-modes').children[i];
     b.querySelector('b').textContent=team.name;
+    b.style.setProperty('--kit',team.colors.primary);
     b.setAttribute('aria-label','Играть за '+(team.club?'клуб ':'сборную ')+team.name);
     paintFlag(b.querySelector('i'),team);
+    paintFlag(flags[i],team);
   }
+  side(gate.dataset.side);
 }
 
+// --- Параметры матча ---
 const groups={level:'difficulty',duration:'duration',light:'light',weather:'weather'};
-const hints={rookie:'Больше времени на решение',amateur:'Соперник быстрее вступает в отбор',pro:'Плотная опека и быстрый розыгрыш'};
+const hints={rookie:'Новичок. Больше времени на решение',amateur:'Любитель. Соперник быстрее вступает в отбор',pro:'Профессионал. Плотная опека и быстрый розыгрыш'};
 const symbols={morning:'sunset',day:'sun',evening:'sunset',night:'moon',dry:'sun',rain:'rain',snow:'snow',fog:'fog'};
+function pips(tile,count,index) {
+  tile.querySelector('.pips').replaceChildren(...Array.from({length:count},(_,i)=>{
+    const dot=document.createElement('i');
+    dot.classList.toggle('lit',i===index);
+    return dot;
+  }));
+}
 function refresh() {
   const random=el('set-conditions').value==='random';
   for(const [id,name] of Object.entries(groups)){
@@ -132,10 +225,14 @@ function refresh() {
     const hidden=random && (id==='light' || id==='weather');
     for(const b of el(id+'-modes').children)pressed(b,!hidden && select.value===b.value);
   }
-  const level=el('set-difficulty'),weather=el('set-weather'),light=el('set-light');
+  const level=el('set-difficulty'),time=el('set-duration'),weather=el('set-weather'),light=el('set-light');
+  for(const id of ['sg-level','pens-level']){
+    el(id).querySelector('strong').textContent=level.value==='pro'?'Профи':label(level);
+    pips(el(id),level.length,level.selectedIndex);
+  }
+  el('sg-duration').querySelector('strong').textContent='2 × '+label(time);
+  pips(el('sg-duration'),time.length,time.selectedIndex);
   const summary=random?'Случайно':label(light)+' · '+label(weather);
-  el('sg-level').querySelector('strong').textContent=level.value==='pro'?'Профи':label(level);
-  el('sg-duration').querySelector('strong').textContent='2 × '+label(el('set-duration'));
   const button=el('sg-weather');
   button.dataset.random=String(random);
   button.querySelector('span').textContent=random?'':label(light);
@@ -148,54 +245,43 @@ function refresh() {
 }
 function mountChoices() {
   for(const [id,name] of Object.entries(groups)){
-    const modal=id==='level'||id==='duration';
     const list=el(id+'-modes'),select=el('set-'+name);
     for(const {text,value} of select.options) {
       const b=document.createElement('button');
       b.value=value;
-      if(!modal)b.append(icon(symbols[value]));
+      if(symbols[value])b.append(icon(symbols[value]));
       if(value==='rain')b.id='rain-toggle';
-      const words=document.createElement('span');
-      words.textContent=id==='duration'?'2 × '+text:text;
-      if(id==='duration'||hints[value]) {
-        const note=document.createElement('small');
-        note.textContent=id==='duration'?value+' мин за матч':hints[value];
-        words.append(note);
-      }
-      b.append(words);
-      if(modal)b.append(icon('check'));
+      b.append(id==='duration'?'2 × '+text:text);
+      if(hints[value])b.title=hints[value];
       b.onclick=()=>{
         // Повторное нажатие снимает осадки или туман только при ручном выборе.
         const off=id==='weather' && select.value===value && el('set-conditions').value==='manual';
         select.value=off?'dry':value;
         select.dispatchEvent(new Event('change',{bubbles:true}));
-        if(modal)closeQuick();
       };
       list.append(b);
     }
-    if(modal)select.addEventListener('change',refresh);
+    if(id==='level'||id==='duration')select.addEventListener('change',refresh);
   }
+  // Уровень и время меняются прямо на плитке, без отдельного окна.
+  for(const id of ['sg-level','pens-level'])el(id).onclick=()=>{
+    stepValue(el('set-difficulty'),1);
+    note(hints[el('set-difficulty').value]);
+  };
+  el('sg-duration').onclick=()=>{
+    stepValue(el('set-duration'),1);
+    note('Матч идёт '+el('set-duration').value+' минут без перерыва');
+  };
+  el('sg-level').dataset.about='Сложность соперника. Нажатие меняет уровень';
+  el('sg-duration').dataset.about='Длина одного тайма. Нажатие меняет время';
   lobby.refresh=refresh;
   refresh();
-  if(!quick.hidden)showQuick(trigger);
+  el('quick-wait').hidden=true;
+  for(const node of quick.querySelectorAll('.page-body,.primary'))node.hidden=false;
+  if(!quick.hidden)showConditions();
 }
-function showQuick(button) {
-  trigger=button;
-  button.setAttribute('aria-expanded','true');
-  const key=button.dataset.quick;
-  el('quick-title').textContent={level:'Сложность',duration:'Длина тайма',weather:'Условия матча'}[key];
-  const group=el((key==='weather'?'conditions':key)+'-modes');
-  for(const id of ['level-modes','duration-modes','conditions-modes'])el(id).hidden=!lobby.prefs || el(id)!==group;
-  el('quick-wait').hidden=!!lobby.prefs;
-  quick.hidden=false;
-  quick.firstElementChild.scrollTop=0;
-  (group.querySelector('[aria-pressed=true]')||el('quick-close')).focus({preventScroll:true});
-}
-function closeQuick() {
-  if(quick.hidden)return;
-  quick.hidden=true;
-  trigger.setAttribute('aria-expanded','false');
-  trigger.focus({preventScroll:true});
+function showConditions() {
+  openPage(quick,el('sg-weather'),el('conditions-modes').querySelector('[aria-pressed=true]')||el('quick-close'));
 }
 
 function request(action,button) {
@@ -226,6 +312,7 @@ function runPending() {
   wait.hidden=true;
   if(action==='play'){
     begin(active(sound));
+    closePage();
     el('match-wipe')?.remove();
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
       const wipe=document.createElement('div');
@@ -250,27 +337,43 @@ function fail(error){
   updateAction();
   lobby.progress(/WebGL.*context/i.test(error?.message)?'Нужен WebGL 2':'Не удалось загрузить матч');
 }
+function competition(page) {
+  if(lobby.cup)lobby.cup.show(page);
+  else requested=page;
+}
 
 mountDisplay(lobby);
 lobby.settings=mountSettings(lobby);
 lobby.pad=mountMenuPad(lobby);
 lobby.sound(query.get('sound')!=='0');
+gate.classList.toggle('taps',lobby.touch);
+for(const {id,name,about,open} of sections){
+  let b=el(id);
+  if(!b){
+    b=document.createElement('button');
+    b.id=id;
+    b.append(document.createElement('b'));
+    b.firstChild.textContent=name;
+    el('sg-settings').before(b);
+  }
+  b.dataset.about=about;
+  b.onclick=()=>open(b);
+}
+el('sg-settings').dataset.about='Звук, изображение, помощь и управление';
 side(sides.includes(query.get('side'))?query.get('side'):'home');
-mode(query.get('mode')==='pens');
 for(const button of el('side-modes').children)
   button.onclick=()=>side(button.value==='watch' && active(button)?previous:button.value);
-for(const b of gate.querySelectorAll('[data-quick]'))b.onclick=()=>showQuick(b);
-el('quick-close').onclick=el('quick-done').onclick=closeQuick;
-quick.onclick=e=>{if(e.target===quick)closeQuick();};
-let requestedCup='';
-el('sg-cup').onclick=()=>{requestedCup='cup';};
-el('sg-pair').onclick=()=>{requestedCup='friendly';};
-el('sg-match').onclick=()=>{requestedCup='friendly';};
-el('sg-penalties').onclick=()=>mode(true);
-el('sg-roster').onclick=e=>request('showRoster',e.currentTarget);
-el('sg-album').onclick=e=>request('showCards',e.currentTarget);
+el('pens-side').onclick=()=>{
+  const list=[...el('side-modes').children].filter(b=>!b.disabled);
+  side(cycle(list,list.findIndex(active),1).value);
+};
+for(const node of quick.querySelectorAll('.page-body,.primary'))node.hidden=true;
+el('sg-weather').onclick=showConditions;
+el('sg-weather').dataset.about='Время суток и погода. Стадион меняется сразу';
+for(const id of ['quick-close','quick-done','pens-close'])el(id).onclick=closePage;
+el('sg-pair').onclick=()=>competition('friendly');
+el('pens-start').onclick=launch.onclick=()=>request('play',launch);
 sound.onclick=()=>lobby.sound(!active(sound));
-launch.onclick=()=>request('play',launch);
 back.onclick=()=>{
   if(pending==='play')denyAudio();
   wait.hidden=true;
@@ -287,20 +390,6 @@ window.addEventListener('keydown',e=>{
   if(!e.repeat || e.key.startsWith('Arrow') || e.key.startsWith('Page'))lobby.navigate(e.key,e.shiftKey);
 },true);
 
-const art=gate.querySelector('.squad-art');
-for(const photo of art.querySelectorAll('img')){
-  const show=()=>photo.classList.add('arrived');
-  photo.addEventListener('load',show);
-  if(photo.complete)show();
-}
-const parallax=matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)');
-gate.addEventListener('pointermove',e=>{
-  if(!parallax.matches || e.pointerType!=='mouse' || lobby.panel()!==gate)return;
-  const x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;
-  art.style.transform='translate3d('+(-x*1.5)+'%,'+(-y*1.4)+'%,0)';
-},{passive:true});
-gate.addEventListener('pointerleave',()=>{art.style.transform='';});
-
 // Один опрос контроллера на кадр. После сборки это делает цикл матча.
 let last=performance.now();
 function earlyPad(now) {
@@ -312,6 +401,17 @@ function earlyPad(now) {
 }
 requestAnimationFrame(earlyPad);
 gate.removeAttribute('aria-busy');
+highlight(launch);
+if(query.get('mode')==='pens')mode(true);
+else if(lobby.device!=='touch')launch.focus({preventScroll:true});
+// Команды выбраны на прошлой странице, матч начинается без второго нажатия.
+// Отметку сразу убираем, обновление страницы вернёт на обложку.
+if(query.has('start')){
+  const url=new URL(location.href);
+  url.searchParams.delete('start');
+  history.replaceState(null,'',url);
+  request('play',launch);
+}
 performance.mark('menu-ready');
 gate.dispatchEvent(new Event('menu-ready'));
 
@@ -325,11 +425,8 @@ const pack=Promise.all([import('./pack.js'),import('./competition.js')]).then(([
   teams(PACK);
   if(PACK.catalog) {
     lobby.cup=mountCompetition(lobby,PACK,{side,mode});
-    if(requestedCup && !pending)lobby.cup.show(requestedCup);
-  } else {
-    el('sg-pair').hidden=el('sg-cup').hidden=true;
-    el('sg-match').onclick=()=>mode(false);
-  }
+    if(requested && !pending)lobby.cup.show(requested);
+  } else el('sg-pair').hidden=el('sg-match').hidden=el('sg-cup').hidden=true;
 });
 const album=Promise.all([pack,import('./album.js')]).then(([,module])=>{
   lobby.album=module.mountAlbum(lobby);

@@ -1,0 +1,113 @@
+/* Единая оболочка меню. Цвета, шаг, кнопки, окна и движение описаны один
+   раз, экраны берут готовые роли и добавляют только свою раскладку.
+   Oswald — заголовки и пункты, системный шрифт — пояснения,
+   Match 98 Air — эфир и числа, Match 98 Print — только наклейки. */
+#tv-screen {
+  --night:#071128; --deep:#040a1b; --panel:#0b1a40; --raise:#15306b;
+  --line:#9dbcff3b; --hair:#ffffff1f;
+  --lemon:#ffdd36; --ink:#0c1530; --ice:#f6f8ff; --muted:#b9c8e6; --good:#7ee6b4; --bad:#ff8d7e;
+  --tricolor:linear-gradient(112deg,#2766e5 0 63%,#fff 63% 64%,#fd4c32 64% 82%,#ffdf35 82%);
+  --sport:Oswald,"Arial Narrow",sans-serif;
+  --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  --skew:-6deg; --r:3px;
+  --fast:.14s; --slow:.22s; --snap:cubic-bezier(.2,.8,.2,1);
+  --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+.front #tv { padding:0; gap:0; }
+.front #tv-panel, .front #tv-glass, .front #tv::after { display:none; }
+.front #tv-screen { border-radius:0; box-shadow:none; background:#060f26; }
+#sound-gate, #pause-card, #settings {
+  position:absolute; inset:0; z-index:34; box-sizing:border-box;
+  font-family:var(--ui); color:var(--ice); -webkit-tap-highlight-color:transparent;
+}
+:where(#sound-gate,#settings,#pause-card) button {
+  border:0; padding:0; appearance:none; border-radius:0; background:none;
+  color:inherit; display:inline-flex; align-items:center; justify-content:center; gap:.55em;
+  font:inherit; cursor:pointer; touch-action:manipulation;
+  transition:color var(--fast),background-color var(--fast),border-color var(--fast),transform var(--fast) var(--snap);
+}
+.glyph {
+  width:1.28em; height:1.28em; flex:none; fill:none; stroke:currentColor;
+  stroke-width:1.85; stroke-linejoin:round; stroke-linecap:round;
+}
+.stripes {
+  display:inline-block; flex:none; width:2em; height:.91em; transform:skewX(-23deg);
+  background:linear-gradient(90deg,#488bff 28%,transparent 28% 36%,#ff4b36 36% 64%,transparent 64% 72%,var(--lemon) 72%);
+}
+.sr-only, :is(#screen-cover,#screen-settings,#screen-pause) #key-full b {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+
+/* Главное действие — жёлтая скошенная плашка. Скос живёт на подложке,
+   буквы и область нажатия остаются прямыми. */
+:where(#sound-gate,#settings,#pause-card) .primary {
+  position:relative; z-index:0; color:var(--ink); min-height:var(--hit,46px); padding:.6em 1.3em;
+  font:700 1.25em/1.16 var(--sport); text-transform:uppercase; letter-spacing:.018em;
+}
+.primary::before {
+  content:""; position:absolute; inset:0 .28em; z-index:-1; background:var(--lemon);
+  transform:skewX(var(--skew)); transition:background-color var(--fast);
+}
+.primary .glyph:last-child { stroke-width:2.3; }
+
+/* Окно поверх поля. Верхняя кромка в три цвета — общий знак игры. */
+.curtain,#pause-card,#settings.show {
+  display:grid; grid-template-rows:minmax(0,1fr); grid-template-columns:minmax(0,1fr); place-items:center;
+  padding:max(2cqh,var(--safe-t)) max(3cqw,var(--safe-r)) max(2cqh,var(--safe-b)) max(3cqw,var(--safe-l));
+  --hit:clamp(44px,min(4cqw,6.5cqh),62px); --pad:clamp(16px,min(2.6cqw,3.2cqh),44px);
+  font:500 clamp(15px,min(1.42cqw,2.3cqh),23px)/1.32 var(--ui);
+}
+.curtain { position:absolute; inset:0; z-index:3; background:#040a1bcc; }
+.curtain > section,.settings-window,.pause-sheet,#leave-game {
+  position:relative; isolation:isolate; overflow:auto; max-height:100%; overscroll-behavior:contain;
+  touch-action:pan-y; scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent;
+  color:var(--ice); background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
+  box-shadow:0 24px 80px #02071682; padding:var(--pad); width:min(100%,27em);
+}
+.curtain > section::before,.settings-window::before,.pause-sheet::before,#leave-game::before,.ribbon {
+  content:""; position:absolute; inset:0 0 auto; height:4px; z-index:2; background:var(--tricolor);
+}
+.curtain h2,#leave-game h2,.pause-sheet header strong,.settings-head h2,.column-page h2 {
+  font:700 1.78em/1.12 var(--sport); text-transform:uppercase; margin:0; letter-spacing:.006em;
+}
+
+/* Второстепенные кнопки. Прозрачная подложка, тонкая линия. */
+.line-button, #kick-back, #leave-confirm, #settings-close, .restore, #pause-exit {
+  min-height:var(--hit); border-radius:var(--r); padding:0 1em; font-weight:600;
+  background:#789ff31c; color:var(--ice); border:1px solid var(--line);
+}
+
+/* Выбор одного значения из ряда. */
+.segments { display:flex; gap:2px; padding:3px; border-radius:var(--r); background:#040a1b8c; margin:.6em 0; }
+.segments button {
+  border-radius:2px; flex:1; font-size:.88em; font-weight:600; color:var(--muted); min-height:var(--hit);
+}
+.segments button[aria-pressed=true] { color:var(--ink); background:var(--lemon); }
+
+@media (hover:hover) {
+  .primary:hover::before { background:#ffea73; }
+  :is(.line-button,#kick-back,#settings-close,#leave-confirm,#pause-exit,.restore):hover { background:var(--raise); }
+  .segments button[aria-pressed=false]:hover { background:var(--raise); color:var(--ice); }
+}
+#tv-screen :is(#sound-gate,#pause-card,#settings) button:active { transform:scale(.98); transition-duration:.05s; }
+
+/* Всё движение меню. Окно приходит на 16 пикселей, список не дробится
+   на отдельные выходы. Ни одна кнопка не ждёт конца анимации. */
+@keyframes spin { to { transform:rotate(360deg); } }
+@keyframes page-in { from { transform:translateX(-16px); opacity:0; } }
+@keyframes rise-in { from { transform:translateY(16px); opacity:0; } }
+@keyframes air-in { from { opacity:0; } }
+@media (prefers-reduced-motion:no-preference) {
+  .curtain, #pause-card, #settings.show { animation:air-in var(--fast) ease-out; }
+  .curtain > section, #leave-game, .pause-sheet, .settings-window { animation:rise-in var(--slow) var(--snap); }
+  #setting-body section, #guide-list, .column-page { animation:page-in .18s var(--snap); }
+  #match-book > :is(#album,#dossier,#roster) { animation:air-in var(--slow) var(--snap); }
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(#sound-gate,#pause-card,#settings,#match-book) *,
+  :is(#sound-gate,#pause-card,#settings,#match-book) *::before,
+  :is(#sound-gate,#pause-card,#settings,#match-book) *::after {
+    transition:none !important; animation:none !important;
+  }
+}

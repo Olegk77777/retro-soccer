@@ -1,16 +1,6 @@
 /* Кубок и выбор пары. Весь экран прокручивается и на коротком дисплее. */
 /* При возврате из протокола фокус не должен сдвигать всю афишу. */
 .front #tv-screen, #sound-gate { overflow:clip; }
-#cover-links { gap:1.35cqw; }
-#cover-links button { white-space:nowrap; font-size:min(1.1em,1.62cqw); }
-#sg-pair {
-  border-bottom:1px solid #ffdf5377; min-height:2em; font:600 1em var(--sport);
-  color:var(--lemon); text-transform:uppercase; white-space:nowrap;
-}
-#sg-venue { display:none; }
-.cup-fixture #sg-venue { display:inline; text-transform:uppercase; }
-.cup-fixture #side-modes button:disabled { cursor:default; pointer-events:none; }
-.cup-fixture #side-modes button:disabled span { display:none; }
 #competitions {
   position:absolute; inset:0; z-index:2; color:var(--ice); overflow:auto;
   touch-action:pan-y; overscroll-behavior:contain; scrollbar-width:thin;
@@ -121,7 +111,7 @@
 .cup-await small { font:.78em var(--ui); }
 @media (hover:hover) {
   .cup-grid button:not(:disabled):not([aria-pressed=true]):hover,.cup-letters button:not([aria-pressed=true]):hover { background:#2459ab; }
-  .cup-nav button:hover,.cup-toggle button:hover,#sg-pair:hover,.cup-link:hover { color:#fffabe; }
+  .cup-nav button:hover,.cup-toggle button:hover,.cup-link:hover { color:#fffabe; }
 }
 @container (max-width:1130px) {
   .cup-grid,.cup-tables { gap:.45em; }
@@ -188,21 +178,6 @@
   .cup-ratings,.cup-info { display:none; }
   .cup-pool button { scroll-margin-top:7em; }
 }
-#side-modes[data-width=medium] button:not([value=watch]) { font-size:min(4.95cqw,9cqh); }
-#side-modes[data-width=wide] button:not([value=watch]) { font-size:min(3.87cqw,8cqh); }
-@container (aspect-ratio < 1/1) {
-  #cover-links button { font-size:min(3.45cqw,1em); padding-inline:0; letter-spacing:.015em; }
-  #side-modes button:not([value=watch]) { font-size:min(8cqw,6.1cqh); }
-  #side-modes[data-width=medium] button:not([value=watch]) { font-size:min(6.56cqw,5.4cqh); }
-  #side-modes[data-width=wide] button:not([value=watch]) { font-size:min(4.63cqw,4.4cqh); }
-  #side-modes button[value=watch] { width:22%; line-height:1.15; flex-direction:column; }
-}
-@container (max-width:820px) and (min-aspect-ratio:1/1) {
-  #cover-links { gap:1cqw; }
-  #cover-links button { font-size:1.71cqw; letter-spacing:0; padding-inline:0; }
-  .cover-top { gap:1.1cqw; }
-}
-
 /* Лига корон. Один и тот же щит на афише, в таблице и в эфире. */
 #tv-screen .flag.crest {
   aspect-ratio:1; background-color:transparent !important; box-shadow:none;
