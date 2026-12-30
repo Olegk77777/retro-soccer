@@ -2,7 +2,7 @@ import {cupPortrait} from './strips.js';
 import {afterPicker} from './warmup.js';
 // Первый экран работает без WebGL, модели футболиста и даже без ответа
 // сервера о составе. Матч подхватывает уже сделанный выбор при подключении.
-import {el,active,pressed,icon,label,stepFocus,stepValue,spatialFocus,focusable,cycle,slideCursor} from './menu-ui.js';
+import {el,active,pressed,symbols,icon,label,stepFocus,stepValue,spatialFocus,focusable,cycle,slideCursor} from './menu-ui.js';
 import {mountDisplay,appleTouch} from './display.js';
 import {mountMenuPad} from './menu-pad.js';
 import {mountSettings} from './settings.js';
@@ -184,7 +184,6 @@ function teams(pack) {
 // --- Параметры матча ---
 const groups={level:'difficulty',duration:'duration',light:'light',weather:'weather'};
 const hints={rookie:'Новичок. Больше времени на решение',amateur:'Любитель. Соперник быстрее вступает в отбор',pro:'Профессионал. Плотная опека и быстрый розыгрыш'};
-const symbols={morning:'sunset',day:'sun',evening:'sunset',night:'moon',dry:'sun',rain:'rain',snow:'snow',fog:'fog'};
 function pips(tile,count,index) {
   tile.querySelector('.pips').replaceChildren(...Array.from({length:count},(_,i)=>{
     const dot=document.createElement('i');
@@ -193,6 +192,7 @@ function pips(tile,count,index) {
   }));
 }
 function refresh() {
+  lobby.settings.sync();
   const random=el('set-conditions').value==='random';
   for(const [id,name] of Object.entries(groups)){
     const select=el('set-'+name);

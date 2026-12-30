@@ -74,7 +74,7 @@ body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz
   font:500 min(3.52cqw,2.55cqh)/1.2 var(--tv-font);
   overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
   scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent; color:var(--ice);
-  background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
+  background:var(--sheet); border:1px solid var(--line); border-radius:var(--r);
   box-shadow:0 0 0 100vmax #040a1bb8,0 24px 80px #02071682;
 }
 #tactics header {

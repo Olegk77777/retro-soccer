@@ -1,59 +1,80 @@
 // В каждый момент открыта одна страница. Обложка и пауза пользуются одними
 // и теми же полями, включая регуляторы экрана и мгновенный просмотр погоды.
-import {el,pressed,stepFocus,stepValue,icon,focusable,cycle} from './menu-ui.js';
+import {el,pressed,pick,symbols,stepFocus,stepValue,icon,focusable,cycle} from './menu-ui.js';
 import {mountGuide} from './guide.js';
 
+// Новый переключатель добавляется одной строкой: раздел, ключ, название и
+// пояснение. Выбор хранится в f98.<ключ>, игра читает lobby.flags.<ключ>.
+export const flags=[
+  ['assist','coach','Подсказки в матче','Чтобы повторить, включи заново'],
+];
+function addFlag([page,id,name,about]) {
+  const row=document.createElement('div'),label=document.createElement('label'),select=document.createElement('select');
+  const small=document.createElement('small');
+  row.className='option';
+  small.textContent=about;
+  label.append(name,small);
+  label.htmlFor=select.id='set-'+id;
+  select.add(new Option('Вкл','1'));
+  select.add(new Option('Выкл','0'));
+  row.append(label,select);
+  [...el('options-'+page).querySelectorAll('.option')].pop().after(row);
+}
+
+// Короткий список виден целиком, значение ставится одним нажатием. Само
+// поле остаётся под ним для стрелок, геймпада и чтения с экрана.
+const strips=[];
 function enhanceSelect(select) {
-  const row=select.parentNode;
-  const name=row.querySelector('label').firstChild.textContent;
-  if(select.options.length===2 && select.options[0].value==='1' && select.options[1].value==='0') {
-    const sw=document.createElement('button');
-    sw.type='button';
-    sw.id=select.id+'-switch';
-    sw.setAttribute('role','switch');
-    sw.setAttribute('aria-label',name);
-    row.querySelector('label').htmlFor=sw.id;
-    const sync=()=>sw.setAttribute('aria-checked',String(select.value==='1'));
-    select.hidden=true;
-    sw.onclick=()=>stepValue(select,1);
-    select.addEventListener('change',sync);
-    sync();
-    row.append(sw);
-    return;
-  }
-  row.classList.add('choice');
-  const field=document.createElement('div');
-  field.className='selector';
-  const arrow=dir=>{
+  const row=select.parentNode,name=row.querySelector('label').firstChild.textContent;
+  const field=document.createElement('div'),buttons=[];
+  const button=(text,click)=>{
     const b=document.createElement('button');
-    b.setAttribute('aria-label',name+' · '+(dir<0?'назад':'вперёд'));
+    b.type='button';
     b.tabIndex=-1;
-    b.append(icon('down'));
-    b.onclick=()=>stepValue(select,dir);
+    b.onclick=click;
+    b.append(text);
+    buttons.push(b);
     return b;
   };
   select.before(field);
-  field.append(arrow(-1),select,arrow(1));
-  const sync=()=>{
+  let sync=()=>{};
+  if(select.options.length<6) {
+    const strip=document.createElement('div');
+    strip.className='segments';
+    for(const {text,value} of select.options){
+      const b=button(text,()=>pick(select,value));
+      b.value=value;
+      if(symbols[value])b.prepend(icon(symbols[value]));
+      strip.append(b);
+    }
+    row.classList.toggle('pair',buttons.length===2);
+    field.className='field';
+    field.append(select,strip);
+    sync=()=>{for(const b of buttons)pressed(b,b.value===select.value);};
+    strips.push(sync);
+    select.addEventListener('change',sync);
+  } else {
+    const arrow=dir=>{
+      const b=button(icon('down'),()=>stepValue(select,dir));
+      b.setAttribute('aria-label',name+' · '+(dir<0?'назад':'вперёд'));
+      return b;
+    };
+    field.className='selector';
+    field.append(arrow(-1),select,arrow(1));
+  }
+  const lock=()=>{
     row.classList.toggle('locked',select.disabled);
-    for(const b of field.querySelectorAll('button'))b.disabled=select.disabled;
+    for(const b of buttons)b.disabled=select.disabled;
   };
-  new MutationObserver(sync).observe(select,{attributeFilter:['disabled']});
+  new MutationObserver(lock).observe(select,{attributeFilter:['disabled']});
+  lock();
   sync();
 }
 
 export function mountSettings(menu) {
   const root=el('settings'),pages=el('setting-pages'),body=el('setting-body');
   const guide=mountGuide();
-  for(const group of body.querySelectorAll('.section-tabs')){
-    for(const tab of group.children)tab.onclick=()=>{
-      for(const b of group.children){
-        pressed(b,b===tab);
-        el(b.getAttribute('aria-controls')).hidden=b!==tab;
-      }
-      body.scrollTop=0;
-    };
-  }
+  flags.forEach(addFlag);
   let owner,ready=false,last='play';
   const opened=()=>root.classList.contains('show');
   function show(page) {
@@ -74,9 +95,9 @@ export function mountSettings(menu) {
     menu.input?.clear();
     owner=trigger;
     root.classList.add('show');
-    if(page==='stadium')el('options-stadium').querySelector('.section-tabs button').click();
     show(page||last);
-    const start=menu.device==='pad'?pages.querySelector('[aria-pressed=true]'):el('settings-close');
+    // С клавиатуры и геймпада сразу стоим на первой строке раздела.
+    const start=menu.device!=='touch' && focusable(body)[0] || el('settings-close');
     start.focus({preventScroll:true});
   }
   function close() {
@@ -95,7 +116,7 @@ export function mountSettings(menu) {
     e.stopPropagation();
     if(opened())close();else open(e.currentTarget,page);
   };
-  el('settings-done').onclick=el('settings-close').onclick=close;
+  el('settings-close').onclick=close;
   root.addEventListener('pointerdown',e=>e.stopPropagation());
   root.addEventListener('click',e=>{if(e.target===root)close();});
   function turn(dir) {
@@ -109,11 +130,12 @@ export function mountSettings(menu) {
     const across=key==='ArrowLeft'||key==='ArrowRight';
     const dir=key==='ArrowLeft'||key==='ArrowUp'?-1:1;
     if(pages.contains(b)){
-      if(across)return turn(dir);
-      if(dir>0)return (focusable(body)[0]||el('settings-done')).focus();
-      return el('settings-close').focus();
+      // На широком экране разделы идут столбцом, на узком строками.
+      const column=pages.children[1].offsetTop>pages.children[0].offsetTop;
+      if(across!==column)return turn(dir);
+      return (dir>0 && focusable(body)[0] || el('settings-close')).focus();
     }
-    if(across && b.matches('select,input,[role=switch]'))return stepValue(b,dir);
+    if(across && b.matches('select,input'))return stepValue(b,dir);
     if(b===el('guide-list') && !across){
       const top=body.scrollTop;
       body.scrollTop+=dir*body.clientHeight*.7;
@@ -127,13 +149,16 @@ export function mountSettings(menu) {
     if(!opened() || !e.key)return;
     e.stopImmediatePropagation();
     if(e.key==='Tab')stepFocus(root,e.shiftKey);
+    else if(e.key==='PageUp'||e.key==='PageDown')turn(e.key==='PageUp'?-1:1);
     else if(e.key==='Escape')close();
     else if(e.key.startsWith('Arrow'))arrow(e.key);
+    else if((e.key==='Enter'||e.key===' ') && document.activeElement.matches('select'))stepValue(document.activeElement,1);
     else return;
     e.preventDefault();
   },true);
   return {
     opened,close,show,turn,arrow,
+    sync(){strips.forEach(fn=>fn());},
     ready(){
       for(const select of body.querySelectorAll('select'))enhanceSelect(select);
       ready=true;

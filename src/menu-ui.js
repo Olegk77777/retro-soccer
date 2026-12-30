@@ -4,6 +4,8 @@ export const active=button=>button?.getAttribute('aria-pressed')==='true';
 export const pressed=(button,on)=>button.setAttribute('aria-pressed',String(on));
 export const label=node=>node.selectedOptions[0]?.text || '';
 export const cycle=(list,i,step)=>list[(i+step+list.length)%list.length];
+// Знаки времени суток и погоды одинаковы на плитках, в меню и настройках.
+export const symbols={morning:'sunset',day:'sun',evening:'sunset',night:'moon',dry:'sun',rain:'rain',snow:'snow',fog:'fog'};
 export function icon(id) {
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('class','glyph');
@@ -30,7 +32,7 @@ export function stepValue(field,dir) {
     if(field.value===old)return;
     field.dispatchEvent(new Event('input',{bubbles:true}));
     field.dispatchEvent(new Event('change',{bubbles:true}));
-  } else if(field.matches('[role=switch]'))field.click();
+  }
 }
 
 // Жёлтая плашка одна на список и переезжает к выбранному пункту. Мышь

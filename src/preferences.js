@@ -6,6 +6,7 @@ import {applyDifficulty,buildFoeDefence,LEVELS,DEFAULT_LEVEL} from './difficulty
 import {chooseConditions,randomConditions} from './conditions.js';
 import {mountPicture} from './picture.js';
 import {el,pressed,stepValue} from './menu-ui.js';
+import {flags} from './settings.js';
 import {forceAudio} from './audioctx.js';
 
 const roofs=await fetch('./data/stadiums.json'+new URL(import.meta.url).search)
@@ -257,6 +258,8 @@ export function preferences(menu) {
   });
   range('far','farApproach',CONFIG.camera.farApproach,n=>{CONFIG.camera.farApproach=n;return n+' м';});
   select('radar','radar',(v,g)=>g?.radar.setEnabled(v==='1'));
+  menu.flags={};
+  for(const [,id] of flags)select(id,id,v=>{menu.flags[id]=v==='1';});
   difficulty(menu,fields);
   const stadium=environment(menu,fields);
   mountPicture(fields,menu);

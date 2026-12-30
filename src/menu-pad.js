@@ -11,7 +11,7 @@ function settings(menu,key,edge) {
   if(!key)return;
   if(key!=='Enter')return menu.settings.arrow(key);
   if(!el('settings').contains(b))return stepFocus(el('settings'),false);
-  if(b.matches('select,[role=switch]'))return stepValue(b,1);
+  if(b.matches('select'))return stepValue(b,1);
   if(b.matches('input,#guide-list,#setting-pages button'))return menu.settings.arrow('ArrowDown');
   b.click();
 }

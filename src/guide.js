@@ -1,7 +1,9 @@
-// Одна строка на приём. Пользователь видит лишь свою колонку и выбранную тему.
+// Одна строка на приём: название, сенсор, клавиатура, геймпад. Новый удар
+// или финт добавляется строкой в свою тему. Подсказки на поле берут подписи
+// клавиш отсюда же, поэтому справка и поле не расходятся.
 import {el,pressed} from './menu-ui.js';
 
-const moves={
+export const moves={
   attack:[
     ['Движение','Стик слева','Стрелки','Левый стик'],
     ['Рывок','Рывок','E','RT / R2'],
@@ -48,13 +50,12 @@ const moves={
     ['Вынос ногой','Удар','D','B'],
   ],
   other:[
-    ['Товарищеский матч · сборные или клубы','Матч','Матч','Матч'],
-    ['Кубок мира и Лига корон','Соревнования','Соревнования','Соревнования'],
+    ['Пропустить заставку','Пропустить','Пробел','A'],
     ['Выбор в меню','Касание','Стрелки или Tab','Стик или крестовина'],
-    ['Подтвердить','Касание','Enter или пробел','A'],
+    ['Подтвердить','Касание','Enter или Пробел','A'],
     ['Назад','Кнопка назад','Esc','B'],
-    ['Пауза','Табло или пауза','P или Esc','Start'],
-    ['Сменить раздел настроек','Коснись раздела','Tab, затем Enter','LB / RB'],
+    ['Пауза','Табло или значок паузы','P или Esc','Start'],
+    ['Сменить раздел настроек','Коснись раздела','PgUp / PgDn','LB / RB'],
     ['Сменить игрока в альбоме','Портрет','← →','← →'],
     ['Разделы альбома','Вкладки внизу','Tab, затем Enter','LB / RB'],
     ['Фаза на доске, финты запасных','Кнопка на странице','Tab, затем Enter','X'],
@@ -71,28 +72,79 @@ const tips={
   other:'Для замены открой тактику на паузе или в перерыве. Выбери игрока и запасного, затем подтверди. Разрешены три замены, вратарь меняется на вратаря.',
 };
 
+// Главные кнопки на рисунке. Место подписи повторяет место клавиши под
+// пальцами, поэтому нужную находишь глазами. Остальное ниже списком.
+const board={
+  keys:{
+    attack:{Q:'Верхом',W:'На ход',E:'Рывок',R:'Партнёр',A:'Навес',S:'Пас',D:'Удар'},
+    defend:{Q:'Смена',W:'Вратарь',E:'Рывок',A:'Подкат',S:'Опека',D:'Отбор'},
+  },
+  pad:{
+    attack:{X:'Навес',Y:'На ход',B:'Удар',A:'Пас',LT:'Финт',LB:'Верхом',RB:'Партнёр',RT:'Рывок'},
+    defend:{X:'Подкат',Y:'Вратарь',B:'Отбор',A:'Опека',LB:'Смена',RT:'Рывок'},
+  },
+};
+const first=new Set(['Пас','Смена']);
+
+// Названия клавиш внутри фразы превращаем в колпачки. «Держи», «затем» и
+// прочие слова остаются текстом.
+const cap=/^(?:[A-Z]|[LR][TB12]|Shift|Enter|Esc|Start|Tab|PgUp|PgDn|Пробел|[←→↑↓[\]]|1–6|Пас|На ход|Удар|Рывок|Смена|Отбор|Подкат|Пресс)$/;
+export function keycaps(text,device) {
+  const line=document.createDocumentFragment();
+  for(const part of text.split(/(На ход|[\s,]+)/)){
+    // Запятая между колпачками лишняя, их и так видно по отдельности.
+    if(!cap.test(part)){line.append(part.replace(',',''));continue;}
+    const key=document.createElement('kbd');
+    key.textContent=part;
+    if(device==='pad' && /^[ABXY]$/.test(part))key.className='face '+part.toLowerCase();
+    if(device==='touch' && part.length>1)key.className='thumb';
+    line.append(key);
+  }
+  return line;
+}
+
+function drawn(className,label,...content) {
+  const node=document.createElement('div');
+  node.className=className;
+  if(label)node.setAttribute('aria-label',label);
+  node.append(...content);
+  return node;
+}
+function key(name,text,device) {
+  const node=document.createElement('span');
+  node.className='key'+(first.has(text)?' highlight':'');
+  if(name)node.append(keycaps(name,device).firstChild);
+  node.append(text);
+  return node;
+}
 // Направление жеста видно прямо на раскладке. Перетаскивание панели
 // на паузе меняет положение всей группы, а порядок четырёх кнопок сохраняется.
-function thumbGuide(attack) {
+function thumbKeys(attack) {
   const ipad=/\biPad\b/i.test(navigator.userAgent) || navigator.platform==='iPad' ||
     navigator.platform==='MacIntel' && navigator.maxTouchPoints>1;
-  const keys=attack ? (ipad?['Рывок','На ход','Удар','Пас']:['На ход','Удар','Рывок','Пас'])
+  return attack ? (ipad?['Рывок','На ход','Удар','Пас']:['На ход','Удар','Рывок','Пас'])
     : ['Подкат','Отбор','Пресс','Смена'];
+}
+function keyMap(device,topic) {
   const figure=document.createElement('figure');
-  figure.className='thumb-guide';
-  const note=document.createElement('figcaption');
-  note.textContent=attack ? 'Нажми или зажми «Пас» для передачи низом. Для навеса проведи от «Паса» в нужную сторону и отпусти. Левый стик отвечает за движение.'
-    : 'Нажми «Смена», чтобы взять ближайшего защитника. Для выбора другого смахни с кнопки в его сторону.';
-  const pad=document.createElement('div');
-  pad.setAttribute('aria-label','Слева '+keys[0]+', сверху '+keys[1]+', справа '+keys[2]+', снизу '+keys[3]);
-  pad.setAttribute('role','img');
-  for(const name of keys){
-    const key=document.createElement('span');
-    key.textContent=name;
-    if(name==='Пас'||name==='Смена')key.className='highlight';
-    pad.append(key);
+  figure.className='key-map '+device;
+  figure.setAttribute('role','img');
+  if(device==='touch') {
+    const names=thumbKeys(topic==='attack'),note=document.createElement('figcaption');
+    note.textContent=topic==='attack' ? 'Нажми или зажми «Пас» для передачи низом. Для навеса проведи от «Паса» в нужную сторону и отпусти. Левый стик отвечает за движение.'
+      : 'Нажми «Смена», чтобы взять ближайшего защитника. Для выбора другого смахни с кнопки в его сторону.';
+    figure.append(drawn('diamond','',...names.map(n=>key('',n,device))),note);
+    figure.setAttribute('aria-label','Слева '+names[0]+', сверху '+names[1]+', справа '+names[2]+', снизу '+names[3]);
+    return figure;
   }
-  figure.append(pad,note);
+  const names=board[device][topic],put=list=>list.filter(k=>names[k]).map(k=>key(k,names[k],device));
+  figure.setAttribute('aria-label',Object.entries(names).map(row=>row.join(' ')).join(', '));
+  if(device==='keys')figure.append(
+    drawn('letters','',drawn('','',...put(['Q','W','E','R'])),drawn('','',...put(['A','S','D']))),
+    drawn('arrows','',...['↑','←','↓','→'].map(k=>keycaps(k).firstChild),drawn('','','Движение')));
+  else figure.append(
+    drawn('side','',drawn('shoulder','',...put(['LT','LB'])),drawn('stick','','Движение')),
+    drawn('side','',drawn('shoulder','',...put(['RB','RT'])),drawn('diamond','',...put(['X','Y','B','A']))));
   return figure;
 }
 
@@ -111,17 +163,19 @@ export function mountGuide() {
       p.textContent=text;
       list.append(p);
     };
-    const thumb=device==='touch' && ['attack','defend'].includes(topic);
-    if(thumb)list.append(thumbGuide(topic==='attack'));
-    const listOfMoves=thumb ? moves[topic].slice(topic==='attack'?5:2) : moves[topic];
-    for(const row of listOfMoves) {
+    const shown=topic==='attack' || topic==='defend',thumb=device==='touch';
+    if(shown)list.append(keyMap(device,topic));
+    // Что уже подписано на рисунке, в списке не повторяем.
+    const rest=!shown ? moves[topic] : moves[topic].slice(topic==='attack'?5:thumb?2:1);
+    for(const row of rest) {
       if(!row[index])continue;
-      const item=document.createElement('div'), key=document.createElement('kbd');
-      key.textContent=row[index];
-      item.append(row[0],key);
+      const item=document.createElement('div'), keys=document.createElement('span');
+      keys.className='caps';
+      keys.append(keycaps(row[index],device));
+      item.append(row[0],keys);
       list.append(item);
     }
-    if(!thumb)note(tips[topic]);
+    if(!shown || !thumb)note(tips[topic]);
     if(thumb && topic==='attack')note('Чем дольше держишь, тем дальше пас. С «Рывка» можно перейти на «Пас» или «На ход» и продолжить жест тем же пальцем.');
     if(topic==='attack')note('Укажи на партнёра и отправь вперёд или подзови. Белая метка покажет игрока, стрелка на радаре — его путь. Отпусти направление для паса ему или выбери другого.');
     if(thumb && topic==='attack')note('Для стенки смахни с «На ход» вправо. Отдавший мяч рванёт вперёд. Верни ему на ход или сыграй на третьего.');

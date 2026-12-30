@@ -7,6 +7,7 @@
   --line:#9dbcff3b; --hair:#ffffff1f;
   --lemon:#ffdd36; --ink:#0c1530; --ice:#f6f8ff; --muted:#b9c8e6; --good:#7ee6b4; --bad:#ff8d7e;
   --tricolor:linear-gradient(112deg,#2766e5 0 63%,#fff 63% 64%,#fd4c32 64% 82%,#ffdf35 82%);
+  --sheet:var(--tricolor) 0 0/100% 4px no-repeat,var(--panel);
   --sport:Oswald,"Arial Narrow",sans-serif;
   --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
   --skew:-6deg; --r:3px;
@@ -85,21 +86,18 @@
 .rows .lead .glyph { width:.8em; height:.8em; fill:currentColor; stroke-width:1.2; }
 
 /* Окно поверх поля. Верхняя кромка в три цвета — общий знак игры. */
-.curtain,#settings.show {
+.curtain {
+  position:absolute; inset:0; z-index:3; background:#040a1bcc;
   display:grid; grid-template-rows:minmax(0,1fr); grid-template-columns:minmax(0,1fr); place-items:center;
   padding:max(2cqh,var(--safe-t)) max(3cqw,var(--safe-r)) max(2cqh,var(--safe-b)) max(3cqw,var(--safe-l));
   --hit:clamp(44px,min(4cqw,6.5cqh),62px);
   font:500 clamp(15px,min(1.42cqw,2.3cqh),23px)/1.32 var(--ui);
 }
-.curtain { position:absolute; inset:0; z-index:3; background:#040a1bcc; }
-.curtain > section,.settings-window,#leave-game {
+.curtain > section,#leave-game {
   position:relative; isolation:isolate; overflow:auto; max-height:100%; overscroll-behavior:contain;
   touch-action:pan-y; scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent;
-  color:var(--ice); background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
+  color:var(--ice); background:var(--sheet); border:1px solid var(--line); border-radius:var(--r);
   box-shadow:0 24px 80px #02071682; padding:var(--pad); width:min(100%,27em);
-}
-.curtain > section::before,.settings-window::before,.pause-facts::before,#leave-game::before,.report-panel::before,#tactics::before,.ribbon {
-  content:""; position:absolute; inset:0 0 auto; height:4px; z-index:2; background:var(--tricolor);
 }
 .curtain h2,#leave-game h2,.settings-head h2,.column-page h2 {
   font:700 1.78em/1.12 var(--sport); text-transform:uppercase; margin:0; letter-spacing:.006em;
@@ -134,9 +132,9 @@
 @media (prefers-reduced-motion:no-preference) {
   .cursor { transition:transform .16s var(--snap),height .16s var(--snap),width .16s var(--snap); }
   .curtain, #pause-card, #settings.show { animation:air-in var(--fast) ease-out; }
-  .curtain > section, #leave-game, .pause-facts, .settings-window, #stats-card.show .report-panel { animation:rise-in var(--slow) var(--snap); }
+  .curtain > section, #leave-game, .pause-facts, #stats-card.show .report-panel { animation:rise-in var(--slow) var(--snap); }
   #pause-list, .report-actions { animation:page-in .18s var(--snap); }
-  #setting-body section, #guide-list, .column-page { animation:page-in .18s var(--snap); }
+  #setting-body section, .column-page { animation:page-in .18s var(--snap); }
   #match-book > :is(#album,#dossier,#roster) { animation:air-in var(--slow) var(--snap); }
 }
 @media (prefers-reduced-motion:reduce) {

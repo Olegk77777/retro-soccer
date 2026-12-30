@@ -791,7 +791,7 @@
         <h2 id="settings-title">Настройки</h2>
         <div id="screen-settings"></div>
       </header>
-      <nav id="setting-pages" aria-label="Разделы настроек">
+      <nav id="setting-pages" class="rows" aria-label="Разделы настроек">
         <button type="button" data-page="play" aria-controls="options-play"><svg class="glyph" aria-hidden="true"><use href="#i-pitch"/></svg>Матч</button>
         <button type="button" data-page="assist" aria-controls="options-assist"><svg class="glyph" aria-hidden="true"><use href="#i-tune"/></svg>Помощь</button>
         <button type="button" data-page="stadium" aria-controls="options-stadium"><svg class="glyph" aria-hidden="true"><use href="#i-stadium"/></svg>Стадион</button>
@@ -802,57 +802,45 @@
       <div id="setting-body" tabindex="-1">
       <section id="options-play" data-panel="play" aria-label="Матч" hidden>
         <div class="option"><label for="set-difficulty">Сложность</label><select id="set-difficulty"></select></div>
-        <div class="option"><label for="set-duration">Длина тайма<small>Выбирается до начала игры</small></label><select id="set-duration"><option value="4">2 мин</option><option value="6" selected>3 мин</option><option value="10">5 мин</option><option value="16">8 мин</option></select></div>
-        <div class="option scale"><label for="set-tempo">Темп игры<small>Скорость движения игроков и мяча</small></label><div><input id="set-tempo" type="range" min="70" max="110" step="5"><output id="set-tempo-val" for="set-tempo"></output></div></div>
-        <div class="option"><label for="set-radar">Мини-карта<small>Показывает игроков за пределами кадра</small></label><select id="set-radar"><option value="1">Вкл</option><option value="0">Выкл</option></select></div>
-        <div class="option"><label for="set-kit">Форма<small>В снег игроки надевают перчатки</small></label><select id="set-kit"><option value="auto">По погоде</option><option value="short">Короткий рукав</option><option value="long">Длинный рукав</option><option value="winter">С перчатками</option></select></div>
+        <div class="option"><label for="set-duration">Длина тайма<small>Меняется до выхода на поле</small></label><select id="set-duration"><option value="4">2 мин</option><option value="6" selected>3 мин</option><option value="10">5 мин</option><option value="16">8 мин</option></select></div>
+        <div class="option scale"><label for="set-tempo">Темп игры<small>Скорость бега и мяча</small></label><div><input id="set-tempo" type="range" min="70" max="110" step="5"><output id="set-tempo-val" for="set-tempo"></output></div></div>
+        <div class="option"><label for="set-radar">Мини-карта<small>Игроки за пределами кадра</small></label><select id="set-radar"><option value="1">Вкл</option><option value="0">Выкл</option></select></div>
+        <div class="option"><label for="set-kit">Форма</label><select id="set-kit"><option value="auto">По погоде</option><option value="short">Короткий рукав</option><option value="long">Длинный рукав</option><option value="winter">Перчатки</option></select></div>
       </section>
       <section id="options-assist" data-panel="assist" aria-label="Помощь" hidden>
-        <div class="option scale"><label for="set-assist">Удары<small>Поправка направления у ворот</small></label><div><input id="set-assist" type="range" min="10" max="30" step="5"><output id="set-assist-val" for="set-assist"></output></div></div>
-        <div class="option scale"><label for="set-pass-assist">Передачи<small>Выбор адресата и силы паса</small></label><div><input id="set-pass-assist" type="range" min="10" max="30" step="5"><output id="set-pass-assist-val" for="set-pass-assist"></output></div></div>
-        <div class="option"><label for="set-stick-moves">Финты на поворотах<small>Резко смени направление на ходу</small></label><select id="set-stick-moves"><option value="1">Вкл</option><option value="0">Выкл</option></select></div>
-        <div class="option"><label for="set-auto-moves">Автофинт<small>Обманное движение при сближении с защитником</small></label><select id="set-auto-moves"><option value="1">Вкл</option><option value="0">Выкл</option></select></div>
+        <div class="option scale"><label for="set-assist">Помощь в ударах<small>Доводит мяч в створ</small></label><div><input id="set-assist" type="range" min="10" max="30" step="5"><output id="set-assist-val" for="set-assist"></output></div></div>
+        <div class="option scale"><label for="set-pass-assist">Помощь в передачах<small>Выбирает партнёра и силу</small></label><div><input id="set-pass-assist" type="range" min="10" max="30" step="5"><output id="set-pass-assist-val" for="set-pass-assist"></output></div></div>
+        <div class="option"><label for="set-stick-moves">Финт на повороте<small>Резко смени курс на бегу</small></label><select id="set-stick-moves"><option value="1">Вкл</option><option value="0">Выкл</option></select></div>
+        <div class="option"><label for="set-auto-moves">Автофинт<small>Сам, когда защитник близко</small></label><select id="set-auto-moves"><option value="1">Вкл</option><option value="0">Выкл</option></select></div>
         <p class="setting-note">При смене сложности помощь в ударах и передачах возвращается к значениям выбранного уровня.</p>
       </section>
       <section id="options-stadium" data-panel="stadium" aria-label="Стадион" hidden>
-        <div class="segments section-tabs" role="group" aria-label="Подраздел">
-          <button aria-controls="group-conditions" aria-pressed="true">Погода</button>
-          <button aria-controls="group-roof" aria-pressed="false">Поле и трибуны</button>
-        </div>
-        <div id="group-conditions">
-        <div class="option"><label for="set-conditions">Выбор условий</label><select id="set-conditions"><option value="manual">Вручную</option><option value="random">Случайно</option></select></div>
+        <h3>Время и погода</h3>
+        <div class="option"><label for="set-conditions">Условия матча</label><select id="set-conditions"><option value="manual">Вручную</option><option value="random">Случайно</option></select></div>
         <div class="option"><label for="set-light">Время суток</label><select id="set-light"></select></div>
         <div class="option"><label for="set-weather">Погода</label><select id="set-weather"><option value="dry">Сухо</option><option value="rain">Дождь</option><option value="snow">Снег</option><option value="fog">Туман</option></select></div>
-        <div class="option"><label for="set-sky">Небо</label><select id="set-sky"><option value="variable">Переменно</option><option value="clear">Ясно</option><option value="overcast">Пасмурно</option><option value="fixed">Свет без смены</option></select></div>
+        <div class="option"><label for="set-sky">Небо</label><select id="set-sky"><option value="variable">Переменно</option><option value="clear">Ясно</option><option value="overcast">Пасмурно</option><option value="fixed">Не меняется</option></select></div>
         <div class="option"><label for="set-shade">Тень трибун</label><select id="set-shade"><option value="1">Полная</option><option value="0.5">Мягкая</option><option value="0">Выкл</option></select></div>
-        </div>
-        <div id="group-roof" hidden>
+        <h3>Поле и трибуны</h3>
         <div class="option"><label for="set-roof">Крыша</label><select id="set-roof"></select></div>
         <div class="option"><label for="set-pitch-pattern">Рисунок газона</label><select id="set-pitch-pattern"></select></div>
         <div class="option"><label for="set-wear">Износ газона</label><select id="set-wear"></select></div>
-        <div class="option scale"><label for="set-pyro">Файеры и серпантин</label><div><input id="set-pyro" type="range" min="0" max="150" step="50"><output id="set-pyro-val" for="set-pyro"></output></div></div>
-        </div>
+        <div class="option scale"><label for="set-pyro">Файеры<small>И серпантин на трибунах</small></label><div><input id="set-pyro" type="range" min="0" max="150" step="50"><output id="set-pyro-val" for="set-pyro"></output></div></div>
       </section>
       <section id="options-picture" data-panel="picture" aria-label="Изображение" hidden>
-        <div class="segments section-tabs" role="group" aria-label="Подраздел">
-          <button aria-controls="group-angle" aria-pressed="true">Камера и ТВ</button>
-          <button aria-controls="group-gain" aria-pressed="false">Цвет и свет</button>
-        </div>
-        <div id="group-angle">
+        <h3>Камера и экран</h3>
         <div class="option"><label for="set-angle">Камера</label><select id="set-angle"><option value="stand" selected>Трибуна</option><option value="tv">Эфир 98</option><option value="wide">Общий план</option><option value="aerial">Сверху</option></select></div>
-        <div class="option scale"><label for="set-far">Приближение<small>Когда мяч у дальней бровки</small></label><div><input id="set-far" type="range" min="0" max="30" step="1"><output id="set-far-val" for="set-far"></output></div></div>
+        <div class="option scale"><label for="set-far">Приближение<small>У дальней бровки</small></label><div><input id="set-far" type="range" min="0" max="30" step="1"><output id="set-far-val" for="set-far"></output></div></div>
         <div class="option"><label for="set-sharp">Разрешение<small id="actual-pixels" aria-live="polite">Авто учитывает плотность экрана</small></label><select id="set-sharp" aria-describedby="actual-pixels"></select></div>
-        <div class="option"><label for="set-fps">Счётчик FPS<small>Среднее за секунду и самый долгий кадр</small></label><select id="set-fps"><option value="1">Вкл</option><option value="0" selected>Выкл</option></select></div>
+        <div class="option"><label for="set-fps">Счётчик кадров<small>FPS и самый долгий кадр</small></label><select id="set-fps"><option value="1">Вкл</option><option value="0" selected>Выкл</option></select></div>
         <div class="option"><label for="set-channel">ТВ-фильтр</label><select id="set-channel"></select></div>
-        </div>
-        <div id="group-gain" hidden>
-        <div class="option"><label for="set-exposure">Экспозиция<small>Когда игра переходит в тень</small></label><select id="set-exposure"><option value="auto">Авто по полю</option><option value="fixed">Без адаптации</option></select></div>
+        <h3>Цвет и свет</h3>
+        <div class="option"><label for="set-exposure">Яркость в тени<small>Подстройка под тень трибун</small></label><select id="set-exposure"><option value="auto">Авто</option><option value="fixed">Не менять</option></select></div>
         <div class="option scale"><label for="set-gain">Яркость</label><div><input id="set-gain" type="range" min="70" max="135" step="1"><output id="set-gain-val" for="set-gain"></output></div></div>
         <div class="option scale"><label for="set-contrast">Контраст</label><div><input id="set-contrast" type="range" min="72" max="132" step="1"><output id="set-contrast-val" for="set-contrast"></output></div></div>
         <div class="option scale"><label for="set-color">Насыщенность</label><div><input id="set-color" type="range" min="0" max="170" step="1"><output id="set-color-val" for="set-color"></output></div></div>
         <button type="button" id="picture-defaults" class="restore">Сбросить цвет и яркость</button>
         <div id="screen-dials" hidden></div>
-        </div>
       </section>
       <section id="options-sound" data-panel="sound" aria-label="Звук" hidden>
         <div class="sound-mix">
@@ -874,7 +862,7 @@
       </section>
         <p id="settings-wait" role="status">Загружаем параметры…</p>
       </div>
-      <footer><span id="screen-app" hidden>Игра со значка</span><span id="screen-ios" hidden></span><span id="save-note"><svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg>Сохраняется автоматически</span><button id="settings-done" class="primary">Готово<svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg></button></footer>
+      <footer><span id="screen-app" hidden>Игра со значка</span><span id="screen-ios" hidden></span><span id="save-note"><svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg>Сохраняется само</span></footer>
     </div>
   </section>
 
