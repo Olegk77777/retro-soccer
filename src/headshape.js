@@ -31,6 +31,7 @@
 // кэша стрижек. Челюсть, профиль носа, скулы и мимика ограничены нижней
 // и средней частью лица. Ни одна из этих форм не доходит до причёски.
 import * as THREE from 'three';
+import { carveJaw } from './jawline.js';
 
 export const HEADSHAPE = {
   // Размах каждой формы, доля размера. Влияние идёт от −1 до +1, поэтому
@@ -235,6 +236,7 @@ export function buildHeadMorphs(gltf) {
   }
 
   const geo = head.geometry;
+  geo.userData.rest = carveJaw(geo);
   const pos = geo.getAttribute('position');
   const n = pos.count;
   const A = HEADSHAPE.amp;
@@ -474,10 +476,22 @@ export function buildHeadMorphs(gltf) {
   // воротнику затухают и личные пропорции, и движение при крике.
   // Положение костей отдельно задают веса, записанные в модель.
   for(const i of throat) {
-    const edge=jawEdge.get(uv.getX(i)), w=-1-uv1.getX(i);
-    if(!w || edge==null) continue;
+    const u=uv.getX(i), edge=jawEdge.get(u), w=-1-uv1.getX(i);
+    if(edge==null) continue;
     const j=i*3,k=edge*3;
-    for(const shape of [wide,long,jaw,cheek,lips,mandible,muzzle,uneven,shout,press,smileLift,jawOpen]){
+    // На крике подбородок отходит к самому кадыку. Если нижние ряды
+    // стоят, кожа под ним выворачивается наизнанку. Гортань опускается
+    // вместе с челюстью, а назад уходит только край у подбородка.
+    const front=1-smooth((Math.abs(u%1-.5)-.10)/.16);
+    const sag=w+(1-w)*.27*front*smooth((pos.getY(i)-1.530)/.026);
+    const back=THREE.MathUtils.lerp(w,w**2.5,front);
+    for(const shape of [shout,jawOpen]){
+      shape[j]=shape[k]*w;
+      shape[j+1]=shape[k+1]*sag;
+      shape[j+2]=shape[k+2]*back;
+    }
+    if(!w) continue;
+    for(const shape of [wide,long,jaw,cheek,lips,mandible,muzzle,uneven,press,smileLift]){
       shape[j]=shape[k]*w;
       shape[j+1]=shape[k+1]*w;
       shape[j+2]=shape[k+2]*w;
