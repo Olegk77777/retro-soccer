@@ -18,6 +18,7 @@ import { buildStadium } from './scene.js';
 import { Ball } from './ball.js';
 import { Broadcast } from './broadcast.js';
 import { FrameBlend } from './frame-blend.js';
+import { CoverScene } from './cover-scene.js';
 import { Match } from './match.js';
 import { Input } from './input.js';
 import { CRTPipeline } from './crt.js';
@@ -139,6 +140,8 @@ let still=false;
 // Считаем от ЭКРАНА ТЕЛЕВИЗОРА, а не от окна: вокруг него теперь корпус
 // с панелью ручек, и окно заметно шире кадра (src/tvset.js → screenRect).
 let displayDensity;
+let cover=null,onCover=false,coverWait=0,coverLook='';
+const stillMenu=matchMedia('(prefers-reduced-motion: reduce)');
 const tabletFrames=new TabletFrames();
 const fpsCounter=el('fps-counter'),fpsValue=el('fps-value'),fpsWorst=el('fps-worst');
 let fps=null;
@@ -163,10 +166,17 @@ function resize() {
   const w = Math.max(1, Math.round(r.width));
   const h = Math.max(1, Math.round(r.height));
   const height=Number(resolution.value);
-  const pixels=pictureSize(r.width,r.height,{
-    height,density:displayDensity,touch:input.touch.enabled,limit:pixelLimit,
+  const measure=lines=>pictureSize(r.width,r.height,{
+    height:lines,density:displayDensity,touch:input.touch.enabled,limit:pixelLimit,
     limited:tabletFrames.limited,
   });
+  let pixels=measure(height);
+  // Под меню хватает площади кадра 1080p. Размер вывода не меняем.
+  const menuLines=Math.round(CONFIG.cover.height*Math.sqrt(16/9*h/w));
+  if(onCover && pixels.h>menuLines){
+    const {outW,outH}=pixels;
+    pixels={...measure(menuLines),outW,outH};
+  }
   if(canvas.width!==pixels.outW || canvas.height!==pixels.outH)
     renderer.setSize(pixels.outW,pixels.outH,false);
   camera.aspect = w / h;
@@ -370,7 +380,7 @@ function frame() {
   // прежним. В Chrome даже событие matchMedia иногда ждёт resize.
   if(displayDensity!==(window.devicePixelRatio||1))resize();
   const now=performance.now();
-  const dt=Math.max(0,Math.min(.1,(now-lastFrame)/1000));
+  let dt=Math.max(0,Math.min(.1,(now-lastFrame)/1000));
   lastFrame=now;
   const pad=Array.from(navigator.getGamepads?.() || []).find(p=>p?.connected);
   const reviewing=review?.active;
@@ -383,12 +393,31 @@ function frame() {
   if(stopped!==input.suspended) { input.clear(); input.suspended=stopped; }
   const countFPS=fps && !stopped && !document.hidden && !match.interval;
   if(!countFPS && fps?.start!=null)resetFPS();
-  // За непрозрачной афишей не крутим стадион на каждом кадре.
-  const livePicture=previewing();
+  // На главном экране стадион живёт под меню. В открытом разделе он стоит.
+  if(onCover!==(gateOpen && lobby.scene)){
+    onCover=!onCover;
+    coverLook='';
+    resize();
+  }
+  const livePicture=onCover || previewing();
   if(gateOpen && !livePicture) {
     still=false;
     requestAnimationFrame(frame);
     return;
+  }
+  if(onCover) {
+    // Меню хватает 30 кадров, планшет остаётся холодным. Если движение
+    // отключено в системе, рисуем заново только после смены условий.
+    coverWait+=dt;
+    const state=['light','weather','sky','shade','roof','kit','wear','pitch-pattern']
+      .map(id=>el('set-'+id).value).join()+canvas.width+'x'+canvas.height;
+    if(coverWait<1/CONFIG.cover.rate-.004 || stillMenu.matches && state===coverLook){
+      requestAnimationFrame(frame);
+      return;
+    }
+    dt=Math.min(.1,coverWait);
+    coverWait=0;
+    coverLook=state;
   }
   // Выход в меню не останавливает опрос геймпада. С тяжёлого кадра в паузе
   // оставляем снимок, пока не нужен показ стадиона, картинки или повтора.
@@ -464,6 +493,11 @@ function frame() {
       stadium.update(dt,match);
       review.refresh();
       drawStadium(t,null,true,null,review.view);
+    } else if(onCover) {
+      stadium.update(dt,match);
+      cover.show(camera,camLook,t,crt,stadium);
+      drawStadium(t,null,true,null,cover);
+      el('sound-gate').classList.add('live');
     } else {
       if (!gateOpen && match?.showingLineups) motion.lineUp();
       else motion?.show(accumulator / playStep);
@@ -473,6 +507,7 @@ function frame() {
   } finally {
     broadcast.restoreVisibility();
     review?.restore();
+    cover?.restore(camera,crt);
     motion?.restore();
   }
   if(countFPS){
@@ -718,6 +753,7 @@ for(const {body} of [...match.roster.map(body=>({body})),match.officials.referee
   await yieldUI();
 }
 await prepareWater(renderer,camera,scene,yieldUI);
+cover=new CoverScene(match);
 drawFrame(0,0,null,null);
 broadcast.restoreVisibility();
 document.body.classList.add('stadium-ready');
