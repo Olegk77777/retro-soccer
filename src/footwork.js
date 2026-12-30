@@ -1337,8 +1337,9 @@ export class Footwork {
         const travel=slip.speed*slip.age*(.89-.14*u);
         const ox=slip.x+slip.dx*travel-p.group.position.x;
         const oz=slip.z+slip.dz*travel-p.group.position.z;
-        const lead=clamp((ox*s+oz*c)/scale.z,-.32,.34);
-        const spread=side*clamp(side*(ox*c-oz*s)/scale.x+.16*smooth(u),.07,.36);
+        // След держит подушечка стопы, голеностоп стоит позади неё.
+        const lead=clamp((ox*s+oz*c)/scale.z-leg.ball*Math.cos(.24),-.32,.34);
+        const spread=side*clamp(side*(ox*c-oz*s)/scale.x-leg.ball*Math.sin(.24)+.16*smooth(u),.07,.36);
         ankle.lerp(target.set(spread,.085,lead),w);
         pitch+=(.016-pitch)*w;
         turn+=(side*.24-turn)*w;
