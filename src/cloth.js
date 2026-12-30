@@ -6,10 +6,11 @@ import * as THREE from 'three';
 import { injectRim } from './rimlight.js';
 import { Fabric } from './fabric.js';
 import { contactShader } from './body-light.js';
-import { tailoring } from './sleeves.js';
+import { tailoring,armRoll,rolledArm } from './sleeves.js';
 
 const vertex = /* glsl */`
   attribute vec4 aCloth; // свобода, сектор, ряд, сторона
+  attribute vec4 _lift, _lift_normal; // посадка с поднятыми руками
   uniform vec2 uFabric[56];
   uniform vec4 uCuffs, uShear;
   uniform float uSleeve;
@@ -21,6 +22,17 @@ const deform = /* glsl */`
   vec3 delta = vec3(0.);
   vFold = vec2(0.);
   vCut = position;
+  #ifdef USE_SKINNING
+  if(dot(_lift.xyz,_lift.xyz)>0.) {
+    // Рукава и бока тянутся за своей рукой, середина груди за обеими.
+    vec3 up=normalize(getBoneMatrix(3.)[1].xyz);
+    vec2 high=vec2(-dot(up,normalize(getBoneMatrix(12.)[0].xyz)),dot(up,normalize(getBoneMatrix(8.)[0].xyz)));
+    high=smoothstep(-.60,.85,high);
+    float lifted=mix(high.x,high.y,smoothstep(-.09,.09,position.x));
+    delta=_lift.xyz*lifted;
+    objectNormal=normalize(objectNormal+_lift_normal.xyz*(2.*lifted));
+  }
+  #endif
   if (aCloth.x > 0.) {
     float side = aCloth.w;
     if (aCloth.z < 0.) {
@@ -31,7 +43,7 @@ const deform = /* glsl */`
       float bend=exp(-abs(x-.512)*18.);
       vec2 axis=normalize(position.yz-vec2(1.447-(x-.47)*.042,0.));
       float pleat=sin(x*154.+position.z*20.+vFold.y*115.);
-      delta=vec3(-side*vFold.y*(.37+.67*bend),axis*(
+      delta+=vec3(-side*vFold.y*(.37+.67*bend),axis*(
          axis.y*vFold.x*.38+vFold.y*(.16+.28*pleat*bend)));
     } else {
       int row=int(aCloth.z);
@@ -47,7 +59,7 @@ const deform = /* glsl */`
       bool shirt = row<2;
       vec2 outward = normalize(position.xz - (shirt ? vec2(0.) : vec2(.0885*side,.006)));
       float seam = shirt ? 1. : smoothstep(.012,.055,abs(position.x));
-      delta=vec3(outward.x*vFold.x*seam,vFold.y,outward.y*vFold.x);
+      delta+=vec3(outward.x*vFold.x*seam,vFold.y,outward.y*vFold.x);
       vec3 tangent=vec3(outward.y,0.,-outward.x);
       float slip=shirt ? mix(uShear.x,uShear.y,smoothstep(1.,2.,aCloth.z))
                        : (side>0. ? uShear.z : uShear.w);
@@ -233,6 +245,8 @@ function foldMap() {
 function patchCloth(shader) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\n'+tailoring+vertex)
+    .replace('#include <skinning_pars_vertex>','#include <skinning_pars_vertex>\n'+armRoll)
+    .replace('#include <skinbase_vertex>',rolledArm)
     .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n'+deform)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed+=delta; transformed.x+=fitBody(position);');
   shader.fragmentShader='#define KIT_SURFACE\nuniform sampler2D uFoldMap; uniform vec3 uMud; uniform vec4 uDirt[3]; uniform float uSleeve; varying vec3 vCut; varying vec2 vFold;\n'+

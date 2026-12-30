@@ -2462,7 +2462,7 @@ def main():
     b.weld_cloth()
     weights = bind(b.verts,sections,neck_blend,b.inseam)
     cut = b.verts
-    hanging = drape(b,sections,weights)
+    hanging, lift = drape(b,sections,weights)
     weights = bind(cut,sections,neck_blend,b.inseam,b.verts)
 
     # --- в bmesh ---
@@ -2551,6 +2551,7 @@ def main():
     bm.to_mesh(me)
     bm.free()
     bake_ambient(me, sections, hanging)
+    bake_lift(me, lift)
     # Одинаковые нормали на развилке двух рукавов. Blender сглаживает
     # общий верх с короткой выкройкой. У длинной начало разъединено,
     # иначе на каждом ребре сразу три грани, возможен переворот нормали.
@@ -2646,6 +2647,22 @@ def bake_ambient(me, sections, hanging):
         if part == 'leg' and p.z > .53:
             amount *= 1. - .26*min(1., (p.z-.53)/.115)**2
         ao.data[v.index].color = (amount, amount, amount, 1.)
+    bpy.data.meshes.remove(shape)
+
+
+def bake_lift(me, lift):
+    """Сдвиг ткани и её нормалей при поднятых руках, см. drape-kit.mjs.
+    Оси сразу те, что в glTF: свои атрибуты экспорт не поворачивает."""
+    shape = me.copy()
+    for v,d in zip(shape.vertices,lift,strict=True):
+        v.co += d
+    shape.update()
+    move = me.attributes.new('_LIFT','FLOAT_VECTOR','POINT')
+    turn = me.attributes.new('_LIFT_NORMAL','FLOAT_VECTOR','POINT')
+    for i,d in enumerate(lift):
+        n = shape.vertices[i].normal-me.vertices[i].normal if d.length>1e-6 else Vector()
+        move.data[i].vector = (d.x,d.z,-d.y)
+        turn.data[i].vector = (n.x/2,n.z/2,-n.y/2)
     bpy.data.meshes.remove(shape)
 
 
@@ -2762,7 +2779,7 @@ def drape(b, sections, weights):
         with open(result) as f:
             fitted = json.load(f)
     b.verts = [Vector(v) for v in fitted['rest']]
-    return [Vector(v) for v in fitted['posed']]
+    return [Vector(v) for v in fitted['posed']], [Vector(v) for v in fitted['lift']]
 
 
 def fit_skeleton(obj, weights):
@@ -2884,6 +2901,28 @@ def field_triangles(doc,blob,primitive,quads,original):
     return out
 
 
+# Долям единицы хватает целых чисел: файл легче на полмегабайта.
+PACKED = {'WEIGHTS_0':'H', 'COLOR_0':'B', '_LIFT':'h', '_LIFT_NORMAL':'b'}
+
+
+def pack(part,accessor,kind):
+    import numpy as np
+    wide = {'VEC3':3,'VEC4':4}[accessor['type']]
+    data = np.frombuffer(part,{5126:'<f4',5123:'<u2',5121:'u1'}[accessor['componentType']]).reshape(-1,wide).astype(float)
+    if accessor['componentType']!=5126:
+        data /= 65535 if accessor['componentType']==5123 else 255
+    top = {'H':65535,'B':255,'h':32767,'b':127}[kind]
+    out = np.zeros((len(data),4),{'H':'<u2','B':'u1','h':'<i2','b':'i1'}[kind])
+    out[:,:wide] = np.round(np.clip(data,-1,1)*top)
+    if accessor['type']=='VEC4' and kind=='H':
+        # Сумма весов остаётся ровно единицей, остаток берёт главная кость.
+        k = np.arange(len(out)), out.argmax(1)
+        out[k] = top-(out.astype(int).sum(1)-out[k])
+    accessor.update(type='VEC4',normalized=True,componentType={'H':5123,'B':5121,'h':5122,'b':5120}[kind])
+    accessor.pop('min',None); accessor.pop('max',None)
+    return out.tobytes()
+
+
 def keep_source_rig(source,path,field,original):
     """Сохраняем матрицы, клипы и порядок костей из донора бит в бит.
     Blender 5.3 меняет порядок обхода веток и округляет ключи при экспорте.
@@ -2919,13 +2958,17 @@ def keep_source_rig(source,path,field,original):
     chunks = [base[v.get('byteOffset', 0):v.get('byteOffset', 0)+v['byteLength']] for v in views]
     for before, after in zip(surfaces, fresh):
         assert before['material'] == after['material']
+        name = src['materials'][after['material']]['name']
         a = dict(before['attributes'], indices=before['indices'])
         b = dict(after['attributes'], indices=after['indices'])
         b.pop('TEXCOORD_2')
+        if name!='kit':
+            for tag in ('_LIFT','_LIFT_NORMAL'):
+                b.pop(tag)
         assert 'COLOR_0' in b, 'Не выгрузились контактные тени'
-        if 'COLOR_0' not in a:
-            # При первой сборке со старым донором добавляем слой один раз.
-            a['COLOR_0'] = before['attributes']['COLOR_0'] = len(src['accessors'])
+        for tag in b.keys()-a.keys():
+            # Слоя не было у донора: заводим его один раз.
+            a[tag] = before['attributes'][tag] = len(src['accessors'])
             src['accessors'].append(dict(bufferView=len(views)))
             views.append({})
             chunks.append(b'')
@@ -2940,10 +2983,12 @@ def keep_source_rig(source,path,field,original):
             if tag == 'JOINTS_0':
                 assert accessor['componentType'] == 5121 and len(part) == 4*accessor['count']
                 part = bytes(order[n] for n in part)
+            accessor = dict(accessor, bufferView=j)
+            if tag in PACKED:
+                part = pack(part,accessor,PACKED[tag])
             chunks[j] = part
-            views[j] = dict(view)
-            src['accessors'][ix] = dict(accessor, bufferView=j)
-        name = src['materials'][after['material']]['name']
+            views[j] = dict(view,byteLength=len(part))
+            src['accessors'][ix] = accessor
         if name in field:
             idx = field_triangles(geo,blob,after,field[name],original)
             extras = before.setdefault('extras',{})
@@ -2979,7 +3024,7 @@ def export(scene,arm_obj,field,original):
         export_apply=False, export_yup=True,
         export_image_format='AUTO',
         export_cameras=False, export_lights=False,
-        export_vertex_color='ACTIVE',
+        export_vertex_color='ACTIVE', export_attributes=True,
         use_selection=False,
     )
     keep_source_rig(os.path.join(ROOT,'models/player.glb'),OUT,field,original)

@@ -121,6 +121,44 @@ export const tailoring = /* glsl */`
   }
 `;
 
+// Когда рука поднимается или ладонь разворачивается, кость крутится и
+// вокруг своей оси. У человека этот поворот нарастает вдоль руки, а дельта
+// и рукав у проймы остаются на месте. В скелете таких промежуточных костей
+// нет, и плечо сжималось в жгут. Возвращаем началу каждого звена поворот
+// его родителя. Номера костей проверяет tools/body-model-test.mjs.
+export const armRoll = /* glsl */`
+  #ifdef USE_SKINNING
+  mat4 easeRoll(mat4 m,float id) {
+    bool upper=id==8. || id==12.;
+    if(!upper && id!=9. && id!=13.) return m;
+    float x=abs(position.x);
+    float part=clamp(upper ? (.5-x)/.26 : (.76-x)/.24,0.,1.);
+    if(part<=0.) return m;
+    mat4 parent=getBoneMatrix(upper ? 3. : id-1.);
+    vec3 y=normalize(m[1].xyz), z=normalize(m[2].xyz);
+    vec3 up=normalize(parent[1].xyz), front=normalize(parent[2].xyz);
+    float whole=1.+dot(normalize(parent[0].xyz),normalize(m[0].xyz))+dot(up,y)+dot(front,z);
+    float angle=-2.*part*atan(dot(front,y)-dot(up,z),max(.25,whole));
+    float c=cos(angle), s=sin(angle);
+    // Ось плеча и предплечья в позе привязки.
+    float slope=upper ? -.0619:-.0306, axis=1.4402-.5124*slope;
+    slope*=sign(position.x);
+    return m*mat4(1.,(1.-c)*slope,-s*slope,0., 0.,c,s,0., 0.,-s,c,0., 0.,(1.-c)*axis,-s*axis,1.);
+  }
+  #endif
+`;
+export const rolledArm = /* glsl */`
+  #include <skinbase_vertex>
+  #ifdef USE_SKINNING
+    if(position.y>1.2 && abs(position.x)>.12) {
+      boneMatX=easeRoll(boneMatX,skinIndex.x);
+      boneMatY=easeRoll(boneMatY,skinIndex.y);
+      boneMatZ=easeRoll(boneMatZ,skinIndex.z);
+      boneMatW=easeRoll(boneMatW,skinIndex.w);
+    }
+  #endif
+`;
+
 // Рисунок кожи остаётся в координатах выкройки при повороте и сгибе.
 // Одна карта пор с лицом. На расстоянии отдельные поры и складки
 // уходят раньше крупных цветовых переходов под рукавом и у суставов.
@@ -190,6 +228,8 @@ export function sleeveShader(shader,mat) {
   shader.uniforms.uGrip={value:mat.userData.grip};
   const common='uniform float uSleeve; varying vec3 vArm; varying vec2 vDigit;\n';
   shader.vertexShader=common+tailoring+'uniform vec2 uGrip;\n#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n'+shader.vertexShader
+    .replace('#include <skinning_pars_vertex>','#include <skinning_pars_vertex>\n'+armRoll)
+    .replace('#include <skinbase_vertex>',rolledArm)
     .replace('#include <beginnormal_vertex>',/* glsl */`
     #include <beginnormal_vertex>
     vec3 palm=position;

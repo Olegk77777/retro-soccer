@@ -14,12 +14,13 @@ const data=readFileSync(new URL('../models/player.glb',import.meta.url));
 const loader=new GLTFLoader().register(()=>({name:'geometry-only',loadTexture:async()=>null}));
 const gltf=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
 const meshes={};
-let hips;
+let bones;
 gltf.scene.traverse(o=>{
   if(!o.isMesh)return;
   meshes[o.material.name]=o.geometry;
-  if(o.material.name==='kit')hips=o.skeleton.bones.findIndex(b=>b.name.endsWith('Hips'));
+  if(o.material.name==='kit')bones=o.skeleton.bones.map(b=>b.name.replace('mixamorig',''));
 });
+const hips=bones.indexOf('Hips');
 await body.prepareBody(gltf);
 
 function player(style,keeper=false) {
@@ -122,6 +123,24 @@ test('Смена крупности сохраняет выкройку, рук�
       }
     }
   }
+});
+
+test('Посадка для поднятых рук берёт верные кости и не расходится по швам',()=>{
+  // Эти номера записаны в шейдерах, src/sleeves.js и src/cloth.js.
+  for(const [i,name] of Object.entries({3:'Spine2',8:'LeftArm',9:'LeftForeArm',12:'RightArm',13:'RightForeArm'}))
+    assert.equal(bones[i],name);
+  const {position:p,_lift:d}=meshes.kit.attributes, seam=new Map();
+  let most=0, hem=0;
+  for(let i=0;i<p.count;i++) {
+    const at=[p.getX(i),p.getY(i),p.getZ(i)], move=[d.getX(i),d.getY(i),d.getZ(i)], key=at.join('/');
+    if(!seam.has(key))seam.set(key,move.join('/'));
+    assert.equal(seam.get(key),move.join('/'),'Шов разойдётся при поднятой руке '+key);
+    if(at[1]<.6)assert.deepEqual(move,[0,0,0]);
+    most=Math.max(most,Math.hypot(...move));
+    if(at[1]>.8 && at[1]<.93 && Math.hypot(...move)>0)hem=Math.max(hem,at[1]+move[1]);
+  }
+  assert.ok(most>.04 && most<.17,'Рукав сдвигается на '+most);
+  assert.ok(hem<1,'Подол открыл бы пояс шорт: '+hem);
 });
 
 test('Отворот ниже колена, обе кисти размечены до ногтей, боковой шов гнётся плавно',()=>{

@@ -4,7 +4,9 @@
 //
 // Считаем в позе, которая чаще всего видна в игре: руки опущены и чуть
 // отведены. Результат возвращаем в T-позу обратным скиннингом. Когда
-// игра опустит руку, рукав придёт ровно в посчитанную форму.
+// игра опустит руку, рукав придёт ровно в посчитанную форму. Вторую
+// посадку, с поднятыми руками, шейдер подмешивает по углу плеча: без неё
+// запас ткани из-под мышки торчал бы на празднике комом.
 //
 // Метод XPBD с малыми шагами (Macklin, 2019). Тело задано полем
 // расстояний. Вызывает сборщик модели, отдельно запускать не нужно:
@@ -21,9 +23,9 @@ const along=(a,d,k)=>[a[0]+d[0]*k,a[1]+d[1]*k,a[2]+d[2]*k];
 const size=a=>hypot(a[0],a[1],a[2]);
 
 // --- Поза. X к левой руке, Y назад, Z вверх ---------------------------
-// Средняя рука в стойке и беге: ключица опущена на 7 градусов, плечо
-// отведено на 22 от вертикали, локоть согнут на 30.
-const CLAVICLE=.122, UPPER=1.134, BEND=.524;
+// Ключица, плечо, локоть в радианах, вниз со знаком плюс. Опущенная рука
+// взята средней по стойке и бегу, поднятая из празднования гола.
+const DOWN=[.122,1.134,.524], HIGH=[-.47,-1.02,.35];
 const JOINT=.183;   // плечевой сустав от оси, см. CONFIG.player.shoulders
 const FIT=.945;     // обычное сужение корпуса, см. fitBody в src/sleeves.js
 
@@ -32,14 +34,14 @@ const turnZ=a=>[cos(a),-sin(a),0, sin(a),cos(a),0, 0,0,1];
 const mul=(a,b)=>[0,1,2].flatMap(i=>[0,1,2].map(j=>a[3*i]*b[j]+a[3*i+1]*b[3+j]+a[3*i+2]*b[6+j]));
 const apply=(m,v)=>[0,3,6].map(i=>m[i]*v[0]+m[i+1]*v[1]+m[i+2]*v[2]);
 
-function pose(k=1) {
+function pose([lift,swing,bend]) {
   const bones={}, arms=[];
   for(const [name,s] of [['Left',1],['Right',-1]]) {
     const neck=[s*.0722,0,1.492], arm=[s*.217,0,1.4585], elbow=[s*.5124,0,1.4402];
-    const clavicle=turnY(s*k*CLAVICLE), reach=apply(clavicle,sub(arm,neck));
+    const clavicle=turnY(s*lift), reach=apply(clavicle,sub(arm,neck));
     const joint=along(neck,reach,(JOINT-.0722)/abs(reach[0]));
-    const upper=turnY(s*k*UPPER), bent=along(joint,apply(upper,sub(elbow,arm)),1);
-    const fore=mul(upper,turnZ(-s*k*BEND));
+    const upper=turnY(s*swing), bent=along(joint,apply(upper,sub(elbow,arm)),1);
+    const fore=mul(upper,turnZ(-s*bend));
     const set=(bone,r,from,to)=>{bones[name+bone]=[...r,...sub(to,apply(r,from))];};
     set('Shoulder',clavicle,neck,neck);
     set('Arm',upper,arm,joint);
@@ -49,10 +51,10 @@ function pose(k=1) {
   }
   return {bones,arms};
 }
-const {bones,arms}=pose();
+const calm=pose(DOWN), high=pose(HIGH);
 // Рукава у футболок втачаны наклонно. Длины берём с руки, опущенной
 // наполовину: иначе вся ткань из-под мышки собирается в комок.
-const cut=pose(.52).bones;
+const cut=pose(DOWN.map(a=>.52*a)).bones;
 const STILL=[1,0,0,0,1,0,0,0,1,0,0,0];
 const skinOf=(row,bones)=>{
   const m=new Float64Array(12);
@@ -115,7 +117,7 @@ function hips(p) {
                   cone(p,[s*.0885,.002,.70],[s*.0893,0,.52],.080,.056)),.02);
   return d;
 }
-function chest(p) {
+function chest(p,arms) {
   let d=slab(p,BODY);
   for(const {s,joint,elbow,wrist} of arms) {
     // Скат от шеи 22 градуса и дальше только круче: дельта округляется
@@ -316,7 +318,7 @@ function settle(x,mesh,{pin,body,gap,seconds,limit,name,friction=.35,gravity=9.8
 const [input,output,sheet]=process.argv.slice(2);
 const {points,faces,uv,sections,weights,lining,collar}=JSON.parse(readFileSync(input));
 const inside=new Set(lining), neck=new Set(collar);
-const down=weights.map(w=>skinOf(w,bones));
+const down=weights.map(w=>skinOf(w,calm.bones)), up=weights.map(w=>skinOf(w,high.bones));
 const posed=points.map((p,i)=>forward(down[i],p));
 // У длинного рукава запас на сгиб локтя и напуск над манжетой.
 const flat=points.map((p,i)=>{
@@ -361,14 +363,31 @@ function garment(parts) {
   const net=refine(ids.length,own.map(f=>f.map(i=>at.get(i))),chosen.map(k=>uv[k])), {parents}=net;
   const pick=data=>spread(parents,ids.map(i=>data[i]));
   const start=pick(posed);
-  return {ids,parents,start,rest:pick(flat),...orient(start,net.faces,net.uv),
+  return {parts,ids,parents,start,rest:pick(flat),...orient(start,net.faces,net.uv),
     every:test=>parents.map(p=>p.every(k=>test(ids[k])))};
 }
 function finish(g,x) {
   g.x=x;
-  g.normal=normals(x,g.faces);
+  lay(g,x,down,posed);
+}
+// Полотно переносим на точки модели. Изнанка подгибов повторяет лицо на
+// толщину двойной ткани.
+function lay(g,x,skin,posed) {
+  const normal=normals(x,g.faces), parts=new Set(g.ids.map(i=>sections[i][0]));
   g.ids.forEach((id,k)=>{posed[id]=[x[3*k],x[3*k+1],x[3*k+2]];});
-  return g;
+  for(const [i,at] of twins)if(parts.has('long'))posed[i]=posed[at];
+  for(const i of inside)if(parts.has(sections[i][0])) {
+    let best=9, at=0;
+    g.ids.forEach((id,k)=>{
+      const d=size(sub(points[id],points[i]));
+      if(d<best && points[id][0]*points[i][0]>=-1e-6){best=d;at=k;}
+    });
+    const id=g.ids[at], step=clamp(best,.0012,.004), n=normal.subarray(3*at,3*at+3);
+    // Вдоль полотна сохраняем сдвиг выкройки, иначе две точки изнанки
+    // сходятся под одной лицевой.
+    const d=apply(skin[i],sub(points[i],points[id])), across=d[0]*n[0]+d[1]*n[1]+d[2]*n[2];
+    posed[i]=[0,1,2].map(c=>posed[id][c]+d[c]-(across+step)*n[c]);
+  }
 }
 
 // Шорты держатся на поясе. Штанины не заходят за середину тела,
@@ -407,35 +426,38 @@ const seat=p=>{
 // Футболка висит на плечах и ложится на шорты. Манжета длинного рукава
 // прижата к запястью.
 const sewn=new Set(faces.filter(f=>f.some(i=>neck.has(i))).flat().filter(i=>!neck.has(i)));
-const upper=field([-.50,-.40,.80],[.50,.26,1.62],.006,p=>min(chest(p),seat(p)));
+const upper=field([-.50,-.40,.80],[.50,.26,1.62],.006,p=>min(chest(p,calm.arms),seat(p)));
 const shirt=garment(['shirt','shoulder','sleeve','long']);
-finish(shirt,settle(Float64Array.from(shirt.start.flat()),sew(shirt.rest,shirt.faces,slack),
-  {name:'футболка',seconds:1.6,gap:.0045,body:upper,
-    pin:shirt.every(i=>sewn.has(i) || sections[i][0]==='long' && abs(points[i][0])>.721)}));
-for(const [i,at] of twins)posed[i]=posed[at];
+const thread=sew(shirt.rest,shirt.faces,slack);
+const hold=shirt.every(i=>sewn.has(i) || sections[i][0]==='long' && abs(points[i][0])>.721);
+finish(shirt,settle(Float64Array.from(shirt.start.flat()),thread,
+  {name:'футболка',seconds:1.6,gap:.0045,body:upper,pin:hold}));
 
-// Изнанка подгибов повторяет лицо на толщину двойной ткани.
-for(const g of [shorts,shirt]) {
-  const parts=new Set(g.ids.map(i=>sections[i][0]));
-  for(const i of inside) {
-    if(!parts.has(sections[i][0]) && !(sections[i][0]==='shorts' && parts.has('seat')))continue;
-    let best=9, at=0;
-    g.ids.forEach((id,k)=>{
-      const d=size(sub(points[id],points[i]));
-      if(d<best && points[id][0]*points[i][0]>=-1e-6){best=d;at=k;}
-    });
-    const id=g.ids[at], step=clamp(best,.0012,.004), n=g.normal.subarray(3*at,3*at+3);
-    // Вдоль полотна сохраняем сдвиг выкройки, иначе две точки изнанки
-    // сходятся под одной лицевой.
-    const d=apply(down[i],sub(points[i],points[id])), across=d[0]*n[0]+d[1]*n[1]+d[2]*n[2];
-    posed[i]=[0,1,2].map(c=>posed[id][c]+d[c]-(across+step)*n[c]);
-  }
-}
+// Та же футболка с поднятыми руками: из-под мышки к поясу идёт
+// натянутая складка. Рукав держится на влажной коже и не сползает.
+const raised=points.map((p,i)=>forward(up[i],p));
+lay(shirt,settle(Float64Array.from(spread(shirt.parents,shirt.ids.map(i=>raised[i])).flat()),thread,
+  {name:'руки вверх',seconds:1,gap:.0045,pin:hold,friction:1.2,
+    body:field([-.56,-.40,.80],[.56,.30,2.10],.008,p=>min(chest(p,high.arms),seat(p)))}),up,raised);
 
 const cloth=['shirt','shoulder','sleeve','long','seat','shorts'];
+const moved=i=>cloth.includes(sections[i][0]) && !neck.has(i) && (inside.has(i) || !sewn.has(i));
+const back=(skin,posed)=>points.map((p,i)=>moved(i) ? backward(skin[i],posed[i]) : p);
+const rest=back(down,posed);
+
+// Игре нужна разница двух посадок. По верху руки ткань и так натянута, а на
+// погоне при подъёме сминается мельче сетки: там остаётся прежняя форма.
+let lift=back(up,raised).map((p,i)=>shirt.parts.includes(sections[i][0]) ?
+  along([0,0,0],sub(p,rest[i]),ease(1.465,1.425,points[i][2])) : [0,0,0]);
+const near=points.map(()=>new Set());
+for(const f of faces)f.forEach((a,k)=>{near[a].add(f[(k+1)%f.length]);near[a].add(f.at(k-1));});
+for(let n=0;n<4;n++) {
+  lift=lift.map((v,i)=>near[i].size && moved(i) && shirt.parts.includes(sections[i][0]) ?
+    [0,1,2].map(c=>.5*v[c]+.5*[...near[i]].reduce((s,j)=>s+lift[j][c],0)/near[i].size) : v);
+  for(const [i,at] of twins)lift[i]=lift[at];
+}
 // Посадку отдаём и как есть: по ней сборщик считает мягкие тени.
-writeFileSync(output,JSON.stringify({posed,rest:points.map((p,i)=>cloth.includes(sections[i][0]) && !neck.has(i) && (inside.has(i) || !sewn.has(i))
-  ? backward(down[i],posed[i]) : p)}));
+writeFileSync(output,JSON.stringify({posed,rest,lift}));
 
 // --- Карта складок ----------------------------------------------------------
 // Сетка игрока держит изгибы шире пяти сантиметров. Заломы мельче считаем
