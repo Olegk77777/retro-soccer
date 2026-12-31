@@ -6,7 +6,7 @@ import { matchRandom, sequence } from './match-random.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
-import { drive, closePace, cutAround, atBoot, playTouch, pressMove, reachFor, rollPush, room, setForTurn, sprintCut, sprintTouchIn, turnShare, turnStep } from './ground.js';
+import { drive, closePace, cutAround, atBoot, playTouch, pressMove, reachFor, rollPush, room, setForTurn, sprintCut, sprintTouchIn, turnShare, turnStep, wideOf } from './ground.js';
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs, chooseHead } from './headshape.js';
@@ -2817,6 +2817,7 @@ export class Player {
     const P = CONFIG.player;
     const F = CONFIG.field;
     const pos = this.group.position;
+    this.turnLook = null; // взгляд за стрелкой бывает только у ведомого человеком
 
     if (this.kickCooldown > 0) this.kickCooldown -= dt;
     if (this.challengeCd > 0) this.challengeCd -= dt;
@@ -3032,6 +3033,7 @@ export class Player {
 
   update(dt, input, ball) {
     if(this.fall)return this.aiUpdate(dt,{x:0,z:0});
+    this.turnLook = null;
     const P = CONFIG.player;
     const APP = P.approach;
     const F = CONFIG.field;
@@ -3657,7 +3659,10 @@ export class Player {
       // на рывке доступен со следующего шага.
       // Отпущенный в повороте РЫВОК не меняет саму подрезку.
       const cut = sprintCut(this, input.move);
-      if ((dash || (cut && this.touchPeriod === P.sprintTouchInterval)) &&
+      // После подрезки мяч катится вбок. Подбираем его, как только вернулась
+      // стопа: пока копится полный толчок, он уходит дальше ноги.
+      const loose = this.cutT > 0 && !cut && wideOf(this, ball);
+      if ((dash || (cut && this.touchPeriod === P.sprintTouchInterval)) && !loose &&
           !receivingLob && speed > P.sprintTouchMinSpeed && !input.feintHeld && !atBoot(this,ball,dist) &&
           (this.keptTouch || Math.hypot(ball.vel.x-this.vel.x,ball.vel.z-this.vel.z)<P.ground.fast)) {
         // Дриблинг на спринте — ТОЛЧКАМИ (фидбек Олега, 17.07.2026):

@@ -147,6 +147,14 @@ export function sprintCut(p, move) {
     dir.x * move.x + dir.z * move.z < .87 * len;
 }
 
+// Мяч сбоку от курса ведения или позади игрока.
+export function wideOf(p, ball) {
+  const dir = p.dribbleDir;
+  if (!dir) return false;
+  const x = ball.mesh.position.x - p.group.position.x, z = ball.mesh.position.z - p.group.position.z;
+  return Math.abs(x * dir.z - z * dir.x) > x * dir.x + z * dir.z;
+}
+
 export function sprintTouchIn(p, cut, dt = 0) {
   const C = CONFIG.player.ground;
   const foot = p.keptTouch ? Math.max(0, C.recoverTouch - (p.touchPeriod - p.touchCd)) : 0;
