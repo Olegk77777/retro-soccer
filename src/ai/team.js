@@ -774,11 +774,12 @@ export class Team {
     // Триггер — по ГЛУБИНЕ мяча, а не радиусом от центра ворот: радиус съедала
     // ширина, и с фланга финальной трети (классическая позиция для подачи)
     // штрафную не занимал НИКТО — подавать было некому
-    // Под фланг и откат выбегаем раньше, иначе у лицевой мяч ждёт партнёров.
+    // Под фланг и откат выбегаем раньше, в том числе когда мяч у самой бровки:
+    // иначе у лицевой он ждёт партнёров.
     const early = this.idea.kind === 'wing' && Math.abs(bp.z) > CONFIG.ai.attack.cross.flankZExit ?
       CONFIG.ai.idea.early : 0;
     if (this.side * bp.x < F.length / 2 - B.fromGoal - early) return;
-    if (Math.abs(bp.z) > B.maxZ && this.side*bp.x<F.length/2-CONFIG.ai.attack.cross.pullback.deep) return;
+    if (!early && Math.abs(bp.z) > B.maxZ && this.side*bp.x<F.length/2-CONFIG.ai.attack.cross.pullback.deep) return;
 
     const wide=CONFIG.ai.attack.cross;
     const targets=boxTargets(bp,goalX,this.style.boxRunners,this.line);

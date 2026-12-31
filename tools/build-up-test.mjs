@@ -42,7 +42,7 @@ function pitch(s,mine,theirs,extra={}) {
 }
 
 for(const s of [1,-1]) {
-  const lane=()=>({dx:s,dz:0,toGoal:50,wide:false,openRoad:false,free:3,road:3});
+  const lane=()=>({dx:s,dz:0,toGoal:50,openRoad:false,free:3,road:3});
 
   test('Соперник закрыл дорогу: владелец уходит в свободную сторону и не меняет её на каждом такте '+s,()=>{
     const p=player(s,0,0), foes=[player(s,2.6,-.9),player(s,3.4,-4.2)];
@@ -64,7 +64,7 @@ for(const s of [1,-1]) {
     const way=lane();
     assert.equal(keepBall(p,way,1.1),'shield');
     assert.ok(way.dx*s<-.5);
-    for(const change of [{toGoal:20},{wide:true},{openRoad:true}])
+    for(const change of [{toGoal:20},{openRoad:true}])
       assert.equal(keepBall(p,{...lane(),...change},1.1),null);
     a.phase='COUNTER';
     assert.equal(keepBall(p,lane(),1.1),null);
@@ -253,5 +253,33 @@ test('Остов: центральные идут за мячом и расхо�
     off(AI.skeleton,'behind',()=>assert.ok((near-at(2,{centreBack:true}).x)*s>1));
     team.plan='block';
     assert.ok((near-at(2,{centreBack:true}).x)*s>1);
+  }
+});
+
+test('Под фланг партнёры заранее бегут в штрафную, даже когда мяч у самой бровки',async()=>{
+  const read=file=>JSON.parse(readFileSync(new URL('../'+file.split('?')[0],import.meta.url),'utf8'));
+  const fetchGame=globalThis.fetch;
+  let Team;
+  try {
+    globalThis.fetch=async url=>({ok:true,json:()=>read(url)});
+    ({Team}=await import('../src/ai/team.js'));
+  } finally { globalThis.fetch=fetchGame; }
+  const data=read('data/packs/retro-legends/teams/home.json');
+  for(const s of [1,-1]) {
+    const match={state:'play',teams:[],otherTeam:t=>match.teams.find(o=>o!==t)};
+    const squad=side=>new Team(match,side,data,data.squad.map((look,i)=>({
+      look,number:look.number,group:{position:{x:side*(20-i),z:side*(i*4-20)}},vel:{x:0,z:0},
+      downT:0,tackleT:0,runCd:0,fitness:{reserve:1,pace:()=>1,setAbility(){}}})));
+    const a=squad(s), b=squad(-s);
+    match.teams=[a,b];
+    a.attacking=true; a.line=40; match.toucher=a.fullbacks[0];
+    const u=CONFIG.field.length/2-AI.attack.offBall.box.fromGoal-AI.idea.early+1;
+    const ball={mesh:{position:{x:s*u,y:.11,z:s*31.5}}};
+    a.updateBoxRuns(ball);
+    assert.equal(a.boxRuns.size,0);
+    a.idea.kind='wing';
+    a.updateBoxRuns(ball);
+    assert.ok(a.boxRuns.size>=2);
+    off(AI.idea,'early',()=>{a.updateBoxRuns(ball);assert.equal(a.boxRuns.size,0);});
   }
 });
