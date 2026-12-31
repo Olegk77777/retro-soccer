@@ -231,12 +231,17 @@ export function checkShotPrice({ match: m, input, ball, goals, CONFIG: C }) {
     input.suspended = false;
     // Нападающий, полузащитник и защитник: личная точность усредняется.
     for (const [name, range, mode, lo, hi] of [
-      ['стоя', 18, 'still', .78, .95], ['с рывка', 18, 'sprint', .42, .68],
+      ['стоя', 18, 'still', .68, .86], ['с рывка', 18, 'sprint', .42, .68],
       ['под опекой', 18, 'pressed', .45, .72], ['25 м', 25, 'still', .35, .62],
     ]) {
       const parts = [9, 6, 4].flatMap(i => [18, 28].map(hold => play(i, range, hold, mode).share));
       const share = rows[name] = parts.reduce((a, b) => a+b)/parts.length;
       if (share < lo || share > hi) fail.push(name+' — в створ '+share.toFixed(2));
+      // У нападающего с места без помех цена заметно ниже, чем у защитника.
+      if (mode === 'still' && range === 18) {
+        rows.striker = (parts[0]+parts[1])/2;
+        if (rows.striker < .78 || rows.striker > .92) fail.push('нападающий стоя — в створ '+rows.striker.toFixed(2));
+      }
     }
     const tap = play(9, 18, 4, 'still'), held = play(9, 18, 18, 'still');
     Object.assign(rows, { tap, held });
