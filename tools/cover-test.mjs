@@ -39,7 +39,7 @@ function stage(aspect) {
   const m={teams,roster:teams.flatMap(t=>t.players),replay:{elapsed:3},changes:{ref:body()},
     officials:{referee:{body:body()},lines:[{body:body()},{body:body()}]}};
   const uniforms={};
-  for(const key of ['uScanline','uNoise','uCurvature','uOverscan','uVignette','uJitter','uDotCrawl','uInterlace','uPersist','uMatte','uSmear','uBloom'])
+  for(const key of ['uScanline','uNoise','uCurvature','uOverscan','uVignette','uJitter','uDotCrawl','uInterlace','uPersist','uMatte','uSmear','uBloom','uExposure'])
     uniforms[key]={value:.3+Object.keys(uniforms).length};
   const camera=new THREE.PerspectiveCamera(31,aspect,.5,400);
   camera.position.set(3,25,60);

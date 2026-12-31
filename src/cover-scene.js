@@ -10,6 +10,7 @@ const turn=new THREE.Quaternion(), rest=new THREE.Quaternion(), world=new THREE.
 // Всё, что кинескоп добавляет к чистому кадру. Без выпуклости стекла
 // не нужен и запас растра по краям.
 const TUBE=['uScanline','uNoise','uCurvature','uOverscan','uVignette','uJitter','uDotCrawl','uInterlace','uPersist','uMatte','uSmear'];
+const LENS=[...TUBE,'uBloom','uExposure'];
 
 // Клип разминки читаем напрямую, мимо аниматора игрока. Иначе минута в меню
 // сдвинула бы фазу стойки, с которой футболист начнёт матч.
@@ -96,10 +97,12 @@ export class CoverScene {
   show(camera,look,t,crt,light) {
     const C=CONFIG.cover,aspect=camera.aspect,V=aspect<1?C.tall:C.wide,m=this.m;
     const U=crt.material.uniforms;
-    this.tube=[...TUBE,'uBloom'].map(key=>U[key].value);
+    this.lens=LENS.map(key=>U[key].value);
     for(const key of TUBE)U[key].value=0;
     U.uOverscan.value=2;
     U.uBloom.value*=C.bloom;
+    // Снимаем людей, а не поле: под мачтами белая форма иначе выгорает.
+    U.uExposure.value*=C.exposure[light.mode] ?? 1;
     this.showing=true;
     this.eye.copy(camera.position);
     this.turn.copy(camera.quaternion);
@@ -138,7 +141,7 @@ export class CoverScene {
   restore(camera,crt) {
     if(!this.showing)return;
     this.showing=false;
-    for(const [i,key] of [...TUBE,'uBloom'].entries())crt.material.uniforms[key].value=this.tube[i];
+    for(const [i,key] of LENS.entries())crt.material.uniforms[key].value=this.lens[i];
     for(const stance of this.cast)stance.restore();
     for(const p of this.hidden)p.group.visible=true;
     this.hidden.length=0;
