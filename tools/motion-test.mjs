@@ -9,6 +9,7 @@ registerHooks({ resolve(id, ctx, next) {
 } });
 const { CONFIG } = await import('../src/config.js');
 const { swingAt } = await import('../src/backswing.js');
+const { gaitOf } = await import('../src/gait.js');
 
 test('замах в записи: бедро уходит назад, голень складывается и догоняет мяч', () => {
   const { keys, time } = CONFIG.replay.backswing;
@@ -27,4 +28,23 @@ test('замах в записи: бедро уходит назад, голен
     const at = swingAt(keys, t);
     assert.ok(Math.abs(at[0] - hip) < 1e-9 && Math.abs(at[1] - bend) < 1e-9, 'ключ ' + t);
   }
+});
+
+test('походка узнаётся: у игрока всегда одна, у команды разная, в пределах манеры', () => {
+  const G = CONFIG.player.stride.manner, look = (name, height = 181, build = 1) => ({ name, height, build });
+  assert.deepEqual(gaitOf(look('РОЛАНДО'), { speed: 1 }), gaitOf(look('РОЛАНДО'), { speed: 1 }));
+  assert.deepEqual(gaitOf(null, null), { ability: null, arms: 1, elbow: 0, hands: 0, roll: 1, knee: 1, lean: 0, chin: 0, width: 0, toes: 0 });
+  const team = 'АБВГДЕЖЗИКЛМНОПРСТУФ'.split('').map((c, i) => gaitOf(look(c + 'ОВ', 168 + i * 1.5, .9 + i * .012), { speed: 1 }));
+  for (const key of ['arms', 'knee', 'roll', 'elbow', 'hands', 'lean', 'chin', 'width', 'toes']) {
+    const all = team.map(g => g[key]), mid = ['arms', 'knee', 'roll'].includes(key) ? 1 : 0;
+    assert.ok(all.every(v => Math.abs(v - mid) <= G[key] + 1e-9), key);
+    assert.ok(Math.max(...all) - Math.min(...all) > G[key] * .8, 'все одинаковы: ' + key);
+  }
+  const heavy = [], light = [];
+  for (let i = 0; i < 40; i++) {
+    heavy.push(gaitOf(look('З' + i, 192, 1.12), { speed: 1 }));
+    light.push(gaitOf(look('З' + i, 170, .92), { speed: 1 }));
+  }
+  const mean = (list, key) => list.reduce((s, g) => s + g[key], 0) / list.length;
+  assert.ok(mean(heavy, 'elbow') > mean(light, 'elbow') + .03 && mean(heavy, 'knee') < mean(light, 'knee') - .03);
 });
