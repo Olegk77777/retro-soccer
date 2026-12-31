@@ -15,6 +15,7 @@ import { crossTarget, crossFlight } from './loft.js';
 import { timedRun } from './shape.js';
 import { keepBall } from './keep.js';
 import { waiting } from './rhythm.js';
+import { secondBall } from './idea.js';
 import { challengeStep } from '../challenge.js';
 import { setForTurn } from '../ground.js';
 import { shotLaunch } from '../free-kick.js';
@@ -25,6 +26,7 @@ import { meetGround, arrive, seek, pursuitBall, separation, distToBall, predictL
 // Приёмник точки встречи (Player.meetPoint) — один на всех, чтобы не сорить
 // объектами в кадре: игрок в этой ветке ровно один за проход
 const _meet = { x: 0, z: 0 };
+const _spot = { x: 0, z: 0 };   // место подбора после длинной, тот же приём
 
 export function updateFieldPlayer(p, dt, ball) {
   const AI = CONFIG.ai;
@@ -383,6 +385,11 @@ export function updateFieldPlayer(p, dt, ball) {
       move=arrive(pos.x,pos.z,x,z,1.65);
       sprint=Math.hypot(x-pos.x,z-pos.z)>3;
       face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
+    } else if (team.attacking && secondBall(team,p,_spot)) {
+      // Длинная в воздухе. Занимаем место подбора до борьбы форварда.
+      move=arrive(pos.x,pos.z,_spot.x,_spot.z,1.4);
+      sprint=Math.hypot(_spot.x-pos.x,_spot.z-pos.z)>2.5;
+      if(!sprint)face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
     } else if (team.director.p===p && team.attacking && !team.boxRuns.has(p)) {
       // Дирижёр открывается в своём окне лицом к мячу.
       const {x,z}=team.director, travel=Math.hypot(x-pos.x,z-pos.z);
@@ -877,7 +884,9 @@ function withBall(p, ball) {
     // Навес с ЧИСТОГО ВЫХОДА не подаём вовсе: подача — это признание, что
     // пройти нельзя, а здесь пройти как раз можно. Замер до правки ловил на
     // 38 м 21 % «паса поперёк» — это она и была
-    const wing=keepWing(p,oppD,lane,pass);
+    // Задумали откат — идём к лицевой и при меньшем просторе.
+    const k=team.idea.kind==='wing' ? AI.idea.drive : 1;
+    const wing=keepWing(p,oppD/k,k===1 ? lane : {...lane,free:lane.free/k},pass);
     if (!layoff && !wing && !clearRun && aiCross(p, ball, oppD, pass)) {
       markDecision(p, team, 'cross');
       p.ai.dribDir = null;
@@ -1207,7 +1216,7 @@ function aiCross(p, ball, oppD, pass = null) {
   // потому что рычаг один. Германия-98 с 1.45 грузит в штрафную раз за разом,
   // вингер-подающий начинает искать подачу шире и раньше, а опорный с 0.75
   // почти всегда предпочтёт передачу. При нейтрали множитель ровно 1.0
-  const kCross = p.mods.crossBias;
+  const kCross = p.mods.crossBias * (team.idea.kind === 'wing' ? AI.idea.cross : 1);
   const inFlank = Math.abs(pos.z) > AC.flankZ / kCross;
   const inFinalThird = team.side * pos.x > F.length / 2 - AC.finalThird * kCross;
   if (!inFlank || !inFinalThird || pass?.cutback) return false;

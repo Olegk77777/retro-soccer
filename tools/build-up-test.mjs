@@ -1,4 +1,4 @@
-// Мяч под прессингом, дирижёр, ритм обороны и ширина блока.
+// Мяч под прессингом, дирижёр, ритм обороны, ширина блока и замысел атаки.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -7,8 +7,10 @@ import {NEUTRAL} from '../src/skills.js';
 import {keepBall} from '../src/ai/keep.js';
 import {newRhythm,pressRhythm,waiting} from '../src/ai/rhythm.js';
 import {newDirector,direct,playmaker} from '../src/ai/director.js';
+import {newIdea,planAttack,weigh,ideaFactor,ideaSpent,chaseSecond,secondBall,KINDS} from '../src/ai/idea.js';
 import {attackingPoint,defendingPoint} from '../src/ai/patterns.js';
 import {dropCost,reception} from '../src/ai/shape.js';
+import {longBall} from '../src/ai/loft.js';
 
 const AI=CONFIG.ai;
 const styles=JSON.parse(readFileSync(new URL('../data/styles.json',import.meta.url))).styles;
@@ -26,7 +28,7 @@ function pitch(s,mine,theirs,extra={}) {
   const make=(side,players,opponents)=>{
     const t={match:m,side,players,opponents,plan:'auto',phase:'PROGRESS',attacking:false,recovery:0,
       defence:AI.defence,style:{pressK:1,patience:1,crossBias:1,widthK:1,spaceK:1,counterK:1.15,directness:1,
-        compactK:1,tactics:{flank:0,shape:{}}},rhythm:newRhythm(),director:newDirector(),
+        compactK:1,tactics:{flank:0,shape:{}}},rhythm:newRhythm(),director:newDirector(),idea:newIdea(),
       boxRuns:new Map(),marks:new Map(),line:30,attackGoalX:52.5*side,ownGoalX:-52.5*side,
       get fieldPlayers() {return players.filter(p=>!p.isKeeper);}};
     players.forEach(p=>{p.team=t;});
@@ -152,6 +154,61 @@ for(const s of [1,-1]) {
     assert.equal(dropCost(st,AI.drop.to+1),0);
     assert.equal(dropCost(mid,-20),0);
     off(AI.drop,'cost',()=>assert.equal(dropCost(st,-20),0));
+  });
+
+  test('Замысел выбирают раз в владение, повтор слабеет, у добавки есть потолок '+s,()=>{
+    const owner=player(s,-8,0);
+    const foes=[-12,-6,0,6,12].flatMap(z=>[player(s,14,z),player(s,4,z)]);
+    const {a,m,ball}=pitch(s,[owner,player(s,6,0),player(s,10,20)],foes);
+    m.toucher=owner; ball.mesh.position.x=-s*8;
+    planAttack(a,ball);
+    const kind=a.idea.kind;
+    assert.ok(KINDS.includes(kind));
+    m.replay.elapsed+=2; planAttack(a,ball); assert.equal(a.idea.kind,kind);
+    const free=[...weigh(a,ball)];
+    a.idea.last='centre';
+    const tired=[...weigh(a,ball)];
+    assert.ok(tired[0]<free[0]*.7 && tired.slice(1).every((v,i)=>v===free[i+1]));
+    // Высокая линия зовёт за спину, фланговая сборная — в ширину.
+    a.idea.last=null;
+    for(const o of foes)o.group.position.x-=s*12;
+    assert.ok(weigh(a,ball)[3]>free[3]);
+    a.style.tactics.flank=.4;
+    assert.ok(weigh(a,ball)[1]>free[1]);
+    // Через центр — это через полузащиту, а не сразу в форварда.
+    a.idea.kind='centre'; a.idea.left=1;
+    assert.equal(ideaFactor(a,{x:-s*8,z:0},{x:s*2,z:3},{kind:'feet',mate:{outlet:false}}),AI.idea.boost.centre);
+    assert.equal(ideaFactor(a,{x:-s*8,z:0},{x:s*2,z:3},{kind:'feet',mate:{outlet:true}}),1);
+    // Потолок: после своих передач добавки нет ни у кого.
+    a.idea.kind='wing'; a.idea.left=AI.idea.limit.wing;
+    const from={x:-s*8,z:0}, wide={x:s*2,z:22}, middle={x:s*2,z:3};
+    assert.equal(ideaFactor(a,from,wide,{kind:'feet'}),AI.idea.boost.wing);
+    assert.equal(ideaFactor(a,from,middle,{kind:'feet'}),1);
+    for(let i=0;i<AI.idea.limit.wing;i++)ideaSpent(a,from,{kind:'feet',target:wide});
+    assert.equal(ideaFactor(a,from,wide,{kind:'feet'}),1);
+    a.attacking=false; planAttack(a,ball); assert.equal(a.idea.kind,null); assert.equal(a.idea.last,'wing');
+    a.attacking=true;
+    off(AI.idea,'life',()=>{planAttack(a,ball);assert.equal(a.idea.kind,null);
+      assert.equal(ideaFactor(a,from,wide,{kind:'feet'}),1);});
+  });
+
+  test('Длинная на форварда: из своей половины, по офсайду, с двумя игроками на подборе '+s,()=>{
+    const back=player(s,-24,-4,{kickFoot:()=>1,dominantFoot:1}), st=player(s,14,2,{outlet:true});
+    const near=player(s,2,6), far=player(s,12,-9), def=player(s,-20,10,{inDefence:true});
+    const {a,m,ball}=pitch(s,[back,st,near,far,def],[player(s,17,3),player(s,18,-8)]);
+    m.toucher=back; Object.assign(ball.mesh.position,{x:-s*23.4,z:-s*4});
+    const pass=longBall(a,back,st,ball.mesh.position,30);
+    assert.ok(pass && pass.kind==='long' && pass.lift>3 && pass.gain>30);
+    assert.equal(longBall(a,back,st,ball.mesh.position,10),null);
+    assert.equal(longBall(a,back,near,ball.mesh.position,30),null);
+    chaseSecond(a,back,pass,{x:pass.target.x,z:pass.target.z,t:1.8});
+    const spot={x:0,z:0};
+    assert.ok(a.idea.near && a.idea.far && a.idea.near!==a.idea.far && a.idea.near!==def && a.idea.far!==def);
+    secondBall(a,a.idea.near,spot); assert.ok((pass.target.x-spot.x)*s>5);
+    secondBall(a,a.idea.far,spot); assert.ok((spot.x-pass.target.x)*s>5);
+    assert.equal(secondBall(a,st,spot),null);
+    ball.mesh.position.x=s*10;
+    assert.equal(longBall(a,back,st,ball.mesh.position,30),null);
   });
 }
 

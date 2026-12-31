@@ -1,5 +1,5 @@
 // Ритм прессинга. Команда ждёт в строю, по событию выпрыгивает на мяч
-// втроём и возвращается. Режим один на всех, его читает первый защитник.
+// вдвоём и возвращается. Режим один на всех, его читает первый защитник.
 import { CONFIG } from '../config.js';
 
 export const newRhythm = () => ({
@@ -77,7 +77,7 @@ export function pressRhythm(team, ball) {
     r.until = now + (r.mode === 'jump' ? plan.counter : plan.settle);
   } else if (now >= r.until) {
     if (r.mode === 'jump') {
-      // После потери строй ещё цел, после броска троих надо дождаться.
+      // После потери строй ещё цел, после броска обоих надо дождаться.
       r.mode = 'recover';
       r.until = now + (r.fresh ? plan.settle : plan.recover);
       r.fresh = false;

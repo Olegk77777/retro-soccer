@@ -11,7 +11,8 @@ import {checkSupport,releaseSupport,nearTarget,makeRoom} from './request.js';
 import { intent, trapOutlet, observeEntry, wingShift } from './tactics.js';
 import { newRhythm, pressRhythm, waiting } from './rhythm.js';
 import { newDirector, direct } from './director.js';
-import { loftForRunner, switchWing } from './loft.js';
+import { newIdea, planAttack, ideaFactor, ideaSpent, chaseSecond } from './idea.js';
+import { loftForRunner, switchWing, longBall } from './loft.js';
 import { attackingPoint, defendingPoint, cornerBias, buildUp } from './patterns.js';
 import { guidance } from '../skills.js';
 import { coverPoint } from './cover.js';
@@ -75,6 +76,7 @@ export class Team {
     this.trap = null;
     this.rhythm = newRhythm();
     this.director = newDirector();
+    this.idea = newIdea();
     this.dropped = null;       // форвард, уже сыгравший в стенку в этой атаке
     this.idle = 0;             // передач подряд без продвижения
     this.wingRead=0;
@@ -480,6 +482,7 @@ export class Team {
     this.trackRunners();
     this.trap = trapOutlet(this);
     pressRhythm(this, ball);
+    planAttack(this, ball);
 
     // Врывания под навес: мяч на нашем фланге в финальной трети —
     // форварды рывками занимают штанги и точку 11 м
@@ -771,7 +774,10 @@ export class Team {
     // Триггер — по ГЛУБИНЕ мяча, а не радиусом от центра ворот: радиус съедала
     // ширина, и с фланга финальной трети (классическая позиция для подачи)
     // штрафную не занимал НИКТО — подавать было некому
-    if (this.side * bp.x < F.length / 2 - B.fromGoal) return;
+    // Под фланг и откат выбегаем раньше, иначе у лицевой мяч ждёт партнёров.
+    const early = this.idea.kind === 'wing' && Math.abs(bp.z) > CONFIG.ai.attack.cross.flankZExit ?
+      CONFIG.ai.idea.early : 0;
+    if (this.side * bp.x < F.length / 2 - B.fromGoal - early) return;
     if (Math.abs(bp.z) > B.maxZ && this.side*bp.x<F.length/2-CONFIG.ai.attack.cross.pullback.deep) return;
 
     const wide=CONFIG.ai.attack.cross;
@@ -1719,8 +1725,15 @@ export class Team {
           Math.abs(mp.z-fp.z)>=PM.switchMinZ) {
         const diagonal=switchWing(this,from,mate,fp,legal);
         if(diagonal) {
-          diagonal.score*=Math.sqrt(cfg.fSwitchK);
+          diagonal.score*=Math.sqrt(cfg.fSwitchK)*ideaFactor(this,fp,diagonal.target,diagonal);
           options.push(diagonal);
+        }
+      }
+      if(this.idea.kind==='long' && this.idea.left>0 && this.match.toucher===from) {
+        const high=longBall(this,from,mate,fp,legal);
+        if(high) {
+          high.score*=ideaFactor(this,fp,high.target,high);
+          options.push(high);
         }
       }
       if (straight < AI.passMin ||
@@ -1731,7 +1744,10 @@ export class Team {
       // в пятки и адресат вынужден тормозить — ровно то, что убивает темп
       if(!from.isKeeper && this.match.toucher===from) {
         const loft=loftForRunner(this,from,mate,fp,legal);
-        if(loft) options.push(loft);
+        if(loft) {
+          loft.score*=ideaFactor(this,fp,loft.target,loft);
+          options.push(loft);
+        }
       }
       const cands = [{ kind: 'feet', lead: AI.shape.feetLead, ahead: 0 }];
       const runSpeed = Math.hypot(mate.vel.x, mate.vel.z);
@@ -1939,6 +1955,8 @@ export class Team {
         const cutback=isCutback && !mate.isKeeper && this.match.state==='play' &&
           cutbackChance(this,fp,target,flight,route,p);
         if(cutback)score*=AI.attack.cross.pullback.bonus;
+        const behind=behindLine && c.kind!=='feet';
+        score*=ideaFactor(this,fp,target,{mate,kind:c.kind,cutback,behind,wide:isSwitch});
         // Свободного дирижёра ищут первым.
         if(mate===this.director.p && dOpp>AI.director.clear)score*=AI.director.trust;
         else if(AI.drop.cost>0 && mate.outlet && !behindLine && dOpp<AI.drop.guard &&
@@ -1962,7 +1980,7 @@ export class Team {
           dir: { x: nx, z: nz },
           power,
           lift: 0.18,
-          kind: c.kind,
+          kind: c.kind, behind, wide: isSwitch,
           flight,           // нужно поиску цепочек: на столько экстраполируем поле
           space: !!c.space, // адресат побежит в ТОЧКУ, а не за мячом
         });
@@ -2222,6 +2240,7 @@ export class Team {
     // факту приёма: важно, сколько раз команда решила сменить фланг
     this.seqPasses++;
     this.idle = pass.gain > CONFIG.ai.idle.gain ? 0 : this.idle + 1;
+    if (from) ideaSpent(this, from.group.position, pass);
     this.bump('seqPass');
     if (from) {
       const fz = from.group.position.z;
@@ -2243,6 +2262,7 @@ export class Team {
         if(pass.height)this.receiveTarget.height=pass.height;
         if(pass.lob && !this.receiveSpace)this.receiveSpace=this.leadsRunner(pass.mate,ball,land);
         this.receiveTimer = Math.max(this.receiveTimer, land.t + 0.8);
+        if(pass.kind==='long') chaseSecond(this,from,pass,land);
       }
     }
     // Ближняя точка относится к владевшему мячом. Для нового

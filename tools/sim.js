@@ -84,19 +84,31 @@ function newPlay() {
     frame:0, owner:null, ownerAt:0, holder:null, kickAt:[-99,-99], header:false, headGoals:zero2(),
     teams:[0,1].map(()=>({feet:0, passed:0, touches:0, held:new Map(), near:[],
       block:{n:0,length:0,width:0,far:0}, press:{hold:0,jump:0,recover:0,close:0},
-      mode:null, jumpAt:-999, jumps:0, jumpWon:0, allowed:0, actions:0, passes:0, lofted:0})),
+      mode:null, jumpAt:-999, jumps:0, jumpWon:0, allowed:0, actions:0, passes:0, lofted:0,
+      ideas:{}, idea:0, left:0, shotIdea:null, long:0, longWon:0, longAt:-999})),
   };
 }
 
 const deep = (team,x) => team.side*x > -PLAY.press;
 
-// Бросок из строя по поводу. Удался, если мяч наш за три с половиной секунды.
+// Работа тренера. Замысел: сколько раз выбран, сыгран передачей, ударов и голов. Гол
+// относим к замыслу, который был у команды на ударе.
+const ideaRow = (row,kind) => row.ideas[kind ?? 'нет'] ??= {picked:0,used:0,shots:0,goals:0};
 function watchCoach(match,play) {
   match.teams.forEach((t,i)=>{
-    const row=play.teams[i], {mode}=t.rhythm;
+    const row=play.teams[i], r=t.idea, {mode}=t.rhythm;
+    // Бросок из строя по поводу. Удался, если мяч наш за три с половиной секунды.
     if(row.mode==='hold' && mode==='jump') {row.jumps++;row.jumpAt=play.frame;}
     if(match.toucher?.team===t && play.frame-row.jumpAt<210) {row.jumpWon++;row.jumpAt=-999;}
     row.mode=mode;
+    if(!r.kind)return;
+    if(r.until!==row.idea) {
+      row.idea=r.until;
+      row.left=r.left;
+      ideaRow(row,r.kind).picked++;
+    }
+    ideaRow(row,r.kind).used+=row.left-r.left;
+    row.left=r.left;
   });
 }
 
@@ -109,6 +121,12 @@ function watchOwner(match,ball,play) {
     const i=teamIdx(match,p.team), from=play.teams[1-i];
     from[play.kickAt[1-i]>=play.ownerAt-3 ? 'passed' : 'feet']++;
     if(deep(p.team,ball.mesh.position.x))play.teams[i].actions++;
+  }
+  // Кто первым взял мяч после длинной на форварда
+  for(const row of play.teams) {
+    if(row.longAt<0 || play.frame-row.longAt<20)continue;
+    if(play.frame-row.longAt<300 && play.teams[teamIdx(match,p.team)]===row)row.longWon++;
+    row.longAt=-999;
   }
   play.owner=p;
   play.ownerAt=play.frame;
@@ -171,6 +189,8 @@ function playReport(play,matches) {
       jumps:per(t.jumps), jumpWon:round(100*t.jumpWon/Math.max(1,t.jumps)),
       lofted:round(100*t.lofted/Math.max(1,t.passes)),
       headGoals:play.headGoals[i],
+      ideas:Object.fromEntries(Object.entries(t.ideas).map(([k,v])=>[k,{...v,picked:per(v.picked),used:per(v.used)}])),
+      long:per(t.long), longWon:round(100*t.longWon/Math.max(1,t.long)),
     };
   });
 }
@@ -221,6 +241,7 @@ export async function runSim(opts = {}) {
   };
   const TeamProto = Object.getPrototypeOf(match.teams[0]);
   const origBump = TeamProto.bump;
+  const origCommit = TeamProto.commitPass;
   const PlayerProto = Object.getPrototypeOf(match.teams[0].players[1]);
   const origTackle = PlayerProto.startTackle;
 
@@ -270,6 +291,9 @@ export async function runSim(opts = {}) {
       }
       if (key === 'foul' && deep(this,x))play.teams[i].actions++;
       if (key === 'shot') {
+        const row=play.teams[i];
+        row.shotIdea=this.idea.kind;
+        ideaRow(row,row.shotIdea).shots++;
         const shooter=match.shotBy;
         if (shooter?.team===this) {
           const shots=probe.style[i].shots;
@@ -283,6 +307,11 @@ export async function runSim(opts = {}) {
         }
         if (d < CONFIG.ai.shootBest) probe.shotKill[i]++;
       }
+    };
+    TeamProto.commitPass = function (pass, ...rest) {
+      const row=probe.play.teams[teamIdx(match,this)];
+      if(row && pass.kind==='long') {row.long++;row.longAt=probe.play.frame;}
+      return origCommit.call(this,pass,...rest);
     };
     // Учитываем назначение после возврата к месту нарушения.
     // Сыгранное преимущество остаётся фолом без штрафного.
@@ -381,6 +410,7 @@ export async function runSim(opts = {}) {
     window.requestAnimationFrame = origRAF;
     if (pendingFrame) origRAF(pendingFrame); // главный цикл продолжается
     TeamProto.bump = origBump;
+    TeamProto.commitPass = origCommit;
     PlayerProto.startTackle = origTackle;
     match.beginRestart = saved.beginRestart;
     match.onDelivery = saved.onDelivery;
@@ -437,8 +467,11 @@ function step(match, ball, goals, probe, F, boxDepth, boxHalfZ, FRAME) {
   const event = replaying ? null : ball.update(FRAME);
   if (!replaying) goals.update(FRAME,match.allPlayers);
   if (event === 'goal') match.onGoal();
-  if (event === 'goal' && probe.play.header && match.state==='goalpause')
-    probe.play.headGoals[match.teams.findIndex(t=>t.side*ball.mesh.position.x>0)]++;
+  if (event === 'goal' && match.state==='goalpause') {
+    const {play}=probe, i=match.teams.findIndex(t=>t.side*ball.mesh.position.x>0);
+    if(play.header)play.headGoals[i]++;
+    ideaRow(play.teams[i],play.teams[i].shotIdea).goals++;
+  }
   watchCoach(match,probe.play);
   watchOwner(match,ball,probe.play);
   samplePlay(match,ball,probe.play);
@@ -649,6 +682,8 @@ function format(r) {
     `соперник у мяча ближе 3 м, %: ${q(t=>t.near3)}  ближе 5 м: ${q(t=>t.near5)}  медиана, м: ${q(t=>t.nearMedian)}`,
     `ритм обороны, % — ждём: ${q(t=>t.press.hold)}  бросок: ${q(t=>t.press.jump)}  возврат: ${q(t=>t.press.recover)}  у своих ворот: ${q(t=>t.press.close)}  бросков из строя: ${q(t=>t.jumps)}, с отбором %: ${q(t=>t.jumpWon)}`,
     `передач соперника на отбор (PPDA): ${q(t=>t.ppda)}  верховых передач, %: ${q(t=>t.lofted)}  голов головой: ${q(t=>t.headGoals)}`,
+    `замысел (выбран и сыгран за матч, ударов и голов всего): ${q(t=>Object.entries(t.ideas).map(([k,v])=>`${k} ${v.picked}·${v.used}·${v.shots}·${v.goals}`).join(', '))}`,
+    `длинных на форварда: ${q(t=>t.long)}  мяч остался у своих, %: ${q(t=>t.longWon)}`,
     `касания, % — разыгрывающий: ${q(t=>t.creator)}  форвард: ${q(t=>t.forward)}  ${LINES.map(k=>`${k} ${q(t=>t.lines[k])}`).join('  ')}`,
   ].join('\n');
 }

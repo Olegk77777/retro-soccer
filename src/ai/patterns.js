@@ -23,7 +23,9 @@ export function attackingPoint(team,p,b) {
     z+=.24*v;
   } else if(p.fullBack) {
     // Дальний край может дать ширину. При низком блоке оба страхуют.
-    const go=team.plan==='block'?0:near?1:t.farBack;
+    // Под диагональ он уходит вперёд заранее: переводить надо на кого-то.
+    const go=team.plan==='block'?0:near?1:
+      team.idea?.kind==='diagonal' ? Math.max(t.farBack,CONFIG.ai.idea.farBack) : t.farBack;
     const hold=line+5;
     x=hold+(x-hold)*go;
     z=z*(open ? K.tuck+(1-K.tuck)*go : .58+.42*go)+v*.19*(1-go);
@@ -49,8 +51,21 @@ export function attackingPoint(team,p,b) {
     if(a.poach || a.target) x=Math.max(x,u+8);
     if(a.cutIn) z*=1-.38*clamp((u-4)/22,0,1);
     if(run && slot[0]>6) x+=3.5;
+    // Длинную и заброс форвард ждёт на плече последнего защитника.
+    if(p.outlet && !run && (team.idea?.kind==='long' || team.idea?.kind==='behind') &&
+       leadsLine(team,p)) x=60;
   }
   return {x:x*s,z:z*s};
+}
+
+// Из двух форвардов к линии идёт тот, кто сильнее там: столб или спринтер.
+// Второй остаётся под подбор и пас в ноги.
+function leadsLine(team,p) {
+  const worth=q=>{ const a=q.ability.traits; return (a.target?3:0)+(a.poach?2:0)+(a.burst?2:0)-(a.drop?3:0); };
+  const mine=worth(p);
+  for(const q of team.attackers) if(q!==p && q.outlet &&
+     (worth(q)>mine || (worth(q)===mine && q.homeIdx<p.homeIdx)))return false;
+  return true;
 }
 
 export function defendingPoint(team,p,b) {
