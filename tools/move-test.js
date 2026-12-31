@@ -22,6 +22,9 @@ function measureLeg(leg,limits) {
 export function checkMoves({match:m, ball, goals, input, CONFIG:C}) {
   const home=m.teams[0], p=home.players[9], dt=1/60, bp=ball.mesh.position;
   if (m.state!=='intro' || !p.steps) throw Error('Нужна свежая вкладка с загруженной моделью');
+  // Форму дня закрепляем. На второй день мяч после удара левой отскакивает
+  // назад, пока УДАР ещё держат: второго замаха быть не должно.
+  m.drawDay(2);
   const view=new FrameBlend(m);
   const old=matchRandom.next, suspended=input.suspended, errors=[], rows={};
   const at=o=>o.getWorldPosition(new Vector3());

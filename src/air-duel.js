@@ -212,7 +212,7 @@ function readOrder(q,input) {
   if(swipe?.kind==='shot') {
     q.order='shot';q.charge=swipe.power;
     q.gesture={dir:q.head.clone().set(swipe.dir.x,0,swipe.dir.z).normalize(),
-      curl:-swipe.curl*CONFIG.shot.swipeCurl};
+      curl:swipe.curl*CONFIG.shot.swipeCurl};
   }
   if(!q.attack && (input.touch?.action==='mark' || input.touch?.duel)) {
     q.order='clear';
