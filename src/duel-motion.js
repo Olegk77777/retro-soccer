@@ -22,7 +22,7 @@ export class Header {
     this.drive=clamp(.34+p.vel.length()/11,0,.95);
     this.edge=this.press=0;
     const W=CONFIG.player.aerial.contest.whip;
-    this.rise=this.fall=W.hop;
+    this.takeoff=this.landing=W.hop; // с до верхней точки и до земли
     this.size=W.low;
     this.live=1;
     this.t=-1;
@@ -51,8 +51,8 @@ export class Header {
     const C=CONFIG.player.aerial, W=C.contest.whip, s=this.strike;
     if(p.jumpT>0 && this.t<0) {
       const ease=Math.min(1,dt*C.sync.servo);
-      this.rise+=Math.max(0,p.jumpRise-this.rise)*ease;
-      this.fall=p.jumpFall;
+      this.takeoff+=Math.max(0,p.jumpRise-this.takeoff)*ease;
+      this.landing=p.jumpFall;
       this.size+=(clamp(p.jumpHeight/C.jumpHeight,W.low,1)-this.size)*ease;
     }
     if(p.aerialStrike===s) {
@@ -66,8 +66,8 @@ export class Header {
     p.endOneShot(0);
     this.t+=dt;
     // Мяч забрали раньше толчка: возвращаемся к бегу, а не прыгаем за пустотой.
-    if(!this.result && this.t+this.rise<0)this.live-=dt/W.hop;
-    return this.live>0 && this.t<this.fall+C.contest.recovery;
+    if(!this.result && this.t+this.takeoff<0)this.live-=dt/W.hop;
+    return this.live>0 && this.t<this.landing+C.contest.recovery;
   }
 
   // Мяч ложится на лоб. Поправку вводим на взлёте, иначе на толчке
@@ -114,7 +114,8 @@ function elbow(leg,p,w,swing,brace,recover) {
 export function duelPose(p,d,steps,root,body,ankle,legIK) {
   const t=d.t,side=d.inside;
   if(d.withdraw)return;
-  const launch=t+(d.rise??p.jumpRise),land=t-(d.fall??p.jumpFall);
+  // У пары в борьбе эти сроки держит сам прыжок игрока.
+  const launch=t+(d.takeoff??p.jumpRise),land=t-(d.landing??p.jumpFall);
   const w=smoothstep(launch,-.19,-.032)*(1-smoothstep(land,.054,CONFIG.player.aerial.contest.recovery))*(d.live??1);
   if(w<=0)return;
   // С низким мячом обходимся подскоком: меньше присед, ноги ближе к земле.

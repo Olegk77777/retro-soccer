@@ -87,7 +87,7 @@ function serve({match:m,ball,goals,input,CONFIG:C},opts) {
   const blend=opts.replay && new FrameBlend(m);
   const pre=short?28:Math.round(arc.flight/dt);
   const before=[...m.stats.airWon],result={...opts};
-  let together=0,gap=9,near=9,contact=null,active=0,interrupted=false;
+  let together=0,gap=9,near=9,hang=0,contact=null,active=0,interrupted=false;
   for(let i=0;i<pre+42;i++) {
     if(i===pre-38 && opts.handoff)m.setControlled(o.players[4],opts.manual?C.ai.switch.manualHold:0);
     if(i===pre-25 && opts.handoff)
@@ -113,6 +113,10 @@ function serve({match:m,ball,goals,input,CONFIG:C},opts) {
       if(u.y>.1&&w.y>.1)together++;
       gap=Math.min(gap,Math.hypot(u.x-w.x,u.z-w.z));
       near=Math.min(near,skull(a).distanceTo(skull(d)));
+      // Перед самым толчком вес стоит на ноге. Поза полёта ждёт прыжка.
+      const toe=b.clone();
+      for(const {p} of pair)if(p.jumpAge<=p.jumpDelay && p.jumpDelay-p.jumpAge<.07)
+        hang=Math.max(hang,Math.min(...p.steps.limbs.map(l=>l.toe.getWorldPosition(toe).y)));
     }
     if(opts.claim && o.keeper.ai?.holding && pair) {
       const k=o.keeper,pos=k.group.position,at=b.clone();
@@ -175,6 +179,7 @@ function serve({match:m,ball,goals,input,CONFIG:C},opts) {
     return result;
   }
   ok(together>3 && gap>.59 && near>.25,'Раздельные прыжки',[opts,together,gap,near]);
+  ok(hang<.09,'Повис до толчка',[opts,hang]);
   ok(contact && counts[id]+counts[1-id]===1 && counts[m.teams.indexOf(contact.p.team)]===1,'Одна победа',result);
   ok(!a.duel && !d.duel && !m.airDuel && a.jumpT<=0 && d.jumpT<=0,'Оба приземлились',[result,a.jumpT,d.jumpT,a.duel?.t,d.duel?.t,a.group.position.y,d.group.position.y,m.state,m.restart?.type,m.lastTouch?.name]);
   ok(!a.pendingStrike && !d.pendingStrike,'Нет повторной заявки',opts);
@@ -189,7 +194,7 @@ function serve({match:m,ball,goals,input,CONFIG:C},opts) {
       }
     }
   }
-  return {...result,together,gap:round(gap),near:round(near)};
+  return {...result,together,gap:round(gap),near:round(near),hang:round(hang)};
 }
 
 export function checkDuels(game=window.DBG) {

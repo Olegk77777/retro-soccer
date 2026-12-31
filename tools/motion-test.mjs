@@ -110,5 +110,5 @@ test('удар головой на бегу: поза приходит к кас
   for (let i = 0; i < 9; i++) step(off);
   off.p.aerialStrike = null;
   let left = 0;
-  while (off.head.advance(off.p, dt)) assert.ok(++left < 20 && off.head.t + off.head.rise < 0, 'прыжок без мяча');
+  while (off.head.advance(off.p, dt)) assert.ok(++left < 20 && off.head.t + off.head.takeoff < 0, 'прыжок без мяча');
 });
