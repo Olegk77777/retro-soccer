@@ -90,10 +90,14 @@ export function runMatchTests(game = window.DBG) {
     ok(m.controlled===carrier && m.toucher===carrier && ball.mesh.position.x>startX+1,
       'Ведение с центра до сближения с соперником');
     step(20);
+    // Блок ждёт ведущего в строю и вступает в отбор, когда тот подходит сам.
+    const D=away.defence, nearest=()=>Math.min(...away.fieldPlayers.map(p=>p.group.position.distanceTo(ball.mesh.position)));
+    let pressure=nearest();
+    ok(m.state==='play' && pressure<=Math.max(D.jockeyDist,D.rhythm.gap) && ball.mesh.position.x>startX+2,
+      'После задержки на приёме соперник уже ждёт перед мячом',pressure);
+    for(let i=0;i<45 && pressure>D.jockeyDist;i++){step();pressure=Math.min(pressure,nearest());}
     key('ArrowRight', false);
-    const pressure=Math.min(...away.fieldPlayers.map(p=>p.group.position.distanceTo(ball.mesh.position)));
-    ok(m.state==='play' && pressure<=away.defence.jockeyDist && ball.mesh.position.x>startX+2,
-      'После задержки на приёме соперник встречает у мяча',pressure);
+    ok(pressure<=D.jockeyDist,'Идущего на блок встречают у мяча',pressure);
 
     // Тот же розыгрыш без отбора. Полные 50 тактов владения проверяем
     // при свободном коридоре, не отключая ИИ и физику мяча.
@@ -702,8 +706,8 @@ export function runMatchTests(game = window.DBG) {
     const missingCam = [];
     ok(
       morph?.shout != null && morph?.profile != null && morph?.cheek != null &&
-      home.players.every((p) => p.faceMesh.geometry.attributes.position === face.geometry.attributes.position),
-      'Лица используют общие вершины с отдельной формой носа, скул и мимикой'
+      new Set(m.allPlayers.map((p) => p.faceMesh.geometry)).size <= 3,
+      'На весь матч три сетки лица (вблизи, на среднем и общем планах), форма носа, скул и мимика свои'
     );
     let salute = 0;
     // В одной только высоте кистей не заметны опущенная ключица
