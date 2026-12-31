@@ -187,8 +187,10 @@ const begin=studio=>/* glsl */`
   {
     ${studio ? '' : `// Телевизор сильнее всего разгоняет тёплые тона: на экране отношение
     // красного к синему у кожи вдвое выше, чем на снимке. До него она бледнее.
-    diffuseColor.rgb=skinFade(diffuseColor.rgb,uSkinAir.y*skinPale);
-    totalEmissiveRadiance=skinFade(totalEmissiveRadiance,uSkinAir.y*skinPale);
+    // Светлую кожу ночью и так остужают холодные мачты.
+    float faded=uSkinAir.y*skinPale*(1.-.75*uFlood*smoothstep(.15,.28,dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))));
+    diffuseColor.rgb=skinFade(diffuseColor.rgb,faded);
+    totalEmissiveRadiance=skinFade(totalEmissiveRadiance,faded);
     material.diffuseColor=diffuseColor.rgb;
     // Форма рядом ловит небо и скользящим отблеском ткани, и ворсом. Коже
     // в тени нужен тот же уровень, иначе лицо проваливается под воротник.
@@ -271,9 +273,10 @@ const end=studio=>/* glsl */`
     vec3 gleam=min(reflectedLight.directSpecular,vec3(1.25));
     ${studio ? '' : `// В густой тени телевизор срезает синий до нуля и прижимает зелёный,
     // смуглая кожа там рыжеет. Чем темнее место, тем спокойнее его цвет.
-    // Ночью у эфира контраст выше: спокойнее весь цвет, синего нужно меньше.
+    // Ночью у эфира контраст выше: поправка сильнее, но только в самой темноте,
+    // иначе светлое лицо рядом с яркой формой становится пепельным.
     vec3 seen=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+totalEmissiveRadiance;
-    float level=dot(seen,vec3(.2126,.7152,.0722)), dusk=skinDusk*(1.-smoothstep(.02,.20,level));
+    float level=dot(seen,vec3(.2126,.7152,.0722)), dusk=skinDusk*(1.-smoothstep(.02,.20-.07*uFlood,level));
     vec3 calm=mix(seen,vec3(level),uSkinAir.z*(1.+uFlood)*dusk);
     calm.b+=max(0.,calm.g-calm.b)*uSkinAir.w*(1.-.45*uFlood)*dusk;
     reflectedLight.indirectDiffuse+=calm-seen;`}
