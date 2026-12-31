@@ -1247,8 +1247,14 @@ export class Match {
     const fastShot = this.shotBy && Math.hypot(this.ball.vel.x, this.ball.vel.z) >= P.block.speed;
     const low = !fastShot && bp.y < CONFIG.ball.radius * 2.2;
     let best = null, bestD = Infinity;
+    // Партнёр за спиной не забирает мяч у ведомого посреди финта и пока тот
+    // выходит из него: на развороте мяч катится прямо в набегающего.
+    const own = this.controlled;
+    const mine = own && (own.feint || own.feintCd>0) && this.lastTouch===own &&
+      distToBall(own,this.ball)<P.controlKeepRadius ? own.team : null;
     for (const p of this._all) {
       if (p.isKeeper && p.ai?.holding) { best = p; break; }
+      if (mine===p.team && p!==own) continue;
       if (!low || p.kickCooldown>0 || p.downT>0 || p.tackleT>0 || p.diveT>0 ||
           p.slideRecover || p.ai?.feint || p.aerialStrike || p.duel || p.jumpT>0) continue;
       const d = distToBall(p,this.ball);

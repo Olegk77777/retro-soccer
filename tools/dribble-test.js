@@ -235,6 +235,26 @@ export function checkSprint({match: m, input, ball, goals, CONFIG: C}) {
       if (foe ? push > 1.3 : !(push > 1.4 && far > 1.7 && far < 3 && back > 45))
         errors.push('длинный проброс '+JSON.stringify({foe, far, back, push}));
     }
+    // По умолчанию резкий разворот — это финт. Мяч катится навстречу партнёру,
+    // который набегает следом, и всё равно остаётся у ведомого.
+    input.stickMoves = true;
+    start();
+    step(84);
+    const mate = m.teams[0].players[5];
+    mate.reset(p.group.position.x-3.7, p.group.position.z-.6, Math.PI/2);
+    mate.vel.x = 8;
+    key('ArrowRight', false);
+    key('ArrowLeft', true);
+    let move = null, taken = 0;
+    for (let n = 0; n < 45; n++) {
+      step(1);
+      move ||= p.feint?.kind;
+      if (m.toucher && m.toucher !== p) taken++;
+    }
+    release();
+    input.stickMoves = false;
+    results['разворот финтом'] = {move, taken, gap: gap()};
+    if (!move || taken || gap() > 1.4) errors.push('партнёр забрал мяч на развороте '+JSON.stringify(results['разворот финтом']));
     // Пас на повороте. Управление ушло, и голова снова следит за мячом.
     const human = m.teams.indexOf(m.humanTeam);
     m.chooseTeam(0);
