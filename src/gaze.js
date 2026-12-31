@@ -457,10 +457,13 @@ export function eyeShader(shader,mat) {
           // Отдельный волос тоньше пикселя. Издали видны прядки, та же плитка крупно.
           float lock=textureGrad(uNap,q*stretch*vec2(.29,.17)+.61,tx*.2,ty*.2).g;
           float thread=mix(.3,one.r<two.r ? one.g : two.g,mass);
-          tress=uHairRoot.rgb*(.35+1.35*thread)*(.50+1.15*lock);
-          cover=mix(.80*grow*grow,.96,mass)*(1.-.5*fair*(1.-grow*grow));
+          // Мелкие завитки затеняют друг друга и не блестят полосой.
+          tress=uHairRoot.rgb*(.35+1.35*thread)*(.50+1.15*lock)*(curly ? .7 : 1.);
+          // Сквозь густые тёмные волосы кожа почти не видна: даже двадцатая её
+          // доля краснее самих корней.
+          cover=mix(.90*grow*grow,.985,mass)*(1.-.5*fair*(1.-grow*grow));
           rooted=cover;
-          sheen=cover*(.25+1.7*thread*lock+.3*mass);
+          sheen=cover*(.25+1.7*thread*lock+.3*mass)*(curly ? .25 : 1.);
         } else {
           // Щетина торчит из кожи, поэтому к краю силуэта она гуще и темнее.
           float slant=max(.3,abs(dot(normalize(vNormal),normalize(vViewPosition))));
