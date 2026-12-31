@@ -119,7 +119,8 @@ export function checkPortrait({match, camera} = window.DBG) {
       for (const i of geo.index.array) if (pos.getY(i)>1.2) last=Math.max(last,pos.getX(i));
       return last;
     };
-    ok(end(short)<.44 && end(winter)>.74, 'Кант короткого рукава выше локтя, длинного у запястья');
+    // Свободный рукав девяностых висит до локтя (сустав на .50) и не ниже.
+    ok(end(short)>.44 && end(short)<.52 && end(winter)>.74, 'Кант короткого рукава у локтя, длинного у запястья');
     // Пройма общая для обоих комплектов. Верх должен идти за ключицей,
     // середина груди с номером при этом остаётся на позвоночнике.
     const {position,skinWeight,skinIndex}=short.attributes;

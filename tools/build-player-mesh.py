@@ -518,7 +518,7 @@ BOOT_SOLE = 7     # точек от середины подошвы до вер�
 BOOT_UPPER = 9    # точек от канавки до середины верха
 BOOT_THROAT = .053, .121   # начало и конец шнуровки
 
-DISTANT_ERROR = .0028   # средний отход поверхности на общем плане, метры
+DISTANT_ERROR = .0030   # средний отход поверхности на общем плане, метры
 
 # --- Предохранители плотности ------------------------------------------------
 # Обе сцепки ломаются МОЛЧА: ошибку видно только глазами на готовой фигуре, и
@@ -2733,7 +2733,7 @@ def main():
             bpy.data.objects.remove(o, do_unlink=True)
 
     stats(obj)
-    export(scene,arm_obj,field,original)
+    export(scene,arm_obj,field,original,hanging)
 
 
 def bake_ambient(me, sections, hanging):
@@ -2977,17 +2977,40 @@ def stats(obj):
     assert not over4, 'Есть вершины с более чем 4 костями — glTF их обрежет'
 
 
+def accessor_rows(doc,blob,ix,fmt):
+    import struct
+    a = doc['accessors'][ix]
+    view = doc['bufferViews'][a['bufferView']]
+    at = view.get('byteOffset',0)+a.get('byteOffset',0)
+    return list(struct.iter_unpack('<'+fmt,blob[at:at+a['count']*struct.calcsize('<'+fmt)]))
+
+
+def distant_triangles(doc,blob,primitive,near,hanging):
+    """Фигура ростом до 130 пикселей: тысячи граней меньше пикселя только
+    греют видеокарту. Отход поверхности меряем с опущенными руками, в позе
+    матча, а не в T-позе, где ткань у плеча смята."""
+    import numpy as np
+    sys.path.insert(0,os.path.join(ROOT,'tools'))
+    from simplify_mesh import simplify
+    a = primitive['attributes']
+    ids = [int(v) for v,_ in accessor_rows(doc,blob,a['TEXCOORD_2'],'2f')]
+    weights = np.zeros((len(ids),len(doc['skins'][0]['joints'])))
+    for row,bones,w in zip(weights,accessor_rows(doc,blob,a['JOINTS_0'],'4B'),accessor_rows(doc,blob,a['WEIGHTS_0'],'4f')):
+        np.add.at(row,list(bones),w)
+    same = {}
+    key = [same.setdefault(_vkey(Vector(p)),len(same)) for p in accessor_rows(doc,blob,a['POSITION'],'3f')]
+    tris = [near[i:i+3] for i in range(0,len(near),3)]
+    tex = accessor_rows(doc,blob,a['TEXCOORD_0'],'2f')
+    out = simplify([hanging[i] for i in ids],weights,tex,key,tris,DISTANT_ERROR,smallest=.045)
+    return [i for t in out for i in t]
+
+
 def field_triangles(doc,blob,primitive,quads,original):
     """Собираем второй индекс уже после экспорта. glTF разрезает
     вершины по UV, нормалям и меткам рукавов. Обычный просмотрщик
     открывает полную поверхность даже без поддержки дальнего плана."""
-    import struct
-    def read(ix,fmt):
-        a = doc['accessors'][ix]
-        view = doc['bufferViews'][a['bufferView']]
-        at = view.get('byteOffset',0)+a.get('byteOffset',0)
-        return list(struct.iter_unpack('<'+fmt,blob[at:at+a['count']*struct.calcsize('<'+fmt)]))
-
+    from functools import partial
+    read = partial(accessor_rows,doc,blob)
     a = primitive['attributes']
     ids, field = zip(*((int(x),int(y)) for x,y in read(a['TEXCOORD_2'],'2f')))
     tex = read(a['TEXCOORD_0'],'2f')
@@ -3052,7 +3075,7 @@ def pack(part,accessor,kind):
     return out.tobytes()
 
 
-def keep_source_rig(source,path,field,original):
+def keep_source_rig(source,path,field,original,hanging):
     """Сохраняем матрицы, клипы и порядок костей из донора бит в бит.
     Blender 5.3 меняет порядок обхода веток и округляет ключи при экспорте.
     Поэтому переносим только три поверхности и сверяем кости по именам.
@@ -3119,19 +3142,20 @@ def keep_source_rig(source,path,field,original):
             views[j] = dict(view,byteLength=len(part))
             src['accessors'][ix] = accessor
         if name in field:
-            idx = field_triangles(geo,blob,after,field[name],original)
-            extras = before.setdefault('extras',{})
-            if 'fieldIndex' not in extras:
-                extras['fieldIndex'] = len(src['accessors'])
-                src['accessors'].append(dict(bufferView=len(views)))
-                views.append({})
-                chunks.append(b'')
-            acc = src['accessors'][extras['fieldIndex']]
-            j = acc['bufferView']
-            chunks[j] = struct.pack('<%dH'%len(idx),*idx)
-            views[j] = dict(buffer=0,byteLength=len(chunks[j]),target=34963)
-            acc.update(componentType=5123,count=len(idx),type='SCALAR',min=[min(idx)],max=[max(idx)])
-            print('ПОЛЕ:',name,len(idx)//3,'треугольников')
+            near = field_triangles(geo,blob,after,field[name],original)
+            for tag,idx in (('fieldIndex',near),('distantIndex',distant_triangles(geo,blob,after,near,hanging))):
+                extras = before.setdefault('extras',{})
+                if tag not in extras:
+                    extras[tag] = len(src['accessors'])
+                    src['accessors'].append(dict(bufferView=len(views)))
+                    views.append({})
+                    chunks.append(b'')
+                acc = src['accessors'][extras[tag]]
+                j = acc['bufferView']
+                chunks[j] = struct.pack('<%dH'%len(idx),*idx)
+                views[j] = dict(buffer=0,byteLength=len(chunks[j]),target=34963)
+                acc.update(componentType=5123,count=len(idx),type='SCALAR',min=[min(idx)],max=[max(idx)])
+                print('ПЛАН:',name,tag,len(idx)//3,'треугольников')
 
     binary = bytearray()
     for view, data in zip(views, chunks):
@@ -3145,7 +3169,7 @@ def keep_source_rig(source,path,field,original):
     Path(path).write_bytes(head + meta + struct.pack('<I4s', len(binary), b'BIN\0') + binary)
 
 
-def export(scene,arm_obj,field,original):
+def export(scene,arm_obj,field,original,hanging):
     assert scene.render.fps == 30, scene.render.fps
     bpy.ops.export_scene.gltf(
         filepath=OUT, export_format='GLB',
@@ -3156,7 +3180,7 @@ def export(scene,arm_obj,field,original):
         export_vertex_color='ACTIVE', export_attributes=True,
         use_selection=False,
     )
-    keep_source_rig(os.path.join(ROOT,'models/player.glb'),OUT,field,original)
+    keep_source_rig(os.path.join(ROOT,'models/player.glb'),OUT,field,original,hanging)
     print('ЭКСПОРТ:', os.path.getsize(OUT), 'байт, fps сцены', scene.render.fps)
 
 

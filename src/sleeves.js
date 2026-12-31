@@ -8,29 +8,31 @@ import { CONFIG } from './config.js';
 
 const cache=new WeakMap();
 const levels=new WeakMap();
-const fieldIndex=new WeakMap();
+const plans=new WeakMap();
 
-// В GLB у тела один набор вершин. Второй список треугольников
-// соединяет только опорные точки выкройки. Его читаем один раз,
-// до создания 22 копий игрока. Старые модели работают без него.
+// Кроме полной сетки в GLB лежат ещё два списка треугольников по тем же
+// точкам: средний план по кольцам выкройки и общий, упрощённый до
+// нескольких миллиметров. Читаем их один раз, до копий игрока.
 export async function prepareBody(gltf) {
   const pending=[];
   gltf.scene.traverse(o=>{
-    const source=o.geometry, id=source?.userData.fieldIndex;
-    if(id==null) return;
-    pending.push(gltf.parser.getDependency('accessor',id).then(index=>{
-      fieldIndex.set(source,index);
-    }));
+    const {fieldIndex,distantIndex}=o.geometry?.userData ?? {};
+    if(fieldIndex==null) return;
+    pending.push(Promise.all([fieldIndex,distantIndex].map(id=>gltf.parser.getDependency('accessor',id)))
+      .then(([field,distant])=>plans.set(o.geometry,{field,distant})));
   });
   await Promise.all(pending);
   return gltf;
 }
 
+// Общий план считаем в пикселях: на кадре вдвое выше фигура вдвое крупнее.
 export function chooseBody(mesh,range) {
-  const pair=levels.get(mesh?.geometry);
-  if(!pair) return;
-  if(range<13) mesh.geometry=pair.close;
-  if(range>15) mesh.geometry=pair.far;
+  const set=levels.get(mesh?.geometry);
+  if(!set) return;
+  const small=range*1080/CONFIG.render.targetHeight, now=mesh.geometry;
+  if(small>28) mesh.geometry=set.distant;
+  else if(range<13) mesh.geometry=set.close;
+  else if(small<26 ? range>15 || now===set.distant : now===set.close) mesh.geometry=set.field;
 }
 
 function indexed(source,indices) {
@@ -40,22 +42,41 @@ function indexed(source,indices) {
   return geo;
 }
 
+// На общем плане точек в сорок раз меньше. Переносим их в свой короткий
+// буфер, чтобы видеокарта не собирала их по всей ближней сетке.
+function compact(source,index) {
+  const order=new Map(), ids=new Uint16Array(index.count);
+  for(let i=0;i<ids.length;i++) {
+    const v=index.getX(i);
+    if(!order.has(v))order.set(v,order.size);
+    ids[i]=order.get(v);
+  }
+  const geo=new THREE.BufferGeometry();
+  for(const [key,{array,itemSize,normalized}] of Object.entries(source.attributes)) {
+    const data=new array.constructor(order.size*itemSize);
+    let at=0;
+    for(const v of order.keys())for(let k=0;k<itemSize;k++)data[at++]=array[v*itemSize+k];
+    geo.setAttribute(key,new THREE.BufferAttribute(data,itemSize,normalized));
+  }
+  geo.setIndex(new THREE.BufferAttribute(ids,1));
+  return geo;
+}
+
 // Один и тот же разрез нужен и на поле, и в повторе. Во время наезда
-// камеры меняются только индексы, выбранный комплект остаётся на месте.
+// камеры меняется только сетка, выбранный комплект остаётся на месте.
 function cuts(source,split) {
   if(!cache.has(source)) {
     // К этому моменту уже готова общая маска движения ткани.
-    const field=fieldIndex.get(source);
-    const closeParts=split(source), farParts=field && split(indexed(source,field));
-    cache.set(source,closeParts);
-    for(const key of Object.keys(closeParts)) {
-      const close=closeParts[key];
-      cache.set(close,closeParts);
-      if(!farParts) continue;
-      const pair={close,far:farParts[key]};
-      levels.set(close,pair);
-      levels.set(pair.far,pair);
-      cache.set(pair.far,farParts);
+    const plan=plans.get(source), close=split(source);
+    const parts=[close];
+    if(plan)parts.push(split(indexed(source,plan.field)),split(compact(source,plan.distant)));
+    cache.set(source,close);
+    for(const style of Object.keys(close)) {
+      const [near,field,distant]=parts.map(p=>p[style]);
+      for(const p of parts) {
+        cache.set(p[style],p);
+        if(plan)levels.set(p[style],{close:near,field,distant});
+      }
     }
   }
   return cache.get(source);
