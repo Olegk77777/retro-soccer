@@ -1,4 +1,4 @@
-// Мяч под прессингом, ритм обороны и ширина блока.
+// Мяч под прессингом, дирижёр, ритм обороны и ширина блока.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -6,7 +6,9 @@ import {CONFIG} from '../src/config.js';
 import {NEUTRAL} from '../src/skills.js';
 import {keepBall} from '../src/ai/keep.js';
 import {newRhythm,pressRhythm,waiting} from '../src/ai/rhythm.js';
-import {defendingPoint} from '../src/ai/patterns.js';
+import {newDirector,direct,playmaker} from '../src/ai/director.js';
+import {attackingPoint,defendingPoint} from '../src/ai/patterns.js';
+import {dropCost,reception} from '../src/ai/shape.js';
 
 const AI=CONFIG.ai;
 const styles=JSON.parse(readFileSync(new URL('../data/styles.json',import.meta.url))).styles;
@@ -24,7 +26,7 @@ function pitch(s,mine,theirs,extra={}) {
   const make=(side,players,opponents)=>{
     const t={match:m,side,players,opponents,plan:'auto',phase:'PROGRESS',attacking:false,recovery:0,
       defence:AI.defence,style:{pressK:1,patience:1,crossBias:1,widthK:1,spaceK:1,counterK:1.15,directness:1,
-        compactK:1,tactics:{flank:0,shape:{}}},rhythm:newRhythm(),
+        compactK:1,tactics:{flank:0,shape:{}}},rhythm:newRhythm(),director:newDirector(),
       boxRuns:new Map(),marks:new Map(),line:30,attackGoalX:52.5*side,ownGoalX:-52.5*side,
       get fieldPlayers() {return players.filter(p=>!p.isKeeper);}};
     players.forEach(p=>{p.team=t;});
@@ -117,6 +119,40 @@ for(const s of [1,-1]) {
     const press=jumps('press'), auto=jumps('auto'), block=jumps('block');
     assert.ok(press>auto && auto>block && block===0);
   });
+
+  test('Дирижёр встаёт за спину опорника, где его видно, и держит точку '+s,()=>{
+    const star=player(s,4,-6,{look:{skills:{vision:98,shortPass:97,control:96,dribble:95},profile:{position:'AM'}}});
+    const plain=player(s,-4,9,{look:{skills:{vision:80,shortPass:80,control:80,dribble:80},profile:{position:'CM'}}});
+    const owner=player(s,-10,0), dm=player(s,0,0);
+    const {a,m,ball}=pitch(s,[owner,star,plain],[dm,player(s,20,-8,{inDefence:true}),player(s,20,8,{inDefence:true})]);
+    m.toucher=owner; ball.mesh.position.x=-s*10;
+    assert.equal(playmaker(a),star);
+    direct(a,ball);
+    const r=a.director;
+    assert.equal(r.p,star);
+    const look=reception(a.opponents,ball.mesh.position,r,.9,{free:0,traffic:0});
+    assert.ok(look.free>4 && look.traffic>.8);
+    const was=[r.x,r.z];
+    m.replay.elapsed+=.4;
+    direct(a,ball);
+    assert.deepEqual([r.x,r.z],was);
+    for(const change of [{phase:'COUNTER'},{attacking:false},{receiver:star}]) {
+      const keep={phase:a.phase,attacking:a.attacking,receiver:a.receiver};
+      Object.assign(a,change); direct(a,ball); assert.equal(a.director.p,null); Object.assign(a,keep);
+      direct(a,ball); assert.equal(a.director.p,star);
+    }
+    m.controlled=star; direct(a,ball); assert.equal(a.director.p,null); m.controlled=null;
+    off(AI.director,'hold',()=>{direct(a,ball);assert.equal(a.director.p,null);});
+  });
+
+  test('Форвард остаётся у чужой линии, пока атака строится '+s,()=>{
+    const st=player(s,20,0,{outlet:true}), deep=player(s,20,0,{outlet:true}), mid=player(s,5,0);
+    deep.ability.traits={drop:true};
+    assert.ok(dropCost(st,-20)>dropCost(deep,-20) && dropCost(deep,-20)>0);
+    assert.equal(dropCost(st,AI.drop.to+1),0);
+    assert.equal(dropCost(mid,-20),0);
+    off(AI.drop,'cost',()=>assert.equal(dropCost(st,-20),0));
+  });
 }
 
 test('Средний блок держит ширину доски, у своей штрафной сжимается, низкий план остаётся прежним',()=>{
@@ -132,5 +168,20 @@ test('Средний блок держит ширину доски, у свое�
     assert.ok(mid>=30 && mid<=39.5,style.id+' '+mid);
     assert.ok(deep<mid && low<deep+1e-9,style.id);
     off(AI.defence.wide,'gain',()=>assert.equal(width('auto',0),deep));
+  }
+});
+test('Остов: центральные идут за мячом и расходятся, крайние стоят шире и выше',()=>{
+  for(const s of [1,-1]) for(const id of ['france98','brazil98']) {
+    const style=styles.find(v=>v.id===id);
+    const team={side:s,plan:'auto',phase:'BUILD',style:{tactics:style.tactics,widthK:1}};
+    const at=(duty,extra)=>attackingPoint(team,{duty,ability:{traits:{},move:0},...extra},{x:-8*s,z:0});
+    const a=at(2,{centreBack:true}),b=at(3,{centreBack:true}),l=at(1,{fullBack:true}),r=at(4,{fullBack:true});
+    for(const c of [a,b])assert.ok(-8-c.x*s>=8 && -8-c.x*s<=17,id);
+    assert.ok(Math.abs(a.z-b.z)>=20 && Math.abs(a.z-b.z)<=30);
+    for(const f of [l,r]) assert.ok(Math.min(Math.abs(f.z-a.z),Math.abs(f.z-b.z))>2 && (f.x-a.x)*s>1);
+    const near=a.x;
+    off(AI.skeleton,'behind',()=>assert.ok((near-at(2,{centreBack:true}).x)*s>1));
+    team.plan='block';
+    assert.ok((near-at(2,{centreBack:true}).x)*s>1);
   }
 });

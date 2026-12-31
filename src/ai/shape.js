@@ -114,6 +114,14 @@ export function chaseCost(p, ball) {
   return run * 0.83 / (p.fitness?.pace(1) ?? 1) + d * 0.17 + Math.max(0, p.kickCooldown || 0) * CONFIG.player.speed;
 }
 
+// Цена в метрах за то, что форвард уходит от чужих защитников к мячу. Пока
+// атака строится, накоротке открывается полузащита. За центром цена тает.
+export function dropCost(p, depth) {
+  const D = CONFIG.ai.drop;
+  if (!(D.cost > 0) || !p.outlet) return 0;
+  return D.cost * clamp((D.to - depth) / D.fade, 0, 1) * (p.ability?.traits.drop ? D.free : 1);
+}
+
 // Выход из обороны — две линии паса, одна из них назад.
 // Оценка выполняется за всю команду на такте тренера. Новый адресат
 // не вытесняет прежнего, пока у прежнего открыта линия передачи.
@@ -137,6 +145,7 @@ export function supportAngles(team, carrier, ball, target = null) {
       p === team.thirdMan ||
       p === team.overlapper ||
       p === team.decoy ||
+      p === team.director?.p ||
       team.boxRuns.has(p) ||
       p.downT > 0 ||
       p.tackleT > 0
@@ -146,6 +155,7 @@ export function supportAngles(team, carrier, ball, target = null) {
     if (distance(pos, b) > C.supportFar * 1.85) continue;
     const back = p.centreBack ?? (p.homeIdx === 2 || p.homeIdx === 3);
     const existing = team.angles?.get(p);
+    const stay = dropCost(p, b.x * s);
     // Точки в полупространстве, на фланге, за мячом. Не вытаскиваем
     // обоих центральных защитников из страховки ради короткого паса.
     for (const sign of [-1, 1]) {
@@ -175,7 +185,7 @@ export function supportAngles(team, carrier, ball, target = null) {
         const score =
           Math.min(C.crowd, space) * 0.59 +
           Math.min(lane, 4) * 0.91 -
-          run * 0.54 + (p.ability?.move ?? 0)*.56 +
+          (run + stay) * 0.54 + (p.ability?.move ?? 0)*.56 +
           (existing ? Math.max(0, 1.8 - distance(existing, { x, z }) * 0.27) : 0);
         candidates.push({ p, x, z, score, u: u / radius, v: v / radius });
       }
@@ -289,6 +299,29 @@ export function arrival(player, dx, dz, top) {
   return d / top + (gain * gain) / (2 * a * top);
 }
 
+// Свобода адресата в точке и чистота линии к ней. Одна мерка у пасующего
+// и у партнёра, который ищет место под передачу.
+const _spot = { free: 0, traffic: 0 };
+export function reception(opponents, b, target, flight, out) {
+  const dx = target.x - b.x, dz = target.z - b.z, len = Math.hypot(dx, dz);
+  let free = 12, traffic = 1;
+  for (const o of opponents) {
+    if (o.downT > 0 || o.tackleT > 0) continue;
+    const q = o.group.position;
+    const t = Math.min(CONFIG.ai.shape.pressureLead, flight);
+    const ox = q.x + o.vel.x * t,
+      oz = q.z + o.vel.z * t;
+    free = Math.min(free, Math.hypot(ox - target.x, oz - target.z));
+    const a = ((ox - b.x) * dx + (oz - b.z) * dz) / (len * len);
+    if (a < 0.05 || a > 0.97) continue;
+    const margin = Math.hypot(ox - b.x - a * dx, oz - b.z - a * dz) - 0.5 - a * flight * 2.25;
+    traffic = Math.min(traffic, clamp(0.54 + margin * 0.31, 0.09, 1));
+  }
+  out.free = free;
+  out.traffic = traffic;
+  return out;
+}
+
 // Передача стоит того, когда она действительно выводит партнёра из-под
 // давления. Важны время до накрытия, линия полёта и возможность продолжить.
 export function routeValue(team, from, mate, target, flight, kind, underPressure) {
@@ -302,23 +335,15 @@ export function routeValue(team, from, mate, target, flight, kind, underPressure
   const C = CONFIG.ai.shape;
   if (lead > flight * CONFIG.player.speed * CONFIG.player.sprintFactor * (mate.fitness?.pace(1) ?? 1) + 0.55) return 0;
   const moving = mate.vel.x * (target.x - m.x) + mate.vel.z * (target.z - m.z);
-  let free = 12,
-    traffic = 1,
-    first = Infinity;
+  const { free, traffic } = reception(team.opponents, b, target, flight, _spot);
+  let first = Infinity;
   const top = CONFIG.player.speed * CONFIG.player.sprintFactor * CONFIG.ai.speedFactor;
-  for (const o of team.opponents) {
+  if (kind !== 'feet') for (const o of team.opponents) {
     if (o.downT > 0 || o.tackleT > 0) continue;
     const q = o.group.position;
-    if (kind !== 'feet') first = Math.min(first, arrival(o, target.x - q.x, target.z - q.z, top));
-    const t = Math.min(C.pressureLead, flight);
-    const ox = q.x + o.vel.x * t,
-      oz = q.z + o.vel.z * t;
-    free = Math.min(free, Math.hypot(ox - target.x, oz - target.z));
-    const a = ((ox - b.x) * dx + (oz - b.z) * dz) / (len * len);
-    if (a < 0.05 || a > 0.97) continue;
-    const margin = Math.hypot(ox - b.x - a * dx, oz - b.z - a * dz) - 0.5 - a * flight * 2.25;
-    traffic = Math.min(traffic, clamp(0.54 + margin * 0.31, 0.09, 1));
+    first = Math.min(first, arrival(o, target.x - q.x, target.z - q.z, top));
   }
+
   const behind = progress < -3;
   const escape = underPressure && behind;
   const direct = team.phase === 'COUNTER' || team.phase === 'DIRECT';

@@ -12,15 +12,21 @@ export function attackingPoint(team,p,b) {
   const near=slot[1]*v>=0, width=team.style.widthK;
   const rest=clamp(.78*u-22,-43,8);
   let x=slot[0]+u*.73, z=slot[1]*width;
+  // Остов: пара центральных идёт за мячом и расходится, пас назад есть
+  // всегда. Крайние при этом выше и шире, чтобы не стоять с ними рядом.
+  // Дальше top пара не поднимается: потеря у чужих ворот стала бы голом.
+  const K=CONFIG.ai.skeleton, open=K.behind>0 && team.phase!=='COUNTER' && team.plan!=='block';
+  const line=open ? Math.max(rest,clamp(u-K.behind,-43,K.top)) : rest;
   if(p.centreBack) {
-    x=rest+(near?1.3:-1.3)+(a.cover?-1:0);
+    x=line+(near?1.3:-1.3)+(a.cover?-1:0);
+    if(open && Math.abs(z)>5) z=Math.sign(z)*Math.max(Math.abs(z),K.split);
     z+=.24*v;
   } else if(p.fullBack) {
     // Дальний край может дать ширину. При низком блоке оба страхуют.
     const go=team.plan==='block'?0:near?1:t.farBack;
-    const hold=rest+5;
+    const hold=line+5;
     x=hold+(x-hold)*go;
-    z=z*(.58+.42*go)+v*.19*(1-go);
+    z=z*(open ? K.tuck+(1-K.tuck)*go : .58+.42*go)+v*.19*(1-go);
     if(a.cutIn && near && u>16) z*=1-.29*clamp((u-16)/17,0,1);
   } else {
     const run=team.phase==='COUNTER';

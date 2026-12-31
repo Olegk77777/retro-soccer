@@ -5,11 +5,12 @@
 
 import { tieLead } from '../europe.js';
 import { matchRandom } from '../match-random.js';
-import { arrival, attackBase, chaseCost, supportAngles, routeValue, leadForRun, leadChannel, throughWindow } from './shape.js';
+import { arrival, attackBase, chaseCost, supportAngles, dropCost, routeValue, leadForRun, leadChannel, throughWindow } from './shape.js';
 import { wallTarget, findThird, liveLink, continuation, corridor } from './combination.js';
 import {checkSupport,releaseSupport,nearTarget,makeRoom} from './request.js';
 import { intent, trapOutlet, observeEntry, wingShift } from './tactics.js';
 import { newRhythm, pressRhythm, waiting } from './rhythm.js';
+import { newDirector, direct } from './director.js';
 import { loftForRunner, switchWing } from './loft.js';
 import { attackingPoint, defendingPoint, cornerBias, buildUp } from './patterns.js';
 import { guidance } from '../skills.js';
@@ -73,6 +74,9 @@ export class Team {
     this.plan = 'auto';
     this.trap = null;
     this.rhythm = newRhythm();
+    this.director = newDirector();
+    this.dropped = null;       // форвард, уже сыгравший в стенку в этой атаке
+    this.idle = 0;             // передач подряд без продвижения
     this.wingRead=0;
     this.wingSeen=false;
     this.lastDiagonal=null;
@@ -190,6 +194,12 @@ export class Team {
     this.urgency = intent(this.plan, this.gameUrgency());
   }
 
+  // Счёт глазами этой команды. В ответной встрече считаем сумму двух игр.
+  get lead() {
+    const m = this.match, i = m.teams.indexOf(this);
+    return i < 0 ? 0 : tieLead(m.cup?.first, m.score) * (i ? -1 : 1);
+  }
+
   // Счётчик статистики матча: команда сама не знает своего индекса,
   // поэтому спрашивает его у матча (дёшево — вызывается на событиях)
   bump(key, n = 1) {
@@ -260,6 +270,8 @@ export class Team {
       this.angles.clear();
       this.lastPasser = null;
       this.shortRunner = null;
+      this.dropped = null;
+      this.idle = 0;
       this.bestSpot = null;
       this._spotTimer = 0;
       if (!this.attacking) {
@@ -472,6 +484,7 @@ export class Team {
     // Врывания под навес: мяч на нашем фланге в финальной трети —
     // форварды рывками занимают штанги и точку 11 м
     this.updateBoxRuns(ball);
+    direct(this, ball);
     // На низовой передаче открываемся для следующего паса, пока мяч катится.
     const next = this.receiver && this.receiveTarget && ball.mesh.position.y < CONFIG.player.kickMaxBallY;
     const carrier = next ? this.receiver : this.match.toucher;
@@ -821,7 +834,8 @@ export class Team {
   // Точка — на отрезке владелец→партнёр в short.dist метрах от владельца,
   // сдвинутая прочь от ближайшего соперника (открыть угол передачи).
   tryComingShort(ball) {
-    const C = CONFIG.ai.attack.offBall;
+    const AI = CONFIG.ai;
+    const C = AI.attack.offBall;
     const S = C.short;
     const owner = this.match.toucher;
     if (this.shortRunner) return;
@@ -851,6 +865,7 @@ export class Team {
       if(p===owner || p.isKeeper || p===this.link?.runner || p===this.match.controlled ||
          p===this.runner || p===this.overlapper || p===this.receiver || p===this.thirdMan ||
          p===this.decoy || p.runCd>0 || p.downT>0 || p.tackleT>0 || p.fall || p.slideRecover ||
+         (AI.drop.cost>0 && p===this.dropped) ||
          (p.centreBack && op.x*this.side>S.dist))continue;
       const q=p.group.position;
       const dx=q.x-op.x,dz=q.z-op.z,d=Math.hypot(dx,dz);
@@ -858,11 +873,14 @@ export class Team {
       const target=nearTarget(this,op,dx,dz,d,S.dist);
       if(!target)continue;
       const {lane,free}=corridor(this,op,target);
-      const value=d-p.mods.bShort-Math.min(free,lane);
+      // Первым на помощь идёт дирижёр, форвард остаётся у чужой линии.
+      const value=d-p.mods.bShort-Math.min(free,lane)+dropCost(p,op.x*this.side)-
+        (p===this.director.p ? AI.director.help : 0);
       if(value<cost){best=p;spot=target;cost=value;}
     }
     if(!best)return;
     this.shortRunner=best;
+    if(best.outlet)this.dropped=best;
     this.shortTarget=spot;
     this.shortTimer = S.ttl;
     best.runCd = C.cooldown * best.mods.runCdK;
@@ -1551,7 +1569,7 @@ export class Team {
       // Ролевая фора «поддержка сзади и рывок вперёд»: у челнока она есть,
       // у столба почти нет — тот ждёт подачу в штрафной, а не открывается
       const d = Math.hypot(spot.x - p.group.position.x, spot.z - p.group.position.z)
-        - p.mods.bAhead;
+        - p.mods.bAhead + dropCost(p, this.side * ball.mesh.position.x);
       if (d < bestD) {
         bestD = d;
         best = p;
@@ -1566,7 +1584,8 @@ export class Team {
       // Сравнивать надо в ОДНОЙ шкале: у кандидата дистанция уже взвешена
       // ролевой форой, значит и у действующего суппорта её надо учесть —
       // иначе гистерезис сравнивал бы метры с метрами минус фора
-      const curD = Math.hypot(spot.x - sp.x, spot.z - sp.z) - this.supporter.mods.bAhead;
+      const curD = Math.hypot(spot.x - sp.x, spot.z - sp.z) - this.supporter.mods.bAhead +
+        dropCost(this.supporter, this.side * ball.mesh.position.x);
       if (curD < bestD + CONFIG.ai.attack.spot.switchHysteresis) return this.supporter;
     }
     return best;
@@ -1665,6 +1684,8 @@ export class Team {
     const xtFrom = xThreat(fp.x, fp.z, this.side);
     // Владелец уже в финальной трети — порог риска мягче (см. finalThirdK)
     const inFinalThird = this.side * fp.x > F.length / 2 - 32;
+    const stale = AI.idle.limit > 0 && this.idle >= AI.idle.limit && this.plan !== 'block' &&
+      this.lead <= 0;
 
     const options = [];
     const reply=continuation(this,from);
@@ -1894,6 +1915,9 @@ export class Team {
         // нормальный инструмент (перевести игру, вытянуть блок), а на
         // контратаке он её убивает
         if (this.side * (tx - fp.x) < -3) f *= cfg.fBackK;
+        // Катать мяч поперёк при ничьей скучно и опасно: после трёх таких
+        // передач подряд ищем продолжение вперёд.
+        if (stale && this.side * (tx - fp.x) < AI.idle.gain) f *= AI.idle.stale;
         // Личная склонность подающего: вингер любит прострел, разыгрывающий —
         // перевод. Множитель ставится ПОСЛЕ фазы тем же приёмом
         if (isCutback || isSwitch) f *= mods.crossBias;
@@ -1915,6 +1939,10 @@ export class Team {
         const cutback=isCutback && !mate.isKeeper && this.match.state==='play' &&
           cutbackChance(this,fp,target,flight,route,p);
         if(cutback)score*=AI.attack.cross.pullback.bonus;
+        // Свободного дирижёра ищут первым.
+        if(mate===this.director.p && dOpp>AI.director.clear)score*=AI.director.trust;
+        else if(AI.drop.cost>0 && mate.outlet && !behindLine && dOpp<AI.drop.guard &&
+          this.side*fp.x<AI.drop.to)score*=AI.drop.marked;
         // ИНЕРЦИЯ АДРЕСАТА (31.07.2026). Softmax честно отдаёт лучшему варианту
         // около двух третей случаев — но два-три близких по счёту адресата на
         // пяти тактах подряд дают почти гарантированную чехарду: «смотрю на
@@ -2193,6 +2221,7 @@ export class Team {
     // Передача в серии + перевод фланга. Перевод считаем ПО ЗАМЫСЛУ, а не по
     // факту приёма: важно, сколько раз команда решила сменить фланг
     this.seqPasses++;
+    this.idle = pass.gain > CONFIG.ai.idle.gain ? 0 : this.idle + 1;
     this.bump('seqPass');
     if (from) {
       const fz = from.group.position.z;

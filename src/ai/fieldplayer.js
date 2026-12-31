@@ -383,6 +383,12 @@ export function updateFieldPlayer(p, dt, ball) {
       move=arrive(pos.x,pos.z,x,z,1.65);
       sprint=Math.hypot(x-pos.x,z-pos.z)>3;
       face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
+    } else if (team.director.p===p && team.attacking && !team.boxRuns.has(p)) {
+      // Дирижёр открывается в своём окне лицом к мячу.
+      const {x,z}=team.director, travel=Math.hypot(x-pos.x,z-pos.z);
+      move=arrive(pos.x,pos.z,x,z,2);
+      sprint=travel>AI.director.sprint;
+      if(!sprint)face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
     } else if (team.angles.has(p) && team.attacking && !team.boxRuns.has(p) &&
                p!==team.runner && p!==team.overlapper && p!==team.thirdMan) {
       const t=team.angles.get(p);
