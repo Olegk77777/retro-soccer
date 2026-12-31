@@ -184,7 +184,12 @@ const RIM_BODY = /* glsl */`
       reflectedLight.indirectDiffuse*=1.-soak;
       totalEmissiveRadiance*=1.-soak;
       if(focus>.0) {
-        vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
+        vec3 mirror=geometryNormal;
+        #ifdef HAIR_FIBRE
+          // Волос — цилиндр, он отражает только поперёк себя.
+          mirror=normalize(mirror-hairAxis*dot(mirror,hairAxis)+1.e-5);
+        #endif
+        vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,mirror),viewMatrix);
         float blur=clamp(.68-.44*polished-.21*film,.06,.82);
         vec3 sky=stadiumRadiance(vStadium,ray,blur);
         float facing=clamp(dot(geometryNormal,geometryViewDir),0.,1.);
@@ -208,6 +213,11 @@ const RIM_BODY = /* glsl */`
           (velvet*(.58+.42*diffuseColor.rgb)+coatSky)*vec3(.78,.89,1.);
         float wetGlint=film*(.095+.54*polished);
         float skyShare=.027*cloth+.062*polished+.049*film+grazes*(.16*film+.22*polished);
+        #ifdef HAIR_FIBRE
+          // Чистая синева неба красит чёрные волосы в чернила.
+          sky=mix(sky,vec3(dot(sky,vec3(.3,.6,.1))),.65);
+          skyShare+=hairSheen*(1.+2.*grazes);
+        #endif
         #ifdef KIT_SURFACE
           vec3 yarnTint=mix(vec3(1.),diffuseColor.rgb,.45);
           reflectedLight.directDiffuse+=focus*fabric*yarnTint*grain*(.059+.085*film)*satin;

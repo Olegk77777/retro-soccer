@@ -360,7 +360,7 @@ export function eyeShader(shader,mat) {
         // Под машинку остаётся тень щетины, под стрижкой лоб темнее у корней.
         // Точки корней видны только в упор, с метра они сливаются в ровный тон
         // с мелким зерном.
-        skin*=1.-uGrowth.z*grow*(1.-.34*fine)*(1.+1.5*skinGrain(vMapUv*vec2(23.7,10.6)))*vec3(.50,.45,.36);
+        skin*=1.-uGrowth.z*grow*(1.-.34*fine)*(1.+1.5*skinGrain(vMapUv*vec2(23.7,10.6)))*vec3(.49,.46,.42);
         skin*=1.-.11*min(1.,uHairRoot.a)*smoothstep(-9.,0.,inward);
       }
       if(close>.01 && vFace.w>-.5 && (xx<1.61 || uGrowth.z>.0) && max(eye,inner)<.95) {

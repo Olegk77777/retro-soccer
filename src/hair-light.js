@@ -113,6 +113,8 @@ const move=/* glsl */`
 // Два отражения вдоль волокна. Первое почти бесцветное, второе проходит
 // глубже и приобретает цвет волоса. Кончики пропускают встречный свет.
 const light=/* glsl */`
+  vec3 hairAxis=vec3(0.);
+  float hairSheen=0.;
   {
     vec3 F=normalize(vFibre);
     vec3 eyeDir=geometryViewDir;
@@ -198,6 +200,10 @@ const light=/* glsl */`
     reflectedLight.directDiffuse+=scatter*detail*(reflectance*energy+warm*tint);
     reflectedLight.indirectDiffuse+=scatter*through*(1.-.65*uWet)*(.116+.084*vSilk.y)*
       (vec3(.026,.022,.018)+pigment*vec3(.99,.75,.58));
+    // Небо и чашу отражает rimlight.js. В тени трибуны это единственный
+    // блик, без него тёмная стрижка сливается в чёрное пятно.
+    hairAxis=F;
+    hairSheen=step(0.,vSilk.x)*visibility*max(.2,detail)*${CONFIG.player.hair.sheen.toFixed(3)};
   }
 `;
 

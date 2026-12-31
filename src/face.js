@@ -190,12 +190,15 @@ function faceSurface(look,base) {
 // Тон в составе подобран на глаз по снимкам, он темнее и желтее настоящего
 // пигмента. По портретам-исходникам у смуглой кожи альбедо выше, а у всякой
 // больше красного и синего за счёт крови. Без этой поправки под честным
-// светом светлая кожа выходит восковой, а тёмная сливается с тенью.
+// светом светлая кожа выходит восковой, а тёмная сливается с тенью. Доли
+// зелёного и синего берём не ниже замеренных у живой кожи: телевизионный
+// контраст съедает синий, и смуглое лицо становится рыжим.
 function skinTone(hex) {
   const c=new THREE.Color(hex), lum=.21*c.r+.72*c.g+.07*c.b;
-  const {lift,from,to,blood}=CONFIG.player.skinLight.tone;
+  const {lift,from,to,blood,green,blue}=CONFIG.player.skinLight.tone;
   const k=1+lift*(1-smooth(from,to,lum));
   c.r*=k*blood[0]; c.g*=k*blood[1]; c.b*=k*blood[2];
+  c.g+=.75*Math.max(0,green*c.r-c.g); c.b+=.75*Math.max(0,blue*c.r-c.b);
   c.convertLinearToSRGB();
   return [c.r,c.g,c.b].map(v=>Math.round(255*Math.min(1,v)));
 }
