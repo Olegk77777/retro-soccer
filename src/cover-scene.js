@@ -30,7 +30,8 @@ class Stance {
       if(joint && !joints.has(joint))joints.set(joint,{joint,v:new THREE.Vector3(),q:new THREE.Quaternion(),moves:false,plays:false});
       return joint;
     };
-    [this.neck,this.head,this.chest]=['Neck','Head','Spine1'].map(name=>keep(player.model.getObjectByName('mixamorig'+name)));
+    [this.neck,this.head,this.chest,this.left,this.right]=['Neck','Head','Spine1','LeftArm','RightArm']
+      .map(name=>keep(player.model.getObjectByName('mixamorig'+name)));
     for(const track of clip.tracks){
       const dot=track.name.lastIndexOf('.'),key=track.name.slice(dot+1);
       const joint=player.model.getObjectByName(track.name.slice(0,dot));
@@ -77,12 +78,25 @@ class Stance {
     for(const {joint,key,at:value} of this.tracks)joint[key].fromArray(value.evaluate(at%this.length));
     this.chest?.rotateX(breath);
     root.updateMatrixWorld(true);
+    this.lower(this.left,-C.arms[0]);
+    this.lower(this.right,C.arms[1]);
     if(this.bones)this.mirror();
     // Подбородок держим чуть выше объектива, глаза смотрят прямо в него.
     this.face(this.neck,this.look(eye,head,C.chin),C.attention*.45);
     this.face(this.head,this.look(eye,head,C.chin),C.attention);
     this.sight.copy(this.look(eye,eyes,0));
     p.scanTarget=this.sight;
+  }
+
+  // В клипе руки на весу, как перед стартом. Перед объективом их опускают
+  // к бёдрам, поворачиваем плечо вокруг оси взгляда.
+  lower(arm,angle) {
+    const {group}=this.p;
+    arm.getWorldQuaternion(world);
+    world.premultiply(turn.setFromAxisAngle(ahead.set(0,0,1).applyQuaternion(group.quaternion),angle));
+    arm.parent.getWorldQuaternion(rest).invert();
+    arm.quaternion.multiplyQuaternions(rest,world);
+    arm.updateMatrixWorld(true);
   }
 
   // Второй герой стоит зеркально. Вес у него на другой ноге, и ближние

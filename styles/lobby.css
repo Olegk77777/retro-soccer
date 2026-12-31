@@ -329,6 +329,11 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
   #cover-pair button { padding-left:.8em; gap:.4em; }
   #side-modes button:not([value=watch]) span { right:.8em; }
 }
+/* Самый узкий телефон. «Аль-Джабен» и метка «Вы» стоят рядом впритык. */
+@container (max-width:380px) and (max-aspect-ratio:1/1) {
+  #cover-pair button { padding-left:.7em; font-size:13px; gap:.34em; }
+  #side-modes button:not([value=watch]) span { right:.5em; }
+}
 @container (max-height:560px) {
   #cover-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 8px; }
   #cover-links button { padding:0 .3em 0 .7em; }

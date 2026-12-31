@@ -25,6 +25,7 @@ function player(number,i) {
   const group=new THREE.Group(),model=new THREE.Group(),shadow=new THREE.Object3D();
   const hips=joint('mixamorigHips',model,1),neck=joint('mixamorigNeck',hips,.5);
   joint('mixamorigHead',neck,.1);
+  for(const side of ['Left','Right'])joint('mixamorig'+side+'Arm',hips,.4);
   group.add(model);
   group.position.set(i*3-10,0,i-5);
   group.rotation.y=i*.7;
@@ -52,7 +53,7 @@ function stage(aspect,make=player) {
 const flat=node=>[...node.position,...node.quaternion].map(v=>+v.toFixed(9)+0);
 const state=({m,camera,crt})=>({
   bodies:m.roster.map(p=>[p.group.visible,p.scanTarget,...flat(p.group),...flat(p.shadow),
-    ...['Hips','Neck','Head'].flatMap(n=>flat(p.model.getObjectByName('mixamorig'+n)))]),
+    ...['Hips','Neck','Head','LeftArm','RightArm'].flatMap(n=>flat(p.model.getObjectByName('mixamorig'+n)))]),
   crew:[m.officials.referee.body,...m.officials.lines.map(l=>l.body),m.changes.ref].map(b=>b.group.visible),
   time:m.replay.elapsed,camera:[camera.fov,...flat(camera)],
   tube:Object.values(crt.material.uniforms).map(u=>u.value),lens:CONFIG.render.lens,
@@ -136,7 +137,15 @@ test('Герои стоят на месте, не задевают друг др
       const [a,b]=spots,palm=.09/(2*Math.tan(s.camera.fov*Math.PI/360)*w/h*s.camera.position.distanceTo(a.Head));
       for(const v of [a.RightHand,b.LeftHand])assert.ok(x(v)-palm>(w>h?column:0) && x(v)+palm<1,'рука вышла из кадра '+note);
       assert.ok(x(b.RightHand)-x(a.LeftHand)>(w>h?palm*2:0),'ближние руки сошлись '+note);
-      for(const [i,spot] of spots.entries())feet[i].push(spot.LeftToeBase,spot.RightToeBase);
+      for(const [i,spot] of spots.entries()){
+        feet[i].push(spot.LeftToeBase,spot.RightToeBase);
+        // Запястья рядом с бёдрами: не на весу и не внутри шорт.
+        const {p}=s.cover.cast[i],hips=p.model.getObjectByName('mixamorigHips');
+        for(const name of ['LeftHand','RightHand']){
+          const gap=Math.abs(p.group.worldToLocal(spot[name].clone()).x-p.group.worldToLocal(hips.getWorldPosition(new THREE.Vector3())).x);
+          assert.ok(gap>.24 && gap<.37,'рука от бедра '+gap.toFixed(2)+' '+note);
+        }
+      }
       s.cover.restore(s.camera,s.crt);
     }
     for(const list of feet)for(const side of [0,1]){
