@@ -163,7 +163,43 @@ export const rolledArm = /* glsl */`
 // Одна карта пор с лицом. На расстоянии отдельные поры и складки
 // уходят раньше крупных цветовых переходов под рукавом и у суставов.
 const complexion=/* glsl */`
+  uniform sampler2D uLimbs;
+  uniform vec2 uGrip;
   float softSpot(float x) { return exp2(-1.44*x*x); }
+  // Сухожилия, вены и кости под кожей из tools/paint-limb-map.py. XY —
+  // прирост высоты на соседний пиксель, Z — вена. Угол вокруг конечности
+  // дифференцируем сами: у шва atan производная экрана даёт полосу.
+  vec3 limbRelief(vec3 p,vec3 px,vec3 py,float footprint) {
+    float side=sign(p.x), x=abs(p.x), long0, radius;
+    vec2 at, q, qx, qy, dl;
+    if(p.y>.9) {
+      float flatten=1.04+.42*smoothstep(.62,.775,x)+1.65*smoothstep(.77,.86,x);
+      q=vec2((p.y-max(1.4325,1.4691-.0466*x))*flatten,p.z);
+      qx=vec2(px.y*flatten,px.z); qy=vec2(py.y*flatten,py.z);
+      at.x=clamp((x-.42)/.96,.001,.499);
+      dl=side*vec2(px.x,py.x);
+      radius=.036;
+    } else {
+      q=vec2(p.z,x-.0915);
+      qx=vec2(px.z,side*px.x); qy=vec2(py.z,side*py.x);
+      at.x=clamp(.5+(p.y-.455)/.60,.501,.999);
+      dl=vec2(px.y,py.y);
+      radius=.058;
+    }
+    at.y=atan(q.y,q.x)*.1591549;
+    vec2 around=vec2(q.x*qx.y-q.y*qx.x,q.x*qy.y-q.y*qy.x)*radius/max(1.e-6,dot(q,q));
+    vec4 map=textureLod(uLimbs,at,max(0.,log2(footprint/.0005)));
+    vec2 slope=(map.xy*2.-1.00392)*.7;
+    // Сжатый кулак и рывок выгоняют вены наружу.
+    float tense=p.y>.9 ? (p.x>0. ? uGrip.x:uGrip.y) : max(uGrip.x,uGrip.y);
+    return vec3(slope.x*dl+slope.y*around,map.z*mix(.42,1.,smoothstep(.04,.52,tense)));
+  }
+  vec3 tiltNormal(vec3 N,vec3 P,vec2 dh) {
+    vec3 X=dFdx(P), Y=dFdy(P), Tx=cross(Y,N), Ty=cross(N,X);
+    float area=dot(X,Tx);
+    vec3 slope=(Tx*dh.x+Ty*dh.y)*sign(area)/max(1.e-10,abs(area));
+    return normalize(N-slope*min(1.,.55/max(.001,length(slope))));
+  }
   void limbSkin(vec3 p, vec2 digit, float detail, float fine,
                 out vec3 tone, out float layer, out float varnish) {
     float x=abs(p.x), y=p.y, z=p.z;
@@ -187,7 +223,7 @@ const complexion=/* glsl */`
       float v=y-1.44;
       float front=smoothstep(-.021,.026,z);
       float joint=softSpot((x-.512)/.047);
-      warmth=joint*(.95-.58*front)+.61*softSpot((x-.836)/.017);
+      warmth=joint*(.95-.58*front)+.61*softSpot((x-.866)/.015)*smoothstep(-.004,.006,v+.0065);
       fold=.67*front*softSpot(v/.028)*softSpot((x-.508+.14*v-2.3*v*v+.004*blush)/.0022);
       fold+=.22*(1.-front)*softSpot((x-.516-.21*v+.003*blush)/.0043);
       fold+=.37*(1.-smoothstep(-.024,.002,v))*softSpot((x-.773-.17*z)/.0022);
@@ -219,6 +255,23 @@ const complexion=/* glsl */`
   }
 `;
 
+// Пока карта грузится, кожа ровная.
+let limbs;
+function limbMap() {
+  if(limbs)return limbs;
+  const flat=new THREE.DataTexture(new Uint8Array([128,128,0,255]),1,1);
+  flat.needsUpdate=true;
+  limbs={value:flat};
+  if(typeof document!=='undefined') {
+    new THREE.TextureLoader().load('./textures/limbs.png'+new URL(import.meta.url).search,map=>{
+      map.flipY=false;
+      map.wrapT=THREE.RepeatWrapping;
+      limbs.value=map;
+    });
+  }
+  return limbs;
+}
+
 // Тонкие перчатки полевого. У вратаря своя объёмная пара.
 // Сам рукав теперь находится на сетке формы.
 export function sleeveShader(shader,mat) {
@@ -226,6 +279,7 @@ export function sleeveShader(shader,mat) {
   shader.uniforms.uKnitLight={value:CONFIG.player.emissive.kit};
   shader.uniforms.uFit={value:mat.userData.fit};
   shader.uniforms.uGrip={value:mat.userData.grip};
+  shader.uniforms.uLimbs=limbMap();
   const common='uniform float uSleeve; varying vec3 vArm; varying vec2 vDigit;\n';
   shader.vertexShader=common+tailoring+'uniform vec2 uGrip;\n#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n'+shader.vertexShader
     .replace('#include <skinning_pars_vertex>','#include <skinning_pars_vertex>\n'+armRoll)
@@ -245,7 +299,7 @@ export function sleeveShader(shader,mat) {
       float c=cos(angle), s=side*sin(angle);
       mat2 turn=mat2(c,-s,s,c);
       vec2 arc=vec2(side*sin(phi),cos(phi));
-      vec2 joint=vec2(side*.836,1.4325);
+      vec2 joint=vec2(side*.878,1.4325);
       float radius=uv.y/(1.+grip);
       vec2 axis=vec2(0.,1.);
       palm.xy=joint+turn*(position.xy-joint-uv.y*(arc-axis)+radius*arc)-radius*axis;
@@ -266,10 +320,12 @@ export function sleeveShader(shader,mat) {
     shader.fragmentShader.replace('#include <color_fragment>',/* glsl */`
       #include <color_fragment>
       bool covered=uSleeve>1.5 && abs(vArm.x)>.743;
-      float footprint=length(fwidth(vArm));
+      vec3 armX=dFdx(vArm), armY=dFdy(vArm);
+      float footprint=length(abs(armX)+abs(armY));
       float skinClose=uBody.x*(1.-smoothstep(.005,.016,footprint));
       float skinFine=1.-smoothstep(.0009,.004,footprint);
       float relief=0., nailLight=0.;
+      vec3 limb=vec3(0.);
       if(covered) {
         float x=abs(vArm.x);
         vec3 fabric=vec3(.011,.035,.186)*(1.+.23*cos(330.*x)*(1.-smoothstep(.79,.81,x)));
@@ -284,13 +340,18 @@ export function sleeveShader(shader,mat) {
       } else if(skinClose>.0) {
         vec3 pigment;
         limbSkin(vArm,vDigit,skinClose,skinFine,pigment,relief,nailLight);
+        // К пальцам рельеф ладони сходит на нет, у них свои складки.
+        limb=limbRelief(vArm,armX,armY,footprint)*(1.-smoothstep(.0,.07,vDigit.x));
+        pigment+=skinClose*limb.z*vec3(-.075,-.022,.016);
+        relief=relief*skinFine+.001*limb.z;
         diffuseColor.rgb*=pigment;
         totalEmissiveRadiance*=pigment*(1.-.42*skinClose);
       }`)
     .replace('#include <normal_fragment_maps>',/* glsl */`
       #include <normal_fragment_maps>
-      vec3 rough=reliefNormal(normal,-vViewPosition,relief);
-      normal=mix(normal,rough,covered ? 0. : skinClose*skinFine);`);
+      if(!covered && skinClose>0.) {
+        normal=tiltNormal(normal,-vViewPosition,skinClose*(limb.xy+vec2(dFdx(relief),dFdy(relief))));
+      }`);
   skinDetail(shader);
   contactShader(shader,mat,'vArm');
 }

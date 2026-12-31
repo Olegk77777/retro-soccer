@@ -141,7 +141,7 @@ export function checkPortrait({match, camera} = window.DBG) {
     const digits=[new Set(),new Set()], uv=bare.attributes.uv;
     for(let i=0;i<uv.count;i++) if(uv.getX(i)>1.8) {
       const point=bare.attributes.position;
-      const axis=uv.getY(i), x=Math.abs(point.getX(i))-.836, y=point.getY(i)-1.4325+axis;
+      const axis=uv.getY(i), x=Math.abs(point.getX(i))-.878, y=point.getY(i)-1.4325+axis;
       if(Math.abs(Math.atan2(x,y)-(uv.getX(i)-2))>1e-4) throw Error('Центр сгиба пальца');
       digits[point.getX(i)>0 ? 0:1].add(axis);
     }
