@@ -238,7 +238,7 @@
   #roster .roster-num { grid-area:num; }
   #roster .roster-row .tv-caption { grid-area:name; }
   #roster .roster-role { grid-area:role; }
-  #roster .roster-rate { grid-area:rate; }
+  #roster .roster-rate,#roster .card-mark { grid-area:rate; align-self:center; }
   /* На узкой афише остаётся карточка, места для слов там нет. */
   #cover-pair .squad-note { display:none; }
 }
