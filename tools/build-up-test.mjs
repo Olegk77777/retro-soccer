@@ -29,7 +29,7 @@ function pitch(s,mine,theirs,extra={}) {
     const t={match:m,side,players,opponents,plan:'auto',phase:'PROGRESS',attacking:false,recovery:0,
       defence:AI.defence,style:{pressK:1,patience:1,crossBias:1,widthK:1,spaceK:1,counterK:1.15,directness:1,
         compactK:1,tactics:{flank:0,shape:{}}},rhythm:newRhythm(),director:newDirector(),idea:newIdea(),
-      boxRuns:new Map(),marks:new Map(),line:30,attackGoalX:52.5*side,ownGoalX:-52.5*side,
+      boxRuns:new Map(),marks:new Map(),airGuards:new Map(),line:30,attackGoalX:52.5*side,ownGoalX:-52.5*side,
       get fieldPlayers() {return players.filter(p=>!p.isKeeper);}};
     players.forEach(p=>{p.team=t;});
     return t;
@@ -121,6 +121,17 @@ for(const s of [1,-1]) {
     ball.mesh.position.x=s*2.5;
     off(AI.defence.rhythm,'gap',()=>{pressRhythm(b,ball);assert.equal(b.rhythm.mode,null);assert.ok(!waiting(b));});
     assert.ok(a.rhythm.mode===null);
+  });
+  test('На мяч вторым идёт свободный: опекун и вышедший на подачу остаются при своём '+s,()=>{
+    const foe=player(s,2,4), out=player(s,-6,8), first=player(s,6,4), near=player(s,2,9), next=player(s,-1,12);
+    const {b,m,ball}=pitch(s,[foe,out],[first,near,next]);
+    b.chaser=first; m.toucher=foe; ball.mesh.position.x=s*2.5; ball.mesh.position.z=s*4;
+    const jump=()=>{b.rhythm=newRhythm();b.rhythm.mode='jump';b.rhythm.until=1e9;pressRhythm(b,ball);return b.rhythm.second;};
+    assert.equal(jump(),near);
+    b.marks.set(near,out);
+    assert.equal(jump(),next);
+    b.marks.clear(); b.airGuards.set(near,{x:0,z:0});
+    assert.equal(jump(),next);
   });
   test('Прессинг ждёт меньше обычного, низкий блок почти не выходит '+s,()=>{
     const R=AI.defence.rhythm;
