@@ -105,6 +105,7 @@
 #drill-line:is(.good,.bad) strong { font:700 1.3em/1.15 var(--sport); }
 #drill-line:is(.good,.bad) .glyph { stroke-width:3; }
 #drill-line:is(.good,.bad) b { font:700 1.3em/1.15 var(--sport); }
+#drill-line:not(.good,.bad,.brief) strong { font:600 1.2em/1.2 var(--sport); }
 [data-drill=match] #drill-line { top:calc(var(--safe) + 4.2 * var(--air-size)); }
 body:not(.touch) #drill-line.low { top:auto; bottom:calc(var(--bottom) + 4cqh + .648 * clamp(114px,15.5cqw,23.8cqh)); }
 .drill :is(#hint,#coach) { display:none !important; }
@@ -164,7 +165,7 @@ body:not(.touch) #drill-line.low { top:auto; bottom:calc(var(--bottom) + 4cqh + 
   #drill-over { animation:air-in var(--slow) ease-out; }
   #drill-over > div { animation:rise-in var(--slow) var(--snap); }
   #drill-over:not([data-medal="0"]) #drill-prize { animation:prize .5s var(--snap) .08s both; }
-  #drill-line:is(.good,.bad,.brief) { animation:coach-in .18s var(--snap); }
+  #drill-line:not(.keys,.empty) { animation:coach-in .18s var(--snap); }
 }
 @keyframes prize { from { transform:scale(2.2) rotate(-14deg); opacity:0; } }
 
@@ -203,4 +204,7 @@ body:not(.touch) #drill-line.low { top:auto; bottom:calc(var(--bottom) + 4cqh + 
   #drill-ladder { grid-column:1/3; margin:.7em 0 0; padding-top:.7em; }
   #drill-over nav { grid-column:3; grid-row:1/5; }
   #drill-prize .medal { width:4em; height:4em; }
+  /* Пункты паузы стоят в две колонки. Повтор во всю ширину, чтобы стрелка
+     вниз не проскакивала мимо него. */
+  #pause-again { grid-column:1/-1; }
 }

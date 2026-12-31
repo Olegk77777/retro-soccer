@@ -77,13 +77,18 @@ export function mountTraining(lobby,{play,note}) {
   const page=el('training'),list=el('drill-list'),card=el('drill-card'),start=el('drill-start');
   const over=el('drill-over'),plate=el('drill-tv'),line=el('drill-line');
   const series=el('sg-penalties');
-  let book,loading,section='school',chosen,records={},touched=null,move,shown={},tucked=false,game;
+  let book,loading,section='school',chosen,records={},memory=null,touched=null,move,shown={},tucked=false,game,since=0,stray=false;
   const device=()=>lobby.input?.padConnected || document.body.classList.contains('menu-pad')?'pad':lobby.touch?'touch':'keys';
   const find=id=>book.drills.find(d=>d.id===id);
   const inSection=()=>book.drills.filter(d=>d.section===section);
 
+  // Медали перечитываем каждый раз, их могла добавить другая вкладка. Если
+  // хранилище закрыто, помним сами.
+  function recall() {
+    records=parseRecords(lobby.prefs?.get('drills')??memory);
+  }
   function ready() {
-    records=parseRecords(lobby.prefs?.get('drills'));
+    recall();
     return loading??=loadDrills().then(data=>{
       book=data;
       build();
@@ -95,6 +100,7 @@ export function mountTraining(lobby,{play,note}) {
   }
   function build() {
     el('drill-wait').hidden=true;
+    card.hidden=false;
     for(const b of page.querySelectorAll('[data-section]'))b.onclick=()=>{pick(b.dataset.section);focusRow();};
     pick(section);
     move??=slideCursor(list,list.querySelector('[data-id]'),()=>false);
@@ -173,8 +179,10 @@ export function mountTraining(lobby,{play,note}) {
   function open(id) {
     page.hidden=false;
     note();
+    // До загрузки списка готова только серия пенальти.
+    if(!book)series.focus({preventScroll:true});
     return ready().then(()=>{
-      if(!book)return el('training-close').focus();
+      if(!book)return;
       if(id && section!==find(id).section){chosen=find(id);pick(chosen.section);}
       else if(id)choose(find(id));
       else choose(chosen===undefined?inSection().find(d=>!records[d.id]?.[0]) || inSection()[0]:chosen);
@@ -188,18 +196,14 @@ export function mountTraining(lobby,{play,note}) {
     el('sg-training').focus({preventScroll:true});
   }
   function launch(button=start) {
-    if(!chosen)return series.click();
+    if(chosen===null)return series.click();
+    if(!chosen)return;
     api.pick=chosen;
     play(button);
   }
 
   // --- На поле ---
   const drill=()=>game?.match.drill;
-  function write(node,key,value) {
-    if(shown[key]===value)return;
-    shown[key]=value;
-    node.textContent=value;
-  }
   // Задание, пока игрок не начал. Дальше эта же плашка отвечает на успех и ошибку.
   function brief() {
     const d=drill().spec;
@@ -213,11 +217,10 @@ export function mountTraining(lobby,{play,note}) {
     line.replaceChildren(...keyRows(drill().spec,device()));
     shown.line='keys';
   }
-  function say({text,add,name}) {
+  function say({text,add,mood}) {
     if(!text)return;
-    const good=add>0 || name==='goal' || name==='stop' || name==='won' || name==='target';
-    line.className=good?'good':'bad';
-    line.replaceChildren(icon(good?'check':'close'),make('strong','',text),...(add>1?[make('b','','+'+add)]:[]));
+    line.className=mood;
+    line.replaceChildren(...(mood?[icon(mood==='good'?'check':'close')]:[]),make('strong','',text),...(add>1?[make('b','','+'+add)]:[]));
     shown.line='note';
     shown.at=0;
   }
@@ -244,29 +247,49 @@ export function mountTraining(lobby,{play,note}) {
   function tick(dt) {
     const d=drill();
     if(!d || d.result)return;
+    const {spec,medal:got,facts:{points}}=d;
     if(d.waiting && shown.line!=='brief')brief();
     else if(!d.waiting && shown.line==='brief')spare();
     else if(shown.line==='note' && (shown.at+=dt)>book.rules.note)spare();
-    const got=d.medal;
+    else if(shown.line==='empty' || shown.line==='hint')hint();
+    // Строки собираем, только когда меняется то, что в них написано.
     if(shown.medal!==got) {
       shown.medal=got;
+      shown.points=null;
       el('drill-medals').replaceChildren(...[1,2,3].map(n=>medal(n,n<=got)));
     }
-    // В «Школе» важен счёт, в эпизоде — следующая цель.
-    const goal=d.spec.medals[got];
-    write(el('drill-score'),'score',d.spec.once?tiers(d.spec)[Math.min(2,got)]:d.facts.points+(goal?' / '+goal:''));
-    if(!d.spec.once)write(el('drill-time'),'time',clock(Math.ceil(d.left)));
+    if(shown.points!==points) {
+      shown.points=points;
+      // В «Школе» важен счёт, в эпизоде — следующая цель.
+      const goal=spec.medals[got];
+      el('drill-score').textContent=spec.once?tiers(spec)[Math.min(2,got)]:points+(goal?' / '+goal:'');
+    }
+    const left=Math.ceil(d.left);
+    if(!spec.once && shown.left!==left)el('drill-time').textContent=clock(shown.left=left);
   }
   const spare=()=>{
     if(!drill().spec.once)return keys();
     line.className='empty';
     line.replaceChildren();
     shown.line='empty';
+    shown.hint='';
   };
+  // Начать с центра, пробить или отбить пенальти: в эпизоде это подсказывает
+  // сам матч, а место для его строки занято нашей.
+  function hint() {
+    const {match}=game,text=match._tempHint?match.hud.hint.textContent:'';
+    if(shown.hint===text)return;
+    if(!text)return spare();
+    line.className=match.restart?.direct?'hint low':'hint';
+    line.replaceChildren(make('strong','',text));
+    shown.line='hint';
+    shown.hint=text;
+  }
   function done({medal:prize,points}) {
-    const {spec}=drill(),old=records[spec.id]?.[0]||0,best=records[spec.id]?.[1]||0;
+    recall();
+    const {spec}=drill(),[old=0,best=0]=records[spec.id]||[];
     const better=improve(records,spec.id,prize,points);
-    if(better)lobby.prefs.remember('drills',JSON.stringify(records));
+    if(better)lobby.prefs.remember('drills',memory=JSON.stringify(records));
     plate.hidden=line.hidden=true;
     over.dataset.medal=prize;
     el('drill-prize').replaceChildren(medal(prize));
@@ -281,6 +304,7 @@ export function mountTraining(lobby,{play,note}) {
     el('drill-retry').focus({preventScroll:true});
   }
   function result(show) {
+    since=performance.now();
     over.hidden=!show;
     document.body.classList.toggle('drill-done',show);
   }
@@ -313,6 +337,11 @@ export function mountTraining(lobby,{play,note}) {
     get opened(){return !page.hidden;},
     get book(){return book;},
     panel:()=>over.hidden?null:over,
+    // Настройки загрузились позже экрана, медали уже можно показать.
+    refresh() {
+      recall();
+      if(book && !page.hidden){marks();choose(chosen);}
+    },
     attach(connection){game=connection;ready();},
     // Серия пенальти открывается в колонке под этим экраном.
     tuck(on) {
@@ -371,6 +400,7 @@ export function mountTraining(lobby,{play,note}) {
       spatialFocus(page,key,start);
     },
     choose(key) {
+      if(early())return;
       if(key==='Escape')return el('drill-back').click();
       if(key.startsWith('Arrow'))return stepFocus(over,key==='ArrowUp'||key==='ArrowLeft');
       if(key==='Enter'||key===' ')(over.contains(document.activeElement)?document.activeElement:el('drill-retry')).click();
@@ -382,19 +412,26 @@ export function mountTraining(lobby,{play,note}) {
   slideCursor(over.querySelector('.rows'),el('drill-retry'),()=>lobby.device==='touch');
   el('drill-retry').onclick=again;
   el('drill-next').onclick=()=>{
-    const next=follow(drill().spec);
-    api.pick=chosen=next;
-    section=next.section;
+    api.pick=chosen=follow(drill().spec);
     begin();
     game.resume();
   };
   el('drill-back').onclick=()=>game.home();
   el('drill-again').onclick=again;
+  // Свисток застаёт игрока с кнопкой под пальцем. Нажатие, начатое в этот
+  // миг, предназначалось мячу, а не итогу.
+  const early=()=>performance.now()-since<1000*book.rules.guard;
+  over.addEventListener('pointerdown',()=>{stray=early();},true);
+  over.addEventListener('click',e=>{
+    if(stray)e.stopPropagation();
+    stray=false;
+  },true);
   window.addEventListener('keydown',e=>{
     if(over.hidden || e.metaKey || e.ctrlKey || e.altKey)return;
     e.stopImmediatePropagation();
     e.preventDefault();
-    if(e.repeat && !e.key.startsWith('Arrow'))return;
+    // Стрелка ещё зажата с игры. Её повторы увели бы выбор с «Ещё раз».
+    if(e.repeat)return;
     if(e.key==='Tab')stepFocus(over,e.shiftKey);
     else if(e.code==='KeyT')again();
     else api.choose(e.key);

@@ -364,7 +364,7 @@ sound.onclick=()=>lobby.sound(!active(sound));
 back.onclick=()=>{
   if(pending==='play')denyAudio();
   wait.hidden=true;
-  pending=null;
+  pending=lobby.training.pick=null;
   trigger.focus({preventScroll:true});
 };
 for(const ev of ['pointerdown','pointerup','touchstart','touchend'])
@@ -403,6 +403,7 @@ gate.dispatchEvent(new Event('menu-ready'));
 
 const prefs=import('./preferences.js').then(({preferences})=>{
   lobby.prefs=preferences(lobby);
+  lobby.training.refresh();
   mountChoices();
   lobby.settings.ready();
   performance.mark('options-ready');
