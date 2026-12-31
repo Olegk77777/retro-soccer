@@ -16,6 +16,7 @@ import { airPoint, airRead, firstTimePoint, approaching, cushion, shapeReceive, 
 import { gatherBall, guideMove } from './moves.js';
 import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
+import { airStep } from './ball-air.js';
 import { Footwork } from './footwork.js';
 import { impact,fallTimes,slideContact } from './fall.js';
 import { canSlip } from './player-grip.js';
@@ -2311,26 +2312,15 @@ export class Player {
       const tx = landX - meetX * ahead;
       const tz = landZ - meetZ * ahead;
       let x = bp.x; let y = bp.y; let z = bp.z;
-      let vx = ball.vel.x; let vy = ball.vel.y; let vz = ball.vel.z;
-      let spin = ball.spin;
+      const v = { x: ball.vel.x, y: ball.vel.y, z: ball.vel.z };
+      const turn = { spin: ball.spin, top: ball.top || 0 };
       let px = pos.x; let pz = pos.z;
       let pvx = this.vel.x; let pvz = this.vel.z;
       const dt = 1 / 90; // мельче кадра: момент контакта нужен точнее рендера
       let best = null;
       for (let t = dt; t <= maxT; t += dt) {
-        vy += B.gravity * dt;
-        const sp = Math.hypot(vx, vy, vz);
-        if (sp > 0.01) {
-          const d = Math.min(B.dragK * sp * dt, 0.5);
-          vx *= 1 - d; vy *= 1 - d; vz *= 1 - d;
-        }
-        if (Math.abs(spin) > 0.01) {
-          const sx = vx; const sz = vz;
-          vx += -sz * spin * B.magnus * dt;
-          vz += sx * spin * B.magnus * dt;
-          spin *= Math.pow(B.spinDecay, dt * 60);
-        }
-        x += vx * dt; y += vy * dt; z += vz * dt;
+        airStep(v, turn, dt);
+        x += v.x * dt; y += v.y * dt; z += v.z * dt;
         // Ноги: разгон к своей точке с торможением у неё (как arrive в update)
         const dxr = tx - px;
         const dzr = tz - pz;
@@ -4119,8 +4109,7 @@ export class Player {
         const cap = B.afterTouchMax * (1 + AS.level * AS.touchMax);
         // Боковая составляющая ввода относительно направления полёта → закрутка
         const lat = (input.move.x * -vz + input.move.z * vx) / sp;
-        ball.spin += lat * rate * dt;
-        ball.spin = Math.max(-cap, Math.min(cap, ball.spin));
+        ball.air.spin = Math.max(-cap, Math.min(cap, ball.spin + lat * rate * dt));
       }
     }
   }

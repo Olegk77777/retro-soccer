@@ -1,5 +1,6 @@
 import { ballLight, lightRig } from './stadium-light.js';
 import { PanelSpin } from './ball-spin.js';
+import { airStep, bounceTurn } from './ball-air.js';
 // Мяч: простая аркадная физика — гравитация, отскок, качение с трением.
 // Никакого физического движка: для футбола хватает ручной математики, и её легко балансировать.
 
@@ -156,7 +157,7 @@ export class Ball {
     this.shadow.position.y = .006;
     this.vel = new THREE.Vector3();
     this.onTouch = ballTouch;
-    this.spin = 0; // подкрутка (эффект Магнуса): уводит летящий мяч вбок
+    this.air = { spin: 0, top: 0 }; // подкрутка в полёте, см. ball-air.js
     this.afterTouch = 0; // остаток окна докрутки после удара
     this.spinAxis = new THREE.Vector3(1, 0, 0);
     this.goals = goals;
@@ -267,6 +268,13 @@ export class Ball {
       .42*Math.max(.12,1-h/13)+.48*contact,sun?lightRig.uFlood.value:1);
   }
 
+  // Новое касание задаёт вращение целиком. Кто назначает только изгиб вбок,
+  // не должен унаследовать накат от прошлого удара.
+  get spin() { return this.air.spin; }
+  set spin(v) { this.air.spin = v; this.air.top = 0; }
+  get top() { return this.air.top; }
+  set top(v) { this.air.top = v; }
+
   // Плюс в curl закручивает вправо, минус влево по ходу мяча.
   strike(dir, power, lift, curl = 0, sound) {
     this.flightContact = null;
@@ -344,24 +352,8 @@ export class Ball {
     const F = CONFIG.field;
     const p = this.mesh.position;
 
-    // Гравитация в полёте
     if (p.y > B.radius || this.vel.y > 0) {
-      this.vel.y += B.gravity * dt;
-      // Сопротивление воздуха ~ квадрату скорости: быстрый мяч тормозится
-      // сильнее, медленный почти нет — это и даёт «прострельность» PES
-      const sp = this.vel.length();
-      if (sp > 0.01) {
-        const d = Math.min(B.dragK * sp * dt, 0.5);
-        this.vel.multiplyScalar(1 - d);
-      }
-      // Эффект Магнуса: подкрутка заворачивает мяч перпендикулярно скорости
-      if (Math.abs(this.spin) > 0.01) {
-        const vx = this.vel.x;
-        const vz = this.vel.z;
-        this.vel.x += -vz * this.spin * B.magnus * dt;
-        this.vel.z += vx * this.spin * B.magnus * dt;
-        this.spin *= Math.pow(B.spinDecay, dt * 60);
-      }
+      airStep(this.vel,this.air,dt);
     } else {
       // Качение по газону: закрутка быстро гаснет о траву, докрутка кончается
       const roll=rollingLoss(this,p.x,p.z,this.vel.x,this.vel.z,dt,
@@ -391,6 +383,7 @@ export class Ball {
         this.vel.y=groundBounce(this,p.x,p.z,this.landSpeed,this.waterHit);
         this.vel.x*=this.waterHit.roll;
         this.vel.z*=this.waterHit.roll;
+        bounceTurn(this.vel,this.air);
       } else this.vel.y = 0;
     }
 
