@@ -936,9 +936,13 @@ def build_torso(b):
                 fl.append((flutter_torso(z, ny), (seg / float(n) + z * 1.7) % 1.0))
             b.face([c[0] for c in corners], 'kit', uvs, fl)
 
-    # Низ подола закрываем плоским n-угольником: снизу в кадр он не попадает,
-    # но без него из-под футболки видно изнанку при низкой камере повтора.
-    b.cap(rings[0], 'kit', uv_in(Z_SIDE, 0.5, 0.02), (0.0, 0.0))
+    # Без дна из-под футболки видно изнанку при низкой камере повтора.
+    # Грани идут от подола к точке внутри шорт. Плоская крышка не годится:
+    # когда бедро поднимает подол, её длинные грани режут перед майки.
+    # Цвет берём выше канта: изнутри видно полотно, а не белую полосу.
+    b.bottom = b.ring([sum((b.verts[i] for i in rings[0]), Vector())/n - Vector((0.,0.,.04))])[0]
+    for i,j in zip(rings[0],rings[0][1:]+rings[0][:1]):
+        b.face([i,j,b.bottom], 'kit', [uv_in(Z_SIDE,.5,.30)]*3, [(0.,0.)]*3)
     return rings[-1], opening
 
 
@@ -2595,6 +2599,7 @@ def main():
     cut = b.verts
     hanging, lift = drape(b,sections,weights)
     weights = bind(cut,sections,neck_blend,b.inseam,b.verts)
+    b.lining.add(b.bottom)
 
     # --- в bmesh ---
     bm = bmesh.new()
