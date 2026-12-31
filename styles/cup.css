@@ -320,6 +320,10 @@
   .squad-row strong { grid-area:rate; justify-self:start; min-width:2.2em; }
   .squad-row small { grid-area:legs; min-width:3.4em; }
   .squad-row>i { grid-area:rate; justify-self:start; margin-left:3.1em; }
+  /* «Пропускает» шире процентов и занимает место рейтинга. */
+  .squad-row.absent { grid-template:"num name name marks" auto "num rate legs legs" auto / 1.5em auto minmax(0,1fr) auto; }
+  .squad-row.absent strong { display:none; }
+  .squad-row.absent>i { margin-left:0; }
 }
 /* Телефон на боку. Карточки столбиком слева, кнопка в нижней строке. */
 @container (max-height:560px) and (min-aspect-ratio:1/1) {
@@ -397,7 +401,7 @@
 }
 .league-ranking>.qualified { border-left-color:#61d3ff; background:#15306b; }
 .league-ranking .flag { grid-row:span 2; width:1.6em; }
-.league-ranking small { color:var(--muted); }
+.league-ranking small { color:var(--muted); font-size:max(12px,.85em); }
 .league-tie:nth-child(even) { background:#12295f; }
 .league-tie>small { display:block; text-align:center; padding:.5em; }
 .league-tie .cup-game { padding-block:.85em; }
