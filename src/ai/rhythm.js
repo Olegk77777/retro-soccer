@@ -31,7 +31,8 @@ function weakness(team, foe, ball, R, now) {
   return k;
 }
 
-// Второй закрывает владельца с другой стороны от первого.
+// Второй закрывает владельца с другой стороны от первого. Тот, кто ведёт
+// соперника или идёт на подачу, остаётся при своём деле.
 function sendSecond(team, foe, R) {
   const r = team.rhythm, c = team.chaser;
   r.second = null;
@@ -43,7 +44,7 @@ function sendSecond(team, foe, R) {
   let least = R.second;
   for (const p of team.fieldPlayers) {
     if (p === c || p === team.coverer || p === team.match.controlled || p.inDefence ||
-        p.downT > 0 || p.tackleT > 0 || p.ai?.feint || p.fitness?.reserve < R.tired) continue;
+        team.marks.has(p) || team.airGuards.has(p) || p.downT > 0 || p.tackleT > 0 || p.ai?.feint || p.fitness?.reserve < R.tired) continue;
     const g = p.group.position, run = Math.hypot(r.x - g.x, r.z - g.z);
     if (run < least) {
       least = run;
