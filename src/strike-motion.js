@@ -241,7 +241,10 @@ export class StrikeMotion {
   // При длинном ведении перед ударом игрок успевает сделать ещё несколько
   // шагов. В этом случае учитываем, какая бутса уже подошла к мячу.
   select(p, side, atX, done) {
-    if (Math.abs(atX) > CONFIG.player.stride.choice) return Math.sign(atX);
+    // Пока компьютер заносил ногу, игрок довернулся и мяч ушёл вбок.
+    // Вторая нога в это время за спиной, занесённая ещё достаёт.
+    const S = CONFIG.player.stride;
+    if (Math.abs(atX) > (this.timed && this.weight > .5 ? S.keepLeg : S.choice)) return Math.sign(atX);
     if ((this.passing || this.timed) && this.weight > .1) return this.side;
     if (this.weight < .04) {
       if (p.vel.lengthSq() < 12) return 0;
@@ -349,21 +352,10 @@ export class StrikeMotion {
         const shortfall = span - (leg.a + leg.b - stride.slack);
         if (shortfall > 0) this.origin.addScaledVector(V, -lunge * Math.min(.045,shortfall) / span);
       }
-      if (this.inAir) {
-        this.fromY = Math.min(.115, this.fromY);
-        this.fromPitch *= 1 - this.inAir;
-        const dx = lerp(x, -side * .145, this.inAir);
-        const dz = lerp(z, this.origin.z + this.landing, this.inAir);
-        kick.px = pos.x + dx * p.model.scale.x * c + dz * p.model.scale.z * s;
-        kick.pz = pos.z - dx * p.model.scale.x * s + dz * p.model.scale.z * c;
-      }
       this.weight = this.time = this.side = 0;
       this.passing = false;
       return;
     }
-    // При переходе со спринта на удар пятка уже опускается к газону.
-    // Исходную горизонтальную точку сохраняем до отрыва опорной ноги.
-    if (this.run && this.inAir) this.fromY = Math.min(this.fromY, .128 + .04 * this.fromPitch);
     const reach = smooth((dist - .38) / .32);
     const toward = Math.atan2(atX, atZ);
     this.pitchAt = kick.chip ? .028 : quick ? .085 : inside ? .10 : .165;

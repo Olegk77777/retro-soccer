@@ -98,6 +98,11 @@ export class FirstTouch {
       this.ready = true;
       this.side = Math.abs(x) < .14 && Math.abs(aim) > .32 ? -Math.sign(aim) : steps.meetSide;
       this.exit = aim;
+    } else {
+      // Игрок довернулся, и мяч придёт с другой стороны. Пока стопа
+      // не вышла навстречу, рабочую ногу ещё можно сменить.
+      const [far, late] = CONFIG.player.stride.inside.change;
+      if (!this.taken && this.side * x < -far && this.w < late) this.side = -this.side;
     }
     this.exit += (aim - this.exit) * .26;
     this.speed = Math.hypot(ball.vel.x - p.vel.x, ball.vel.z - p.vel.z);

@@ -13,6 +13,7 @@ const { gaitOf } = await import('../src/gait.js');
 const { Footwork } = await import('../src/footwork.js');
 const { Header } = await import('../src/duel-motion.js');
 const { StrikeMotion } = await import('../src/strike-motion.js');
+const { FirstTouch } = await import('../src/inside-foot.js');
 const { Vector3 } = await import('three');
 
 test('замах в записи: бедро уходит назад, голень складывается и догоняет мяч', () => {
@@ -153,4 +154,33 @@ test('компьютер передумал бить: нога и руки во�
     assert.ok(m.boot.z - z < .24, 'стопа прыгнула на ' + (m.boot.z - z));
   }
   assert.ok(m.weight < .12 && Math.abs(m.boot.z - .3) < 1e-9);
+});
+
+test('в такт касания компьютер бьёт той ногой, которую занёс', () => {
+  const m = new StrikeMotion(), p = { vel: { lengthSq: () => 30 } };
+  m.timed = m.passing = true;
+  m.side = 1;
+  m.weight = 1;
+  assert.equal(m.select(p, -1, -.3), 1, 'мяч чуть ушёл вбок');
+  assert.equal(m.select(p, -1, -.45), -1, 'дотянуться уже нельзя');
+  m.weight = .3;
+  assert.equal(m.select(p, -1, -.3), -1, 'нога ещё не занесена');
+});
+
+test('игрок довернулся: мяч принимает ближняя нога, но не в последний миг', () => {
+  const at = { x: 0, y: .15, z: 6 }, ball = { mesh: { position: at }, vel: new Vector3(0, 0, -15) };
+  const p = { rot: 0, vel: new Vector3(), isToucher: false, group: { position: { x: 0, y: 0, z: 0 } },
+    model: { scale: { x: 1.2, y: 1.2, z: 1.2 } }, team: { match: { ball, controlled: null } } };
+  const steps = { dt: 1 / 60, meetSide: 1 }, first = new FirstTouch();
+  first.read(p, steps, .24, .05, .7, 0, 1);
+  assert.equal(first.side, 1);
+  first.w = .1;
+  first.read(p, steps, .2, -.2, .7, 0, 1);
+  assert.equal(first.side, 1, 'дрожание точки ногу не меняет');
+  first.read(p, steps, .18, -.45, .6, 0, 1);
+  assert.equal(first.side, -1);
+  assert.equal(steps.meetSide, -1);
+  first.w = .7;
+  first.read(p, steps, .06, .45, .6, 0, 1);
+  assert.equal(first.side, -1, 'стопа уже у мяча');
 });

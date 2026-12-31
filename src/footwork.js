@@ -499,8 +499,10 @@ export class Footwork {
     const pass = this.motion && short && b.vel.y <= 1.3;
     const done = this.advancedAt === p.team.match.replay?.elapsed;
     const held = pass && p.team.match.controlled === p;
+    // Занесённую ногу в такт касания не меняем и у компьютера, и для пятки.
+    const wound = (pass || heel) && this.motion?.weight > .5;
     const prepared = held && this.meet > .5 && !this.motion.weight ? this.meetSide :
-      (shot || held) && this.motion.select(p, side, atX, done);
+      (shot || held || wound) && this.motion.select(p, side, atX, done);
     if (prepared) side = prepared;
     else if (heel || Math.abs(atX) < C.choice) {
       const cost = (leg) => {
@@ -547,6 +549,13 @@ export class Footwork {
       this.kick.preStep = !done;
       this.motion.begin(p, this, this.kick, atX, atZ, quick);
     } else {
+      // Стопа уже раскрыта под пас щёчкой. Пятка разворачивает её из этого положения.
+      const last = heel && (done ? this.motion.previous : this.motion.feet)[side > 0 ? 0 : 1];
+      if (last?.valid) {
+        heel.from = last.pos.clone();
+        heel.pitch = last.pitch;
+        heel.turn = clamp(Math.sin(last.turn - yaw), -.95, .95);
+      }
       // Игрок мог после подготовки низового паса отправить мяч верхом.
       // После такого клипа нельзя возвращаться в замах уже без мяча.
       this.motion?.reset();
@@ -1175,13 +1184,20 @@ export class Footwork {
         const away = Math.atan2(Math.sin(angle + Math.PI), Math.cos(angle + Math.PI));
         const swing = .3 * follow - rim, over = kick.heel.over ? .17 * (1 - follow) : 0;
         const behind = -.42 * Math.hypot(shoe.x, shoe.z);
-        kickTurn = clamp(away, -.86, .86);
-        kickPitch = -.08 + .86 * follow;
+        const flip = kick.heel.turn === undefined ? 1 : smooth(elapsed / C.heelTurn);
+        kickTurn = THREE.MathUtils.lerp(kick.heel.turn || 0, clamp(away, -.86, .86), flip);
+        kickPitch = THREE.MathUtils.lerp(kick.heel.pitch || 0, -.08 + .86 * follow, flip);
         contact.set(
           clamp((bx + dirX * swing) / scale.x - behind * Math.sin(kickTurn), -.7, .7),
           clamp((kick.y + over) / scale.y + .045 + kick.height * follow * follow, .1, .7),
           clamp((bz + dirZ * swing) / scale.z - behind * Math.cos(kickTurn), -.62, .84)
         );
+        // Мяч уже отлетает, стопа за два такта догоняет свою дугу.
+        const late = kick.heel.from ? C.heelLate * (1 - smooth(elapsed / .034)) : 0;
+        if (late) {
+          const hx = kick.heel.from.x - p.group.position.x, hz = kick.heel.from.z - p.group.position.z;
+          contact.lerp(target.set((hx * c - hz * s) / scale.x, kick.heel.from.y / scale.y, (hx * s + hz * c) / scale.z), late);
+        }
       }
       const gap = Math.hypot(contact.x - planted.x, contact.z - planted.z);
       const lunge = smooth((gap - 0.52) / 0.43) * (1 - follow);
@@ -1644,10 +1660,10 @@ export class Footwork {
       const receiving = first?.w && side === first.side ? first.w : 0;
       const sending = loading && this.motion.passing && side === this.windSide ? wind : 0;
       const opening = Math.min(1, receiving + sending);
+      const near = brush ? brush.open : side === working ? grip : 0;
       const open = turn * (power && side === kick.side
         ? power * (kick.pass ? C.inside.knee : C.kneeTurn)
-        : feint ? .71*feint.hold : brush ? brush.open * C.kneeTurn
-        : opening * C.inside.knee + (side === working ? grip * C.kneeTurn * (1 - opening) : 0));
+        : feint ? .71*feint.hold : opening * C.inside.knee + (1-opening) * near * C.kneeTurn);
       const flex = balance ? .58 + .65 * run - free*(.33+.18*run) : .34 + .66 * run;
       const fix = loading && side !== this.windSide ? wind : guided && side !== kick.side ? power : 0;
       const plantedForPass=first?.w ? (side===first.side ? first.w : first.support) : 0;
