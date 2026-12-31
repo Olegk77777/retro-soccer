@@ -70,11 +70,6 @@ function profileAt(z) {
   return P[P.length - 1];
 }
 
-// Геометрия одна на стрижку. Движение и цвет свои у каждого игрока.
-const geoCache = new Map();
-
-
-
 /**
  * Развернуть все треугольники НАРУЖУ от центра объёма.
  *
@@ -293,7 +288,95 @@ function strandTexture() {
   return strands;
 }
 
+/**
+ * Одна стрижка на всех, кто её носит. Движение и цвет у каждого свои.
+ *
+ * Купол с подложкой готов сразу, общему плану его хватает. Тысячи отдельных
+ * прядей растут потом кусками по миллисекунде, иначе команда из полутора
+ * десятков причёсок держала бы обложку больше полусекунды. Сетки остаются
+ * теми же объектами, в них меняется только наполнение.
+ */
+export class Cut {
+  constructor(style,variant,kind) {
+    this.near=new THREE.BufferGeometry();
+    this.far=new THREE.BufferGeometry();
+    this.filaments=new THREE.BufferGeometry();
+    // Программа видеокарты зависит от того, есть ли у сетки нормали. С пустыми
+    // буферами она собирается сразу та, что понадобится готовым волоскам.
+    for(const name of ['position','normal']) this.filaments.setAttribute(name,new THREE.BufferAttribute(new Int8Array(0),3,true));
+    this.steps=growHair(this,style,variant,kind);
+    this.steps.next();
+    this.ready=new Promise(done=>{this.done=done;});
+  }
+  // До заданного времени по часам страницы. Без срока — сразу до конца.
+  grow(until=Infinity) {
+    while(this.steps) {
+      if(!this.steps.next().done) { if(performance.now()>until) return; }
+      else { this.steps=null; this.done(); }
+    }
+  }
+}
+
+// Пока страница ждёт сеть и видеокарту, у неё есть свободные миллисекунды.
+// В Safari такого сигнала нет, там берём понемногу по таймеру.
+const waiting=[];
+let booked=false;
+function tend(deadline) {
+  booked=false;
+  const spare=deadline?.didTimeout===false ? deadline.timeRemaining() : 0;
+  // Скрытую вкладку никто не видит, в ней дробить работу незачем.
+  waiting[0].grow(globalThis.document?.hidden ? Infinity : performance.now()+Math.min(9,Math.max(4,spare)));
+  while(waiting.length && !waiting[0].steps) waiting.shift();
+  book();
+}
+function book() {
+  if(booked || !waiting.length) return;
+  booked=true;
+  if(globalThis.requestIdleCallback) requestIdleCallback(tend,{timeout:250});
+  else setTimeout(tend,16);
+}
+
+const cuts=new Map();
+function cutFor(style,variant,kind) {
+  const key=kind+'|'+variant;
+  let cut=cuts.get(key);
+  if(!cut) {
+    cuts.set(key,cut=new Cut(style,variant,kind));
+    waiting.push(cut);
+    book();
+  }
+  return cut;
+}
+
+/** Готовая стрижка целиком, без ожидания. */
 export function capGeometry(style,variant,kind) {
+  const cut=new Cut(style,variant,kind);
+  cut.grow();
+  return cut;
+}
+
+// Сетку стрижки храним сжатой. Её делят все, кто так пострижен, в том числе
+// на дальней камере: у неё свой список граней по тем же вершинам.
+function dress(cut,attributes,index,field) {
+  // Прежние буферы на видеокарте освобождаются вместе с куполом.
+  cut.near.dispose();
+  cut.far.dispose();
+  for(const [name,attr] of Object.entries(attributes)) {
+    cut.near.setAttribute(name,attr);
+    cut.far.setAttribute(name,attr);
+  }
+  cut.near.setIndex(index);
+  cut.far.setIndex(field);
+  cut.far.setDrawRange(0,field.length);
+}
+
+function squeeze(Type,list,scale) {
+  const out=new Type(list.length);
+  for(let i=0;i<out.length;i++) out[i]=Math.round(list[i]*scale);
+  return out;
+}
+
+function* growHair(cut,style,variant,kind) {
   const st=STYLES[style], n=HAIR.segments;
   const tight=style==='thin'||style==='buzz', curly=style==='afro', long=style==='long';
   const volume=style==='short' ? [.29,.79,.47,.57,.65,.81,.24,.62][variant]
@@ -303,11 +386,12 @@ export function capGeometry(style,variant,kind) {
   const verts=[],tones=[],idx=[],uv=[],bind=[],fibre=[];
   const tau=Math.PI*2;
   const rows=[-.04,0,.027,.075,.14,.225,.315,.415,.52,.61,.69,.765,.836,.903,.956];
+  const rim=Array.from({length:n},(_,j)=>hairline(style,variant,tau*j/n,true));
   // Плотность растёт от края: у лба за сантиметр, на виске и затылке за два.
   // Просвет закрывают короткие волосы, нарисованные на коже.
-  function thinning(a,t){
-    const b=Math.acos(Math.cos(a)), side=ease(.73,1.3,b);
-    const low=hairline(style,variant,a,true), up=(1.818-low)*Math.sin(Math.max(0,t)*Math.PI/2)*1000;
+  function thinning(j,t){
+    const a=tau*j/n, b=Math.acos(Math.cos(a)), side=ease(.73,1.3,b);
+    const up=(1.818-rim[j])*Math.sin(Math.max(0,t)*Math.PI/2)*1000;
     // На длинных волосах оставляем плотное основание под хвостом.
     if(long)return Math.max(.84*ease(1.56,.65,b)*(1-ease(.0,.138+.018*Math.sin(33*a),t)),
       .95*(1-ease(0,14+3*Math.cos(21*a+variant),up)));
@@ -315,8 +399,8 @@ export function capGeometry(style,variant,kind) {
   }
   // Основание погружено в кожу. Толщина отсчитывается от местной
   // кромки, даже если линия лба высоко на виске.
-  function strand(a,t) {
-    const low=hairline(style,variant,a,true);
+  function strand(j,t) {
+    const a=tau*j/n, low=rim[j];
     const layer=Math.max(0,t);
     const sin=Math.sin(a), cos=Math.cos(a);
     const z=low+(1.818-low)*Math.sin(layer*Math.PI/2);
@@ -366,7 +450,7 @@ export function capGeometry(style,variant,kind) {
     const tilt=a+variant*1.32+(.64*swept+.045)*top+.021*wave;
     const r=.49*(1-layer);
     uv.push(.25+.5*r*Math.sin(tilt),.5+r*Math.cos(tilt));
-    bind.push(-1,thinning(a,layer),.125*ease(.18,.83,layer),.34);
+    bind.push(-1,thinning(j,layer),.125*ease(.18,.83,layer),.34);
     fibre.push(-sin*layer,1-layer,-cos*layer);
     // Под углом пробора видны более тёмные корни. Мелкие прядки
     // у виска прорастают через этот слой до того, как он станет плотным.
@@ -378,7 +462,7 @@ export function capGeometry(style,variant,kind) {
     tones.push(base*1.002,base,base*(.955+.12*(1.-shade)));
   }
   for (let row=0;row<rows.length;row++) {
-    for(let j=0;j<n;j++) strand(tau*j/n,rows[row]);
+    for(let j=0;j<n;j++) strand(j,rows[row]);
     if (!row) continue;
     const first=(row-1)*n;
     for(let j=0;j<n;j++) {
@@ -398,10 +482,10 @@ export function capGeometry(style,variant,kind) {
     const deep=[.60,.48,.38,.31,.27][i];
     for(let j=0;j<n;j++) {
       const v=level*n+j, a=tau*j/n;
-      const back=level===0 ? .004 : (level===2 ? .0021 : .00125)+.012*thinning(a,rows[level]);
+      const back=level===0 ? .004 : (level===2 ? .0021 : .00125)+.012*thinning(j,rows[level]);
       verts.push(verts[3*v]-back*Math.sin(a),verts[3*v+1]-.00055,verts[3*v+2]-back*Math.cos(a));
       uv.push(.25+.165*Math.sin(a),.5+.33*Math.cos(a));
-      bind.push(-1,thinning(a,rows[level]),0,.09);
+      bind.push(-1,thinning(j,rows[level]),0,.09);
       fibre.push(0,1,0);
       tones.push(deep,deep*.94,deep*.875);
     }
@@ -445,30 +529,50 @@ export function capGeometry(style,variant,kind) {
     return [(p[1]+out)*Math.sin(a),z-HEAD_BONE_Z,(p[2]+out)*Math.cos(a)-p[3]-.00445];
   }
   const edge=a=>hairline(style,variant,a,true);
-  const {normals,capSize,filaments,gather}=combGeometry({verts,idx,tones,uv,bind,fibre,field,skull,edge},kind,variant,surface);
-  const near=new THREE.BufferGeometry();
-  // Геометрию стрижки храним один раз, сжатые оси и веса делят
-  // все футболисты с этой стрижкой, в том числе на дальней камере.
-  near.setAttribute('position',new THREE.BufferAttribute(
-    Int16Array.from(verts,x=>Math.round(x*32767)),3,true));
   // Оттенки в светлых прядях бывают выше единицы. Половинная точность
   // сохраняет этот диапазон. Для единичных направлений хватает байта.
-  near.setAttribute('color',new THREE.Float16BufferAttribute(tones.map(THREE.DataUtils.toHalfFloat),3));
-  near.setAttribute('uv',new THREE.BufferAttribute(Uint16Array.from(uv,x=>Math.round(x*65535)),2,true));
-  near.setAttribute('binding',new THREE.BufferAttribute(
-    Int16Array.from(bind,(x,i)=>i%4?Math.round(8192*x):x),4));
-  near.setAttribute('fibre',new THREE.BufferAttribute(Int8Array.from(fibre,x=>Math.round(x*127)),3,true));
-  near.setAttribute('gather',new THREE.BufferAttribute(gather,4,true));
-  near.setIndex(idx);
-  near.computeVertexNormals();
-  near.attributes.normal.array.set(normals,3*capSize);
-  near.setAttribute('normal',new THREE.BufferAttribute(
-    Int8Array.from(near.attributes.normal.array,x=>Math.round(x*127)),3,true));
-  const far=new THREE.BufferGeometry();
-  for(const [name,attr] of Object.entries(near.attributes))far.setAttribute(name,attr);
-  far.setIndex(field);
-  far.setDrawRange(0,field.length);
-  return {near,far,filaments};
+  const ways={
+    position:()=>new THREE.BufferAttribute(squeeze(Int16Array,verts,32767),3,true),
+    color:()=>{
+      const half=new Uint16Array(tones.length);
+      for(let i=0;i<half.length;i++) half[i]=THREE.DataUtils.toHalfFloat(tones[i]);
+      return new THREE.Float16BufferAttribute(half,3);
+    },
+    uv:()=>new THREE.BufferAttribute(squeeze(Uint16Array,uv,65535),2,true),
+    // Номер узла целый, остальные три числа — доли.
+    binding:()=>{
+      const all=squeeze(Int16Array,bind,8192);
+      for(let i=0;i<all.length;i+=4) all[i]=bind[i];
+      return new THREE.BufferAttribute(all,4);
+    },
+    fibre:()=>new THREE.BufferAttribute(squeeze(Int8Array,fibre,127),3,true),
+  };
+  const size=verts.length/3, damp=new Int8Array(size*4);
+  for(let i=0;i<size;i++) damp[i*4+3]=curly ? -82 : tight ? 83 : 65;
+  const dome=Object.fromEntries(Object.entries(ways).map(([name,make])=>[name,make()]));
+  dome.gather=new THREE.BufferAttribute(damp,4,true);
+  dress(cut,dome,idx,field);
+  cut.near.computeVertexNormals();
+  const smooth=squeeze(Int8Array,cut.near.attributes.normal.array,127);
+  for(const geo of [cut.near,cut.far]) geo.setAttribute('normal',new THREE.BufferAttribute(smooth,3,true));
+  yield;
+
+  const {normals,gather,filaments}=yield* combGeometry({verts,idx,tones,uv,bind,fibre,field,skull,edge},kind,variant,surface);
+  const full={};
+  for(const [name,make] of Object.entries(ways)) { yield; full[name]=make(); }
+  yield;
+  const join=(head,tail,width)=>{
+    const all=new Int8Array(head.length+tail.length);
+    all.set(head); all.set(tail,head.length);
+    return new THREE.BufferAttribute(all,width,true);
+  };
+  full.gather=join(damp,gather,4);
+  full.normal=join(smooth,squeeze(Int8Array,normals,127),3);
+  yield;
+  dress(cut,full,idx,field);
+  cut.filaments.dispose();
+  for(const [name,attr] of Object.entries(filaments.attributes)) cut.filaments.setAttribute(name,attr);
+  cut.filaments.setIndex(filaments.index);
 }
 
 const rel=new THREE.Matrix4(),point=new THREE.Vector3();
@@ -483,13 +587,11 @@ export class HairRig {
     rel.copy(model.matrixWorld).invert().multiply(this.bone.matrixWorld);
     const hs=headScale||{x:1,y:1,z:1};
     const scale=point.setFromMatrixScale(rel);
-    const variant=haircut(look),key=kind+'|'+variant;
-    if(!geoCache.has(key))geoCache.set(key,capGeometry(style,variant,kind));
-    this.cuts=geoCache.get(key);
+    this.cuts=cutFor(style,haircut(look),kind);
     this.motion=new HairMotion(kind);
     this.comb=new Comb(this.motion);
     const mat=hairSurface(look?.hairColor,strandTexture(),this.comb);
-    this.textureReady=mat.map.userData.ready;
+    this.textureReady=Promise.all([mat.map.userData.ready,this.cuts.ready]);
     const cap=this.cap=new THREE.Mesh(this.cuts.near,mat);
     cap.scale.set(hs.x/scale.x,hs.y/scale.y,hs.z/scale.z);
     cap.frustumCulled=false;
@@ -530,6 +632,8 @@ export class HairRig {
   }
   render(range){
     if(!this.cap)return;
+    // Крупный план раньше срока. Пряди нужны сейчас, доращиваем за один раз.
+    if(range<6.3)this.cuts.grow();
     this.comb.close.value=1-ease(3.1,6.3,range);
     this.fringe.visible=this.filaments.visible=this.comb.close.value>0;
     if(range<13)this.cap.geometry=this.cuts.near;

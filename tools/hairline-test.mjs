@@ -7,7 +7,7 @@ registerHooks({resolve(id,ctx,next){
   return id==='three' ? {url:new URL('../vendor/three.module.js',import.meta.url).href,shortCircuit:true}
     : next(id,ctx);
 }});
-const {hairline,capGeometry}=await import('../src/hair.js');
+const {hairline,capGeometry,Cut}=await import('../src/hair.js');
 const {growthMap,napTexture,NAP,ROOTS}=await import('../src/face.js');
 const styles=['none','buzz','thin','short','afro','long'], sides=[-1,1];
 const each=run=>{for(const style of styles) for(let v=0;v<8;v++) run(style,v,style+' '+v);};
@@ -70,6 +70,32 @@ test('Кромка стрижки лежит на коже, дальняя се�
     for(let j=0;j<88;j++) {
       const a=j*Math.PI/44, k=88+j, low=hairline(style,variant,a,true)-1.6209;
       assert.ok(Math.abs(p.getY(k)-low)<.002,kind+' '+j);
+    }
+  }
+});
+
+test('Пряди растут кусками поверх готового купола и в любом порядке дают ту же стрижку',async()=>{
+  const list=[['short','short',3],['afro','afro',2],['long','tied',1],['long','loose',3]];
+  const cuts=list.map(([style,kind,v])=>new Cut(style,v,kind));
+  const meshes=cuts.map(c=>[c.near,c.far,c.filaments]);
+  for(const c of cuts) {
+    const n=c.near.attributes.position.count;
+    assert.ok(c.steps && n>1000 && n<3000,'Купол готов сразу, прядей ещё нет');
+    assert.ok(c.far.index.count>1500 && c.far.index.array.every(i=>i<n),'Общему плану есть что показать');
+    assert.ok(c.filaments.attributes.normal && c.filaments.attributes.position.count===0,'Программа волосков собирается до них');
+  }
+  // Срок уже вышел, поэтому за вызов каждая стрижка делает один шаг.
+  let calls=0;
+  while(cuts.some(c=>c.steps)) for(const c of cuts) { c.grow(-1); calls++; }
+  assert.ok(calls>4*100,'Куски слишком крупные: '+calls);
+  await Promise.all(cuts.map(c=>c.ready));
+  for(const [i,[style,kind,v]] of list.entries()) {
+    const whole=capGeometry(style,v,kind), made=cuts[i];
+    assert.deepEqual([made.near,made.far,made.filaments],meshes[i]);
+    for(const part of ['near','far','filaments']) {
+      assert.deepEqual(made[part].index.array,whole[part].index.array,kind+' '+part);
+      for(const [name,attr] of Object.entries(whole[part].attributes))
+        assert.deepEqual(made[part].attributes[name].array,attr.array,kind+' '+part+' '+name);
     }
   }
 });

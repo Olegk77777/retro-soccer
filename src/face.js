@@ -262,10 +262,13 @@ export function growthMap(look,style) {
     const zone=front+(temple-front)*flank+(nape-temple)*back;
     // На виске волосок уходит назад, на затылке к середине.
     const lean=side*(.24*flank*(1-back)-.16*back*smooth(3.1,2.7,a));
+    const nearby=edge.subarray(mid-near,mid+near), low=Math.min(...nearby), high=Math.max(...nearby);
     for(let r=0;r<rows;r++) {
       const y=top-(r+.5)*(top-bottom)/rows, k=(r*cols+c)*4;
       let best=near*near;
-      for(let i=Math.max(1,mid-near);i<Math.min(edge.length,mid+near);i++) {
+      // Щека и темя дальше предела. Остальные ищут край от своего столбца в обе
+      // стороны, пока отрезок ещё может оказаться ближе.
+      if(y>low-near && y<high+near) for(let s=0,i=mid;s<near && (s<1 || (s-.5)*(s-.5)<best);i=i>mid ? mid-++s : mid+s+1) {
         // Отрезок между соседними точками края: бачок спускается почти отвесно.
         const px=x-i+1, py=y-edge[i-1], dy=edge[i]-edge[i-1];
         const t=Math.max(0,Math.min(1,(px+py*dy)/(1+dy*dy))), ex=px-t, ey=py-t*dy;
