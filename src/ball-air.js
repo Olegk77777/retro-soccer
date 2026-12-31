@@ -45,3 +45,26 @@ export function bounceTurn(v, turn) {
   }
   turn.top *= CONFIG.ball.top.keep;
 }
+
+// Какой накат опустит уже летящий мяч до высоты height у линии x. Скорость
+// и направление остаются прежними, поэтому сильнее most его не прижать.
+export function dipTo(ball, x, height) {
+  const p = ball.mesh.position, dt = 1/60, dir = Math.sign(x-p.x);
+  const arrive = top => {
+    const v = { x: ball.vel.x, y: ball.vel.y, z: ball.vel.z }, turn = { spin: ball.spin, top };
+    let at = p.x, y = p.y;
+    for (let i = 0; i < 150 && (x-at)*dir > 0 && y > 0 && v.x*dir > 1; i++) {
+      airStep(v, turn, dt);
+      at += v.x*dt;
+      y += v.y*dt;
+    }
+    return y;
+  };
+  let lo = ball.top, hi = CONFIG.ball.top.most;
+  for (let i = 0; i < 10; i++) {
+    const mid = (lo+hi)/2;
+    if (arrive(mid) > height) lo = mid;
+    else hi = mid;
+  }
+  return (lo+hi)/2;
+}

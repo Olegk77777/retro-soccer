@@ -16,7 +16,7 @@ import { airPoint, airRead, firstTimePoint, approaching, cushion, shapeReceive, 
 import { gatherBall, guideMove } from './moves.js';
 import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
-import { airStep } from './ball-air.js';
+import { airStep, dipTo } from './ball-air.js';
 import { Footwork } from './footwork.js';
 import { impact,fallTimes,slideContact } from './fall.js';
 import { canSlip } from './player-grip.js';
@@ -2959,7 +2959,7 @@ export class Player {
     if (this.team.seqPasses >= 3) this.team.bump('shotAfter3');
   }
 
-  sendBall(ball,dir,power,lift,curl=0,sound,weightError=0) {
+  sendBall(ball,dir,power,lift,curl=0,sound,weightError=0,top=0) {
     if (this.team?.match.onDelivery?.(this)===false) return false;
     // Погрешность только при реальном касании. Предпросмотр паса и
     // поиск адресата не меняют генератор и не поворачивают прицел.
@@ -2976,7 +2976,7 @@ export class Player {
       const corner=cross && this.team?.match.restart?.type==='corner';
       dir=this._scatter(dir,corner ? noise*a.deadBall : noise);
     }
-    ball.strike(dir,power,lift,curl,cross?'pass':sound);
+    ball.strike(dir,power,lift,curl,cross?'pass':sound,top);
     return true;
   }
 
@@ -2992,7 +2992,8 @@ export class Player {
     if (trick) {
       return this.playTrick(trick, ball, ndir, power, lift, curl, contactSound);
     }
-    if (!this.sendBall(ball, ndir, power, lift, curl, contactSound, weightError)) return false;
+    // Накат входит в расчёт дуги, поэтому приходит вместе с направлением.
+    if (!this.sendBall(ball, ndir, power, lift, curl, contactSound, weightError, dir.top)) return false;
     this.lastKick = { foot, contact: contactSound==='kick' ? anim : 'inside' };
     // В этом такте поворот ещё выполнит aiUpdate. На втором повороте
     // плечи дёргались вдвое быстрее, чем при человеческом ударе.
@@ -3725,6 +3726,11 @@ export class Player {
     const throughMod = input.through.modWas;
     let cross = input.consumeCross();
     let shot = input.shot.consume();
+    // Второе нажатие УДАРА сразу за первым прижимает мяч, а не копит новый замах.
+    if (input.shot.again) {
+      input.shot.again = false;
+      if (this.pressLow(ball)) input.shot.drop();
+    }
     // Замыкание волея стартовало ещё на удержании D — гасим событие отпускания,
     // чтобы после волея не вылетел лишний удар (фидбек Олега 24.07)
     if (this._eatEdge.shot && shot !== null) { shot = null; this._eatEdge.shot = false; }
@@ -3772,7 +3778,7 @@ export class Player {
     if (pass !== null) strike = { type: 'pass', v: pass, mod: passMod };
     else if (through !== null) strike = { type: 'through', v: through, mod: throughMod };
     else if (cross !== null) strike = { type: 'cross', v: cross };
-    else if (shot !== null) strike = { type: 'shot', v: shot, mod:input.shot.modWas };
+    else if (shot !== null) strike = { type: 'shot', v: shot, mod:input.shot.modWas, bend:input.shot.bendWas };
     else if (swipe !== null) strike = { type: 'swipe', v: swipe };
 
     if (downed || this.tackleT > 0) strike = null; // лежим/в подкате — замахи не копим
@@ -3951,7 +3957,7 @@ export class Player {
         const fl = Math.hypot(input.move.x, input.move.z);
         const fstick = fl > 0.01 ? { x: input.move.x / fl, z: input.move.z / fl } : null;
         if (!(input.feintHeld && this.tryFeint(ball, fstick, { fake: true }))) {
-          this.shoot(s.v, input, ball, null, { aim:s.aim, pivot, chip:s.mod });
+          this.shoot(s.v, input, ball, null, { aim:s.aim, pivot, chip:s.mod, bend:s.bend, low:s.low });
         }
       } else if (s.type === 'swipe') {
         this.swipeShot(s.v, input, ball);
@@ -4106,9 +4112,14 @@ export class Player {
       if (sp > 1) {
         const AS = CONFIG.shot.assist;
         const rate = B.afterTouchRate * (1 + AS.level * AS.touchRate);
-        const cap = B.afterTouchMax * (1 + AS.level * AS.touchMax);
+        // Докрутка только добавляет: закрученный щёчкой она не распрямляет.
+        const cap = Math.max(B.afterTouchMax * (1 + AS.level * AS.touchMax), Math.abs(ball.spin));
+        // Стрелка, которой целились, уже вошла в прицел. Докручивает только
+        // новое движение, иначе удержанная клавиша уводит мяч за штангу.
+        const h = ball.aimHeld, mv = input.move;
+        if (h && mv.x*h.x+mv.z*h.z < B.afterTouchHold*(h.x*h.x+h.z*h.z)) ball.aimHeld = null;
         // Боковая составляющая ввода относительно направления полёта → закрутка
-        const lat = (input.move.x * -vz + input.move.z * vx) / sp;
+        const lat = ball.aimHeld ? 0 : (mv.x * -vz + mv.z * vx) / sp;
         ball.air.spin = Math.max(-cap, Math.min(cap, ball.spin + lat * rate * dt));
       }
     }
@@ -4400,6 +4411,20 @@ export class Player {
     return 'side';
   }
 
+  // Низкий пушечный по второму нажатию. Отпускание не ждёт его ни такта: пока
+  // мяч не дошёл до ноги, меняем заказ, а ушедшему мячу добавляем только накат.
+  pressLow(ball) {
+    const L=CONFIG.shot.low, s=this.pendingStrike;
+    if(s?.type==='shot' && !s.mod && ball.mesh.position.y<=CONFIG.player.kickMaxBallY)
+      return s.low=true;
+    const k=ball.shot;
+    if(!k || k.seq!==ball.seq || k.team!==this.team || ball.strikeAge>L.window+.05) return false;
+    ball.shot=null;
+    ball.top=dipTo(ball,k.x,L.at);
+    ball.turn.launch(ball.vel,ball.spin,ball.top);
+    return true;
+  }
+
   // Удар (D). В конусе к воротам — прицельный: стрелки выбирают угол створа
   // (вверх экрана = дальняя штанга), замах — высоту; траектория решается
   // баллистикой, так что мяч реально прилетает в выбранную точку.
@@ -4415,16 +4440,20 @@ export class Player {
 
     // Тип удара: обычный выбирается контекстом (strikeStyle); замыкание
     // верхового мяча (opts.aerial) — головой или с лёта, по высоте мяча
+    // Закрученный и низкий удары человек заказывает сам, см. CONFIG.shot.
+    const curled = opts.bend && !opts.aerial && !opts.chip ? S.curled : null;
+    const low = opts.low && !curled && !opts.aerial && !opts.chip ? S.low : null;
     const styleName = opts.aerial
       ? (bp.y >= A.headerY ? 'header' : 'volley')
-      : opts.chip ? 'chip' : this.strikeStyle(charge, ball);
+      : opts.chip ? 'chip' : curled ? 'side' : this.strikeStyle(charge, ball);
     const chip=styleName==='chip';
     const st = chip ? S.styles.side : S.styles[styleName];
     this.lastStrikeStyle = styleName;
     // У тычка сила почти не зависит от замаха — он всегда «средний, но мгновенный»
     const effCharge = styleName === 'toe' ? st.effCharge : charge;
     let power = (S.powerMin + (S.powerMax - S.powerMin) * effCharge) * st.powerFactor *
-      (styleName==='header' ? 1 : this.ability.power);
+      (styleName==='header' ? 1 : this.ability.power) * ((curled || low)?.power ?? 1);
+    let top = 0;
     // Помощь в ударах глушит часть шума исполнения (слайдер в НАСТРОЙКАХ).
     // АКРОБАТИКА — исключение: «такой удар менее точен, помощь в направлении
     // слабее, чем обычная» (просьба Олега). Бьёшь через себя, в падении, не
@@ -4455,7 +4484,7 @@ export class Player {
       curl = gesture.curl * fw.curlF;
     } else if (styleName === 'side') {
       const foot = this.kickFoot(ball);
-      curl = (foot === 'R' ? -1 : 1) * st.curl; // внутренняя сторона: правая режет влево
+      curl = (foot === 'R' ? -1 : 1) * (curled || st).curl; // внутренняя сторона: правая режет влево
       this.lastKick = { foot, contact: 'inside' };
     }
 
@@ -4590,11 +4619,14 @@ export class Player {
         nz+=price.error*noiseK;
         ny+=price.error*noiseK*S.price.rise;
         help=price.help;
+        const spread=curled ? curled.spread+(1-curled.spread)*this.sprintBoost : low?.spread ?? 1;
+        nz*=spread;
+        ny*=spread;
       }
       const idealHeight = (S.heightMin + (S.heightMax - S.heightMin) *
-        Math.min(effCharge / S.overchargeFrom, 1)) * (st.heightFactor || 1);
+        Math.min(effCharge / S.overchargeFrom, 1)) * (st.heightFactor || 1) * (low?.height ?? 1);
       let targetY=idealHeight;
-      if (effCharge > S.overchargeFrom) targetY += matchRandom.next() * S.overchargeRise; // перезаряд — риск выше ворот
+      if (effCharge > S.overchargeFrom) targetY += matchRandom.next() * S.overchargeRise * (low?.height ?? 1); // перезаряд — риск выше ворот
       const precision=shotError(this,dist,styleName==='header');
       nz*=precision;
       ny*=precision;
@@ -4644,7 +4676,8 @@ export class Player {
         const arc=chipArc(flightDist,effCharge,bp.y,(targetY-idealHeight)*S.chip.error);
         launch.set(dir.x*arc.power,arc.lift,dir.z*arc.power);
       } else if(!opts.aerial && !gesture) {
-        const strike=shotLaunch(goalX-bp.x,targetZ-bp.z,power,curl,targetY,bp.y);
+        const strike=shotLaunch(goalX-bp.x,targetZ-bp.z,power,curl,targetY,bp.y,(curled || low || st).top ?? 0);
+        top=strike.top;
         launch.set(strike.x*power,strike.lift,strike.z*power);
       } else {
         // Поправка на сопротивление воздуха: реальный полёт дольше идеального
@@ -4678,7 +4711,7 @@ export class Player {
     // (ласточка) и обычный удар исполняются мгновенно, как раньше.
     // Режим compute: вернуть вектор удара, НЕ применяя (замыкание в одно
     // касание пересчитывает удар в момент контакта из текущей позиции мяча)
-    if (opts.compute) return { vel: launch, spin: curl };
+    if (opts.compute) return { vel: launch, spin: curl, top };
 
     // Ласточка и обычный удар — применяем сразу; клип с кадра контакта
     if (this.team?.match.onDelivery?.(this)===false) return;
@@ -4688,7 +4721,11 @@ export class Player {
     ball.vel.copy(launch);
     ballKick(launch.length() / CONFIG.audio.field.kickRef, styleName==='header'?'head':'kick');
     ball.spin = curl; // щечка подкручена внутрь ноги, подъём/носок — чистые
+    ball.top = top;
+    // Второе нажатие УДАРА ещё успеет прижать этот мяч к траве, см. pressLow.
+    ball.shot = opts.aerial || chip || low ? null : { seq:ball.seq, team:this.team, x:goalX };
     ball.afterTouch = B.afterTouchTime; // докрутка направлением доступна и тут
+    ball.aimHeld = { ...input.move };
     // Клип по типу удара. У головы и удара с лёта клип задан в стиле ЖЁСТКО
     // (st.anim) — там кадр контакта вымерен по риггу и завязан на
     // CONFIG.player.aerial.sync, подменять его нельзя. Наземные удары
@@ -5335,6 +5372,7 @@ export class Player {
       ball.vel.copy(r.vel);
       this.recordShot();
       ball.spin = r.spin;
+      ball.aimHeld = { ...as.input.move };
     }
     if(as.duel) {
       const {incoming,deflect}=as.duel;

@@ -6,6 +6,7 @@ import { CONFIG } from '../src/config.js';
 import { shotLaunch } from '../src/free-kick.js';
 
 function fly(x, start, speed, spin, strike) {
+  let top=strike.top;
   const B=CONFIG.ball,dt=1/60;
   let sx=0,y=start,z=0, vx=strike.x*speed, vz=strike.z*speed, vy=strike.lift;
   let midpoint=0;
@@ -14,6 +15,9 @@ function fly(x, start, speed, spin, strike) {
     const w=1-B.dragK*Math.sqrt(vx*vx+vy*vy+vz*vz)*dt;
     const a=Math.abs(spin)>.01 ? spin*B.magnus*dt : 0;
     [vx,vz]=[w*(vx-a*vz),w*(vz+a*vx)]; vy*=w;
+    // Накат поворачивает скорость вниз в вертикальной плоскости полёта.
+    const flat=Math.hypot(vx,vz),dip=top*B.magnus*dt,k=1+vy*dip/flat;
+    vy-=flat*dip; vx*=k; vz*=k; top*=B.spinDecay;
     spin*=B.spinDecay;
     const t=Math.min(dt,(x-sx)/vx);
     sx+=vx*t; y+=vy*t; z+=vz*t;
@@ -24,9 +28,9 @@ function fly(x, start, speed, spin, strike) {
 }
 
 for(const s of [-1,1]) test('Прицел учитывает воздушную дугу и обе ноги, створ '+s,()=>{
-  for(const d of [7,14,22,28]) for(const spin of [-1.25,0,1.25]) {
+  for(const d of [7,14,22,28]) for(const spin of [-5,-1.25,0,1.25]) for(const top of [0,CONFIG.shot.top,2.2]) {
     const s0=.17, x=s*d, speed=19+.33*d, z=2.73, y=1.17;
-    const v=shotLaunch(x,z,speed,spin,y,s0);
+    const v=shotLaunch(x,z,speed,spin,y,s0,top);
     const hit=fly(x,s0,speed,spin,v);
     assert.ok(Math.abs(hit.y-y)<.026,JSON.stringify({d,spin,v,hit}));
     assert.ok(Math.abs(hit.z-z)<.025,JSON.stringify({d,spin,v,hit}));

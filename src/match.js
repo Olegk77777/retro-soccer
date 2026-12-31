@@ -1853,7 +1853,7 @@ export class Match {
         this.executeRestartPass(r,k.pass,k.charge,k.dir);
         return;
       }
-      p.sendBall(this.ball,k.dir,k.power,k.lift,0,'kick');
+      p.sendBall(this.ball,k.dir,k.power,k.lift,0,'kick',0,k.top);
       p.kickCooldown=CONFIG.player.kickCooldown;
       p.playStrike('setpiece');
       if (r.series) this.shotBy=p;

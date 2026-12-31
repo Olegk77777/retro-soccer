@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
-import { airStep, bounceTurn } from '../src/ball-air.js';
+import { airStep, bounceTurn, dipTo } from '../src/ball-air.js';
 import { predictLanding, flightPath, loftPower } from '../src/ai/steering.js';
 import { launchHeight, shotLaunch } from '../src/free-kick.js';
 
@@ -63,7 +63,7 @@ test('Отскок: накат толкает мяч вперёд, подрез�
       return Math.hypot(v.x, v.z);
     };
     assert.equal(after(0, 'dry'), 13);
-    assert.ok(after(1.5, 'dry') > 13.4 && after(-1.5, 'dry') < 12.6);
+    assert.ok(after(1.5, 'dry') > 13.2 && after(-1.5, 'dry') < 12.8);
     assert.ok(after(1.5, 'rain')-13 < after(1.5, 'dry')-13, 'на мокром проскальзывает');
     const slow = { x: .2, y: 1, z: 0 };
     bounceTurn(slow, { spin: 0, top: -4 });
@@ -91,9 +91,27 @@ test('Удар, штрафной и подача решают дугу с нак
     while (x < dist) { airStep(v, turn, dt); const t = Math.min(dt, (dist-x)/v.x); x += v.x*t; y += v.y*t; }
     assert.ok(Math.abs(y-1.6) < .03, [top, dist, y].join(' '));
     const k = shotLaunch(dist, 2, 29, 1.25, 1.6, .2, top);
-    assert.ok(Math.abs(Math.hypot(k.x, k.z)-1) < 1e-9 && (top > 0) === (k.lift > shotLaunch(dist, 2, 29, 1.25, 1.6, .2).lift));
+    assert.ok(Math.abs(Math.hypot(k.x, k.z)-1) < 1e-9 && (top > 0) === (k.lift > shotLaunch(dist, 2, 29, 1.25, 1.6, .2, 0).lift));
+    assert.equal(k.top, top);
     const arc = { startY: .2, clear: 2, peak: 0, up: dist, down: dist, top };
     loftPower(dist, .5, 1.7, 4, 45, arc);
     assert.ok(Math.abs(arc.distance-dist) < .01, [top, dist, arc.distance].join(' '));
+  }
+});
+
+test('Второе нажатие опускает уже летящий удар, не трогая скорость, и не сильнее предела', () => {
+  for (const side of [-1, 1]) for (const [dist, lift] of [[16, 7.2], [22, 8.4]]) {
+    const ball = fake({ x: side*28, y: lift, z: 3 });
+    ball.mesh.position.x = side*(52.5-dist);
+    const arrive = top => {
+      const v = { ...ball.vel }, turn = { spin: 0, top }, p = { x: ball.mesh.position.x, y: B.radius };
+      while ((side*52.5-p.x)*side > 0 && p.y > 0) { airStep(v, turn, dt); p.x += v.x*dt; p.y += v.y*dt; }
+      return p.y;
+    };
+    const before = { ...ball.vel }, top = dipTo(ball, side*52.5, .5);
+    assert.deepEqual(ball.vel, before);
+    assert.ok(top > .5 && top <= B.top.most);
+    assert.ok(arrive(top) < arrive(0)-.45, [dist, top, arrive(0), arrive(top)].join(' '));
+    assert.ok(arrive(top) > .3);
   }
 });

@@ -31,6 +31,9 @@ class ChargeAction {
     this.t = 0;
     this._edge = null;
     this.role = this._edgeRole = null;
+    // Для УДАРА: финт во время замаха и повторное нажатие сразу за первым.
+    this.bend = this._edgeBend = this.again = false;
+    this.gap = Infinity;
   }
 
   // Смысл кнопки решает нажатие. Пас с мячом у ноги остаётся пасом, даже если
@@ -64,6 +67,8 @@ class ChargeAction {
         this.mod = mod;
         this.aim = null;
         this.role = null;
+        this.bend = false;
+        this.again = this.gap <= CONFIG.shot.low.window;
       }   // фронт нажатия — фиксируем модификатор
       this.held = true;
       this.t = Math.min(this.t + dt, this.chargeTime * this.overCap);
@@ -71,9 +76,10 @@ class ChargeAction {
       this._edge = Math.max(0.15, this.t / this.chargeTime); // короткий тап = слабое, но не нулевое
       this._edgeMod = this.mod;
       this._edgeRole = this.role;
+      this._edgeBend = this.bend;
       this.held = false;
-      this.t = 0;
-    }
+      this.t = this.gap = 0;
+    } else this.gap += dt;
   }
 
   // Стрелку и кнопку обычно отпускают вместе. Прицел живёт до исполнения
@@ -91,6 +97,8 @@ class ChargeAction {
     this._edgeMod = false;
     this.roleWas = this._edgeRole;
     this._edgeRole = null;
+    this.bendWas = this._edgeBend;
+    this._edgeBend = false;
     return v; // null, если не было; иначе сила 0..1
   }
 
@@ -105,6 +113,8 @@ class ChargeAction {
     this.t = 0;
     this._edge = null;
     this.role = this._edgeRole = null;
+    this.bend = this._edgeBend = this.again = false;
+    this.gap = Infinity;
   }
 
   get charge01() {
@@ -200,6 +210,7 @@ export class Input {
       if (this.shiftHeld && !this._feintPrev) {
         this._feintPrev = true;
         this._feintUsed = this.strikeCommitted;
+        if (this.shot.held) this.shot.bend = true;
       }
       if (this.shiftHeld && COMBO_KEYS.has(e.code)) this._feintUsed = true;
       // Тап может целиком поместиться между двумя кадрами.
@@ -489,7 +500,10 @@ export class Input {
     // кадре — иначе на 120-герцовом планшете он терялся бы чаще, чем на 60 Гц.
     // Забирает его Player.update один раз (consumeFeint).
     const feintNow = this.shiftHeld || this._pad.feint;
-    if (feintNow && !this._feintPrev) this._feintUsed = false;
+    if (feintNow && !this._feintPrev) {
+      this._feintUsed = false;
+      if (this.shot.held) this.shot.bend = true;
+    }
     // Боевая кнопка, нажатая при зажатом Shift, — это КОМБО (ложный удар),
     // и финта на отпускании быть не должно
     if (feintNow && (this.pass.held || this.through.held || this.shot.held ||

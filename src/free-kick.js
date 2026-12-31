@@ -170,10 +170,10 @@ export function launchHeight(dist, speed, target, start=CONFIG.ball.radius, top=
 // Направление задаётся в момент удара. Считаем, насколько уводит
 // закрученный мяч за полёт, и раскрываем стопу против изгиба. Стик,
 // неточность прицела и помехи уже вошли в выбранную игроком цель.
-export function shotLaunch(dx,dz,speed,spin,target,start=CONFIG.ball.radius,top=0) {
+export function shotLaunch(dx,dz,speed,spin,target,start=CONFIG.ball.radius,top=CONFIG.shot.top) {
   const d=Math.max(.001,Math.hypot(dx,dz));
   const lift=Math.min(CONFIG.shot.maxLift,launchHeight(d,speed,target,start,top));
-  if(Math.abs(spin)<=.01) return {x:dx/d,z:dz/d,lift};
+  if(Math.abs(spin)<=.01) return {x:dx/d,z:dz/d,lift,top};
   let x=0,z=0;
   const v={x:speed,y:lift,z:0},turn={spin,top},dt=1/60;
   for(let n=0;n<240;n++) {
@@ -184,7 +184,7 @@ export function shotLaunch(dx,dz,speed,spin,target,start=CONFIG.ball.radius,top=
     if(ratio<1) break;
   }
   const bend=Math.atan2(z,x),cs=Math.cos(bend),sn=Math.sin(bend);
-  return {x:(cs*dx+sn*dz)/d,z:(cs*dz-sn*dx)/d,lift};
+  return {x:(cs*dx+sn*dz)/d,z:(cs*dz-sn*dx)/d,lift,top};
 }
 
 export function aimKick(r, sideAim, charge, random = matchRandom.next) {
@@ -199,6 +199,8 @@ export function aimKick(r, sideAim, charge, random = matchRandom.next) {
   const dist = Math.hypot(dx, dz);
   const power = lerp(pen ? K.penaltyPower : K.freePower, strength)*(r.taker?.ability?.power ?? 1);
   const target = lerp(K.height, strength) + over * 1.05 + (random() - 0.5) * spread;
-  const lift = launchHeight(dist, power, target);
-  return { dir: { x: dx / dist, z: dz / dist }, power, lift };
+  // Штрафной с накатом проходит над стенкой и опускается под перекладину.
+  const top = pen ? 0 : CONFIG.shot.top;
+  const lift = launchHeight(dist, power, target, CONFIG.ball.radius, top);
+  return { dir: { x: dx / dist, z: dz / dist }, power, lift, top };
 }

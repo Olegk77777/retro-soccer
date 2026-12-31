@@ -275,14 +275,17 @@ export class Ball {
   get top() { return this.air.top; }
   set top(v) { this.air.top = v; }
 
-  // Плюс в curl закручивает вправо, минус влево по ходу мяча.
-  strike(dir, power, lift, curl = 0, sound) {
+  // Плюс в curl закручивает вправо, минус влево по ходу мяча. Плюс в top
+  // накрывает мяч, минус держит его в воздухе.
+  strike(dir, power, lift, curl = 0, sound, top = 0) {
     this.flightContact = null;
     this.vel.x = dir.x * power;
     this.vel.z = dir.z * power;
     this.vel.y = lift;
     this.spin = curl;
+    this.top = top;
     this.afterTouch = CONFIG.ball.afterTouchTime; // окно докрутки направлением
+    this.aimHeld = null;
     // Счётчик ударов: вратарь по нему понимает, что мяч ПЕРЕБИТ заново
     // (новый удар = новое время реакции). Без него рикошет от защитника
     // читался бы как продолжение прежнего удара, и кипер реагировал бы
@@ -306,7 +309,7 @@ export class Ball {
   noteStrike() {
     if(this.lastTurn===this.seq) return;
     this.lastTurn=this.seq;
-    this.turn.launch(this.vel,this.spin);
+    this.turn.launch(this.vel,this.spin,this.top);
     this.compress(this.vel,this.vel.length()/CONFIG.ball.panels.kickSpeed);
   }
 
