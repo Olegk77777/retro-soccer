@@ -6,7 +6,7 @@ import {mountGuide} from './guide.js';
 // Новый переключатель добавляется одной строкой: раздел, ключ, название и
 // пояснение. Выбор хранится в f98.<ключ>, игра читает lobby.flags.<ключ>.
 export const flags=[
-  ['assist','coach','Подсказки в матче','Чтобы повторить, включи заново'],
+  ['assist','coach','Подсказки в матче','Включи снова для повтора'],
 ];
 function addFlag([page,id,name,about]) {
   const row=document.createElement('div'),label=document.createElement('label'),select=document.createElement('select');
@@ -42,7 +42,8 @@ function enhanceSelect(select) {
     const strip=document.createElement('div');
     strip.className='segments';
     for(const {text,value} of select.options){
-      const b=button(text,()=>pick(select,value));
+      // «Матч · 18 полос» пишем в две строки, без точки на краю.
+      const b=button(text.replace(' · ','\n'),()=>pick(select,value));
       b.value=value;
       if(symbols[value])b.prepend(icon(symbols[value]));
       strip.append(b);

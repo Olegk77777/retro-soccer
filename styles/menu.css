@@ -58,7 +58,7 @@
 .option small { display:block; font-size:max(12px,.82em); color:var(--muted); font-weight:450; margin-top:.22em; }
 #actual-pixels { white-space:pre-line; font-variant-numeric:tabular-nums; }
 .option .segments { margin:0; }
-.option .segments button { min-width:0; padding:.2em .12em; font-size:max(12px,.84em); line-height:1.12; gap:.36em; }
+.option .segments button { min-width:0; padding:.2em .12em; font-size:max(12px,.84em); line-height:1.12; gap:.36em; white-space:pre-line; }
 .option .segments .glyph { width:1.25em; height:1.25em; }
 .pair .field { justify-self:end; width:min(100%,10.5em); }
 .field { position:relative; }
