@@ -123,10 +123,7 @@ export class Drill {
         }
       }
     }
-    for(const action of [m.input.shot,m.input.through,m.input.pass]) {
-      action.cancel();
-      action.defending=false;
-    }
+    for(const action of [m.input.shot,m.input.through,m.input.pass]) action.cancel();
     m.input.cancelCross();
     m.input.consumeSwipe();
     m.state='play';

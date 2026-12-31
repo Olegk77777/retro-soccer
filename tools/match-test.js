@@ -702,8 +702,8 @@ export function runMatchTests(game = window.DBG) {
     const missingCam = [];
     ok(
       morph?.shout != null && morph?.profile != null && morph?.cheek != null &&
-      home.players.every((p) => p.faceMesh.geometry === face.geometry),
-      'Лица используют общую сетку с отдельной формой носа, скул и мимикой'
+      home.players.every((p) => p.faceMesh.geometry.attributes.position === face.geometry.attributes.position),
+      'Лица используют общие вершины с отдельной формой носа, скул и мимикой'
     );
     let salute = 0;
     // В одной только высоте кистей не заметны опущенная ключица

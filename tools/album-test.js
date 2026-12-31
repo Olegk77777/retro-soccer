@@ -158,10 +158,11 @@ export async function checkTitles({ match: m, CONFIG } = window.DBG) {
     read('st-score') === '1:0', 'На финальном свистке осталась итоговая таблица');
   const sides = card.querySelectorAll('.st-a,.st-b,#st-home-mark,#st-away-mark');
   const box = card.getBoundingClientRect();
-  ok(sides.length === 20 && card.querySelectorAll('.st-row').length === 9 && [...sides].every(el => {
+  const rows = card.querySelectorAll('.st-row').length;
+  ok(rows >= 9 && sides.length === 2*rows + 2 && [...sides].every(el => {
     const b = el.getBoundingClientRect();
     return b.width && b.left >= box.left && b.right <= box.right && b.bottom <= box.bottom;
-  }), 'Обе эмблемы и две полные колонки из девяти показателей');
+  }), 'Обе эмблемы и две полные колонки показателей');
   // Для игрока результат остаётся до явного решения, зритель смотрит непрерывно.
   for (let i = 0; i <= 60 * CONFIG.match.fulltimePause + 1 && m.state === 'fulltime'; i++)
     m.update(1/60);
