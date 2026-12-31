@@ -142,11 +142,12 @@
   content:''; align-self:stretch; transform:rotate(-8deg);
   background:url(../textures/tv/football98.svg?v=air86) center/106% auto no-repeat;
 }
-/* Один серый занимает место знака выпуска. Двоим-троим нужен пятый столбец,
-   тогда разворот остаётся в три ряда. */
-#album-grid[data-out="1"]::after { display:none; }
-#album-grid:is([data-out="2"],[data-out="3"],[data-out="4"]) { grid-template-columns:repeat(5,minmax(0,1fr)); }
-#album-grid[data-out="4"]::after { display:none; }
+/* Один серый занимает место знака выпуска. Нескольким на большом экране
+   нужен пятый столбец, тогда разворот остаётся в три ряда. */
+#album-grid:is([data-out="1"],[data-out="4"])::after { display:none; }
+@container (min-width:701px) and (min-height:561px) {
+  #album-grid.crowded { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}
 .sticker.absent>:is(.photo,.shirt-no,.sticker-label,.country) { filter:grayscale(1) contrast(.86) brightness(1.06); }
 .sticker.absent .photo { opacity:.72; }
 .sticker .card-mark { position:absolute; left:9%; top:7%; font-size:20cqw; z-index:1; }
@@ -245,8 +246,7 @@
 @container (max-height:560px) and (min-aspect-ratio:1/1) {
   #match-book { gap:7px; padding-block:max(6px,var(--safe-t)) max(8px,var(--safe-b)); }
   #roster { gap:10px; }
-  #roster section { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto repeat(6,minmax(0,1fr)); grid-auto-flow:column; }
-  #roster section:is([data-out="2"],[data-out="3"]) { grid-template-rows:auto repeat(7,minmax(0,1fr)); }
+  #roster section { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto repeat(var(--half,6),minmax(0,1fr)); grid-auto-flow:column; }
   #roster h2 { grid-column:1/-1; font-size:16px; padding:.32em .6em; }
   #roster .roster-row { grid-template-columns:1.3em minmax(0,1fr) 1.7em; border-left:1px solid var(--hair); }
   #album { align-items:start; }

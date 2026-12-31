@@ -40,10 +40,9 @@ function position(player,index) {
 
 // Отстранённый остаётся на своей странице, но серым и с карточкой.
 // Кто вышел на чужое место, подписан номером хозяина этого места.
-const reasons={red:'Красная карточка',two:'Две жёлтые'};
 function mark(player) {
   const card=span('','card-mark '+player.why);
-  card.title=reasons[player.why];
+  card.title=player.why==='red' ? 'Красная карточка' : 'Две жёлтые карточки';
   return card;
 }
 function seat(team,player,index) {
@@ -78,12 +77,13 @@ function teamSheet(team, openPlayer, style) {
     panel.append(row);
   }
   const {out=[]}=team;
-  panel.dataset.out=out.length;
+  panel.style.setProperty('--half',Math.ceil((team.squad.length+out.length)/2));
   if(openPlayer)for(const [i,player] of out.entries()) {
-    const text=reasons[player.why];
-    const row=button('',()=>openPlayer(team.squad.length+i),player.number+' · '+player.name+' · '+text+' · пропускает матч');
+    const card=mark(player);
+    const row=button('',()=>openPlayer(team.squad.length+i),[player.number,player.name,card.title,'пропускает матч'].join(' · '));
     row.className=player.name.length>9 ? 'roster-row absent long' : 'roster-row absent';
-    row.append(span(player.number,'roster-num'),span(caption(player.name),'tv-caption'),span(text,'roster-role'),mark(player));
+    row.append(span(player.number,'roster-num'),span(caption(player.name),'tv-caption'),
+      span(player.why==='red' ? 'Красная' : 'Две жёлтые','roster-role'),card);
     panel.append(row);
   }
   return panel;
@@ -208,6 +208,7 @@ export function mountAlbum(menu) {
       for (const [i,b] of [...tabs.children].entries()) b.setAttribute('aria-pressed', t === i);
       const list=cards(t);
       grid.dataset.out=list.length-team.squad.length;
+      grid.classList.toggle('crowded',list.length>12);
       grid.replaceChildren(...list.map((player,i) => {
         const tile = button('', () => choose(i), `${player.number} · ${player.name}${player.why?' · пропускает матч':''}`);
         tile.append(sticker(t,i));
