@@ -118,7 +118,7 @@ function pigment(path,name) {
   });
 }
 function irisTexture() {
-  return irisReady ??=pigment('./textures/faces/irises.jpg?v=arena161','iris').then(tex=>{
+  return irisReady ??=pigment('./textures/faces/irises.jpg?v=arena162','iris').then(tex=>{
     irisMap.value=tex;
     hasIris.value=1;
   }).catch(()=>console.warn('Нет карты радужек, оставляем процедурный рисунок'));
@@ -127,7 +127,7 @@ function irisTexture() {
 // Одна нейтральная высотная карта для всех оттенков кожи от лба до
 // ключиц. Мип-уровни гасят поры на дальнем плане и на косых гранях.
 function microRelief() {
-  return grainReady ??=pixels.loadAsync('./textures/faces/pores.jpg?v=arena161').then(tex=>{
+  return grainReady ??=pixels.loadAsync('./textures/faces/pores.jpg?v=arena162').then(tex=>{
     tex.name='skin/pores';
     tex.flipY=false;
     tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;
@@ -168,7 +168,7 @@ function faceSurface(look,base) {
   const tone={value:new THREE.Vector4(r/.37626,g/.19462,b/.13014,0)};
   const print={value:null};
   const skin={tone,print,irisMap,hasIris};
-  const path='./textures/faces/'+id+'.jpg?v=arena161';
+  const path='./textures/faces/'+id+'.jpg?v=arena162';
   const ready=id ? pigment(path,'skin/'+id).then(tex=>{
     print.value=tex;
     tone.value.w=1;

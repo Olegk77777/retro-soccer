@@ -19,7 +19,7 @@ const LOOKS=[
 
 export class Official {
   constructor(scene, color, n=3) {
-    this.body = new Player(scene, {kitColor:color,kitTexture:'./textures/kits/officials.png?v=arena161',look:LOOKS[n]});
+    this.body = new Player(scene, {kitColor:color,kitTexture:'./textures/kits/officials.png?v=arena162',look:LOOKS[n]});
     this.vel = new THREE.Vector3();
     this.target = new THREE.Vector3();
     this.face = 0;

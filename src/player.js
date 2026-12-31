@@ -49,7 +49,7 @@ import { crowdJeer, ballKick, ballTouch, shoulderSound, turfBrush } from './sfx.
 let modelPromise = null;
 function loadPlayerModel() {
   if (!modelPromise) {
-    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=arena161')
+    modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=arena162')
       .then(prepareBody)
       .then(leanClips)
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
