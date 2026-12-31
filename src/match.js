@@ -414,10 +414,11 @@ export class Match {
       this.replay.highlights.clear();
       this.scene.userData.divots?.reset();
       this.lastFrameHit=this.ball.frameImpact;
-      for (const t of this.teams) { t.plan='auto'; t.mood=0; }
+      for (const t of this.teams) t.plan='auto';
       for (const p of this._all) p.fitness.reset();
       this._possFrames = [0,0];
       this._markStats();
+      for (const t of this.teams) t.mood=0;
     }
     this.fixture.current = this.advantage = null;
     this.controlledMarker.visible = !this.watching;

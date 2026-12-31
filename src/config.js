@@ -2235,24 +2235,6 @@ export const CONFIG = {
     introClapRetry: 0.6,  // сек между попытками добрать аплодисменты выхода
   },
 
-  // Отдача геймпада и телефона. level: 0 — выключена, .5 — мягкая, 1 — полная.
-  // strong и weak — сила двух моторов, ms — длина, buzz — мс на телефоне (силы у
-  // него нет), rank — важность. gap — мс тишины между толчками одной важности.
-  haptics: {
-    level: 1, gap: 60,
-    moves: {
-      over: { strong: 0, weak: .12, ms: 80, buzz: 0, rank: 0 },
-      pass: { strong: 0, weak: .18, ms: 35, buzz: 9, rank: 1 },
-      shot: { strong: .7, weak: .4, ms: 70, buzz: 24, rank: 2 },
-      shoulder: { strong: .55, weak: .3, ms: 90, buzz: 32, rank: 2 },
-      foul: { strong: .6, weak: .2, ms: 140, buzz: 60, rank: 3 },
-      post: { strong: .8, weak: .6, ms: 160, buzz: 70, rank: 4 },
-      goal: { strong: .7, weak: .7, ms: 420, buzz: 260, rank: 5 },
-    },
-    shotSpeed: [14, 32], // м/с, на этом отрезке удар отдаётся от слабого до полного
-    conceded: .45,       // доля отдачи, когда забили нам
-  },
-
   // Звук стадиона (30.07.2026). Зал играют записи из audio/crowd/, а не
   // синтез: отфильтрованный шум одинаков в любую секунду, а трибуна всё
   // время что-то делает. Механика — src/crowd.js.
@@ -2354,6 +2336,24 @@ export const CONFIG = {
       boardMinV: 3,         // м/с поперёк щита
       glove: 0.61,           // шлепок мяча в перчатки вратаря
     },
+  },
+
+  // Отдача геймпада и телефона. level: 0 — выключена, .5 — мягкая, 1 — полная.
+  // strong и weak — сила двух моторов, ms — длина, buzz — мс на телефоне (силы у
+  // него нет), rank — важность. gap — мс тишины между толчками одной важности.
+  haptics: {
+    level: 1, gap: 60,
+    moves: {
+      over: { strong: 0, weak: .12, ms: 80, buzz: 0, rank: 0 },
+      pass: { strong: 0, weak: .18, ms: 35, buzz: 9, rank: 1 },
+      shot: { strong: .7, weak: .4, ms: 70, buzz: 24, rank: 2 },
+      shoulder: { strong: .55, weak: .3, ms: 90, buzz: 32, rank: 2 },
+      foul: { strong: .6, weak: .2, ms: 140, buzz: 60, rank: 3 },
+      post: { strong: .8, weak: .6, ms: 160, buzz: 70, rank: 4 },
+      goal: { strong: .7, weak: .7, ms: 420, buzz: 260, rank: 5 },
+    },
+    shotSpeed: [14, 32], // м/с, на этом отрезке удар отдаётся от слабого до полного
+    conceded: .45,       // доля отдачи, когда забили нам
   },
 
   // Стандарты (Фаза 2, 21.07.2026): ауты, угловые, удары от ворот.

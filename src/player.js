@@ -3033,6 +3033,7 @@ export class Player {
 
     if (this.kickCooldown > 0) this.kickCooldown -= dt;
     if (this.challengeCd > 0) this.challengeCd -= dt;
+    if (this.cutT > 0) this.cutT -= dt;
     if (this.tackleCd > 0) this.tackleCd -= dt;
     if (this._slideCd > 0) this._slideCd -= dt;
     if (this.feintCd > 0) this.feintCd -= dt;
@@ -3488,13 +3489,12 @@ export class Player {
     }
     const challenge=this.challenge && challengeStep(this,input.move);
     if(challenge) {mvx=challenge.x;mvz=challenge.z;}
-    const urgent=approachMove || strikeMove || receiverMove || aerialMove || challenge;
+    const urgent=approachMove || strikeMove || receiverMove || aerialMove || challenge || this.cutT>0;
     if (feintMove || this.diveT>0 || this.tackleT>0 || this.aerialStrike || downed) {
       const k=Math.min(1,dt*((urgent || feintMove) ? APP.accel : P.accel));
       this.vel.x+=(mvx*maxSpeed-this.vel.x)*k;
       this.vel.z+=(mvz*maxSpeed-this.vel.z)*k;
-    } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,urgent || jockey || pressing || this.cutT>0,sprinting);
-    if (this.cutT > 0) this.cutT -= dt;
+    } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,urgent || jockey || pressing,sprinting);
     pos.x += this.vel.x * dt;
     pos.z += this.vel.z * dt;
 
@@ -4736,8 +4736,8 @@ export class Player {
     ball.top = top;
     // Второе нажатие УДАРА ещё успеет прижать этот мяч к траве, см. pressLow.
     ball.shot = opts.aerial || chip || low ? null : { seq:ball.seq, team:this.team, x:goalX };
-    ball.afterTouch = B.afterTouchTime; // докрутка направлением доступна и тут
     ball.aimHeld = { ...input.move };
+    ball.afterTouch = B.afterTouchTime; // докрутка направлением доступна и тут
     // Клип по типу удара. У головы и удара с лёта клип задан в стиле ЖЁСТКО
     // (st.anim) — там кадр контакта вымерен по риггу и завязан на
     // CONFIG.player.aerial.sync, подменять его нельзя. Наземные удары
@@ -5381,10 +5381,10 @@ export class Player {
           aim: as.duel?.aim,
           trick: as.styleName === 'bicycle' || as.styleName === 'scissor',
         });
+      ball.aimHeld = { ...as.input.move };
       ball.vel.copy(r.vel);
       this.recordShot();
       ball.spin = r.spin;
-      ball.aimHeld = { ...as.input.move };
     }
     if(as.duel) {
       const {incoming,deflect}=as.duel;
