@@ -2,7 +2,7 @@
 // (await import('./tools/portrait-test.js')).checkPortrait(DBG)
 import { hairline } from '../src/hair.js';
 import { updateEyes } from '../src/gaze.js';
-import { dressPlayers } from '../src/sleeves.js';
+import { dressPlayers, chooseBody } from '../src/sleeves.js';
 
 export function checkPortrait({match, camera} = window.DBG) {
   const checks = [];
@@ -119,7 +119,8 @@ export function checkPortrait({match, camera} = window.DBG) {
       for (const i of geo.index.array) if (pos.getY(i)>1.2) last=Math.max(last,pos.getX(i));
       return last;
     };
-    ok(end(short)<.44 && end(winter)>.74, 'Кант короткого рукава выше локтя, длинного у запястья');
+    // Свободный рукав девяностых висит до локтя (сустав на .50) и не ниже.
+    ok(end(short)>.44 && end(short)<.52 && end(winter)>.74, 'Кант короткого рукава у локтя, длинного у запястья');
     // Пройма общая для обоих комплектов. Верх должен идти за ключицей,
     // середина груди с номером при этом остаётся на позвоночнике.
     const {position,skinWeight,skinIndex}=short.attributes;
@@ -141,7 +142,7 @@ export function checkPortrait({match, camera} = window.DBG) {
     const digits=[new Set(),new Set()], uv=bare.attributes.uv;
     for(let i=0;i<uv.count;i++) if(uv.getX(i)>1.8) {
       const point=bare.attributes.position;
-      const axis=uv.getY(i), x=Math.abs(point.getX(i))-.836, y=point.getY(i)-1.4325+axis;
+      const axis=uv.getY(i), x=Math.abs(point.getX(i))-.878, y=point.getY(i)-1.4325+axis;
       if(Math.abs(Math.atan2(x,y)-(uv.getX(i)-2))>1e-4) throw Error('Центр сгиба пальца');
       digits[point.getX(i)>0 ? 0:1].add(axis);
     }
@@ -508,6 +509,8 @@ export async function checkFabric({match:m}) {
   if (m.state!=='intro') throw Error('Нужна новая вкладка');
   const p=m.teams[1].players[2], f=p.cloth, r=m.replay, frame=new FrameBlend(m);
   if (new Set(m.allPlayers.map(o=>o.cloth.pose)).size!==22) throw Error('Чужая форма');
+  // На общем плане у игрока своя короткая сетка. Маску смотрим на полной.
+  chooseBody(p.kitMesh,1);
   const geom=p.kitMesh.geometry, mask=geom.getAttribute('aCloth'), pos=geom.getAttribute('position');
   const pins=new Map(), active=[0,0,0,0];
   for(let i=0;i<pos.count;i++) {

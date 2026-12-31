@@ -32,6 +32,7 @@ import { attachGloves } from './gloves.js';
 import { kitTextureWithNumber, copyShortsPanel, paintBoot } from './kitnum.js';
 import { bakeClothMask, makeClothMaterial, updateCloth } from './cloth.js';
 import { kitGeometry, skinGeometry, prepareBody, chooseBody } from './sleeves.js';
+import { leanClips,setShoulders } from './physique.js';
 import { addRim } from './rimlight.js';
 import { bodyLight } from './body-light.js';
 import { highPass,boxCross,swipeCone,runOnPass } from './ai/high-pass.js';
@@ -48,6 +49,7 @@ function loadPlayerModel() {
   if (!modelPromise) {
     modelPromise = new GLTFLoader().loadAsync('./models/player.glb?v=whistle160')
       .then(prepareBody)
+      .then(leanClips)
       // Морфы формы черепа строятся ОДИН раз на общий gltf и ДО клонов:
       // атрибуты живут в геометрии (одни на всех), а веса — в меше, и
       // Mesh.copy копирует их только если они уже есть у источника.
@@ -351,6 +353,7 @@ export class Player {
       P.modelScale * tall,      // ноги в origin — растём вверх, не в землю
       P.modelScale * tall * wide,
     );
+    setShoulders(this.model,tall,wide);
 
     // Материалы — свои у каждого клона: форма перекрашена в цвет команды.
     // На планшете оставляем быстрый Lambert. Микрорельеф кожи и ткани

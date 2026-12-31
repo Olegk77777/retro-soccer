@@ -19,7 +19,9 @@ function read(key) {
   const cols={VEC2:2,VEC3:3,VEC4:4,SCALAR:1}[attr.type];
   const Type={5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[attr.componentType];
   const array=new Type(glb.buffer,glb.byteOffset+end+8+(view.byteOffset||0)+(attr.byteOffset||0),cols*attr.count);
-  return (i,k=0)=>array[i*cols+k];
+  // Веса и тени хранятся целыми долями единицы.
+  const unit=attr.normalized ? 2**(8*Type.BYTES_PER_ELEMENT)-1 : 1;
+  return (i,k=0)=>array[i*cols+k]/unit;
 }
 const point=read('POSITION'), region=read('TEXCOORD_1'), joint=read('JOINTS_0'), weight=read('WEIGHTS_0');
 const count=doc.accessors[head.attributes.POSITION].count;
