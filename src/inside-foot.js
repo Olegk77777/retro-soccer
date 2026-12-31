@@ -59,7 +59,7 @@ export class FirstTouch {
 
   reset() {
     this.ready = this.taken = this.fixed = this.dropping = false;
-    this.age = this.w = this.exit = this.side = 0;
+    this.age = this.w = this.exit = this.side = this.rise = 0;
   }
 
   // После груди или бедра стопа начинает выходить до отскока. Прогноз
@@ -173,8 +173,10 @@ export class FirstTouch {
     // На бегу стопа летит сама. Ведём её к мячу ровно, без разгона в конце:
     // плавный вход, как у стоящего, удваивал бы скорость маха.
     const approach = lerp(steps.meet, .5 - Math.sin(Math.asin(1 - 2 * steps.meet) / 3), run);
+    // Мяч, оказавшийся рядом сразу после финта, застаёт стопу за спиной.
+    this.rise = Math.min(approach, this.rise + C.rise * (steps.dt || 1 / 60));
     const w = this.w = strength * (this.taken ? (this.contact + (1 - this.contact) * smooth(age / .052)) *
-      (1 - smooth((age - .025) / (C.release - .025))) : approach);
+      (1 - smooth((age - .025) / (C.release - .025))) : this.rise);
     if (!w) return;
     const yaw = p.group.rotation.y, s = Math.sin(yaw), c = Math.cos(yaw);
     const scale = p.model.scale, pos = p.group.position;

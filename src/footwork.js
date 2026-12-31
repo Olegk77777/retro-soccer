@@ -432,6 +432,16 @@ export class Footwork {
           : Math.sin(TAU * (this.phase + t * this.hz - .08)) < 0
             ? 1
             : -1;
+      // Сразу после финта ближняя к мячу нога может остаться далеко за
+      // спиной. Тогда мяч встречает та, что уже летит вперёд.
+      if (receive && this.speed > C.inside.walk[1] && Math.abs(this.mx) < C.inside.near) {
+        const way = side => {
+          const f = this.motion.feet[side === 1 ? 0 : 1], o = p.group.position;
+          return f.valid ? Math.hypot(o.x + p.vel.x*t + x - f.pos.x, o.z + p.vel.z*t + z - f.pos.z) : 0;
+        };
+        const most = (C.quickFoot + 1.04*this.speed) * Math.max(t,this.dt), far = way(this.meetSide);
+        if (far > most && way(-this.meetSide) < .7*far) this.meetSide = -this.meetSide;
+      }
     }
     if (receive && !this.first.taken)
       this.first.read(p, this, t, this.mx, this.mz, s, c);
