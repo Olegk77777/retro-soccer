@@ -3872,8 +3872,9 @@ export const CONFIG = {
     // Точка на поле и сторона съёмки: x, z, поворот. Лица всегда на солнце,
     // поэтому утром снимаем с другой бровки, вечером отходим из тени трибуны.
     place:{ morning:[-6,23,Math.PI], day:[0,0,0], evening:[-6,-12,0], night:[0,0,0] },
-    wide:{ fov:27, distance:5.75, height:1.24, aim:1.2, up:.02, spread:1 },
-    tall:{ fov:30, distance:8.6, height:1.3, aim:1.2, up:.36, spread:.82 },
+    // Камера на уровне пояса. Герои выше трибуны, над чашей видна крыша.
+    wide:{ fov:27, distance:5.75, height:.85, aim:1.22, up:.02, spread:1 },
+    tall:{ fov:30, distance:8.6, height:.95, aim:1.2, up:.36, spread:.82 },
     width:2.5,                             // метров нужно двоим вместе с руками
     drift:{ x:.12, y:.03, time:14 },       // метры и секунды на полный ход камеры
     lens:{ radius:.0085, start:3.3, end:30, minimum:480 }, // размытие трибун, поля те же, что у render.lens
