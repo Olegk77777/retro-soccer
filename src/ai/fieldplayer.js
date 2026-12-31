@@ -13,7 +13,7 @@ import { shootingLanes, aimSide, squareChance, keepWing, breakawayShot, openChes
 import { continuation, receiveAngle } from './combination.js';
 import { crossTarget, crossFlight } from './loft.js';
 import { timedRun } from './shape.js';
-import { keepBall } from './keep.js';
+import { keepBall, sideOn } from './keep.js';
 import { waiting } from './rhythm.js';
 import { secondBall } from './idea.js';
 import { challengeStep } from '../challenge.js';
@@ -995,10 +995,11 @@ function withBall(p, ball) {
 
   p.ai.dribDir = { x: lane.dx, z: lane.dz };
   p.ai.dribFree = lane.free;
-  // Под корпусом шагаем коротко и спиной к сопернику: мяч за дальней ногой.
+  // Под корпусом шагаем коротко, боком к сопернику: мяч за дальней ногой.
+  // Когда он уже у плеча, упираемся на месте, иначе стык уходит в погоню.
   if (lane.keep === 'shield') {
-    const {pace} = AI.keep;
-    return { x: lane.dx * pace, z: lane.dz * pace, turn: Math.atan2(lane.dx, lane.dz) };
+    const pace = oppD > AI.keep.grip ? AI.keep.pace : AI.keep.brace;
+    return { x: lane.dx * pace, z: lane.dz * pace, turn: sideOn(p, lane) };
   }
   return { x: lane.dx, z: lane.dz };
 }

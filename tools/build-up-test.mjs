@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CONFIG} from '../src/config.js';
 import {NEUTRAL} from '../src/skills.js';
-import {keepBall} from '../src/ai/keep.js';
+import {keepBall,sideOn} from '../src/ai/keep.js';
 import {newRhythm,pressRhythm,waiting} from '../src/ai/rhythm.js';
 import {newDirector,direct,playmaker} from '../src/ai/director.js';
 import {newIdea,planAttack,weigh,ideaFactor,ideaSpent,chaseSecond,secondBall,KINDS} from '../src/ai/idea.js';
@@ -76,7 +76,20 @@ for(const s of [1,-1]) {
     });
   });
 
-  test('Команда ждёт в строю, бросается по поводу втроём и возвращается '+s,()=>{
+  test('Соперник у плеча: владелец упирается боком, спину под толчок не подставляет '+s,()=>{
+    const p=player(s,0,0,{rot:0}), foe=player(s,.98,0);
+    pitch(s,[p],[foe]);
+    const way=lane();
+    assert.equal(keepBall(p,way,.98),'shield');
+    assert.ok(way.dx*s<-.9);
+    const turn=sideOn(p,way), back=Math.sin(turn)*way.dx+Math.cos(turn)*way.dz;
+    assert.ok(back<CONFIG.player.challenge.backCos && back>0);
+    // Вплотную обычный курс отклоняется назад. Свобода там не отменяет стойку.
+    assert.equal(keepBall(p,{...lane(),dx:-s,free:Infinity},.7),'shield');
+    assert.equal(keepBall(p,{...lane(),free:Infinity},.98),null);
+  });
+
+  test('Команда ждёт в строю, бросается по поводу вдвоём и возвращается '+s,()=>{
     const foe=player(s,2,4), chaser=player(s,6,4), cover=player(s,10,2), help=player(s,4,12,{});
     const {a,b,m,ball}=pitch(s,[foe,player(s,-12,0)],[chaser,cover,help]);
     b.chaser=chaser; b.coverer=cover;

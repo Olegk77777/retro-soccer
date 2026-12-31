@@ -64,12 +64,21 @@ function backTo(p, K, out) {
   return true;
 }
 
+// Закрывают мяч боком, а не спиной: плечо встречает плечо, и отбор честный.
+// Сторону берём ближнюю к тому, как игрок уже стоит.
+export function sideOn(p, lane) {
+  const away = Math.atan2(lane.dx, lane.dz), d = p.rot - away;
+  return away + Math.sign(Math.sin(d) || 1) * CONFIG.ai.keep.side;
+}
+
 // Курс владельца. lane приходит с дорогой к воротам и меняется на месте.
 // Возвращает 'away', 'shield' или null, если давления нет.
 export function keepBall(p, lane, oppD) {
   const K = CONFIG.ai.keep, team = p.team;
   // Преследователь сзади не повод разворачиваться: пока впереди свободно, бежим.
-  if (!(K.near > 0) || oppD > K.near || lane.free > K.open || lane.toGoal < K.goal || lane.wide ||
+  // Вплотную к сопернику курс отклоняется назад, и такая свобода не в счёт.
+  if (!(K.near > 0) || oppD > K.near || (lane.free > K.open && lane.dx * team.side > 0) ||
+      lane.toGoal < K.goal || lane.wide ||
       lane.openRoad || team.phase === 'COUNTER' || (!(p.ai.keep?.mode && p.ai.keep.t > 0) && squeeze(p, K) > K.close)) {
     if (p.ai.keep) p.ai.keep.mode = null;
     return null;
@@ -84,7 +93,8 @@ export function keepBall(p, lane, oppD) {
   if (s.mode !== 'shield' || s.t <= 0) {
     const was = s.mode ? s : p.ai.dribDir;
     let best = -1e9, free = 0, side = null;
-    for (const c of SIDES) {
+    // Соперник уже у плеча: убегать поздно, мяч закрываем телом.
+    if (oppD > K.grip) for (const c of SIDES) {
       const x = pos.x + c.x * K.step, z = pos.z + c.z * K.step;
       if (Math.abs(z) > F.width / 2 - K.line || Math.abs(x) > F.length / 2 - K.line) continue;
       const r = room(p, c, K);
