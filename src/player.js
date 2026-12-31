@@ -12,12 +12,12 @@ import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs, chooseHead } from './headshape.js';
 import { NEUTRAL, shotError, passFactor } from './skills.js';
 import { Fitness } from './fitness.js';
+import { shotFlight } from './fixture.js';
+import { slipPass } from './ai/tactics.js';
 import { airPoint, airRead, firstTimePoint, approaching, cushion, shapeReceive, advanceReceive } from './air-receive.js';
 import { gatherBall, guideMove } from './moves.js';
 import { chipArc } from './chip.js';
 import { shotLaunch } from './free-kick.js';
-import { shotFlight } from './fixture.js';
-import { slipPass } from './ai/tactics.js';
 import { Footwork } from './footwork.js';
 import { impact,fallTimes,slideContact } from './fall.js';
 import { canSlip } from './player-grip.js';
@@ -4658,8 +4658,8 @@ export class Player {
     ball.vel.copy(launch);
     ballKick(launch.length() / CONFIG.audio.field.kickRef, styleName==='header'?'head':'kick');
     ball.spin = curl; // щечка подкручена внутрь ноги, подъём/носок — чистые
-    this.recordShot();
     ball.afterTouch = B.afterTouchTime; // докрутка направлением доступна и тут
+    this.recordShot();
     // Клип по типу удара. У головы и удара с лёта клип задан в стиле ЖЁСТКО
     // (st.anim) — там кадр контакта вымерен по риггу и завязан на
     // CONFIG.player.aerial.sync, подменять его нельзя. Наземные удары

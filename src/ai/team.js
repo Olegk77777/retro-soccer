@@ -1324,14 +1324,15 @@ export class Team {
     // задана В МЕТРАХ (26 катеначчо … 40 Голландия-98), чтобы таблицу можно
     // было сверять с ресёрчем напрямую; сюда приходит множителем к mentality.
     // Уровень сложности при этом остаётся единственным писателем самого поля
-    let depth = D.lineMinDepth + D.lineRange * adv * D.mentality * this.style.lineK;
+    // Привычка соперника к пасам за спину опускает линию (src/ai/memory.js).
+    let depth = D.lineMinDepth + D.lineRange * adv * D.mentality * this.style.lineK -
+      this.memory.drop;
     // Концовка при неравном счёте: горящий поднимает линию, ведущий садится.
     // urgency = 0 в обычном матче — тождество, ничего не меняется
     const G = this.ai.gameState;
     if (this.urgency) {
       depth += this.urgency > 0 ? this.urgency * G.lineUp : this.urgency * G.lineDown;
     }
-    depth -= this.memory.drop;
     // Линия держится глубже мяча (goal-side) минимум на зазор
     depth = Math.min(depth, ballDepth - D.lineBallGap);
     depth = Math.max(D.lineMinDepth, Math.min(F.length / 2 + 8, depth));
