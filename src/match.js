@@ -337,11 +337,13 @@ export class Match {
 
   // Форма дня меняется только от матча к матчу. Номер встречи турнира стоит
   // в адресе страницы, поэтому после перезагрузки стрелки остаются прежними.
+  // Число в ?day= закрепляет форму, чтобы стенд мог повторить партию.
   drawDay(day) {
     if(day===undefined) {
       const q=new URLSearchParams(location.search);
       const [seed,round]=(q.get('cup') || q.get('league') || '').split('-');
-      day=round ? seed^Math.imul(+round+1,0x9e3779b9) : Math.random()*4294967296;
+      day=q.has('day') ? +q.get('day') || 0 :
+        round ? seed^Math.imul(+round+1,0x9e3779b9) : Math.random()*4294967296;
     }
     for(const [i,t] of this.teams.entries()) {
       t.day=(day^Math.imul(i+1,0x85ebca6b))>>>0;
