@@ -393,6 +393,7 @@ export class Match {
   // эти сцены без свистка и переносим на обложку только настройки команд.
   returnToCover() {
     this.shootout?.view.close();
+    this.drill?.release();
     this.shootout=this.drill=null;
     this.celebration.stop();
     this._releaseKeeperHolds();

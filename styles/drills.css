@@ -26,6 +26,7 @@
 #drill-list .on .medal:not(.m1,.m2,.m3) { --edge:#0c1530a6; --disc:#0c153014; }
 [data-section=match] #sg-penalties { display:none; }
 #drill-wait { margin:1em; color:var(--muted); }
+#drill-same { margin:.9em 1em .4em; color:var(--muted); font-size:max(12px,.86em); line-height:1.35; }
 
 #drill-card {
   align-self:start; max-height:100%; box-sizing:border-box; overflow:auto; scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent;

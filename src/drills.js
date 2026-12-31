@@ -4,6 +4,7 @@
 // Условия, пороги, расстановка и тексты лежат в data/drills.json.
 import { CONFIG } from './config.js';
 import { rebuildTeam } from './roles.js';
+import { applyDifficulty,currentLevel } from './difficulty.js';
 import { facts,rank } from './drill-rules.js';
 import { playWhistle, crowdCheer, crowdGasp, crowdApplause } from './sfx.js';
 
@@ -13,6 +14,14 @@ const names=['pass','passOk','passKept','wallOk','shot','feint','won','foul','sa
 // Развязка эпизода в пользу игрока и ошибки. Остальное сообщаем без оценки.
 const gains=['stop','won','ours','break','high'];
 const faults=['loss','foul','conceded','late','offside','target'];
+
+// Медали сравнимы, пока соперник один и тот же. На тренировке он всегда
+// уровня из data/drills.json. Помощь в ударах и пасах остаётся своей.
+function setLevel(id) {
+  const shot=CONFIG.shot.assist,pass=CONFIG.ai.humanPass.assist,own=[shot.level,pass.level];
+  applyDifficulty(id);
+  [shot.level,pass.level]=own;
+}
 
 export class Drill {
   // Счётчики матча на этом такте и на прошлом. Два объекта меняются местами.
@@ -31,8 +40,17 @@ export class Drill {
   get foe() {return this.m.otherTeam(this.own);}
   get idx() {return this.m.teams.indexOf(this.own);}
 
+  // Выход из тренировки возвращает выбранную сложность матча.
+  release() {
+    if(this.level && currentLevel()?.id===this.rules.level)setLevel(this.level);
+    this.level=null;
+  }
+
   restart() {
     const {m,spec}=this,ours=this.idx;
+    // Сложность могли сменить и на паузе, поэтому сверяем каждую попытку.
+    const level=currentLevel()?.id;
+    if(level && level!==this.rules.level){this.level=level;setLevel(this.rules.level);}
     this.facts=Object.fromEntries(facts.map(k=>[k,0]));
     this.left=spec.time;
     this.spent=this.turn=this.settle=0;

@@ -5,6 +5,7 @@ import {lobby} from '../src/lobby.js';
 import {el,active} from '../src/menu-ui.js';
 import {matchRandom,sequence} from '../src/match-random.js';
 import {Drill} from '../src/drills.js';
+import {applyDifficulty,currentLevel} from '../src/difficulty.js';
 import {playDrill,holdLoop} from './drills-bot.js';
 import {measure} from './menu-size-test.js';
 
@@ -394,6 +395,7 @@ export async function checkDrills({match:m,input,ball,goals}=window.DBG) {
 // На обложке: await (await import('./tools/drills-test.js')).checkDrillInput(DBG)
 export async function checkDrillInput({match:m,input}=window.DBG,frame=()=>new Promise(requestAnimationFrame)) {
   const checks=[],ok=(a,k)=>{if(!a)throw Error(k+' · '+(document.activeElement?.id||document.activeElement?.dataset.id));checks.push(k);};
+  let level;
   const original=Object.getOwnPropertyDescriptor(navigator,'getGamepads'),saved=localStorage.getItem('f98.drills');
   const pad={axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0})),connected:true};
   const press=async(i,hold=1)=>{
@@ -477,8 +479,11 @@ export async function checkDrillInput({match:m,input}=window.DBG,frame=()=>new P
     const other=[...el('drill-list').querySelectorAll('[data-id]')].find(b=>b.dataset.id!==row());
     tap(other);
     ok(lobby.open && row()===other.dataset.id,'Первое касание выбирает');
+    level=currentLevel().id;
+    applyDifficulty('pro');
     tap(other);
     ok(!lobby.open && m.drill.spec.id===other.dataset.id,'Второе запускает');
+    ok(currentLevel().id===m.drill.rules.level,'На тренировке соперник одного уровня');
     key('ArrowRight',true);
     await until(()=>m.drill.spent>.1 || m.drill.serve,'Игра пошла');
     key('ArrowRight',false);
@@ -490,9 +495,11 @@ export async function checkDrillInput({match:m,input}=window.DBG,frame=()=>new P
     el('touch-pause').click();
     el('pause-exit').click();
     await until(()=>lobby.open && !m.drill && row()===other.dataset.id,'Выход с паузы — к списку');
+    ok(currentLevel().id==='pro','Сложность матча вернулась');
     lobby.navigate('Escape');
     return checks;
   } finally {
+    if(level)applyDifficulty(level);
     if(original)Object.defineProperty(navigator,'getGamepads',original);
     else delete navigator.getGamepads;
     if(saved===null)localStorage.removeItem('f98.drills');else localStorage.setItem('f98.drills',saved);

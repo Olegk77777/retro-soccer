@@ -1,5 +1,6 @@
 {
  "rules": {
+  "level": "rookie",
   "pause": 0.85,
   "settle": 0.35,
   "tail": 1.7,

@@ -120,6 +120,7 @@ export function mountTraining(lobby,{play,note}) {
       row.onclick=()=>press(row);
       list.append(row);
     }
+    list.append(el('drill-same'));
     const next=inSection().find(d=>d.id===chosen?.id) || inSection().find(d=>!records[d.id]?.[0]) || inSection()[0];
     choose(next);
     marks();
