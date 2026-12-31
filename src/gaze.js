@@ -300,7 +300,7 @@ export function eyeShader(shader,mat) {
         // после фильтрации портрета. Не усиливаем глубокие тени.
         vec3 soft=textureGrad(uSurface,maskUV,du*3.9,dv*3.9).rgb;
         float hair=bell((h-14.4)/4.5)*bell(arc*.7);
-        relief+=close*(.39+.38*hair)*clamp(relief-soft,-.37*relief,.12*relief+.014);
+        relief+=close*(.22+.55*hair)*clamp(relief-soft,-.37*relief,.12*relief+.014);
       }
       // К стыку с шеей рисунок карты расплывается в её же нижний тон. С него
       // начинается горло, и зерно кожи не обрывается ровной чертой.
@@ -311,7 +311,7 @@ export function eyeShader(shader,mat) {
       float vermilion=bell((h+62.)/9.4)*(1.-smoothstep(.21,.43,xx));
       float cheek=bell((h+24.)/23.)*bell((xx-.53)/.34);
       float socket=bell((h-1.)/12.)*bell(arc*.82);
-      photo*=1.+cheek*vec3(.05,-.02,-.012)+vermilion*vec3(.06,-.05,-.02);
+      photo*=1.+cheek*vec3(.05,-.02,-.012)-vermilion*vec3(0.,0.,.09);
       skin=mix(skin,photo,amount);
       if(uPigment.w>.5 && vMapUv.y>1.) {
         // Ниже края челюсти карты нет. Её нижний тон, вместе с тенью
@@ -363,7 +363,7 @@ export function eyeShader(shader,mat) {
         micro+=neckWeight*(.75*red+1.35*folliclesNeck-.14*line);
         faceTexel.a*=1.-.41*neckWeight;
       }
-      float fuzz=0.,wetLip=0.,saliva=0.,stubble=0.,sweat=1.,rooted=0.;
+      float fuzz=0.,wetLip=0.,saliva=0.,stubble=0.,sweat=1.,rooted=0.,sheen=0.;
       float mm=max(.023,pixel*15.25);
       // Край роста волос. Расстояние до него лежит в отдельном поле, поэтому
       // линия резкая на любом плане. Пятна кожи ломают её на пару миллиметров.
@@ -429,7 +429,7 @@ export function eyeShader(shader,mat) {
         float beads=smoothstep(.054,.171,grain2+.08*groove+.71*stain);
         float pooling=clamp(.48+.37*sin(xx*29.+bias*1.4)+2.2*spots+.74*stain,.08,1.);
         wet+=vec3(.172,.138,.114)*rim*wetLip*pooling*(.049+beads);
-        skin*=1.+.091*lipLines+edgeLip*vec3(.037,-.059,-.042);
+        skin*=1.+.091*lipLines;
       }
       if(grow>.002 && uHairRoot.a+uGrowth.z>.1) {
         // Бачок, кант над ухом и затылок. На плитке каждый волосок появляется
@@ -455,9 +455,11 @@ export function eyeShader(shader,mat) {
           mass=smoothstep(gate-soft,gate+soft,grow*grow*.60);
           // Отдельный волос тоньше пикселя. Издали видны прядки, та же плитка крупно.
           float lock=textureGrad(uNap,q*stretch*vec2(.29,.17)+.61,tx*.2,ty*.2).g;
-          tress=uHairRoot.rgb*mix(.52,.45+1.15*(one.r<two.r ? one.g : two.g),mass)*(.58+1.0*lock);
-          cover=mix(.62*grow*grow,.94,mass)*(1.-.5*fair*(1.-grow*grow));
-          rooted=cover*(.55+.7*mass);
+          float thread=mix(.3,one.r<two.r ? one.g : two.g,mass);
+          tress=uHairRoot.rgb*(.35+1.35*thread)*(.50+1.15*lock);
+          cover=mix(.80*grow*grow,.96,mass)*(1.-.5*fair*(1.-grow*grow));
+          rooted=cover;
+          sheen=cover*(.25+1.7*thread*lock+.3*mass);
         } else {
           // Щетина торчит из кожи, поэтому к краю силуэта она гуще и темнее.
           float slant=max(.3,abs(dot(normalize(vNormal),normalize(vViewPosition))));
@@ -725,10 +727,10 @@ export function eyeShader(shader,mat) {
       // Мелкий рельеф следует за картой кожи. С расстоянием он исчезает
       // вместе с уменьшением текстуры, от бликов на глазах не зависит.
       float reliefTone=dot(relief,vec3(.22,.67,.11))-.230;
-      float layer=.00041*micro-.00018*folds+grains*(reliefTone*amount*.00016+faceTexel.a*.000042);
+      float layer=.00034*micro-.00018*folds+grains*(reliefTone*amount*.00012+faceTexel.a*.000042);
       vec3 perturbed=reliefNormal(normal,-vViewPosition,layer);
       normal=mix(normal,perturbed,step(-.5,vFace.w)*grains);`)
-    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=skin;')
+    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=skin*(1.+.9*rooted);')
     .replace('#include <lights_fragment_end>', /* glsl */`
       #include <lights_fragment_end>
       reflectedLight.directDiffuse+=varnish;

@@ -53,6 +53,19 @@ test('Кривизна лежит в четвёртом канале цвета:
   assert.equal(map.image.height,2*grid.rows);
 });
 
+test('На шве развёртки кривизна по обе стороны одна',()=>{
+  const {position:p,color:c}=head.attributes, seen=new Map();
+  let twins=0, gap=0;
+  for(let i=0;i<p.count;i++) {
+    const key=[p.getX(i),p.getY(i),p.getZ(i)].join('/'), first=seen.get(key);
+    if(first===undefined) { seen.set(key,i); continue; }
+    twins++;
+    gap=Math.max(gap,Math.abs(c.getW(i)-c.getW(first)));
+  }
+  assert.ok(twins>200,'у головы есть шов');
+  assert.ok(gap<.01,'светлая нить посреди подбородка: '+gap);
+});
+
 test('Прямой свет кожи подменяет Ламберт и считается один раз на лампу',()=>{
   initSkin();
   for(const isHead of [true,false]) {
@@ -82,4 +95,7 @@ test('В студии альбома кожа обходится без мачт
   assert.ok(studio.startsWith('const float uWet=0., uDay=1.;'));
   assert.ok(!field.includes('const float uWet'));
   assert.ok(studio.includes('directSpecular,vec3'),'блик на карточке есть');
+  // Карточка идёт мимо телевизора, а он один и разгоняет тёплые тона.
+  assert.ok(field.includes('uSkinAir.y') && field.includes('uSkinAir.z'));
+  assert.ok(!studio.includes('uSkinAir.'),'на карточке кожа не бледнее');
 });

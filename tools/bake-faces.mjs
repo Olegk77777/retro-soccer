@@ -289,6 +289,22 @@ function bake(id,image,width,height) {
     pore[i]=Math.max(-.085,Math.min(.085,photo[i]/Math.max(.02,tight[i])-1));
   }
 
+  // Блик на кончике носа, лбу и скуле. Под ним своего цвета кожи не видно,
+  // поэтому тон берём у соседних точек вокруг пятна: общий тон лица оставил
+  // бы на красноватом носу серый кружок.
+  const feature=(a,h)=>[ramp(.60,.42,a)*ramp(-82,-74,h)*ramp(-46,-54,h), ramp(1.02,.92,a)*ramp(4,8,h)*ramp(33,26,h)];
+  // Белёсая полоса вдоль челюсти и на скуле — отражение софтбокса. В долях
+  // тона кожи синий в нём втрое сильнее красного.
+  const white=(c,k)=>ramp(.05,.22,(c[k+2]-c[k])/1.9);
+  const glare=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++) {
+    const [lips,brow]=feature(Math.abs(i%W+.5-W/2)*RAD,SPAN.top-(Math.floor(i/W)+.5)*MM);
+    const lum=Math.max(.05,light(field.subarray(3*i,3*i+3)));
+    glare[i]=white(tight,3*i)*(1-Math.max(lips,brow))*ramp(.86,1.06,light(tight.subarray(3*i,3*i+3))/lum);
+  }
+  const spread=blur(photo,trust.map((v,i)=>v*(1-ramp(0,.35,glare[i]))),3.6), healed=spread.color;
+  const closed=spread.weight.map(v=>ramp(.3,3,v));
+
   // Поры за границей снимка: два куска щеки того же человека вперемешку,
   // чтобы узор не повторялся на глаз.
   const patch=(angle,h,shift)=>{
@@ -314,16 +330,13 @@ function bake(id,image,width,height) {
     const hold=trust[i], keepWide=ramp(.02,.8,hold), keepFine=ramp(.2,.7,hold);
     // Брови и губы — цвет, остальные тёмные места у носа и глаз наполовину
     // тень, её теперь отбрасывает свет матча.
-    const lips=ramp(.60,.42,a)*ramp(-82,-74,h)*ramp(-46,-54,h), brow=ramp(1.02,.92,a)*ramp(4,8,h)*ramp(33,26,h);
+    const [lips,brow]=feature(a,h);
     const depth=mix(.62,1,Math.max(lips,brow));
     // Верхний свет студии делает челюсть темнее и рыжее лба. Общий тон
     // выравниваем почти вдвое, иначе лицо выйдет наклейкой на шее.
     const lum=Math.max(.05,light(field.subarray(3*i,3*i+3)));
-    // Белёсая полоса вдоль челюсти и на скуле — отражение софтбокса. В долях
-    // тона кожи синий в нём втрое сильнее красного.
-    const white=(c,k)=>ramp(.05,.22,(c[k+2]-c[k])/1.9)*(1-Math.max(lips,brow));
-    const veil=white(base,3*i)*ramp(.62,.86,light(base.subarray(3*i,3*i+3))/lum);
-    const shine=white(tight,3*i)*ramp(.86,1.06,light(tight.subarray(3*i,3*i+3))/lum);
+    const shine=glare[i], heal=ramp(.05,.5,shine)*closed[i], bare=shine*(1-closed[i]);
+    const veil=(1-heal)*white(base,3*i)*(1-Math.max(lips,brow))*ramp(.62,.86,light(base.subarray(3*i,3*i+3))/lum);
     // Без бороды тёмная кромка у подбородка — тень студии по краю силуэта. На
     // объёмной голове она очертила бы второе лицо внутри первого.
     const edge=beard ? 0 : ramp(-48,-70,h)*ramp(.30,.48,a)*ramp(.99,.86,light(base.subarray(3*i,3*i+3))/lum);
@@ -331,10 +344,10 @@ function bake(id,image,width,height) {
     for(let j=0;j<3;j++) {
       const skin=lum**.55*(Math.max(.05,field[3*i+j])/lum)**.62;
       const outer=mix(mix(skin,1,Math.max(away,rim))*(1+patchy*[.04,.06,.07][j]*(1-rim)),count ? dark**.55*(shade[j]/count/dark)**.62 : 1,zone*.46);
-      let low=skin*Math.pow(mix(Math.max(.02,base[3*i+j])/Math.max(.05,field[3*i+j]),1,veil),depth);
+      let low=skin*Math.pow(mix(Math.max(.02,mix(base[3*i+j],healed[3*i+j],heal))/Math.max(.05,field[3*i+j]),1,veil),depth);
       low=low>1.02 ? 1.02+(low-1.02)*.6 : low;
       const other=1+mix(pore[p+j],pore[q+j],pick)*dense;
-      image3[3*i+j]=mix(outer,low,keepWide*(1-shine)*(1-edge))*mix(other,fine[3*i+j],keepFine*(1-shine)*(1-edge));
+      image3[3*i+j]=mix(outer,low,keepWide*(1-bare)*(1-edge))*mix(other,fine[3*i+j],keepFine*(1-shine)*(1-edge));
     }
   }
   if(beard) stubble(image3,trust,photo,base,beard,seed);

@@ -176,8 +176,11 @@ function faceSurface(look,base) {
   }).catch(()=>{
     // Без карты возвращаем нарисованные черты на ту же текстуру.
     console.warn('Нет карты лица '+id+', используем базовую кожу');
-    base.dispose();
-    base.image=faceTexture({...look,face:null}).image;
+    // Холст тот же: размер картинки на видеокарте менять нельзя, а криком и
+    // спокойным лицом она одна.
+    const g=base.image.getContext('2d');
+    g.globalCompositeOperation='copy';
+    g.drawImage(faceTexture({...look,face:null}).image,0,0,base.image.width,base.image.height);
     base.needsUpdate=true;
     return false;
   }) : false;
