@@ -728,11 +728,7 @@ export class Match {
 
   _showKickoffHint() {
     const direction = this.humanTeam.side > 0 ? 'АТАКУЕМ ВПРАВО →' : '← АТАКУЕМ ВЛЕВО';
-    if (this.input.touch?.enabled && !this.input.padConnected) {
-      this._setTempHint(direction + '  ·  ПАС — НАЧАТЬ');
-      return;
-    }
-    const pass = this.input.padConnected ? 'A' : 'S';
+    const pass = { touch: 'ПАС', pad: 'A' }[this.input.device] || 'S';
     this._setTempHint(direction + '  ·  ' + pass + ' — НАЧАТЬ');
   }
 

@@ -78,7 +78,7 @@ export function mountTraining(lobby,{play,note}) {
   const over=el('drill-over'),plate=el('drill-tv'),line=el('drill-line');
   const series=el('sg-penalties');
   let book,loading,section='school',chosen,records={},memory=null,touched=null,move,shown={},tucked=false,game,since=0,stray=false;
-  const device=()=>lobby.input?.padConnected || document.body.classList.contains('menu-pad')?'pad':lobby.touch?'touch':'keys';
+  const device=()=>document.body.classList.contains('menu-pad') ? 'pad' : lobby.input?.device || lobby.device;
   const find=id=>book.drills.find(d=>d.id===id);
   const inSection=()=>book.drills.filter(d=>d.section===section);
 
