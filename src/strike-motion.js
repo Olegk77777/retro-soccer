@@ -27,13 +27,14 @@ export class StrikeMotion {
     this.impact = new Vector3();
     this.plant = new Vector3();
     this.boot = new Vector3();
+    this.last = { boot: new Vector3(), plant: new Vector3(), pitch: 0, turn: 0, coil: 0, arm: 0 };
     this.feet = [foot(), foot()];
     this.previous = [foot(), foot()];
     this.reset();
   }
 
   reset() {
-    this.weight = this.time = this.side = this.sway = this.run = this.busy = 0;
+    this.weight = this.time = this.side = this.sway = this.run = this.busy = this.mix = 0;
     this.ready = false;
     this.direct = this.passing = this.timed = false;
     for (const f of [...this.feet, ...this.previous]) f.valid = false;
@@ -85,9 +86,13 @@ export class StrikeMotion {
     let x = direct ? 0 : (dx * c - dz * s) / scale.x;
     let z = direct ? runUpDistance(r.t) / scale.z : (dx * s + dz * c) / scale.z;
     const run = direct ? 0 : smooth((speed - 1) / 5);
+    const was = this.weight;
     if (this.passing !== pass) {
       this.passing = pass;
-      this.time = this.side = 0;
+      this.time = 0;
+      // Пока нога занесена, её не меняем: переходит только цель стопы.
+      if (was > .04) this.mix = 1;
+      else this.side = 0;
     }
     this.timed = timed && !direct;
     if (this.timed) {
@@ -99,6 +104,7 @@ export class StrikeMotion {
     }
     if (pass) {
       this.preparePass(p, steps, dt, x, z, run, s, c, human);
+      this.ease(was, dt);
       return;
     }
     if (!this.side) {
@@ -118,7 +124,7 @@ export class StrikeMotion {
     this.time += dt;
     const side = this.side;
     const u = timed ? (C.runUp - left) / (C.runUp - .06) : this.time / (C.plant - .039 * run);
-    this.weight = direct || human ? smooth(u) : Math.min(smooth(u), this.weight + dt / C.enter);
+    this.weight = smooth(u);
     // Сначала нога широко уходит назад, потом возвращается к мячу и ждёт
     // отпускания взведённой: дальше за один такт до касания не долететь.
     // Корпус при долгом удержании дышит. На разбеге точный момент уже известен.
@@ -161,6 +167,23 @@ export class StrikeMotion {
     );
     this.pitch = .15 + (direct ? 1.01 : .49 - .28 * busy) * pull;
     this.turn = side * (.12 + .21 * (1 - pull)) + .35 * clamp(x, -.36, .36);
+    if (!direct) this.ease(was, dt);
+  }
+
+  // Компьютер меняет решение на ходу: удар сменяется пасом, замах отменяется.
+  // Нога и руки переходят за свой срок, а не за один такт.
+  ease(was, dt) {
+    const C = CONFIG.player.stride.strike, L = this.last;
+    if (this.timed || this.mix) this.weight = clamp(this.weight, was - dt / C.plant, was + dt / C.enter);
+    if (this.mix) {
+      this.mix = Math.max(0, this.mix - dt / C.plant);
+      this.boot.lerp(L.boot, this.mix);
+      this.plant.lerp(L.plant, this.mix);
+      for (const k of ['pitch', 'turn', 'coil', 'arm']) this[k] = lerp(this[k], L[k], this.mix);
+    }
+    L.boot.copy(this.boot);
+    L.plant.copy(this.plant);
+    for (const k of ['pitch', 'turn', 'coil', 'arm']) L[k] = this[k];
   }
 
   // На S и W подъём короткий. Сколько бы ни держали кнопку, носок остаётся

@@ -95,7 +95,7 @@ export class FieldBalance {
     this.sideLoad = clamp((this.gx*c-this.gz*s)/C.sideAccel);
     this.forwardLoad = clamp((this.gx*s+this.gz*c)/C.drive);
     this.cut += (this.sideLoad - this.cut)*k;
-    this.push = this.forwardLoad;
+    this.push += (this.forwardLoad - this.push)*k;
     // Наклон держит равновесие: чем сильнее разгон, тем дальше тело
     // падает за опору. На полном ходу ускорение кончается, корпус встаёт.
     // Предел берём по направлению наклона. Если резать вперёд и вбок по
@@ -111,9 +111,10 @@ export class FieldBalance {
     // Торможение сажает игрока на всё время остановки. Вниз быстро,
     // подъём в стойку занимает четверть секунды. Рывок поднимает сразу.
     const gain = this.gx*p.vel.x+this.gz*p.vel.z;
-    this.stop = clamp(Math.max(0,-gain)/(Math.max(.3,speed)*M.brake));
+    const stop = clamp(Math.max(0,-gain)/(Math.max(.3,speed)*M.brake));
+    this.stop = Math.min(stop,this.stop+M.onset*dt);
     this.go = this.need*clamp(Math.max(0,gain)/(Math.max(.05,speed)*M.load));
-    this.entry = this.stop<.25 ? speed : Math.max(this.entry,speed);
+    this.entry = stop<.25 ? speed : Math.max(this.entry,speed);
     const deep = this.stop*smooth((this.entry-1.6)/M.deepAt);
     this.sit += deep>this.sit ? (deep-this.sit)*(1-Math.exp(-dt*M.sink)) :
       Math.max(deep-this.sit,-dt/(M.rise*(1-.5*this.burst)));

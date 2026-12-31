@@ -254,6 +254,7 @@ export class Footwork {
         flat: localRotation(foot, p.model),
         toeFlat: toe.quaternion.clone(),
         ox: 0, oz: 0, went: 0, // вынос стопы в осях поля и пройденная часть переноса
+        early: 0, tip: 0, // на сколько циклов нога оторвалась раньше срока и подъём на носок
         ball: toe.position.clone().multiplyScalar(.01).applyQuaternion(localRotation(foot, p.model)).z,
         toeAxis: xAxis.clone().applyQuaternion(localRotation(foot, p.model).invert()),
         restArm: localRotation(arm, p.model),
@@ -308,11 +309,13 @@ export class Footwork {
     this.height = 0;
     this.phase = 0;
     this.pace = this.hz = 1;
-    for (const leg of this.limbs) leg.ox = leg.oz = leg.went = 0;
+    for (const leg of this.limbs) leg.ox = leg.oz = leg.went = leg.early = leg.tip = 0;
     this.share = .59;  // доля цикла, пока одна бутса стоит на газоне
     this.finish = false;
     this.steer = 0;
     this.drop = this.overX = this.overZ = 0;
+    this.seat = null; // м, высота таза в шаге, и её скорость
+    this.heave = 0;
     this.own = this.balance ? 1 : 0;
     this.bent = this.armSwing = this.armCut = this.armCross = 0;
     this.move = 0;
@@ -659,7 +662,9 @@ export class Footwork {
     const k = smooth((speed - 1.35) / 4.8);
     const brake = clamp((this.speed - speed) / Math.max(0.01, dt * C.decel), 0, 1);
     this.speed = speed;
-    this.brake += (brake - this.brake) * f;
+    // Торможение нарастает за десятую долю секунды. С полной силой в первом
+    // же такте оно дёргало таз, бедро и голень разом.
+    this.brake += Math.min((brake - this.brake) * f, dt*C.momentum.onset);
     const s = Math.sin(p.rot),
       c = Math.cos(p.rot);
     if (this.balance && dt > 0) this.balance.update(p, dt, speed, s, c);
@@ -799,6 +804,19 @@ export class Footwork {
     return best;
   }
 
+  // Тело не проваливается за один такт. Качание шага проходит целиком,
+  // растягивается только резкая смена стойки.
+  carryHips(y) {
+    const M = CONFIG.player.stride.momentum, dt = this.dt;
+    if (this.seat === null || !dt) this.seat = this.seat ?? y;
+    else {
+      const gap = y-this.seat, top = Math.min(M.heave,Math.sqrt(2*M.pull*Math.abs(gap)));
+      this.heave += clamp(clamp(gap/dt,-top,top)-this.heave,-M.pull*dt,M.pull*dt);
+      this.seat += this.heave*dt;
+    }
+    return this.seat;
+  }
+
   // После остановки вес переходит на обе ноги. Таз уходит к середине
   // опоры и встаёт не выше, чем позволяют расставленные стопы.
   settleOver(p, weight, s, c) {
@@ -898,7 +916,10 @@ export class Footwork {
       for (const leg of this.limbs) {
         leg.support?.reset();
         leg.plant?.reset();
+        leg.early = leg.tip = 0;
       }
+      this.seat = null;
+      this.heave = 0;
       return;
     }
     const C = CONFIG.player.stride,
@@ -1008,6 +1029,8 @@ export class Footwork {
         + .018*(gait-upright)*Math.sin(2*TAU*t-.42)
         + upright*(.023+.018*run+.01*Math.sin(2*TAU*t+.36))
     );
+    if (followArms) root.y = this.carryHips(root.y);
+    else if (this.seat !== null) root.y = this.seat;
     body.setFromEuler(
       euler.set(0.035 + 0.036 * run - .018*rest + M.pelvis*ahead + .3*M.fold*fold, hipTurn * swing * moving + turnIn*.55 - .083*settle - .13*balanceTurn,
         -0.038 * stance * moving - M.pelvis*aside + .042*settle - .031*gait*stance, 'YXZ')
@@ -1057,7 +1080,9 @@ export class Footwork {
     const first = !kick && this.first?.ready && (!absorb || this.first.dropping || this.first.taken) ? this.first : null;
     const dribble = first && this.age >= first.age ? 0 : touch;
     const reaching = this.meet > dribble;
-    const brush = !absorb && !feint && !first && !kick && !spin && !loading &&
+    // У компьютера замах забирает ногу у ведения постепенно, по своему весу.
+    // Человек может отпустить кнопку в любой такт, опора нужна ему сразу.
+    const brush = !absorb && !feint && !first && !kick && !spin && (!loading || ownStep) &&
       (this.dribble?.active || this.dribble?.brushed || this.dribble?.load > .01) ? this.dribble : null;
     const grip = absorb || feint || brush || (first && !first.taken) ? 0 : (1 - power) * (1 - wind * 0.8) * Math.max(this.meet, dribble);
     const working = reaching ? this.meetSide : this.side;
@@ -1220,17 +1245,27 @@ export class Footwork {
     const lead = mark * (balance?.sideLoad || 0) * C.posture.sideAccel * C.posture.lead / (scale.x * this.pace);
     // Доля опоры зависит от настоящего хода. На первом толчке нога стоит
     // дольше, чем на полной скорости, хотя руки уже работают как в рывке.
-    const contactRun = burst ? smooth((travel + 1.1*burst - 1.35) / 3.3) : run;
+    const contactRun = burst ? smooth((travel + M.spring*burst - 1.35) / 3.3) : run;
     // На торможении опора дольше и короче по траве: стопа упирается
     // впереди и уходит вверх, едва таз её миновал.
     // Растёт доля опоры постепенно. Иначе нога, которая уже летит к земле,
     // при начале торможения проскакивала остаток пути за один такт.
-    const support = this.share = Math.min(
-      balance ? this.share+M.shareRate*this.dt : 1,
+    const need = Math.min(
       0.59 - 0.35 * contactRun*(1-.45*stop) - .076*pivotStep + run*straight*(.063-.071*rush),
       (0.67+.088*straight*run+.02*running-.17*stop) / Math.max(0.1, Math.abs(strideZ)),
       (0.39+.11*stop) / Math.max(0.1, Math.abs(strideX))
     );
+    if (!balance) this.share = need;
+    else {
+      // Вставшая нога несёт вес, поэтому сократить её опору задним числом нельзя.
+      let landed = 0;
+      for (const leg of this.limbs) {
+        const at = ((t+leg.early+(leg.side===1 ? .5 : 1))%1)-.5;
+        if (at<0 && -at<=this.share*.5) landed = -2*at;
+      }
+      this.share += clamp(Math.max(need,landed)-this.share,-M.shareDrop*this.dt,M.shareRate*this.dt);
+    }
+    const support = this.share;
     const wing = 0.103 + 0.067 * (1 - moving) - .026*rest + 0.092 * guard + 0.079 * cross + 0.068 * this.ready
       + manner.width*moving + .041*pivotStep + .033*standing + .029*mark + .024*pressure - .053*mark*cross;
     // Локоть сгибается за полтора десятых секунды, остаётся согнутым чуть
@@ -1265,7 +1300,7 @@ export class Footwork {
     const counterweight = this.armCut - .75*shield + .37*(balance?.arm || 0);
     for (const leg of this.limbs) {
       const side = leg.side;
-      const ph = ((t + (side === 1 ? 0.5 : 1)) % 1) - 0.5;
+      const ph = ((t + leg.early + (side === 1 ? 0.5 : 1)) % 1) - 0.5;
       const u = clamp(((ph < 0 ? ph + 1 : ph) - support * 0.5) / (1 - support), 0, 1);
       const air = Math.abs(ph) < support * 0.5 ? 0 : Math.sin(u * Math.PI) ** 2;
       // Вторая половина маха. Это sin²(2πu) через уже вычисленную высоту дуги.
@@ -1315,6 +1350,17 @@ export class Footwork {
         // Ставим стопу ближе под корпус до фиксации точки на поле.
         ankle.z-=.022*pushOff*(1-air);
         const grounded = Math.abs(ph) <= support*.5;
+        // Под нагрузкой нога кончается раньше шага. Дальше, чем она достаёт,
+        // стопу не ставим: бутса повисала бы над травой.
+        const strain = own*(balance?.load || 0)**2, span = leg.a+leg.b-C.slack-.6*C.flex;
+        if (strain) {
+          hip.copy(leg.upper.position).multiplyScalar(.01).applyQuaternion(body).add(root);
+          const tall = hip.y-ankle.y, hx = ankle.x-hip.x, hz = ankle.z-hip.z;
+          const room = Math.sqrt(Math.max(.02,span*span-tall*tall)), far = Math.hypot(hx,hz);
+          const w = strain*M.soften*Math.log1p(Math.exp((far-room)/M.soften))/Math.max(.05,far);
+          ankle.x -= hx*w;
+          ankle.z -= hz*w;
+        }
         // Вода из-под шипов летит только при постановке стопы.
         leg.onGrass = grounded && air===0;
         if (loading) ankle.z -= this.motion.trail * wind * this.motion.run;
@@ -1326,11 +1372,26 @@ export class Footwork {
         // Отталкивание через носок. До отрыва поворачиваем ботинок вокруг
         // передних шипов, затем пятка идёт вверх за спиной и под бедро.
         const toeRise=C.support.roll*(forward*(1+.31*loose)+straight*(.84*walk+.49*run))+(.078+.035*sprint)*pushOff+.42*jog;
-        const roll = toeRise * (grounded
+        let roll = toeRise * (grounded
           ? smooth(.38 + ph*1.24/support + .22*pushOff*(2*ph/support-1))
           : 1-smooth(u/.32));
+        shoe.copy(leg.toe.position).multiplyScalar(.01).applyQuaternion(leg.flat);
+        // Тело обогнало опору. Сначала нога встаёт на носок, а когда и этого
+        // мало, отрывается раньше срока. Вторая идёт своим ходом.
+        if (grounded) {
+          const hx = ankle.x-hip.x, hz = ankle.z-hip.z;
+          const lag = strain && leg.support.fixed ? -(hx*this.vx+hz*this.vz)/Math.max(.6,travel) : 0;
+          const over = lag>0 ? Math.hypot(hx,ankle.y-hip.y,hz)-span : -1;
+          const tip = strain*M.tiptoe*smooth((over+M.heelFrom)/(M.heelFrom+.03))*smooth((lag-M.lag[0])/M.lag[1]);
+          if (followArms) leg.tip += clamp(tip-leg.tip,-M.tipRate*this.dt,M.tipRate*this.dt);
+          if (followArms) leg.early += Math.min(support*.5-ph+.004,
+            strain*M.leave*this.dt*smooth((over-.8*shoe.z*Math.sin(leg.tip)+.02)/.05));
+        } else if (followArms) {
+          leg.early = Math.max(0,leg.early-.2*this.pace*this.dt);
+          if (u>.4) leg.tip = 0;
+        }
+        roll = Math.max(roll,leg.tip*(grounded ? 1 : 1-smooth(u/.4)));
         if (roll > 0) {
-          shoe.copy(leg.toe.position).multiplyScalar(.01).applyQuaternion(leg.flat);
           const dz = shoe.z*(1-Math.cos(roll)) - shoe.y*Math.sin(roll);
           ankle.y += shoe.y*(1-Math.cos(roll)) + shoe.z*Math.sin(roll);
           ankle.z += dz*Math.cos(turn);
@@ -1513,10 +1574,21 @@ export class Footwork {
             wind
           );
       }
+      // Мяч могла получить другая нога, замах мог начаться посреди шага.
+      // Стопа идёт к новой цели с живой скоростью, а не прыгает к ней.
+      if (balance && !kick && !feint && !first?.w && this.dt && (loading ? ownStep : grip > 0 || brush)) {
+        const was = this.motion.feet[side === 1 ? 0 : 1];
+        if (was.valid) {
+          const x = was.pos.x-p.group.position.x, z = was.pos.z-p.group.position.z;
+          target.set((x*c-z*s)/scale.x,was.pos.y/scale.y,(x*s+z*c)/scale.z);
+          const far = target.distanceTo(ankle), most = (C.quickFoot+1.04*travel)*this.dt/scale.x;
+          if (far > most) ankle.lerp(target,1-most/far);
+        }
+      }
       if (brush || (runningLoad && !ownStep)) {
         // Фиксируем ту точку, куда реально опустилась бутса после касания.
         // При новом подводе к мячу стопа опять свободна.
-        if (brush && (brush.open>.42 || slip || wind>.6)) {
+        if (brush && (brush.open>.42 || slip || (wind>.6 && !(loading && side!==this.windSide)))) {
           leg.support.reset();
           leg.onGrass=false;
         } else {

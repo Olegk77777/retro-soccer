@@ -12,6 +12,7 @@ const { swingAt } = await import('../src/backswing.js');
 const { gaitOf } = await import('../src/gait.js');
 const { Footwork } = await import('../src/footwork.js');
 const { Header } = await import('../src/duel-motion.js');
+const { StrikeMotion } = await import('../src/strike-motion.js');
 const { Vector3 } = await import('three');
 
 test('замах в записи: бедро уходит назад, голень складывается и догоняет мяч', () => {
@@ -111,4 +112,45 @@ test('удар головой на бегу: поза приходит к кас
   off.p.aerialStrike = null;
   let left = 0;
   while (off.head.advance(off.p, dt)) assert.ok(++left < 20 && off.head.t + off.head.takeoff < 0, 'прыжок без мяча');
+});
+
+test('таз не проваливается за такт: стойка меняется плавно, качание шага проходит целиком', () => {
+  const M = CONFIG.player.stride.momentum, dt = 1 / 60;
+  const steps = { seat: null, heave: 0, dt }, go = y => Footwork.prototype.carryHips.call(steps, y);
+  let low = 9, was = go(1.1), speed = 0;
+  for (let n = 0; n < 40; n++) {
+    const y = go(.88), v = (y - was) / dt;
+    assert.ok(Math.abs(v - speed) <= M.pull * dt + 1e-9, 'ускорение ' + (v - speed) / dt);
+    assert.ok(Math.abs(v) <= M.heave + 1e-9, 'скорость ' + v);
+    if (n === 11) assert.ok(y < .9, 'сел вовремя ' + y);
+    low = Math.min(low, y);
+    was = y;
+    speed = v;
+  }
+  assert.ok(low > .86 && Math.abs(was - .88) < .002, `перелёт ${low}, итог ${was}`);
+  // Самый частый бег: таз ходит вверх и вниз на каждом шаге.
+  let off = 0;
+  for (let n = 0; n < 240; n++) {
+    const y = .88 + .03 * Math.sin(2 * Math.PI * 4.6 * n * dt);
+    off = Math.max(off, Math.abs(go(y) - y));
+  }
+  assert.ok(off < .009, 'качание шага срезано на ' + off);
+});
+
+test('компьютер передумал бить: нога и руки возвращаются за свой срок', () => {
+  const C = CONFIG.player.stride.strike, dt = 1 / 60, m = new StrikeMotion();
+  m.timed = true;
+  m.weight = 1;
+  m.boot.set(-.2, .4, -.5);
+  m.ease(1, dt);
+  // Решение отменено, подготовка паса просит другую точку стопы.
+  m.mix = 1;
+  for (let was = m.weight, z = m.boot.z; m.mix; was = m.weight, z = m.boot.z) {
+    m.weight = 0;
+    m.boot.set(-.1, .1, .3);
+    m.ease(was, dt);
+    assert.ok(was - m.weight <= dt / C.plant + 1e-9, 'вес упал на ' + (was - m.weight));
+    assert.ok(m.boot.z - z < .24, 'стопа прыгнула на ' + (m.boot.z - z));
+  }
+  assert.ok(m.weight < .12 && Math.abs(m.boot.z - .3) < 1e-9);
 });

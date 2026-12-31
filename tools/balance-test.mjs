@@ -210,3 +210,22 @@ test('после рывка садится глубоко, после трусц
   const [sprint,jog,walk]=[8.4,4.6,2].map(deep);
   assert.ok(sprint>.85 && jog<sprint*.7 && walk<.05,[sprint,jog,walk].join(' / '));
 });
+
+test('торможение нарастает, а не включается в первом же такте',()=>{
+  const p=player(),m=new FieldBalance(),M=CONFIG.player.stride.momentum,dt=1/60;
+  p.vel.z=8;
+  p.wish={x:0,z:8};
+  for(let n=0;n<40;n++)m.update(p,dt,8,0,1);
+  p.wish={x:0,z:0};
+  let stop=m.stop,push=m.push,full=0;
+  for(let n=0;n<14;n++) {
+    p.vel.z=Math.max(0,p.vel.z-34*dt);
+    m.update(p,dt,p.vel.z,0,1);
+    assert.ok(m.stop-stop<=M.onset*dt+1e-9,'упор '+(m.stop-stop));
+    assert.ok(Math.abs(m.push-push)<.2,'сдвиг стоп '+(m.push-push));
+    stop=m.stop;
+    push=m.push;
+    if(!full && stop>.95)full=n+1;
+  }
+  assert.ok(full && full<10,'полный упор на такте '+full);
+});
