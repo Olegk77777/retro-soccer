@@ -98,6 +98,11 @@ export class FirstTouch {
       this.ready = true;
       this.side = Math.abs(x) < .14 && Math.abs(aim) > .32 ? -Math.sign(aim) : steps.meetSide;
       this.exit = aim;
+    } else {
+      // Игрок довернулся, и мяч придёт с другой стороны. Пока стопа
+      // не вышла навстречу, рабочую ногу ещё можно сменить.
+      const [far, late] = CONFIG.player.stride.inside.change;
+      if (!this.taken && this.side * x < -far && this.w < late) this.side = -this.side;
     }
     this.exit += (aim - this.exit) * .26;
     this.speed = Math.hypot(ball.vel.x - p.vel.x, ball.vel.z - p.vel.z);
@@ -163,10 +168,11 @@ export class FirstTouch {
     // Сильная стопа чуть раньше уступает передаче и мягче провожает мяч.
     const touch = p.ability?.receive?.foot ?? 0;
     const give = smooth(age / (C.give * (1 - .17 * touch)));
-    // На рывке стопа сама проходит под тазом. Подводим её к мячу
-    // постепенно, чтобы первый кадр приёма не удваивал скорость маха.
     const moving = smooth((steps.speed - 1) / 5);
-    const approach = steps.meet * (1 - .5 * moving * (1 - steps.meet));
+    const [slow, fast] = C.walk, run = smooth((steps.speed - slow) / (fast - slow));
+    // На бегу стопа летит сама. Ведём её к мячу ровно, без разгона в конце:
+    // плавный вход, как у стоящего, удваивал бы скорость маха.
+    const approach = lerp(steps.meet, .5 - Math.sin(Math.asin(1 - 2 * steps.meet) / 3), run);
     const w = this.w = strength * (this.taken ? (this.contact + (1 - this.contact) * smooth(age / .052)) *
       (1 - smooth((age - .025) / (C.release - .025))) : approach);
     if (!w) return;
@@ -224,7 +230,8 @@ export class FirstTouch {
       this.plant.z = (dx * s + dz * c) / scale.z;
       this.supportTurn = clamp(Math.sin(this.angle - yaw), -.63, .63);
     }
-    this.support = w * (1 - moving * smooth(age / .079));
+    // На бегу опорную ногу ставит сам шаг, иначе она ехала бы под телом.
+    this.support = w * (1 - moving * smooth(age / .079)) * (1 - run);
   }
 
   // Мяч может выйти поперёк опоры. Сравниваем его с ближайшей точкой

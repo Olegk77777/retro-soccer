@@ -28,7 +28,7 @@ export function filamentLayer(kind,variant){
     indices+=6*length*n;
   }
 
-  function build(){
+  function* build(){
     // Сохраняем только один набор буферов на стрижку. Длины известны
     // заранее, поэтому не держим временную копию на миллионы чисел.
     const pos=new Int16Array(vertices*3),axis=new Int8Array(vertices*3);
@@ -36,8 +36,9 @@ export function filamentLayer(kind,variant){
     const width=new Int16Array(vertices*2);
     const binding=new Int16Array(vertices*4),gather=new Int8Array(vertices*4);
     const idx=vertices>65534?new Uint32Array(indices):new Uint16Array(indices);
-    let sample=0,triangle=0;
+    let sample=0,triangle=0,turn=0;
     for(const {path,frame,o,n:count} of paths){
+      if(++turn%40===0)yield;
       const length=path.length-1,free=o.guide!==undefined,pre=o.pre||0;
       const ends=free||!long;
       for(let j=0;j<count;j++){

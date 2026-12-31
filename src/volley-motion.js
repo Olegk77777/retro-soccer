@@ -60,27 +60,25 @@ export class VolleyMotion {
     return this.age<.315;
   }
 
+  // Точка удара — та же кость и тот же кадр клипа, что у арбитра замыканий.
+  // Снимаем её до того, как под замах встанет обычный шаг.
+  mark(p,steps) {
+    if (this.age>=0) return;
+    const leg=steps.limbs[this.side===1 ? 0 : 1];
+    (this.high ? leg.lower : leg.toe).getWorldPosition(this.point);
+    this.ready=true;
+    p.group.worldToLocal(this.hit.copy(this.point)).divide(p.model.scale);
+  }
+
   pose(p,steps,root,body) {
     const a=this.strike, side=this.side, live=this.age<0;
     const phase=live ? Math.min(0,p.oneShot.time-a.clipHit) : 0;
     const follow=live ? 0 : this.age/.315;
     const w=live ? smooth((phase+.245)/.168) : this.release*(1-smooth((follow-.39)/.61));
-    // В точности та же кость и тот же кадр, что используются арбитром
-    // замыканий. Снимаем до изменений таза и ног, в мировых координатах.
-    const leg=steps.limbs[side===1 ? 0 : 1];
-    const spot=this.spot;
-    if (live) {
-      const src=this.high ? leg.lower : leg.toe;
-      src.getWorldPosition(this.point);
-      this.ready=true;
-      p.group.worldToLocal(spot.copy(this.point)).divide(p.model.scale);
-      this.hit.copy(spot);
-    } else {
-      spot.copy(this.hit);
-      if (this.struck) {
-        p.group.worldToLocal(toe.copy(this.contact)).divide(p.model.scale);
-        spot.lerp(toe,1-smooth(follow/.76));
-      }
+    const spot=this.spot.copy(this.hit);
+    if (this.struck) {
+      p.group.worldToLocal(toe.copy(this.contact)).divide(p.model.scale);
+      spot.lerp(toe,1-smooth(follow/.76));
     }
     if (!w) return false;
     const power=a.charge ?? (a.aiVel ? a.aiVel.length()/CONFIG.shot.powerMax : 1);

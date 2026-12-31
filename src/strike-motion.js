@@ -27,31 +27,44 @@ export class StrikeMotion {
     this.impact = new Vector3();
     this.plant = new Vector3();
     this.boot = new Vector3();
+    this.last = { boot: new Vector3(), plant: new Vector3(), pitch: 0, turn: 0, coil: 0, arm: 0 };
     this.feet = [foot(), foot()];
     this.previous = [foot(), foot()];
     this.reset();
   }
 
   reset() {
-    this.weight = this.time = this.side = 0;
+    this.weight = this.time = this.side = this.sway = this.run = this.busy = this.mix = 0;
     this.ready = false;
-    this.direct = this.passing = false;
+    this.direct = this.passing = this.timed = false;
     for (const f of [...this.feet, ...this.previous]) f.valid = false;
+  }
+
+  // Компьютер у ворот почти всегда бьёт на ближайшем решении и знает, когда
+  // оно придёт. Бутса успевает уйти назад, мяч из-за замаха не ждёт.
+  due(p, facing) {
+    const A = CONFIG.ai, C = CONFIG.player.stride.strike;
+    const pos = p.group.position, wait = p.ai?.decideCd;
+    if (!(wait > 0) || wait > C.runUp || facing < .5 || Math.abs(pos.z) > A.shootMaxZ) return 0;
+    const range = A.shootRange * p.mods.shoot;
+    return range - Math.hypot(p.team.attackGoalX - pos.x, pos.z) > C.sure * (range - A.shootBest) ? wait : 0;
   }
 
   // При удержании время отпускания неизвестно. Пятка сначала поднимается,
   // потом колено выходит вперёд, оставляя короткое разгибание на любой такт.
-  // Только у штрафного и пенальти заранее известен конец разбега.
+  // У штрафного, пенальти и у компьютера момент касания известен заранее.
   prepare(p, dt, speed, steps) {
     const m = p.team.match, r = m.restart;
     const C = CONFIG.player.stride.strike;
     const direct = r?.direct && r.phase === 'approach' && r.taker === p && !r.kick?.pass;
-    const left = direct ? CONFIG.restart.free.runTime - r.t : 0;
+    const s = Math.sin(p.group.rotation.y), c = Math.cos(p.group.rotation.y);
     const owns = m.state === 'play' && !p.feint && !p.oneShot && !p.aerialStrike &&
       p.kickCooldown <= 0 && (p.isToucher || (p.strikeContactLock && !m.toucher));
     const human = m.controlled === p;
-    const shot = direct ? left < C.runUp : human && owns &&
+    const left = direct ? CONFIG.restart.free.runTime - r.t : human || !owns ? 0 : this.due(p, p.team.side * s);
+    const shot = direct ? left < C.runUp : !human ? left > 0 : owns &&
       (m.input.shot.held || (this.weight > 0 && m.input.shot.consumePeek() !== null));
+    const timed = direct || !human;
     // Перед решением ИИ лишь подбирает ногу под мяч. Не запрашиваем
     // адресата повторно, не меняем решение о ведении или об ударе.
     const pass = !shot && owns && (human
@@ -69,17 +82,29 @@ export class StrikeMotion {
     }
     const ball = m.ball.mesh.position, pos = p.group.position, scale = p.model.scale;
     const dx = ball.x - pos.x, dz = ball.z - pos.z;
-    const s = Math.sin(p.group.rotation.y), c = Math.cos(p.group.rotation.y);
     // Координаты игрока на разбеге матч применяет после aiUpdate.
-    const x = direct ? 0 : (dx * c - dz * s) / scale.x;
-    const z = direct ? runUpDistance(r.t) / scale.z : (dx * s + dz * c) / scale.z;
+    let x = direct ? 0 : (dx * c - dz * s) / scale.x;
+    let z = direct ? runUpDistance(r.t) / scale.z : (dx * s + dz * c) / scale.z;
     const run = direct ? 0 : smooth((speed - 1) / 5);
+    const was = this.weight;
     if (this.passing !== pass) {
       this.passing = pass;
-      this.time = this.side = 0;
+      this.time = 0;
+      // Пока нога занесена, её не меняем: переходит только цель стопы.
+      if (was > .04) this.mix = 1;
+      else this.side = 0;
+    }
+    this.timed = timed && !direct;
+    if (this.timed) {
+      // Мяч на ведении то ближе, то дальше. Замах целится в середину хода,
+      // иначе каждое касание дёргало бы бедро и плечи.
+      const k = this.time ? Math.min(1, dt / C.enter) : 1;
+      this.ballX = x = lerp(this.ballX || 0, x, k);
+      this.ballZ = z = lerp(this.ballZ || 0, z, k);
     }
     if (pass) {
       this.preparePass(p, steps, dt, x, z, run, s, c, human);
+      this.ease(was, dt);
       return;
     }
     if (!this.side) {
@@ -88,26 +113,31 @@ export class StrikeMotion {
       const goalX = p.team.side * CONFIG.field.length / 2 - pos.x;
       const lateral = run > .35 || direct || p.team.side * s > .84 ? x :
         (-dx * pos.z - dz * goalX) / Math.max(1, Math.hypot(goalX, pos.z));
-      if (Math.abs(lateral) > .055) this.side = Math.sign(lateral);
+      if (Math.abs(lateral) > (timed ? .14 : .055)) this.side = Math.sign(lateral);
       else if (run > .4) {
         const l = steps.limbs[0].toe.getWorldPosition(V).distanceTo(ball);
         const r = steps.limbs[1].toe.getWorldPosition(V).distanceTo(ball);
-        this.side = l < r ? 1 : -1;
+        // Когда время есть, бьёт нога, которая сейчас сзади.
+        this.side = l < r !== timed ? 1 : -1;
       } else this.side = p.kickFoot(m.ball) === 'L' ? 1 : -1;
     }
     this.time += dt;
     const side = this.side;
-    const u = direct ? (C.runUp - left) / (C.runUp - .06) : this.time / (C.plant - .039 * run);
+    const u = timed ? (C.runUp - left) / (C.runUp - .06) : this.time / (C.plant - .039 * run);
     this.weight = smooth(u);
-    // В открытой игре колено начинает идти вперёд ещё при наборе силы.
-    // Голень догоняет его чуть позже. На разбеге точный момент уже известен.
+    // Сначала нога широко уходит назад, потом возвращается к мячу и ждёт
+    // отпускания взведённой: дальше за один такт до касания не долететь.
+    // Корпус при долгом удержании дышит. На разбеге точный момент уже известен.
     const load = smooth((this.time - .05) / .108);
     const drive = smooth((this.time - .134) / .153);
-    const whip = direct ? smooth(1 - left / C.whip) : smooth((this.time - .155) / .178);
-    const chip = !direct && m.input.shot.mod;
-    const pull = direct ? 1 - whip : (.46 + .52 * load - .69 * whip)*(chip ? .64 : 1);
-    this.coil = (direct ? pull : (.54 + .36 * load - .35 * drive)*(chip ? .64 : 1)) * (1 - .47 * run);
-    this.arm = direct ? 1 : .49 + .43 * smooth(this.time / .455);
+    const whip = timed ? smooth(1 - left / C.whip) : smooth((this.time - .15) / .155);
+    const chip = !timed && m.input.shot.mod;
+    // На рывке нога занята шагом. Если такт удара известен, её можно занести.
+    const busy = direct || human ? run : C.busy * run;
+    this.sway = timed ? 0 : smooth((this.time - .3) / .35) * Math.sin((this.time - .3) * C.sway);
+    const pull = direct ? 1 - whip : timed ? 1.38 - (1.38 - C.set) * whip : (.46 + C.cock * load - (C.cock + .46 - C.set) * whip + .02 * this.sway)*(chip ? .64 : 1);
+    this.coil = (direct ? pull : timed ? 1 - .4 * whip : (.54 + .42 * load - .33 * drive + .07 * this.sway)*(chip ? .64 : 1)) * (1 - .47 * run);
+    this.arm = timed ? 1 : .49 + .43 * smooth(this.time / .455);
     this.lunge = direct ? smooth((C.runUp - left) / .16) : 0;
     const stanceX = side * clamp(x * side - C.width, -.221, -.105);
     // При повороте спиной к воротам мяч проходит сбоку под игроком.
@@ -116,8 +146,8 @@ export class StrikeMotion {
     const stanceZ = clamp(z - C.depth + .145 * run + .158 * pivot, -.48, direct ? .505 : .33);
     this.plant.set(stanceX, .085 + (direct ? .105 * smooth((left - .055) / .13) : .041 * Math.sin(Math.PI * this.weight)), stanceZ);
     const forward = clamp(z - .248, -.59, .64);
-    const back = .253 - .157 * run;
-    const height = direct ? .415 : .192 - .102 * run;
+    const back = (timed ? C.far : .253) - .157 * busy;
+    const height = direct ? .415 : (timed ? C.high : .192) - .102 * busy;
     this.trail = direct ? 0 : clamp(.255 - z, 0, .54) * (.46 + .42 * run) -
       clamp(z - .42, 0, .48) * .52 * run;
     this.direct = direct;
@@ -126,28 +156,40 @@ export class StrikeMotion {
       this.spotZ = r.z - r.axis.z * z * scale.z;
     }
     this.run = run;
+    this.busy = busy;
     this.ballX = x;
     this.around = direct ? 0 : smooth((.42 - z) / .31) * smooth((.28 - Math.abs(x)) / .13);
     this.lead = clamp(z - .273, -.645, .48);
     this.boot.set(
-      lerp(clamp(x - side * .028, -.4, .4), side * .135, .42 * pull * (1 - .74 * run)),
+      lerp(clamp(x - side * .028, -.4, .4), side * .135, .42 * pull * (1 - .74 * busy)),
       .137 + height * pull,
       direct ? lerp(-.455, .229, whip) : clamp(forward - back * pull + .037 * (drive-whip) * (1-run), -.644, .185 + .335 * run)
     );
-    this.pitch = .15 + (direct ? 1.01 : .49 - .28 * run) * pull;
+    this.pitch = .15 + (direct ? 1.01 : .49 - .28 * busy) * pull;
     this.turn = side * (.12 + .21 * (1 - pull)) + .35 * clamp(x, -.36, .36);
+    if (!direct) this.ease(was, dt);
+  }
+
+  // Компьютер меняет решение на ходу: удар сменяется пасом, замах отменяется.
+  // Нога и руки переходят за свой срок, а не за один такт.
+  ease(was, dt) {
+    const C = CONFIG.player.stride.strike, L = this.last;
+    if (this.timed || this.mix) this.weight = clamp(this.weight, was - dt / C.plant, was + dt / C.enter);
+    if (this.mix) {
+      this.mix = Math.max(0, this.mix - dt / C.plant);
+      this.boot.lerp(L.boot, this.mix);
+      this.plant.lerp(L.plant, this.mix);
+      for (const k of ['pitch', 'turn', 'coil', 'arm']) this[k] = lerp(this[k], L[k], this.mix);
+    }
+    L.boot.copy(this.boot);
+    L.plant.copy(this.plant);
+    for (const k of ['pitch', 'turn', 'coil', 'arm']) L[k] = this[k];
   }
 
   // На S и W подъём короткий. Сколько бы ни держали кнопку, носок остаётся
   // у мяча. На скорости подводим его из текущего шага, не останавливая бег.
   preparePass(p, steps, dt, x, z, run, s, c, human) {
     const C = CONFIG.player.stride.inside, m = p.team.match;
-    if (!human) {
-      const lead = Math.min(p.ai.decideCd, .054);
-      const dx = m.ball.vel.x - p.vel.x, dz = m.ball.vel.z - p.vel.z;
-      x += (dx * c - dz * s) * lead / p.model.scale.x;
-      z += (dx * s + dz * c) * lead / p.model.scale.z;
-    }
     if (!this.side) {
       if (human && Math.abs(x) > .048) this.side = Math.sign(x);
       else if (human && steps.first.w > .5) this.side = steps.first.side;
@@ -163,7 +205,7 @@ export class StrikeMotion {
     const aim = human && wish.x * wish.x + wish.z * wish.z > .06 ?
       clamp(Math.atan2(wish.x * c - wish.z * s, wish.x * s + wish.z * c), -.58, .58) : 0;
     const pull = (1 - .49 * run) * (human ? .58 + .42 * smooth(this.time / .19) : .44);
-    this.run = run;
+    this.run = this.busy = run;
     this.coil = .54 * pull;
     this.arm = .39 * pull;
     this.lunge = this.around = this.trail = 0;
@@ -199,8 +241,11 @@ export class StrikeMotion {
   // При длинном ведении перед ударом игрок успевает сделать ещё несколько
   // шагов. В этом случае учитываем, какая бутса уже подошла к мячу.
   select(p, side, atX, done) {
-    if (Math.abs(atX) > CONFIG.player.stride.choice) return Math.sign(atX);
-    if (this.passing && this.weight > .1) return this.side;
+    // Пока компьютер заносил ногу, игрок довернулся и мяч ушёл вбок.
+    // Вторая нога в это время за спиной, занесённая ещё достаёт.
+    const S = CONFIG.player.stride;
+    if (Math.abs(atX) > (this.timed && this.weight > .5 ? S.keepLeg : S.choice)) return Math.sign(atX);
+    if ((this.passing || this.timed) && this.weight > .1) return this.side;
     if (this.weight < .04) {
       if (p.vel.lengthSq() < 12) return 0;
     } else if (this.run < .37) return this.side;
@@ -217,6 +262,7 @@ export class StrikeMotion {
   }
 
   load(steps, root, body) {
+    const C = CONFIG.player.stride.strike;
     const w = this.weight, side = this.side, arc = this.coil;
     const over = this.lunge;
     const plant = this.passing || this.direct ? 0 : (1-this.run) * w *
@@ -232,11 +278,14 @@ export class StrikeMotion {
     root.y -= .036 * plant;
     root.z -= .043 * plant;
     rotate(body, 0, side * (w * (.03 + .185 * arc) + open), -.038 * w * side);
-    rotate(steps.spine.quaternion, w * (.118 - .04 * arc - .09 * over), side * (.09 * w - .36 * open), .12 * w * side);
+    // Пока нога сзади, грудь раскрыта и плечи чуть за тазом. На бегу
+    // игрок перед ударом выпрямляется, наклон разгона мячу не поможет.
+    const back = this.passing ? 0 : C.arch * arc * (1 - .5 * this.run) + C.rise * this.run * smooth(this.time / .22);
+    rotate(steps.spine.quaternion, w * (.118 - .04 * arc - .09 * over - back), side * (.09 * w - .36 * open), .12 * w * side);
     rotate(steps.chest.quaternion, .04 * w, w * side * (.125 * arc - .045), .081 * side * w);
     rotate(steps.spine.quaternion, -.042*lift, 0, side*.135*lift);
     rotate(steps.chest.quaternion, 0, 0, side*.084*lift);
-    rotate(steps.neck.quaternion, .062*w, -side*(.24*w*arc+.54*open), -side*(.065*w+.15*lift));
+    rotate(steps.neck.quaternion, w*(.062+.8*back), -side*(.24*w*arc+.54*open), -side*(.065*w+.15*lift));
   }
 
   // Сохраняем позу до слоя взгляда. Его Player добавит один раз и при ударе.
@@ -303,7 +352,9 @@ export class StrikeMotion {
         const shortfall = span - (leg.a + leg.b - stride.slack);
         if (shortfall > 0) this.origin.addScaledVector(V, -lunge * Math.min(.045,shortfall) / span);
       }
-      if (this.inAir) {
+      // Без подготовки опора нужна сразу. После замаха нога, которая ещё
+      // летит, приземляется своим ходом: рывок на землю за такт виден.
+      if (this.inAir && this.weight < .5) {
         this.fromY = Math.min(.115, this.fromY);
         this.fromPitch *= 1 - this.inAir;
         const dx = lerp(x, -side * .145, this.inAir);
@@ -315,9 +366,9 @@ export class StrikeMotion {
       this.passing = false;
       return;
     }
-    // При переходе со спринта на удар пятка уже опускается к газону.
-    // Исходную горизонтальную точку сохраняем до отрыва опорной ноги.
-    if (this.run && this.inAir) this.fromY = Math.min(this.fromY, .128 + .04 * this.fromPitch);
+    // Удар с ходу без замаха: пятка уже опускается к газону. Исходную
+    // горизонтальную точку сохраняем до отрыва опорной ноги.
+    if (this.run && this.inAir && this.weight < .5) this.fromY = Math.min(this.fromY, .128 + .04 * this.fromPitch);
     const reach = smooth((dist - .38) / .32);
     const toward = Math.atan2(atX, atZ);
     this.pitchAt = kick.chip ? .028 : quick ? .085 : inside ? .10 : .165;
@@ -370,7 +421,9 @@ export class StrikeMotion {
 
     const twist = smooth(t / (pass ? inside.shoulders : this.jab ? .103 : C.shoulders));
     const transfer = smooth(t / (pass ? .13 : this.jab ? .094 : .154 + .115 * this.run));
-    const lean = .122 + .139 * F - .146 * this.high + .075 * this.run;
+    // Под высокий мяч плечи остаются за тазом, низовой удар накрываем грудью.
+    const lean = pass ? .122 + .139 * F - .146 * this.high + .075 * this.run :
+      C.over + .06 * F - C.lay * this.high + .04 * this.run;
     const shift = side * F;
     V.set(-side * .062 * (1 - cross), .927 + .029 * through - .056 * down,
       (.043 + .106 * F) * (1 - .65 * this.run));

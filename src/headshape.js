@@ -31,6 +31,8 @@
 // кэша стрижек. Челюсть, профиль носа, скулы и мимика ограничены нижней
 // и средней частью лица. Ни одна из этих форм не доходит до причёски.
 import * as THREE from 'three';
+import { carveJaw } from './jawline.js';
+import { prepareSkin } from './skin-light.js';
 
 export const HEADSHAPE = {
   // Размах каждой формы, доля размера. Влияние идёт от −1 до +1, поэтому
@@ -109,109 +111,188 @@ export function headShapeOf(look) {
   return out;
 }
 
-// На телеэфире глаз занимает долю пикселя. Сохраняем те же силуэт,
-// шов развёртки и линии глаз и рта, прореживаем остальные ряды.
-// Обе сетки одни на всю команду, порядок и веса морфов совпадают.
-// Вершины в дальнем варианте перенумерованы плотно: у three.js текстура
-// морфов выделяется по числу вершин, даже если индекс использует лишь часть.
+// Три подробности на всю команду. Полная сетка нужна портрету, средняя
+// повтору и празднованию, дальняя эфиру. Вершины собираются в клетки, от каждой
+// остаётся одна, настоящая: на ней те же развёртка, метки и формы, поэтому при
+// наезде камеры лицо не сдвигается. Перенумерованы они плотно: у three.js текстура
+// форм выделяется по числу вершин, даже если индекс берёт лишь часть.
 const levels = new WeakMap();
+const TAU=2*Math.PI, FIELD_SHAPES=4;
 
-function fieldHead(close) {
-  const { uv, uv1, position } = close.attributes;
-  const count=position.count;
-  const mapped = new Uint32Array(count);
-  const groups=new Map(), keep=[];
-  for (let i=0; i<count; i++) {
-    const u=uv.getX(i), v=uv.getY(i);
-    const y=1.815-.241*v;
-    const a=Math.min(u-.5,1.5-u);
-    let to;
-    const tag=uv1.getX(i);
-    // С дальнего плана ресницы меньше пикселя. У ушной раковины
-    // сохраняем только основание, наружный край, складку и центр.
-    // Губы на дистанции сведены в одну линию. Убираем всю полость
-    // вместе с зубами и языком. Крайние треугольники не тянем к макушке.
-    if((tag>=3 && tag<8) || tag>=12) { mapped[i]=0xffffffff; continue; }
-    if(tag<0) {
-      // В горловине достаточно трёх сечений. Выше сохраняем
-      // поперечные ряды, которые движутся за подбородком.
-      const row=tag===-1 ? Math.round(45*(position.getY(i)-1.492)) : Math.round(-tag*6);
-      const key='neck/'+row+'/'+Math.round((u-.5)*29);
-      to=groups.get(key);
-      if (to===undefined) groups.set(key,keep.length);
-    }
-    if(tag>=1 && tag<3) {
-      const key='ear/'+Math.sign(position.getX(i))+'/'+(1-uv1.getY(i));
-      to=groups.get(key);
-      if (to===undefined) groups.set(key,keep.length);
-    }
-    if (tag>8 && v>.0001 && v<.9999) {
-      const row=Math.abs(y-1.6885)<.0035 ? 'e' : Math.abs(y-1.6265)<.0016 ?
-        'm' : (y>1.6885?'b':y>1.6265?'a':'j')+Math.round(110*(y-1.575));
-      const col=a<.16 ? Math.round((u-.5)*69) : Math.round((u-.5)*42)+99;
-      const key=row+'/'+col;
-      to=groups.get(key);
-      if (to===undefined) groups.set(key,keep.length);
-    }
-    if (to===undefined) {
-      to=keep.length;
-      keep.push(i);
-    }
-    mapped[i]=to;
+function thin(close, key) {
+  const p=close.attributes.position, count=p.count;
+  const cells=new Map(), cell=new Int32Array(count).fill(-1);
+  for(let i=0;i<count;i++) {
+    const k=key(i);
+    if(k===null) continue;
+    let c=cells.get(k);
+    if(c===undefined) cells.set(k,c=cells.size);
+    cell[i]=c;
+  }
+  // На шве развёртки вершины лежат парами. Середины клеток с двух сторон
+  // совпадают, значит и выбор один и тот же, щели между половинами лица нет.
+  const size=cells.size, sum=new Float64Array(size*4), best=new Float64Array(size).fill(Infinity), keep=new Uint32Array(size);
+  for(let i=0;i<count;i++) {
+    const c=4*cell[i];
+    if(c<0) continue;
+    sum[c]+=p.getX(i); sum[c+1]+=p.getY(i); sum[c+2]+=p.getZ(i); sum[c+3]++;
+  }
+  for(let i=0;i<count;i++) {
+    const c=cell[i];
+    if(c<0) continue;
+    const n=sum[4*c+3], d=(p.getX(i)-sum[4*c]/n)**2+(p.getY(i)-sum[4*c+1]/n)**2+(p.getZ(i)-sum[4*c+2]/n)**2;
+    if(d<best[c]-1e-12) { best[c]=d; keep[c]=i; }
   }
   const index=[], src=close.index.array;
-  for(let i=0; i<src.length; i+=3) {
-    const a=mapped[src[i]], b=mapped[src[i+1]], c=mapped[src[i+2]];
-    if(a!==b && b!==c && c!==a && Math.max(a,b,c)<keep.length) index.push(a,b,c);
+  for(let i=0;i<src.length;i+=3) {
+    const a=cell[src[i]], b=cell[src[i+1]], c=cell[src[i+2]];
+    if(a!==b && b!==c && c!==a && Math.min(a,b,c)>=0) index.push(a,b,c);
   }
-  const far = new THREE.BufferGeometry();
-  function pick(a) {
-    const stride=a.itemSize;
-    const data=new a.array.constructor(keep.length*stride);
-    for(let i=0; i<keep.length; i++) {
-      for(let j=0; j<stride; j++) data[i*stride+j]=a.array[keep[i]*stride+j];
-    }
-    const attr=new THREE.BufferAttribute(data,stride,a.normalized);
-    attr.name=a.name;
+  const pick=from=>{
+    const stride=from.itemSize, data=new from.array.constructor(size*stride);
+    for(let i=0;i<size;i++) for(let j=0;j<stride;j++) data[i*stride+j]=from.array[keep[i]*stride+j];
+    const attr=new THREE.BufferAttribute(data,stride,from.normalized);
+    attr.name=from.name;
     return attr;
-  }
-  for(const [key,attr] of Object.entries(close.attributes)) far.setAttribute(key,pick(attr));
-  far.setIndex(index);
-  far.morphTargetsRelative=true;
-  for(const [key,attrs] of Object.entries(close.morphAttributes)) far.morphAttributes[key]=attrs.map(pick);
-  const pair={close,far};
-  levels.set(close,pair);
-  levels.set(far,pair);
+  };
+  const geo=new THREE.BufferGeometry();
+  for(const [name,attr] of Object.entries(close.attributes)) geo.setAttribute(name,pick(attr));
+  geo.setIndex(index);
+  geo.morphTargetsRelative=true;
+  for(const [name,attrs] of Object.entries(close.morphAttributes)) geo.morphAttributes[name]=attrs.map(pick);
+  return geo;
 }
 
+export function headLevels(close) {
+  const {uv,uv1,position:p,normal:n}=close.attributes;
+  // Развёртка начинается посередине лица и там же кончается. Две крайние
+  // колонки всегда отдельные, иначе между половинами лица останется щель.
+  const angle=i=>{const u=uv.getX(i);return (u<1 ? u-.5 : u-1.5)*TAU;};
+  const column=(i,step)=>{const u=uv.getX(i);return u<.5001 ? 'L' : u>1.4999 ? 'R' : Math.round((u-.5)*TAU/step);};
+  // Донышко макушки — отдельный лист, его кольцо повторяет верхний ряд кожи.
+  const crown=i=>uv1.getX(i)===0 ? (p.getY(i)>1.8175 ? 'apex/' : 'ring/') : uv1.getX(i)>8 && uv.getY(i)<.004 && 'top/';
+  // Нижний край шеи остаётся на месте, а дно под воротом не нужно вовсе.
+  const throat=(i,row,step)=>p.getY(i)>1.4925 ? 'neck/'+row+'/'+column(i,step) : uv.getY(i)<1.33 ? null : 'hem/'+column(i,step);
+  // Две стороны раковины почти касаются, поэтому клетки у них разные.
+  const shell=(i,step)=>'ear/'+Math.round(p.getX(i)/step)+'/'+Math.round(p.getY(i)/step)+'/'+Math.round(p.getZ(i)/step)+(p.getX(i)*n.getX(i)>0);
+  // Наружу смотрит грань или внутрь рта: зубы и дёсны изнутри не видны.
+  const facing=i=>p.getX(i)*n.getX(i)+(p.getZ(i)-.045)*n.getZ(i);
+
+  // Повтор: точка экрана от двух до семи миллиметров. Мелкие клетки только у
+  // век, губ и носа, остальное держит силуэт.
+  const mid=thin(close,i=>{
+    const tag=uv1.getX(i), v=uv.getY(i), x=1000*p.getX(i), y=1000*p.getY(i), z=1000*p.getZ(i);
+    if(tag<0) return throat(i,Math.round(y/9),.16);
+    if(crown(i)) return crown(i)+column(i,.14);
+    if(tag<3) return shell(i,.004);
+    // Ресницы, край губ и полость рта целиком: стоит проредить любой из них, и
+    // зубы видны сквозь губу или спрятаны за щекой.
+    if(tag<9.995 || (tag>=12 && tag<14)) return 'edge/'+i;
+    if(tag<12) {
+      const h=126.5-241*v, round=Math.abs(angle(i))*88;
+      const [wide,tall]=Math.abs(h-2)<15 && round>16 && round<68 ? [2.1,1.3] : h>-78 && h<-46 && round<46 ? [2.6,1.7] :
+        h>-48 && h<4 && round<30 ? [2.6,2.5] : h<28 && round<105 ? [5.6,5.2] : [14,11];
+      return wide+'/'+column(i,wide/88)+'/'+Math.round(h/tall);
+    }
+    if(tag>=22 && tag<23) return 'tongue/'+Math.round(x/4)+'/'+Math.round(y/4)+'/'+Math.round(z/4);
+    if(facing(i)<-.004) return null;
+    const place='/'+tag+(facing(i)>.016)+Math.round(x/3)+'/'+Math.round(z/3)+'/';
+    return tag<22 ? 'tooth'+place+Math.round((uv.getX(i)-.5)*35)+'/'+Math.round(3*uv1.getY(i)) : 'gum'+place+Math.round(3*uv1.getY(i));
+  });
+
+  // Эфир: точка от семи миллиметров. Остаются силуэт, линии глаз и рта, без
+  // ресниц и полости рта.
+  const far=thin(close,i=>{
+    const tag=uv1.getX(i), u=uv.getX(i), v=uv.getY(i);
+    if((tag>=3 && tag<8) || tag>=12) return null;
+    // В горловине достаточно трёх сечений. Выше остаются ряды, которые
+    // движутся за подбородком.
+    if(tag<0) return throat(i,tag===-1 ? Math.round(45*(p.getY(i)-1.492)) : Math.round(-tag*6),TAU/29);
+    if(crown(i)) return crown(i)+column(i,TAU/42);
+    if(tag<3) return shell(i,.0082);
+    if(v>=.9999) return 'edge/'+i;
+    const y=1.815-.241*v, a=Math.min(u-.5,1.5-u);
+    const row=Math.abs(y-1.6885)<.0035 ? 'e' : Math.abs(y-1.6265)<.0016 ? 'm' :
+      (y>1.6885?'b':y>1.6265?'a':'j')+Math.round(110*(y-1.575));
+    return row+'/'+(a<.16 ? column(i,TAU/69) : Math.round((u-.5)*42)+99);
+  });
+  return {close,mid,far};
+}
+
+// Границы с запасом в обе стороны: на медленном наезде сетка не мигает. Издали
+// видны только ширина, высота, челюсть и крик, остальные формы видеокарта
+// пропускает. Число форм у самой сетки прежнее: от него зависит программа.
 export function chooseHead(mesh, range) {
-  const pair=levels.get(mesh.geometry);
-  if(!pair) return;
-  // Небольшой гистерезис при наезде камеры. Материал и программа не меняются.
-  if(range<13) mesh.geometry=pair.close;
-  if(range>15) mesh.geometry=pair.far;
+  const set=levels.get(mesh.geometry);
+  if(!set) return;
+  if(range<4.3 || (range<4.8 && mesh.geometry===set.close)) mesh.geometry=set.close;
+  else if(range<13 || (range<15 && mesh.geometry!==set.far)) mesh.geometry=set.mid;
+  else mesh.geometry=set.far;
+  const {shapes}=mesh.material.userData;
+  if(shapes) shapes.value=mesh.geometry===set.far ? FIELD_SHAPES : 99;
 }
 
 // Нормали тоже участвуют в мимике. Оставлять исходные при разном
 // рельефе носа и скул означало бы неподвижный блик на движущемся лице.
-function shapeNormals(geo, shapes) {
-  const copy = new THREE.BufferGeometry();
-  copy.setIndex(geo.index);
-  const p=geo.attributes.position;
-  const base = new THREE.BufferAttribute(new Float32Array(p.count*3),3);
-  copy.setAttribute('position',base);
-  for(let i=0;i<p.count;i++) base.setXYZ(i,p.getX(i),p.getY(i),p.getZ(i));
-  const rest=base.array.slice();
-  copy.computeVertexNormals();
-  const initial=copy.attributes.normal.array.slice();
+//
+// На стыке лица с шеей и на шве развёртки вершины лежат парами. Если в покое
+// их нормали равны, поверхность там гладкая, и поправку пара получает общую.
+// Иначе у каждого личного черепа на затылке видна косая черта. Форма обычно
+// трогает малую часть головы, поэтому считаем только задетые треугольники.
+export function shapeNormals(geo, shapes) {
+  const p=geo.attributes.position.array, count=p.length/3, index=geo.index.array;
+  const n=geo.attributes.normal, twin=new Uint32Array(count), seen=new Map();
+  for(let i=0;i<count;i++) {
+    const j=i*3;
+    let key=Math.imul(Math.round(p[j]*1e6),73856093)^Math.imul(Math.round(p[j+1]*1e6),19349663)^Math.imul(Math.round(p[j+2]*1e6),83492791);
+    twin[i]=i;
+    for(;;key=key+1|0) {
+      const k=seen.get(key);
+      if(k===undefined) { seen.set(key,i); break; }
+      if(p[k*3]===p[j] && p[k*3+1]===p[j+1] && p[k*3+2]===p[j+2] &&
+        n.getX(k)*n.getX(i)+n.getY(k)*n.getY(i)+n.getZ(k)*n.getZ(i)>.995) { twin[i]=k; break; }
+    }
+  }
+  const cross=(v,t,out)=>{
+    const a=index[t]*3, b=index[t+1]*3, c=index[t+2]*3;
+    const x=v[c]-v[b], y=v[c+1]-v[b+1], z=v[c+2]-v[b+2];
+    const u=v[a]-v[b], w=v[a+1]-v[b+1], q=v[a+2]-v[b+2];
+    out[0]=y*q-z*w; out[1]=z*u-x*q; out[2]=x*w-y*u;
+  };
+  const face=new Float32Array(index.length), sum=new Float32Array(count*3), f=[0,0,0];
+  for(let t=0;t<index.length;t+=3) {
+    cross(p,t,f);
+    for(let k=0;k<3;k++) {
+      face[t+k]=f[k];
+      for(let v=0;v<3;v++) sum[twin[index[t+v]]*3+k]+=f[k];
+    }
+  }
+  const moved=new Float32Array(count*3), add=new Float32Array(count*3), hit=new Uint8Array(count);
   return shapes.map(shape=>{
-    for(let i=0;i<rest.length;i++) base.array[i]=rest[i]+shape.array[i];
-    copy.computeVertexNormals();
-    const delta=copy.attributes.normal.array.slice();
-    for(let j=0;j<delta.length;j++) delta[j]-=initial[j];
-    const a=new THREE.BufferAttribute(delta,3);
-    a.name=shape.name;
-    return a;
+    const d=shape.array, delta=new Float32Array(count*3);
+    add.fill(0); hit.fill(0);
+    for(let i=0;i<moved.length;i++) moved[i]=p[i]+d[i];
+    for(let t=0;t<index.length;t+=3) {
+      let still=true;
+      for(let v=0;v<3 && still;v++) { const j=index[t+v]*3; still=!d[j] && !d[j+1] && !d[j+2]; }
+      if(still) continue;
+      cross(moved,t,f);
+      for(let v=0;v<3;v++) {
+        const i=twin[index[t+v]];
+        hit[i]=1;
+        for(let k=0;k<3;k++) add[i*3+k]+=f[k]-face[t+k];
+      }
+    }
+    for(let i=0;i<count;i++) {
+      const j=twin[i]*3;
+      if(!hit[twin[i]]) continue;
+      const x=sum[j], y=sum[j+1], z=sum[j+2], u=x+add[j], v=y+add[j+1], w=z+add[j+2];
+      const a=1/(Math.hypot(x,y,z)||1), b=1/(Math.hypot(u,v,w)||1);
+      delta[i*3]=u*b-x*a; delta[i*3+1]=v*b-y*a; delta[i*3+2]=w*b-z*a;
+    }
+    const attr=new THREE.BufferAttribute(delta,3);
+    attr.name=shape.name;
+    return attr;
   });
 }
 
@@ -235,6 +316,8 @@ export function buildHeadMorphs(gltf) {
   }
 
   const geo = head.geometry;
+  geo.userData.rest = carveJaw(geo);
+  prepareSkin(geo);
   const pos = geo.getAttribute('position');
   const n = pos.count;
   const A = HEADSHAPE.amp;
@@ -297,7 +380,10 @@ export function buildHeadMorphs(gltf) {
     }
     wide[j]=x*A.wide;
     long[j+1]=(y-HEADSHAPE.boneY)*A.long;
-    const low=1-smooth((y-HEADSHAPE.jawFull)/(HEADSHAPE.jawTop-HEADSHAPE.jawFull));
+    // Угол челюсти кончается под мочкой. Дальше к затылку форма гаснет, иначе
+    // под волосами проступает косая складка вдоль стыка головы и шеи.
+    const rear=1-smooth((Math.atan2(ax,z+.0082)-1.42)/.56);
+    const low=rear*(1-smooth((y-HEADSHAPE.jawFull)/(HEADSHAPE.jawTop-HEADSHAPE.jawFull)));
     const chin=smooth((z-.022)/.055);
     jaw[j]=x*A.jaw*low*(1-.32*chin)*.69;
     jaw[j+2]=(z-zc)*.046*low;
@@ -474,10 +560,22 @@ export function buildHeadMorphs(gltf) {
   // воротнику затухают и личные пропорции, и движение при крике.
   // Положение костей отдельно задают веса, записанные в модель.
   for(const i of throat) {
-    const edge=jawEdge.get(uv.getX(i)), w=-1-uv1.getX(i);
-    if(!w || edge==null) continue;
+    const u=uv.getX(i), edge=jawEdge.get(u), w=-1-uv1.getX(i);
+    if(edge==null) continue;
     const j=i*3,k=edge*3;
-    for(const shape of [wide,long,jaw,cheek,lips,mandible,muzzle,uneven,shout,press,smileLift,jawOpen]){
+    // На крике подбородок отходит к самому кадыку. Если нижние ряды
+    // стоят, кожа под ним выворачивается наизнанку. Гортань опускается
+    // вместе с челюстью, а назад уходит только край у подбородка.
+    const front=1-smooth((Math.abs(u%1-.5)-.10)/.16);
+    const sag=w+(1-w)*.27*front*smooth((pos.getY(i)-1.530)/.026);
+    const back=THREE.MathUtils.lerp(w,w**2.5,front);
+    for(const shape of [shout,jawOpen]){
+      shape[j]=shape[k]*w;
+      shape[j+1]=shape[k+1]*sag;
+      shape[j+2]=shape[k+2]*back;
+    }
+    if(!w) continue;
+    for(const shape of [wide,long,jaw,cheek,lips,mandible,muzzle,uneven,press,smileLift]){
       shape[j]=shape[k]*w;
       shape[j+1]=shape[k+1]*w;
       shape[j+2]=shape[k+2]*w;
@@ -495,16 +593,20 @@ export function buildHeadMorphs(gltf) {
     return a;
   };
   geo.morphAttributes.position = [
-    mk(wide, 'wide'), mk(long, 'long'), mk(jaw, 'jaw'),
+    // Первые FIELD_SHAPES форм работают и на общем плане.
+    mk(wide, 'wide'), mk(long, 'long'), mk(jaw, 'jaw'), mk(shout, 'shout'),
     mk(profile, 'profile'), mk(cheek, 'cheek'), mk(wing, 'wing'),
     mk(orbit, 'orbit'), mk(lips, 'lips'), mk(mandible, 'chin'),
-    mk(muzzle, 'mouth'), mk(uneven, 'asymmetry'), mk(shout, 'shout'),
+    mk(muzzle, 'mouth'), mk(uneven, 'asymmetry'),
     mk(press,'press'), mk(smileLift,'smile'),
     mk(jawOpen,'jawOpen'), mk(pucker,'mouthPucker'), mk(upperLip,'mouthUpperUp'),
     mk(lowerLip,'mouthLowerDown'), mk(tongue,'tongueUp'),
   ];
   geo.morphAttributes.normal=shapeNormals(geo,geo.morphAttributes.position);
-  if (uv1 && geo.index) fieldHead(geo);
+  if (uv1 && geo.index) {
+    const set=headLevels(geo);
+    for(const level of Object.values(set)) levels.set(level,set);
+  }
   head.updateMorphTargets();
 
   if (!gltf.userData) gltf.userData = {};

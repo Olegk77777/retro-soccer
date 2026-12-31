@@ -10,16 +10,19 @@ registerHooks({resolve(id,ctx,next){
 }});
 const {GLTFLoader}=await import('../vendor/jsm/loaders/GLTFLoader.js');
 const body=await import('../src/sleeves.js');
+const {CONFIG}=await import('../src/config.js');
+const {Vector3}=await import('../vendor/three.core.js');
 const data=readFileSync(new URL('../models/player.glb',import.meta.url));
 const loader=new GLTFLoader().register(()=>({name:'geometry-only',loadTexture:async()=>null}));
 const gltf=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
 const meshes={};
-let hips;
+let bones;
 gltf.scene.traverse(o=>{
   if(!o.isMesh)return;
   meshes[o.material.name]=o.geometry;
-  if(o.material.name==='kit')hips=o.skeleton.bones.findIndex(b=>b.name.endsWith('Hips'));
+  if(o.material.name==='kit')bones=o.skeleton.bones.map(b=>b.name.replace('mixamorig',''));
 });
+const hips=bones.indexOf('Hips');
 await body.prepareBody(gltf);
 
 function player(style,keeper=false) {
@@ -81,14 +84,13 @@ function shell(geo,skin) {
       edges.set(key,pair);
     }
   }
-  assert.ok(edges.size>3000);
   for(const [key,[a,b]] of edges)assert.ok(a===1&&b===1,'Край или наложение у '+key+' ('+a+', '+b+')');
 }
 
-test('Летняя и длинная выкройки сшиты на обоих расстояниях, обе кисти замкнуты',()=>{
+test('Летняя и длинная выкройки сшиты на трёх расстояниях, обе кисти замкнуты',()=>{
   for(const style of ['short','long']){
     const p=player(style);
-    for(const distance of [1,45]){
+    for(const distance of [1,20,45]){
       body.chooseBody(p.kitMesh,distance);
       body.chooseBody(p.skinMesh,distance);
       shell(p.kitMesh.geometry,false);
@@ -97,30 +99,98 @@ test('Летняя и длинная выкройки сшиты на обоих
   }
 });
 
-test('Смена крупности сохраняет выкройку, руки вратаря и общий буфер вершин',()=>{
+test('Смена крупности сохраняет выкройку и руки вратаря, на границе план не мигает',()=>{
   for(const style of ['short','long','winter','keeper']){
     const p=player(style,style==='keeper');
     for(const mesh of [p.kitMesh,p.skinMesh]){
-      const close=mesh.geometry;
-      body.chooseBody(mesh,40);
-      const far=mesh.geometry;
-      assert.ok(far.index.count<.57*close.index.count);
-      assert.equal(far.attributes.position,close.attributes.position);
-      assert.ok(far.index.array.every(i=>i<far.attributes.position.count));
-      body.chooseBody(mesh,14);
-      assert.equal(mesh.geometry,far);
-      body.chooseBody(mesh,1);
-      assert.equal(mesh.geometry,close);
-      body.chooseBody(mesh,14);
-      assert.equal(mesh.geometry,close);
-      if(mesh===p.skinMesh && style!=='short')for(const geo of [far,close]){
+      const at=range=>(body.chooseBody(mesh,range),mesh.geometry);
+      const close=at(1), field=at(20), distant=at(40);
+      assert.ok(field.index.count<.57*close.index.count);
+      assert.equal(field.attributes.position,close.attributes.position);
+      // Общий план хранит только свои точки, все атрибуты на месте.
+      const count=distant.attributes.position.count;
+      assert.equal(Math.max(...distant.index.array),count-1);
+      assert.ok(count<2700,'Точек '+count);
+      for(const [name,a] of Object.entries(close.attributes)){
+        const b=distant.attributes[name];
+        assert.deepEqual([b.count,b.itemSize,b.normalized,b.array.constructor],[count,a.itemSize,a.normalized,a.array.constructor]);
+      }
+      assert.equal(at(27),distant);
+      assert.equal(at(25),field);
+      assert.equal(at(27),field);
+      assert.equal(at(14),field);
+      assert.equal(at(1),close);
+      assert.equal(at(14),close);
+      assert.equal(at(27),field);
+      // На кадре 4К та же фигура вдвое крупнее, общий план начинается дальше.
+      const height=CONFIG.render.targetHeight;
+      CONFIG.render.targetHeight=2160;
+      assert.equal(at(45),field);
+      assert.equal(at(60),distant);
+      CONFIG.render.targetHeight=height;
+      if(mesh===p.skinMesh && style!=='short')for(const geo of [distant,field,close]){
         const exposed=geo.index.array.some(i=>{
           const x=Math.abs(geo.attributes.position.getX(i));
-          return x>.43 && (style==='keeper'||x<.70);
+          return x>.43 && (style==='keeper'||x<(geo===distant ? .57:.70));
         });
         assert.ok(!exposed,'Под рукавом видна вторая поверхность');
       }
+      at(1);
     }
+  }
+});
+
+test('Посадка для поднятых рук берёт верные кости и не расходится по швам',()=>{
+  // Эти номера записаны в шейдерах, src/sleeves.js и src/cloth.js.
+  for(const [i,name] of Object.entries({3:'Spine2',8:'LeftArm',9:'LeftForeArm',12:'RightArm',13:'RightForeArm'}))
+    assert.equal(bones[i],name);
+  const {position:p,_lift:d}=meshes.kit.attributes, seam=new Map();
+  let most=0, hem=0;
+  for(let i=0;i<p.count;i++) {
+    const at=[p.getX(i),p.getY(i),p.getZ(i)], move=[d.getX(i),d.getY(i),d.getZ(i)], key=at.join('/');
+    if(!seam.has(key))seam.set(key,move.join('/'));
+    assert.equal(seam.get(key),move.join('/'),'Шов разойдётся при поднятой руке '+key);
+    if(at[1]<.6)assert.deepEqual(move,[0,0,0]);
+    most=Math.max(most,Math.hypot(...move));
+    if(at[1]>.8 && at[1]<.93 && Math.hypot(...move)>0)hem=Math.max(hem,at[1]+move[1]);
+  }
+  assert.ok(most>.04 && most<.17,'Рукав сдвигается на '+most);
+  assert.ok(hem<1,'Подол открыл бы пояс шорт: '+hem);
+});
+
+test('Изнанка короткого рукава идёт за его лицом и уходит в тень',()=>{
+  const {position:p,uv,uv1,_lift:d,color}=meshes.kit.attributes, face=[], inside=[];
+  for(let i=0;i<p.count;i++) {
+    // Последняя десятая ширины рукава на атласе отдана подгибу. Самое
+    // дальнее кольцо закрыто рукой, его не сверяем.
+    const along=uv.getX(i)*4;
+    if(Math.round(uv1.getY(i))!==-1 || along<.62 || along>.958)continue;
+    (along>.905 ? inside:face).push({i,v:new Vector3().fromBufferAttribute(p,i),
+      move:new Vector3().fromBufferAttribute(d,i)});
+  }
+  assert.ok(inside.length>200 && face.length>300);
+  for(const o of inside) {
+    const pair=face.reduce((a,b)=>a.v.distanceToSquared(o.v)<b.v.distanceToSquared(o.v)?a:b);
+    assert.ok(pair.v.distanceTo(o.v)<.009,'Подгиб отстал от рукава на '+pair.v.distanceTo(o.v));
+    assert.ok(pair.move.distanceTo(o.move)<.006,'С поднятой рукой подгиб пройдёт насквозь: '+pair.move.distanceTo(o.move));
+    assert.ok(color.getX(o.i)<.55,'Внутри рукава светло '+color.getX(o.i));
+  }
+});
+
+test('Длинный рукав собирается над манжетой и не ложится на неё',()=>{
+  const {position:p,uv,uv1}=meshes.kit.attributes;
+  for(const side of [1,-1]) {
+    // Манжета занимает конец рукава на атласе, шов у .77.
+    let sleeve=0, wide=0, cuff=1, narrow=0;
+    for(let i=0;i<p.count;i++) {
+      const x=p.getX(i)*side, along=uv.getX(i)*4;
+      if(Math.round(uv1.getY(i))!==-2 || x<.62)continue;
+      const r=Math.hypot(p.getY(i)-(1.4402-.0306*(x-.5124)),p.getZ(i));
+      if(along<.76){sleeve=Math.max(sleeve,x);wide=Math.max(wide,r);}
+      else if(along>.9){cuff=Math.min(cuff,x);narrow=Math.max(narrow,r);}
+    }
+    assert.ok(sleeve<cuff+.004,'Рукав лежит на манжете на '+(sleeve-cuff));
+    assert.ok(wide>narrow+.01,'Над манжетой нет сборок: '+wide+' и '+narrow);
   }
 });
 
@@ -135,7 +205,7 @@ test('Отворот ниже колена, обе кисти размечены
   assert.ok(nails.every(n=>n>=20),'Не размечена тыльная сторона пальцев');
   assert.ok(hips>=0);
   for(const near of [true,false]){
-    body.chooseBody(p.kitMesh,near?1:32);
+    body.chooseBody(p.kitMesh,near?1:20);
     const geo=p.kitMesh.geometry;
     const {position:v,skinIndex,skinWeight}=geo.attributes;
     function hip(i) {
@@ -158,14 +228,16 @@ test('Отворот ниже колена, обе кисти размечены
   }
 });
 
-test('На общем плане тело и одежда укладываются в бюджет прежней модели',()=>{
-  for(const [style,limit] of [['short',18122],['long',18782],['keeper',16194]]){
+test('Чем дальше фигура, тем меньше треугольников',()=>{
+  for(const [style,kit,skin] of [['short',3000,1100],['long',3200,1100],['keeper',3200,500]]){
     const p=player(style,style==='keeper');
-    let total=0;
-    for(const mesh of [p.kitMesh,p.skinMesh]){
-      body.chooseBody(mesh,28);
-      total+=mesh.geometry.index.count/3;
-    }
-    assert.ok(total<=limit,style+' · '+total);
+    const size=range=>[p.kitMesh,p.skinMesh].map(mesh=>{
+      body.chooseBody(mesh,range);
+      return mesh.geometry.index.count/3;
+    });
+    const [near,mid,far]=[1,20,30].map(size);
+    assert.ok(mid[0]+mid[1]<20000,style+' · средний план '+mid);
+    assert.ok(far[0]<=kit && far[1]<=skin,style+' · общий план '+far);
+    assert.ok(near[0]>mid[0] && mid[0]>4*far[0]);
   }
 });

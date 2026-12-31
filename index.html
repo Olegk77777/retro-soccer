@@ -89,6 +89,7 @@
       "./src/hair.js": "./src/hair.js?v=whistle160",
       "./src/cloth.js": "./src/cloth.js?v=play142",
       "./src/sleeves.js": "./src/sleeves.js?v=whistle160",
+      "./src/physique.js": "./src/physique.js?v=aaa160",
       "./src/player.js": "./src/player.js?v=whistle160",
       "./src/balance.js": "./src/balance.js?v=contact155",
       "./src/dribble.js": "./src/dribble.js?v=contact155",
@@ -97,7 +98,10 @@
       "./src/inside-foot.js": "./src/inside-foot.js?v=contact155",
       "./src/strike-motion.js": "./src/strike-motion.js?v=contact155",
       "./src/footwork.js": "./src/footwork.js?v=stride155",
+      "./src/gait.js": "./src/gait.js?v=aaa160",
       "./src/fitness.js": "./src/fitness.js?v=play142",
+      "./src/momentum.js": "./src/momentum.js?v=aaa160",
+      "./src/haptics.js": "./src/haptics.js?v=aaa160",
       "./src/player-grip.js": "./src/player-grip.js?v=play142",
       "./src/ground.js": "./src/ground.js?v=contact155",
       "./src/match.js": "./src/match.js?v=crowns98",
@@ -113,6 +117,7 @@
       "./src/replay-director.js": "./src/replay-director.js?v=play142",
       "./src/resolution.js": "./src/resolution.js?v=fps156",
       "./src/replay.js": "./src/replay.js?v=whistle160",
+      "./src/backswing.js": "./src/backswing.js?v=aaa160",
       "./src/field-track.js": "./src/field-track.js?v=play142",
       "./src/field-sound.js": "./src/field-sound.js?v=play142",
       "./src/match-sound.js": "./src/match-sound.js?v=play142",
@@ -153,12 +158,18 @@
       "./src/frame-blend.js": "./src/frame-blend.js?v=whistle160",
       "./src/cover-scene.js": "./src/cover-scene.js?v=aaa160",
       "./src/coach.js": "./src/coach.js?v=aaa160",
+      "./src/drill-rules.js": "./src/drill-rules.js?v=aaa160",
+      "./src/drills.js": "./src/drills.js?v=aaa160",
+      "./src/drills-view.js": "./src/drills-view.js?v=aaa160",
       "./src/goal.js": "./src/goal.js?v=play142",
       "./src/corners.js": "./src/corners.js?v=play142",
+      "./src/boot.js": "./src/boot.js?v=aaa160",
       "./src/kitnum.js": "./src/kitnum.js?v=play142",
       "./src/body-light.js": "./src/body-light.js?v=play142",
       "./src/fabric.js": "./src/fabric.js?v=play142",
       "./src/headshape.js": "./src/headshape.js?v=whistle160",
+      "./src/jawline.js": "./src/jawline.js?v=aaa160",
+      "./src/skin-light.js": "./src/skin-light.js?v=aaa160",
       "./src/line-flags.js": "./src/line-flags.js?v=play142",
       "./src/officials.js": "./src/officials.js?v=play142",
       "./src/advantage.js": "./src/advantage.js?v=play142",
@@ -201,6 +212,7 @@
       "./src/pitch-relief.js": "./src/pitch-relief.js?v=play142",
       "./src/reflections.js": "./src/reflections.js?v=play142",
       "./src/ball-spin.js": "./src/ball-spin.js?v=play142",
+      "./src/ball-air.js": "./src/ball-air.js?v=aaa160",
       "./src/bench.js": "./src/bench.js?v=play142",
       "./src/bench-view.js": "./src/bench-view.js?v=play142",
       "./src/change-scene.js": "./src/change-scene.js?v=play142",
@@ -442,6 +454,13 @@
       touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
     }
     .touch #nameplate { bottom: 37px; font-size: clamp(14px, 2.25cqh, 18px); }
+    /* Форма дня. В обычной стрелки нет, крайние смотрят прямо вверх и вниз. */
+    #np-form { display: none; align-self: center; width: .62em; height: .72em; margin-right: .7em;
+      clip-path: polygon(50% 0, 100% 50%, 69% 50%, 69% 100%, 31% 100%, 31% 50%, 0 50%); }
+    #np-form[data-form="2"] { display: block; background: #ff6a4d; }
+    #np-form[data-form="1"] { display: block; background: #ffb547; transform: rotate(45deg); }
+    #np-form[data-form="-1"] { display: block; background: #7fc4ff; transform: rotate(135deg); }
+    #np-form[data-form="-2"] { display: block; background: #b9a6e8; transform: rotate(180deg); }
     .touch #touch-pause {
       width: 44px; height: 44px; top: max(9px, env(safe-area-inset-top));
       right: max(13px, env(safe-area-inset-right));
@@ -581,6 +600,7 @@
   <link rel="stylesheet" href="./styles/lobby.css?v=play142">
   <link rel="stylesheet" href="./styles/menu.css?v=play142">
   <link rel="stylesheet" href="./styles/cup.css?v=crowns98">
+  <link rel="stylesheet" href="./styles/drills.css?v=aaa160">
 </head>
 <body class="front">
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
@@ -591,6 +611,7 @@
   <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
   <symbol id="i-tv" viewBox="0 0 24 24"><path d="M2.5 5.5h19v13h-19Zm3 2.6h10v7.8h-10ZM18.6 9v.1m0 3v.1M7 21.5l1.4-3m8.6 3-1.4-3"/></symbol>
   <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></symbol>
+  <symbol id="i-medal" viewBox="0 0 24 24"><path style="fill:var(--tape)" d="M5.4 1h5L12 4.8 13.6 1h5l-3.9 8.2H9.3Z"/><circle style="fill:var(--disc);stroke:var(--edge)" cx="12" cy="15.4" r="6.9" stroke-width="1.5"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
@@ -649,6 +670,7 @@
       <nav class="column rows" id="pause-list" aria-label="Меню паузы">
         <i class="cursor" aria-hidden="true"></i>
         <button type="button" id="pause-resume" class="lead">Продолжить<svg class="glyph" aria-hidden="true"><use href="#i-play"/></svg></button>
+        <button type="button" id="pause-again">Начать заново</button>
         <button type="button" id="pause-plan">Тактика и замены<span></span></button>
         <button type="button" id="pause-review" hidden>Повторы<span></span></button>
         <button type="button" id="pause-roster">Составы<span>Навыки и финты</span></button>
@@ -657,6 +679,12 @@
         <button type="button" id="pause-settings">Настройки<span>Камера, стадион</span></button>
         <button type="button" id="pause-exit"><svg class="glyph" aria-hidden="true"><use href="#i-exit"/></svg>В главное меню</button>
       </nav>
+      <section id="drill-brief" class="pause-facts" aria-label="Задание">
+        <h2></h2>
+        <p></p>
+        <div class="drill-keys"></div>
+        <ul class="drill-tiers" aria-label="Медали"></ul>
+      </section>
       <section class="pause-facts" aria-label="Сводка матча">
         <div id="pause-summary">
           <span id="ps-home-mark"></span><span id="ps-home"></span><strong id="ps-score"></strong>
@@ -726,7 +754,7 @@
     </div>
     <div id="mc-venue"></div>
   </div>
-  <div id="nameplate"><span id="np-mark"></span><span id="np-num"></span><span id="np-name"></span><span id="np-energy" aria-hidden="true"><i></i><i></i></span></div>
+  <div id="nameplate"><span id="np-mark"></span><span id="np-num"></span><span id="np-name"></span><span id="np-form" aria-hidden="true"></span><span id="np-energy" aria-hidden="true"><i></i><i></i></span></div>
   <canvas id="radar"></canvas>
   <section id="stats-card" role="dialog" aria-labelledby="report-title">
     <h2 id="report-title">Статистика</h2>
@@ -736,6 +764,7 @@
       <button type="button" id="report-plan">ТАКТИКА И ЗАМЕНЫ</button>
       <button type="button" id="report-review" hidden>ПОВТОР</button>
       <button type="button" id="report-penalties" hidden>ПЕНАЛЬТИ</button>
+      <button type="button" id="report-drill" hidden><b></b><span></span></button>
       <button type="button" id="report-menu">В МЕНЮ</button>
     </div>
     <div class="report-panel">
@@ -914,6 +943,27 @@
   <button type="button" id="coach" tabindex="-1" hidden>
     <span class="caps"></span><b></b><span></span><svg class="glyph" aria-hidden="true"><use href="#i-check"/></svg>
   </button>
+  <!-- Тренировка поверх поля: счёт попытки, задание и ответ, итог. -->
+  <div id="drill-tv" hidden>
+    <b id="drill-title"></b><output id="drill-score"></output><span id="drill-medals"></span><time id="drill-time"></time>
+  </div>
+  <div id="drill-line" role="status" hidden></div>
+  <button type="button" id="drill-again" aria-label="Начать заново" tabindex="-1"><svg class="glyph" aria-hidden="true"><use href="#i-replay"/></svg></button>
+  <section id="drill-over" role="dialog" aria-modal="true" aria-labelledby="drill-verdict" hidden>
+    <div>
+      <div id="drill-prize"></div>
+      <h2 id="drill-verdict"></h2>
+      <p id="drill-facts"></p>
+      <p id="drill-record"></p>
+      <ul id="drill-ladder" class="drill-tiers" aria-label="Медали"></ul>
+      <nav class="column rows">
+        <i class="cursor" aria-hidden="true"></i>
+        <button type="button" id="drill-retry" class="lead">Ещё раз<svg class="glyph" aria-hidden="true"><use href="#i-replay"/></svg></button>
+        <button type="button" id="drill-next">Дальше<span></span></button>
+        <button type="button" id="drill-back">К списку</button>
+      </nav>
+    </div>
+  </section>
   <button type="button" id="intro-skip" hidden>
     <kbd data-for="keys">Пробел</kbd><kbd data-for="pad" class="round">A</kbd>Пропустить
   </button>
@@ -963,7 +1013,7 @@
         <button id="sg-continue" hidden><b>Продолжить</b><span></span></button>
         <button id="sg-match" aria-controls="competitions" aria-pressed="true"><b>Выбор команд</b><span>Сборные и клубы</span></button>
         <button id="sg-cup" aria-controls="competitions" aria-pressed="false"><b>Турниры</b><span>Кубок мира · Лига корон</span></button>
-        <button id="sg-penalties" aria-controls="pens-menu" aria-pressed="false"><b>Пенальти</b><span>Серия ударов</span></button>
+        <button id="sg-training" aria-controls="training"><b>Тренировка</b><span>Приёмы и эпизоды</span></button>
         <button id="sg-roster" aria-controls="match-book"><b>Составы и альбом</b><span>Навыки</span></button>
         <button id="sg-settings" aria-controls="settings"><b>Настройки</b><span>Звук, картинка, помощь</span></button>
       </div>
@@ -1026,6 +1076,27 @@
         </header>
         <div id="cup-content"></div>
       </div>
+    </section>
+    <section id="training" hidden role="dialog" aria-modal="true" aria-label="Тренировка">
+      <header class="tabs">
+        <button id="training-close" class="back" aria-label="Назад"><svg class="glyph" aria-hidden="true"><use href="#i-left"/></svg><span>Назад</span></button>
+        <button data-section="school" aria-pressed="true">Школа</button>
+        <button data-section="match" aria-pressed="false">Эпизоды</button>
+        <span id="drill-total" title="Медали"><svg class="medal m3" aria-hidden="true"><use href="#i-medal"/></svg><span></span></span>
+      </header>
+      <div id="drill-list" class="column rows">
+        <i class="cursor" aria-hidden="true"></i>
+        <p id="drill-wait" role="status">Загружаем упражнения…</p>
+        <button id="sg-penalties" aria-controls="pens-menu" aria-pressed="false"><b>Серия пенальти</b><svg class="glyph" aria-hidden="true"><use href="#i-right"/></svg></button>
+      </div>
+      <section id="drill-card" aria-live="polite" hidden>
+        <h2 id="drill-name"></h2>
+        <p id="drill-goal"></p>
+        <div id="drill-view"></div>
+        <div id="drill-keys" class="drill-keys"></div>
+        <ul id="drill-tiers" class="drill-tiers" aria-label="Медали"></ul>
+        <button class="primary" id="drill-start"><span>Начать</span><svg class="glyph" aria-hidden="true"><use href="#i-right"/></svg></button>
+      </section>
     </section>
     <div id="kick-wait" class="curtain" hidden>
       <section role="dialog" aria-modal="true" aria-labelledby="kick-title">

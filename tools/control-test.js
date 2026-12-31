@@ -125,3 +125,97 @@ export function checkControls({match:m,input,ball,goals,CONFIG:C}) {
   if(errors.length)throw Error(errors.join('\n'));
   return results;
 }
+
+// Кнопку держат, а соперник на два такта оказывается ближе к мячу. Пас, удар,
+// передача на ход и навес обязаны уйти. Настоящая потеря их гасит, начатый
+// отбор остаётся отбором и после того, как мяч уже выигран.
+export function checkButtons({match:m,input,ball,goals,CONFIG:C}) {
+  const dt=1/60, b=ball.mesh.position, results={}, errors=[];
+  if (!m.teams[0].players[9].steps) throw Error('Нужна вкладка с загруженной моделью');
+  const rng=matchRandom.next, old=Object.getOwnPropertyDescriptor(navigator,'getGamepads');
+  const suspended=input.suspended, human=m.teams.indexOf(m.humanTeam), find=m.updateToucher;
+  const pad={connected:true,axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+  const codes={pass:'KeyS',through:'KeyW',shot:'KeyD',cross:'KeyA'}, ids={pass:0,through:3,shot:1,cross:2};
+  const touch=input.touch, at=(x,y)=>({pointerId:7,clientX:x,clientY:y,timeStamp:1});
+  let owner=null;
+  m.updateToucher=function(step) {
+    find.call(this,step);
+    if(!owner)return;
+    // Худший случай: медленный мяч сразу меняет и командное владение.
+    this.toucher=owner;this.possession=owner.team;
+    for(const q of this._all)q.isToucher=q===owner;
+  };
+  const press=(device,action,on)=>{
+    if(device==='keys')window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code:codes[action]}));
+    else if(device==='pad')pad.buttons[ids[action]]={pressed:on,value:+on};
+    else if(on) {
+      const el=touch.buttons.find(q=>q.dataset.attack===(action==='cross'?'pass':action)), hit={el,x:850,y:400,r:40};
+      touch.hand={id:7,buttons:[hit],size:80};
+      touch.startAction(hit,at(850,400));
+      if(action==='cross')touch.move(at(895,400));
+    } else touch.up(at(action==='cross'?895:850,400),false);
+  };
+  try {
+    input.suspended=false;
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});
+    for(const mode of ['flick','release','tap','stolen','won'])for(const device of ['keys','pad','touch'])
+      for(const action of ['pass','shot','through','cross']) {
+        if(mode==='tap' && device==='pad' || mode==='won' && (device==='touch' || action==='cross' || action==='through'))continue;
+        owner=null;
+        input.clear();pad.buttons.forEach(q=>{q.pressed=false;q.value=0;});
+        matchRandom.next=sequence(38);
+        m.chooseTeam(0);m.kickoff(0);goals.reset();
+        Object.assign(m,{state:'play',opening:5,introCam:null,clock:30,stoppage:0,score:[0,0]});
+        for(const t of m.teams)for(const [j,q] of t.players.entries())
+          q.reset(-t.side*(j?32+j:50),j?-29+j*5.6:0,t.side*Math.PI/2);
+        const p=m.teams[0].players[9], foe=m.teams[1].players[4], keeper=m.teams[0].keeper;
+        p.reset(12,0,Math.PI/2);foe.reset(13.6,.9,-Math.PI/2);
+        m.setControlled(p,.25);
+        b.set(12.56,C.ball.radius,0);ball.vel.set(0,0,0);
+        m.contact(p);m.toucher=p;m.possession=m.teams[0];
+        let sent=-1, shoved=false, order=false, tick=0;
+        const deliver=m.onDelivery;
+        m.onDelivery=function(q,h) {if(q===p && sent<0)sent=tick;return deliver.call(this,q,h);};
+        const run=()=>{
+          foe.kickCooldown=foe.challengeCd=foe.tackleCd=1;
+          input.update(dt);m.update(dt);ball.update(dt);goals.update(dt,m.allPlayers);
+          shoved ||= !!p.challenge;order ||= !!keeper.gkOrder;
+          tick++;
+        };
+        for(let i=0;i<12;i++)run();
+        // Мяч стоит у бутсы. Считаем такты от нажатия.
+        tick=0;
+        if(mode==='won')owner=foe;
+        for(let i=0;mode==='won' && i<20;i++)run();
+        tick=0;
+        const up=mode==='tap'?0:mode==='flick'?8:mode==='release'?4:mode==='stolen'?14:12;
+        const [from,to]=mode==='flick'?[3,5]:mode==='release'?[3,5]:mode==='tap'?[0,2]:mode==='stolen'?[3,99]:[0,0];
+        for(let i=0;i<60;i++) {
+          if(mode==='won')owner=i<6?foe:null;
+          else owner=i>=from && i<to?foe:null;
+          if(i===0)press(device,action,true);
+          if(i===up)press(device,action,false);
+          run();
+          if(sent>=0)break;
+        }
+        m.onDelivery=deliver;
+        // Навес ждёт окно дополнительных нажатий, на экране он уходит сразу.
+        const wait=action==='cross' && device!=='touch' ? Math.ceil(C.cross.tapWindow*60)+2 : 2;
+        const late=Math.max(up,to)+wait, name=[mode,device,action].join(' ');
+        results[name]=sent;
+        if(mode==='stolen' || mode==='won') {
+          if(sent>=0)errors.push(name+': мяч ушёл на такте '+sent);
+        } else if(sent<0 || sent>late)errors.push(name+': такт '+sent+' вместо '+late);
+        if(mode!=='won' && (shoved || order))errors.push(name+(shoved?': толчок вместо передачи':': выбежал вратарь'));
+      }
+  } finally {
+    owner=null;m.updateToucher=find;
+    if(old)Object.defineProperty(navigator,'getGamepads',old);
+    else delete navigator.getGamepads;
+    matchRandom.next=rng;
+    input.clear();input.suspended=suspended;
+    m.chooseTeam(Math.max(0,human));m.kickoff(0);
+  }
+  if(errors.length)throw Error(errors.join('\n'));
+  return results;
+}

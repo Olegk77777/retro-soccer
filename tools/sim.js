@@ -34,7 +34,7 @@ const STAT_KEYS = ['foul','yellow','red','penalty','offside','block','pass', 'pa
   'seq', 'seqPass', 'seqTime', 'seqProg', 'seqLong', 'shotAfter3', 'switchPass', 'flips',
   'oneTwo', 'passKept', 'chain', 'wallOk', 'thirdOk', 'firstPass', 'firstOk', 'diagonal', 'diagonalOk', 'cutback', 'cutbackOk',
   // Ведение: решений «оставляю мяч себе» и из них — в свободную зону
-  'carry', 'carryFree'];
+  'carry', 'carryFree', 'steal'];
 
 function zero2() {
   return [0, 0];
@@ -257,6 +257,7 @@ export async function runSim(opts = {}) {
   function initSeed(i) {
     if (!Number.isFinite(opts.seed)) return;
     matchRandom.next = sequence(opts.seed + i);
+    match.drawDay(opts.seed + i);
   }
   let pendingFrame = null;
   window.requestAnimationFrame = (cb) => { pendingFrame = cb; return 0; };

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { sheets, project, W, H } from './bake-faces.mjs';
+import { sheets, project, W, H, SPAN } from './bake-faces.mjs';
 import { sampleExpression, shotFocus, afterGoal, shoutPause } from '../src/expression.js';
 
 const json=file=>JSON.parse(readFileSync(new URL('../'+file,import.meta.url)));
@@ -39,6 +39,24 @@ test('Уголки рта, зрачки и ноздри попадают в ко
       const pt=project(key,a,y);
       assert.ok(Number.isFinite(pt.x+pt.y+pt.fade) && pt.fade>=0 && pt.fade<=1);
     }
+  }
+});
+
+test('Карта закрывает голову от уха до уха, бейк и шейдер читают одни границы',()=>{
+  const face=readFileSync(new URL('../src/face.js',import.meta.url),'utf8');
+  const [angle,top,bottom]=face.match(/PRINT=\{angle:([\d.]+), top:(-?\d+), bottom:(-?\d+)\}/).slice(1).map(Number);
+  assert.deepEqual({angle,top,bottom},SPAN);
+  // Ухо стоит на 1,4 рад, волосы начинаются не выше 65 мм над глазами.
+  assert.ok(angle>1.6 && top>=70 && bottom<=-114);
+  for(const key of ids) {
+    const jpg=readFileSync(new URL('../textures/faces/'+key+'.jpg',import.meta.url));
+    let at=2;
+    while(jpg[at+1]!==0xc0) at+=2+jpg.readUInt16BE(at+2);
+    assert.deepEqual([jpg.readUInt16BE(at+7),jpg.readUInt16BE(at+5)],[W,H],key);
+    // Сам снимок не заходит туда, где кожа повёрнута ребром или кончился кадр.
+    assert.equal(project(key,1.2,-20).fade,0);
+    assert.equal(project(key,0,60).fade,0);
+    assert.ok(project(key,.6,-30).fade>.95,key);
   }
 });
 

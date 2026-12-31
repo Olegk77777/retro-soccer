@@ -18,6 +18,13 @@ function trafficPace(speed, free) {
   return Math.min(speed, carry.traffic + (top - carry.traffic) * t*t*(3 - 2*t));
 }
 
+// Насколько скорость уже мешает остановиться и повернуть, 0…1.
+export function inertia(speed) {
+  const {share, from, to} = CONFIG.player.ground.mass;
+  const t = share && Math.min(1, Math.max(0, (speed - from) / (to - from)));
+  return share*t*t*(3 - 2*t);
+}
+
 // В повороте сначала гасим старый импульс. Лимит на ДЛИНУ изменения
 // скорости (диагональ не быстрее). Небольшие доводки остаются отзывчивыми.
 export function drive(p, vx, vz, dt, urgent, sprint = false) {
@@ -58,8 +65,24 @@ export function drive(p, vx, vz, dt, urgent, sprint = false) {
     1 - Math.exp(-(urgent ? CONFIG.player.approach.accel : CONFIG.player.accel) * dt),
     (accel * grip * dt * (urgent ? C.burst : 1)) / Math.max(0.001, Math.hypot(dx, dz))
   );
-  v.x += dx * k;
-  v.z += dz * k;
+  let x = dx * k, z = dz * k;
+  // Весит только бег. У человека срочный шаг без рывка — это приём и замах,
+  // им точность нужнее. У ИИ срочным отмечен любой рывок.
+  const run = sprint || !urgent || p.team?.match?.controlled !== p;
+  const load = braking && run ? inertia(s) : 0;
+  if (load) {
+    // Вдоль бега и поперёк него предел свой, поэтому поворот на полном ходу
+    // выходит дугой, а не изломом.
+    const M = C.mass, ux = v.x / s, uz = v.z / s;
+    const turn = (p.ability?.turn ?? 1) * grip * dt * (urgent ? C.burst : 1);
+    const along = x*ux + z*uz, side = z*ux - x*uz;
+    const most = (C.brake + (M.brake - C.brake)*load) * turn, wide = (C.brake + (M.side - C.brake)*load) * turn;
+    const a = Math.max(-most, Math.min(most, along)), b = Math.max(-wide, Math.min(wide, side));
+    x = ux*a - uz*b;
+    z = uz*a + ux*b;
+  }
+  v.x += x;
+  v.z += z;
 }
 
 // Помощь правому большому пальцу. На ходу целимся чуть впереди мяча,
@@ -101,9 +124,11 @@ export function touchIn(p, ball, dx, dz) {
   // На длинном прокате новый курс или торможение вызывают ближнее
   // касание. Пока стопа возвращается, мяч сохраняет полученный импульс.
   const aligned = (rx * dx + rz * dz) / Math.max(.01, gap * Math.hypot(dx, dz));
-  if (p.touchPeriod === CONFIG.player.sprintTouchInterval &&
-      p.team?.match?.controlled === p && p.team.match.input?.feintHeld) return next;
-  if (p.touchPeriod === C.carry.period) {
+  if (p.touchPeriod === CONFIG.player.sprintTouchInterval && p.team?.match?.controlled === p) {
+    const input = p.team.match.input;
+    if (input?.feintHeld || (input && Math.hypot(input.move.x, input.move.z) < CONFIG.player.approach.intentDeadZone)) return next;
+  }
+  if (p.touchPeriod === C.carry.period || p.touchPeriod === CONFIG.player.sprintTouchInterval) {
     if (aligned < .89 || speed < p.touchSpeed - .18 || gap < C.inside) return next;
   }
   if (rel > C.fast || gap < C.inside || (speed < 1 && rel > 1.5)) return next;
@@ -128,8 +153,38 @@ export function sprintTouchIn(p, cut, dt = 0) {
   return cut ? foot : Math.max(foot, p.dribbleTouchCd - dt);
 }
 
+// Доля полного торможения или поворота, при которой бутса после возврата
+// ещё достанет до мяча. Единица разрешает манёвр в полную силу.
+export function turnShare(p, ball, move, time, dt) {
+  const C = CONFIG.player.ground, reach = CONFIG.player.stickyRadius - C.margin;
+  const v = p.vel, b = ball.mesh.position, o = p.group.position;
+  // Нога касается мяча только на целом такте. К этому моменту игрок
+  // успевает сделать на один шаг больше, чем мяч.
+  time = Math.ceil(time / dt - 1e-6) * dt;
+  const roll = -Math.expm1(-C.drag * time) / C.drag;
+  const x = b.x - o.x + ball.vel.x * roll - v.x * (time + dt);
+  const z = b.z - o.z + ball.vel.z * roll - v.z * (time + dt);
+  const {x: dx, z: dz} = turnStep(p, move, C.brake * (p.ability?.turn ?? 1) * time);
+  const gap = Math.hypot(x, z), full = Math.hypot(x - dx * time / 2, z - dz * time / 2);
+  return full <= reach ? 1 : gap >= reach ? 0 : (reach - gap) / (full - gap);
+}
+
+// Изменение скорости к новому курсу, не больше заданного.
+export function turnStep(p, move, most) {
+  const v = p.vel, s = Math.hypot(v.x, v.z);
+  const x = move.x * s - v.x, z = move.z * s - v.z;
+  const k = Math.min(1, most / Math.max(.01, Math.hypot(x, z)));
+  return {x: x * k, z: z * k};
+}
+
+// Скорость, с которой мяч катится ровно до следующей встречи с бегущим.
+export function rollPush(speed, time) {
+  const x = CONFIG.player.ground.drag * time;
+  return speed * x / -Math.expm1(-x);
+}
+
 // Защитник рядом или впереди заставляет вести мяч коротким шагом.
-function room(p, dx, dz, range) {
+export function room(p, dx, dz, range) {
   let nearest = range * range;
   const pos = p.group.position;
   for (const q of p.team?.opponents ?? []) {
@@ -253,7 +308,9 @@ export function playTouch(p, ball, dx, dz, close, sprint = false) {
   const accelerating = speed > (p.touchSpeed || 0) + .31;
   const throttle = input ? Math.min(1, Math.hypot(input.move.x, input.move.z)) : 1;
   const boost = starting && !stop && accelerating ? (human && !close ? R.start * throttle : .82) : 0;
-  const next = (turn && side ? 0 : lead) + (carrySpeed + boost) * period;
+  // Тяжёлые ноги отпускают принятый мяч дальше от бутсы, свой толчок не портят.
+  const heavy = first ? (p.fitness?.touch - 1 || 0) * P.fitness.touch.heavy * Math.min(1, rel / C.fast) : 0;
+  const next = (turn && side ? 0 : lead + heavy) + (carrySpeed + boost) * period;
   const travel = -Math.expm1(-C.drag * period) / C.drag;
   let vx = (dx * next + dz * sideStep - rx) / travel;
   let vz = (dz * next - dx * sideStep - rz) / travel;

@@ -85,7 +85,7 @@ export function makePanel(play,selected) {
         return r.arrayBuffer();
       }));
       if(table)return;
-      table=readRig(response,face.geometry.attributes.position.array);
+      table=readRig(response,face.geometry.userData.rest);
       renderPose=bindRig(face.geometry,table);
       for(const {name} of table)picker.add(new Option(label(name),name));
       picker.value='jaw_drop';

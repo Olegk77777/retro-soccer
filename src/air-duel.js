@@ -198,13 +198,13 @@ export function prepareDuel(m,dt) {
 function readOrder(q,input) {
   for(const key of ['pass','through','shot']) {
     const act=input[key],value=act.consume();
-    if((value!==null || act.held) && (!act.defending || !q.attack)) {
+    const role=value===null ? act.role : act.roleWas;
+    if((value!==null || act.held) && (role!=='defend' || !q.attack)) {
       q.order=key;
       q.charge=Math.max(.15,value??act.charge01);
       q.aim=act.aim;
       q.gesture=null;
     }
-    if(!act.held)act.defending=false;
     q.p._eatEdge[key]=false;
   }
   const swipe=input.consumeSwipe() || q.swipe;

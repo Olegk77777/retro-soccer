@@ -20,6 +20,7 @@ import { Broadcast } from './broadcast.js';
 import { FrameBlend } from './frame-blend.js';
 import { CoverScene } from './cover-scene.js';
 import { Coach } from './coach.js';
+import { Drill } from './drills.js';
 import { Match } from './match.js';
 import { Input } from './input.js';
 import { CRTPipeline } from './crt.js';
@@ -97,7 +98,8 @@ let gateOpen=true,audioTimer;
 
 function closeGate(sound) {
   if(!gateOpen)return;
-  match.cup=lobby.cup?.begin();
+  const drill=lobby.training.pick;
+  match.cup=drill?null:lobby.cup?.begin();
   lobby.prefs.mix(sound);
   if(sound) {
     // С геймпада браузер иногда ждёт касания. Подсказка гаснет,
@@ -114,7 +116,8 @@ function closeGate(sound) {
   document.activeElement?.blur();
   el('set-duration').disabled=true;
   lobby.prefs.applyConditions();
-  if(lobby.series)match.startShootout(true);
+  if(drill)lobby.training.begin();
+  else if(lobby.series)match.startShootout(true);
   lobby.relayout();
   crt.cut();
   lastFrame=performance.now();
@@ -233,7 +236,7 @@ const motion = match ? new FrameBlend(match) : null;
 const board=document.getElementById('scoreboard');
 const pauseCard=document.getElementById('pause-card');
 const review=match ? new InstantReplay(match,crt,stepFocus) : null;
-let paused=false, startWasDown=false, lastInterval=false;
+let paused=false, startWasDown=false, againWasDown=false, lastInterval=false;
 // Под рукой именно те кнопки, с которых поставили матч на паузу.
 const fixtureControls=mountFixtureControls(match,pauseCard,stepFocus,home);
 const menuPad=lobby.pad;
@@ -249,7 +252,11 @@ function confirmExit(show) {
   leave.hidden=!show;
   el(show?'leave-back':'pause-exit').focus({preventScroll:true});
 }
-el('pause-exit').onclick=()=>confirmExit(true);
+el('pause-exit').onclick=()=>match.drill?home():confirmExit(true);
+el('pause-again').onclick=()=>{
+  togglePause();
+  lobby.training.again();
+};
 el('leave-back').onclick=()=>confirmExit(false);
 el('leave-confirm').onclick=home;
 
@@ -278,20 +285,25 @@ function home() {
   accumulator=0;
   lobby.guideTopic=lobby.series?'set':'attack';
   lobby.relayout();
-  el('sg-yes').focus({preventScroll:true});
+  // Зритель на время упражнения играл сам.
+  if(lobby.training.home())match.chooseTeam(lobby.side);
+  else el('sg-yes').focus({preventScroll:true});
   cup?.home();
 }
 
+function tryAgain() {
+  if(match.drill && !gateOpen && !paused && !lobby.settings.opened())lobby.training.again();
+}
 function togglePause() {
   if(!leave.hidden)return confirmExit(false);
   if(review.active)return review.close();
   if(fixtureControls.plan.opened())return fixtureControls.plan.close(true);
-  if(gateOpen || album.open || match.interval || lobby.settings.opened())return;
+  if(gateOpen || album.open || match.interval || match.drill?.result || lobby.settings.opened())return;
   if(match.hud.statsCard.classList.contains('show'))return el('report-next').click();
   document.body.classList.remove('pad-edit');
   if(!paused) {
     review.button.hidden=!review.available;
-    el('pause-clock').textContent=match.shootout?'Серия пенальти':
+    el('pause-clock').textContent=match.drill?'Тренировка':match.shootout?'Серия пенальти':
       match.fixture.period+'-й тайм  ·  '+match.hud.time.textContent;
     el('ps-score').textContent=(match.shootout?.series.score || match.score).join(' : ');
     fixtureControls.brief();
@@ -341,6 +353,7 @@ window.addEventListener('keydown',e=>{
     return;
   }
   if(!paused && !e.repeat && !skipIntro.hidden && (e.key===' '||e.key==='Enter'))return skipIntro.click();
+  if(e.code==='KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)tryAgain();
   if(!paused || pauseCard.hidden || e.ctrlKey || e.metaKey || e.altKey)return;
   e.preventDefault();
   e.stopImmediatePropagation();
@@ -398,7 +411,11 @@ function frame() {
   const startDown=!!pad?.buttons?.[9]?.pressed;
   if(startDown && !startWasDown && document.getElementById('screen-help').hidden) togglePause('pad');
   startWasDown=startDown;
-  const stopped=gateOpen || paused || review?.active || settingsPanel.classList.contains('show');
+  // Повторить упражнение: Select на геймпаде, T на клавиатуре.
+  const againDown=!!pad?.buttons?.[8]?.pressed;
+  if(againDown && !againWasDown)tryAgain();
+  againWasDown=againDown;
+  const stopped=gateOpen || paused || review?.active || match?.drill?.result || settingsPanel.classList.contains('show');
   if(stopped!==input.suspended) { input.clear(); input.suspended=stopped; }
   const countFPS=fps && !stopped && !document.hidden && !match.interval;
   if(!countFPS && fps?.start!=null)resetFPS();
@@ -477,10 +494,16 @@ function frame() {
     }
     if (match) {
       winter.step(match);
-      commentary.step(match,playStep);
-      coach.step(match,playStep);
+      if(match.drill) {
+        match.drill.step(playStep);
+        if(match.drill?.spec.once)commentary.step(match,playStep);
+      } else {
+        commentary.step(match,playStep);
+        coach.step(match,playStep);
+      }
     }
   }
+  if(match?.drill)lobby.training.tick(stopped?0:dt);
   // Заставку можно пропустить целиком. Перед первым касанием кнопки нет,
   // там ждут паса.
   const film=!gateOpen && match.state==='intro' && match.introPhase!=='wait';
@@ -723,7 +746,10 @@ lobby.lost=()=>{
     !match.hud.statsCard.classList.contains('show'))togglePause();
 };
 lobby.quiet=()=>commentary.quiet();
-lobby.fixture=fixtureControls;
+lobby.fixture={
+  panel:()=>lobby.training.panel() || fixtureControls.panel(),
+  choose(root,key){return lobby.training.panel()?lobby.training.choose(key):fixtureControls.choose(root,key);},
+};
 lobby.review=review;
 lobby.input=input;
 input.menuButton=lobby.button;
@@ -740,6 +766,29 @@ lobby.game={
     if(name==='voice')voice.preview();
     else if(name!=='crowd')previewField(name);
   },
+};
+lobby.training.attach({
+  match,Drill,home,
+  // Новая расстановка — новый план. Доводка со старого места читалась бы
+  // как рывок камеры через полполя.
+  cut(){
+    camInit=false;
+    broadcast.stand=null;
+    broadcast.newAngle=true;
+  },
+  resume(){input.clear();},
+  // Счётчики ударов и сейвов у комментатора догоняют матч молча.
+  quiet(){
+    commentary.step(match,0);
+    commentary.quiet();
+  },
+});
+match.suggest=()=>lobby.training.suggest(match);
+el('report-drill').onclick=e=>{
+  home();
+  // Таблица турнира уже сохранила результат, откроется с обложки.
+  lobby.cup?.view.close();
+  lobby.training.launch(e.currentTarget.value);
 };
 lobby.prefs.connect();
 match.chooseTeam(lobby.side);

@@ -26,11 +26,32 @@ class ChargeAction {
     this.chargeTime = chargeTime;
     this.overCap = overCap;
     this.aim = null;
-    this.ordering = false;
+    this.ordering = this.spent = false;
     this.held = false;
     this.t = 0;
     this._edge = null;
+    this.role = this._edgeRole = null;
+    // Для УДАРА: финт во время замаха и повторное нажатие сразу за первым.
+    this.bend = this._edgeBend = this.again = false;
+    this.gap = Infinity;
   }
+
+  // Смысл кнопки решает нажатие. Пас с мячом у ноги остаётся пасом, даже если
+  // соперник на такт задел мяч, а начатый отбор не превращается в удар.
+  // Пока мяч ничей, смысла нет: его даст первый, кто возьмёт мяч.
+  settle(role) {
+    if (this.held) this.role ??= role;
+    else if (this._edge !== null) this._edgeRole ??= role;
+  }
+
+  // Команда сгорела под пальцем. До отпускания кнопка молчит.
+  drop() {
+    this.cancel();
+    this.spent = true;
+  }
+
+  get meaning() { return this.held ? this.role : this._edgeRole; }
+  get defending() { return this.meaning === 'defend'; }
 
   // МОДИФИКАТОР ЗАЩЁЛКИВАЕТСЯ В МОМЕНТ НАЖАТИЯ, а не читается при отпускании.
   // Замер на живом матче: Q+W давал заброс НОЛЬ раз из 25 попыток, потому что
@@ -40,19 +61,25 @@ class ChargeAction {
     // Вызов вратаря действует до физического отпускания кнопки,
     // даже если посреди нажатия мяч уже у нашей команды.
     if(this.ordering) { this.ordering=heldNow; return; }
+    if(this.spent) { this.spent=heldNow; return; }
     if (heldNow) {
       if (!this.held) {
         this.mod = mod;
         this.aim = null;
+        this.role = null;
+        this.bend = false;
+        this.again = this.gap <= CONFIG.shot.low.window;
       }   // фронт нажатия — фиксируем модификатор
       this.held = true;
       this.t = Math.min(this.t + dt, this.chargeTime * this.overCap);
     } else if (this.held) {
       this._edge = Math.max(0.15, this.t / this.chargeTime); // короткий тап = слабое, но не нулевое
       this._edgeMod = this.mod;
+      this._edgeRole = this.role;
+      this._edgeBend = this.bend;
       this.held = false;
-      this.t = 0;
-    }
+      this.t = this.gap = 0;
+    } else this.gap += dt;
   }
 
   // Стрелку и кнопку обычно отпускают вместе. Прицел живёт до исполнения
@@ -68,6 +95,10 @@ class ChargeAction {
     this._edge = null;
     this.modWas = !!this._edgeMod; // модификатор, зажатый в момент НАЖАТИЯ
     this._edgeMod = false;
+    this.roleWas = this._edgeRole;
+    this._edgeRole = null;
+    this.bendWas = this._edgeBend;
+    this._edgeBend = false;
     return v; // null, если не было; иначе сила 0..1
   }
 
@@ -77,10 +108,13 @@ class ChargeAction {
 
   cancel() {
     this.aim = null;
-    this.ordering=false;
+    this.ordering=this.spent=false;
     this.held = false;
     this.t = 0;
     this._edge = null;
+    this.role = this._edgeRole = null;
+    this.bend = this._edgeBend = this.again = false;
+    this.gap = Infinity;
   }
 
   get charge01() {
@@ -110,6 +144,10 @@ export class Input {
     this._crossPressEdge = false; // фронт нажатия: в обороне это ПОДКАТ
 
     this.sprint = false; // E / РЫВОК на таче / RT на геймпаде — мяч хуже контролируется
+    // Второе быстрое нажатие РЫВКА заказывает длинный проброс. Заявка ждёт
+    // ближайшего касания, одиночное нажатие работает без задержки.
+    this._sprintGap = Infinity;
+    this._knock = 0;
 
     // ФИНТ (Shift на клавиатуре / LT-L2 на геймпаде, правило с 31.07.2026).
     // У модификатора два смысла, как у Q: ФРОНТ НАЖАТИЯ — заказ финта (какого
@@ -165,6 +203,7 @@ export class Input {
       if (this.suspended) return;
       if(e.code==='KeyR' && (e.ctrlKey || e.metaKey || e.altKey))return;
       this.keys.add(e.code);
+      this.hand = 'keys';
       if(e.code==='KeyR')this.startCall('key');
       if(e.code.startsWith('Arrow') && this._call?.source==='key')this._call.aim=this.callAim();
       // Shift может успеть нажаться и отпуститься между шагами. Запоминаем
@@ -172,6 +211,7 @@ export class Input {
       if (this.shiftHeld && !this._feintPrev) {
         this._feintPrev = true;
         this._feintUsed = this.strikeCommitted;
+        if (this.shot.held) this.shot.bend = true;
       }
       if (this.shiftHeld && COMBO_KEYS.has(e.code)) this._feintUsed = true;
       // Тап может целиком поместиться между двумя кадрами.
@@ -222,6 +262,7 @@ export class Input {
     });
 
     this.touch = new TouchPad(this);
+    this.hand = 'keys'; // чем играют сейчас: keys, pad или touch. Туда идёт отдача
     window.addEventListener('blur',()=>this.clear());
   }
 
@@ -248,10 +289,7 @@ export class Input {
     this.turn.reset();
     this.keys.clear();
     this.move.x=this.move.z=0;
-    for (const a of [this.pass,this.shot,this.through]) {
-      a.cancel();
-      a.defending=false;
-    }
+    for (const a of [this.pass,this.shot,this.through]) a.cancel();
     this.touch.clear();
     this._swipeEvent=null;
     this._feintQueued=null;
@@ -264,6 +302,19 @@ export class Input {
     this._request=this._call=null;
     this.cancelCross();
     this.feintHeld=this.sprint=false;
+    this._sprintGap=Infinity;
+    this._knock=0;
+  }
+
+  // Матч раз в такт сообщает, чей сейчас мяч. Если его отняли по-настоящему,
+  // удержанные ПАС и УДАР начинают работать на отбор. Передача на ход сгорает:
+  // выход вратаря заказывают только новым нажатием.
+  settle(role, lost) {
+    if (lost) {
+      for (const a of [this.pass, this.shot]) if (a.held && a.role) a.role = 'defend';
+      if (this.through.held && this.through.role === 'attack') this.through.drop();
+    }
+    for (const a of [this.pass, this.through, this.shot]) a.settle(role);
   }
 
   markControl() {
@@ -321,6 +372,7 @@ export class Input {
     const ax = p.axes[0] || 0;
     const ay = p.axes[1] || 0;
     if (Math.hypot(ax, ay) > 0.22) { this._padMove.x = ax; this._padMove.z = ay; }
+    if (this._padMove.x || this._padMove.z || p.buttons.some(b => b.pressed)) this.hand = 'pad';
     // A и B, которыми закрыли окно, не начинают новый пас или удар.
     if (this.menuButton!=null && !p.buttons[this.menuButton]?.pressed) this.menuButton=null;
     const btn = (i) => i!==this.menuButton && !!(p.buttons[i] && p.buttons[i].pressed);
@@ -381,6 +433,9 @@ export class Input {
     return v;
   }
 
+  get knock() { return this._knock > 0; }
+  consumeKnock() { this._knock = 0; }
+
   // Направление зафиксировано на отпускании, событие расходуется один раз.
   consumeFeint() {
     const request = this.touch.feint || this._feintQueued;
@@ -407,6 +462,7 @@ export class Input {
     if (this.keys.has('ArrowUp')) z -= 1;
     if (this.keys.has('ArrowDown')) z += 1;
     this.touch.update(dt);
+    if (this.touch.hand || this.touch.stick.id !== null) this.hand = 'touch';
     const action = this.touch.action;
     x += this._padMove.x + this.touch.stick.x;
     z += this._padMove.z + this.touch.stick.y;
@@ -437,14 +493,21 @@ export class Input {
     this._feedCross(dt, this.keys.has('KeyA') || this._pad.cross);
 
     // Спринт — простое удержание
-    this.sprint = this.keys.has('KeyE') || this._pad.sprint || action === 'sprint';
+    const sprint = this.keys.has('KeyE') || this._pad.sprint || action === 'sprint';
+    const K = CONFIG.player.knock;
+    this._knock = !sprint ? 0 : !this.sprint && this._sprintGap <= K.window ? K.wait : Math.max(0, this._knock - dt);
+    this._sprintGap = sprint ? 0 : this._sprintGap + dt;
+    this.sprint = sprint;
 
     // ФИНТ. Фронт нажатия ставится в очередь и живёт до тех пор, пока его не
     // заберут: заказ финта, как и заказ удара, не имеет права сгореть в том же
     // кадре — иначе на 120-герцовом планшете он терялся бы чаще, чем на 60 Гц.
     // Забирает его Player.update один раз (consumeFeint).
     const feintNow = this.shiftHeld || this._pad.feint;
-    if (feintNow && !this._feintPrev) this._feintUsed = false;
+    if (feintNow && !this._feintPrev) {
+      this._feintUsed = false;
+      if (this.shot.held) this.shot.bend = true;
+    }
     // Боевая кнопка, нажатая при зажатом Shift, — это КОМБО (ложный удар),
     // и финта на отпускании быть не должно
     if (feintNow && (this.pass.held || this.through.held || this.shot.held ||

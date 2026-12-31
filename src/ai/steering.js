@@ -4,6 +4,7 @@
 
 import { CONFIG } from '../config.js';
 import { rollingLoss, groundBounce } from '../puddles.js';
+import { airStep, bounceTurn } from '../ball-air.js';
 
 // Полный ход к точке: единичный вектор на цель
 // Вид касания по выбору тренера: он уже различает пас в ноги и пас на ход
@@ -98,31 +99,14 @@ export function predictLanding(ball, h = CONFIG.ball.radius, maxT = 4) {
   let x = p.x;
   let y = p.y;
   let z = p.z;
-  let vx = ball.vel.x;
-  let vy = ball.vel.y;
-  let vz = ball.vel.z;
-  let spin = ball.spin;
+  const v = { x: ball.vel.x, y: ball.vel.y, z: ball.vel.z }, turn = { spin: ball.spin, top: ball.top || 0 };
   const dt = 1 / 30;
   for (let t = 0; t < maxT; t += dt) {
-    vy += B.gravity * dt;
-    const sp = Math.hypot(vx, vy, vz);
-    if (sp > 0.01) {
-      const d = Math.min(B.dragK * sp * dt, 0.5);
-      vx *= 1 - d;
-      vy *= 1 - d;
-      vz *= 1 - d;
-    }
-    if (Math.abs(spin) > 0.01) {
-      const ax = -vz * spin * B.magnus * dt;
-      const az = vx * spin * B.magnus * dt;
-      vx += ax;
-      vz += az;
-      spin *= Math.pow(B.spinDecay, dt * 60);
-    }
-    x += vx * dt;
-    y += vy * dt;
-    z += vz * dt;
-    if (vy < 0 && y <= h) return { x, z, t: t + dt };
+    airStep(v, turn, dt);
+    x += v.x * dt;
+    y += v.y * dt;
+    z += v.z * dt;
+    if (v.y < 0 && y <= h) return { x, z, t: t + dt };
   }
   return null;
 }
@@ -140,51 +124,34 @@ export function flightPath(ball, cb, maxT = 3, step = CONFIG.weather.wet ? 1 / 6
   let x = p.x;
   let y = p.y;
   let z = p.z;
-  let vx = ball.vel.x;
-  let vy = ball.vel.y;
-  let vz = ball.vel.z;
-  let spin = ball.spin;
+  const v = { x: ball.vel.x, y: ball.vel.y, z: ball.vel.z }, turn = { spin: ball.spin, top: ball.top || 0 };
   for (let t = 0; t < maxT; t += step) {
-    const airborne = y > B.radius || vy > 0;
-    if (airborne) {
-      vy += B.gravity * step;
-      const sp = Math.hypot(vx, vy, vz);
-      if (sp > 0.01) {
-        const d = Math.min(B.dragK * sp * step, 0.5);
-        vx *= 1 - d;
-        vy *= 1 - d;
-        vz *= 1 - d;
-      }
-      if (Math.abs(spin) > 0.01) {
-        const ax = -vz * spin * B.magnus * step;
-        const az = vx * spin * B.magnus * step;
-        vx += ax;
-        vz += az;
-        spin *= Math.pow(B.spinDecay, step * 60);
-      }
-    } else {
-      const roll = rollingLoss(ball,x,z,vx,vz,step,Math.pow(B.rollFriction, step * 60),hit);
-      if(hit.lift)vy=hit.lift;
-      spin *= Math.pow(.9, step*60);
-      vx *= roll;
-      vz *= roll;
+    if (y > B.radius || v.y > 0) airStep(v, turn, step);
+    else {
+      const roll = rollingLoss(ball,x,z,v.x,v.z,step,Math.pow(B.rollFriction, step * 60),hit);
+      if(hit.lift)v.y=hit.lift;
+      turn.spin *= Math.pow(.9, step*60);
+      turn.top = 0;
+      v.x *= roll;
+      v.z *= roll;
     }
-    x += vx * step;
-    y += vy * step;
-    z += vz * step;
+    x += v.x * step;
+    y += v.y * step;
+    z += v.z * step;
     if (y < B.radius) {
       y = B.radius;
-      if (Math.abs(vy) > 1.2) {
-        vy=groundBounce(ball,x,z,-vy,hit);
-        vx*=hit.roll;
-        vz*=hit.roll;
-      } else vy=0;
+      if (Math.abs(v.y) > 1.2) {
+        v.y=groundBounce(ball,x,z,-v.y,hit);
+        v.x*=hit.roll;
+        v.z*=hit.roll;
+        bounceTurn(v, turn);
+      } else v.y=0;
     }
     // Пятым аргументом идёт СКОРОСТЬ мяча в этой точке. Без неё «медленный мяч»
     // приходится определять по скорости СЕЙЧАС, а она ничего не говорит о
     // встрече: удар с 35 м уходит на 20 м/с, а на вратаря выкатывается на 4 —
     // и это ровно тот мяч, который надо не отбивать, а забирать в руки.
-    if (cb(x, y, z, t + step, Math.hypot(vx, vy, vz), vx)) return true;
+    if (cb(x, y, z, t + step, Math.hypot(v.x, v.y, v.z), v.x)) return true;
   }
   return false;
 }
@@ -253,50 +220,36 @@ export function loftPower(dist, theta, targetH, lo, hi, arc=null) {
   const fly = (power,trace=false) => {
     let x = 0, z = 0;
     let y = arc?.startY ?? B.radius;
-    let vx = power;
-    let vz = 0, spin = arc?.spin ?? 0;
-    let vy = power * Math.tan(theta);
+    const v = { x: power, y: power * Math.tan(theta), z: 0 };
+    const turn = { spin: arc?.spin ?? 0, top: arc?.top ?? 0 };
     // При поиске заброса нужен тот же такт, что и в полёте матча.
     // Остальные навесы сохраняют прежнюю калибровку по высоте головы.
     const dt = arc ? 1/60 : 1/120;
     for (let t = 0; t < 6; t += dt) {
-      vy += B.gravity * dt;
-      const sp = Math.hypot(vx, vy, vz);
-      if (sp > 0.01) {
-        const k = Math.min(B.dragK * sp * dt, 0.5);
-        vx *= 1 - k;
-        vy *= 1 - k;
-        vz *= 1 - k;
-      }
-      // Вращение за один шаг 1/60, как в Ball.update. Изгиб меняется
-      // по мере затухания крутки. Угол поправки даст сама точка прилёта.
-      if(Math.abs(spin)>.01) {
-        const k=spin*B.magnus*dt, side=vx*k;
-        vx-=vz*k;
-        vz+=side;
-        spin*=B.spinDecay;
-      }
+      // Изгиб меняется по мере затухания крутки. Угол поправки даст
+      // сама точка прилёта.
+      airStep(v, turn, dt);
       const prev=y;
-      x += vx * dt;
-      y += vy * dt;
-      z += vz * dt;
+      x += v.x * dt;
+      y += v.y * dt;
+      z += v.z * dt;
       if(trace) {
         arc.peak=Math.max(arc.peak,y);
         // Проекция первой и последней доступных для перехвата точек.
-        if(prev<arc.clear && y>=arc.clear) arc.up=x-(y-arc.clear)*vx/vy;
-        if(prev>=arc.clear && y<arc.clear) arc.down=x-(y-arc.clear)*vx/vy;
+        if(prev<arc.clear && y>=arc.clear) arc.up=x-(y-arc.clear)*v.x/v.y;
+        if(prev>=arc.clear && y<arc.clear) arc.down=x-(y-arc.clear)*v.x/v.y;
         const h=CONFIG.player.aerial.contactY;
         if(prev>=h && y<h) {
-          arc.meet=x-(y-h)*vx/vy;
-          arc.at=t+dt-(y-h)/vy;
+          arc.meet=x-(y-h)*v.x/v.y;
+          arc.at=t+dt-(y-h)/v.y;
         }
       }
-      if (vy < 0 && y <= targetH) {
+      if (v.y < 0 && y <= targetH) {
         // Слабый удар мог вообще не подняться до груди. Нельзя
         // продолжать нисходящую ветку назад за вершину дуги.
         if(!arc)return x;
         if(prev<targetH)return 0;
-        const back=(y-targetH)/vy, tx=x-back*vx, tz=z-back*vz;
+        const back=(y-targetH)/v.y, tx=x-back*v.x, tz=z-back*v.z;
         if(trace) {
           arc.flight=t+dt-back;
           arc.turn=-Math.atan2(tz,tx);
