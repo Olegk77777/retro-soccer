@@ -206,12 +206,14 @@ function skinTone(hex) {
 // Короткая стрижка вблизи: плитка кожи с лежащими волосками толщиной 0,08 мм.
 // Красный канал — густота, с которой волосок появляется, зелёный — его тон.
 // Верхним рисуем тот, что появляется раньше: при любой густоте пряди целые.
-export const NAP={size:24};
+// Синий — щетина после машинки, доля закрытой кожи. Доля честно усредняется
+// на уменьшении, поэтому зерно видно с того же расстояния, что на снимке.
+export const NAP={size:24, shorn:.16};
 let nap;
 export function napTexture() {
   if(nap) return nap;
-  const N=384, px=N/NAP.size, count=2300, data=new Uint8Array(N*N*2);
-  const gate=new Float32Array(N*N).fill(1), tone=new Float32Array(N*N).fill(.42);
+  const N=384, px=N/NAP.size, count=2300, data=new Uint8Array(N*N*4);
+  const gate=new Float32Array(N*N).fill(1), tone=new Float32Array(N*N).fill(.42), shorn=new Float32Array(N*N);
   let state=90187;
   const rnd=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
   for(let i=0;i<count;i++) {
@@ -227,11 +229,12 @@ export function napTexture() {
         const k=((Math.round(y)%N+N)%N)*N+((u%N)+N)%N;
         gate[k]+=(at-gate[k])*a;
         tone[k]+=(value*(.75+.35*t)-tone[k])*a;
+        if(at<NAP.shorn) shorn[k]+=(1-shorn[k])*a;
       }
     }
   }
-  for(let k=0;k<N*N;k++) { data[2*k]=255*gate[k]; data[2*k+1]=255*Math.min(1,tone[k]); }
-  nap=new THREE.DataTexture(data,N,N,THREE.RGFormat);
+  for(let k=0;k<N*N;k++) data.set([255*gate[k],255*Math.min(1,tone[k]),255*shorn[k],255],4*k);
+  nap=new THREE.DataTexture(data,N,N);
   nap.wrapS=nap.wrapT=THREE.RepeatWrapping;
   nap.magFilter=THREE.LinearFilter;
   nap.minFilter=THREE.LinearMipmapLinearFilter;
@@ -688,7 +691,7 @@ export function faceTexture(look = {}, shout = false) {
   const beardWeight={none:0,stubble:.63,goatee:.84,full:1}[beard] ?? .22;
   tex.userData.roots=growthMap(look,style);
   tex.userData.growth=new THREE.Vector4(
-    beardWeight,+(beard==='goatee'),shaved?shavedTone:clean?.34:0,
+    beardWeight,+(beard==='goatee'),shaved?shavedTone:clean?.56:0,
     .96-.62*hairCol[0]/255);
   // Величины задаются один раз, форма глаза сохраняется и при смене
   // текстуры рта. Ширина радужки, нависание верхнего века, асимметрия.

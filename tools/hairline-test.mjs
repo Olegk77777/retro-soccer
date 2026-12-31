@@ -53,10 +53,25 @@ test('Поле роста: густо на темени, пусто на щек�
 test('На плитке коротких волос густота растёт вместе с порогом до сплошной',()=>{
   const {data,width}=napTexture().image;
   assert.ok(width/NAP.size>=12,'волосок уже двух точек');
-  const cover=t=>{let n=0;for(let i=0;i<data.length;i+=2)n+=data[i]<=t*255;return 2*n/data.length;};
+  const cover=t=>{let n=0;for(let i=0;i<data.length;i+=4)n+=data[i]<=t*255;return 4*n/data.length;};
   const steps=[.1,.25,.5,.75].map(cover);
   for(let i=1;i<steps.length;i++) assert.ok(steps[i]>steps[i-1]+.08);
   assert.ok(steps[0]<.25 && steps[3]>.6 && steps[3]<.95,steps.join());
+});
+
+test('Щетина после машинки закрывает треть кожи и состоит из целых волосков',()=>{
+  const {data}=napTexture().image, n=data.length/4;
+  let sum=0, solid=0, wrong=0;
+  for(let i=0;i<data.length;i+=4) {
+    sum+=data[i+2]/255;
+    if(data[i+2]<200) continue;
+    solid++;
+    wrong+=data[i]>NAP.shorn*255+60;
+  }
+  // В шейдере плитка ложится дважды в разном масштабе.
+  const cover=1-(1-sum/n)**2;
+  assert.ok(cover>.22 && cover<.45,'закрыто '+cover.toFixed(2));
+  assert.ok(solid>n*.06 && wrong===0,'щетинки '+solid/n+', чужих '+wrong);
 });
 
 test('Кромка стрижки лежит на коже, дальняя сетка берёт те же вершины',()=>{

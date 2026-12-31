@@ -252,9 +252,24 @@ export function eyeShader(shader,mat) {
       return strand*min(1.,size/width)*step(r.z,density);
     }
   `+shader.fragmentShader
+    .replace('#include <map_pars_fragment>',/* glsl */`#include <map_pars_fragment>
+    // К макушке меридианы сходятся, и рисунок круговой развёртки собрался бы в
+    // лучи. Темя раскладываем сверху, в миллиметрах, с поправкой на его скат.
+    float apex=0.;
+    vec2 crown=vec2(0.);
+    // Зерно кожи в шагах круговой развёртки. Плоское нужно только бритым:
+    // под стрижкой темени не видно.
+    float skinPile(vec2 rate,vec2 shift) {
+      float ring=skinGrain(vMapUv*rate+shift);
+      if(apex*uGrowth.z<=0.) return ring*(1.-apex);
+      return mix(ring,skinGrain(crown/vec2(540.,241.)*rate+shift),apex);
+    }
+    `)
     .replace('#include <map_fragment>',/* glsl */`
       vec2 uv=vec2(fract(vMapUv.x),min(1.,vMapUv.y));
-      vec4 faceTexel=texture2D(map,vMapUv);
+      apex=smoothstep(56.,88.,126.5-241.*vMapUv.y);
+      crown=vec2(vRest.x,vRest.z-.008)*(1000.+1500.*vMapUv.y);
+      vec4 faceTexel=texture2D(map,vMapUv,6.*apex);
       vec3 skin=faceTexel.rgb;
       float eye=clamp(vFace.x,0.,1.);
       float inner=clamp(-vFace.x,0.,1.);
@@ -304,9 +319,9 @@ export function eyeShader(shader,mat) {
       faceTexel.a=mix(faceTexel.a,.135,vThroat);
       float ear=max(0.,vFace.w);
       skin*=1.-ear*vec3(.40,.56,.60);
-      float speck=skinGrain(vMapUv*vec2(8.,4.)+vec2(1.73,3.87)*uEye.w);
+      float speck=skinPile(vec2(8.,4.),vec2(1.73,3.87)*uEye.w);
       float grains=(1.-max(eye,inner))*close*(1.-.76*socket)*(1.-.58*vermilion);
-      grains*=max(.84*vThroat,smoothstep(-117.,-86.,h)*(1.-smoothstep(61.,99.,h)));
+      grains*=max(.84*vThroat,smoothstep(-117.,-86.,h));
       // Складки расходятся от уголка глаза только при работе щеки.
       // На замахе собирается переносица, на вдохе чуть приподнимается лоб.
       float folds=0.;
@@ -346,12 +361,7 @@ export function eyeShader(shader,mat) {
         faceTexel.a*=1.-.41*neckWeight;
       }
       float fuzz=0.,wetLip=0.,saliva=0.,stubble=0.,sweat=1.,rooted=0.;
-      float meridian=(uv.x-.5)*6.2831853;
-      vec2 crown=80.*acos(clamp((h-48.5)/80.,-1.,1.))*vec2(sin(meridian),1.15*cos(meridian));
       float mm=max(.023,pixel*15.25);
-      // Шаг пикселя по коже. На макушке высота развёртки стоит на месте, по ней
-      // его не узнать.
-      float fine=1.-smoothstep(.24,.70,1000.*min(length(dFdx(vViewPosition)),length(dFdy(vViewPosition))));
       // Край роста волос. Расстояние до него лежит в отдельном поле, поэтому
       // линия резкая на любом плане. Пятна кожи ломают её на пару миллиметров.
       vec4 root=vec4(0.);
@@ -360,19 +370,19 @@ export function eyeShader(shader,mat) {
         root=texture2D(uRoots,vec2(uv.x,(${ROOTS.top.toFixed(1)}-h)/${(ROOTS.top-ROOTS.bottom).toFixed(1)}));
         inward=(root.r-.5)*${(2*ROOTS.reach).toFixed(1)}+15.*skinGrain(vMapUv*vec2(3.3,1.55)+uEye.w)
           +11.*skinGrain(vMapUv*vec2(8.7,4.1)+vec2(.4,.7)*uEye.w);
-        grow=smoothstep(-3.,root.g*63.75,inward)*max(0.,1.-3.*ear);
-        // Под машинку остаётся тень щетины, под стрижкой лоб темнее у корней.
-        // Точки корней видны только в упор, с метра они сливаются в ровный тон
-        // с мелким зерном.
-        skin*=1.-uGrowth.z*grow*(1.-.34*fine)*(1.+1.5*skinGrain(vMapUv*vec2(23.7,10.6)))*vec3(.49,.46,.42);
+        grow=mix(smoothstep(-3.,root.g*63.75,inward),1.,apex)*max(0.,1.-3.*ear);
+        // След сбритых корней под кожей. Красный свет уходит глубже и гаснет о них
+        // сильнее, поэтому между волосками тон холоднее лба. Под стрижкой лоб
+        // темнее у корней.
+        skin*=1.-uGrowth.z*grow*(1.+1.5*skinPile(vec2(23.7,10.6),vec2(0.)))*vec3(.24,.06,-.08);
         skin*=1.-.11*min(1.,uHairRoot.a)*smoothstep(-9.,0.,inward);
       }
       if(close>.01 && vFace.w>-.5 && (xx<1.61 || uGrowth.z>.0) && max(eye,inner)<.95) {
         // Микрорельеф и пятна под кожей не совпадают по масштабу.
         // Отдельная зона на лбу, капилляры вокруг носа и глаз.
-        float stain=skinGrain(vMapUv*vec2(1.77,.84)+uEye.w);
-        float grain2=skinGrain(vMapUv*vec2(14.7,8.2)+vec2(.93,3.5)*uEye.w);
-        float spots=skinGrain(vMapUv*vec2(3.53,1.94)+vec2(7.16,2.31)*uEye.w);
+        float stain=skinPile(vec2(1.77,.84),vec2(uEye.w));
+        float grain2=skinPile(vec2(14.7,8.2),vec2(.93,3.5)*uEye.w);
+        float spots=skinPile(vec2(3.53,1.94),vec2(7.16,2.31)*uEye.w);
         // Пот лежит неровно: пятна в сантиметр, между ними кожа суше.
         sweat=clamp(1.+1.9*stain+1.3*spots,.42,1.5);
         float tip=bell((h+31.)/10.)*bell(xx/.28);
@@ -393,16 +403,13 @@ export function eyeShader(shader,mat) {
         float goatee=1.-uGrowth.y*smoothstep(.26,.52,xx);
         float mask=max(beard*(1.-smoothstep(.14,.66,vermilion)),moustache);
         float trim=goatee*mask*uGrowth.x;
-        float scalp=uGrowth.z*grow;
-        float coverage=max(trim,scalp);
-        stubble=coverage;
+        stubble=trim;
         float strength=uGrowth.w*(1.-smoothstep(.36,.80,mm))*(1.-vThroat);
-        if(coverage>.001 && strength>.001) {
+        if(trim>.001 && strength>.001) {
           vec2 p=vec2((uv.x-.5)*447.,h)*1.37+.54*vec2(stain,grain2);
           vec2 r=p*mat2(.69,.86,-.86,.69);
-          fuzz=strength*coverage*(follicles(p,.71,.23,mm*1.2)
+          fuzz=strength*trim*(follicles(p,.71,.23,mm*1.2)
             +.68*follicles(r+.42,.61,.17,mm*1.4));
-          fuzz+=strength*scalp*.64*follicles(1.57*r+.71,.73,.14,mm*1.67);
         }
         skin*=1.-uGrowth.w*trim*vec3(.24,.21,.17)-.74*min(1.,fuzz);
         float edgeLip=(bell((h+65.2)/3.72)+.39*bell((h+59.4)/2.5))*(1.-smoothstep(.23,.403,xx));
@@ -428,29 +435,36 @@ export function eyeShader(shader,mat) {
         // ними видна кожа, кудри лежат волной.
         bool cropped=uHairRoot.a>.5, curly=uHairRoot.a>1.5;
         float fair=smoothstep(.08,.20,uHairRoot.g);
-        vec2 q=vec2((uv.x-.5)*540.,-h), stretch=(cropped ? vec2(1.,curly ? 1.9 : 1.) : vec2(1.4,3.9))/${NAP.size.toFixed(1)};
+        vec2 q=vec2((uv.x-.5)*540.,-h), stretch=(cropped ? vec2(1.,curly ? 1.9 : 1.) : vec2(.95,uGrowth.z>.7 ? 1.7 : 4.))/${NAP.size.toFixed(1)};
         q.x-=(root.b-.5)*q.y;
         if(curly)q.x+=.8*sin(q.y*1.7+3.*sin(q.x*.31));
         vec2 tx=dFdx(vMapUv)*vec2(540.,241.)*stretch, ty=dFdy(vMapUv)*vec2(540.,241.)*stretch;
-        vec2 one=textureGrad(uNap,q*stretch,tx,ty).rg, two=textureGrad(uNap,q*stretch*.79+.37,tx*.79,ty*.79).rg;
-        float top=cropped ? 0. : smoothstep(56.,88.,h);
-        if(top>0.) {
-          // К макушке меридианы сходятся, и плитка собралась бы в лучи.
-          // Там она лежит плоско, как карта, снятая сверху, волоски глядят вперёд.
+        vec3 one=textureGrad(uNap,q*stretch,tx,ty).rgb, two=textureGrad(uNap,q*stretch*.79+.37,tx*.79,ty*.79).rgb;
+        if(!cropped && apex>0.) {
           vec2 a=crown*stretch, b=mat2(.97,.24,-.24,.97)*crown*stretch*.79+.23;
-          one=mix(one,textureGrad(uNap,a,dFdx(a),dFdy(a)).rg,top);
-          two=mix(two,textureGrad(uNap,b,dFdx(b),dFdy(b)).rg,top);
+          one=mix(one,textureGrad(uNap,a,dFdx(a),dFdy(a)).rgb,apex);
+          two=mix(two,textureGrad(uNap,b,dFdx(b),dFdy(b)).rgb,apex);
         }
-        float gate=min(one.r,two.r), soft=.05+.40*smoothstep(.10,1.1,mm);
-        float mass=smoothstep(gate-soft,gate+soft,cropped ? grow*grow*.60 : grow*.46);
-        // Отдельный волос тоньше пикселя. Издали видны прядки, та же плитка крупно.
-        float lock=cropped ? textureGrad(uNap,q*stretch*vec2(.29,.17)+.61,tx*.2,ty*.2).g : .4;
-        vec3 tress=uHairRoot.rgb*mix(.52,.45+1.15*(one.r<two.r ? one.g : two.g),mass)*(.58+1.0*lock);
-        float cover=cropped ? mix(.62*grow*grow,.94,mass)*(1.-.5*fair*(1.-grow*grow)) : .52*mass*fine*min(1.,uGrowth.z);
+        float mass, cover;
+        vec3 tress;
+        if(cropped) {
+          float gate=min(one.r,two.r), soft=.05+.40*smoothstep(.10,1.1,mm);
+          mass=smoothstep(gate-soft,gate+soft,grow*grow*.60);
+          // Отдельный волос тоньше пикселя. Издали видны прядки, та же плитка крупно.
+          float lock=textureGrad(uNap,q*stretch*vec2(.29,.17)+.61,tx*.2,ty*.2).g;
+          tress=uHairRoot.rgb*mix(.52,.45+1.15*(one.r<two.r ? one.g : two.g),mass)*(.58+1.0*lock);
+          cover=mix(.62*grow*grow,.94,mass)*(1.-.5*fair*(1.-grow*grow));
+          rooted=cover*(.55+.7*mass);
+        } else {
+          // Щетина торчит из кожи, поэтому к краю силуэта она гуще и темнее.
+          float slant=max(.3,abs(dot(normalize(vNormal),normalize(vViewPosition))));
+          mass=1.-pow((1.-one.b)*(1.-two.b),1./slant);
+          tress=uHairRoot.rgb*(1.1+1.2*max(one.g,two.g))+.006;
+          cover=.9*mass*grow*smoothstep(.3,.9,uGrowth.z);
+        }
         micro+=close*.09*(mass-.5)*grow;
         skin=mix(skin,tress,cover);
         stubble=max(stubble,cover);
-        rooted=cropped ? cover*(.55+.7*mass) : 0.;
       }
       skin*=1.+micro*vec3(.52,.72,.84);
       faceTexel.a*=clamp(1.+3.27*micro,.56,1.38);
