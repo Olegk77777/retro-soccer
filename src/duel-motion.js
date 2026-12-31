@@ -49,8 +49,14 @@ export function duelPose(p,steps,root,body,ankle,legIK) {
   const nod=smoothstep(t,-.087,.025)*(1-.82*lost)*(1-.61*smoothstep(t,.123,.336));
   const load=1-push;
   const ready=smoothstep(launch,-.04,.12)*(1-nod);
+  // Удар головой бьёт всё тело. В верхней точке грудь раскрыта, пятки сзади,
+  // затем корпус складывается, а ноги идут мячу навстречу.
+  const C=CONFIG.player.aerial.contest.whip;
+  const snap=smoothstep(t,-.07,.045)*(1-.7*lost)*(1-.7*smoothstep(t,.13,.31));
+  const arch=smoothstep(launch,-.03,.09)*(1-smoothstep(t,-.07,.045));
+  const spine=C.fold*snap-C.arch*arch, chest=C.close*snap-C.open*arch;
   const drive=Math.min(1,d.drive+(d.braced ? .12 : 0));
-  const swing=smoothstep(launch,-.11,.13-.064*drive)*(1-smoothstep(t,-.14+.11*drive,.09+.057*drive));
+  const swing=smoothstep(launch,-.11,.13-.064*drive)*(1-smoothstep(t,-.14+.11*drive,.09+.057*drive))*(1-.45*snap);
   const follow=clamp(d.turn||0,-1.75,1.75)*impact;
   const look=smoothstep(t,.08,.28);
   // Уступивший подбирает подбородок и уходит от встречного кивка.
@@ -59,13 +65,17 @@ export function duelPose(p,steps,root,body,ankle,legIK) {
   const recoil=lost*(1-.64*look);
   root.set(side*(.021*d.press-.068*lost),.969-.128*load-.164*sink+.022*push,
     -.041*load-.057*sink-.04*recoil);
+  // Лоб остаётся на прежнем пути, вместо него ходит таз. Иначе прогиб
+  // решал бы, кто первым достал мяч.
+  root.z-=C.waist*spine+C.neck*(spine+chest);
+  root.y+=C.rise*arch*arch;
   body.setFromEuler(e.set(.048+.067*load,-.62*turn,-.31*lean,'YXZ'));
   steps.hips.position.lerp(u.copy(root).applyQuaternion(steps.up).multiplyScalar(100),w);
   steps.hips.quaternion.slerp(q.copy(steps.up).multiply(body),w);
-  bend(steps.spine,w,.126*load-(.062+.05*drive)*ready+.11*nod+.164*sink-.106*recoil,turn,-.66*lean);
+  bend(steps.spine,w,.126*load-(.062+.05*drive)*ready+.11*nod+.164*sink-.106*recoil+spine,turn,-.66*lean);
   steps.mid.quaternion.slerp(steps.midRest,w);
-  bend(steps.chest,w,-.069*ready+.117*nod+.081*win-.035*recoil,.8*turn+.14*follow,-.56*lean);
-  bend(steps.neck,w,-.253-.089*load+.386*nod+.091*win+.17*sink+.13*lost,-.21*side+.29*turn+.22*follow,-.26*lean);
+  bend(steps.chest,w,-.069*ready+.117*nod+.081*win-.035*recoil+chest,.8*turn+.14*follow,-.56*lean);
+  bend(steps.neck,w,-.253-.089*load+.386*nod+.091*win+.17*sink+.13*lost-.8*(spine+chest),-.21*side+.29*turn+.22*follow,-.26*lean);
   bend(steps.head,w,-.125+.31*nod+.11*win+.18*look,-.112*side+.27*turn+.29*follow);
   for(const leg of steps.limbs) {
     const lead=leg.side!==side;
@@ -74,6 +84,8 @@ export function duelPose(p,steps,root,body,ankle,legIK) {
     ankle.set(leg.side*(.135+.04*sink+.031*air),
       .085+knee*(lead ? .316 : .283),
       step+(lead ? -.215+.313*drive : -.27)*air+(lead ? -.04 : .032)*sink);
+    ankle.y+=air*(C.heel*arch*(lead ? 1-.5*drive : 1)-.05*snap);
+    ankle.z+=air*(C.kick*snap-C.back*arch);
     // Сначала землю встречает маховая нога. Пока колено
     // амортизирует удар, бутса держит свою точку на газоне.
     const plant=lead ? land : land-.048;
