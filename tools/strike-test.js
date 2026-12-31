@@ -298,7 +298,8 @@ export function checkShotKinds({ match: m, input, ball, goals, CONFIG: C }) {
     const copy = { mesh: { position: from }, vel: ball.vel.clone(), spin: ball.spin, top: ball.top };
     for (let x = from.x+1; x < edge; x += 1) { const q = predictGoalPlane(copy, x, 4, 1); if (q) path.push([x, q.z]); }
     const mid = path[path.length >> 1];
-    return at && { ...at, bow: Math.abs(mid[1]-(from.z+(at.z-from.z)*(mid[0]-from.x)/(edge-from.x))) };
+    const off = mid[1]-(from.z+(at.z-from.z)*(mid[0]-from.x)/(edge-from.x));
+    return at && { ...at, off, bow: Math.abs(off) };
   };
   const hold = 22;
   const strike = (device, during = () => {}) => {
@@ -353,6 +354,24 @@ export function checkShotKinds({ match: m, input, ball, goals, CONFIG: C }) {
       shot(device, true); tick(3);
       check(input.shot.held, device+' — новый замах не начался');
       shot(device, false); tick(1);
+    }
+    // Дуга пальцем от кнопки УДАР. Мяч повторяет её изгиб и приходит туда, куда показал палец.
+    for (const side of [1, -1, 0]) {
+      setup();
+      matchRandom.next = () => .5;
+      const dx = 160, dy = 24, z = -1+(edge-ball.mesh.position.x)*dy/dx, before = m.stats.shot[0];
+      shot('touch', true);
+      for (let i = 1; i <= 12; i++) {
+        const t = i/12, off = side*28*4*t*(1-t);
+        touch.move({ ...finger, clientX: 850+dx*t, clientY: 400+dy*t+off, timeStamp: 1+i*16 });
+        tick(1);
+      }
+      touch.up({ ...finger, clientX: 850+dx, clientY: 400+dy, timeStamp: 193 }, false);
+      tick(1);
+      const at = m.stats.shot[0] === before+1 && arrive(), name = 'палец '+(side ? side > 0 ? 'дугой вправо' : 'дугой влево' : 'прямо');
+      rows[name] = at && { z: at.z, want: z, off: at.off, speed: ball.vel.length(), spin: ball.spin };
+      check(at && Math.abs(at.z-z) < .6, name+' — мяч ушёл мимо показанной точки '+JSON.stringify(rows[name]));
+      check(at && (side ? at.off*side > .2 : at.bow < .2), name+' — изгиб не повторяет палец '+JSON.stringify(rows[name]));
     }
     // Стрелка, которой целились, мяч дальше не ведёт. Новое нажатие докручивает.
     const bend = (plan, aimed = true) => {

@@ -4296,7 +4296,7 @@ export class Player {
     const P = CONFIG.player;
     const dir = new THREE.Vector3(sw.dir.x, 0, sw.dir.z).normalize();
     const charge = Math.min(sw.power, 1.3);
-    const curl = -sw.curl * S.swipeCurl; // палец гнёт вправо — мяч крутится вправо
+    const curl = sw.curl * S.swipeCurl; // палец уводит вправо — мяч уходит вправо
 
     // Жест, начатый на кнопке УДАР, — именно удар по нарисованному курсу.
     // Свободный жест из круга НАВЕС ниже сохраняет прежнюю логику подачи.
@@ -4464,7 +4464,9 @@ export class Player {
     // Тип удара: обычный выбирается контекстом (strikeStyle); замыкание
     // верхового мяча (opts.aerial) — головой или с лёта, по высоте мяча
     // Закрученный и низкий удары человек заказывает сам, см. CONFIG.shot.
-    const curled = opts.bend && !opts.aerial && !opts.chip ? S.curled : null;
+    // Дуга, проведённая от кнопки УДАР, — тот же закрученный.
+    const drawn = gesture && Math.abs(gesture.curl) >= S.swipeCurl * S.swipeArc;
+    const curled = (opts.bend || drawn) && !opts.aerial && !opts.chip ? S.curled : null;
     const low = opts.low && !curled && !opts.aerial && !opts.chip ? S.low : null;
     const styleName = opts.aerial
       ? (bp.y >= A.headerY ? 'header' : 'volley')
@@ -4504,7 +4506,7 @@ export class Player {
     } else if (gesture) {
       const fw = this.applyFootwork(gesture.curl, ball);
       power *= fw.powerF;
-      curl = gesture.curl * fw.curlF;
+      curl = (curled ? Math.sign(gesture.curl) * curled.curl : gesture.curl) * fw.curlF;
     } else if (styleName === 'side') {
       const foot = this.kickFoot(ball);
       curl = (foot === 'R' ? -1 : 1) * (curled || st).curl; // внутренняя сторона: правая режет влево
@@ -4698,7 +4700,7 @@ export class Player {
         // в недолёт или перелёт, а направление по-прежнему выбирает стик.
         const arc=chipArc(flightDist,effCharge,bp.y,(targetY-idealHeight)*S.chip.error);
         launch.set(dir.x*arc.power,arc.lift,dir.z*arc.power);
-      } else if(!opts.aerial && !gesture) {
+      } else if(!opts.aerial && (!gesture || curled)) {
         const strike=shotLaunch(goalX-bp.x,targetZ-bp.z,power,curl,targetY,bp.y,(curled || low || st).top ?? 0);
         top=strike.top;
         launch.set(strike.x*power,strike.lift,strike.z*power);
