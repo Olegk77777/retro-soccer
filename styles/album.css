@@ -37,6 +37,7 @@
 .card-mark.two { background:#ffd91c; box-shadow:-.22em .08em 0 #d6a900,0 1px 2px #0008; }
 #roster .card-mark { justify-self:center; font-size:.92em; }
 /* На афише снят герой команды. Если сегодня его нет, подпись говорит об этом. */
+#cover-pair .away .squad-name { color:var(--muted); }
 #cover-pair .squad-note { font:600 max(12px,.6em)/1.2 var(--ui); letter-spacing:0; text-transform:none; color:var(--muted); }
 #tv-screen #roster .roster-row:focus-visible,.menu-pad #tv-screen #roster .roster-row:focus {
   outline:none; background:var(--raise); color:var(--lemon); box-shadow:inset 4px 0 var(--lemon);
@@ -238,6 +239,8 @@
   #roster .roster-row .tv-caption { grid-area:name; }
   #roster .roster-role { grid-area:role; }
   #roster .roster-rate { grid-area:rate; }
+  /* На узкой афише остаётся карточка, места для слов там нет. */
+  #cover-pair .squad-note { display:none; }
 }
 @container (max-height:560px) and (min-aspect-ratio:1/1) {
   #match-book { gap:7px; padding-block:max(6px,var(--safe-t)) max(8px,var(--safe-b)); }

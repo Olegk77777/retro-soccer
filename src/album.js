@@ -40,7 +40,7 @@ function position(player,index) {
 
 // Отстранённый остаётся на своей странице, но серым и с карточкой.
 // Кто вышел на чужое место, подписан номером хозяина этого места.
-const reasons={red:'Красная карточка',two:'Две жёлтые карточки'};
+const reasons={red:'Красная карточка',two:'Две жёлтые'};
 function mark(player) {
   const card=span('','card-mark '+player.why);
   card.title=reasons[player.why];
@@ -238,9 +238,14 @@ export function mountAlbum(menu) {
   for (const [t, team] of teams.entries()) {
     const index = featured[t];
     const rested=team.bench?.find(p=>p.number===team.cover), player=rested || cards(t)[index];
-    const cover = button('', () => showAlbum(t,index), 'Открыть альбом · ' + player.name);
+    const note=rested ? 'в запасе' : player.why ? 'пропускает матч' : '';
+    const cover = button('', () => showAlbum(t,index), ['Открыть альбом',player.name,note].filter(Boolean).join(' · '));
     cover.append(span(player.number,'squad-no'),span(player.name,'squad-name'));
-    if(rested || player.why)cover.append(span(rested?'в запасе':'пропускает матч','squad-note'));
+    if(player.why)cover.append(mark(player));
+    if(note){
+      cover.className='away';
+      cover.append(span(note,'squad-note'));
+    }
     el('cover-pair').append(cover);
     const page = button(team.short, () => showAlbum(t,featured[t]), team.name);
     tabs.append(page);
