@@ -109,3 +109,21 @@ test('в створ идут удары по прогнозу, отбитые и
   assert.equal(f.onTarget(0),3);
   assert.equal(f.onTarget(1),0);
 });
+
+test('выбивание становится ударом, если влетело или досталось вратарю',()=>{
+  const f=new Fixture(), a={side:1}, b={side:-1}, p={team:a,number:4,name:'ИГРОК'};
+  const m={teams:[a,b],clock:600,ball:{mesh:{position:{x:-30,z:2}}},stats:{shot:[0,0],clear:[0,0]}};
+  const clear=()=>{f.shot(m,p,false,true);m.stats.clear[0]++;};
+  clear();
+  f.result(0,'blocked');
+  f.result(1,'goal');                 // срезал в свои ворота: удара не было
+  assert.deepEqual([f.shots.length,m.stats],[0,{shot:[0,0],clear:[1,0]}]);
+  clear();
+  f.result(0,'saved');
+  f.result(0,'saved');                // повторное касание вратаря
+  assert.deepEqual([f.shots.length,f.onTarget(0),m.stats],[1,1,{shot:[1,0],clear:[1,0]}]);
+  clear();
+  f.goal(m,0,p);
+  assert.deepEqual([f.shots.length,f.onTarget(0),m.stats],[2,2,{shot:[2,0],clear:[1,0]}]);
+  assert.equal(f.shots[1].result,'goal');
+});

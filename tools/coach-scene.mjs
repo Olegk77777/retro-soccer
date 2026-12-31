@@ -26,4 +26,3 @@ export function scene({power=1,human=0,press=1}={}) {
   const [us,them]=match.teams;
   return {match,us,them};
 }
-

@@ -2969,10 +2969,11 @@ export class Player {
     const m = this.team.match;
     m.shotBy = this;
     const {shot,target,z} = shotFlight(m.ball,this.team.attackGoalX);
-    if (!shot && !m.restart?.direct) return this.team.bump('clear');
+    const clear = !shot && !m.restart?.direct;
+    m.fixture?.shot(m,this,target,clear);
+    this.team.bump(clear ? 'clear' : 'shot');
+    if (clear) return;
     if (z !== undefined && !m.restart) m.otherTeam(this.team).memory?.shot(z,m.ball.mesh.position.z);
-    m.fixture?.shot(m,this,target);
-    this.team.bump('shot');
     if (this.team.seqPasses >= 3) this.team.bump('shotAfter3');
   }
 

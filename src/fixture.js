@@ -88,19 +88,28 @@ export class Fixture {
     return first ? this.opener : 1-this.opener;
   }
 
-  shot(m,p,target = false) {
+  // Выбивание в список не идёт, но в current остаётся: мяч ещё в полёте.
+  shot(m,p,target = false,clear = false) {
     const {x,z} = m.ball.mesh.position;
     const side = p.team.side;
+    this.stats = m.stats;
     this.current = {
       team:m.teams.indexOf(p.team), x:x*side, z:z*side,
       number:p.number, name:p.name, minute:goalMinute(m.clock,this.period),
       target, result:'shot',
     };
-    this.shots.push(this.current);
+    if (!clear) this.shots.push(this.current);
   }
 
   result(team,result) {
-    if (this.current?.team === team) this.current.result = result;
+    const s = this.current;
+    if (s?.team !== team) return;
+    s.result = result;
+    if (result === 'blocked' || this.shots.includes(s)) return;
+    // Выбитый мяч влетел или достался вратарю: всё-таки удар
+    this.shots.push(s);
+    this.stats.clear[team]--;
+    this.stats.shot[team]++;
   }
 
   // Перекрытый защитником удар в створ не идёт, а отбитый вратарём и
