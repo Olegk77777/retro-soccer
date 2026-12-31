@@ -35,12 +35,14 @@ export function count(n,forms) {
 export const tiers=drill=>drill.medals.map((rule,i)=>drill.tiers?.[i] ?? count(rule,drill.unit));
 
 // Лучшая медаль и лучший счёт хранятся вместе, но растут независимо.
+// Запись может оказаться чужой или испорченной, берём из неё только то, что
+// бывает на самом деле.
+const whole=(v,max)=>Number.isFinite(v)?Math.min(max,Math.max(0,Math.trunc(v))):0;
 export function parseRecords(text) {
-  try {
-    const data=JSON.parse(text||'{}');
-    return Object.fromEntries(Object.entries(data)
-      .filter(([,v])=>Array.isArray(v) && v.every(Number.isFinite)));
-  } catch {return {};}
+  let data;
+  try {data=JSON.parse(text);} catch {}
+  return Object.fromEntries(Object.entries(data||{}).filter(([,v])=>Array.isArray(v))
+    .map(([id,[medal,points]])=>[id,[whole(medal,3),whole(points,999)]]));
 }
 export function improve(records,id,medal,points) {
   const [m=0,p=0]=records[id]||[];

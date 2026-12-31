@@ -70,6 +70,7 @@ test('Медаль берётся лучшая из выполненных',()=>
   assert.equal(rank(corner,none),2);
   assert.equal(rank(corner,{...none,faced:1}),1);
   assert.equal(rank(corner,{...none,faced:1,conceded:1}),0);
+  assert.equal(rank(corner,{...none,break:1,conceded:1}),0,'Пропустили после отбора — медали нет');
   const counter=drills.find(d=>d.id==='counter');
   assert.equal(rank(counter,{...none,goal:1,target:1,time:6.9}),3);
   assert.equal(rank(counter,{...none,goal:1,target:1,time:7.1}),2);
@@ -87,8 +88,10 @@ test('Медаль и рекорд растут независимо и не п�
   assert.equal(improve(records,'feet',1,4),false);
   assert.equal(improve(records,'wall',2,3),true);
   assert.deepEqual(records,{feet:[1,12],wall:[2,3]});
-  assert.deepEqual(parseRecords('не json'),{});
-  assert.deepEqual(parseRecords(null),{});
+  // Чужая или испорченная запись: медалей больше трёх и дробных не бывает.
+  assert.deepEqual(parseRecords('{"a":[9,40],"b":[-2,-6],"c":[1.5,3.2],"d":[2],"e":[],"f":null,"g":"3","h":["x",{}],"i":[3,1e9]}'),
+    {a:[3,40],b:[0,0],c:[1,3],d:[2,0],e:[0,0],h:[0,0],i:[3,999]});
+  for(const text of ['не json','null','5','"да"','[]','',null,undefined])assert.deepEqual(parseRecords(text),{},String(text));
 });
 test('Совет выбирает самое слабое место и молчит после хорошего матча',()=>{
   const good={passes:30,pass:27,won:12,taken:14,shots:8,target:6};

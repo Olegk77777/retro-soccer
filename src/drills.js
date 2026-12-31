@@ -9,9 +9,15 @@ import { playWhistle, crowdCheer, crowdGasp, crowdApplause } from './sfx.js';
 
 // При отражении сцены правый фланг играет за левый.
 const twin=[0,4,3,2,1,8,7,6,5,10,9];
-const names=['pass','passOk','wallOk','shot','feint','won','foul','save','hold','parry','airWon'];
+const names=['pass','passOk','passKept','wallOk','shot','feint','won','foul','save','hold','parry','airWon'];
+// Развязка эпизода в пользу игрока и ошибки. Остальное сообщаем без оценки.
+const gains=['stop','won','ours','break','high'];
+const faults=['loss','foul','conceded','late','offside','target'];
 
 export class Drill {
+  // Счётчики матча на этом такте и на прошлом. Два объекта меняются местами.
+  now={};
+  seen={};
   // hooks: cut — сцена сменилась, говорим камере; event, done — экрану.
   constructor(match,spec,rules,hooks={}) {
     this.m=match;
@@ -24,14 +30,13 @@ export class Drill {
   get own() {return this.m.humanTeam;}
   get foe() {return this.m.otherTeam(this.own);}
   get idx() {return this.m.teams.indexOf(this.own);}
-  get medal() {return rank(this.spec,this.sum());}
 
   restart() {
     const {m,spec}=this,ours=this.idx;
     this.facts=Object.fromEntries(facts.map(k=>[k,0]));
     this.left=spec.time;
     this.spent=this.turn=this.settle=0;
-    this.result=this.note=null;
+    this.result=this.note=this.ended=null;
     // Нулевые часы возвращают обе команды в полном составе, как новый матч.
     m.clock=0;
     m.kickoff(ours);
@@ -39,6 +44,7 @@ export class Drill {
     const score=spec.score||[0,0];
     m.score=ours?[score[1],score[0]]:[...score];
     this.gap=score[0]-score[1];
+    this.medal=rank(spec,this.sum());
     this.place();
     this.waiting=true;
   }
@@ -136,25 +142,28 @@ export class Drill {
       if(m.restart.direct)m.updateFreeKick(m.restart);
     }
     this.start=owner;
-    this.seen=this.read();
+    this.look();
+    this.look();
     this.ended=this.last=this.whistle=null;
-    this.age=this.lost=0;
+    this.age=this.lost=this.kept=0;
     this.pass=this.shot=this.kicked=null;
-    this.ahead=this.caught=false;
+    this.ahead=this.caught=this.took=false;
     this.height=0;
     this.trick=-Infinity;
     this.serve=s.restart?m.restart:null;
     this.hooks.cut?.();
   }
 
-  read() {
-    const s=this.m.stats,i=this.idx,data={};
-    for(const k of names) {data[k]=s[k][i];data['_'+k]=s[k][1-i];}
-    const shots=this.m.fixture.shots,good=q=>q.result==='saved'||q.result==='goal';
-    data.target=shots.filter(q=>q.team===i && good(q)).length;
-    data._target=shots.filter(q=>q.team!==i && good(q)).length;
-    return data;
+  look() {
+    const {stats,fixture}=this.m,i=this.idx,now=this.seen;
+    this.seen=this.now;
+    this.now=now;
+    for(const k of names)now[k]=stats[k][i];
+    now.target=now.faced=0;
+    for(const q of fixture.shots)
+      if(q.result==='saved' || q.result==='goal')now[q.team===i?'target':'faced']++;
   }
+  up(key) {return this.now[key]>this.seen[key];}
 
   // Матч стоит, пока игрок читает задание. Первое действие его запускает и
   // само не пропадает.
@@ -178,117 +187,134 @@ export class Drill {
   }
 
   // Минуты на табло идут от начала эпизода до его конца при любой
-  // выбранной длине тайма. В «Школе» часы стоят.
+  // выбранной длине тайма. Пока мяч вне игры, они стоят, иначе счёт можно
+  // было бы удержать, не вводя аут. В «Школе» часов нет.
   clock(dt) {
-    const {minute,until}=this.spec;
-    if(until && !this.serve && !this.result)this.m.clock+=dt*(until-minute)*60/this.spec.time;
+    const {minute,until,time}=this.spec;
+    if(until && this.m.state==='play' && !this.result)this.m.clock+=dt*(until-minute)*60/time;
     return false;
   }
 
   step(dt) {
     if(this.result || this.waiting)return;
+    const {m,spec,rules}=this;
     if(this.serve) {
-      if(this.m.restart===this.serve)return;
+      if(m.restart===this.serve)return;
       this.serve=null;
-      this.kicked=this.m.shotBy;
+      this.kicked=m.shotBy;
     }
-    // Забег к трибуне и возврат к центру времени эпизода не съедают.
-    if(!this.ended && this.m.state!=='play' && this.m.state!=='restart')return;
-    // Часы не ждут и между попытками, поэтому упражнение всегда длится
-    // столько, сколько обещано.
-    this.spent+=dt;
-    this.left=Math.max(0,this.spec.time-this.spent);
+    // Забег к трибуне, возврат к центру и сцена с карточкой времени эпизода
+    // не съедают.
+    if(!this.ended && (m.inCut || m.state!=='play' && m.state!=='restart'))return;
+    // В «Школе» часы не ждут и между попытками, поэтому упражнение всегда
+    // длится столько, сколько обещано. В эпизоде они идут вместе с табло.
+    if(this.ended || !spec.once || m.state==='play')this.spent+=dt;
+    this.left=Math.max(0,spec.time-this.spent);
     if(this.settle>0)return;
     if(this.ended) {
       // До новой попытки мяч остаётся там, куда укатился. Стенку и подачу
       // вчетвером не расставить.
-      if(this.m.restart && !this.spec.once)this.m.restart.t=0;
+      if(m.restart && !spec.once)m.restart.t=0;
       this.rest-=dt;
       if(this.rest<=0) {
-        if(this.spec.once || this.left<=0)this.finish();
+        if(spec.once || this.left<=0)this.finish();
         else {
           this.turn++;
           this.place();
-          this.settle=this.rules.settle;
+          this.settle=rules.settle;
         }
       }
       return;
     }
     this.age+=dt;
     this.watch(dt);
-    if(this.last)this.close(this.last);
-    else if(this.spec.limit && this.age>=this.spec.limit)this.close('late');
     // Начатую передачу или удар не обрываем свистком.
-    else if(this.left<=0 && (!(this.m.shotBy || this.own._passWait) || this.spent>this.spec.time+this.rules.grace))this.close('time');
+    const slack=m.shotBy || this.own._passWait?rules.grace:0;
+    if(this.last)this.close(this.last);
+    else if(spec.limit && this.age>=spec.limit+slack)this.close('late');
+    else if(this.spent>=spec.time+slack)this.close('time');
   }
 
   watch(dt) {
-    const {m,own,foe}=this,k=own.side,b=m.ball.mesh.position;
-    const now=this.read(),was=this.seen;
-    this.seen=now;
-    const up=key=>now[key]>was[key];
-    const p=m.lastTouch;
+    const {m,own,foe}=this,{once,end}=this.spec,k=own.side,b=m.ball.mesh.position;
+    this.look();
 
-    if(up('feint'))this.trick=this.age;
-    // Линия защиты в момент передачи. За ней приём считается выходом.
-    if(up('pass')) {
-      const backs=foe.players.filter(q=>!q.isKeeper).map(q=>q.group.position.x*k);
-      this.pass={from:p,line:Math.max(...backs),space:own.receiveSpace};
+    if(this.up('feint'))this.trick=this.age;
+    // Линия защиты в момент передачи. За ней приём считается выходом, даже
+    // если мяч подобрал не тот, кому отдавали.
+    if(this.up('pass')) {
+      let line=-Infinity;
+      for(const q of foe.players)if(!q.isKeeper)line=Math.max(line,q.group.position.x*k);
+      this.pass={line,space:own.receiveSpace};
     }
-    if(up('passOk')) {
+    if(this.up('passOk')) {
       this.event('pass');
-      if(up('wallOk'))this.event('wall');
-      if(this.pass && this.pass.space && b.x*k>this.pass.line+.3)this.event('through');
-    } else if(up('passKept') && this.pass?.space && b.x*k>this.pass.line+.3)this.event('through');
-
-    if(up('shot')) {
-      const high=m.shotBy?.lastStrikeStyle==='header' || this.height>.42;
-      const first=m.touchLog.length>1 && m.touchLog[m.touchLog.length-2].p.team===own;
-      this.shot={air:high && first,header:m.shotBy?.lastStrikeStyle==='header'};
-      this.event('shot');
-      if(this.shot.air)this.event('air');
+      if(this.up('wallOk'))this.event('wall');
     }
+    if(this.up('passKept') && this.pass?.space && b.x*k>this.pass.line+.3)this.event('through');
+
+    if(this.up('shot'))this.strike();
     this.height=b.y;
-    if(up('airWon'))this.event('head');
-    if(up('target')) {
+    if(this.up('airWon'))this.event('head');
+    if(this.up('target')) {
       this.event('target');
       if(this.shot?.air)this.event('airTarget');
     }
-    if(up('_target'))this.event('faced');
-    if(up('foul'))this.event('foul');
-    if(['save','hold','parry'].some(up) || (own.keeper.ai?.holding && !this.caught))this.event('stop');
-    this.caught=!!own.keeper.ai?.holding;
-    const taken=this.start.team===foe && m.possession===own && m.toucher?.team===own;
-    if(up('won') && m.state==='play' && this.start.team===foe)this.event('won');
-    if(taken && !this.facts.high && b.x*k>CONFIG.field.length/6)this.event('high');
+    if(this.up('faced'))this.event('faced');
+    if(this.up('foul'))this.event('foul');
+    const held=!!own.keeper.ai?.holding;
+    if(this.up('save') || this.up('hold') || this.up('parry') || held && !this.caught)this.event('stop');
+    this.caught=held;
 
-    // Потеря — когда мяч уже под контролем соперника, а не мимо его ног.
-    // В эпизоде даём время отнять его обратно.
-    const limit=this.spec.once?this.rules.turnover:this.rules.lost,before=this.lost;
-    this.lost=m.possession===foe?before+dt:0;
-    if(this.start.team===own && before<=limit && this.lost>limit)this.event('loss');
-    this.beaten(k);
-    // Быстрая атака после отбора: мяч у нас и уже за средней линией.
-    if(taken && !this.facts.break && b.x*k>0)this.event('break');
+    if(this.start.team===foe) {
+      const taken=m.possession===own && m.toucher?.team===own;
+      // Владение иногда меняется раньше касания, счётчик матча такой отбор
+      // пропускает. Тогда верим мячу, который остался в ногах.
+      this.kept=taken && !m.toucher.isKeeper?this.kept+dt:0;
+      if(m.possession===foe)this.took=false;
+      if(!this.took && m.state==='play' && (this.up('won') || this.kept>this.rules.lost)) {
+        this.took=true;
+        this.event('won');
+      }
+      // Отбор на чужой трети и быстрая атака: мяч у нас и уже за центром.
+      if(taken && !this.facts.high && b.x*k>CONFIG.field.length/6)this.event('high');
+      if(taken && !this.facts.break && b.x*k>0)this.event('break');
+    } else {
+      // Потеря — когда мяч уже под контролем соперника, а не мимо его ног.
+      // В эпизоде даём время отнять его обратно.
+      const limit=once?this.rules.turnover:this.rules.lost,before=this.lost;
+      this.lost=m.possession===foe?before+dt:0;
+      if(before<=limit && this.lost>limit)this.event('loss');
+      this.beaten(k);
+    }
     if(m.restart && m.restart!==this.whistle) {
-      if(!this.spec.once) {
+      if(!once) {
         m.restart.victim=null;
         m.book.pending.length=0;
       }
       // Свой стандарт в эпизоде — продолжение атаки, в «Школе» попытка
       // начинается заново.
-      const {type,team,direct}=m.restart,once=this.spec.once,mine=team===own;
-      if(type==='offside' && !mine && this.spec.end.includes('out'))this.last??='offside';
+      const {type,team,direct}=m.restart,mine=team===own;
+      if(type==='offside' && !mine && end.includes('out'))this.last??='offside';
       else if(!once && direct && mine)this.last??='fouled';
       else this.event(once && mine?'ours':'out');
     }
     this.whistle=m.restart;
   }
 
+  // Чем бьют: с лёта считается мяч, пришедший по воздуху от партнёра.
+  strike() {
+    const by=this.m.shotBy,log=this.m.touchLog;
+    const high=by?.lastStrikeStyle==='header' || this.height>.42;
+    this.shot={air:high && log.length>1 && log[log.length-2].p.team===this.own};
+    this.event('shot');
+    if(this.shot.air)this.event('air');
+  }
+
   // Защитник пройден, когда он остался за спиной, а мяч ещё у нас.
   beaten(k) {
     const p=this.m.toucher;
-    if(!p || p.team!==this.own || p.isKeeper || this.start.team!==this.own)return;
+    if(!p || p.team!==this.own || p.isKeeper)return;
     const x=p.group.position.x*k;
     if(this.foe.players.some(q=>!q.isKeeper && q.group.position.x*k>x-this.rules.past)){this.ahead=true;return;}
     if(!this.ahead)return;
@@ -300,29 +326,37 @@ export class Drill {
   // В «Школе» мяч остаётся в сетке до следующей попытки. В эпизоде гол
   // обычный, с забегом и реакцией трибун.
   goal() {
-    const m=this.m,b=m.ball.mesh.position,own=this.own;
-    const ours=Math.sign(b.x)===own.side;
-    // Мяч мог задеть вратаря по пути в сетку. Попытка уже закрыта сейвом,
-    // но гол всё равно забит.
-    const saved=this.ended==='target';
-    if(saved)this.ended=null;
+    const {m,spec,ended}=this,b=m.ball.mesh.position,ours=Math.sign(b.x)===this.own.side;
+    m.fixture.result(ours?this.idx:1-this.idx,'goal');
+    this.look();
+    // Гол после развязки. В эпизоде итог обязан совпасть с табло. В «Школе»
+    // пересматриваем сейв: отбитый мяч всё же закатился.
+    const late=ended && !this.result && (spec.once || ended==='target' || ended==='stop' && !ours);
+    if(late)this.ended=null;
     if(!this.ended && !this.result) {
+      if(this.up('shot'))this.strike();
       if(ours) {
         if(this.kicked && m.shotBy===this.kicked)this.event('direct');
         if(Math.abs(b.z)>CONFIG.goal.width/2-this.rules.corner)this.event('corner');
-        if(this.shot?.air) {
-          this.event('airGoal');
-          if(!saved)this.event('airTarget');
-        }
-        if(!saved)this.event('target');
+        if(this.shot?.air)this.event('airGoal');
         this.event('goal');
-      } else this.event('conceded');
+        if(this.up('target')) {
+          this.event('target');
+          if(this.shot?.air)this.event('airTarget');
+        }
+      } else {
+        if(ended==='stop') {
+          this.facts.stop--;
+          this.facts.points-=spec.points?.stop||0;
+        }
+        this.event('conceded');
+        if(this.up('faced'))this.event('faced');
+      }
       // Гол заканчивает попытку в «Школе» и там, где эпизод ради него и
       // затеян. Иначе играем дальше, с центра.
-      if(this.last || !this.spec.once)this.close(this.last||'goal');
+      if(this.last || late || !spec.once)this.close(ours?'goal':'conceded');
     }
-    if(this.spec.once)return false;
-    m.fixture.result(ours?this.idx:1-this.idx,'goal');
+    if(spec.once)return false;
     playWhistle('goal');
     if(ours)crowdCheer(this.rules.cheer);
     return true;
@@ -330,27 +364,29 @@ export class Drill {
 
   event(name) {
     if(this.ended)return;
-    const add=this.spec.points?.[name]||0,before=this.medal;
-    const {once,end}=this.spec;
+    const {once,end,points}=this.spec,add=points?.[name]||0,before=this.medal;
     this.facts[name]++;
     this.facts.points+=add;
+    this.medal=rank(this.spec,this.sum());
+    const rose=this.medal>before;
     // В эпизоде свисток и титры уже всё сказали, о голе тоже. Добавляем
     // только развязку и новую медаль.
-    if(!once || name!=='goal' && name!=='conceded' && (end.includes(name) || this.medal>before))this.tell(name,add);
+    if(!once || name!=='goal' && name!=='conceded' && (end.includes(name) || rose))this.tell(name,add,rose);
     if(end.includes(name))this.last??=name;
   }
 
   // За один такт бывает несколько событий: гол в угол и сам гол. Говорим о
   // самом точном, оно приходит первым, а очки складываем.
-  tell(name,add=0) {
-    const text=this.spec.say[name];
+  tell(name,add=0,rose=false) {
+    const good=add>0 || rose || name==='goal' || this.spec.once && gains.includes(name);
+    const mood=good?'good':faults.includes(name) || name==='out' && this.start.team===this.own?'bad':'';
+    const list=[].concat(this.spec.say[name]||''),text=list[(this.facts[name]||0)%list.length];
     if(this.note?.at===this.spent) {
       this.note.add+=add;
-      if(text && !this.note.text)this.note.text=text;
-    } else if(text || add) {
-      const list=[].concat(text||'');
-      this.note={name,add,text:list[this.facts[name]%list.length],at:this.spent};
-    } else return;
+      this.note.text||=text;
+      if(good)this.note.mood=mood;
+    } else if(text || add)this.note={name,add,mood,text,at:this.spent};
+    else return;
     this.hooks.event?.(this.note);
   }
 
@@ -360,7 +396,8 @@ export class Drill {
     this.last=null;
     this.stop=this.spent;
     const R=this.rules;
-    this.rest=!this.spec.once?R.pause:name==='goal'||name==='conceded'?R.goalTail:R.tail;
+    // По свистку итог сразу. Иначе мяч живёт дальше, а его уже не считают.
+    this.rest=name==='time'?0:!this.spec.once?R.pause:name==='goal'||name==='conceded'?R.goalTail:R.tail;
     if(!this.spec.end.includes(name))this.tell(name);
   }
 
@@ -371,7 +408,7 @@ export class Drill {
   }
 
   finish() {
-    const f=this.sum(),medal=rank(this.spec,f);
+    const f=this.sum(),medal=this.medal=rank(this.spec,f);
     this.result={id:this.spec.id,medal,points:f.points,facts:f};
     playWhistle('end');
     if(medal)crowdApplause(.4+.2*medal,'end');
