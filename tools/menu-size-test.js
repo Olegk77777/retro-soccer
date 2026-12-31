@@ -2,6 +2,7 @@
 // все экраны меню и меряет то, что видит игрок: буквы не мельче 12 точек,
 // цель под палец от 44, подписи целиком. В конце матч стоит на паузе.
 // await (await import('./tools/menu-size-test.js')).checkMenuSize(DBG)
+import {steps} from '../src/coach.js';
 const el=id=>document.getElementById(id);
 const all=s=>[...document.querySelectorAll(s)];
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
@@ -71,7 +72,7 @@ export function measure(touch=document.body.classList.contains('touch')) {
   return bad;
 }
 
-export async function checkMenuSize({match:m}=window.DBG) {
+export async function checkMenuSize({match:m,coach,input}=window.DBG) {
   const checks=[],bad=[];
   if(m.state!=='intro')throw Error('Нужна обложка до старта матча');
   const look=async(name,wait=320)=>{
@@ -102,6 +103,19 @@ export async function checkMenuSize({match:m}=window.DBG) {
   if(el('sg-sound').getAttribute('aria-pressed')==='true')tap('sg-sound');
   tap('sg-yes');await look('Составы в эфире',900);
   tap('intro-skip');await look('Матч',1500);
+  // Подсказка первого матча висит рядом с табло, паузой и мини-картой.
+  coach.step=()=>{};
+  for(const step of steps){
+    coach.close();coach.open(step,input);
+    await look('Подсказка · '+step.text,450);
+    const a=el('coach').getBoundingClientRect();
+    if([...el('coach').children].some(n=>n.getBoundingClientRect().right>a.right))bad.push('Подсказка «'+step.text+'» шире своей плашки');
+    for(const id of ['scoreboard','touch-pause','radar']){
+      const b=el(id).getBoundingClientRect();
+      if(a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top)bad.push('Подсказка «'+step.text+'» задевает '+id);
+    }
+  }
+  coach.close();delete coach.step;
   tap('touch-pause');await look('Пауза');
   tap('pause-report');await look('Протокол');tap('report-next');
   if(el('pause-card').hidden)tap('touch-pause');
