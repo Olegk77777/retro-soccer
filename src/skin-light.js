@@ -17,8 +17,8 @@ import { skinMap } from './jawline.js';
 export const skinRig={
   uSkinSoft:{value:new THREE.Vector4()},   // полутень красного, зелёного, синего; доля на ровном месте
   uSkinGloss:{value:new THREE.Vector4()},  // широкий и узкий лепестки, доля широкого, F0
-  uSkinBalance:{value:new THREE.Vector2()},// насколько гасится на коже оттенок лампы и оттенок неба
-  uSkinAir:{value:new THREE.Vector3()},    // запас рассеянного света днём, бледность до телевизора на свету и в тени
+  uSkinBalance:{value:0},                  // насколько гасится оттенок лампы на коже
+  uSkinAir:{value:new THREE.Vector4()},    // запас рассеянного света днём, бледность до телевизора на свету и в тени, доля синего в тени
   uSkinRise:{value:null},                  // пороги рельефа головы
   uSkinGrid:{value:new THREE.Vector3()},   // ось головы, низ и шаг строк развёртки
 };
@@ -27,7 +27,7 @@ export function initSkin() {
   const S=CONFIG.player.skinLight;
   skinRig.uSkinSoft.value.set(...S.soft,S.flat);
   skinRig.uSkinGloss.value.set(S.rough**4,S.oil**4,S.matte,S.mirror);
-  skinRig.uSkinBalance.value.set(...S.balance);
+  skinRig.uSkinBalance.value=S.balance;
   skinRig.uSkinAir.value.set(S.sky,...S.pale);
 }
 
@@ -107,8 +107,8 @@ export function prepareSkin(geo) {
 
 const pars=/* glsl */`
   uniform vec4 uSkinSoft,uSkinGloss;
-  uniform vec2 uSkinBalance;
-  uniform vec3 uSkinAir;
+  uniform float uSkinBalance;
+  uniform vec4 uSkinAir;
   vec3 skinWidth=vec3(1.e-3);   // полуширина полутени по каналам
   mat3 skinNormal=mat3(0.);     // нормаль для красного, зелёного и синего
   vec2 skinLobe=vec2(1.);       // квадраты шероховатости двух лепестков
@@ -132,17 +132,17 @@ const pars=/* glsl */`
   #endif
   // Оператор держит тон кожи: тёплая и холодная мачты окрашивают лицо слабее,
   // чем форму. Иначе у тёплых ворот оно становится апельсиновым.
-  vec3 skinTone(vec3 light,float share) {
-    return mix(light,vec3(dot(light,vec3(.27,.63,.10))),share);
+  vec3 skinTone(vec3 light) {
+    return mix(light,vec3(dot(light,vec3(.27,.63,.10))),uSkinBalance);
   }
   vec3 skinFade(vec3 c,float share) { return mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),share); }
   void RE_Indirect_Skin(const in vec3 irradiance,const in vec3 geometryPosition,const in vec3 geometryNormal,
       const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight) {
-    reflectedLight.indirectDiffuse+=skinAir*skinSky*skinTone(irradiance,uSkinBalance.y)*BRDF_Lambert(material.diffuseColor);
+    reflectedLight.indirectDiffuse+=skinAir*skinSky*skinTone(irradiance)*BRDF_Lambert(material.diffuseColor);
   }
   void RE_Direct_Skin(const in IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,
       const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight) {
-    vec3 L=directLight.direction, open=vec3(1.), lamp=skinTone(directLight.color,uSkinBalance.x);
+    vec3 L=directLight.direction, open=vec3(1.), lamp=skinTone(directLight.color);
     #ifdef FACE_DETAIL
       open=skinOpen(L);
     #endif
@@ -269,11 +269,14 @@ const end=studio=>/* glsl */`
   {
     float nv=saturate(dot(geometryNormal,geometryViewDir));
     vec3 gleam=min(reflectedLight.directSpecular,vec3(1.25));
-    ${studio ? '' : `// В густой тени телевизор срезает синий до нуля, и смуглая кожа там
-    // рыжеет. Как на плёнке, чем темнее место, тем меньше в нём цвета.
+    ${studio ? '' : `// В густой тени телевизор срезает синий до нуля и прижимает зелёный,
+    // смуглая кожа там рыжеет. Чем темнее место, тем спокойнее его цвет.
+    // Ночью у эфира контраст выше: спокойнее весь цвет, синего нужно меньше.
     vec3 seen=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+totalEmissiveRadiance;
-    reflectedLight.indirectDiffuse+=(skinFade(seen,1.)-seen)*
-      skinDusk*uSkinAir.z*(1.-smoothstep(0.,.22,dot(seen,vec3(.2126,.7152,.0722))));`}
+    float level=dot(seen,vec3(.2126,.7152,.0722)), dusk=skinDusk*(1.-smoothstep(.02,.20,level));
+    vec3 calm=mix(seen,vec3(level),uSkinAir.z*(1.+uFlood)*dusk);
+    calm.b+=max(0.,calm.g-calm.b)*uSkinAir.w*(1.-.45*uFlood)*dusk;
+    reflectedLight.indirectDiffuse+=calm-seen;`}
     ${studio ? '' : contour}
     if(skinNear>.004) {
       vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
@@ -282,7 +285,7 @@ const end=studio=>/* glsl */`
         // лучом край крыши ложился на щёку и шею чёткой линией.
         vec3 around=vec3(0.);
         for(int k=-1;k<2;k++) around+=stadiumRadiance(vStadium,normalize(ray+vec3(0.,.42*float(k),0.)),1.2);
-        around=skinTone(around/3.,uSkinBalance.y);
+        around=skinTone(around/3.);
       #else
         // В студии вместо чаши стадиона мягкий белый потолок. Ниже него темно,
         // иначе по нижнему краю подбородка идёт светлая нить.
