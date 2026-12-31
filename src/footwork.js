@@ -451,7 +451,7 @@ export class Footwork {
 
   // Клип выбирает характер удара. Положение стопы зависит от координат
   // мяча на игровом шаге и направления запуска, а не от длины ног донора.
-  strike(p, kind, foot) {
+  strike(p, kind, foot, heel = null) {
     const b = p.team?.match.ball;
     if (
       !b ||
@@ -477,7 +477,7 @@ export class Footwork {
     const yaw = p.group.rotation.y,
       c = Math.cos(yaw),
       s = Math.sin(yaw);
-    const aim = quick ? Math.atan2(x, z) : Math.atan2(b.vel.x, b.vel.z);
+    const aim = heel ? heel.aim : quick ? Math.atan2(x, z) : Math.atan2(b.vel.x, b.vel.z);
     const atX = (x * c - z * s) / scale.x,
       atZ = (x * s + z * c) / scale.z;
     const shot = this.motion && groundShot(p, kind);
@@ -487,7 +487,7 @@ export class Footwork {
     const prepared = held && this.meet > .5 && !this.motion.weight ? this.meetSide :
       (shot || held) && this.motion.select(p, side, atX, done);
     if (prepared) side = prepared;
-    else if (Math.abs(atX) < C.choice) {
+    else if (heel || Math.abs(atX) < C.choice) {
       const cost = (leg) => {
         leg.toe.getWorldPosition(target);
         return (
@@ -520,7 +520,9 @@ export class Footwork {
       inside: short || kind === 'side',
       chip: kind === 'chip',
       jab: quick,
-      ready: !!this.motion?.direct, // разбег штрафного уже показал свой замах
+      // Разбег штрафного уже показал свой замах, у пятки замаха назад нет.
+      ready: !!this.motion?.direct || !!heel,
+      heel,
       pace: strong,
       shot, pass,
     };
@@ -547,8 +549,8 @@ export class Footwork {
       );
       this.kick.px = pos.x + footX * scale.x * c + footZ * scale.z * s;
       this.kick.pz = pos.z - footX * scale.x * s + footZ * scale.z * c;
-      this.kick.life = quick ? C.pokeFollow : short ? C.passFollow : C.follow;
-      this.kick.height = quick ? .08 : short ? .15 + .17 * strong : .33 + .34 * strong;
+      this.kick.life = heel ? C.heelFollow : quick ? C.pokeFollow : short ? C.passFollow : C.follow;
+      this.kick.height = heel ? .19 : quick ? .08 : short ? .15 + .17 * strong : .33 + .34 * strong;
     }
     this.age = 1;
     this.wind = 0;
@@ -1106,12 +1108,28 @@ export class Footwork {
           0.87
         )
       );
+      if (kick.heel) {
+        // Нога уже вынесена за мяч и идёт назад. Встречает его пятка,
+        // носок смотрит от цели, затем колено складывается.
+        const away = Math.atan2(Math.sin(angle + Math.PI), Math.cos(angle + Math.PI));
+        const swing = .3 * follow - rim, over = kick.heel.over ? .17 * (1 - follow) : 0;
+        const behind = -.42 * Math.hypot(shoe.x, shoe.z);
+        kickTurn = clamp(away, -.86, .86);
+        kickPitch = -.08 + .86 * follow;
+        contact.set(
+          clamp((bx + dirX * swing) / scale.x - behind * Math.sin(kickTurn), -.7, .7),
+          clamp((kick.y + over) / scale.y + .045 + kick.height * follow * follow, .1, .7),
+          clamp((bz + dirZ * swing) / scale.z - behind * Math.cos(kickTurn), -.62, .84)
+        );
+      }
       const gap = Math.hypot(contact.x - planted.x, contact.z - planted.z);
       const lunge = smooth((gap - 0.52) / 0.43) * (1 - follow);
       const lungeWeight = 0.2 + 0.28 * lunge;
-      root.x += power * (planted.x * (0.46 - 0.09 * lunge) + lungeWeight * contact.x - root.x);
-      root.y += power * (C.stand - 0.082 + follow * 0.065 - 0.089 * lunge - root.y);
-      root.z += power * (clamp(lungeWeight * contact.z + 0.4 * planted.z, -0.37, 0.38) - root.z);
+      // Пяткой отдают на ходу: вторая нога и таз продолжают свой шаг.
+      const rest = kick.heel ? 0 : power;
+      root.x += rest * (planted.x * (0.46 - 0.09 * lunge) + lungeWeight * contact.x - root.x);
+      root.y += rest * (C.stand - 0.082 + follow * 0.065 - 0.089 * lunge - root.y);
+      root.z += rest * (clamp(lungeWeight * contact.z + 0.4 * planted.z, -0.37, 0.38) - root.z);
     }
     if (loading) this.motion.load(this, root, body);
     else if (!guided) {
@@ -1264,7 +1282,7 @@ export class Footwork {
         // Вода из-под шипов летит только при постановке стопы.
         leg.onGrass = grounded && air===0;
         if (loading) ankle.z -= this.motion.trail * wind * this.motion.run;
-        if (kick || this.goalLift || feint || absorb || (wind > .95 && !ownStep && (!loading || this.motion.run < .35)) ||
+        if ((kick && !(kick.heel && side !== kick.side)) || this.goalLift || feint || absorb || (wind > .95 && !ownStep && (!loading || this.motion.run < .35)) ||
             (working === side && (brush ? brush.w : grip) > .87))
           leg.support.reset();
         else if(!brush && (!runningLoad || ownStep)) turn = leg.support.place(p, ankle, s, c, turn, grounded ? 0 : u, side*mark,pivotStep,leg.ball);
@@ -1479,7 +1497,7 @@ export class Footwork {
         }
         if (brush) brush.clear(p,leg,ankle,pitch,turn,1-wind);
       }
-      if (power > 0) {
+      if (power > 0 && !(kick.heel && side !== kick.side)) {
         const hit = side === kick.side;
         ankle.lerp(hit ? contact : planted, power);
         pitch += ((hit ? kickPitch : guided ? this.motion.plantPitch : 0) - pitch) * power;

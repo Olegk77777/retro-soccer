@@ -1712,7 +1712,7 @@ export class Player {
   playTrick(trick, ball, dir, power, lift, curl = 0, sound='pass') {
     const P = CONFIG.player;
     this.lastKick = { foot: trick.foot, contact: trick.kind };
-    this.playTrickClip(trick.clip);
+    this.playHeel(trick, Math.atan2(dir.x, dir.z));
     this.ownEpisodeT = 0;
     if (trick.missed) {
       // Отмашка вхолостую: мяч летит дальше, а игрок занят клипом. Пауза
@@ -1734,17 +1734,13 @@ export class Player {
     );
   }
 
-  // Запуск клипа трюка по его собственной таблице кадров (contact/clipEnd):
-  // старт ставится за `trickLead` секунд до контакта — короткий занос читается
-  // как замах, а полный клип отставал бы от уже улетевшего мяча.
-  playTrickClip(clip) {
+  // Мяч уходит в этом же такте, поэтому пятка встречает его сразу, а вторая
+  // нога продолжает бег. Клип остаётся вратарю и мячу выше колена.
+  playHeel(trick, aim) {
     const A = CONFIG.player.anim;
-    const hit = A.contact[clip];
-    const end = A.clipEnd[clip];
-    if (hit == null) { this.playOneShot(clip, 1.0, 0); return; }
-    const from = (A.clipFrom || {})[clip] || 0;
-    const at = Math.max(from, hit - (A.trickLead || 0.15));
-    this.playOneShot(clip, 1.0, at, end != null ? end : null);
+    this.playOneShot(trick.clip, 1, A.contact[trick.clip], A.clipEnd[trick.clip], 0);
+    this.steps?.strike(this, 'heel', trick.foot, { aim, over: trick.missed });
+    if (!this.steps?.kick) this.poseBlend?.begin(blendTime('strike'));
   }
 
   // ===================== ФИНТЫ (правило с 31.07.2026) =====================
