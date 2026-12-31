@@ -177,6 +177,23 @@ test('Изнанка короткого рукава идёт за его лиц
   }
 });
 
+test('Длинный рукав собирается над манжетой и не ложится на неё',()=>{
+  const {position:p,uv,uv1}=meshes.kit.attributes;
+  for(const side of [1,-1]) {
+    // Манжета занимает конец рукава на атласе, шов у .77.
+    let sleeve=0, wide=0, cuff=1, narrow=0;
+    for(let i=0;i<p.count;i++) {
+      const x=p.getX(i)*side, along=uv.getX(i)*4;
+      if(Math.round(uv1.getY(i))!==-2 || x<.62)continue;
+      const r=Math.hypot(p.getY(i)-(1.4402-.0306*(x-.5124)),p.getZ(i));
+      if(along<.76){sleeve=Math.max(sleeve,x);wide=Math.max(wide,r);}
+      else if(along>.9){cuff=Math.min(cuff,x);narrow=Math.max(narrow,r);}
+    }
+    assert.ok(sleeve<cuff+.004,'Рукав лежит на манжете на '+(sleeve-cuff));
+    assert.ok(wide>narrow+.01,'Над манжетой нет сборок: '+wide+' и '+narrow);
+  }
+});
+
 test('Отворот ниже колена, обе кисти размечены до ногтей, боковой шов гнётся плавно',()=>{
   const p=player('short');
   const {position:q,uv1}=p.skinMesh.geometry.attributes;

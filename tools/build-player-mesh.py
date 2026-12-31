@@ -1007,12 +1007,13 @@ def build_sleeve(b, sign, opening, long=False):
             if i<=joint:
                 t = .46*i/joint
             else:
+                # У длинного рукава строчка идёт сразу над манжетой, а цвет
+                # меняется в самом шве: сборки над ним остаются цвета рукава.
                 x = pattern[i][0]
-                cuff = .721 if long else .429
-                u = min(1.,(x-.311)/(cuff-.311))
-                t = .46+.309*u+.035*math.sin(math.pi*u)*math.sin(TAU*k/n+.41*sign)
+                u = min(1.,(x-.311)/((.690 if long else .429)-.311))
+                t = .46+(.242 if long else .309)*u+.035*math.sin(math.pi*u)*math.sin(TAU*k/n+.41*sign)
                 if long:
-                    t += .185*_ease(.721,.73,x)
+                    t += .043*_ease(.690,.707,x)+.015*_ease(.707,.728,x)+.194*_ease(.728,.742,x)
                 elif i>last-5:
                     t = .769+.231*(i-last+5)/5
             return uv_in(Z_SLEEVE,t,wrap_frac(k,n))

@@ -320,9 +320,10 @@ const {points,faces,uv,sections,weights,lining,collar}=JSON.parse(readFileSync(i
 const inside=new Set(lining), neck=new Set(collar);
 const down=weights.map(w=>skinOf(w,calm.bones)), up=weights.map(w=>skinOf(w,high.bones));
 const posed=points.map((p,i)=>forward(down[i],p));
-// У длинного рукава запас на сгиб локтя и напуск над манжетой.
+// Плечевой шов сполз с плеча, и длинный рукав опустился вместе с ним.
+// Укорачиваем его, лишнее собирается мягкими сборками над манжетой.
 const flat=points.map((p,i)=>{
-  const x=sections[i][0]==='long' ? sign(p[0])*(abs(p[0])+.030*(abs(p[0])-.311)) : p[0];
+  const x=sections[i][0]==='long' ? sign(p[0])*(abs(p[0])-.080*(abs(p[0])-.311)) : p[0];
   const m=skinOf(weights[i],cut);
   return apply(m,[x,p[1],p[2]]).map((v,k)=>v+m[9+k]);
 });
@@ -439,14 +440,30 @@ const upper=field([-.50,-.40,.80],[.50,.26,1.62],.006,p=>min(chest(p,calm.arms),
 const shirt=garment(['shirt','shoulder','sleeve','long']);
 const thread=sew(shirt.rest,shirt.faces,slack);
 const hold=shirt.every(i=>sewn.has(i) || sections[i][0]==='long' && abs(points[i][0])>.721);
+// Длинный рукав не стекает на манжету: у каждого кольца предел вдоль
+// предплечья. Иначе полотно складывалось на ней вдвое и просвечивало.
+const above=skin=>{
+  const stops=shirt.parents.map(p=>{
+    const at=p.map(k=>shirt.ids[k]), i=at[0], side=sign(points[i][0]);
+    const x=at.reduce((s,k)=>s+abs(points[k][0]),0)/at.length;
+    if(x<.60 || x>.721 || at.some(k=>sections[k][0]!=='long'))return null;
+    const stop=.720-.25*(.720-x), n=apply(skin[i],[side,-.0306,0]);
+    const q=forward(skin[i],[side*stop,0,1.4402-.0306*(stop-.5124)]);
+    return [...n,q[0]*n[0]+q[1]*n[1]+q[2]*n[2]];
+  });
+  return (k,x)=>{
+    const n=stops[k], a=3*k, over=n && x[a]*n[0]+x[a+1]*n[1]+x[a+2]*n[2]-n[3];
+    if(over>0){x[a]-=over*n[0];x[a+1]-=over*n[1];x[a+2]-=over*n[2];}
+  };
+};
 finish(shirt,settle(Float64Array.from(shirt.start.flat()),thread,
-  {name:'футболка',seconds:1.6,gap:.0045,body:upper,pin:hold}));
+  {name:'футболка',seconds:1.6,gap:.0045,body:upper,pin:hold,limit:above(down)}));
 
 // Та же футболка с поднятыми руками: из-под мышки к поясу идёт
 // натянутая складка. Рукав держится на влажной коже и не сползает.
 const raised=points.map((p,i)=>forward(up[i],p));
 lay(shirt,settle(Float64Array.from(spread(shirt.parents,shirt.ids.map(i=>raised[i])).flat()),thread,
-  {name:'руки вверх',seconds:1,gap:.0045,pin:hold,friction:1.2,
+  {name:'руки вверх',seconds:1,gap:.0045,pin:hold,friction:1.2,limit:above(up),
     body:field([-.56,-.40,.80],[.56,.30,2.10],.008,p=>min(chest(p,high.arms),seat(p)))}),up,raised);
 
 const cloth=['shirt','shoulder','sleeve','long','seat','shorts'];
@@ -585,7 +602,8 @@ function wrinkles(g,squeezed) {
     g.every(i=>sewn.has(i) || sections[i][0]==='long' && abs(points[i][0])>.721 ||
       squeezed && (points[i][2]<.935 || sections[i][0]==='sleeve' && abs(points[i][0])>.43));
   const p=settle(g.x.slice(),sew(rest,faces,crumple,3.5e-6),
-    {name:squeezed ? 'складки, сжатие':'складки, покой',pin,seconds:.5,gap:.0045,body:g===shorts ? lower:upper,gravity:squeezed ? 1.5:7});
+    {name:squeezed ? 'складки, сжатие':'складки, покой',pin,seconds:.5,gap:.0045,body:g===shorts ? lower:upper,
+      limit:g===shorts ? null:above(down),gravity:squeezed ? 1.5:7});
   // Вычитаем всё, что уже есть в сетке игрока.
   const near=Array.from(pin,()=>new Set());
   for(const f of faces)f.forEach((a,k)=>{near[a].add(f[(k+1)%4]);near[a].add(f.at(k-1));});
