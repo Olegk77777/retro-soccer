@@ -67,3 +67,19 @@ test('Прямой свет кожи подменяет Ламберт и счи
   const {x,y}=skinRig.uSkinGloss.value;
   assert.ok(y<x*.3,'влажный слой уже матового');
 });
+
+test('В студии альбома кожа обходится без мачт и погоды, на поле студии нет',()=>{
+  const make=studio=>{
+    const shader={uniforms:{},fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
+    skinLight(shader,true,studio);
+    return shader.fragmentShader;
+  };
+  const studio=make(true), field=make(false);
+  for(const name of ['uRimSun','uRimMast','uFlood','pools[']) {
+    assert.ok(!studio.includes(name),name+' в студии');
+    assert.ok(field.includes(name),name+' на поле');
+  }
+  assert.ok(studio.startsWith('const float uWet=0., uDay=1.;'));
+  assert.ok(!field.includes('const float uWet'));
+  assert.ok(studio.includes('directSpecular,vec3'),'блик на карточке есть');
+});

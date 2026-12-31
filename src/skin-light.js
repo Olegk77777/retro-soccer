@@ -222,10 +222,8 @@ const limb=/* glsl */`
   skinOil=covered ? 0. : (.74+.9*nailLight)*(1.+.45*skinWet)*smoothstep(.30,.85,vColor.g);
 `;
 
-// После всех ламп: контур от мачты за спиной, отражение чаши и сам блик.
-const end=/* glsl */`
-  {
-    float nv=saturate(dot(geometryNormal,geometryViewDir));
+// Контур от солнца или мачты за спиной.
+const contour=/* glsl */`
     float body=smoothstep(0.,.05,skinOil);
     float back=uRimSun.w*solarKey*max(0.,dot(geometryNormal,uRimSun.xyz))*pow(saturate(-dot(uRimSun.xyz,geometryViewDir)),uRim.z);
     if(uFlood>0.) for(int i=0;i<4;i++) {
@@ -236,15 +234,23 @@ const end=/* glsl */`
     #ifdef FACE_DETAIL
       back*=body*(1.-.87*ear);
     #endif
-    vec3 gleam=min(reflectedLight.directSpecular,vec3(1.25));
     gleam+=back*uRimColor*mix(vec3(1.),diffuseColor.rgb,uRim.w);
+`;
+
+// После всех ламп: сам блик, контур и отражение того, что вокруг.
+const end=studio=>/* glsl */`
+  {
+    float nv=saturate(dot(geometryNormal,geometryViewDir));
+    vec3 gleam=min(reflectedLight.directSpecular,vec3(1.25));
+    ${studio ? '' : contour}
     if(skinNear>.004) {
       vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
       #if NUM_POINT_LIGHTS > 0
         vec3 around=skinTone(stadiumRadiance(vStadium,ray,.85));
       #else
-        // В студии вместо чаши стадиона мягкий белый потолок.
-        vec3 around=mix(vec3(.05,.06,.08),vec3(.46,.50,.56),uDay)*smoothstep(-.25,.7,ray.y);
+        // В студии вместо чаши стадиона мягкий белый потолок. Ниже него темно,
+        // иначе по нижнему краю подбородка идёт светлая нить.
+        vec3 around=mix(vec3(.05,.06,.08),vec3(.46,.50,.56),uDay)*smoothstep(0.,.8,ray.y);
       #endif
       float grazing=1.-nv; grazing*=grazing; grazing*=grazing*(1.-nv);
       reflectedLight.indirectDiffuse+=skinNear*skinOil*skinSky*around*(.048+.34*grazing);
@@ -253,11 +259,14 @@ const end=/* glsl */`
   }
 `;
 
-/** Врезает кожу в материал Ламберта. Переменные лица и рук готовят gaze.js и sleeves.js. */
-export function skinLight(shader,head) {
+/**
+ * Врезает кожу в материал Ламберта. Переменные лица и рук готовят gaze.js и
+ * sleeves.js. В студии альбома и афиши стадиона нет: ни дождя, ни мачт.
+ */
+export function skinLight(shader,head,studio=false) {
   Object.assign(shader.uniforms,skinRig);
-  shader.fragmentShader=shader.fragmentShader
+  shader.fragmentShader=(studio ? 'const float uWet=0., uDay=1.;\n' : '')+shader.fragmentShader
     .replace('#include <lights_lambert_pars_fragment>','#include <lights_lambert_pars_fragment>\n'+pars)
     .replace('#include <lights_lambert_fragment>','#include <lights_lambert_fragment>\n'+(head?face:limb)+begin)
-    .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+end);
+    .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+end(studio));
 }

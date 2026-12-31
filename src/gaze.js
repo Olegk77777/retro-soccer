@@ -7,6 +7,7 @@ import { chooseHead } from './headshape.js';
 import { chooseBody } from './sleeves.js';
 import { focusKit } from './kitnum.js';
 import { NAP, PRINT, ROOTS, napTexture, skinDetail } from './face.js';
+import { skinLight } from './skin-light.js';
 
 const origin=new THREE.Vector3(), aim=new THREE.Vector3();
 const rotation=new THREE.Quaternion();
@@ -145,6 +146,8 @@ export function faceControls(mat) {
 
 export function eyeShader(shader,mat) {
   skinDetail(shader);
+  // На поле кожу уже осветил rimlight.js. Альбом и афиша берут только лицо.
+  const studio=!shader.uniforms.uSkinSoft;
   const across=(Math.PI/PRINT.angle).toFixed(6), tall=PRINT.top-PRINT.bottom;
   const {print,tone,irisMap,hasIris}=mat.map.userData.surface;
   shader.uniforms.uIrisMap=irisMap;
@@ -548,10 +551,11 @@ export function eyeShader(shader,mat) {
         float horizon=bell((skyLight.y-.088-.06*sin(skyLight.x*5.))/.093);
         float streak=bell((skyLight.x+.21-.17*skyLight.z)/.135)*bell((skyLight.y-.34)/.18);
         float film=bell((h+3.18-.165*sin(arc*5.23+bias*.7))/.34);
-        wet=moist*(vec3(.016,.019,.024)*(sky*(.44+.61*pane+.50*torn)+.43*horizon)
+        // В студии неба над игроком нет, от него карие глаза на карточке голубеют.
+        wet=moist*${studio ? '.3' : '1.'}*(vec3(.016,.019,.024)*(sky*(.44+.61*pane+.50*torn)+.43*horizon)
           +vec3(.071,.085,.104)*(streak+.37*film)
           +vec3(.041,.017,.016)*caruncle*bell((h+.89)/1.27));
-        float glossPower=1./(.00215+band*band*2.05);
+        float glossPower=1./(.00215+band*band*${studio ? '.8' : '2.05'});
         float power=glossPower*.00235;
         #if NUM_DIR_LIGHTS > 0
           for(int i=0;i<NUM_DIR_LIGHTS;i++){
@@ -748,4 +752,5 @@ export function eyeShader(shader,mat) {
         }
       #endif`)
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse+=wet;');
+  if(studio) skinLight(shader,true,true);
 }
