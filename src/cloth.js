@@ -54,33 +54,41 @@ const deform = /* glsl */`
     if(dot(objectNormal,r)>0.) objectNormal=normalize(objectNormal-arm*crowd*(1.-2.*k)*10.);
     crowd*=k;
   }
-  // Поднятое бедро выходит из-под майки. Её перед ложится сверху:
-  // ровным полотном от живота до верха бедра, длина кроя сохраняется.
-  // Дно майки идёт следом, но ниже: рядом с подолом оно чернело бы
-  // полосой, а оставленное на месте открывало бы изнанку насквозь.
+  // Поднятое бедро выходит из-под майки. Её перед ложится сверху: от
+  // живота поднимается к гребню бедра и дальше идёт вдоль него, длина
+  // кроя сохраняется. Подгиб остаётся глубже лица.
   if(aCloth.w!=0. && aCloth.z>=0. && aCloth.z<2. && position.y<1.04 && position.z>0.) {
     mat3 pelvis=inverse(mat3(getBoneMatrix(0.)));
+    bool under=dot(normal.xz,position.xz)<0. || normal.y<-.7;
     for(int k=0;k<2;k++) {
-      float bone=k==0 ? 15.:20.;
+      float bone=k==0 ? 15.:20., side=k==0 ? 1.:-1.;
       mat3 leg=pelvis*mat3(getBoneMatrix(bone));
       vec3 axis=normalize(-leg[1]), up=normalize(vec3(0.,axis.z,-axis.y));
-      vec3 q=position+delta-vec3(k==0 ? .0851:-.0851,.9701,0.);
+      vec3 q=position+delta-vec3(.0851*side,.9701,0.);
       // Подол привязан и к бедру. Сдвиг считаем в осях таза, поэтому
       // заранее отнимаем поворот, который добавит скелет.
       float w=dot(skinWeight,vec4(equal(skinIndex,vec4(bone))));
-      mat3 turn=mat3(1.-w)+leg*w;
+      mat3 turn=mat3(1.-w)+leg*w, back=inverse(turn);
       q=turn*q;
-      // Штанина сверху круглая, гребень чуть ближе к середине тела.
-      float across=(q.x-axis.x*dot(q,axis))*(k==0 ? 1.:-1.)+.015;
-      float on=smoothstep(.45,.85,axis.z)*smoothstep(.165,.055,abs(across))*
-        smoothstep(1.04,1.,position.y)*smoothstep(0.,.07,position.z);
+      // Штанина сверху круглая, гребень ближе к середине тела.
+      float across=(q.x-axis.x*dot(q,axis))*side+.025;
+      // Насколько поднято: между ног, снаружи и к боковому шву сходит на нет.
+      vec3 near=clamp(vec3(across+.16,.17-across,position.z)*10.,0.,1.), edge=near*near*(3.-2.*near);
+      float raised=smoothstep(.45,.85,axis.z+max(0.,axis.y))*smoothstep(1.04,1.,position.y);
+      float on=raised*edge.x*edge.y*edge.z;
       vec3 waist=vec3(0.,.05,.127);
-      vec2 at=vec2(dot(q,axis),dot(q,up)), belly=vec2(dot(waist,axis),dot(waist,up));
-      vec2 way=normalize(vec2(.235,.137)-belly), to=belly+way*(1.02-position.y);
-      to.y+=sqrt(max(.0064,.0169-across*across))-.13;
-      if(normal.y<-.7) to-=vec2(.02,.045);
-      delta+=on*(inverse(turn)*(axis*(to.x-at.x)+up*(to.y-at.y)));
-      objectNormal=normalize(mix(objectNormal,(up*way.x-axis*way.y)*(objectNormal.z<0. ? -1.:1.),.85*on));
+      vec2 belly=vec2(dot(waist,axis),dot(waist,up)), way=vec2(.195,.134)-belly;
+      float rise=length(way), run=1.02-position.y;
+      vec2 to=belly+way*(min(run,rise)/rise)+vec2(max(0.,run-rise),0.);
+      to.y+=sqrt(max(.004,.019-across*across))-.1355;
+      way=normalize(mix(way/rise,vec2(1.,0.),smoothstep(-.03,.03,run-rise)));
+      vec3 lift=axis*(to.x-dot(q,axis))+up*(to.y-dot(q,up));
+      // Там полотно сходит вниз стенкой, её нормаль считаем по уклону.
+      vec3 n=normalize(mix(under ? vec3(0.,0.,1.):turn*objectNormal,up*way.x-axis*way.y,.85*on));
+      vec3 slope=60.*raised*near*(1.-near);
+      n=normalize(n-dot(lift,n)*vec3(side*edge.z*(slope.x*edge.y-slope.y*edge.x),0.,slope.z*edge.x*edge.y));
+      delta+=back*on*(lift-(under ? .006+.008*(1.-on):0.)*n);
+      objectNormal=normalize(mix(objectNormal,back*n*(under ? -1.:1.),smoothstep(0.,.1,on)));
       lap=max(lap,on);
       crowd=max(crowd,.05*on);
     }
@@ -358,13 +366,14 @@ function patchCloth(shader) {
           float threads=x+.003*sin(31.*y+18.*z);
           float weave=mix(cos(crosswise*1680.)*cos(y*1930.),
              cos((y-.51*z)*1710.)*cos(threads*1960.),sleeveMix);
-          f = .012*cos(crosswise*219.)+.046*weave*(1.-smoothstep(.001,.003,cut));
+          // Петля 3,5 мм. Когда ей меньше четырёх пикселей, она идёт рябью.
+          f = .046*weave*(1.-smoothstep(.0005,.0013,cut));
           f += sleeveMix*.062*cos(atan(y-1.434,z)*45.)*smoothstep(.718,.726,x);
         }
         // Влага остаётся привязана к вещи в позе раскроя. Там, где
         // трикотаж сел в складку, вода впитывается широкой полосой.
         float pickup=.61+.39*cos(y*116.+x*22.+z*31.+vFold.y*102.);
-        weaveLight=clamp(1.+f*2.+.21*(pickup-.5),.52,1.35);
+        weaveLight=clamp(1.+f*2.+.21*uWet*(pickup-.5),.52,1.35);
         if(uWet>.0){
           vec2 warp=vec2(pCut.x+.37*z,y+.51*z)+uMud.z;
           float wet=texture2D(uCloudMap,warp*vec2(.96,.62)+.47).r;

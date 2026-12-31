@@ -228,6 +228,21 @@ test('Пояс шорт спрятан под майкой с запасом',()
   }
 });
 
+test('Дно майки сходится к одной точке внутри шорт',()=>{
+  // Поднятое бедро несёт подол вверх. Грань между двумя его точками
+  // прошла бы тогда сквозь перед майки.
+  const {position:p,uv,uv1}=meshes.kit.attributes, bottom=[];
+  for(const t of triangles(meshes.kit)) {
+    // Дно закрашено одним цветом: у всех трёх углов одна точка атласа.
+    if(t.every(i=>Math.round(uv1.getY(i))===-4 && p.getY(i)>.84 && p.getY(i)<.95 &&
+      uv.getX(i)===uv.getX(t[0]) && uv.getY(i)===uv.getY(t[0])))
+      bottom.push(t.map(i=>new Vector3().fromBufferAttribute(p,i)));
+  }
+  assert.ok(bottom.length>30,'Граней дна '+bottom.length);
+  const middle=bottom[0].find(v=>bottom.every(t=>t.some(o=>o.distanceTo(v)<1e-4)));
+  assert.ok(middle && Math.hypot(middle.x,middle.z)<.03,'Дно закрыто гранями от края до края');
+});
+
 test('Отворот ниже колена, обе кисти размечены до ногтей, боковой шов гнётся плавно',()=>{
   const p=player('short');
   const {position:q,uv1}=p.skinMesh.geometry.attributes;
