@@ -29,7 +29,7 @@ export class FieldBalance {
     const ball = p.team?.match?.ball;
     // С мячом корпус ждёт касания. Пока мяч катится по-старому, игрок
     // обязан видеть его и бежать за ним. Удар и приём тоже доводим до конца.
-    const f = p.steps, busy = f && (f.kick || f.volley || f.meet>.2 || f.wind>.2 || f.first?.w>.2);
+    const f = p.steps, busy = f && (f.kick || f.volley || f.header || f.meet>.2 || f.wind>.2 || f.first?.w>.2);
     const held = (p.isToucher || p.keptTouch) && ball && ball.vel.x*w.x+ball.vel.z*w.z<=0;
     if (Math.hypot(w.x,w.z)<2 || held || busy) {
       this.side = 0;

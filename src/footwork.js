@@ -11,7 +11,7 @@ import { FirstTouch } from './inside-foot.js';
 import { Dribble } from './dribble.js';
 import { ReceiveMotion } from './receive-motion.js';
 import { FeintMotion, wrongFoot } from './feint-motion.js';
-import { duelPose } from './duel-motion.js';
+import { duelPose, Header } from './duel-motion.js';
 import { VolleyMotion } from './volley-motion.js';
 import { gaitOf } from './gait.js';
 
@@ -279,7 +279,7 @@ export class Footwork {
   }
 
   reset() {
-    this.volley = null;
+    this.volley = this.header = null;
     this.balance?.reset();
     this.motion?.reset();
     this.first?.reset();
@@ -734,7 +734,7 @@ export class Footwork {
       phase=(this.volley.side===1 ? 1 : .5)-.06+1-.83*this.pace*.315;
     // Удар, приём и финт ставят корпус сами. Наклон разгона уступает им
     // за восьмую долю секунды, без щелчка головой в кадре касания.
-    const free = this.balance && !this.kick && !p.feint && !this.volley && !p.airPose?.weight &&
+    const free = this.balance && !this.kick && !p.feint && !this.volley && !this.header && !p.airPose?.weight &&
       !p.aerialStrike && !(p.jumpT>0)
       ? (1-this.wind)*(1-this.meet)*(1-(this.first?.w || 0))*(1-.55*this.carry) : 0;
     this.own += clamp(free-this.own,-8*dt,8*dt);
@@ -825,8 +825,12 @@ export class Footwork {
     }
   }
 
+  startHeader(p,strike) {
+    this.header=new Header(p,strike);
+  }
+
   applyDuel(p) {
-    duelPose(p,this,root,body,ankle,legIK);
+    duelPose(p,p.duel || this.header,this,root,body,ankle,legIK);
   }
 
   applyVolley(p) {
@@ -848,12 +852,13 @@ export class Footwork {
     const keeper = this.keeper;
     if (keeper) keeper.update(p, this.dt || 1 / 60);
     const hands = keeper && (keeper.action || p.ai?.holding);
-    // При ожидании навеса продолжаем шаг до настоящего старта клипа.
+    // При ожидании навеса продолжаем шаг до настоящего старта клипа, а под
+    // ударом с лёта до самого маха: в начале того клипа игрок стоит на месте.
     // Возвращаем шаг с первого кадра выхода, чтобы поправка перехода
     // видела одну и ту же целевую анимацию на протяжении всего стыка.
     if (
       !keeper?.dive &&
-      ((!kick && !hands && p.oneShot) ||
+      ((!kick && !hands && p.oneShot && !this.volley && !this.header) ||
         p.tackleT > 0 ||
         p.diveT > 0 ||
         (p.isKeeper && p.jumpT > 0) ||

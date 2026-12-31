@@ -1424,7 +1424,7 @@ export class Player {
         action.stop();
       }
     }
-    if (this.steps) this.steps.volley=null;
+    if (this.steps) this.steps.volley=this.steps.header=null;
     this.oneShot = null;
     this.oneShotUntil = null;
     this.oneShotW = 0;
@@ -1614,6 +1614,8 @@ export class Player {
     // колено стояло на мяче.
     const clip = this.currentName;
     const volley = styleName==='volley' && this.steps?.volley;
+    const nod = styleName==='header' && this.steps?.header;
+    if (nod?.ready && nod.strike===this.aerialStrike) return out.copy(nod.point);
     // Замыкание проверяется до движения игрока. Расчёт дальности и
     // конкуренция за верховой мяч используют исходную точку клипа.
     if (volley?.ready && volley.strike===this.aerialStrike && clip===volley.strike.clipName) {
@@ -2755,6 +2757,7 @@ export class Player {
       if (this.poseBlend) this.poseBlend.track();
       this._updateHitStop(dt);
       if (this.steps?.volley && !this.steps.volley.advance(this,dt)) this.steps.volley=null;
+      if (this.steps?.header && !this.steps.header.advance(this,dt)) this.steps.header=null;
       if (this.oneShot && this.oneShotUntil != null &&
           this.oneShot.time >= this.oneShotUntil) {
         this.trapCushion = 0;
@@ -2762,15 +2765,21 @@ export class Player {
       }
       this.updateLoco(dt, speed);
       this.poseBlend.mix(this.mixer, dt);
+      const volley = this.steps?.volley;
+      if (volley) {
+        this.lockRootXZ();
+        volley.mark(this, this.steps);
+      }
+      this.steps?.header?.mark(this);
       // Поправка позы — СРАЗУ после микшера и ДО всего остального: слои «живой
       // корпус», причёска и ткань обязаны видеть уже сшитую позу, иначе голова
       // и хвост поедут по несшитой и опоздают на кадр.
       this.steps?.apply(this);
       if (this.fall && this.steps) fallPose(this);
       if (this.poseBlend) this.poseBlend.apply();
-      this.lockRootXZ();
+      if (!volley) this.lockRootXZ();
       if (this.oneShot?.getClip().name === 'tackle') this.steps?.liftSoles(CONFIG.player.tackle.sole);
-      if (this.steps?.volley) this.steps.applyVolley(this);
+      if (volley) this.steps.applyVolley(this);
       this.updatePose(dt, speed);
       // Корпус в ударе — ПОСЛЕ «живого корпуса»: тот на время одноразовых клипов
       // молчит, и эти два слоя никогда не спорят за одни и те же кости
@@ -2784,10 +2793,11 @@ export class Player {
       else if (opts?.exchange && this.steps) opts.exchange.greet(this);
       else if (opts?.spot) spotReady(this,opts.spot);
       else if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide, opts.goalTime);
-      else if(this.duel) this.steps?.applyDuel(this);
+      else if(this.duel || this.steps?.header) this.steps?.applyDuel(this);
       else if(this.brace) shoulderPose(this,dt);
       else if(this.gesture) playerGesture(this);
-      if (cheering || (this.steps?.balance && (!this.oneShot || this.steps.kick || this.steps.volley)))
+      if (cheering || (this.steps?.balance &&
+          (!this.oneShot || this.steps.kick || this.steps.volley || this.steps.header)))
         this.steps?.liftShoulders();
       if(opts?.exchange && this.steps)opts.exchange.touch(this);
       // Прыжок и клип ловли могут пропустить шаг ног. Перчатки
@@ -4974,6 +4984,10 @@ export class Player {
       this.steps.startVolley(as,CLIP_FOOT[as.clipName]==='L' ? 1 : -1);
       return;
     }
+    if (as.styleName==='header' && this.steps?.balance) {
+      this.steps.startHeader(this,as);
+      return;
+    }
     this.setStrikeLean({
       clip: as.clipName,
       header: as.styleName === 'header',
@@ -5305,6 +5319,7 @@ export class Player {
       ball.vel.lerp(incoming,deflect);
     }
     if (this.steps?.volley?.strike===as) this.steps.volley.finish(ball);
+    if (this.steps?.header?.strike===as) this.steps.header.finish(this,ball);
     const sound=as.styleName==='header' ? 'head' : as.passKind || as.pass ? 'pass' : 'kick';
     ballKick(ball.vel.length() / CONFIG.audio.field.kickRef,sound);
     ball.afterTouch = CONFIG.ball.afterTouchTime;
