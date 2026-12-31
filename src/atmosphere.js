@@ -7,6 +7,7 @@ import { surfaceLight, lightRig } from './stadium-light.js';
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { SunShadows } from './sun-shadows.js';
+import { sunRig, roofGLSL } from './canopy.js';
 import { lightSources } from './daylight.js';
 import { FloodShadows } from './floodlight.js';
 
@@ -575,12 +576,18 @@ export class GroundShadows {
     this.strength=new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
     this.strength.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aShadow',this.strength);
+    // Минус в силе пятна отмечает тень от неба. На солнце она слабее,
+    // и граница крыши делит её так же, как весь газон.
     mat.onBeforeCompile=shader=>{
-      shader.vertexShader='attribute float aShadow; varying vec3 vSpot;\n'+shader.vertexShader.replace(
-        '#include <begin_vertex>','#include <begin_vertex>\n vSpot=vec3(2.*position.x,2.*position.z-1.,aShadow);');
-      shader.fragmentShader='varying vec3 vSpot;\n'+shader.fragmentShader.replace(
+      Object.assign(shader.uniforms,sunRig,{uClear:{value:S.sky.clear}});
+      shader.vertexShader='attribute float aShadow; varying vec3 vSpot,vLand;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>',`#include <begin_vertex>
+        vSpot=vec3(2.*position.x,2.*position.z-1.,aShadow);
+        vLand=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;`);
+      shader.fragmentShader=roofGLSL+'uniform float uClear; varying vec3 vSpot,vLand;\n'+shader.fragmentShader.replace(
         '#include <alphamap_fragment>',`float round=max(0.,1.-dot(vSpot.xy,vSpot.xy));
-        diffuseColor.a*=vSpot.z*round*round;`);
+        float dark=vSpot.z<0. ? -vSpot.z*mix(1.,uClear,daylight(vLand)) : vSpot.z;
+        diffuseColor.a*=dark*round*round;`);
     };
     this.mesh = new THREE.InstancedMesh(geo, mat, capacity);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -709,12 +716,12 @@ export class GroundShadows {
         const w=Math.min(1.18,Math.hypot(b.x-a.x,b.z-a.z));
         const h=Math.max(0,Math.min(a.y,b.y)-.12);
         const dir=Math.atan2(b.x-a.x,b.z-a.z);
-        const len=.98+w*1.26+h*.47;
+        const len=S.sky.length+w*1.26+h*.47;
         d.rotation.set(0,dir,0);
         d.position.set(.5*(a.x+b.x-len*Math.sin(dir)),.019,.5*(a.z+b.z-len*Math.cos(dir)));
-        d.scale.set(.96+h*.55,1,len);
+        d.scale.set(S.sky.width+h*.55,1,len);
         d.updateMatrix();
-        this.strength.setX(i,.68*(1-flood)/(1+2*h+w*.6));
+        this.strength.setX(i,-S.sky.power*(1-flood)/(1+2*h+w*.6));
         this.mesh.setMatrixAt(i++,d.matrix);
       }
     }

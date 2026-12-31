@@ -94,9 +94,21 @@ function snapshotBase() {
 }
 
 let current = null;
+let chosen = null;
 
 export function currentLevel() {
   return current;
+}
+
+// Тренировка на время ставит соперника своего уровня. Выбор игрока при этом
+// помним: он возвращается после неё, даже если его сменили на паузе. Помощь
+// в ударах и пасах остаётся такой, какой её настроили.
+export function borrowLevel(id) {
+  const keep = chosen, assists = [CONFIG.shot.assist, CONFIG.ai.humanPass.assist];
+  const own = assists.map((a) => a.level);
+  applyDifficulty(id ?? keep);
+  assists.forEach((a, i) => { a.level = own[i]; });
+  chosen = keep;
 }
 
 // Применить уровень по id. Возвращает применённый уровень (или базовый,
@@ -115,6 +127,7 @@ export function applyDifficulty(id) {
     }
   }
   current = level;
+  chosen = level.id;
   foe = buildFoe(level);
   return level;
 }

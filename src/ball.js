@@ -1,4 +1,5 @@
 import { ballLight, lightRig } from './stadium-light.js';
+import { sunRig, roofGLSL } from './canopy.js';
 import { PanelSpin } from './ball-spin.js';
 import { airStep, bounceTurn } from './ball-air.js';
 // Мяч: простая аркадная физика — гравитация, отскок, качение с трением.
@@ -153,6 +154,14 @@ export class Ball {
         depthWrite: false,
       }),
     );
+    this.gloom={value:0};
+    this.shadow.material.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,sunRig,{uGloom:this.gloom});
+      shader.vertexShader='varying vec3 vLand;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n vLand=(modelMatrix*vec4(position,1.)).xyz;');
+      shader.fragmentShader=roofGLSL+'uniform float uGloom; varying vec3 vLand;\n'+shader.fragmentShader.replace(
+        '#include <alphamap_fragment>','diffuseColor.a+=uGloom*(1.-daylight(vLand));\n#include <alphamap_fragment>');
+    };
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.y = .006;
     this.vel = new THREE.Vector3();
@@ -265,8 +274,11 @@ export class Ball {
     const zoom=1/THREE.MathUtils.lerp(1,.73*this.mesh.scale.x,contact);
     mask.repeat.setScalar(zoom);
     mask.offset.setScalar((1-zoom)*.5);
-    this.shadow.material.opacity=THREE.MathUtils.lerp(.92*contact,
-      .42*Math.max(.12,1-h/13)+.48*contact,sun?lightRig.uFlood.value:1);
+    const fade=Math.max(.12,1-h/13), flood=sun?lightRig.uFlood.value:1;
+    // В тени силуэта от солнца нет. Пятно под высоким мячом показывает,
+    // куда он падает.
+    this.gloom.value=CONFIG.atmosphere.shadows.sky.ball*fade*(1-contact)*(1-flood);
+    this.shadow.material.opacity=THREE.MathUtils.lerp(.92*contact,.42*fade+.48*contact,flood);
   }
 
   // Новое касание задаёт вращение целиком. Кто назначает только изгиб вбок,

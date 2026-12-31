@@ -76,8 +76,10 @@ export const lensRainGLSL=/* glsl */`
     float width=(1.+(.115+.20*(stretch-1.))*clamp(v,-1.,1.))/sqrt(stretch);
     vec2 q=vec2(x/width,v);
     float edge=length(q);
-    float feather=.145+.48*uTexel.y/r;
-    float alpha=1.-smoothstep(1.-feather,1.+feather,edge);
+    // Объектив наведён на поле, стекло от него в ладони. Край капли
+    // расплывается, внутри остаётся размытое пятно света.
+    float feather=.52+.48*uTexel.y/r;
+    float alpha=1.-smoothstep(1.-feather,1.+.35*feather,edge);
     vec2 metric=vec2(1./uAspect,1.);
     vec3 outColor=picture;
 
@@ -91,14 +93,14 @@ export const lensRainGLSL=/* glsl */`
       float bead=.135+.10*sin(cell*13.+seed);
       float offset=.28*sin(cell*4.7+seed);
       vec2 beadPos=vec2(x-.14*sin(cell*17.),(fract(lane)-.5+offset)/(28.*r));
-      float pearl=1.-smoothstep(.36*bead,bead+.06,length(beadPos));
+      float pearl=1.-smoothstep(0.,bead+.2,length(beadPos));
       float band=.112+.16*exp(-back*.66)+.033*sin(lane*5.);
       float slope=x/band;
       float film=exp(-slope*slope);
       float shift=r*(.59*slope*film+pearl*beadPos.x*4.);
       vec3 trail=texture2D(tDiffuse,uv-metric*vec2(shift,-r*pearl*beadPos.y*4.)).rgb;
       trail*=1.-.26*film-.37*pearl;
-      trail+=vec3(.21,.25,.28)*(max(0.,-slope)*film+.61*pearl);
+      trail+=vec3(.21,.25,.28)*(max(0.,-slope)*film+.24*pearl);
       outColor=mix(picture,trail,life*(.52*film+.47*pearl));
     }
     if(alpha>0.) {
@@ -109,7 +111,7 @@ export const lensRainGLSL=/* glsl */`
       vec3 N=normalize(vec3(slope,sqrt(max(.12,1.19-dot(q,q)))));
       vec3 ray=refract(vec3(0.,0.,-1.),N,.75);
       vec2 center=mix(uv,vec2(.5,.55),.49)+ray.xy*metric*1.53;
-      vec2 blur=metric*(.006+.008*edge);
+      vec2 blur=metric*(.017+.013*edge);
       vec3 field=texture2D(tDiffuse,center).rgb*2.;
       field+=texture2D(tDiffuse,center+blur).rgb;
       field+=texture2D(tDiffuse,center-blur).rgb;
@@ -118,7 +120,8 @@ export const lensRainGLSL=/* glsl */`
       field=field/6.+.24*texture2D(tBloom,center).rgb;
       float rim=smoothstep(.69,1.03,edge);
       float fresnel=.02+.98*pow(1.-N.z,5.);
-      vec3 water=field*(1.-fresnel)*(1.-.68*rim);
+      field=mix(field,picture,.5);
+      vec3 water=field*(1.-fresnel)*(1.-.36*rim);
 
       // Светлое небо даёт мягкий серп у основания. Отражения мачт
       // следуют за поворотом камеры, пока сама вода остаётся на стекле.
@@ -137,7 +140,7 @@ export const lensRainGLSL=/* glsl */`
           water+=lamp*uFlood*(.22*pow(h,24.)+1.64*pow(h,138.));
         }
       }
-      outColor=mix(outColor,water,.79*alpha);
+      outColor=mix(outColor,water,.66*alpha);
     }
     return mix(picture,outColor,uBead.w);
   }

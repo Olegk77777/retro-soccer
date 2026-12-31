@@ -492,6 +492,9 @@ export async function checkDrillInput({match:m,input}=window.DBG,frame=()=>new P
       tap(el('drill-again'));
     } else {key('KeyT',true);key('KeyT',false);}
     ok(m.drill.waiting && m.drill.spent===0,'Начато заново');
+    // «Дальше» ставит новое упражнение поверх старого, сложность помнит настройка.
+    m.drill=new Drill(m,m.drill.spec,m.drill.rules,m.drill.hooks);
+    m.drill.restart();
     el('touch-pause').click();
     el('pause-exit').click();
     await until(()=>lobby.open && !m.drill && row()===other.dataset.id,'Выход с паузы — к списку');

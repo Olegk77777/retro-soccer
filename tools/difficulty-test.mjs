@@ -134,6 +134,28 @@ function reads(src) {
   return found;
 }
 
+test('тренировка берёт уровень на время и возвращает выбранный',async()=>{
+  const {CONFIG}=await import('../src/config.js');
+  const shot=CONFIG.shot.assist,pass=CONFIG.ai.humanPass.assist;
+  try {
+    D.applyDifficulty('pro');
+    [shot.level,pass.level]=[.17,.23];
+    D.borrowLevel('rookie');
+    assert.equal(D.currentLevel().id,'rookie');
+    D.borrowLevel('rookie');
+    assert.deepEqual([shot.level,pass.level],[.17,.23]);
+    D.borrowLevel();
+    assert.equal(D.currentLevel().id,'pro');
+    assert.deepEqual([shot.level,pass.level],[.17,.23]);
+    // На паузе выбрали новый уровень: после тренировки остаётся он.
+    D.borrowLevel('rookie');
+    D.applyDifficulty('amateur');
+    D.borrowLevel('rookie');
+    D.borrowLevel();
+    assert.equal(D.currentLevel().id,'amateur');
+  } finally {D.applyDifficulty('rookie');}
+});
+
 test('поля надбавки нигде не читаются в обход команды',()=>{
   // В player.js это запас на случай броска без времени, его передают всегда.
   // В match.js — погоня за мячом игрока человека, у него числа общие.
