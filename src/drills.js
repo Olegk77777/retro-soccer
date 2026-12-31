@@ -263,7 +263,12 @@ export class Drill {
     if(this.up('faced'))this.event('faced');
     if(this.up('foul'))this.event('foul');
     const held=!!own.keeper.ai?.holding;
-    if(this.up('save') || this.up('hold') || this.up('parry') || held && !this.caught)this.event('stop');
+    if(this.up('save') || this.up('hold') || this.up('parry') || held && !this.caught) {
+      // Сам вратарь спасает у линии. Далеко от ворот он снимает мяч, только
+      // когда его вовремя позвали.
+      this.saved=own.keeper.group.position.x*k+CONFIG.field.length/2>this.rules.claim?['claim','stop']:['stop'];
+      for(const name of this.saved)this.event(name);
+    }
     this.caught=held;
 
     if(this.start.team===foe) {
@@ -345,9 +350,9 @@ export class Drill {
           if(this.shot?.air)this.event('airTarget');
         }
       } else {
-        if(ended==='stop') {
-          this.facts.stop--;
-          this.facts.points-=spec.points?.stop||0;
+        if(ended==='stop')for(const name of this.saved) {
+          this.facts[name]--;
+          this.facts.points-=spec.points?.[name]||0;
         }
         this.event('conceded');
         if(this.up('faced'))this.event('faced');

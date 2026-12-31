@@ -72,8 +72,8 @@ test('Медаль берётся лучшая из выполненных',()=>
   assert.equal(rank(corner,{...none,faced:1,conceded:1}),0);
   assert.equal(rank(corner,{...none,break:1,conceded:1}),0,'Пропустили после отбора — медали нет');
   const counter=drills.find(d=>d.id==='counter');
-  assert.equal(rank(counter,{...none,goal:1,target:1,time:6.9}),3);
-  assert.equal(rank(counter,{...none,goal:1,target:1,time:7.1}),2);
+  assert.equal(rank(counter,{...none,goal:1,target:1,time:5.9}),3);
+  assert.equal(rank(counter,{...none,goal:1,target:1,time:6.1}),2);
 });
 test('Счёт согласуется с числом',()=>{
   const forms=['передача','передачи','передач'];
