@@ -62,10 +62,13 @@ export class Drill {
       }
       const here=p=>p && !p.sentOff;
       team.players=team.roster.filter(here);
-      // Вдесятером команда перестраивается, как в матче. В «Школе» каждый
-      // остаётся на своём месте, иначе нападающих отправят закрывать защиту.
-      if(!on)rebuildTeam(team);
-      else {
+      // Вдесятером команда перестраивается, как в матче, и носит на табло
+      // красную метку. В «Школе» каждый остаётся на своём месте, иначе
+      // нападающих отправят закрывать защиту.
+      if(!on) {
+        rebuildTeam(team);
+        if(off?.length)(team===m.teams[0]?m.hud.home:m.hud.away).dataset.out=off.length;
+      } else {
         team.backs=team.backs.filter(here);
         team.attackers=team.attackers.filter(here);
         team.fullbacks=team.fullbacks.map(p=>here(p)?p:null);

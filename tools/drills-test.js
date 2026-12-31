@@ -226,6 +226,7 @@ export async function checkDrills({match:m,input,ball,goals}=window.DBG) {
       ok(own.players.length===need[0] && foe.players.length===need[1],d.name+': лишних на поле нет');
       ok(m.roster.every(p=>p.group.visible===!p.sentOff),d.name+': остальные не видны');
       ok(m.score[m.teams.indexOf(own)]===(d.score?.[0]||0) && m.score[m.teams.indexOf(foe)]===(d.score?.[1]||0) && Math.abs(m.clock-d.minute*60)<1,d.name+': счёт и минута');
+      ok((own===m.teams[0]?m.hud.home:m.hud.away).dataset.out===(s.off?.[0].length?String(s.off[0].length):undefined),d.name+': метка удаления на табло');
       ok(m._all.every(p=>p.fitness.condition===(d.legs?.[p.team===own?0:1]??1)),d.name+': запас сил');
       for(let i=0;i<30;i++)step();
       ok(g.waiting && g.spent===0 && el('drill-line').classList.contains('brief') && el('drill-line').querySelector('kbd'),d.name+': мир ждёт, кнопки показаны');
@@ -249,7 +250,7 @@ export async function checkDrills({match:m,input,ball,goals}=window.DBG) {
       el('drill-back').click();
       await soon();
       ok(lobby.open && T.opened && !m.drill && document.activeElement?.dataset.id===d.id,d.name+': возврат к списку');
-      ok(m.state==='intro' && m.clock===0 && !m.score.some(Boolean) && names()===roster && m.roster.every(p=>p.group.visible && !p.sentOff && p.fitness.condition===1),d.name+': после выхода всё как было');
+      ok(m.state==='intro' && m.clock===0 && !m.score.some(Boolean) && names()===roster && m.roster.every(p=>p.group.visible && !p.sentOff && p.fitness.condition===1) && !m.hud.home.dataset.out,d.name+': после выхода всё как было');
     }
     slow.sort((a,b)=>a-b);
     ok(slow[slow.length>>1]<120,'Перезапуск без ожидания, '+slow[slow.length>>1].toFixed(0)+' мс');
