@@ -18,6 +18,13 @@ function trafficPace(speed, free) {
   return Math.min(speed, carry.traffic + (top - carry.traffic) * t*t*(3 - 2*t));
 }
 
+// Насколько скорость уже мешает остановиться и повернуть, 0…1.
+export function inertia(speed) {
+  const {share, from, to} = CONFIG.player.ground.mass;
+  const t = share && Math.min(1, Math.max(0, (speed - from) / (to - from)));
+  return share*t*t*(3 - 2*t);
+}
+
 // В повороте сначала гасим старый импульс. Лимит на ДЛИНУ изменения
 // скорости (диагональ не быстрее). Небольшие доводки остаются отзывчивыми.
 export function drive(p, vx, vz, dt, urgent, sprint = false) {
@@ -58,8 +65,24 @@ export function drive(p, vx, vz, dt, urgent, sprint = false) {
     1 - Math.exp(-(urgent ? CONFIG.player.approach.accel : CONFIG.player.accel) * dt),
     (accel * grip * dt * (urgent ? C.burst : 1)) / Math.max(0.001, Math.hypot(dx, dz))
   );
-  v.x += dx * k;
-  v.z += dz * k;
+  let x = dx * k, z = dz * k;
+  // Весит только бег. У человека срочный шаг без рывка — это приём и замах,
+  // им точность нужнее. У ИИ срочным отмечен любой рывок.
+  const run = sprint || !urgent || p.team?.match?.controlled !== p;
+  const load = braking && run ? inertia(s) : 0;
+  if (load) {
+    // Вдоль бега и поперёк него предел свой, поэтому поворот на полном ходу
+    // выходит дугой, а не изломом.
+    const M = C.mass, ux = v.x / s, uz = v.z / s;
+    const turn = (p.ability?.turn ?? 1) * grip * dt * (urgent ? C.burst : 1);
+    const along = x*ux + z*uz, side = z*ux - x*uz;
+    const most = (C.brake + (M.brake - C.brake)*load) * turn, wide = (C.brake + (M.side - C.brake)*load) * turn;
+    const a = Math.max(-most, Math.min(most, along)), b = Math.max(-wide, Math.min(wide, side));
+    x = ux*a - uz*b;
+    z = uz*a + ux*b;
+  }
+  v.x += x;
+  v.z += z;
 }
 
 // Помощь правому большому пальцу. На ходу целимся чуть впереди мяча,

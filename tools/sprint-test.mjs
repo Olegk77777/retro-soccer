@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
-import { rollPush, turnShare, turnStep, touchIn } from '../src/ground.js';
+import { drive, rollPush, turnShare, turnStep, touchIn } from '../src/ground.js';
 
 const P = CONFIG.player, dt = 1/60;
 const body = (vx = 8.6, vz = 0) => ({group:{position:{x:0,z:0}}, vel:{x:vx,z:vz}, keptTouch:true, ability:{turn:1}});
@@ -68,4 +68,24 @@ test('Отпущенный стик сокращает ожидание каса
   assert.ok(touchIn(p, ball(.8, 9), 1, 0) > .1);
   m.input.move = {x:0,z:1};
   assert.equal(touchIn(p, ball(.8, 9), 0, 1), 0);
+});
+
+test('Масса бегущего весит только на скорости и только на торможении', () => {
+  const G = P.ground, share = G.mass.share;
+  const run = (v, wish, on, sprint = true) => {
+    G.mass.share = on;
+    const p = {...body(v), team: null, look: {}, isToucher: false};
+    for (let n = 1; n < 90; n++) {
+      drive(p, wish.x, wish.z, dt, false, sprint);
+      if (wish.x < v && p.vel.x <= Math.max(.5, wish.x)) return n;
+      if (wish.x > v && p.vel.x >= wish.x-.6) return n;
+    }
+    return 90;
+  };
+  try {
+    const stop = {x:0,z:0}, light = run(8.6, stop, 0), heavy = run(8.6, stop, 1);
+    assert.ok(heavy > light*1.12 && heavy < light*1.5, light+' '+heavy);
+    assert.equal(run(4, stop, 1), run(4, stop, 0));
+    assert.equal(run(2, {x:8.6,z:0}, 1), run(2, {x:8.6,z:0}, 0));
+  } finally { G.mass.share = share; }
 });
