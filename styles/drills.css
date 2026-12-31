@@ -85,26 +85,28 @@
 [data-drill=match] #drill-score { background:none; font-size:1em; padding:0 .8em 0 .1em; color:var(--tv-white); }
 [data-drill=match] #drill-medals { order:-1; }
 
+/* Задание и ответ стоят над полем, на трибуне. Штрафной снят крупно, там
+   верх занят воротами, поэтому задание уходит вниз. */
 #drill-line {
-  position:fixed; z-index:11; left:50%; bottom:calc(var(--bottom) + 4cqh + .648 * clamp(114px,15.5cqw,23.8cqh)); transform:translateX(-50%);
+  position:fixed; z-index:11; left:50%; top:calc(var(--safe) + 2.4 * var(--air-size)); transform:translateX(-50%);
   display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.45em 1.5em; width:max-content; max-width:min(76%,42em); box-sizing:border-box;
   min-height:44px; padding:.45em 1.1em; border-left:5px solid var(--lemon); background:#081a44eb; color:var(--ice); pointer-events:none;
   font:500 max(14px,min(1.24cqw,2.2cqh))/1.25 var(--ui); box-shadow:0 .5em 1.6em #02071666;
 }
 #drill-line.empty { visibility:hidden; }
-#drill-line.brief { padding:.9em 1.3em 1em; gap:.7em 1.7em; }
-#drill-line.brief strong { flex-basis:100%; text-align:center; font:600 1.28em/1.26 var(--sport); text-wrap:balance; }
-#drill-line .drill-tiers { flex-basis:100%; display:flex; flex-wrap:wrap; justify-content:center; gap:.3em 1.5em; }
+#drill-line.brief { flex-flow:column; padding:.9em 1.6em 1em; gap:.7em; }
+#drill-line.brief strong { text-align:center; font:600 1.28em/1.26 var(--sport); text-wrap:balance; }
+#drill-line :is(.drill-ask,.drill-tiers) { display:flex; flex-wrap:wrap; justify-content:center; gap:.3em 1.5em; }
 #drill-line .drill-tiers li { gap:.4em; color:var(--ice); }
-#drill-line small { flex-basis:100%; text-align:center; font-size:max(12px,.86em); color:var(--muted); margin-top:-.2em; }
+#drill-line small { font-size:max(12px,.86em); color:var(--muted); margin-top:-.2em; }
 #drill-line:is(.good,.bad) { gap:.55em; color:var(--ink); border-color:#fff; }
 #drill-line.good { background:var(--good); }
 #drill-line.bad { background:#ffb3a7; }
 #drill-line:is(.good,.bad) strong { font:700 1.3em/1.15 var(--sport); }
 #drill-line:is(.good,.bad) .glyph { stroke-width:3; }
 #drill-line:is(.good,.bad) b { font:700 1.3em/1.15 var(--sport); }
-.touch #drill-line { bottom:auto; top:calc(var(--safe) + 2.4 * var(--air-size)); }
-.touch[data-drill=match] #drill-line { top:calc(var(--safe) + 4.2 * var(--air-size)); }
+[data-drill=match] #drill-line { top:calc(var(--safe) + 4.2 * var(--air-size)); }
+body:not(.touch) #drill-line.low { top:auto; bottom:calc(var(--bottom) + 4cqh + .648 * clamp(114px,15.5cqw,23.8cqh)); }
 .drill :is(#hint,#coach) { display:none !important; }
 :is(.paused,.front) :is(#drill-tv,#drill-line,#drill-again), .drill-done :is(#nameplate,#power,#touch-pad,#touch-pause,#drill-again,#radar,#scoreboard,#goal-card,#goal-flash),
 #tv-screen:has(#settings.show,#match-book:not([hidden])) :is(#drill-tv,#drill-line,#drill-again) { visibility:hidden; }
@@ -194,6 +196,9 @@
   .drill-keys, .drill-tiers { gap:.25em; }
   .drill-keys div { padding-bottom:.25em; }
   #drill-start { min-height:44px; font-size:18px; }
+  /* На низком экране задание короче, иначе закрывает мяч. */
+  #drill-line.brief { max-width:92%; padding:.55em 1.4em .6em; gap:.4em; }
+  #drill-line small { display:none; }
   #drill-over > div { width:min(100%,46em); grid-template-columns:auto minmax(0,1fr) minmax(0,1.1fr); padding:1.1em; }
   #drill-ladder { grid-column:1/3; margin:.7em 0 0; padding-top:.7em; }
   #drill-over nav { grid-column:3; grid-row:1/5; }

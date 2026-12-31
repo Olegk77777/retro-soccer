@@ -38,6 +38,15 @@ test('Расстановка помещается на поле, у мяча е�
     assert.ok(![...(s.off?.[0]||[]),...(s.off?.[1]||[])].includes(0),d.id);
   }
 });
+test('Все поля записи понимает движок',()=>{
+  const fields=new Set('id name section goal keys minute until score time limit points unit medals tiers end say board scenes once legs'.split(' '));
+  const places=new Set('home away ball with control full off fly restart'.split(' '));
+  for(const d of drills){
+    for(const key of Object.keys(d))assert.ok(fields.has(key),d.id+' '+key);
+    for(const s of d.scenes)for(const key of Object.keys(s))assert.ok(places.has(key),d.id+' '+key);
+    if(d.legs)assert.ok(d.legs.length===2 && d.legs.every(c=>c>0 && c<=1),d.id);
+  }
+});
 test('Очки, концовки и медали ссылаются на известные факты',()=>{
   for(const d of drills){
     for(const key of Object.keys(d.points||{}))assert.ok(facts.includes(key),d.id+' '+key);

@@ -203,9 +203,9 @@ export function mountTraining(lobby,{play,note}) {
   // Задание, пока игрок не начал. Дальше эта же плашка отвечает на успех и ошибку.
   function brief() {
     const d=drill().spec;
-    line.className='brief';
+    line.className=d.scenes[0].restart?.[0]==='free'?'brief low':'brief';
     const row=make('ul','drill-tiers',...tierRows(d,0));
-    line.replaceChildren(make('strong','',d.goal),...keyRows(d,device()),row,make('small','','Время пойдёт с первого движения'));
+    line.replaceChildren(make('strong','',d.goal),make('div','drill-ask',...keyRows(d,device())),row,make('small','','Время пойдёт с первого движения'));
     shown.line='brief';
   }
   function keys() {

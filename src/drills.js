@@ -99,6 +99,9 @@ export class Drill {
       const a=(deg ?? (p.team===this.own?0:180))*Math.PI/180;
       p.reset(x*k,z*k,Math.atan2(Math.cos(a)*k,Math.sin(a)*k));
       p.fitness.reset();
+      // К концу матча команда может подойти уставшей.
+      p.fitness.condition=spec.legs?.[p.team===this.own?0:1]??1;
+      p.fitness.refresh();
     };
     for(const [team,list,goal] of [[this.own,s.home,-50.5],[this.foe,s.away,50.5]]) {
       const set=new Map(list.map(q=>[q[0],q]));

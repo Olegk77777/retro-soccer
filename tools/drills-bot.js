@@ -243,7 +243,7 @@ class Pupil {
     }
   }
   // Встать между мячом и воротами, подойти вплотную и сыграть ногой.
-  *defend(v) {
+  *defend(v,calm=false) {
     const o=v.m.toucher?.team===v.foe?v.m.toucher:v.m.lastTouch?.team===v.foe?v.m.lastTouch:null;
     if(!v.p || !o){if(v.p)this.keys.steer(v.b.x-at(v.p).x,v.b.z-at(v.p).z);return;}
     const d=far(at(o),at(v.p));
@@ -256,6 +256,8 @@ class Pupil {
     this.toward(v.p,v.b);
     if(far(at(v.p),v.b)<this.reach){
       yield* this.think(.04);
+      // Мяч уже наш: то же нажатие стало бы ударом куда попало.
+      if(calm && this.see().mine)return;
       yield* this.hit('KeyD',.05);
       yield* this.wait(.3);
     }
@@ -280,16 +282,23 @@ class Pupil {
     this.keys.steer(this.see().k,0);
     this.keys.press('KeyE',1.5);
     yield* this.until(v=>v.mine && front(v)<9,3);
-    const v=this.see();
-    const to=v.mates.map(q=>({q,g:Math.min(6,this.gap(at(v.p),{x:at(q).x+v.k*5,z:at(q).z},v.rivals))+v.k*(at(q).x-at(v.p).x)*.08}))
-      .filter(e=>v.k*(at(e.q).x-at(v.p).x)>1).sort((a,b)=>b.g-a.g)[0];
-    if(to) {
-      this.aim(at(to.q).x+v.k*6-at(v.p).x,at(to.q).z-at(v.p).z);
-      yield* this.hit('KeyW',.17);
-      yield* this.wait(.15);
-      this.keys.steer(0,0);
-    }
+    yield* this.send(this.see(),0);
     yield* this.play();
+  }
+  // Пас на ход тому, кто впереди и свободен. Вернёт, нашёлся ли такой.
+  // stray — насколько он может быть в стороне от восьми направлений стрелок.
+  *send(v,free,stray=9) {
+    const to=v.mates.map(q=>{
+      const ahead=v.k*(at(q).x-at(v.p).x),a=Math.atan2(at(q).z-at(v.p).z,ahead+6);
+      return {q,ahead,off:Math.abs(a-Math.round(a/(Math.PI/4))*Math.PI/4),
+        g:Math.min(6,this.gap(at(v.p),{x:at(q).x+v.k*5,z:at(q).z},v.rivals))};
+    }).filter(e=>e.ahead>1 && e.ahead<34 && e.g>=free && e.off<stray).sort((a,b)=>b.g+b.ahead*.08-a.g-a.ahead*.08)[0];
+    if(!to)return false;
+    this.aim(at(to.q).x+v.k*6-at(v.p).x,at(to.q).z-at(v.p).z);
+    yield* this.hit('KeyW',.17);
+    yield* this.wait(.15);
+    this.keys.steer(0,0);
+    return true;
   }
 
   // Ничей мяч: рывок наперерез, дальше обычная игра.
@@ -326,7 +335,7 @@ class Pupil {
       const v=this.see();
       if(v.m.state==='kickoff'){yield* this.wait(.5);yield* this.hit('KeyS',.1);continue;}
       if(v.m.restart){yield* this.serve(v);continue;}
-      if(!v.ours){yield* this.defend(v);yield* this.wait(.05);continue;}
+      if(!v.ours){yield* this.defend(v,true);yield* this.wait(.05);continue;}
       this.keys.free('KeyE');
       if(!v.mine){if(v.p)this.keys.steer(v.b.x-at(v.p).x,v.b.z-at(v.p).z);yield* this.wait(.08);continue;}
       const left=v.k*(v.goal-at(v.p).x),wide=Math.abs(at(v.p).z);
@@ -351,6 +360,7 @@ class Pupil {
         return x>0 && x<6.5 && z<2.6+x*.25;
       });
       if(wall || w.near<1.5){
+        if(this.level && left>34 && left<70 && (yield* this.send(w,1.6,.2)))continue;
         yield* this.pass(w,e=>w.k*(at(e.q).x-at(w.p).x)*.16-(w.k*(at(e.q).x-at(w.p).x)<-6?2:0));
         continue;
       }

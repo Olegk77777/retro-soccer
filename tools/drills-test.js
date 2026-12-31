@@ -76,8 +76,9 @@ export async function checkDrills({match:m,input,ball,goals}=window.DBG) {
       ok(own.players.length===need[0] && foe.players.length===need[1],d.name+': лишних на поле нет');
       ok(m.roster.every(p=>p.group.visible===!p.sentOff),d.name+': остальные не видны');
       ok(m.score[m.teams.indexOf(own)]===(d.score?.[0]||0) && m.score[m.teams.indexOf(foe)]===(d.score?.[1]||0) && Math.abs(m.clock-d.minute*60)<1,d.name+': счёт и минута');
+      ok(m._all.every(p=>p.fitness.condition===(d.legs?.[p.team===own?0:1]??1)),d.name+': запас сил');
       for(let i=0;i<30;i++)step();
-      ok(g.waiting && g.spent===0 && el('drill-line').className==='brief' && el('drill-line').querySelector('kbd'),d.name+': мир ждёт, кнопки показаны');
+      ok(g.waiting && g.spent===0 && el('drill-line').classList.contains('brief') && el('drill-line').querySelector('kbd'),d.name+': мир ждёт, кнопки показаны');
       press('ArrowRight',true);
       for(let i=0;i<75;i++)step();
       press('ArrowRight',false);
@@ -98,7 +99,7 @@ export async function checkDrills({match:m,input,ball,goals}=window.DBG) {
       el('drill-back').click();
       await soon();
       ok(lobby.open && T.opened && !m.drill && document.activeElement?.dataset.id===d.id,d.name+': возврат к списку');
-      ok(m.state==='intro' && m.clock===0 && !m.score.some(Boolean) && names()===roster && m.roster.every(p=>p.group.visible && !p.sentOff),d.name+': после выхода всё как было');
+      ok(m.state==='intro' && m.clock===0 && !m.score.some(Boolean) && names()===roster && m.roster.every(p=>p.group.visible && !p.sentOff && p.fitness.condition===1),d.name+': после выхода всё как было');
     }
     slow.sort((a,b)=>a-b);
     ok(slow[slow.length>>1]<120,'Перезапуск без ожидания, '+slow[slow.length>>1].toFixed(0)+' мс');
@@ -152,21 +153,27 @@ export async function checkDrills({match:m,input,ball,goals}=window.DBG) {
     lobby.navigate('Escape');
     chooseSide('home');
 
-    // Совет после матча с неточными передачами.
-    el('sg-yes').click();
-    ok(!m.drill && m.humanTeam===m.teams[0],'Обычный матч идёт без упражнения');
-    m._markStats();
-    m.stats.pass[0]+=30;m.stats.passOk[0]+=6;m.stats.won[0]+=20;
-    m.endPeriod(false);
-    ok(!el('report-drill').hidden && el('report-drill').value==='feet','Протокол советует пас: '+el('report-drill').textContent);
-    ok(!measure().length,'Строка протокола читается: '+measure().join(', '));
-    el('report-drill').click();
-    ok(m.drill?.spec.id==='feet' && m.state==='play','Совет сразу открывает упражнение');
-    m.drill.finish();
-    el('drill-back').click();
-    await soon();
-    lobby.navigate('Escape');
-    ok(!m.hud.statsCard.classList.contains('show') && m.clock===0,'Протокол закрыт');
+    // Совет после матча с неточными передачами. Из турнира он тоже ведёт на
+    // поле, таблица к этому времени уже записала счёт.
+    for(const cup of [false,true]) {
+      let writes=0;
+      el('sg-yes').click();
+      ok(!m.drill && m.humanTeam===m.teams[0],'Обычный матч идёт без упражнения');
+      if(cup)m.cup={finish:()=>writes++,home:()=>lobby.cup.show('cup')};
+      m._markStats();
+      m.stats.pass[0]+=30;m.stats.passOk[0]+=6;m.stats.won[0]+=20;
+      m.endPeriod(false);
+      ok(!el('report-drill').hidden && el('report-drill').value==='feet','Протокол советует пас: '+el('report-drill').textContent);
+      ok(!measure().length,'Строка протокола читается: '+measure().join(', '));
+      el('report-drill').click();
+      ok(m.drill?.spec.id==='feet' && m.state==='play' && !m.cup && writes===+cup && !lobby.open && el('competitions').hidden,'Совет сразу открывает упражнение');
+      m.drill.finish();
+      el('drill-back').click();
+      await soon();
+      ok(T.opened && el('competitions').hidden,'После совета — список упражнений');
+      lobby.navigate('Escape');
+      ok(!m.hud.statsCard.classList.contains('show') && m.clock===0,'Протокол закрыт');
+    }
 
     ok(cups.map(store).join()===before,'Турниры не изменились');
     ok(store('f98.conditions')+store('f98.light')+store('f98.weather')===conditions,'Условия остались прежними');
