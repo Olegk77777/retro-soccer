@@ -55,7 +55,8 @@
   font:500 1.03em/1.15 var(--sport); border-top:1px solid var(--hair);
 }
 .cup-pool button[aria-pressed=true] { color:var(--ink); background:var(--lemon); font-weight:600; }
-#tv-screen #competitions .cup-pool button:focus-visible { outline-offset:-3px; box-shadow:none; }
+#tv-screen #competitions :is(.cup-pool button,.squad-row):focus { outline-offset:-3px; box-shadow:none; }
+#tv-screen #competitions .squad-row[aria-pressed=true]:focus { outline-color:var(--ink); }
 .cup-pool .taken { background:var(--pick); }
 .cup-pool .taken:disabled { cursor:default; }
 .cup-grid .flag { width:1.52em; flex-shrink:0; }

@@ -48,7 +48,7 @@ export function checkLeagueTie({match:m,ball,goals,input}=window.DBG) {
 // не меняются. После таблицы доигрываем матч и сверяем его протокол.
 // await (await import('./tools/league-test.js')).checkCupMemory(DBG)
 export async function checkCupMemory({match:m}=window.DBG) {
-  const [{PACK},{createCup,currentGame,recordGame,saveData},{boxScore,squadOf,teamSheet,chronicle},{measure}]=await Promise.all(
+  const [{PACK},{createCup,currentGame,recordGame,restoreCup,saveData},{boxScore,squadOf,teamSheet,chronicle},{measure}]=await Promise.all(
     ['../src/pack.js','../src/cup.js','../src/cup-memory.js','./menu-size-test.js'].map(p=>import(p)));
   const el=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)], nap=ms=>new Promise(r=>setTimeout(r,ms));
   const checks=[], ok=(value,label)=>{if(!value)throw Error(label);checks.push(label);};
@@ -88,15 +88,45 @@ export async function checkCupMemory({match:m}=window.DBG) {
     const rows=()=>all('.cup-squad section').map(s=>[...s.querySelectorAll('.squad-row')]);
     const [xi]=rows(), slot=xi.findIndex(b=>b.classList.contains('weary'));
     ok(all('.squad-row.absent').length===2 && all('.squad-row.absent').every(b=>b.disabled),'Отстранённые серые, поставить их нельзя');
+    const focused=b=>b && document.activeElement===b, spare=()=>rows()[1].find(b=>!b.disabled);
     xi[slot].click();
-    rows()[1].find(b=>!b.disabled).click();
+    ok(focused(spare()),'Выбран игрок основы — фокус на первой замене');
+    spare().click();
     ok(JSON.parse(text).lineup?.round===2 && rows()[0][slot].querySelector('b').textContent!==xi[slot].querySelector('b').textContent,
       'Замена до матча записана в сохранение');
+    ok(focused(rows()[0][slot]),'После замены фокус на её месте');
     all('.cup-squad-bar button')[0].click();
-    ok(!JSON.parse(text).lineup,'Обычный состав возвращается одной кнопкой');
+    ok(!JSON.parse(text).lineup && focused(rows()[0][0]),'Обычный состав возвращается одной кнопкой');
+    const ahead=restoreCup(catalog,JSON.parse(text));
+    recordGame(ahead,{score:[0,0]});
+    text=JSON.stringify(saveData(ahead));
+    rows()[0][slot].click();
+    spare().click();
+    ok(JSON.parse(text).results.length===3 && el('cup-content').querySelector('.cup-warning'),
+      'Состав не затирает матч, сыгранный в другой вкладке');
   } finally {
     Object.assign(Storage.prototype,{getItem,setItem});
     el('cup-close').click();
+  }
+
+  // Отстранённый запасной есть в альбоме, но ничьё место на поле не занимает.
+  const [team]=PACK.teams, grid=el('album-grid');
+  Object.assign(team,{order:team.squad.map(p=>p.number),out:[{...team.bench[1],why:'red'}]});
+  try {
+    for(const page of ['skills','moves','scheme']){
+      el('sg-roster').click();
+      el('book-cards').click();
+      grid.lastChild.click();
+      const role=el('album-detail').querySelector('.role').textContent;
+      el('book-'+page).click();
+      const name=page==='scheme' ? el('scheme-board').querySelector('[aria-current=true]')?.getAttribute('aria-label'):el('skill-name').textContent;
+      ok(role==='Пропускает матч' && name?.includes(team.squad.find(p=>p.number===team.cover).name),'Отстранённый запасной в альбоме, раздел '+page);
+    }
+  } finally {
+    delete team.order;
+    delete team.out;
+    delete grid.dataset.side;
+    el('book-back').click();
   }
 
   if(el('sg-sound').getAttribute('aria-pressed')==='true')el('sg-sound').click();

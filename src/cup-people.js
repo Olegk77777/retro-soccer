@@ -146,16 +146,28 @@ export function squadView(root,cup,men,choose) {
     if(out){b.classList.add('absent');b.disabled=true;}
     return b;
   }
-  function pick(slot){picked=picked===slot?null:slot;render();}
+  // Список перерисован, прежней кнопки нет. Фокус ведёт дальше: выбран
+  // игрок основы — к первой замене, замена сделана — на его место. На
+  // низком экране страница подвинется туда же.
+  function focus(slot){
+    const next=picked==null ? null : grid.querySelector('.ready');
+    (next || grid.querySelectorAll('.squad-row')[slot])?.focus();
+  }
+  function pick(slot){
+    picked=picked===slot?null:slot;
+    render();
+    focus(slot);
+  }
   function swap(p){
-    if(picked==null)return;
-    const xi=teamSheet(cup,men,cup.player).xi.map(q=>q.number);
-    xi[picked]=p.number;
-    const slot=picked;
+    const xi=teamSheet(cup,men,cup.player).xi.map(q=>q.number), slot=picked;
+    xi[slot]=p.number;
+    change(xi,slot);
+  }
+  function change(xi,slot){
     picked=null;
     choose(xi);
     render();
-    grid.querySelectorAll('.squad-row')[slot]?.focus({preventScroll:true});
+    focus(slot);
   }
   function render() {
     const sheet=teamSheet(cup,men,cup.player), first=tag('section','cup-table'), rest=tag('section','cup-table');
@@ -177,10 +189,10 @@ export function squadView(root,cup,men,choose) {
     grid.replaceChildren(first,rest);
     const man=picked==null?null:sheet.xi[picked];
     note.textContent=man?caption(man.name)+' отдохнёт. Кто выйдет вместо него?':
-      cup.lineup?'Состав изменён на один матч.':'Выбери игрока основы, затем замену. Состав действует на один матч.';
-    reset.hidden=!cup.lineup;
+      sheet.own?'Состав изменён на один матч.':'Выбери игрока основы, затем замену. Состав действует на один матч.';
+    reset.hidden=!sheet.own;
   }
-  const reset=button('Вернуть обычный',()=>{picked=null;choose(null);render();},'cup-link');
+  const reset=button('Вернуть обычный',()=>change(null,0),'cup-link');
   line.append(note,reset);
   render();
   root.append(line,grid,tag('p','cup-note','Проценты — силы на стартовом свистке. Они зависят от минут в двух последних матчах: отдых и ранняя замена возвращают их.'));
