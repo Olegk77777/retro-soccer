@@ -1,7 +1,8 @@
 // Решение судьи и расстановка на прямом штрафном. Знак side задаёт направление атаки.
 import { matchRandom } from './match-random.js';
 import { CONFIG } from './config.js';
-import { penaltyError } from './skills.js';
+import { penaltyError, execution } from './skills.js';
+import { airStep } from './ball-air.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = ([a, b], t) => a + (b - a) * t;
@@ -145,25 +146,20 @@ export function positionsForKick(r, defending) {
 }
 
 // Высота подставляется в ту же дискретную баллистику, что у Ball.
-// Прицел учитывает сопротивление воздуха, но полёт после удара совершенно свободный.
-export function launchHeight(dist, speed, target, start=CONFIG.ball.radius) {
-  const B = CONFIG.ball,
-    dt = 1 / 60;
+// Прицел учитывает воздух и накат, но полёт после удара совершенно свободный.
+export function launchHeight(dist, speed, target, start=CONFIG.ball.radius, top=0) {
+  const dt = 1 / 60;
   let a = 0,
     b = 17;
   for (let i = 0; i < 12; i++) {
     let x = 0,
-      y = start,
-      vx = speed,
-      vy = (a + b) * 0.5;
+      y = start;
+    const v = { x: speed, y: (a + b) * 0.5, z: 0 }, turn = { spin: 0, top };
     for (let f = 0; f < 240 && x < dist; f++) {
-      vy += B.gravity * dt;
-      const damping = 1 - Math.min(0.5, B.dragK * Math.hypot(vx, vy) * dt);
-      vx *= damping;
-      vy *= damping;
-      const t = Math.min(dt, (dist - x) / vx);
-      x += vx * t;
-      y += vy * t;
+      airStep(v, turn, dt);
+      const t = Math.min(dt, (dist - x) / v.x);
+      x += v.x * t;
+      y += v.y * t;
     }
     if (y < target) a = (a + b) * 0.5;
     else b = (a + b) * 0.5;
@@ -174,27 +170,21 @@ export function launchHeight(dist, speed, target, start=CONFIG.ball.radius) {
 // Направление задаётся в момент удара. Считаем, насколько уводит
 // закрученный мяч за полёт, и раскрываем стопу против изгиба. Стик,
 // неточность прицела и помехи уже вошли в выбранную игроком цель.
-export function shotLaunch(dx,dz,speed,spin,target,start=CONFIG.ball.radius) {
-  const d=Math.max(.001,Math.hypot(dx,dz)),B=CONFIG.ball;
-  const lift=Math.min(CONFIG.shot.maxLift,launchHeight(d,speed,target,start));
-  if(Math.abs(spin)<=.01) return {x:dx/d,z:dz/d,lift};
-  let x=0,z=0,vx=speed,vz=0,vy=lift;
-  const dt=1/60;
+export function shotLaunch(dx,dz,speed,spin,target,start=CONFIG.ball.radius,top=CONFIG.shot.top) {
+  const d=Math.max(.001,Math.hypot(dx,dz));
+  const lift=Math.min(CONFIG.shot.maxLift,launchHeight(d,speed,target,start,top));
+  if(Math.abs(spin)<=.01) return {x:dx/d,z:dz/d,lift,top};
+  let x=0,z=0;
+  const v={x:speed,y:lift,z:0},turn={spin,top},dt=1/60;
   for(let n=0;n<240;n++) {
-    vy+=B.gravity*dt;
-    const damping=1-Math.min(B.dragK*Math.hypot(vx,vy,vz)*dt,.5);
-    const curl=B.magnus*spin*dt;
-    const next=(vx-vz*curl)*damping;
-    vz=(vz+vx*curl)*damping;
-    vx=next; vy*=damping;
-    spin*=B.spinDecay;
-    const ratio=Math.min(1,(d-Math.hypot(x,z))/(Math.hypot(vx,vz)*dt));
-    x+=vx*dt*ratio;
-    z+=vz*dt*ratio;
+    airStep(v,turn,dt);
+    const ratio=Math.min(1,(d-Math.hypot(x,z))/(Math.hypot(v.x,v.z)*dt));
+    x+=v.x*dt*ratio;
+    z+=v.z*dt*ratio;
     if(ratio<1) break;
   }
   const bend=Math.atan2(z,x),cs=Math.cos(bend),sn=Math.sin(bend);
-  return {x:(cs*dx+sn*dz)/d,z:(cs*dz-sn*dx)/d,lift};
+  return {x:(cs*dx+sn*dz)/d,z:(cs*dz-sn*dx)/d,lift,top};
 }
 
 export function aimKick(r, sideAim, charge, random = matchRandom.next) {
@@ -203,12 +193,14 @@ export function aimKick(r, sideAim, charge, random = matchRandom.next) {
   const strength = clamp(charge, 0, 1);
   const over = Math.max(0, strength - K.overhit) / (1 - K.overhit);
   const error = pen ? K.penaltyError*penaltyError(r.taker) : K.freeError*(r.taker?.ability?.deadBall ?? 1);
-  const spread = error * (1 + over * 2.5);
+  const spread = error * (1 + over * 2.5) * (r.taker ? execution(r.taker) : 1);
   const dx = (r.team.side * CONFIG.field.length) / 2 - r.x;
   const dz = clamp(sideAim, -1, 1) * K.cornerAim + (random() + random() - 1) * spread - r.z;
   const dist = Math.hypot(dx, dz);
   const power = lerp(pen ? K.penaltyPower : K.freePower, strength)*(r.taker?.ability?.power ?? 1);
   const target = lerp(K.height, strength) + over * 1.05 + (random() - 0.5) * spread;
-  const lift = launchHeight(dist, power, target);
-  return { dir: { x: dx / dist, z: dz / dist }, power, lift };
+  // Штрафной с накатом проходит над стенкой и опускается под перекладину.
+  const top = pen ? 0 : CONFIG.shot.top;
+  const lift = launchHeight(dist, power, target, CONFIG.ball.radius, top);
+  return { dir: { x: dx / dist, z: dz / dist }, power, lift, top };
 }

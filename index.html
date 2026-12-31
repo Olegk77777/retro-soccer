@@ -93,6 +93,8 @@
       "./src/footwork.js": "./src/footwork.js?v=stride155",
       "./src/gait.js": "./src/gait.js?v=aaa160",
       "./src/fitness.js": "./src/fitness.js?v=play142",
+      "./src/momentum.js": "./src/momentum.js?v=aaa160",
+      "./src/haptics.js": "./src/haptics.js?v=aaa160",
       "./src/player-grip.js": "./src/player-grip.js?v=play142",
       "./src/ground.js": "./src/ground.js?v=contact155",
       "./src/match.js": "./src/match.js?v=crowns98",
@@ -199,6 +201,7 @@
       "./src/pitch-relief.js": "./src/pitch-relief.js?v=play142",
       "./src/reflections.js": "./src/reflections.js?v=play142",
       "./src/ball-spin.js": "./src/ball-spin.js?v=play142",
+      "./src/ball-air.js": "./src/ball-air.js?v=aaa160",
       "./src/bench.js": "./src/bench.js?v=play142",
       "./src/bench-view.js": "./src/bench-view.js?v=play142",
       "./src/change-scene.js": "./src/change-scene.js?v=play142",
@@ -440,6 +443,13 @@
       touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
     }
     .touch #nameplate { bottom: 37px; font-size: clamp(14px, 2.25cqh, 18px); }
+    /* Форма дня. В обычной стрелки нет, крайние смотрят прямо вверх и вниз. */
+    #np-form { display: none; align-self: center; width: .62em; height: .72em; margin-right: .7em;
+      clip-path: polygon(50% 0, 100% 50%, 69% 50%, 69% 100%, 31% 100%, 31% 50%, 0 50%); }
+    #np-form[data-form="2"] { display: block; background: #ff6a4d; }
+    #np-form[data-form="1"] { display: block; background: #ffb547; transform: rotate(45deg); }
+    #np-form[data-form="-1"] { display: block; background: #7fc4ff; transform: rotate(135deg); }
+    #np-form[data-form="-2"] { display: block; background: #b9a6e8; transform: rotate(180deg); }
     .touch #touch-pause {
       width: 44px; height: 44px; top: max(9px, env(safe-area-inset-top));
       right: max(13px, env(safe-area-inset-right));
@@ -724,7 +734,7 @@
     </div>
     <div id="mc-venue"></div>
   </div>
-  <div id="nameplate"><span id="np-mark"></span><span id="np-num"></span><span id="np-name"></span><span id="np-energy" aria-hidden="true"><i></i><i></i></span></div>
+  <div id="nameplate"><span id="np-mark"></span><span id="np-num"></span><span id="np-name"></span><span id="np-form" aria-hidden="true"></span><span id="np-energy" aria-hidden="true"><i></i><i></i></span></div>
   <canvas id="radar"></canvas>
   <section id="stats-card" role="dialog" aria-labelledby="report-title">
     <h2 id="report-title">Статистика</h2>

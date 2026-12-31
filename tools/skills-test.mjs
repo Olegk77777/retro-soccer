@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {skillsFor, rate, attachSkills, shotError, passFactor, SKILLS, TRAITS, NEUTRAL, guidance, WEIGHTS} from '../src/skills.js';
+import {skillsFor, rate, attachSkills, shotError, shotPrice, passFactor, passSkill, execution, dayForm,
+  SKILLS, TRAITS, NEUTRAL, guidance, WEIGHTS} from '../src/skills.js';
+import {stir, settle, moodOf, roar} from '../src/momentum.js';
 import {assignLines} from '../src/lineup.js';
 import {Fitness} from '../src/fitness.js';
 import {separateBodies} from '../src/ground.js';
@@ -209,4 +211,91 @@ test('У основы и скамейки своя техника приёма �
   const player=make(roster('home')[9]);
   attachSkills(player,false);
   assert.deepEqual(player.ability.receive,NEUTRAL.receive);
+});
+
+test('Удар • рывок, мяч на ходу, корпус, опека и передержка прибавляют свою ошибку, прощение слабеет',()=>{
+  const calm={dist:18,charge:.5}, base=shotPrice(calm);
+  assert.equal(base.help,1);
+  for(const worse of [{sprint:1},{ball:9},{angle:45},{pressure:.6},{charge:1.2}])
+    assert.ok(shotPrice({...calm,...worse}).error>base.error+.4,JSON.stringify(worse));
+  for(const worse of [{sprint:1},{pressure:.6},{dist:26}])
+    assert.ok(shotPrice({...calm,...worse}).help<.75,JSON.stringify(worse));
+  // Замах внутри шкалы бесплатный, платить начинаем за передержку.
+  assert.equal(shotPrice({...calm,charge:.7}).error,base.error);
+  // Одно и то же решение вблизи обходится дешевле, чем издали.
+  const cost=dist=>shotPrice({dist,charge:.5,sprint:1}).error-shotPrice({dist,charge:.5}).error;
+  assert.ok(cost(9)<cost(18)*.6 && cost(25)>cost(18)*1.3);
+  // Рисунок пальцем не платит за дистанцию второй раз, но за рывок платит.
+  assert.equal(shotPrice({dist:25,drawn:true}).error,0);
+  assert.ok(shotPrice({dist:25,drawn:true,sprint:1}).error>1);
+});
+
+test('Усталость портит удар, пас и приём, свежий играет как прежде',()=>{
+  const p=make(roster('home')[9]), T=CONFIG.player.fitness.touch;
+  assert.equal(execution(p),1);
+  const fresh=shotError(p,18);
+  for(let i=0;i<60*20;i++)p.fitness.step(1/60,9,1);
+  const winded=execution(p);
+  assert.ok(winded>1.2 && winded<=1+T.wind+T.legs+1e-9);
+  assert.ok(Math.abs(shotError(p,18)/fresh-winded)<1e-9);
+  // Дыхание возвращается за передышку, ноги — нет.
+  for(let i=0;i<60*12;i++)p.fitness.step(1/60,0,0);
+  assert.ok(execution(p)<winded);
+  p.fitness.condition=.5;p.fitness.refresh();
+  assert.ok(Math.abs(execution(p)-(1+T.legs))<.02);
+});
+
+test('Форма дня одна и та же для поля и альбома, крайние ступени редки, выключатель возвращает карточку',()=>{
+  const look=roster('home')[9], count=[0,0,0,0,0];
+  for(let day=0;day<4000;day++){
+    const f=dayForm(day*7919,{...look,number:1+day%22});
+    assert.ok(Number.isInteger(f) && Math.abs(f)<=2);
+    count[f+2]++;
+  }
+  const {odds,gain}=CONFIG.player.form;
+  for(const [i,n] of count.entries())assert.ok(Math.abs(n/4000-odds[i])<.03,count.join(' '));
+  assert.equal(dayForm(1998,look),dayForm(1998,{...look}));
+  assert.equal(dayForm(undefined,look),0);
+  const best=skillsFor(look,2),usual=skillsFor(look),worst=skillsFor(look,-2);
+  assert.deepEqual(usual,skillsFor(look,0));
+  assert.ok(best.finish<usual.finish && usual.finish<worst.finish);
+  assert.ok(worst.finish/best.finish<1+4*gain);
+  assert.ok(best.speed/worst.speed<1.02);
+  const p={look,fitness:new Fitness(),team:{day:5}};
+  let day=0;
+  while(dayForm(day,look)!==2)day++;
+  p.team.day=day;
+  attachSkills(p,true);
+  assert.equal(p.form,2);
+  assert.deepEqual(p.ability,best);
+  CONFIG.player.form.enabled=false;
+  try{attachSkills(p,true);assert.equal(p.form,0);assert.deepEqual(p.ability,usual);}
+  finally{CONFIG.player.form.enabled=true;}
+});
+
+test('Настрой прибавляет после гола, проходит за минуты и не касается человека',()=>{
+  const M=CONFIG.match.momentum, a={},b={};
+  const match={otherTeam:t=>t===a?b:a,controlled:null};
+  a.match=b.match=match;
+  stir(a,'goal');
+  assert.equal(a.mood,M.goal);
+  assert.equal(b.mood,M.conceded);
+  const p=make(roster('home')[8]), q=make(roster('home')[8]);
+  p.team=a;q.team=b;
+  assert.ok(shotError(p,18)<shotError(q,18) && passFactor(p,10)>passFactor(q,10));
+  assert.equal(passSkill(p,10),passSkill(q,10));
+  assert.ok(shotError(q,18)/shotError(p,18)<1.06 && roar(a)>1 && roar(b)<1);
+  assert.equal(p.fitness.pace(1),q.fitness.pace(1));
+  match.controlled=q;
+  assert.equal(moodOf(q),0);
+  assert.equal(execution(q),1);
+  const minute=60*CONFIG.match.realMinutes/CONFIG.match.gameMinutes;
+  for(let i=0;i<M.halfLow*60;i++)settle(b,minute/60);
+  for(let i=0;i<M.half*60;i++)settle(a,minute/60);
+  assert.ok(Math.abs(b.mood-M.conceded/2)<1e-6 && Math.abs(a.mood-M.goal/2)<1e-6);
+  for(let i=0;i<9;i++)stir(a,'goal');
+  assert.equal(a.mood,1);
+  assert.equal(b.mood,-1);
+  M.enabled=false;
+  try{const c={match};stir(c,'goal');assert.ok(!c.mood);}finally{M.enabled=true;}
 });

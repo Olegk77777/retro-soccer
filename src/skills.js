@@ -1,6 +1,8 @@
 // Навыки описывают качество исполнения, черты — выбор действия.
 // Для старых паков без карточки все множители равны 1, смещения равны 0.
 import { CONFIG } from './config.js';
+import { sequence } from './match-random.js';
+import { moodOf } from './momentum.js';
 
 export const SKILLS = Object.freeze({
   speed:'Скорость', acceleration:'Стартовый рывок', agility:'Манёвренность', strength:'Игра корпусом', stamina:'Выносливость',
@@ -107,19 +109,55 @@ function compile(scores,traits) {
   });
 }
 
+// Форма дня от −2 до 2. Зависит только от числа матча команды и номера, поэтому
+// на поле, на скамейке и в альбоме у футболиста одна и та же стрелка.
+export function dayForm(day,look) {
+  const {enabled,odds}=CONFIG.player.form;
+  if(!enabled || !Number.isFinite(day) || !look?.skills) return 0;
+  const roll=sequence(day^Math.imul((look.number || 0)+1,0x9e3779b1));
+  roll();
+  let r=roll(),step=0;
+  while(step<odds.length-1 && r>=odds[step]) r-=odds[step++];
+  return step-2;
+}
+
 export const NEUTRAL=compile({},[]);
-export function skillsFor(look) {
-  return look?.skills ? compile(look.skills,look.profile?.traits || []) : NEUTRAL;
+export function skillsFor(look,form=0) {
+  if(!look?.skills) return NEUTRAL;
+  const k=1+form/2*CONFIG.player.form.gain;
+  const scores=form ? Object.fromEntries(Object.entries(look.skills).map(([key,v])=>[key,v*k])) : look.skills;
+  return compile(scores,look.profile?.traits || []);
 }
 export function attachSkills(p,enabled) {
-  p.ability=enabled && CONFIG.player.skills.enabled ? skillsFor(p.look) : NEUTRAL;
+  const on=enabled && CONFIG.player.skills.enabled;
+  p.form=on ? dayForm(p.team?.day,p.look) : 0;
+  p.ability=on ? skillsFor(p.look,p.form) : NEUTRAL;
   p.fitness?.setAbility(p.ability);
   return p.ability;
 }
 
+// Множитель ошибки исполнения: тяжёлые ноги её растят, подъём команды убавляет.
+export function execution(p) {
+  return (p.fitness?.touch ?? 1)*(1-moodOf(p)*CONFIG.match.momentum.calm);
+}
+
 export function shotError(p,dist,header=false) {
   const a=p.ability || NEUTRAL;
-  return header ? a.header : a.finish+(a.distance-a.finish)*clamp((dist-14)/10,0,1);
+  return execution(p)*(header ? a.header : a.finish+(a.distance-a.finish)*clamp((dist-14)/10,0,1));
+}
+
+// Во что обходится удар с земли: разброс на линии ворот в метрах и доля,
+// с которой помощь прощает промах. Точнее всего с места по лежащему мячу.
+// Нарисованный пальцем удар уже содержит ошибку руки, дистанция его не портит.
+export function shotPrice({dist,angle=0,charge=0,sprint=0,ball=0,pressure=0,drawn=false}) {
+  const S=CONFIG.shot, C=S.price, far=dist/C.range;
+  const over=Math.max(0,charge-C.over)/(CONFIG.player.chargeOverCap-C.over);
+  return {
+    error:(drawn ? 0 : C.settled*far**C.far)+far*(sprint*C.sprint+ball*C.ball+
+      angle/S.assistAngle*C.angle+pressure*C.pressure+over*over*C.force),
+    help:(1-sprint*C.sprintHelp)*(1-Math.min(1,pressure)*C.pressHelp)*
+      (1-C.farHelp*clamp((far-1)*2,0,1)),
+  };
 }
 
 // С точки важны техника стандарта, реализация и выдержка. По тому же
@@ -129,9 +167,14 @@ export function penaltyError(p) {
   return .4*(a.deadBall ?? 1)+.3*(a.finish ?? 1)+.3*(a.pressure ?? 1);
 }
 
-export function passFactor(p,dist) {
+export function passSkill(p,dist) {
   const a=p.ability || NEUTRAL;
   return a.shortPass+(a.longPass-a.shortPass)*clamp((dist-12)/15,0,1);
+}
+
+// Цена передачи в выборе решения. На подъёме команда играет вперёд смелее.
+export function passFactor(p,dist) {
+  return passSkill(p,dist)*(1+moodOf(p)*CONFIG.match.momentum.pass);
 }
 
 // Капитан помогает ближним партнёрам перестроиться при потере. Далеко

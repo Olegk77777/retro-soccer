@@ -10,10 +10,10 @@ export class PanelSpin {
   constructor() {this.reset();}
   reset() {this.x=this.y=this.z=0;}
 
-  launch(v,curl) {
+  launch(v,curl,top=0) {
     const speed=Math.hypot(v.x,v.z);
     // При навесе бьют под центр. При ударе низом есть начальный накат.
-    const spin=v.y>.9 ? -Math.min(44,v.y*P.back) : speed*.91;
+    const spin=top ? top*P.top : v.y>.9 ? -Math.min(44,v.y*P.back) : speed*.91;
     const k=speed>.001 ? spin/speed : 0;
     this.x=v.z*k;
     this.y=-curl*P.spin;
