@@ -231,12 +231,17 @@ export function checkShotPrice({ match: m, input, ball, goals, CONFIG: C }) {
     input.suspended = false;
     // Нападающий, полузащитник и защитник: личная точность усредняется.
     for (const [name, range, mode, lo, hi] of [
-      ['стоя', 18, 'still', .78, .95], ['с рывка', 18, 'sprint', .42, .68],
+      ['стоя', 18, 'still', .68, .86], ['с рывка', 18, 'sprint', .42, .68],
       ['под опекой', 18, 'pressed', .45, .72], ['25 м', 25, 'still', .35, .62],
     ]) {
       const parts = [9, 6, 4].flatMap(i => [18, 28].map(hold => play(i, range, hold, mode).share));
       const share = rows[name] = parts.reduce((a, b) => a+b)/parts.length;
       if (share < lo || share > hi) fail.push(name+' — в створ '+share.toFixed(2));
+      // У нападающего с места без помех цена заметно ниже, чем у защитника.
+      if (mode === 'still' && range === 18) {
+        rows.striker = (parts[0]+parts[1])/2;
+        if (rows.striker < .78 || rows.striker > .92) fail.push('нападающий стоя — в створ '+rows.striker.toFixed(2));
+      }
     }
     const tap = play(9, 18, 4, 'still'), held = play(9, 18, 18, 'still');
     Object.assign(rows, { tap, held });
@@ -298,7 +303,8 @@ export function checkShotKinds({ match: m, input, ball, goals, CONFIG: C }) {
     const copy = { mesh: { position: from }, vel: ball.vel.clone(), spin: ball.spin, top: ball.top };
     for (let x = from.x+1; x < edge; x += 1) { const q = predictGoalPlane(copy, x, 4, 1); if (q) path.push([x, q.z]); }
     const mid = path[path.length >> 1];
-    return at && { ...at, bow: Math.abs(mid[1]-(from.z+(at.z-from.z)*(mid[0]-from.x)/(edge-from.x))) };
+    const off = mid[1]-(from.z+(at.z-from.z)*(mid[0]-from.x)/(edge-from.x));
+    return at && { ...at, off, bow: Math.abs(off) };
   };
   const hold = 22;
   const strike = (device, during = () => {}) => {
@@ -354,11 +360,29 @@ export function checkShotKinds({ match: m, input, ball, goals, CONFIG: C }) {
       check(input.shot.held, device+' — новый замах не начался');
       shot(device, false); tick(1);
     }
+    // Дуга пальцем от кнопки УДАР. Мяч повторяет её изгиб и приходит туда, куда показал палец.
+    for (const side of [1, -1, 0]) {
+      setup();
+      matchRandom.next = () => .5;
+      const dx = 160, dy = 24, z = -1+(edge-ball.mesh.position.x)*dy/dx, before = m.stats.shot[0];
+      shot('touch', true);
+      for (let i = 1; i <= 12; i++) {
+        const t = i/12, off = side*28*4*t*(1-t);
+        touch.move({ ...finger, clientX: 850+dx*t, clientY: 400+dy*t+off, timeStamp: 1+i*16 });
+        tick(1);
+      }
+      touch.up({ ...finger, clientX: 850+dx, clientY: 400+dy, timeStamp: 193 }, false);
+      tick(1);
+      const at = m.stats.shot[0] === before+1 && arrive(), name = 'палец '+(side ? side > 0 ? 'дугой вправо' : 'дугой влево' : 'прямо');
+      rows[name] = at && { z: at.z, want: z, off: at.off, speed: ball.vel.length(), spin: ball.spin };
+      check(at && Math.abs(at.z-z) < .6, name+' — мяч ушёл мимо показанной точки '+JSON.stringify(rows[name]));
+      check(at && (side ? at.off*side > .2 : at.bow < .2), name+' — изгиб не повторяет палец '+JSON.stringify(rows[name]));
+    }
     // Стрелка, которой целились, мяч дальше не ведёт. Новое нажатие докручивает.
-    const bend = plan => {
+    const bend = (plan, aimed = true) => {
       setup();
       away.keeper.reset(-40, 20, Math.PI/2);
-      shot('keys', true); key('ArrowDown', true); tick(20); shot('keys', false); tick(1);
+      shot('keys', true); key('ArrowDown', aimed); tick(20); shot('keys', false); tick(1);
       let z = 0;
       for (let i = 0; i < 70 && ball.mesh.position.x < edge-.6; i++) {
         if (plan[i] !== undefined) key('ArrowDown', plan[i]);
@@ -372,9 +396,23 @@ export function checkShotKinds({ match: m, input, ball, goals, CONFIG: C }) {
     rows.aim = { free, kept, again };
     check(Math.abs(kept-free) < .05, 'удержанная стрелка увела мяч '+(kept-free));
     check(again-free > .3, 'нет докрутки новым нажатием '+(again-free));
+    // Удар без прицела стрелку не держит, поэтому докручивает уже первое нажатие.
+    const calm = bend({}, false), late = bend({ 3: true }, false);
+    rows.calm = { calm, late };
+    check(late-calm > .3, 'после удара без прицела нет докрутки '+(late-calm));
+    // Чужой удар на стрелки не отзывается.
+    setup();
+    const foe = away.players[9];
+    foe.reset(0, 6, -Math.PI/2);
+    ball.mesh.position.set(-.5, C.ball.radius, 6);
+    foe.aiKick(ball, { x: -1, z: 0 }, 26, 5, 0, 'instep');
+    key('ArrowDown', true); tick(14); key('ArrowDown', false);
+    rows.foe = ball.spin;
+    check(ball.spin === 0 && ball.mesh.position.x < -4, 'стик гнёт удар соперника '+ball.spin);
     // Мяч ещё катится к ноге: заказ меняется целиком, вместе с силой и высотой.
     const roll = low => {
       const p = setup(18, 3.4, -8), before = m.stats.shot[0];
+      matchRandom.next = () => .5; // без ошибки исполнения: сравниваем сами заказы
       shot('keys', true); tick(8); shot('keys', false); tick(3);
       if (m.stats.shot[0] !== before) throw Error('Мяч ушёл раньше второго нажатия');
       if (low) { shot('keys', true); tick(2); shot('keys', false); }

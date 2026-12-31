@@ -6,7 +6,7 @@ import { matchRandom, sequence } from './match-random.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
-import { drive, closePace, cutAround, atBoot, playTouch, pressMove, reachFor, rollPush, room, setForTurn, sprintCut, sprintTouchIn, turnShare, turnStep } from './ground.js';
+import { drive, closePace, cutAround, atBoot, playTouch, pressMove, reachFor, rollPush, room, setForTurn, sprintCut, sprintTouchIn, turnShare, turnStep, wideOf } from './ground.js';
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs, chooseHead } from './headshape.js';
@@ -159,6 +159,12 @@ const CLIP_FOOT = {
   kick_r: 'R', kick_run: 'R', penalty: 'R', volley_drive: 'R',
   knee_r: 'R', bicycle: 'R',
 };
+
+// Стрелка, которой целились в момент удара. С нетронутым стиком держать нечего:
+// первое же движение после удара уже докручивает мяч.
+function heldAim({ move }) {
+  return Math.hypot(move.x, move.z) > CONFIG.player.approach.intentDeadZone ? { x: move.x, z: move.z } : null;
+}
 
 // Плавная ступенька 0→1 с НУЛЕВОЙ производной на обоих концах. Огибающая позы
 // обязана быть именно такой: линейный подъём даёт излом скорости на старте и в
@@ -1720,7 +1726,7 @@ export class Player {
   // мяч уже отправлен; false — если игрок промахнулся (мяч не тронут).
   // Корпус при трюке НЕ доворачивается: он и так стоит правильно — спиной к
   // цели, — а прежний доворот на 180° и был тем самым «выворачиванием».
-  playTrick(trick, ball, dir, power, lift, curl = 0, sound='pass') {
+  playTrick(trick, ball, dir, power, lift, curl = 0, sound='pass', top=0) {
     const P = CONFIG.player;
     this.lastKick = { foot: trick.foot, contact: trick.kind };
     this.playHeel(trick, Math.atan2(dir.x, dir.z));
@@ -1742,6 +1748,8 @@ export class Player {
       lift * (trick.liftK != null ? trick.liftK : 1),
       curl,
       sound,
+      0,
+      top,
     );
   }
 
@@ -2827,6 +2835,7 @@ export class Player {
     const P = CONFIG.player;
     const F = CONFIG.field;
     const pos = this.group.position;
+    this.turnLook = null; // взгляд за стрелкой бывает только у ведомого человеком
 
     if (this.kickCooldown > 0) this.kickCooldown -= dt;
     if (this.challengeCd > 0) this.challengeCd -= dt;
@@ -3026,7 +3035,7 @@ export class Player {
     const trick = this.trickTouch(ndir.x, ndir.z, ball);
     const contactSound=anim==='instep'||anim==='side'||anim==='chip' ? 'kick' : anim==='cross' ? 'cross' : 'pass';
     if (trick) {
-      return this.playTrick(trick, ball, ndir, power, lift, curl, contactSound);
+      return this.playTrick(trick, ball, ndir, power, lift, curl, contactSound, dir.top);
     }
     // Накат входит в расчёт дуги, поэтому приходит вместе с направлением.
     if (!this.sendBall(ball, ndir, power, lift, curl, contactSound, weightError, dir.top)) return false;
@@ -3055,6 +3064,7 @@ export class Player {
 
   update(dt, input, ball) {
     if(this.fall)return this.aiUpdate(dt,{x:0,z:0});
+    this.turnLook = null;
     const P = CONFIG.player;
     const APP = P.approach;
     const F = CONFIG.field;
@@ -3682,7 +3692,10 @@ export class Player {
       // на рывке доступен со следующего шага.
       // Отпущенный в повороте РЫВОК не меняет саму подрезку.
       const cut = sprintCut(this, input.move);
-      if ((dash || (cut && this.touchPeriod === P.sprintTouchInterval)) &&
+      // После подрезки мяч катится вбок. Подбираем его, как только вернулась
+      // стопа: пока копится полный толчок, он уходит дальше ноги.
+      const loose = this.cutT > 0 && !cut && wideOf(this, ball);
+      if ((dash || (cut && this.touchPeriod === P.sprintTouchInterval)) && !loose &&
           !receivingLob && speed > P.sprintTouchMinSpeed && !input.feintHeld && !atBoot(this,ball,dist) &&
           (this.keptTouch || Math.hypot(ball.vel.x-this.vel.x,ball.vel.z-this.vel.z)<P.ground.fast)) {
         // Дриблинг на спринте — ТОЛЧКАМИ (фидбек Олега, 17.07.2026):
@@ -4148,7 +4161,7 @@ export class Player {
     // (на iPad это тот же виртуальный стик — жест одинаковый на всех платформах)
     // Помощь в ударах усиливает докрутку: легче дотянуть мяч в угол
     const B = CONFIG.ball;
-    if (ball.afterTouch > 0 && bp.y > B.radius * 1.5) {
+    if (ball.afterTouch > 0 && ball.guided && bp.y > B.radius * 1.5) {
       const vx = ball.vel.x;
       const vz = ball.vel.z;
       const sp = Math.hypot(vx, vz);
@@ -4316,7 +4329,7 @@ export class Player {
     const P = CONFIG.player;
     const dir = new THREE.Vector3(sw.dir.x, 0, sw.dir.z).normalize();
     const charge = Math.min(sw.power, 1.3);
-    const curl = -sw.curl * S.swipeCurl; // палец гнёт вправо — мяч крутится вправо
+    const curl = sw.curl * S.swipeCurl; // палец уводит вправо — мяч уходит вправо
 
     // Жест, начатый на кнопке УДАР, — именно удар по нарисованному курсу.
     // Свободный жест из круга НАВЕС ниже сохраняет прежнюю логику подачи.
@@ -4484,7 +4497,9 @@ export class Player {
     // Тип удара: обычный выбирается контекстом (strikeStyle); замыкание
     // верхового мяча (opts.aerial) — головой или с лёта, по высоте мяча
     // Закрученный и низкий удары человек заказывает сам, см. CONFIG.shot.
-    const curled = opts.bend && !opts.aerial && !opts.chip ? S.curled : null;
+    // Дуга, проведённая от кнопки УДАР, — тот же закрученный.
+    const drawn = gesture && Math.abs(gesture.curl) >= S.swipeCurl * S.swipeArc;
+    const curled = (opts.bend || drawn) && !opts.aerial && !opts.chip ? S.curled : null;
     const low = opts.low && !curled && !opts.aerial && !opts.chip ? S.low : null;
     const styleName = opts.aerial
       ? (bp.y >= A.headerY ? 'header' : 'volley')
@@ -4524,7 +4539,7 @@ export class Player {
     } else if (gesture) {
       const fw = this.applyFootwork(gesture.curl, ball);
       power *= fw.powerF;
-      curl = gesture.curl * fw.curlF;
+      curl = (curled ? Math.sign(gesture.curl) * curled.curl : gesture.curl) * fw.curlF;
     } else if (styleName === 'side') {
       const foot = this.kickFoot(ball);
       curl = (foot === 'R' ? -1 : 1) * (curled || st).curl; // внутренняя сторона: правая режет влево
@@ -4718,7 +4733,7 @@ export class Player {
         // в недолёт или перелёт, а направление по-прежнему выбирает стик.
         const arc=chipArc(flightDist,effCharge,bp.y,(targetY-idealHeight)*S.chip.error);
         launch.set(dir.x*arc.power,arc.lift,dir.z*arc.power);
-      } else if(!opts.aerial && !gesture) {
+      } else if(!opts.aerial && (!gesture || curled)) {
         const strike=shotLaunch(goalX-bp.x,targetZ-bp.z,power,curl,targetY,bp.y,(curled || low || st).top ?? 0);
         top=strike.top;
         launch.set(strike.x*power,strike.lift,strike.z*power);
@@ -4766,7 +4781,7 @@ export class Player {
     ball.top = top;
     // Второе нажатие УДАРА ещё успеет прижать этот мяч к траве, см. pressLow.
     ball.shot = opts.aerial || chip || low ? null : { seq:ball.seq, team:this.team, x:goalX };
-    ball.aimHeld = { ...input.move };
+    ball.aimHeld = heldAim(input);
     ball.afterTouch = B.afterTouchTime; // докрутка направлением доступна и тут
     this.recordShot();
     // Клип по типу удара. У головы и удара с лёта клип задан в стиле ЖЁСТКО
@@ -5416,7 +5431,7 @@ export class Player {
           aim: as.duel?.aim,
           trick: as.styleName === 'bicycle' || as.styleName === 'scissor',
         });
-      ball.aimHeld = { ...as.input.move };
+      ball.aimHeld = heldAim(as.input);
       ball.vel.copy(r.vel);
       ball.spin = r.spin;
       this.recordShot();

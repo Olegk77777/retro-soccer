@@ -177,7 +177,9 @@ export function checkSprint({match: m, input, ball, goals, CONFIG: C}) {
     input.suspended = false;
     input.stickMoves = false;
     for (const turn of ['ArrowLeft', 'ArrowUp', 'ArrowUp+', null]) for (const hold of [true, false]) {
-      const first = [], look = [], far = [];
+      const first = [], look = [], far = [], done = [];
+      const tx = turn === 'ArrowLeft' ? -1 : turn === 'ArrowUp+' ? Math.SQRT1_2 : 0;
+      const tz = turn === 'ArrowUp' ? -1 : turn === 'ArrowUp+' ? -Math.SQRT1_2 : 0;
       for (let phase = 0; phase < 48; phase += 2) {
         start();
         step(70 + phase);
@@ -185,24 +187,30 @@ export function checkSprint({match: m, input, ball, goals, CONFIG: C}) {
         if (turn !== 'ArrowUp+') key('ArrowRight', false);
         if (turn) key(turn.slice(0, turn.endsWith('+') ? -1 : undefined), true);
         if (!hold) key('KeyE', false);
-        let a = 60, b = 60;
+        let a = 60, b = 60, c = 60, wide = 0;
         for (let n = 1; n < 60; n++) {
           step(1);
+          const pace = Math.hypot(p.vel.x, p.vel.z);
+          if (c === 60 && (turn ? pace > 1.5 && p.vel.x*tx + p.vel.z*tz > .94*pace : pace < 1)) c = n;
+          wide = Math.max(wide, gap());
           if (a === 60 && (p.vel.x < speed*.8 || Math.abs(p.vel.z) > speed*.2)) a = n;
           const d = p.lookYaw + p.rot - face;
           if (b === 60 && Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) > .2) b = n;
         }
         first.push(a);
         look.push(b);
-        far.push(gap());
+        done.push(c);
+        far.push(wide);
         release();
       }
-      for (const list of [first, look, far]) list.sort((x,y) => x-y);
+      for (const list of [first, look, far, done]) list.sort((x,y) => x-y);
       const name = (turn || 'стоп')+(hold ? ', рывок держим' : ', рывок отпущен');
-      results[name] = {отклик:[.5,.95].map(k => at(first,k)), взгляд:[.5,.95].map(k => at(look,k)), мяч:[.5,.95,1].map(k => at(far,k))};
+      results[name] = {отклик:[.5,.95].map(k => at(first,k)), взгляд:[.5,.95].map(k => at(look,k)), курс:[.5,.95].map(k => at(done,k)), мяч:[.5,.95,1].map(k => at(far,k))};
       if (at(first,.95) > 8) errors.push(name+' — ответ на '+at(first,.95)+'-м такте');
       if (turn && at(look,.95) > 5) errors.push(name+' — взгляд отстаёт '+at(look,.95));
-      if (at(far,.95) > 1.4) errors.push(name+' — мяч убежал '+at(far,.95));
+      // После подрезки мяч подбирают до того, как он уйдёт дальше ноги.
+      if (at(done,.95) > 34) errors.push(name+' — новый курс лишь на '+at(done,.95)+'-м такте');
+      if (at(far,1) > 1.8) errors.push(name+' — мяч убежал '+at(far,1));
     }
     // Двойное нажатие РЫВКА прокидывает мяч только в свободную полосу.
     for (const foe of [false, true]) {
@@ -227,6 +235,26 @@ export function checkSprint({match: m, input, ball, goals, CONFIG: C}) {
       if (foe ? push > 1.3 : !(push > 1.4 && far > 1.7 && far < 3 && back > 45))
         errors.push('длинный проброс '+JSON.stringify({foe, far, back, push}));
     }
+    // Пас на повороте. Управление ушло, и голова снова следит за мячом.
+    const human = m.teams.indexOf(m.humanTeam);
+    m.chooseTeam(0);
+    start();
+    step(80);
+    key('ArrowRight', false);
+    key('ArrowUp', true);
+    step(2);
+    const turned = p.turnLook !== null, {x, z} = p.group.position;
+    m.teams[0].players[8].reset(x+2, z-12, 0);
+    key('KeyS', true);
+    step(6);
+    key('KeyS', false);
+    step(40);
+    release();
+    const passed = m.controlled !== p;
+    results['взгляд после паса'] = {turned, passed, look: p.turnLook};
+    if (!turned || !passed || p.turnLook !== null)
+      errors.push('после паса голова смотрит за старой стрелкой '+JSON.stringify(results['взгляд после паса']));
+    m.chooseTeam(human);
   } finally {
     release();
     input.clear();

@@ -368,6 +368,7 @@ export class Input {
     this._padMove.x = 0;
     this._padMove.z = 0;
     this._pad.pass = this._pad.shot = this._pad.cross = this._pad.through = false;
+    const {sprint: ran, feint: held} = this._pad;
     this._pad.feint = this._pad.sprint = false;
     this._padSwitchHeld = false;
     if (!p) {
@@ -384,13 +385,15 @@ export class Input {
     const btn = (i) => i!==this.menuButton && !!(p.buttons[i] && p.buttons[i].pressed);
     // Правый триггер RT/R2 (7) — аналоговый: считаем нажатым и по value,
     // чтобы спринт ловился от лёгкого выжима, а не только «до упора».
-    const trig = (i) => { const b = p.buttons[i]; return !!b && (b.pressed || b.value > 0.35); };
+    // Отпущенным он становится почти у нуля: дрожь пальца на пороге не должна
+    // читаться вторым нажатием РЫВКА, по нему уходит длинный проброс.
+    const trig = (i, was) => { const b = p.buttons[i]; return !!b && (b.pressed || b.value > (was ? .05 : .35)); };
     this._pad.pass = btn(0);    // A / крест — пас
     this._pad.shot = btn(1);    // B / круг — удар (по просьбе Олега поменян местами с навесом)
     this._pad.cross = btn(2);   // X / квадрат — навес (поменян местами с ударом)
     this._pad.through = btn(3); // Y / треугольник — пас на ход
-    this._pad.sprint = trig(7); // RT / R2 (дальний правый курок) — спринт, перенесён с бампера RB
-    this._pad.feint = trig(6);  // LT / L2 (дальний ЛЕВЫЙ курок) — финт / техничный приём
+    this._pad.sprint = trig(7, ran); // RT / R2 (дальний правый курок) — спринт, перенесён с бампера RB
+    this._pad.feint = trig(6, held); // LT / L2 (дальний ЛЕВЫЙ курок) — финт / техничный приём
     // LB / L1 — смена управляемого игрока (на ОТПУСКАНИИ, как Q на клавиатуре);
     // удержание LB — модификатор комбо: LB+A стеночка, LB+Y заброс на ход
     const rb=btn(5);

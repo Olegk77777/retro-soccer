@@ -339,11 +339,13 @@ export class Match {
 
   // Форма дня меняется только от матча к матчу. Номер встречи турнира стоит
   // в адресе страницы, поэтому после перезагрузки стрелки остаются прежними.
+  // Число в ?day= закрепляет форму, чтобы стенд мог повторить партию.
   drawDay(day) {
     if(day===undefined) {
       const q=new URLSearchParams(location.search);
       const [seed,round]=(q.get('cup') || q.get('league') || '').split('-');
-      day=round ? seed^Math.imul(+round+1,0x9e3779b9) : Math.random()*4294967296;
+      day=q.has('day') ? +q.get('day') || 0 :
+        round ? seed^Math.imul(+round+1,0x9e3779b9) : Math.random()*4294967296;
     }
     for(const [i,t] of this.teams.entries()) {
       t.day=(day^Math.imul(i+1,0x85ebca6b))>>>0;
@@ -1200,7 +1202,9 @@ export class Match {
     this.offside=takeSnapshot(p,this.ball.mesh.position.x,this.restart?.type);
     this.lastTouch=p;
     this._recordTouch(p);
-    if(p===this.controlled) this._kicked=p;
+    // Стик докручивает только свой удар. Мяч соперника и партнёра летит сам.
+    this.ball.guided=p===this.controlled;
+    if(this.ball.guided) this._kicked=p;
     return true;
   }
 
