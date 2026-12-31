@@ -34,7 +34,7 @@ const deform = /* glsl */`
     objectNormal=normalize(objectNormal+_lift_normal.xyz*(2.*lifted));
   }
   #endif
-  float crowd=0.;
+  float crowd=0., lap=0.;
   #ifdef USE_SKINNING
   if(uSleeve<.5 && position.y>1.2 && abs(position.x)>.35) {
     // Согнутое предплечье упирается в край короткого рукава изнутри локтя.
@@ -53,6 +53,37 @@ const deform = /* glsl */`
     delta+=(normalize(r)*(1.-k)-arm)*crowd*k;
     if(dot(objectNormal,r)>0.) objectNormal=normalize(objectNormal-arm*crowd*(1.-2.*k)*10.);
     crowd*=k;
+  }
+  // Поднятое бедро выходит из-под майки. Её перед ложится сверху:
+  // ровным полотном от живота до верха бедра, длина кроя сохраняется.
+  // Дно майки идёт следом, но ниже: рядом с подолом оно чернело бы
+  // полосой, а оставленное на месте открывало бы изнанку насквозь.
+  if(aCloth.w!=0. && aCloth.z>=0. && aCloth.z<2. && position.y<1.04 && position.z>0.) {
+    mat3 pelvis=inverse(mat3(getBoneMatrix(0.)));
+    for(int k=0;k<2;k++) {
+      float bone=k==0 ? 15.:20.;
+      mat3 leg=pelvis*mat3(getBoneMatrix(bone));
+      vec3 axis=normalize(-leg[1]), up=normalize(vec3(0.,axis.z,-axis.y));
+      vec3 q=position+delta-vec3(k==0 ? .0851:-.0851,.9701,0.);
+      // Подол привязан и к бедру. Сдвиг считаем в осях таза, поэтому
+      // заранее отнимаем поворот, который добавит скелет.
+      float w=dot(skinWeight,vec4(equal(skinIndex,vec4(bone))));
+      mat3 turn=mat3(1.-w)+leg*w;
+      q=turn*q;
+      // Штанина сверху круглая, гребень чуть ближе к середине тела.
+      float across=(q.x-axis.x*dot(q,axis))*(k==0 ? 1.:-1.)+.015;
+      float on=smoothstep(.45,.85,axis.z)*smoothstep(.165,.055,abs(across))*
+        smoothstep(1.04,1.,position.y)*smoothstep(0.,.07,position.z);
+      vec3 waist=vec3(0.,.05,.127);
+      vec2 at=vec2(dot(q,axis),dot(q,up)), belly=vec2(dot(waist,axis),dot(waist,up));
+      vec2 way=normalize(vec2(.235,.137)-belly), to=belly+way*(1.02-position.y);
+      to.y+=sqrt(max(.0064,.0169-across*across))-.13;
+      if(normal.y<-.7) to-=vec2(.02,.045);
+      delta+=on*(inverse(turn)*(axis*(to.x-at.x)+up*(to.y-at.y)));
+      objectNormal=normalize(mix(objectNormal,(up*way.x-axis*way.y)*(objectNormal.z<0. ? -1.:1.),.85*on));
+      lap=max(lap,on);
+      crowd=max(crowd,.05*on);
+    }
   }
   #endif
   if (aCloth.x > 0.) {
@@ -77,7 +108,7 @@ const deform = /* glsl */`
       vec2 r=mix(uFabric[b],uFabric[b+8],f.y);
       vec2 top=mix(uFabric[a],uFabric[b],f.x);
       vec2 bottom=mix(uFabric[a+8],uFabric[b+8],f.x);
-      vFold=aCloth.x*mix(l,r,f.x);
+      vFold=aCloth.x*(1.-.8*lap)*mix(l,r,f.x);
       bool shirt = row<2;
       vec2 outward = normalize(position.xz - (shirt ? vec2(0.) : vec2(.0885*side,.006)));
       float seam = shirt ? 1. : smoothstep(.012,.055,abs(position.x));
