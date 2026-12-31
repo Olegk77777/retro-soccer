@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Атласы форм 512×512: цвет, канты, швы, эмблемы и переплетение ткани.
+"""Атласы форм 512×512: цвет, канты, швы, эмблемы и зерно ткани.
 
     python3 tools/paint-kit-textures.py [--public | --cup | --clubs | --referee | --studio]
 
@@ -181,16 +181,6 @@ class Kit:
             c = max(2, c / 3)
         self.fine[rs, cs] *= np.clip(1.0 + total, 0.6, 1.4)
 
-    def weave(self, z, period=3, amp=0.03):
-        """Переплетение трикотажа: клетка с периодом в текселях. Ниже порога
-        различимости на любом плане, кроме заставки; в мипах исчезает."""
-        rs, cs = self.slice(*z)
-        h, w = rs.stop - rs.start, cs.stop - cs.start
-        yy = np.arange(h, dtype=np.float32)[:, None] / SS
-        xx = np.arange(w, dtype=np.float32)[None, :] / SS
-        pat = (np.sin(2 * np.pi * yy / period) * np.sin(2 * np.pi * xx / period))
-        self.fine[rs, cs] *= (1.0 + amp * pat).astype(np.float32)
-
     def ribs(self, z, period=3.0, amp=0.07, along='x', fx_range=None, fy_range=None):
         """Рубчик: синусоида по одной оси. along='x' — рёбра стоят на постоянном
         fx (то есть идут ВДОЛЬ ноги у гетры, где fx — обход)."""
@@ -289,26 +279,14 @@ def hem(k, z, band=None):
         k.stitch([zxy(z, 0., fy), zxy(z, 1., fy)], width=.09, gain=.88, gap=.42)
 
 
-def jacquard(k, z, wide, tall):
-    """Теневой рисунок переплетения, как на полиэстере тех лет: ромбы с
-    шагом 3 см. Виден вблизи, на общем плане сходит в ровный тон.
-    wide, tall — размеры зоны в метрах."""
-    rs, cs = k.slice(*z)
-    y = np.linspace(tall, 0, rs.stop - rs.start, dtype=np.float32)[:, None]
-    x = np.linspace(0, wide, cs.stop - cs.start, dtype=np.float32)[None, :]
-    a, b = np.pi * (x / .030 + y / .046), np.pi * (x / .030 - y / .046)
-    k.fine[rs, cs] *= 1. + .013 * np.tanh(3.5 * np.sin(a) * np.sin(b))
-
-
 def shirt_zone(k, z, main, hem_band=None, pattern=None):
-    """Полотно футболки: заливка, узор, поверх него подгиб и переплетение."""
+    """Полотно футболки: заливка, узор, поверх него подгиб и зерно ткани.
+    Петлю трикотажа вблизи рисует игра."""
     k.rect(*z, main)
     if pattern:
         pattern()
     hem(k, z, hem_band)
-    jacquard(k, z, .41, .611)
     k.noise(z, amp=.012, cells=10, octaves=2)
-    k.weave(z, period=3, amp=.010)
 
 
 def collar_zone(k, trim, inner=None):
@@ -346,9 +324,7 @@ def sleeve_zone(k, main, cuff=None, stripes=None, badge=None):
     # и нитка расплывалась тёмной дугой через всё плечо.
     for fx in (.728, .742):
         k.stitch([P(fx, 0.), P(fx, 1.)], width=.08, gain=.88, gap=.30)
-    jacquard(k, z, .30, .45)
     k.noise(z, amp=.012, cells=10, octaves=2)
-    k.weave(z, period=3, amp=.010)
 
 
 def side_zone(k, main, hem_band=None):
@@ -358,9 +334,7 @@ def side_zone(k, main, hem_band=None):
     hem(k, z, hem_band)
     k.line([zxy(z, .5, .04), zxy(z, .5, 1.)], shade(main, .74), .12)
     k.stitch([zxy(z, .45, .05), zxy(z, .45, 1.)], width=.10, gain=.90, gap=.24)
-    jacquard(k, z, .165, .611)
     k.noise(z, amp=.012, cells=10, octaves=2)
-    k.weave(z, period=3, amp=.010)
 
 
 def shorts_zone(k, main, trim=None, waist=None, hem=None):
@@ -391,7 +365,6 @@ def shorts_zone(k, main, trim=None, waist=None, hem=None):
         k.stitch([P(0.97, 0.06), P(0.97, 0.88)], width=0.12, gain=.90, gap=0.6)
 
     k.noise(z, amp=.012, cells=10, octaves=2)
-    k.weave(z, period=3, amp=.010)
 
 
 def sock_zone(k, main, turn=None, turn2=None, band=None, ribs=True):
