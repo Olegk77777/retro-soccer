@@ -332,6 +332,21 @@ export class Match {
   // Расстановка на розыгрыш с центра. kickingIdx — кто разыгрывает.
   get inCut() {return this.restart?.recovery || this.discipline?.cam || this.changes?.cam;}
   get watching() { return !this.teams.includes(this.humanTeam); }
+  // Турнир приходит с обложки, когда команды уже расставлены. Он помнит, кто
+  // сколько отыграл накануне. В товарищеском матче все выходят свежими.
+  get cup() {return this._cup;}
+  set cup(event) {
+    this._cup=event;
+    if(this.clock===0)for(const p of this._all)this.rest(p);
+  }
+  // Силы к выходу на поле, одинаково для старта и для замены.
+  rest(p) {
+    p.fitness.reset();
+    const start=this._cup?.condition?.(this.teams.indexOf(p.team),p.number) ?? 1;
+    if(start===1)return;
+    p.fitness.condition=start;
+    p.fitness.refresh();
+  }
   get goldenGoal() {return this.cup?.knockout && !this.cup.first && this.fixture.period>2 && this.score[0]!==this.score[1];}
   get needsSeries() {return this.cup?.knockout && !this.fixture.abandoned && !this.fixture.series &&
     this.fixture.period===4 && !tieLead(this.cup.first,this.score);}
@@ -394,7 +409,7 @@ export class Match {
       this.scene.userData.divots?.reset();
       this.lastFrameHit=this.ball.frameImpact;
       for (const t of this.teams) t.plan='auto';
-      for (const p of this._all) p.fitness.reset();
+      for (const p of this._all) this.rest(p);
       this._possFrames = [0,0];
       this._markStats();
     }

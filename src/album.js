@@ -5,6 +5,7 @@ import { stepFocus } from './menu-ui.js';
 import { buildStyle } from './roles.js';
 import { PACK } from './pack.js';
 import { mountDossier } from './dossier.js';
+import { blankSticker } from './blank-sticker.js';
 import { formation } from './lineup.js';
 import { rate } from './skills.js';
 
@@ -37,6 +38,19 @@ function position(player,index) {
   : index < 5 ? 'Защитник'
   : index < 9 ? 'Полузащитник' : 'Нападающий';}
 
+// Отстранённый остаётся на своей странице, но серым и с карточкой.
+// Кто вышел на чужое место, подписан номером хозяина этого места.
+const reasons={red:'Красная карточка',two:'Две жёлтые карточки'};
+function mark(player) {
+  const card=span('','card-mark '+player.why);
+  card.title=reasons[player.why];
+  return card;
+}
+function seat(team,player,index) {
+  const usual=team.order?.[index];
+  return usual && usual!==player.number ? 'вместо №'+usual : '';
+}
+
 // В меню строка ведёт к наклейке. В передаче те же фамилии и номера
 // должны читаться одновременно, без фокуса и кнопок между ними.
 function teamSheet(team, openPlayer, style) {
@@ -53,7 +67,7 @@ function teamSheet(team, openPlayer, style) {
     row.className = player.name.length > 9 ? 'roster-row long' : 'roster-row';
     row.append(span(player.number, 'roster-num'), span(caption(player.name), 'tv-caption'));
     if(openPlayer){
-      const role=position(player,i);
+      const role=seat(team,player,i) || position(player,i);
       row.append(span(role,'roster-role'));
       if(player.skills && player.profile) {
         const score=rate(player.skills,player.profile.position);
@@ -61,6 +75,15 @@ function teamSheet(team, openPlayer, style) {
         row.setAttribute('aria-label',player.number+' · '+player.name+' · '+role+' · рейтинг '+score);
       }
     }
+    panel.append(row);
+  }
+  const {out=[]}=team;
+  panel.dataset.out=out.length;
+  if(openPlayer)for(const [i,player] of out.entries()) {
+    const text=reasons[player.why];
+    const row=button('',()=>openPlayer(team.squad.length+i),player.number+' · '+player.name+' · '+text+' · пропускает матч');
+    row.className=player.name.length>9 ? 'roster-row absent long' : 'roster-row absent';
+    row.append(span(player.number,'roster-num'),span(caption(player.name),'tv-caption'),span(text,'roster-role'),mark(player));
     panel.append(row);
   }
   return panel;
@@ -76,34 +99,29 @@ export function mountAlbum(menu) {
   const book = el('match-book'), sheet = el('roster'), album = el('album');
   const grid = el('album-grid'), detail = el('album-detail'), tabs = el('album-switch');
   let side = 0, chosen = -1, returnTo = null;
+  // На развороте стартовые, за ними отстранённые.
+  const cards=t=>[...teams[t].squad,...teams[t].out||[]];
 
   function sticker(t, index) {
-    const team = teams[t], player = team.squad[index];
-    const card = el('sticker-template').content.firstElementChild.cloneNode(true);
-    card.querySelector('.shirt-no').textContent = player.number;
-    card.querySelector('.photo').dataset.number = player.number;
-    card.querySelector('.sticker-label b').textContent = player.name;
-    card.querySelector('.country').textContent = team.name;
-    card.querySelector('.sticker-flag').append(flag(team));
-    card.style.setProperty('--ink', team.colors.primary);
-    // Пока загружается модель, в карточке видна майка той же команды.
-    const kit = (index === 0 && team.colors.gk) || team.colors.primary;
-    const rgb = parseInt(kit.slice(1), 16);
-    const light = (rgb >> 16) * .299 + (rgb >> 8 & 255) * .587 + (rgb & 255) * .114;
-    card.style.setProperty('--shirt', kit);
-    card.style.setProperty('--number', light > 146 ? 'var(--tv-ink)' : 'var(--tv-paper)');
-    card.style.setProperty('--seat', (player.number * 43 % 100) + '%');
+    const player = cards(t)[index];
+    const card = blankSticker(teams[t], player, index === 0 || player.profile?.position === 'GK');
+    if(player.why){
+      card.classList.add('absent');
+      card.append(mark(player));
+    }
     return card;
   }
   async function print(card,t,i) {
     const canvas=card.querySelector('canvas');
     const {renderer,match,printPortrait}=await mounted;
-    if(canvas.isConnected && !book.hidden) return printPortrait(canvas,renderer,match.teams[t].bench.starters[i],t);
+    const team=match.teams[t], {starters}=team.bench;
+    if(canvas.isConnected && !book.hidden)
+      return printPortrait(canvas,renderer,starters[i] || match.changes.prepare(team,cards(t)[i]),t);
   }
 
   function choose(index) {
     chosen = index;
-    const team = teams[side], player = team.squad[index];
+    const team = teams[side], player = cards(side)[index];
     for (const [i, tile] of [...grid.children].entries())
       tile.setAttribute('aria-pressed', i === index);
     const card = sticker(side, index);
@@ -111,13 +129,15 @@ export function mountAlbum(menu) {
     // вкладке сначала показываем того же игрока и тот же комплект.
     const link=document.createElement('a');
     const url=new URL('./tools/model-preview.html',location.href);
-    const shirt=pages[side].bench?.starters[index].sleeve.value;
+    // Просмотр знает обычный состав, поэтому место берём оттуда.
+    const usual=team.order ? team.order.indexOf(player.number) : index;
+    const shirt=pages[side].bench?.starters[index]?.sleeve.value;
     const kit=['short','long','winter'][shirt] || menu.prefs?.kit() || 'short';
     url.search=new URL(import.meta.url).search;
     url.searchParams.set('pack',PACK.id);
     if(PACK.pair && menu.query.has('pair'))url.searchParams.set('pair',PACK.pair.join('-'));
     url.searchParams.set('team',side ? 'away':'home');
-    url.searchParams.set('i',index);
+    url.searchParams.set('i',usual);
     url.searchParams.set('kit',kit);
     url.searchParams.set('from','album');
     link.className='studio-link';
@@ -127,15 +147,15 @@ export function mountAlbum(menu) {
     link.title=player.name+' в полный рост · открыть в новой вкладке';
     link.setAttribute('aria-label',link.title);
     link.append(span('3D ↗','studio-label'));
-    card.append(link);
-    if (player.skills && player.profile) {
+    if(usual>=0)card.append(link);
+    if (player.skills && player.profile && !player.why) {
       const score=rate(player.skills,player.profile.position);
       const badge=button(score,()=>showDossier('skills',side,index),'Навыки · '+player.name+' · '+score+' из 100');
       badge.title='Открыть навыки';
       badge.className='album-rank';
       card.append(badge);
     }
-    const role=position(player,index);
+    const role=player.why ? 'Пропускает матч' : seat(team,player,index) || position(player,index);
     const row = span('', 'album-data');
     row.append(span(player.name, 'selected-name'), span(role, 'role'));
     if (player.height) row.append(span(player.height + ' см', 'height'));
@@ -145,7 +165,7 @@ export function mountAlbum(menu) {
 
   const dossier=el('dossier');
   let pageKey='skills';
-  const turn=step=>(chosen+step+teams[side].squad.length) % teams[side].squad.length;
+  const turn=(step,count=teams[side].squad.length)=>(chosen+step+count) % count;
   const display=mountDossier(pages,
     t=>showDossier(pageKey,t,t===side ? chosen : featured[t],false),
     step=>showDossier(pageKey,side,turn(step),false),
@@ -163,9 +183,10 @@ export function mountAlbum(menu) {
 
   function showDossier(page,t=side,i=chosen<0 ? featured[t] : chosen,focus=true) {
     pageKey=page;
-    const scheme=page==='scheme';
+    const scheme=page==='scheme', {squad,order}=teams[t];
     side=t;
-    chosen=i;
+    // У отстранённого вместо навыков открываем того, кто выйдет за него.
+    chosen=i<squad.length ? i : order.indexOf(cards(t)[i].number);
     tab(page);
     const card=scheme ? null : sticker(side,chosen);
     display(side,chosen,scheme,card,page==='moves');
@@ -185,8 +206,10 @@ export function mountAlbum(menu) {
       grid.dataset.side = t;
       el('album-team').replaceChildren(flag(team), span(team.name, 'album-name'));
       for (const [i,b] of [...tabs.children].entries()) b.setAttribute('aria-pressed', t === i);
-      grid.replaceChildren(...team.squad.map((player,i) => {
-        const tile = button('', () => choose(i), `${player.number} · ${player.name}`);
+      const list=cards(t);
+      grid.dataset.out=list.length-team.squad.length;
+      grid.replaceChildren(...list.map((player,i) => {
+        const tile = button('', () => choose(i), `${player.number} · ${player.name}${player.why?' · пропускает матч':''}`);
         tile.append(sticker(t,i));
         return tile;
       }));
@@ -205,12 +228,19 @@ export function mountAlbum(menu) {
     book.hidden = true;
     returnTo?.focus({preventScroll:true});
   }
-  const featured = teams.map(t => t.squad.indexOf(featuredPlayer(t)));
+  // На афише снят главный футболист команды. Подпись называет его и тогда,
+  // когда он наказан или отдыхает.
+  const featured = teams.map((team,t) => {
+    const i=cards(t).findIndex(p=>p.number===team.cover);
+    return i<0 ? team.squad.indexOf(featuredPlayer(team)) : i;
+  });
+  sheet.style.setProperty('--rows',Math.max(...teams.map((_,t)=>cards(t).length)));
   for (const [t, team] of teams.entries()) {
     const index = featured[t];
-    const cover = button('', () => showAlbum(t,index), 'Открыть альбом · ' + team.squad[index].name);
-    const player=team.squad[index];
+    const rested=team.bench?.find(p=>p.number===team.cover), player=rested || cards(t)[index];
+    const cover = button('', () => showAlbum(t,index), 'Открыть альбом · ' + player.name);
     cover.append(span(player.number,'squad-no'),span(player.name,'squad-name'));
+    if(rested || player.why)cover.append(span(rested?'в запасе':'пропускает матч','squad-note'));
     el('cover-pair').append(cover);
     const page = button(team.short, () => showAlbum(t,featured[t]), team.name);
     tabs.append(page);
@@ -263,7 +293,7 @@ export function mountAlbum(menu) {
         }
       } else if (!album.hidden) {
         if (key === 'ArrowLeft' || key === 'ArrowRight') {
-          choose(turn(key === 'ArrowRight' ? 1 : -1));
+          choose(turn(key === 'ArrowRight' ? 1 : -1,cards(side).length));
           grid.children[chosen].focus({preventScroll:true});
         }
         if (key === 'ArrowUp' || key === 'ArrowDown') showAlbum(1-side,featured[1-side]);

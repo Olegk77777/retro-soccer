@@ -123,7 +123,7 @@ export class Changes extends ChangeScene {
     on.cautions=on.offences=on.warnedAt=0;
     on.sentAt=Infinity;
     on.sentOff=false;
-    on.fitness.reset();
+    m.rest(on);
     on.reset(at.x,at.z,angle);
     off.group.visible=false;
     off.scanTarget=on.scanTarget=null;

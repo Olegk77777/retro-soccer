@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createCup,currentGame,recordGame,restoreCup,saveData,setLineup,podium} from '../src/cup.js';
-import {boxScore,chronicle,hero,lineup,scorers,squadOf,teamSheet,validLineup} from '../src/cup-memory.js';
+import {boxScore,chronicle,dress,dressed,hero,lineup,scorers,squadOf,teamSheet,validLineup} from '../src/cup-memory.js';
 import {targets,plural} from '../src/cup-targets.js';
 import {menPack,menText} from './men-pack.mjs';
 
@@ -219,6 +219,29 @@ test('Минуты двух матчей дают силы 0,90–1,00. Отды
     const s=teamSheet(cup,men,id);
     for(const p of [...s.xi,...s.bench])assert.ok(s.condition(p)>=.9 && s.condition(p)<=1);
   }
+});
+
+test('Заявка матча: замена встаёт на место отстранённого, он сам остаётся в списке серым',()=>{
+  let shifted=0;
+  for(const {id} of clubs){
+    const team=JSON.parse(read('clubs/'+id+'.json')), usual=[...team.squad], cup=createCup(clubs,id,11);
+    win(cup,{red:[usual[4].number,usual[8].number]});
+    const sheet=teamSheet(cup,men,id);
+    assert.ok(!dressed(team,sheet),'страница с прежней заявкой требует загрузки');
+    dress(team,sheet);
+    assert.ok(dressed(team,sheet));
+    assert.deepEqual(team.out.map(p=>[p.number,p.why]).sort(),[4,8].map(i=>[usual[i].number,'red']).sort());
+    assert.deepEqual(team.order,usual.map(p=>p.number));
+    for(const [i,p] of team.squad.entries()){
+      if(i!==4 && i!==8){assert.equal(p,usual[i]);continue;}
+      assert.equal(p.profile.position,usual[i].profile.position,'место в расстановке прежнее');
+      assert.ok(p.name && p.skills && p.number!==usual[i].number);
+      if(p.role===usual[i].role)shifted++;
+    }
+    assert.ok(!team.bench.some(p=>team.squad.concat(team.out).some(q=>q.number===p.number)));
+    assert.equal(team.squad.length+team.bench.length+team.out.length,usual.length+7);
+  }
+  assert.ok(shifted,'сменивший амплуа берёт задание с места');
 });
 
 test('Ручной состав действует один матч, хранится в сохранении, отстранённого в нём быть не может',()=>{
