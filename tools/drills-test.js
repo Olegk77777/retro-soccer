@@ -181,10 +181,17 @@ export async function checkDrills({match:m,input,ball,goals}=window.DBG) {
     ok(el('drill-name').textContent===book.drills[1].name && el('drill-view').querySelector('.ball'),'Карточка меняется вместе со строкой');
     lobby.navigate('ArrowRight');
     ok(document.activeElement===el('drill-start'),'Вправо — к главной кнопке');
+    // Подсветка держится за выбранное упражнение, пока выбор стоит на кнопке.
+    const list=el('drill-list'),lit=()=>list.querySelector('.on')?.dataset.id;
+    ok(lit()===book.drills[1].id,'У главной кнопки подсвечено выбранное упражнение: '+lit());
     lobby.navigate('ArrowLeft');
     ok(document.activeElement.dataset.id===book.drills[1].id,'Влево — обратно в список');
+    document.querySelector('#training [data-section=match]').click();
+    const episode=document.activeElement.dataset.id;
+    lobby.navigate('ArrowRight');
+    ok(episode && lit()===episode,'То же в эпизодах: '+episode+', '+lit());
+    document.querySelector('#training [data-section=school]').click();
     // На телефоне список длиннее экрана, жёлтая полоса едет вместе со строкой.
-    const list=el('drill-list');
     list.style.maxHeight='150px';
     for(let i=0;i<6;i++)lobby.navigate('ArrowDown');
     lobby.navigate('ArrowUp');

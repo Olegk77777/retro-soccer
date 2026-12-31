@@ -103,7 +103,9 @@ export function mountTraining(lobby,{play,note}) {
     card.hidden=false;
     for(const b of page.querySelectorAll('[data-section]'))b.onclick=()=>{pick(b.dataset.section);focusRow();};
     pick(section);
-    move??=slideCursor(list,list.querySelector('[data-id]'),()=>false);
+    move=slideCursor(list,list.querySelector('[data-id]'),()=>false);
+    // Фокус уходит на «Начать», а упражнение остаётся выбранным.
+    list.addEventListener('focusout',()=>move(row()));
   }
 
   // --- Список и карточка ---
