@@ -58,7 +58,7 @@
   background:#071128b8; border:1px solid var(--line);
 }
 #screen-mode { margin:0; height:var(--hit); border:1px solid var(--line); background:#071128b8; font-size:.94em; }
-#screen-mode button { min-height:0; padding:0 .95em; gap:.5em; white-space:nowrap; }
+#screen-mode button { min-height:0; padding:0 .95em; gap:.5em; white-space:nowrap; font-size:max(12px,1em); }
 #screen-mode .glyph { width:1.35em; height:1.35em; }
 #sg-sound[aria-pressed=true] .glyph:last-child,#sg-sound[aria-pressed=false] .glyph:first-child { display:none; }
 #sg-sound[aria-pressed=false] { color:var(--lemon); border-color:#ffdd3680; }
@@ -185,7 +185,7 @@
 .key-hints { display:flex; gap:1.3em; white-space:nowrap; }
 .key-hints span { display:flex; align-items:center; gap:.35em; }
 .key-hints kbd {
-  font:600 .92em/1 var(--ui); color:var(--ice); min-width:1.7em; padding:.36em .45em; text-align:center;
+  font:600 max(12px,.92em)/1 var(--ui); color:var(--ice); min-width:1.7em; padding:.36em .45em; text-align:center;
   border:1px solid var(--line); border-radius:var(--r); background:#0b1a40b3;
 }
 .key-hints kbd.round { border-radius:50%; padding:.4em; min-width:0; width:1.8em; }
