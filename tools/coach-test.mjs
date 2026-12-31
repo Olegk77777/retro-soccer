@@ -103,6 +103,12 @@ test('На сенсоре подсказка уходит вместе с кно
   assert.equal(g.shown(),null);
   assert.ok(!nodes.key.marks.has('coach-key'));
 });
+test('На сенсоре имя кнопки не повторяем, жест поясняем',()=>{
+  const g=game();
+  g.input.touch.enabled=true;
+  const name=id=>{g.coach.close();g.coach.open(steps.find(s=>s.id===id),g.input);return nodes.coach.children[1].textContent;};
+  assert.deepEqual(['pass','switch','tackle','cross'].map(name),['','','','Навес']);
+});
 test('В титрах, на стандарте, в серии и у зрителя подсказки молчат',()=>{
   for(const change of [m=>m.state='restart',m=>m.shootout={},m=>m.watching=true,m=>m.inCut={},()=>nodes.hint.textContent='ШТРАФНОЙ']){
     const g=game();

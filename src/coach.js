@@ -137,8 +137,9 @@ export class Coach {
     this.done=false;
     const [caps,name,more]=this.plate.children;
     caps.replaceChildren(keycaps(caption,device));
-    // Кнопка на экране уже подписана своим именем.
-    name.textContent=caption===step.text?'':step.text;
+    // Кнопка на экране уже подписана своим именем в одно слово. «Смена» и
+    // «Сменить игрока» рядом повторяли бы друг друга.
+    name.textContent=caption===step.text || device==='touch' && !caption.includes(' ')?'':step.text;
     more.textContent=step.more;
     this.plate.className='';
     this.plate.hidden=false;
