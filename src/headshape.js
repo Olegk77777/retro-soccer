@@ -119,7 +119,7 @@ export function headShapeOf(look) {
 const levels = new WeakMap();
 const TAU=2*Math.PI, FIELD_SHAPES=4;
 
-function thin(close, key, shapes) {
+function thin(close, key) {
   const p=close.attributes.position, count=p.count;
   const cells=new Map(), cell=new Int32Array(count).fill(-1);
   for(let i=0;i<count;i++) {
@@ -159,7 +159,7 @@ function thin(close, key, shapes) {
   for(const [name,attr] of Object.entries(close.attributes)) geo.setAttribute(name,pick(attr));
   geo.setIndex(index);
   geo.morphTargetsRelative=true;
-  for(const [name,attrs] of Object.entries(close.morphAttributes)) geo.morphAttributes[name]=attrs.slice(0,shapes).map(pick);
+  for(const [name,attrs] of Object.entries(close.morphAttributes)) geo.morphAttributes[name]=attrs.map(pick);
   return geo;
 }
 
@@ -200,8 +200,8 @@ export function headLevels(close) {
     return tag<22 ? 'tooth'+place+Math.round((uv.getX(i)-.5)*35)+'/'+Math.round(3*uv1.getY(i)) : 'gum'+place+Math.round(3*uv1.getY(i));
   });
 
-  // Эфир: точка от семи миллиметров. Остаются силуэт, линии глаз и рта. Ресниц и
-  // полости рта нет, из форм только ширина, высота, челюсть и крик.
+  // Эфир: точка от семи миллиметров. Остаются силуэт, линии глаз и рта, без
+  // ресниц и полости рта.
   const far=thin(close,i=>{
     const tag=uv1.getX(i), u=uv.getX(i), v=uv.getY(i);
     if((tag>=3 && tag<8) || tag>=12) return null;
@@ -215,29 +215,21 @@ export function headLevels(close) {
     const row=Math.abs(y-1.6885)<.0035 ? 'e' : Math.abs(y-1.6265)<.0016 ? 'm' :
       (y>1.6885?'b':y>1.6265?'a':'j')+Math.round(110*(y-1.575));
     return row+'/'+(a<.16 ? column(i,TAU/69) : Math.round((u-.5)*42)+99);
-  },FIELD_SHAPES);
+  });
   return {close,mid,far};
 }
 
-// Границы с запасом в обе стороны: на медленном наезде сетка не мигает.
+// Границы с запасом в обе стороны: на медленном наезде сетка не мигает. Издали
+// видны только ширина, высота, челюсть и крик, остальные формы видеокарта
+// пропускает. Число форм у самой сетки прежнее: от него зависит программа.
 export function chooseHead(mesh, range) {
   const set=levels.get(mesh.geometry);
   if(!set) return;
   if(range<4.3 || (range<4.8 && mesh.geometry===set.close)) mesh.geometry=set.close;
   else if(range<13 || (range<15 && mesh.geometry!==set.far)) mesh.geometry=set.mid;
   else mesh.geometry=set.far;
-}
-
-// У дальней сетки форм меньше, для видеокарты это другая программа. Скрытый
-// двойник первого лица собирает её вместе со всеми, до первого кадра.
-let twin;
-export function primeHead(mesh) {
-  const set=levels.get(mesh?.geometry);
-  if(twin || !set) return;
-  twin=mesh.clone();
-  twin.geometry=set.close;
-  twin.visible=false;
-  mesh.parent.add(twin);
+  const {shapes}=mesh.material.userData;
+  if(shapes) shapes.value=mesh.geometry===set.far ? FIELD_SHAPES : 99;
 }
 
 
@@ -602,7 +594,7 @@ export function buildHeadMorphs(gltf) {
     return a;
   };
   geo.morphAttributes.position = [
-    // Первые FIELD_SHAPES форм остаются и у дальней сетки.
+    // Первые FIELD_SHAPES форм работают и на общем плане.
     mk(wide, 'wide'), mk(long, 'long'), mk(jaw, 'jaw'), mk(shout, 'shout'),
     mk(profile, 'profile'), mk(cheek, 'cheek'), mk(wing, 'wing'),
     mk(orbit, 'orbit'), mk(lips, 'lips'), mk(mandible, 'chin'),

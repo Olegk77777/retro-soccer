@@ -31,10 +31,14 @@ test('Повтор считает до 14 тысяч треугольников,
   }
 });
 
-test('Личные формы целиком остаются до 14 метров, дальше четыре главные',()=>{
-  assert.equal(mid.morphAttributes.position.length,names.length);
-  assert.equal(mid.morphAttributes.normal.length,names.length);
-  assert.deepEqual(names.slice(0,far.morphAttributes.position.length),['wide','long','jaw','shout']);
+test('Программа у всех сеток одна, а издали считаются только четыре главные формы',()=>{
+  for(const geo of [mid,far]) for(const kind of ['position','normal'])
+    assert.equal(geo.morphAttributes[kind].length,names.length);
+  material.userData.shapes={value:0};
+  at(60);
+  assert.deepEqual(names.slice(0,material.userData.shapes.value),['wide','long','jaw','shout']);
+  at(9);
+  assert.ok(material.userData.shapes.value>=names.length);
   // Вершины настоящие: форма сдвигает их ровно так же, как у полной головы.
   const key=(p,i)=>[p.getX(i),p.getY(i),p.getZ(i)].join();
   const source=new Map(), P=close.attributes.position;

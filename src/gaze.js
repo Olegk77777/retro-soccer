@@ -171,7 +171,11 @@ export function eyeShader(shader,mat) {
   shader.uniforms.uRoots={value:mat.map.userData.roots};
   shader.uniforms.uNap={value:napTexture()};
   shader.uniforms.uHairRoot={value:mat.map.userData.hairRoot};
-  shader.vertexShader=common+'attribute vec3 anatomy, mimics, oral;\n'+shader.vertexShader
+  shader.uniforms.uShapes=mat.userData.shapes ?? {value:99};
+  const few=chunk=>THREE.ShaderChunk[chunk].replace('i < MORPHTARGETS_COUNT','i < min( uShapes, MORPHTARGETS_COUNT )');
+  shader.vertexShader=common+'attribute vec3 anatomy, mimics, oral;\nuniform int uShapes;\n'+shader.vertexShader
+    .replace('#include <morphtarget_vertex>',few('morphtarget_vertex'))
+    .replace('#include <morphnormal_vertex>',few('morphnormal_vertex'))
     .replace('#include <begin_vertex>',/* glsl */`
       #include <begin_vertex>
       // Базис головы после работы скелета. Блики зависят от точки
