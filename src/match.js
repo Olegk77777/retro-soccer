@@ -485,7 +485,8 @@ export class Match {
       team._trackPrev=null;
       team.angles.clear();
       team.lastPasser=null;
-      team.shortRunner=null;
+      team.shortRunner=team.dropped=null;
+      team.idle=0;
       team._coachTimer=0;
       team.attacking = false; // расстановка — оборонительная, своя половина
       team.receiver = null;
