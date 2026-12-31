@@ -1715,7 +1715,7 @@ export class Player {
   // мяч уже отправлен; false — если игрок промахнулся (мяч не тронут).
   // Корпус при трюке НЕ доворачивается: он и так стоит правильно — спиной к
   // цели, — а прежний доворот на 180° и был тем самым «выворачиванием».
-  playTrick(trick, ball, dir, power, lift, curl = 0, sound='pass') {
+  playTrick(trick, ball, dir, power, lift, curl = 0, sound='pass', top=0) {
     const P = CONFIG.player;
     this.lastKick = { foot: trick.foot, contact: trick.kind };
     this.playTrickClip(trick.clip);
@@ -1737,6 +1737,8 @@ export class Player {
       lift * (trick.liftK != null ? trick.liftK : 1),
       curl,
       sound,
+      0,
+      top,
     );
   }
 
@@ -3004,7 +3006,7 @@ export class Player {
     const trick = this.trickTouch(ndir.x, ndir.z, ball);
     const contactSound=anim==='instep'||anim==='side'||anim==='chip' ? 'kick' : anim==='cross' ? 'cross' : 'pass';
     if (trick) {
-      return this.playTrick(trick, ball, ndir, power, lift, curl, contactSound);
+      return this.playTrick(trick, ball, ndir, power, lift, curl, contactSound, dir.top);
     }
     // Накат входит в расчёт дуги, поэтому приходит вместе с направлением.
     if (!this.sendBall(ball, ndir, power, lift, curl, contactSound, weightError, dir.top)) return false;
