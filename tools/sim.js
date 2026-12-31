@@ -83,11 +83,22 @@ function newPlay() {
   return {
     frame:0, owner:null, ownerAt:0, holder:null, kickAt:[-99,-99], header:false, headGoals:zero2(),
     teams:[0,1].map(()=>({feet:0, passed:0, touches:0, held:new Map(), near:[],
-      block:{n:0,length:0,width:0,far:0}, allowed:0, actions:0, passes:0, lofted:0})),
+      block:{n:0,length:0,width:0,far:0}, press:{hold:0,jump:0,recover:0,close:0},
+      mode:null, jumpAt:-999, jumps:0, jumpWon:0, allowed:0, actions:0, passes:0, lofted:0})),
   };
 }
 
 const deep = (team,x) => team.side*x > -PLAY.press;
+
+// Бросок из строя по поводу. Удался, если мяч наш за три с половиной секунды.
+function watchCoach(match,play) {
+  match.teams.forEach((t,i)=>{
+    const row=play.teams[i], {mode}=t.rhythm;
+    if(row.mode==='hold' && mode==='jump') {row.jumps++;row.jumpAt=play.frame;}
+    if(match.toucher?.team===t && play.frame-row.jumpAt<210) {row.jumpWon++;row.jumpAt=-999;}
+    row.mode=mode;
+  });
+}
 
 // Мяч ушёл от команды сразу после передачи или был потерян при ведении.
 function watchOwner(match,ball,play) {
@@ -121,6 +132,8 @@ function samplePlay(match,ball,play) {
       near=Math.min(near,Math.hypot(o.group.position.x-b.x,o.group.position.z-b.z));
     play.teams[own].near.push(near);
   }
+  // Вне ритма остаётся обычная оборона у своих ворот.
+  play.teams[1-own].press[foes.rhythm.mode ?? 'close']++;
   if(Math.abs(b.x)>PLAY.middle || foes.fieldPlayers.length<10)return;
   let back=99,front=-99,left=99,right=-99;
   for(const o of foes.fieldPlayers) {
@@ -153,6 +166,9 @@ function playReport(play,matches) {
       nearMedian:round(near[Math.floor(near.length/2)]),
       block:k.n ? {length:round(k.length/k.n),width:round(k.width/k.n),far:round(k.far/k.n)} : null,
       ppda:round(foe.allowed/Math.max(1,t.actions)),
+      press:(()=>{const all=Object.values(t.press).reduce((a,v)=>a+v,0) || 1;
+        return Object.fromEntries(Object.entries(t.press).map(([k,v])=>[k,Math.round(100*v/all)]));})(),
+      jumps:per(t.jumps), jumpWon:round(100*t.jumpWon/Math.max(1,t.jumps)),
       lofted:round(100*t.lofted/Math.max(1,t.passes)),
       headGoals:play.headGoals[i],
     };
@@ -423,6 +439,7 @@ function step(match, ball, goals, probe, F, boxDepth, boxHalfZ, FRAME) {
   if (event === 'goal') match.onGoal();
   if (event === 'goal' && probe.play.header && match.state==='goalpause')
     probe.play.headGoals[match.teams.findIndex(t=>t.side*ball.mesh.position.x>0)]++;
+  watchCoach(match,probe.play);
   watchOwner(match,ball,probe.play);
   samplePlay(match,ball,probe.play);
 
@@ -630,6 +647,7 @@ function format(r) {
     `потери за матч — в ногах: ${q(t=>t.lostFeet)}  после паса: ${q(t=>t.lostPass)}`,
     `средний блок, м: ${q(t=>t.block ? `${t.block.length} × ${t.block.width}, до дальней бровки ${t.block.far}` : 'нет')}`,
     `соперник у мяча ближе 3 м, %: ${q(t=>t.near3)}  ближе 5 м: ${q(t=>t.near5)}  медиана, м: ${q(t=>t.nearMedian)}`,
+    `ритм обороны, % — ждём: ${q(t=>t.press.hold)}  бросок: ${q(t=>t.press.jump)}  возврат: ${q(t=>t.press.recover)}  у своих ворот: ${q(t=>t.press.close)}  бросков из строя: ${q(t=>t.jumps)}, с отбором %: ${q(t=>t.jumpWon)}`,
     `передач соперника на отбор (PPDA): ${q(t=>t.ppda)}  верховых передач, %: ${q(t=>t.lofted)}  голов головой: ${q(t=>t.headGoals)}`,
     `касания, % — разыгрывающий: ${q(t=>t.creator)}  форвард: ${q(t=>t.forward)}  ${LINES.map(k=>`${k} ${q(t=>t.lines[k])}`).join('  ')}`,
   ].join('\n');

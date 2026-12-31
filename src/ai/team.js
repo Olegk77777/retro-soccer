@@ -9,6 +9,7 @@ import { arrival, attackBase, chaseCost, supportAngles, routeValue, leadForRun, 
 import { wallTarget, findThird, liveLink, continuation, corridor } from './combination.js';
 import {checkSupport,releaseSupport,nearTarget,makeRoom} from './request.js';
 import { intent, trapOutlet, observeEntry, wingShift } from './tactics.js';
+import { newRhythm, pressRhythm, waiting } from './rhythm.js';
 import { loftForRunner, switchWing } from './loft.js';
 import { attackingPoint, defendingPoint, cornerBias, buildUp } from './patterns.js';
 import { guidance } from '../skills.js';
@@ -71,6 +72,7 @@ export class Team {
     this.recovery = 0;
     this.plan = 'auto';
     this.trap = null;
+    this.rhythm = newRhythm();
     this.wingRead=0;
     this.wingSeen=false;
     this.lastDiagonal=null;
@@ -465,6 +467,7 @@ export class Team {
     this.updateMarks(ball);
     this.trackRunners();
     this.trap = trapOutlet(this);
+    pressRhythm(this, ball);
 
     // Врывания под навес: мяч на нашем фланге в финальной трети —
     // форварды рывками занимают штанги и точку 11 м
@@ -1320,6 +1323,9 @@ export class Team {
     if (this.urgency) {
       depth += this.urgency > 0 ? this.urgency * G.lineUp : this.urgency * G.lineDown;
     }
+    // Пока ждём, пасующий спокойно поднимает голову: линия отступает и бережёт
+    // место за спиной. На броске она поджимает, мячу некуда выйти.
+    if (this.rhythm.mode) depth += waiting(this) ? -D.rhythm.drop : D.rhythm.step;
     // Линия держится глубже мяча (goal-side) минимум на зазор
     depth = Math.min(depth, ballDepth - D.lineBallGap);
     depth = Math.max(D.lineMinDepth, Math.min(F.length / 2 + 8, depth));

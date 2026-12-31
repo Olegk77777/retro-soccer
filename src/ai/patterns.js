@@ -51,10 +51,19 @@ export function defendingPoint(team,p,b) {
   const t=team.style.tactics,slot=t?.shape?.[p.duty??p.homeIdx];
   if (!slot) return null;
   const D=team.defence, low=team.plan==='block', s=team.side;
+  const W=D.wide, open=W.gain>0 && !low ? clamp((s*b.x-W.to)/(W.from-W.to),0,1) : 0;
   let depth=slot[2]*(low ? CONFIG.ai.plan.depth : 1);
-  const width=D.zCompact*team.style.compactK*(low ? CONFIG.ai.plan.width : 1);
+  if(open) depth=Math.min(depth,W.tallest);
+  // В средней трети расходимся к ширине с тактической доски. Узкие сборные
+  // остаются уже остальных, но бровку больше не отдают целиком.
+  const tight=D.zCompact*team.style.compactK*(low ? CONFIG.ai.plan.width : 1);
+  const width=tight+Math.max(0,1-tight)*W.gain*open*(p.inDefence ? W.back : 1);
   let z=slot[3]*width*s;
-  if(!slot[2]) z=clamp(z,-D.defWidth*.5,D.defWidth*.5);
+  if(open) z=clamp(z,-W.half,W.half);
+  if(!slot[2]) {
+    const half=D.defWidth*.5*(width/tight);
+    z=clamp(z,-half,half);
+  }
   // Пока соперник строит атаку, пара за форвардом держит коридоры
   // к его опорнику. В своей трети к защитникам сдвигается весь блок.
   const shade=t.pressCentre && slot[2]>14 && b.x*s>0 && !low;

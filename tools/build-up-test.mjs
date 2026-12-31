@@ -1,0 +1,136 @@
+// Мяч под прессингом, ритм обороны и ширина блока.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {CONFIG} from '../src/config.js';
+import {NEUTRAL} from '../src/skills.js';
+import {keepBall} from '../src/ai/keep.js';
+import {newRhythm,pressRhythm,waiting} from '../src/ai/rhythm.js';
+import {defendingPoint} from '../src/ai/patterns.js';
+
+const AI=CONFIG.ai;
+const styles=JSON.parse(readFileSync(new URL('../data/styles.json',import.meta.url))).styles;
+const off=(node,key,run)=>{const was=node[key];node[key]=0;try{run();}finally{node[key]=was;}};
+
+function player(s,x,z,extra={}) {
+  return {group:{position:{x:s*x,z:s*z}},vel:{x:0,z:0},facing:{x:s,z:0},ai:{},downT:0,tackleT:0,
+    ability:{...NEUTRAL,traits:{},duel:{read:1,leap:1,nod:1},longPass:1},mods:{},
+    fitness:{reserve:1,pace:()=>1,acceleration:1},...extra};
+}
+// Команда s атакует свои +x. Соперник стоит зеркально.
+function pitch(s,mine,theirs,extra={}) {
+  const ball={mesh:{position:{x:0,y:CONFIG.ball.radius,z:0}},vel:{x:0,y:0,z:0}};
+  const m={state:'play',opening:10,ball,toucher:null,controlled:null,replay:{elapsed:50},lastTouch:null};
+  const make=(side,players,opponents)=>{
+    const t={match:m,side,players,opponents,plan:'auto',phase:'PROGRESS',attacking:false,recovery:0,
+      defence:AI.defence,style:{pressK:1,patience:1,crossBias:1,widthK:1,spaceK:1,counterK:1.15,directness:1,
+        compactK:1,tactics:{flank:0,shape:{}}},rhythm:newRhythm(),
+      boxRuns:new Map(),marks:new Map(),line:30,attackGoalX:52.5*side,ownGoalX:-52.5*side,
+      get fieldPlayers() {return players.filter(p=>!p.isKeeper);}};
+    players.forEach(p=>{p.team=t;});
+    return t;
+  };
+  const a=make(s,mine,theirs), b=make(-s,theirs,mine);
+  Object.assign(a,{attacking:true},extra);
+  m.teams=[a,b];
+  m.possession=a;
+  return {a,b,m,ball};
+}
+
+for(const s of [1,-1]) {
+  const lane=()=>({dx:s,dz:0,toGoal:50,wide:false,openRoad:false,free:3,road:3});
+
+  test('Соперник закрыл дорогу: владелец уходит в свободную сторону и не меняет её на каждом такте '+s,()=>{
+    const p=player(s,0,0), foes=[player(s,2.6,-.9),player(s,3.4,-4.2)];
+    pitch(s,[p],foes);
+    const way=lane();
+    assert.equal(keepBall(p,way,3),'away');
+    // Впереди и слева заняты, свободна правая сторона и назад.
+    assert.ok(way.dz*s>.4);
+    const first={...way}, again=lane();
+    foes[0].group.position.z+=s*.8;
+    assert.equal(keepBall(p,again,2.8),'away');
+    assert.deepEqual([again.dx,again.dz],[first.dx,first.dz]);
+  });
+  test('Окружили: мяч закрыт корпусом от ближнего, у ворот и на контратаке играем прямо '+s,()=>{
+    const p=player(s,0,0);
+    const foes=[[2,0],[-1.6,2],[-1.6,-2],[0,2.6],[0,-2.6],[2,2.4],[2,-2.4]].map(([x,z])=>player(s,x,z));
+    const {a}=pitch(s,[p],foes);
+    foes[0].group.position.x=s*1.1;
+    const way=lane();
+    assert.equal(keepBall(p,way,1.1),'shield');
+    assert.ok(way.dx*s<-.5);
+    for(const change of [{toGoal:20},{wide:true},{openRoad:true}])
+      assert.equal(keepBall(p,{...lane(),...change},1.1),null);
+    a.phase='COUNTER';
+    assert.equal(keepBall(p,lane(),1.1),null);
+    a.phase='PROGRESS';
+    off(AI.keep,'near',()=>{
+      const same=lane();
+      assert.equal(keepBall(p,same,1.1),null);
+      assert.deepEqual(same,lane());
+    });
+  });
+
+  test('Команда ждёт в строю, бросается по поводу втроём и возвращается '+s,()=>{
+    const foe=player(s,2,4), chaser=player(s,6,4), cover=player(s,10,2), help=player(s,4,12,{});
+    const {a,b,m,ball}=pitch(s,[foe,player(s,-12,0)],[chaser,cover,help]);
+    b.chaser=chaser; b.coverer=cover;
+    m.toucher=foe; ball.mesh.position.x=s*2.5; ball.mesh.position.z=s*4;
+    pressRhythm(b,ball);
+    assert.equal(b.rhythm.mode,'recover');
+    assert.ok(waiting(b));
+    m.replay.elapsed+=3;
+    pressRhythm(b,ball);
+    assert.equal(b.rhythm.mode,'hold');
+    m.replay.elapsed+=.5;
+    pressRhythm(b,ball);
+    assert.equal(b.rhythm.mode,'hold');
+    // Мяч отскочил от ноги: первый и второй выходят, страхующий остаётся.
+    ball.mesh.position.x=s*3.6;
+    pressRhythm(b,ball);
+    assert.equal(b.rhythm.mode,'jump');
+    assert.equal(b.rhythm.second,help);
+    ball.mesh.position.x=s*2.5;
+    m.replay.elapsed+=AI.defence.rhythm.jump+.1;
+    pressRhythm(b,ball);
+    assert.equal(b.rhythm.mode,'recover');
+    // У своих ворот и без мяча у соперника ритма нет, прошлый эпизод забыт.
+    ball.mesh.position.x=s*30;
+    b.rhythm.late=m.replay.elapsed;
+    pressRhythm(b,ball);
+    assert.equal(b.rhythm.mode,null);
+    assert.ok(b.rhythm.late<0);
+    ball.mesh.position.x=s*2.5;
+    off(AI.defence.rhythm,'gap',()=>{pressRhythm(b,ball);assert.equal(b.rhythm.mode,null);assert.ok(!waiting(b));});
+    assert.ok(a.rhythm.mode===null);
+  });
+  test('Прессинг ждёт меньше обычного, низкий блок почти не выходит '+s,()=>{
+    const R=AI.defence.rhythm;
+    assert.ok(R.press.wait<R.auto.wait && R.auto.wait<R.block.wait);
+    assert.ok(R.press.score<R.auto.score && R.auto.score<R.block.score);
+    const foe=player(s,2,4), chaser=player(s,6,4);
+    const {b,m,ball}=pitch(s,[foe],[chaser,player(s,4,10)]);
+    b.chaser=chaser; m.toucher=foe; ball.mesh.position.x=s*2.5; ball.mesh.position.z=s*4;
+    const jumps=plan=>{ b.plan=plan; b.rhythm=newRhythm(); m.replay.elapsed=50; let n=0;
+      for(let i=0;i<120;i++){m.replay.elapsed+=.2;pressRhythm(b,ball);if(b.rhythm.mode==='jump')n++;} return n; };
+    const press=jumps('press'), auto=jumps('auto'), block=jumps('block');
+    assert.ok(press>auto && auto>block && block===0);
+  });
+}
+
+test('Средний блок держит ширину доски, у своей штрафной сжимается, низкий план остаётся прежним',()=>{
+  for(const s of [1,-1]) for(const style of styles) {
+    const shape=style.tactics?.shape;
+    if(!shape)continue;
+    const team={side:s,plan:'auto',defLineX:-18*s,defence:AI.defence,
+      style:{tactics:style.tactics,compactK:style.set.compact}};
+    const width=(plan,x)=>{ team.plan=plan; const z=[];
+      for(const k of Object.keys(shape)) if(+k)z.push(defendingPoint(team,{duty:+k,inDefence:!shape[k][2],ability:{traits:{}}},{x:s*x,z:0}).z);
+      return Math.max(...z)-Math.min(...z); };
+    const mid=width('auto',0), deep=width('auto',-40), low=width('block',0);
+    assert.ok(mid>=30 && mid<=39.5,style.id+' '+mid);
+    assert.ok(deep<mid && low<deep+1e-9,style.id);
+    off(AI.defence.wide,'gain',()=>assert.equal(width('auto',0),deep));
+  }
+});

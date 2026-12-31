@@ -2,6 +2,7 @@
 // Остальные видят забегающих, не дублируют отбор всей линией.
 import { CONFIG } from '../config.js';
 import {passTime} from './steering.js';
+import { waiting } from './rhythm.js';
 
 function legalX(team, x) {
   return (
@@ -96,7 +97,8 @@ export function readPass(guard,ball) {
     // оценка обновится, в том числе после рикошета или замедления в луже.
     const px=b.x+along*ux,pz=b.z+along*uz;
     const gx=t.ownGoalX-px;
-    const k=t.defence.jockeyDist/(Math.hypot(gx,pz)||1);
+    const D=t.defence;
+    const k=(waiting(t) ? D.rhythm.gap : D.jockeyDist)/(Math.hypot(gx,pz)||1);
     best={x:px+gx*k,z:pz*(1-k)};
   }
   return best;
