@@ -10,6 +10,9 @@ registerHooks({ resolve(id, ctx, next) {
 const { CONFIG } = await import('../src/config.js');
 const { swingAt } = await import('../src/backswing.js');
 const { gaitOf } = await import('../src/gait.js');
+const { Footwork } = await import('../src/footwork.js');
+const { Header } = await import('../src/duel-motion.js');
+const { Vector3 } = await import('three');
 
 test('замах в записи: бедро уходит назад, голень складывается и догоняет мяч', () => {
   const { keys, time } = CONFIG.replay.backswing;
@@ -47,4 +50,65 @@ test('походка узнаётся: у игрока всегда одна, у
   }
   const mean = (list, key) => list.reduce((s, g) => s + g[key], 0) / list.length;
   assert.ok(mean(heavy, 'elbow') > mean(light, 'elbow') + .03 && mean(heavy, 'knee') < mean(light, 'knee') - .03);
+});
+
+test('под приём бегущий меняет частоту шага: к мячу приходит летящая нога', () => {
+  const N = CONFIG.player.stride.inside;
+  for (const dueX of [-.35, 0, .35]) for (let phase = 0; phase < 1; phase += .05) {
+    const steps = { due: .45, dueSide: 0, dueX, first: { w: 0, side: 0 }, pace: 1.7, steer: 0 };
+    const more = Footwork.prototype.stepTo.call(steps, phase), side = steps.dueSide;
+    assert.ok(more >= N.beat[0] && more <= N.beat[1], 'частота ' + more);
+    if (dueX) assert.equal(side, Math.sign(dueX), 'дальняя нога');
+    // Доля цикла от середины маха рабочей ноги.
+    const at = phase + (1.7 + more) * .45 + (side === 1 ? .5 : 1) - N.late;
+    const off = Math.abs(at - Math.round(at));
+    assert.ok(off < (dueX ? .23 : .1), `мяч ${dueX} фаза ${phase.toFixed(2)}: промах ${off}`);
+    // Пока до мяча меньше settle секунд, частота больше не дёргается.
+    assert.equal(Footwork.prototype.stepTo.call({ ...steps, due: N.settle / 2, steer: .4 }, phase), .4);
+  }
+});
+
+test('удар головой на бегу: поза приходит к касанию вместе с клипом, сорванный удар не прыгает', () => {
+  const W = CONFIG.player.aerial.contest.whip, dt = 1 / 60;
+  const setup = () => {
+    const strike = { t: 0, hitAt: .5, clipHit: .967 };
+    const p = {
+      vel: new Vector3(4, 0, 0), rot: 0, steps: { phase: .1, kick: null }, downT: 0, tackleT: 0, diveT: 0, jumpT: 0,
+      oneShot: { time: strike.clipHit - .5, timeScale: 1 }, currentName: 'header', aerialStrike: strike,
+      endOneShot() { this.oneShot = null; },
+    };
+    return { p, strike, head: new Header(p, strike) };
+  };
+  const step = ({ p, strike, head }) => {
+    strike.t += dt;
+    const live = head.advance(p, dt);
+    if (p.oneShot) p.oneShot.time += dt * p.oneShot.timeScale;
+    return live;
+  };
+  const hit = setup();
+  let last = -9;
+  while (hit.strike.hitAt - hit.strike.t > dt * 1.5) {
+    assert.ok(step(hit));
+    assert.ok(hit.head.t > last && hit.head.t <= -W.meet + 1e-9, 'фаза до касания ' + hit.head.t);
+    last = hit.head.t;
+  }
+  hit.p.aerialStrike = null;
+  hit.head.finish(hit.p, { vel: new Vector3(0, 0, 16) });
+  assert.ok(hit.head.advance(hit.p, dt) && hit.p.oneShot === null);
+  assert.ok(hit.head.t - last < 2.6 * dt, 'поза перескочила касание ' + (hit.head.t - last));
+  let after = 0;
+  while (hit.head.advance(hit.p, dt)) assert.ok(++after < 60);
+  assert.ok(after * dt > .2, 'приземление обрезано');
+
+  // Клип ускорился и дошёл до касания раньше прогноза: поза идёт за ним.
+  const early = setup();
+  early.p.oneShot.time = early.strike.clipHit - .1;
+  early.head.advance(early.p, dt);
+  assert.ok(Math.abs(early.head.t + W.meet + .1 - dt) < 1e-9);
+
+  const off = setup();
+  for (let i = 0; i < 9; i++) step(off);
+  off.p.aerialStrike = null;
+  let left = 0;
+  while (off.head.advance(off.p, dt)) assert.ok(++left < 20 && off.head.t + off.head.rise < 0, 'прыжок без мяча');
 });

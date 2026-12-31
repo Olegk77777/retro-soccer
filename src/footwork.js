@@ -322,6 +322,8 @@ export class Footwork {
     this.side = 0;
     this.meet = 0;
     this.meetSide = 0;
+    this.due = -1; // с до мяча, под который подстраивается шаг
+    this.dueSide = this.dueX = 0;
     this.cushion = 0;
     this.mx = this.mz = this.tx = this.tz = 0;
     this.time = 0.2;
@@ -331,8 +333,9 @@ export class Footwork {
   // игрока. При ведении известно время следующего шага. В обоих случаях
   // подготовка меняет только позу. Состояние матча и скорость мяча не трогаем.
   prepareTouch(p, match) {
-    const prev = this.meet;
+    const prev = this.meet, due = this.due;
     this.meet = 0;
+    this.due = -1;
     if (
       !match ||
       match.state !== 'play' ||
@@ -399,7 +402,8 @@ export class Footwork {
       !match.toucher && match.possession === p.team;
     const receive = this.first && delivery && !p.keptTouch && Math.hypot(b.vel.x, b.vel.z) > 2.5;
     const lead = receive ? C.inside.read : C.receiveLead;
-    if (t > lead) return;
+    const count = receive && !own ? C.inside.count : lead;
+    if (t > count) return;
     const x = rx + vx * t,
       z = rz + vz * t;
     if (x * x + z * z > 1.23 * 1.23) return;
@@ -407,10 +411,18 @@ export class Footwork {
       c = Math.cos(p.rot);
     this.mx = (x * c - z * s) / p.model.scale.x;
     this.mz = (x * s + z * c) / p.model.scale.z;
+    if (count > lead && this.speed > C.inside.walk[0]) {
+      if (due < 0) this.dueSide = 0;
+      this.due = t;
+      this.dueX = this.mx;
+    }
+    if (t > lead) return;
     // Не перебрасываем мяч с ноги на ногу от сантиметрового дрожания цели.
     if (prev < 0.08 || (this.mx * this.meetSide < -0.28 && prev < 0.46)) {
       this.meetSide =
-        Math.abs(this.mx) > (this.first?.taken ? .042 : .115)
+        this.due >= 0 && this.dueSide
+          ? this.dueSide
+          : Math.abs(this.mx) > (this.first?.taken ? .042 : .115)
           ? Math.sign(this.mx)
           : this.first?.taken ? this.first.side
           // Нога, едва оторвавшаяся сзади, до мяча за это время не долетит.
@@ -752,6 +764,7 @@ export class Footwork {
       }
       if (best) steer=(clamp(best,M.hurry[0],M.hurry[1])-this.pace)*land;
     }
+    if (this.due>=0) steer=this.stepTo(phase);
     // От частоты зависит и длина шага. Скачок частоты дёргал бы обе ноги.
     this.steer+=clamp(steer-this.steer,-M.rush*dt,M.rush*dt);
     this.pace+=this.steer;
@@ -766,6 +779,24 @@ export class Footwork {
     }
     if (this.first?.ready && !this.first.taken && !this.meet) this.first.reset();
     return this.phase;
+  }
+
+  // К приёму подходят мелкими шагами. Подбираем такую частоту, чтобы одна
+  // нога встретила мяч в середине маха, а вторая в это время стояла.
+  stepTo(phase) {
+    const N=CONFIG.player.stride.inside, left=this.due, was=this.dueSide, chosen=this.first.w>0 && this.first.side;
+    if (left<N.settle) return this.steer;
+    let best=0, price=Infinity;
+    for (const side of [1,-1]) {
+      if (chosen && side!==chosen) continue;
+      const wrong=(was && side!==was ? N.swap : 0)+N.reach*Math.max(0,-side*this.dueX-.08);
+      for (let gap=(((side===1 ? .5 : 0)+N.late-phase)%1+1)%1;gap/left<this.pace+N.beat[1]+1;gap++) {
+        const more=gap/left-this.pace, set=clamp(more,N.beat[0],N.beat[1]);
+        const cost=Math.abs(set)+N.miss*Math.abs(more-set)*left+wrong;
+        if (cost<price) { price=cost; best=set; this.dueSide=side; }
+      }
+    }
+    return best;
   }
 
   // После остановки вес переходит на обе ноги. Таз уходит к середине
