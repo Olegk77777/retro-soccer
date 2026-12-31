@@ -178,12 +178,8 @@ export class Team {
   gameUrgency() {
     const G = this.ai.gameState;
     if (!G || !G.enabled || !this.match) return 0;
-    const m = this.match;
-    const frac = m.clock / (CONFIG.match.gameMinutes * 60);
-    if (frac < G.lateFrom) return 0;
-    const idx = m.teams.indexOf(this);
-    if (idx < 0) return 0; // пустышка автосимуляции в матче не играет
-    const diff = tieLead(m.cup?.first,m.score)*(idx ? -1 : 1);
+    const frac = this.match.clock / (CONFIG.match.gameMinutes * 60);
+    const diff = frac < G.lateFrom ? 0 : this.lead;
     if (diff === 0) return 0;
     const ramp = Math.min(1, (frac - G.lateFrom) / (G.rampTo - G.lateFrom));
     return Math.max(-1, Math.min(1, -diff)) * ramp;
@@ -195,7 +191,16 @@ export class Team {
     this.urgency = intent(this.plan, this.gameUrgency());
   }
 
+  // Команду ведёт компьютер: сам меняет план и запоминает приёмы. За свою
+  // решает человек, а в «Школе» соперник помогает разучить один приём, и
+  // привыкать к нему нельзя.
+  get coached() {
+    const { humanTeam, drill } = this.match;
+    return this !== humanTeam && (!drill || !!drill.spec.once);
+  }
+
   // Счёт глазами этой команды. В ответной встрече считаем сумму двух игр.
+  // Пустышка автосимуляции в матче не играет, счёта у неё нет.
   get lead() {
     const m = this.match, i = m.teams.indexOf(this);
     return i < 0 ? 0 : tieLead(m.cup?.first, m.score) * (i ? -1 : 1);

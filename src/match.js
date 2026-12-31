@@ -434,7 +434,7 @@ export class Match {
       for (const t of this.teams) t.plan='auto';
       for (const p of this._all) this.rest(p);
       this._possFrames = [0,0];
-      for (const t of this.teams) { t.coach.reset(); t.memory.reset(); }
+      for (const t of this.teams) { t.coach.reset(); t.memory.reset(); t.idea.last=null; }
       this._note=null;
       this._markStats();
       for (const t of this.teams) t.mood=0;

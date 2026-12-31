@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {CONFIG as C} from '../src/config.js';
+import {CoachPlan} from '../src/ai/coach-plan.js';
+import {Memory} from '../src/ai/memory.js';
 
 const load=file=>JSON.parse(readFileSync(new URL('../'+file,import.meta.url),'utf8'));
 const fetchGame=globalThis.fetch, warn=console.warn, warned=[];
@@ -44,6 +46,23 @@ test('команда человека, зритель и матч компьют
     assert.equal(them.ai,C.ai);
     if(level.foe)assert.equal(us.ai,D.foeLayer().ai);
   }
+});
+
+test('в «Школе» соперник не меняет план и не привыкает к приёму, в эпизоде играет как в матче',()=>{
+  D.applyDifficulty('pro');
+  const {match,teams:[us,them]}=pair();
+  Object.assign(match,{clock:86*60,score:[0,1],state:'restart',possession:null,otherTeam:t=>t===us ? them : us});
+  for(const t of [us,them])Object.assign(t,{plan:'auto',coach:new CoachPlan(),memory:new Memory(),
+    marks:new Map(),roster:[],players:[],style:{pressK:1}});
+  const played=()=>{them.coach.reset();them.memory.reset();them.plan='auto';them.readPlan();return [them.plan,them.memory.power];};
+  assert.deepEqual(played(),['block',1],'обычный матч');
+  match.drill={spec:{once:true}};
+  assert.deepEqual(played(),['block',1],'эпизод матча');
+  match.drill={spec:{once:false}};
+  assert.deepEqual(played(),['auto',0],'«Школа»');
+  // Человеку его план не навязывают ни там, ни там
+  us.plan='press';us.readPlan();
+  assert.deepEqual([us.plan,us.memory.power],['press',0]);
 });
 
 test('каждое число надбавки известно настройкам и действует, уровень меняется на ходу',()=>{

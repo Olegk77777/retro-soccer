@@ -34,7 +34,7 @@ const STAT_KEYS = ['foul','yellow','red','penalty','offside','block','pass', 'pa
   'seq', 'seqPass', 'seqTime', 'seqProg', 'seqLong', 'shotAfter3', 'switchPass', 'flips',
   'oneTwo', 'passKept', 'chain', 'wallOk', 'thirdOk', 'firstPass', 'firstOk', 'diagonal', 'diagonalOk', 'cutback', 'cutbackOk',
   // Ведение: решений «оставляю мяч себе» и из них — в свободную зону
-  'carry', 'carryFree', 'steal'];
+  'carry', 'carryFree', 'steal', 'clear'];
 
 function zero2() {
   return [0, 0];
@@ -381,6 +381,7 @@ export async function runSim(opts = {}) {
       const res = {
         score: [match.score[0] - startGoals[0], match.score[1] - startGoals[1]],
         frames,
+        target: [match.fixture.onTarget(0), match.fixture.onTarget(1)],
         stats: diffStats(snapStats(match), before.stats),
         probe: diffProbe(snapProbe(probe), before.probe),
       };
@@ -570,7 +571,8 @@ function summarize(perMatch, probe, ms) {
       fullbacksWide:r.attack ? +(r.wideBacks/r.attack).toFixed(3) : null,
       shotsByNumber:r.shots,
     })),
-    shots: st('shot'),
+    // Выбивания в удары не входят, в створ идут сейвы и голы (fixture.js)
+    shots: st('shot'), onTarget: sum2(perMatch, 'target').map((v) => v / n), clears: st('clear'),
     shotsBox: pr('shotBox'),
     shotsKill: pr('shotKill'),
     shotMedianDist: allDist.length ? allDist[Math.floor(allDist.length / 2)] : null,

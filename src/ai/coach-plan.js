@@ -2,7 +2,6 @@
 // Числа планов общие с выбором человека на паузе (CONFIG.ai.plan). Решение
 // держится несколько минут и меняется только на остановке или потере мяча.
 import { CONFIG } from '../config.js';
-import { tieLead } from '../europe.js';
 import { assignLines } from '../lineup.js';
 
 const TITLES = {press:'СОПЕРНИК ПРЕССИНГУЕТ', block:'СОПЕРНИК ЗАКРЫЛСЯ'};
@@ -23,7 +22,7 @@ export class CoachPlan {
 
   think(t) {
     const m = t.match, C = t.ai.coach;
-    if (t === m.humanTeam) {
+    if (!t.coached) {
       // Человек взял команду по ходу матча: дальше план за ним
       if (this.own) t.plan = 'auto';
       this.own = false;
@@ -36,8 +35,7 @@ export class CoachPlan {
     this.watch(t,ours,turn,minute,C);
     if (t.players.length < t.roster.length && t.plan === 'block') closeGap(t);
     if (!opening && ((m.state === 'play' && !turn) || this.swaps >= C.swaps || minute-this.at < C.keep)) return;
-    const lead = tieLead(m.cup?.first,m.score)*(m.teams[0] === t ? 1 : -1);
-    const want = this.choose(t,minute,lead,C);
+    const want = this.choose(t,minute,t.lead,C);
     if (want === t.plan) return;
     // Разобрать прежнюю расстановку: в меньшинстве она зависит от плана
     if (t.players.length < t.roster.length) assignLines(t);
