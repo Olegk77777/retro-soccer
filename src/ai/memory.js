@@ -93,7 +93,7 @@ export class Memory {
   // Один такт тренера: следим за владением соперника и обновляем ответы.
   think(t) {
     const A = t.ai, C = this.C = A.memory, m = t.match;
-    this.power = t === m.humanTeam ? 0 : C.power;
+    this.power = t.coached ? C.power : 0;
     if (!this.power) { this.drop = 0; this.tuned = this.star = null; return; }
     const foe = m.otherTeam(t), on = m.possession === foe;
     // После розыгрыша и смены ворот проход считаем заново
