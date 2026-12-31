@@ -211,8 +211,9 @@ const begin=studio=>/* glsl */`
 const face=/* glsl */`
   float flesh=(1.-max(eye,inner))*step(-.5,vFace.w);
   float skinNear=flesh*close;
-  // Румяные губы и полость рта телевизор уводит в малиновый, их бледним сильнее.
-  float skinPale=flesh*(1.-rooted)*(1.+.9*vermilion)+1.9*inner, skinRoot=rooted;
+  // Губы и полость рта телевизор уводит в малиновый, а светлую радужку в
+  // кислотную зелень. Их бледним сильнее.
+  float skinPale=flesh*(1.-rooted)*(1.+.9*vermilion)+1.9*inner+1.9*eye, skinRoot=rooted;
   // В тени рыжеют и тёмные корни волос, русые остаются в цвет прядей.
   float skinDusk=min(1.,skinPale+rooted*(1.-smoothstep(.02,.06,uHairRoot.g)));
   float skinCurve=flesh*mix(uSkinSoft.w,1.,vColor.a);
