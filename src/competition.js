@@ -2,7 +2,7 @@
 // Лига корон хранятся отдельно, даже когда открыты в разных вкладках.
 import {createCup,currentGame,restoreCup,saveData,setLineup,recordGame,stagesFor,whenAndWhere} from './cup.js';
 import {mountCupView} from './cup-view.js';
-import {boxScore,dress,dressed,teamSheet,validLineup} from './cup-memory.js';
+import {boxScore,dress,dressed,teamSheet} from './cup-memory.js';
 import {el,pressed,active} from './menu-ui.js';
 
 const keys={cup:'football98.cup.1',league:'football98.league.1'};
@@ -107,9 +107,15 @@ export function mountCompetition(menu,pack,{side,mode}) {
     hasClubs:!!clubs.length, men,
     // Свой состав на ближайший матч. Обычный отдельно не запоминаем.
     lineup(xi) {
+      const stored=read(tab);
+      if(stored && ticket(stored)!==ticket(cup)){
+        warning='Турнир уже изменён в другой вкладке. Здесь показано последнее сохранение.';
+        cup=stored;
+        return view.show('cup');
+      }
       setLineup(cup,null);
       const plain=teamSheet(cup,men,cup.player).xi.map(p=>p.number);
-      if(xi && xi.join()!==plain.join() && validLineup(cup,men,xi))setLineup(cup,xi);
+      if(xi && xi.join()!==plain.join())setLineup(cup,xi);
       save(cup);
     },
     get warning(){return warning;},

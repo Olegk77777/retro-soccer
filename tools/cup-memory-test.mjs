@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createCup,currentGame,recordGame,restoreCup,saveData,setLineup,podium} from '../src/cup.js';
-import {boxScore,chronicle,dress,dressed,hero,lineup,scorers,squadOf,teamSheet,validLineup} from '../src/cup-memory.js';
+import {boxScore,chronicle,dress,dressed,hero,lineup,scorers,squadOf,teamSheet} from '../src/cup-memory.js';
 import {targets,plural} from '../src/cup-targets.js';
 import {menPack,menText} from './men-pack.mjs';
 
@@ -244,21 +244,34 @@ test('Заявка матча: замена встаёт на место отс�
   assert.ok(shifted,'сменивший амплуа берёт задание с места');
 });
 
+test('Без файла запасных выходит обычный состав, и страница не загружается заново по кругу',()=>{
+  const team=JSON.parse(read('teams/home.json')), usual=[...team.squad], cup=createCup(nations,'bra',11);
+  win(cup,{red:[9]});
+  const sheet=teamSheet(cup,men,'bra');
+  dress(team,sheet);
+  assert.deepEqual([team.squad,team.bench,team.out],[usual,undefined,undefined]);
+  assert.ok(dressed(team,sheet));
+});
+
 test('Ручной состав действует один матч, хранится в сохранении, отстранённого в нём быть не может',()=>{
   let cup=createCup(nations,'bra',8);
   const list=squadOf(men,'bra'), base=list.slice(0,11).map(p=>p.number), fresh=list[17].number;
-  const xi=[...base.slice(0,10),fresh];
-  assert.ok(validLineup(cup,men,xi));
+  const xi=[...base.slice(0,10),fresh], now=()=>teamSheet(cup,men,'bra').xi.map(p=>p.number);
   setLineup(cup,xi);
   cup=reload(cup);
-  assert.deepEqual(teamSheet(cup,men,'bra').xi.map(p=>p.number),xi);
+  assert.deepEqual([now(),teamSheet(cup,men,'bra').own],[xi,true]);
   assert.ok(teamSheet(cup,men,'bra').bench.some(p=>p.number===base[10]));
   win(cup,{goals:[],yellow:[fresh]});
   assert.equal(cup.lineup,undefined);
-  assert.deepEqual(teamSheet(cup,men,'bra').xi.map(p=>p.number),base);
+  assert.deepEqual(now(),base);
+  // Чужой номер, повтор, отстранённый, полевой в воротах: играет обычный состав.
   win(cup,{red:[base[4]]});
-  for(const bad of [base,base.slice(1),[...base.slice(0,10),base[0]],[fresh,...base.slice(1)],null,Array(11).fill(1)])
-    assert.equal(validLineup(cup,men,bad),false);
+  const plain=now();
+  for(const bad of [base,[...plain.slice(0,10),99],[...plain.slice(0,10),plain[1]],[fresh,...plain.slice(1)],
+    [plain[1],plain[0],...plain.slice(2)],Array(11).fill(1)]){
+    cup=restoreCup(nations,{...saveData(cup),lineup:{round:cup.round,xi:bad}});
+    assert.deepEqual([now(),teamSheet(cup,men,'bra').own],[plain,false],bad.join());
+  }
   // Состав из другого тура при восстановлении не действует.
   assert.equal(restoreCup(nations,{...saveData(cup),lineup:{round:0,xi:base}}).lineup,undefined);
   assert.equal(restoreCup(nations,{...saveData(cup),lineup:{round:2,xi:['a']}}).lineup,undefined);

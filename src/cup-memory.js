@@ -184,18 +184,28 @@ function write(r,p,sheet,conceded) {
 const freshness=(p,r)=>p.position==='GK' ? 1 : 1-C.load.cost*tiredness(r);
 
 // Заявка команды на ближайший матч: стартовые, скамейка, отстранённые.
+// Свой состав (own) живёт один матч и действует, только если он годится.
 export function teamSheet(cup,men,id) {
   const all=chronicle(cup,men).people.get(id), list=squadOf(men,id);
   const out=list.filter(p=>all.get(p.number).ban);
-  const wish=id===cup.player && cup.lineup?.round===cup.round ? cup.lineup.xi : null;
-  return {...lineup(list,new Set(out.map(p=>p.number)),wish),out,
+  const own=id===cup.player && cup.lineup?.round===cup.round && validLineup(cup,men,cup.lineup.xi);
+  return {...lineup(list,new Set(out.map(p=>p.number)),own?cup.lineup.xi:null),out,own,
     record:p=>all.get(p.number),condition:p=>freshness(p,all.get(p.number))};
 }
+
+const cardsOf=team=>[...team.squad,...team.bench||[],...team.out||[]];
+// Файл запасных мог не загрузиться. Тогда на поле обычный состав, а
+// заявку турнира собрать не из чего, и новая загрузка страницы не поможет.
+const complete=(team,sheet)=>{
+  const have=new Set(cardsOf(team).map(p=>p.number));
+  return [...sheet.xi,...sheet.bench,...sheet.out].every(p=>have.has(p.number));
+};
 
 // Полные карточки заявки на поле и на скамейке. Замена получает место
 // отстранённого, а с чужой позицией ещё и его задание, как в клубах.
 export function dress(team,sheet) {
-  const all=[...team.squad,...team.bench||[]], look=p=>all.find(q=>q.number===p.number);
+  if(!complete(team,sheet))return;
+  const all=cardsOf(team), look=p=>all.find(q=>q.number===p.number);
   const seats=team.squad;
   team.order=seats.map(p=>p.number);
   team.squad=sheet.xi.map((p,i)=>{
@@ -210,12 +220,11 @@ export function dress(team,sheet) {
 // Страница уже собрана с этой заявкой, загружать её заново не нужно.
 export function dressed(team,sheet) {
   const same=(a,b)=>a.map(p=>p.number).join()===b.map(p=>p.number).join();
-  return same(team.squad,sheet.xi) && same(team.out||[],sheet.out) &&
-    (team.bench||[]).length===sheet.bench.length;
+  return !complete(team,sheet) || same(team.squad,sheet.xi) && same(team.out||[],sheet.out);
 }
 
-// Ручной состав живёт один матч. Ошибочный или устаревший просто не действует.
-export function validLineup(cup,men,xi) {
+// Одиннадцать разных доступных футболистов, в воротах вратарь.
+function validLineup(cup,men,xi) {
   const list=squadOf(men,cup.player), all=chronicle(cup,men).people.get(cup.player);
   return Array.isArray(xi) && xi.length===11 && new Set(xi).size===11 && xi.every((n,i)=>{
     const p=list.find(q=>q.number===n);
