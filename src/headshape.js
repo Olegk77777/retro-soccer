@@ -232,7 +232,6 @@ export function chooseHead(mesh, range) {
   if(shapes) shapes.value=mesh.geometry===set.far ? FIELD_SHAPES : 99;
 }
 
-
 // Нормали тоже участвуют в мимике. Оставлять исходные при разном
 // рельефе носа и скул означало бы неподвижный блик на движущемся лице.
 //

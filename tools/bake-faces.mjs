@@ -324,6 +324,9 @@ function bake(id,image,width,height) {
     const white=(c,k)=>ramp(.05,.22,(c[k+2]-c[k])/1.9)*(1-Math.max(lips,brow));
     const veil=white(base,3*i)*ramp(.62,.86,light(base.subarray(3*i,3*i+3))/lum);
     const shine=white(tight,3*i)*ramp(.86,1.06,light(tight.subarray(3*i,3*i+3))/lum);
+    // Без бороды тёмная кромка у подбородка — тень студии по краю силуэта. На
+    // объёмной голове она очертила бы второе лицо внутри первого.
+    const edge=beard ? 0 : ramp(-48,-70,h)*ramp(.30,.48,a)*ramp(.99,.86,light(base.subarray(3*i,3*i+3))/lum);
     const zone=beard ? beardZone(a,h)*Math.min(1,beard[0]*1.15) : 0, dark=count ? light(shade)/count : 1;
     for(let j=0;j<3;j++) {
       const skin=lum**.55*(Math.max(.05,field[3*i+j])/lum)**.62;
@@ -331,7 +334,7 @@ function bake(id,image,width,height) {
       let low=skin*Math.pow(mix(Math.max(.02,base[3*i+j])/Math.max(.05,field[3*i+j]),1,veil),depth);
       low=low>1.02 ? 1.02+(low-1.02)*.6 : low;
       const other=1+mix(pore[p+j],pore[q+j],pick)*dense;
-      image3[3*i+j]=mix(outer,low,keepWide*(1-shine))*mix(other,fine[3*i+j],keepFine*(1-shine));
+      image3[3*i+j]=mix(outer,low,keepWide*(1-shine)*(1-edge))*mix(other,fine[3*i+j],keepFine*(1-shine)*(1-edge));
     }
   }
   if(beard) stubble(image3,trust,photo,base,beard,seed);
