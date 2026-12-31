@@ -324,9 +324,10 @@ export function mountTraining(lobby,{play,note}) {
     home() {
       const spec=api.pick;
       stop();
-      if(!spec)return false;
-      api.pick=null;
-      open(spec.id);
+      if(spec){api.pick=null;open(spec.id);}
+      // Серию пенальти начинали отсюда, экран под ней остался открытым.
+      else if(api.opened)series.focus({preventScroll:true});
+      else return false;
       return true;
     },
     // Одна строка протокола: самое слабое место матча и упражнение для него.

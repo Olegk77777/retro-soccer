@@ -60,6 +60,11 @@ export async function checkDrills({match:m,input,ball,goals}=window.DBG) {
     ok(el('training').hidden && !el('pens-menu').hidden && lobby.series,'Серия пенальти открывается отсюда же');
     lobby.navigate('Escape');
     ok(!el('training').hidden && el('pens-menu').hidden && !lobby.series,'Из серии возвращаемся к тренировке');
+    el('sg-penalties').click();
+    el('pens-start').click();
+    ok(m.shootout && !m.drill && !lobby.open,'Серия начинается из тренировки');
+    for(const id of ['touch-pause','pause-exit','leave-confirm'])el(id).click();
+    ok(!m.shootout && T.opened && document.activeElement===el('sg-penalties'),'После серии выбор остаётся на ней');
 
     const slow=[];
     for(const d of book.drills){
