@@ -355,6 +355,19 @@
 @container (max-height:560px) and (min-width:701px) {
   .cup-pick:not(.versus) .cup-side .primary { position:sticky; bottom:0; }
 }
+/* Пара, цели и кнопка в один ряд. Иначе таблица начиналась бы под нижним
+   краем, и каждую страницу пришлось бы доматывать. */
+@container (max-height:560px) and (min-width:760px) {
+  .cup-hero:not(.over) { grid-template-columns:minmax(0,max-content) minmax(13em,1fr) auto; gap:0 1.3em; min-height:0; margin-bottom:.2em; padding:.55em .9em; }
+  .cup-hero:not(.over)::before { display:none; }
+  .cup-hero:not(.over) .cup-goals { grid-area:auto; display:grid; gap:.22em; padding:0; border:0; font-size:max(12px,.86em); }
+  .cup-hero:not(.over) .cup-goals>div { grid-template-columns:auto minmax(0,auto) 1fr; }
+  #competitions .cup-pair { font-size:1.5em; }
+  #competitions .cup-pair.long { font-size:1.16em; }
+  /* Без своей ширины строка о пропускающих раздвигает колонку пары. */
+  .cup-ready { margin-top:.2em; width:26em; max-width:100%; }
+  .cup-toggle { margin:.2em 0 .35em; }
+}
 /* Лига корон. Один и тот же щит на афише, в таблице и в эфире. */
 #tv-screen .flag.crest {
   aspect-ratio:1; background-color:transparent !important; box-shadow:none;
