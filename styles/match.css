@@ -15,7 +15,7 @@ body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz
 #stats-card h2 { grid-column:1; margin:0; }
 #stats-card h2 { text-wrap:balance; }
 .report-actions { grid-column:1; }
-.report-panel { grid-area:1/2/3/3; width:min(100%,50em); }
+#stats-card .report-panel { grid-area:1/2/3/3; width:min(100%,50em); }
 .match-breakdown { display:grid; grid-template-columns:1.05fr 1fr; align-items:center; gap:1.6em; padding:.5em 0; }
 @media (prefers-reduced-motion:no-preference) {
   #tactics:not([hidden]),#bench-sheet:not([hidden]) { animation:air-in .2s var(--snap); }
@@ -25,7 +25,7 @@ body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz
   display:flex; align-items:center; justify-content:space-between; font-size:max(12px,.82em);
 }
 .shot-labels { margin-bottom:.5em; font-family:var(--sport); font-weight:600; }
-.shot-labels span { letter-spacing:.045em; color:var(--muted); }
+.shot-labels span { letter-spacing:.045em; color:var(--muted); white-space:nowrap; }
 .shot-labels b { display:flex; align-items:center; gap:.42em; }
 .shot-labels b::before {
   content:""; border-radius:50%; width:.8em; height:.8em; background:var(--kit);
@@ -61,7 +61,7 @@ body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz
   .shot-chart { justify-self:center; width:min(100%,22em); box-sizing:border-box; }
 }
 @container (max-aspect-ratio:1/1) {
-  .report-panel { grid-area:auto; width:100%; }
+  #stats-card .report-panel { grid-area:auto; width:100%; }
 }
 @container (max-width:700px) {
   .match-breakdown { grid-template-columns:minmax(0,1fr); }

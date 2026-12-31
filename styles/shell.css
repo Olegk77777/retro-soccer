@@ -3,7 +3,7 @@
    Oswald — заголовки и пункты, системный шрифт — пояснения,
    Match 98 Air — эфир и числа, Match 98 Print — только наклейки. */
 #tv-screen {
-  --night:#071128; --deep:#040a1b; --panel:#0b1a40; --raise:#15306b; --pick:#2357b4;
+  --night:#071128; --panel:#0b1a40; --raise:#15306b; --pick:#2357b4;
   --line:#9dbcff3b; --hair:#ffffff1f;
   --lemon:#ffdd36; --ink:#0c1530; --ice:#f6f8ff; --muted:#b9c8e6; --good:#7ee6b4; --bad:#ff8d7e;
   --tricolor:linear-gradient(112deg,#2766e5 0 63%,#fff 63% 64%,#fd4c32 64% 82%,#ffdf35 82%);
