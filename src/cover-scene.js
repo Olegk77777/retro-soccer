@@ -1,43 +1,71 @@
-// Живая обложка. Герои пары разминаются у центрального круга, камера чуть
+// Живая обложка. Герои пары стоят у центрального круга, камера чуть
 // покачивается. Матч при этом стоит. Места, позы и часы подменяются только
 // на время кадра, restore возвращает всё до следующего шага.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { twinName } from './mirror.js';
 
-const ahead=new THREE.Vector3(), to=new THREE.Vector3(), spot=new THREE.Vector3();
+const UP=new THREE.Vector3(0,1,0);
+const ahead=new THREE.Vector3(), to=new THREE.Vector3(), spot=new THREE.Vector3(), size=new THREE.Vector3();
 const turn=new THREE.Quaternion(), rest=new THREE.Quaternion(), world=new THREE.Quaternion();
+const flip=new THREE.Matrix4().makeScale(-1,1,1);
+const base=new THREE.Matrix4(), rig=new THREE.Matrix4(), goal=new THREE.Matrix4();
+const {smoothstep}=THREE.MathUtils;
 
 // Всё, что кинескоп добавляет к чистому кадру. Без выпуклости стекла
 // не нужен и запас растра по краям.
 const TUBE=['uScanline','uNoise','uCurvature','uOverscan','uVignette','uJitter','uDotCrawl','uInterlace','uPersist','uMatte','uSmear'];
 const LENS=[...TUBE,'uBloom','uExposure'];
 
-// Клип разминки читаем напрямую, мимо аниматора игрока. Иначе минута в меню
+// Клип стойки читаем напрямую, мимо аниматора игрока. Иначе минута в меню
 // сдвинула бы фазу стойки, с которой футболист начнёт матч.
 class Stance {
-  constructor(player) {
+  constructor(player,mirrored) {
     this.p=player;
     const clip=player.actions.idle.getClip();
     this.length=clip.duration;
     this.tracks=[];
-    const joints=new Map();
+    // Шею, голову и грудь поворачиваем сами, их тоже надо вернуть на место.
+    const joints=new Map(),keep=joint=>{
+      if(joint && !joints.has(joint))joints.set(joint,{joint,v:new THREE.Vector3(),q:new THREE.Quaternion(),moves:false,plays:false});
+      return joint;
+    };
+    [this.neck,this.head,this.chest]=['Neck','Head','Spine1'].map(name=>keep(player.model.getObjectByName('mixamorig'+name)));
     for(const track of clip.tracks){
       const dot=track.name.lastIndexOf('.'),key=track.name.slice(dot+1);
       const joint=player.model.getObjectByName(track.name.slice(0,dot));
       if(!joint || key==='scale')continue;
       this.tracks.push({joint,key,at:track.createInterpolant()});
-      if(!joints.has(joint))joints.set(joint,{joint,v:new THREE.Vector3(),q:new THREE.Quaternion()});
+      const own=joints.get(keep(joint));
+      own.plays=true;
+      if(key==='position')own.moves=true;
     }
     this.joints=[...joints.values()];
-    this.neck=player.model.getObjectByName('mixamorigNeck');
-    this.head=player.model.getObjectByName('mixamorigHead');
     this.place=new THREE.Vector3();
     this.angles=new THREE.Euler();
     this.shade=new THREE.Vector3();
+    this.sight=new THREE.Vector3();
+    if(mirrored){
+      // Родители идут раньше детей. Кость без своей дорожки только
+      // продолжает цепочку.
+      this.bones=[];
+      const known=new Map();
+      player.model.getObjectByName('mixamorigHips').traverse(joint=>{
+        if(!joint.isBone && !joints.has(joint))return;
+        const bone={joint,moves:joints.get(joint)?.moves,parent:known.get(joint.parent),
+          seen:new THREE.Matrix4(),built:new THREE.Matrix4()};
+        known.set(joint,bone);
+        this.bones.push(bone);
+      });
+      for(const bone of this.bones)if(joints.get(bone.joint)?.plays)
+        bone.twin=this.bones.find(b=>b.joint.name===twinName(bone.joint.name));
+    }
   }
 
-  show(x,z,yaw,t,eye,attention) {
-    const {p}=this,root=p.group;
+  // at задаёт место в клипе, breath наклон груди, head и eyes поворот
+  // головы и глаз в сторону от объектива.
+  show(x,z,yaw,at,breath,eye,head,eyes) {
+    const {p}=this,root=p.group,C=CONFIG.cover;
     this.place.copy(root.position);
     this.angles.copy(root.rotation);
     this.shade.copy(p.shadow.position);
@@ -45,23 +73,53 @@ class Stance {
     root.position.set(x,0,z);
     root.rotation.set(0,yaw,0);
     p.shadow.position.set(x,this.shade.y,z);
-    p.scanTarget=eye;
     for(const {joint,v,q} of this.joints){v.copy(joint.position);q.copy(joint.quaternion);}
-    for(const {joint,key,at} of this.tracks)joint[key].fromArray(at.evaluate(t%this.length));
+    for(const {joint,key,at:value} of this.tracks)joint[key].fromArray(value.evaluate(at%this.length));
+    this.chest?.rotateX(breath);
     root.updateMatrixWorld(true);
-    this.face(this.neck,eye,attention*.45);
-    this.face(this.head,eye,attention);
+    if(this.bones)this.mirror();
+    // Подбородок держим чуть выше объектива, глаза смотрят прямо в него.
+    this.face(this.neck,this.look(eye,head,C.chin),C.attention*.45);
+    this.face(this.head,this.look(eye,head,C.chin),C.attention);
+    this.sight.copy(this.look(eye,eyes,0));
+    p.scanTarget=this.sight;
   }
 
-  // Поворачиваем лицо к объективу на долю угла. Остаток движения головы
+  // Второй герой стоит зеркально. Вес у него на другой ноге, и ближние
+  // друг к другу руки не встречаются в кадре.
+  mirror() {
+    const {model}=this.p;
+    base.copy(model.matrixWorld).invert();
+    for(const b of this.bones)b.seen.multiplyMatrices(base,b.joint.matrixWorld);
+    for(const b of this.bones){
+      const from=b.parent?.built || rig.multiplyMatrices(base,b.joint.parent.matrixWorld);
+      if(b.twin){
+        goal.copy(from).invert().multiply(flip).multiply(b.twin.seen).multiply(flip).decompose(spot,world,size);
+        b.joint.quaternion.copy(world);
+        if(b.moves)b.joint.position.copy(spot);
+      }
+      b.joint.updateMatrix();
+      b.built.multiplyMatrices(from,b.joint.matrix);
+    }
+    model.updateMatrixWorld(true);
+  }
+
+  // Точка взгляда. В сторону герой смотрит на уровне своих глаз.
+  look(eye,angle,lift) {
+    this.head.getWorldPosition(spot);
+    to.subVectors(eye,spot);
+    to.y=(to.y+lift)*(1-Math.min(1,Math.abs(angle)*1.6));
+    return to.applyAxisAngle(UP,angle).add(spot);
+  }
+
+  // Поворачиваем лицо к цели на долю угла. Остаток движения головы
   // остаётся от клипа, поэтому взгляд живой, без стеклянной неподвижности.
-  face(bone,eye,weight) {
+  face(bone,target,weight) {
     bone.getWorldQuaternion(world);
     bone.getWorldPosition(spot);
     ahead.set(0,0,1).applyQuaternion(world);
-    to.subVectors(eye,spot).normalize();
-    turn.setFromUnitVectors(ahead,to);
-    turn.slerpQuaternions(rest.identity(),turn,weight);
+    to.copy(target).sub(spot).normalize();
+    turn.setFromUnitVectors(ahead,to).slerp(rest.identity(),1-weight);
     world.premultiply(turn);
     bone.parent.getWorldQuaternion(rest).invert();
     bone.quaternion.multiplyQuaternions(rest,world);
@@ -84,17 +142,19 @@ export class CoverScene {
     this.m=match;
     this.eye=new THREE.Vector3();
     this.turn=new THREE.Quaternion();
-    this.cast=match.teams.map(team=>new Stance(
-      team.players.find(p=>p.number===team.data.cover)||team.players[team.players.length-1]));
+    this.cast=match.teams.map((team,i)=>new Stance(
+      team.players.find(p=>p.number===team.data.cover)||team.players[team.players.length-1],i===1));
     const stars=this.cast.map(s=>s.p), crew=match.officials;
     this.extras=[...match.roster,crew.referee.body,...crew.lines.map(l=>l.body),match.changes.ref]
       .filter(p=>p && !stars.includes(p));
     this.hidden=[];
   }
 
-  // Кадр зависит только от времени и пропорций экрана. Картинка в меню
-  // чистая, строки и шум кинескопа начинаются вместе с матчем.
-  show(camera,look,t,crt,light) {
+  // Кадр зависит только от времени и формы экрана. edge задаёт правый край
+  // меню в долях ширины. Под листом настроек (sheet) остаётся правый герой,
+  // левого лист закрыл бы до колен. Картинка здесь чистая, строки и шум
+  // кинескопа начинаются вместе с матчем.
+  show(camera,look,t,crt,light,edge=0,sheet=false) {
     const C=CONFIG.cover,aspect=camera.aspect,V=aspect<1?C.tall:C.wide,m=this.m;
     const U=crt.material.uniforms;
     this.lens=LENS.map(key=>U[key].value);
@@ -103,37 +163,47 @@ export class CoverScene {
     U.uBloom.value*=C.bloom;
     // Снимаем людей, а не поле: под мачтами белая форма иначе выгорает.
     U.uExposure.value*=C.exposure[light.mode] ?? 1;
+    // Трибуны за спинами размыты сильнее, чем в эфире. Меню и лица спорят
+    // за внимание, пёстрой толпе в этом споре участвовать незачем.
+    this.glass=CONFIG.render.lens;
+    CONFIG.render.lens=C.lens;
     this.showing=true;
     this.eye.copy(camera.position);
     this.turn.copy(camera.quaternion);
     this.fov=camera.fov;
     this.clock=m.replay.elapsed;
     m.replay.elapsed+=t;
-    for(const p of this.extras)if(p.group.visible){
+    for(const p of sheet?[...this.extras,this.cast[0].p]:this.extras)if(p.group.visible){
       p.group.visible=false;
       this.hidden.push(p);
     }
     const [px,pz,side]=C.place[light.mode]||C.place.day;
     const cos=Math.cos(side),sin=Math.sin(side);
     const field=(x,z)=>[px+x*cos+z*sin,pz-x*sin+z*cos];
-    // На узком широком экране отступаем, чтобы оба вошли над подписями.
+    // Двое стоят посередине свободной от меню части экрана. Если с руками
+    // им там тесно, камера отступает.
     const [a,b]=C.heroes,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
     const w=2*Math.PI*t/C.drift.time;
-    const back=V.distance*Math.max(1,V.aspect/aspect);
+    const half=Math.tan(V.fov*Math.PI/360),free=aspect<1?0:edge;
+    const back=Math.max(V.distance,C.width*V.spread/((1-free)*2*half*aspect));
     const [cx,cz]=field(x+C.drift.x*Math.sin(w),z+back),[ax,az]=field(x,z);
     camera.position.set(cx,V.height+C.drift.y*Math.sin(w*1.37),cz);
     camera.fov=V.fov;
     camera.updateProjectionMatrix();
     look.set(ax,V.aim,az);
     camera.lookAt(look);
-    const half=Math.tan(V.fov*Math.PI/360);
-    camera.rotateY(Math.atan(V.right*half*aspect));
+    camera.rotateY(Math.atan(free*half*aspect));
     camera.rotateX(-Math.atan(V.up*half));
     camera.updateMatrixWorld();
+    const {from,to:till,period,breath}=C.stand,G=C.glance;
     for(const [i,stance] of this.cast.entries()){
-      const [hx,hz,yaw]=C.heroes[i];
-      stance.show(...field(hx,hz),yaw+side,t*C.pace[i]+C.phase[i],camera.position,
-        C.attention*(.5+.5*Math.sin(t*.37+i*2.6))**.5);
+      const [hx,hz,yaw]=C.heroes[i], beat=t*C.pace[i];
+      // По отрезку клипа ходим туда и обратно, без перехода на краях.
+      const at=(from+till)/2+(till-from)/2*Math.sin(2*Math.PI*beat/period+C.phase[i]);
+      const since=((t-G.first[i])%G.every[i]+G.every[i])%G.every[i];
+      const away=s=>smoothstep(s,0,G.turn)*(1-smoothstep(s,G.hold,G.hold+G.turn));
+      stance.show(...field(hx*V.spread,hz),yaw+side,at,breath*Math.sin(beat*1.5+i),camera.position,
+        G.side[i]*away(since),G.side[i]*away(since+G.lead));
     }
     look.set(0,0,-back).applyMatrix4(camera.matrixWorld);
   }
@@ -142,6 +212,7 @@ export class CoverScene {
     if(!this.showing)return;
     this.showing=false;
     for(const [i,key] of LENS.entries())crt.material.uniforms[key].value=this.lens[i];
+    CONFIG.render.lens=this.glass;
     for(const stance of this.cast)stance.restore();
     for(const p of this.hidden)p.group.visible=true;
     this.hidden.length=0;

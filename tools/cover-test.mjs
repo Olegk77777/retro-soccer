@@ -1,6 +1,8 @@
-// Живая обложка без WebGL: настоящая камера и скелет из трёх суставов.
+// Живая обложка без WebGL: настоящая камера, сначала скелет из трёх суставов,
+// затем скелет и клип стойки из модели игры.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {registerHooks} from 'node:module';
 import * as THREE from '../vendor/three.core.js';
 import {CONFIG} from '../src/config.js';
@@ -33,9 +35,9 @@ function player(number,i) {
   ]);
   return {number,group,model,shadow,scanTarget:null,actions:{idle:{getClip:()=>clip}}};
 }
-function stage(aspect) {
+function stage(aspect,make=player) {
   const body=()=>({group:new THREE.Group()});
-  const teams=[9,10].map((cover,t)=>({data:{cover},players:[1,9,10,4].map((n,i)=>player(n,t*4+i))}));
+  const teams=[9,10].map((cover,t)=>({data:{cover},players:[1,9,10,4].map((n,i)=>make(n,t*4+i))}));
   const m={teams,roster:teams.flatMap(t=>t.players),replay:{elapsed:3},changes:{ref:body()},
     officials:{referee:{body:body()},lines:[{body:body()},{body:body()}]}};
   const uniforms={};
@@ -53,7 +55,7 @@ const state=({m,camera,crt})=>({
     ...['Hips','Neck','Head'].flatMap(n=>flat(p.model.getObjectByName('mixamorig'+n)))]),
   crew:[m.officials.referee.body,...m.officials.lines.map(l=>l.body),m.changes.ref].map(b=>b.group.visible),
   time:m.replay.elapsed,camera:[camera.fov,...flat(camera)],
-  tube:Object.values(crt.material.uniforms).map(u=>u.value),
+  tube:Object.values(crt.material.uniforms).map(u=>u.value),lens:CONFIG.render.lens,
 });
 
 test('Кадр обложки не оставляет следов в матче',()=>{
@@ -70,14 +72,15 @@ test('Кадр обложки не оставляет следов в матче
   assert.deepEqual(state(s),before,'повторный возврат ничего не портит');
 });
 
+// Ширина, высота и правый край колонки меню. На вертикальном экране меню снизу.
+const screens=[[1920,1080,.385],[1366,768,.385],[1180,820,.385],[1024,768,.385],[844,390,.51],[667,375,.51],
+  [820,1180,0],[390,844,0],[360,740,0]];
+
 test('Оба лица видны рядом с меню на любом экране и в любое время суток',()=>{
-  // Справа от колонки меню, на вертикальном экране над титром.
-  const screens=[[1920,1080,.385],[1366,768,.385],[1180,820,.385],[1024,768,.385],[844,390,.51],[667,375,.51],
-    [820,1180,0],[390,844,0],[360,740,0]];
   for(const [w,h,column] of screens)for(const mode of Object.keys(CONFIG.cover.place)){
     const s=stage(w/h);
     for(let t=0;t<CONFIG.cover.drift.time;t+=1.7){
-      s.cover.show(s.camera,s.look,t,s.crt,{mode});
+      s.cover.show(s.camera,s.look,t,s.crt,{mode},column);
       for(const {p} of s.cover.cast){
         const at=p.model.getObjectByName('mixamorigHead').getWorldPosition(new THREE.Vector3()).project(s.camera);
         const x=(at.x+1)/2,y=(1-at.y)/2,note=[w,h,mode,p.number,x.toFixed(2),y.toFixed(2)].join(' ');
@@ -86,6 +89,102 @@ test('Оба лица видны рядом с меню на любом экра
       }
       s.cover.restore(s.camera,s.crt);
     }
+  }
+});
+
+// Кости и клип idle из поставляемой модели. Сетка для проверки не нужна.
+const glb=readFileSync(new URL('../models/player.glb',import.meta.url));
+const end=20+glb.readUInt32LE(12),doc=JSON.parse(glb.toString('utf8',20,end));
+function floats(index) {
+  const a=doc.accessors[index],view=doc.bufferViews[a.bufferView];
+  return new Float32Array(glb.buffer,glb.byteOffset+end+8+(view.byteOffset||0)+(a.byteOffset||0),
+    a.count*{SCALAR:1,VEC3:3,VEC4:4}[a.type]);
+}
+const title=node=>node.name.replace(':','');
+const idle=doc.animations.find(a=>a.name==='idle');
+const clip=new THREE.AnimationClip('idle',-1,idle.channels.filter(c=>c.target.path!=='scale').map(({sampler,target})=>{
+  const {input,output}=idle.samplers[sampler],spin=target.path==='rotation';
+  return new (spin?THREE.QuaternionKeyframeTrack:THREE.VectorKeyframeTrack)(
+    title(doc.nodes[target.node])+(spin?'.quaternion':'.position'),[...floats(input)],[...floats(output)]);
+}));
+function footballer(number,i) {
+  const grow=index=>{
+    const data=doc.nodes[index],node=doc.skins[0].joints.includes(index)?new THREE.Bone():new THREE.Object3D();
+    node.name=title(data);
+    if(data.translation)node.position.fromArray(data.translation);
+    if(data.rotation)node.quaternion.fromArray(data.rotation);
+    if(data.scale)node.scale.fromArray(data.scale);
+    for(const child of data.children||[])node.add(grow(child));
+    return node;
+  };
+  const p=player(number,i);
+  p.model.clear();
+  for(const root of doc.scenes[doc.scene].nodes)p.model.add(grow(root));
+  p.model.scale.set(1.04,1.03,1.04);
+  return {...p,actions:{idle:{getClip:()=>clip}}};
+}
+const joints=['Head','LeftHand','RightHand','LeftToeBase','RightToeBase'];
+
+test('Герои стоят на месте, не задевают друг друга и целиком входят в кадр',()=>{
+  for(const [w,h,column] of screens){
+    const s=stage(w/h,footballer),feet=[[],[]];
+    for(let t=0;t<34;t+=.4){
+      s.cover.show(s.camera,s.look,t,s.crt,{mode:'day'},column);
+      const spots=s.cover.cast.map(({p})=>Object.fromEntries(joints.map(name=>
+        [name,p.model.getObjectByName('mixamorig'+name).getWorldPosition(new THREE.Vector3())])));
+      const x=v=>(v.clone().project(s.camera).x+1)/2,note=w+'x'+h+' t='+t.toFixed(1);
+      const [a,b]=spots,palm=.09/(2*Math.tan(s.camera.fov*Math.PI/360)*w/h*s.camera.position.distanceTo(a.Head));
+      for(const v of [a.RightHand,b.LeftHand])assert.ok(x(v)-palm>column && x(v)+palm<1,'рука вышла из кадра '+note);
+      assert.ok(x(b.RightHand)-x(a.LeftHand)>(w>h?palm*2:0),'ближние руки сошлись '+note);
+      for(const [i,spot] of spots.entries())feet[i].push(spot.LeftToeBase,spot.RightToeBase);
+      s.cover.restore(s.camera,s.crt);
+    }
+    for(const list of feet)for(const side of [0,1]){
+      const own=list.filter((v,i)=>i%2===side);
+      for(const axis of 'xz'){
+        const span=Math.max(...own.map(v=>v[axis]))-Math.min(...own.map(v=>v[axis]));
+        assert.ok(span<.035,'стопа едет по газону '+span.toFixed(3));
+      }
+    }
+  }
+});
+
+test('Герои смотрят в объектив и лишь изредка отводят взгляд',()=>{
+  const s=stage(16/9,footballer),{glance}=CONFIG.cover;
+  const ahead=new THREE.Vector3(),at=new THREE.Vector3(),q=new THREE.Quaternion();
+  const away=[0,0],frames=Math.round(60/.25);
+  for(let f=0;f<frames;f++){
+    s.cover.show(s.camera,s.look,f*.25,s.crt,{mode:'day'});
+    for(const [i,{p}] of s.cover.cast.entries()){
+      const head=p.model.getObjectByName('mixamorigHead');
+      head.getWorldPosition(at);
+      head.getWorldQuaternion(q);
+      ahead.set(0,0,1).applyQuaternion(q);
+      const pitch=Math.asin(ahead.y),off=ahead.angleTo(at.subVectors(s.camera.position,at));
+      assert.ok(Math.abs(pitch)<.16,'голова опущена или задрана '+pitch.toFixed(2));
+      assert.ok(off<Math.abs(glance.side[i])+.16,'герой '+i+' отвернулся '+off.toFixed(2));
+      if(off>.2)away[i]++;
+    }
+    s.cover.restore(s.camera,s.crt);
+  }
+  for(const n of away)assert.ok(n>8 && n<frames*.3,'в сторону '+n+' кадров из '+frames);
+});
+
+test('Второй герой зеркален первому',()=>{
+  const s=stage(16/9,footballer),C=CONFIG.cover,own={heroes:C.heroes,phase:C.phase,pace:C.pace,first:C.glance.first,breath:C.stand.breath};
+  Object.assign(C,{heroes:[[-1,0,0],[1,0,0]],phase:[.4,.4],pace:[1,1]});
+  C.glance.first=[1e3,1e3];C.stand.breath=0;
+  try {
+    s.cover.show(s.camera,s.look,3.1,s.crt,{mode:'day'});
+    const at=(i,name)=>s.cover.cast[i].p.model.getObjectByName('mixamorig'+name).getWorldPosition(new THREE.Vector3());
+    for(const [a,b] of [['Hips','Hips'],['LeftHand','RightHand'],['RightHand','LeftHand'],['LeftToeBase','RightToeBase'],['RightForeArm','LeftForeArm']]){
+      const one=at(0,a),two=at(1,b);
+      assert.ok(Math.hypot(one.x+two.x,one.y-two.y,one.z-two.z)<.03,a+' и '+b);
+    }
+    s.cover.restore(s.camera,s.crt);
+  } finally {
+    Object.assign(C,{heroes:own.heroes,phase:own.phase,pace:own.pace});
+    C.glance.first=own.first;C.stand.breath=own.breath;
   }
 });
 

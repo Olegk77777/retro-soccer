@@ -143,7 +143,8 @@ let still=false;
 // Считаем от ЭКРАНА ТЕЛЕВИЗОРА, а не от окна: вокруг него теперь корпус
 // с панелью ручек, и окно заметно шире кадра (src/tvset.js → screenRect).
 let displayDensity;
-let cover=null,onCover=false,coverWait=0,coverLook='';
+let cover=null,menuFrame=false,menuEdge=0,coverTime=0,coverWait=0,coverLook='',coverAge=0;
+const menuColumn=document.querySelector('.menu-column');
 const stillMenu=matchMedia('(prefers-reduced-motion: reduce)');
 const pace=new FramePace();
 const fpsCounter=el('fps-counter'),fpsValue=el('fps-value'),fpsWorst=el('fps-worst');
@@ -176,7 +177,8 @@ function resize() {
   let pixels=measure(height);
   // Под меню хватает площади кадра 1080p. Размер вывода не меняем.
   const menuLines=Math.round(CONFIG.cover.height*Math.sqrt(16/9*h/w));
-  if(onCover && pixels.h>menuLines){
+  if(gateOpen)menuEdge=(menuColumn.getBoundingClientRect().right-r.left)/w;
+  if(menuFrame && pixels.h>menuLines){
     const {outW,outH}=pixels;
     pixels={...measure(menuLines),outW,outH};
   }
@@ -400,31 +402,39 @@ function frame() {
   if(stopped!==input.suspended) { input.clear(); input.suspended=stopped; }
   const countFPS=fps && !stopped && !document.hidden && !match.interval;
   if(!countFPS && fps?.start!=null)resetFPS();
-  // На главном экране стадион живёт под меню. В открытом разделе он стоит.
-  if(onCover!==(gateOpen && lobby.scene)){
-    onCover=!onCover;
-    coverLook='';
+  // Полный размер кадра в меню нужен только показу картинки в настройках.
+  // Остальные разделы буферы не пересоздают.
+  if(menuFrame!==(gateOpen && !previewing())){
+    menuFrame=!menuFrame;
     resize();
   }
-  const livePicture=onCover || previewing();
+  // На главном экране стадион живёт под меню. Под листом настроек стоит
+  // последний кадр, в других разделах стадиона не видно.
+  const onCover=gateOpen && lobby.scene;
+  const backdrop=gateOpen && lobby.settings.opened() && !previewing();
+  const livePicture=onCover || backdrop || previewing();
   if(gateOpen && !livePicture) {
     still=false;
     requestAnimationFrame(frame);
     return;
   }
-  if(onCover) {
-    // Меню хватает 30 кадров, планшет остаётся холодным. Если движение
-    // отключено в системе, рисуем заново только после смены условий.
+  if(onCover || backdrop) {
+    // Меню хватает 30 кадров, планшет остаётся холодным. Неподвижный кадр
+    // рисуем после смены условий и ещё дважды следом. Форма и карты погоды
+    // иногда доезжают позже него.
     coverWait+=dt;
+    const frozen=backdrop || stillMenu.matches;
     const state=['light','weather','sky','shade','roof','kit','wear','pitch-pattern']
-      .map(id=>el('set-'+id).value).join()+canvas.width+'x'+canvas.height;
-    if(coverWait<1/CONFIG.cover.rate-.004 || stillMenu.matches && state===coverLook){
+      .map(id=>el('set-'+id).value).join()+canvas.width+'x'+canvas.height+backdrop;
+    if(state!==coverLook){coverLook=state;coverAge=0;}
+    if(coverWait<(frozen && coverAge ? 1 : 1/CONFIG.cover.rate-.004) || frozen && coverAge>2) {
       requestAnimationFrame(frame);
       return;
     }
     dt=Math.min(.1,coverWait);
     coverWait=0;
-    coverLook=state;
+    coverAge++;
+    if(!frozen)coverTime+=dt;
   }
   // Выход в меню не останавливает опрос геймпада. С тяжёлого кадра в паузе
   // оставляем снимок, пока не нужен показ стадиона, картинки или повтора.
@@ -507,9 +517,9 @@ function frame() {
       stadium.update(dt,match);
       review.refresh();
       drawStadium(t,null,true,null,review.view);
-    } else if(onCover) {
+    } else if(onCover || backdrop) {
       stadium.update(dt,match);
-      cover.show(camera,camLook,t,crt,stadium);
+      cover.show(camera,camLook,coverTime,crt,stadium,menuEdge,backdrop);
       drawStadium(t,null,true,null,cover);
       el('sound-gate').classList.add('live');
     } else {
