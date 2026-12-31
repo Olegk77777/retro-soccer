@@ -97,6 +97,10 @@ export async function checkCupMemory({match:m}=window.DBG) {
     ok(focused(rows()[0][slot]),'После замены фокус на её месте');
     all('.cup-squad-bar button')[0].click();
     ok(!JSON.parse(text).lineup && focused(rows()[0][0]),'Обычный состав возвращается одной кнопкой');
+    rows()[0][10].click();
+    const away=rows()[1].filter(b=>b.querySelector('.far'));
+    ok(away.length && away.every(b=>!b.disabled && !focused(b)),'Вместо форварда предложен игрок атаки, чужие линии помечены');
+    rows()[0][10].click();
     const ahead=restoreCup(catalog,JSON.parse(text));
     recordGame(ahead,{score:[0,0]});
     text=JSON.stringify(saveData(ahead));

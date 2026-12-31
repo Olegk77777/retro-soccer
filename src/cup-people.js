@@ -3,7 +3,7 @@
 import {icon,pressed} from './menu-ui.js';
 import {paintFlag,caption} from './telecast.js';
 import {blankSticker} from './blank-sticker.js';
-import {chronicle,scorers,squadOf,teamSheet,hero} from './cup-memory.js';
+import {apart,chronicle,scorers,squadOf,teamSheet,hero} from './cup-memory.js';
 import {targets,plural} from './cup-targets.js';
 
 export function tag(type,cls='',text='') {
@@ -42,7 +42,8 @@ export function goalBoard(cup,men) {
     const row=tag('div',t.state), mark=tag('i');
     if(t.state!=='open')mark.append(icon(t.state==='done'?'check':'close'));
     row.append(mark,tag('span','',t.man?caption(t.man.name)+t.title.slice(t.man.name.length):t.title));
-    if(t.need!=null && (t.state==='open' || !over))row.append(tag('strong','',t.have+' / '+t.need));
+    const have=t.state==='done' ? Math.min(t.have,t.need) : t.have;
+    if(t.need!=null && (t.state==='open' || !over))row.append(tag('strong','',have+' / '+t.need));
     row.title=t.label+': '+({done:'выполнено',lost:'не удалось',open:'в процессе'})[t.state];
     box.append(row);
   }
@@ -61,7 +62,8 @@ export function readiness(cup,men,ids) {
     line(mine,mine?'Силы основы':'у соперника').append(tag('b','',power+'%'));
   }
   for(const {mine,out,record} of sides)if(out.length){
-    const side=line(mine,mine?'Пропускают':'У соперника нет');
+    const many=out.length>1;
+    const side=line(mine,mine?(many?'Пропускают':'Пропускает'):'У соперника '+(many?'пропускают':'пропускает'));
     for(const p of out){
       const man=tag('b','',caption(p.name));
       man.prepend(card(record(p).why));
@@ -130,28 +132,31 @@ export function scorersView(root,cup,men,team) {
 // Состав на ближайший матч. Сначала место в основе, затем замена.
 export function squadView(root,cup,men,choose) {
   const grid=tag('div','cup-tables cup-squad'), note=tag('p','cup-note'), line=tag('div','cup-squad-bar');
+  const places=squadOf(men,cup.player);
   let picked=null;
-  function row(p,sheet,{slot=null,out=false}={}) {
+  // seat — место на поле, для запасного то, которое сейчас освобождают.
+  function row(p,sheet,{slot=null,seat=null,out=false}={}) {
     const r=sheet.record(p), b=button('',()=>slot==null?swap(p):pick(slot),'squad-row');
+    const far=!!seat && apart(p,seat)>0;
     const power=Math.round(sheet.condition(p)*100), marks=tag('span','squad-marks');
     if(r.goals)marks.append(tag('em','',r.goals));
     if(out)marks.append(card(r.why));
     else if(r.caution)marks.append(card('yellow'));
-    b.append(tag('b','',p.number),tag('i','',points[p.position]),tag('span','squad-man',caption(p.name)),marks,
+    b.append(tag('b','',p.number),tag('i',far?'far':'',points[p.position]),tag('span','squad-man',caption(p.name)),marks,
       tag('strong','',p.rate),tag('small','',out?'пропускает':power+'%'));
     b.style.setProperty('--legs',Math.max(6,(power-85)/15*100)+'%');
     b.classList.toggle('weary',power<94);
     b.setAttribute('aria-label',[p.number,caption(p.name),points[p.position],'рейтинг '+p.rate,
-      out?'пропускает матч, '+reasons[r.why]:'силы '+power+' процентов',r.goals&&goals(r.goals),!out&&r.caution&&'есть предупреждение'].filter(Boolean).join(' · '));
+      out?'пропускает матч, '+reasons[r.why]:'силы '+power+' процентов',far&&'не на своей линии',r.goals&&goals(r.goals),!out&&r.caution&&'есть предупреждение'].filter(Boolean).join(' · '));
     if(out){b.classList.add('absent');b.disabled=true;}
     return b;
   }
   // Список перерисован, прежней кнопки нет. Фокус ведёт дальше: выбран
-  // игрок основы — к первой замене, замена сделана — на его место. На
-  // низком экране страница подвинется туда же.
+  // игрок основы — к первой замене на его линию, замена сделана — на его
+  // место. На низком экране страница подвинется туда же.
   function focus(slot){
-    const next=picked==null ? null : grid.querySelector('.ready');
-    (next || grid.querySelectorAll('.squad-row')[slot])?.focus();
+    const ready=[...grid.querySelectorAll('.ready')];
+    (ready.find(b=>!b.querySelector('.far')) || ready[0] || grid.querySelectorAll('.squad-row')[slot]).focus();
   }
   function pick(slot){
     picked=picked===slot?null:slot;
@@ -174,15 +179,15 @@ export function squadView(root,cup,men,choose) {
     first.append(tag('b','cup-head','Основа'));
     rest.append(tag('b','cup-head','Запасные'));
     sheet.xi.forEach((p,i)=>{
-      const b=row(p,sheet,{slot:i});
+      const b=row(p,sheet,{slot:i,seat:places[i]});
       pressed(b,i===picked);
       first.append(b);
     });
-    const keeper=picked===0;
     for(const p of sheet.bench){
-      const b=row(p,sheet);
-      b.disabled=picked==null || keeper!==(p.position==='GK');
-      b.classList.toggle('ready',!b.disabled);
+      const ready=picked!=null && (picked===0)===(p.position==='GK');
+      const b=row(p,sheet,{seat:ready?places[picked]:null});
+      b.disabled=!ready;
+      b.classList.toggle('ready',ready);
       rest.append(b);
     }
     for(const p of sheet.out)rest.append(row(p,sheet,{out:true}));
@@ -195,7 +200,7 @@ export function squadView(root,cup,men,choose) {
   const reset=button('Вернуть обычный',()=>change(null,0),'cup-link');
   line.append(note,reset);
   render();
-  root.append(line,grid,tag('p','cup-note','Проценты — силы на стартовом свистке. Они зависят от минут в двух последних матчах: отдых и ранняя замена возвращают их.'));
+  root.append(line,grid,tag('p','cup-note','Проценты — силы на стартовом свистке. Они зависят от минут в двух последних матчах: отдых и ранняя замена возвращают их. Амплуа выделено, если футболист выйдет не на своей линии.'));
 }
 
 // Наклейка героя. Снимок есть у главных футболистов команд, остальные

@@ -10,6 +10,8 @@ import {endOfPeriod} from './fixture.js';
 const C=CONFIG.cup;
 const row={GK:0,CB:1,FB:1,DM:2,CM:2,AM:3,ST:3};
 const back=p=>row[p.position]<2;
+// Сколько линий между амплуа футболиста и местом в расстановке.
+export const apart=(a,b)=>Math.abs(row[a.position]-row[b.position]);
 const unit=x=>Math.max(0,Math.min(1,x));
 export const groupRounds=cup=>cup.version===3?6:3;
 
@@ -33,7 +35,7 @@ export function lineup(men,missing=new Set(),wish=null) {
   for(const exact of [true,false])for(const i of away){
     const p=xi[i], point=men[i].position;
     if(!missing.has(p.number))continue;
-    const fit=q=>q.rate-200*Math.abs(row[q.position]-row[point]);
+    const fit=q=>q.rate-200*apart(q,men[i]);
     const [best]=bench.filter(q=>exact?q.position===point:(q.position==='GK')===(point==='GK'))
       .sort((a,b)=>fit(b)-fit(a));
     if(!best)continue;
@@ -109,8 +111,7 @@ function invent(game,seats,roll) {
     } else {
       const off=draw(roll,s.field.filter(p=>p.position!=='GK' && !s.on.includes(p.number)),
         p=>1+R.tired*s.tired(p.number)+(s.yellow.includes(p.number)?R.warned:0));
-      const [on]=s.spare.filter(p=>p.position!=='GK').sort((a,b)=>
-        Math.abs(row[a.position]-row[off.position])-Math.abs(row[b.position]-row[off.position]) || b.rate-a.rate);
+      const [on]=s.spare.filter(p=>p.position!=='GK').sort((a,b)=>apart(a,off)-apart(b,off) || b.rate-a.rate);
       if(!on)continue;
       leave(off);
       s.spare.splice(s.spare.indexOf(on),1);

@@ -393,7 +393,9 @@ export function mountCupView(teams,pair,ctrl) {
     else if(key.startsWith('Arrow')){
       const move=key==='ArrowDown'?1:key==='ArrowUp'?-1:0;
       const canScroll=move>0 ? panel.scrollTop+panel.clientHeight<panel.scrollHeight-1 : panel.scrollTop>0;
-      if(move && canScroll && document.activeElement?.closest('.cup-toggle'))panel.scrollTop+=move*panel.clientHeight*.5;
+      // Таблицу под вкладками прокручиваем, в списке состава сразу выбираем.
+      const reading=document.activeElement?.closest('.cup-toggle') && !(move>0 && main.querySelector('.cup-squad'));
+      if(move && canScroll && reading)panel.scrollTop+=move*panel.clientHeight*.5;
       else spatialFocus(panel,key,closeButton);
     }
     else if(key===' ' || key==='Enter'){
