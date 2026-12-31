@@ -186,7 +186,9 @@ export function mountAlbum(menu) {
     const scheme=page==='scheme', {squad,order}=teams[t];
     side=t;
     // У отстранённого вместо навыков открываем того, кто выйдет за него.
+    // За запасного не выходит никто, тогда показываем героя обложки.
     chosen=i<squad.length ? i : order.indexOf(cards(t)[i].number);
+    if(chosen<0)chosen=squad.indexOf(featuredPlayer(teams[t]));
     tab(page);
     const card=scheme ? null : sticker(side,chosen);
     display(side,chosen,scheme,card,page==='moves');
