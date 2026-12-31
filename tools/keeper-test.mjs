@@ -7,7 +7,7 @@ const K=CONFIG.ai.keeper;
 function fixture(s) {
   const gx=-s*CONFIG.field.length/2;
   const man=(x,z)=>({group:{position:{x:gx+s*x,z}},vel:{x:0,z:0}});
-  const team={ownGoalX:gx,side:s,opponents:[],players:[],passComplete:()=>1};
+  const team={ownGoalX:gx,side:s,ai:CONFIG.ai,opponents:[],players:[],passComplete:()=>1};
   const k=Object.assign(man(1.5,0),{team,isKeeper:true,ability:{rush:1,position:0,vision:1,traits:{}}});
   team.players.push(k);
   return {k,team,man,at:(x,z)=>man(x,z).group.position};

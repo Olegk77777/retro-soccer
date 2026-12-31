@@ -12,6 +12,8 @@ import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs, chooseHead } from './headshape.js';
 import { NEUTRAL, shotError, shotPrice, passSkill, execution } from './skills.js';
 import { Fitness } from './fitness.js';
+import { shotFlight } from './fixture.js';
+import { slipPass } from './ai/tactics.js';
 import { airPoint, airRead, firstTimePoint, approaching, cushion, shapeReceive, advanceReceive } from './air-receive.js';
 import { gatherBall, guideMove } from './moves.js';
 import { chipArc } from './chip.js';
@@ -2968,11 +2970,19 @@ export class Player {
     playTouch(this,ball,dirX,dirZ,false,sprint);
   }
 
+  // Вызывается после удара, когда мяч уже летит. Автора полёта знают вратарь,
+  // трибуны и блоки защитников. В протокол идёт только удар по воротам:
+  // той же кнопкой мяч выбивают из своей штрафной.
   recordShot() {
     if (!this.team) return;
-    this.team.match.shotBy = this;
-    this.team.match.fixture?.shot(this.team.match,this);
-    this.team.bump('shot');
+    const m = this.team.match;
+    m.shotBy = this;
+    const {shot,target,z} = shotFlight(m.ball,this.team.attackGoalX);
+    const clear = !shot && !m.restart?.direct;
+    m.fixture?.shot(m,this,target,clear);
+    this.team.bump(clear ? 'clear' : 'shot');
+    if (clear) return;
+    if (z !== undefined && !m.restart) m.otherTeam(this.team).memory?.shot(z,m.ball.mesh.position.z);
     if (this.team.seqPasses >= 3) this.team.bump('shotAfter3');
   }
 
@@ -2999,6 +3009,8 @@ export class Player {
       }
       const corner=cross && this.team?.match.restart?.type==='corner';
       dir=this._scatter(dir,corner ? noise*a.deadBall : noise);
+      // Опека, разворот и усталость. У подачи и диагонали погрешность своя.
+      if(!cross && !(weightError>0)) power*=slipPass(this,ball,dir);
     }
     ball.strike(dir,power,lift,curl,cross?'pass':sound,top);
     return true;
@@ -4746,7 +4758,6 @@ export class Player {
 
     // Ласточка и обычный удар — применяем сразу; клип с кадра контакта
     if (this.team?.match.onDelivery?.(this)===false) return;
-    this.recordShot();
     ball.seq=(ball.seq||0)+1;
     ball.strikeAge=0;
     ball.vel.copy(launch);
@@ -4757,6 +4768,7 @@ export class Player {
     ball.shot = opts.aerial || chip || low ? null : { seq:ball.seq, team:this.team, x:goalX };
     ball.aimHeld = { ...input.move };
     ball.afterTouch = B.afterTouchTime; // докрутка направлением доступна и тут
+    this.recordShot();
     // Клип по типу удара. У головы и удара с лёта клип задан в стиле ЖЁСТКО
     // (st.anim) — там кадр контакта вымерен по риггу и завязан на
     // CONFIG.player.aerial.sync, подменять его нельзя. Наземные удары
@@ -5393,8 +5405,8 @@ export class Player {
     } else if (as.aiVel) {
       ball.vel.copy(as.aiVel);
       if (as.pass) this.team.commitPass(as.pass,this,true);
-      if (as.shot) this.recordShot();
       ball.spin = as.aiSpin || 0;
+      if (as.shot) this.recordShot();
     } else {
       const r = this.shoot(as.charge, as.input, ball, as.gesture,
         {
@@ -5406,8 +5418,8 @@ export class Player {
         });
       ball.aimHeld = { ...as.input.move };
       ball.vel.copy(r.vel);
-      this.recordShot();
       ball.spin = r.spin;
+      this.recordShot();
     }
     if(as.duel) {
       const {incoming,deflect}=as.duel;

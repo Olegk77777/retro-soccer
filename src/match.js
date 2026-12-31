@@ -159,7 +159,7 @@ export class Match {
     this.stats = {
       offside: [0,0], block: [0,0], foul: [0,0], penalty: [0,0],
       yellow:[0,0], red:[0,0],
-      pass: [0, 0], passOk: [0, 0], shot: [0, 0], cross: [0, 0],
+      pass: [0, 0], passOk: [0, 0], shot: [0, 0], clear: [0, 0], cross: [0, 0],
       lob:[0,0], lobOk:[0,0],
       airWon:[0,0], airFoot:[0,0], airThigh:[0,0], airChest:[0,0], airHead:[0,0],
       save: [0, 0], hold: [0, 0], parry: [0, 0], loose: [0, 0], steal: [0, 0],
@@ -434,6 +434,8 @@ export class Match {
       for (const t of this.teams) t.plan='auto';
       for (const p of this._all) this.rest(p);
       this._possFrames = [0,0];
+      for (const t of this.teams) { t.coach.reset(); t.memory.reset(); }
+      this._note=null;
       this._markStats();
       for (const t of this.teams) t.mood=0;
     }
@@ -854,6 +856,11 @@ export class Match {
     if (this.flashTimer > 0) {
       this.flashTimer -= dt;
       if (this.flashTimer <= 0) this.hud.flash.classList.remove('show');
+    } else if (this._note && this.state === 'play' && this.opening > 1.5) {
+      this.hud.flash.textContent = this._note;
+      this.hud.flash.classList.add('show');
+      this.flashTimer = CONFIG.restart.noteTime;
+      this._note = null;
     }
     // Плашка автора гола висит дольше крика — как титр в трансляции
     if (this.goalCardTimer > 0) {
@@ -1636,6 +1643,12 @@ export class Match {
     if(t.players.length<CONFIG.match.discipline.minimum) this.fixture.abandoned=true;
   }
 
+  // Что задумал соперник. Титр тот же, что у аута и углового, поэтому
+  // ждёт, пока место освободится и мяч снова в игре. Зрителю не нужен.
+  announce(text) {
+    if (this.humanTeam && !this.watching) this._note = text;
+  }
+
   settleCards() {
     while(this.book.pending.length) {
       const {player}=this.book.issue(this);
@@ -1938,11 +1951,12 @@ export class Match {
       else p.recordShot();
       this.ball.afterTouch=0;
       if (penalty) {
+        foe.memory.penalty(k.dir,r.team.side);
         this._penaltyFlight=1.35;
         // Решение вратаря фиксируется до того, как он узнает траекторию.
         const dz=humanKeeper ? (r.series ? this.shootout.view.aim() : input.move.z) : r.guess;
         if (Math.abs(dz)>CONFIG.match.penalties.aimFloor) {
-          const G=CONFIG.ai.keeper;
+          const G=foe.ai.keeper;
           foe.keeper.startKeeperDive(0,Math.sign(dz),{
             dur:G.diveTime, speed:G.diveSpeed, recover:G.recover, lift:.23,
             liftIn:.21,face:Math.atan2(foe.side,0),
@@ -1988,8 +2002,7 @@ export class Match {
     r.phase='approach';
     r.t=0;
     r.kick??=aimKick(r,aim,charge);
-    if (penalty && !humanKeeper)
-      r.guess=matchRandom.next()<CONFIG.match.penalties.guessCenter ? 0 : matchRandom.next()<.5 ? -1 : 1;
+    if (penalty && !humanKeeper) r.guess=foe.memory.guess(r.team.side);
   }
 
   updateRestart(dt) {
@@ -2837,6 +2850,7 @@ export class Match {
     };
     const rows = [
       ['УДАРЫ', d('shot', 0), d('shot', 1)],
+      ['В СТВОР', this.fixture.onTarget(0), this.fixture.onTarget(1)],
       ['ВЛАДЕНИЕ', `${poss[0]}%`, `${poss[1]}%`],
       ['ТОЧНОСТЬ ПАСА', acc(0), acc(1)],
       ['ТОЧНО В КАСАНИЕ', d('firstOk',0), d('firstOk',1)],

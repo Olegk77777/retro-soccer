@@ -67,7 +67,7 @@ export function keeperArc(team, b, depth) {
 // Возвращаем точку торможения. Дистанция до форварда сама по себе
 // не повод падать, пока он ведёт мяч и может изменить направление.
 export function breakaway(k,b,engaged) {
-  const K=CONFIG.ai.keeper, C=K.close, team=k.team;
+  const team=k.team, K=team.ai.keeper, C=K.close;
   const x=(b.x-team.ownGoalX)*team.side, d=Math.hypot(x,b.z);
   if (x<=0 || d>K.rushRange*k.ability.rush+(engaged?C.brake:0) ||
       Math.abs(b.z)>=Math.min(K.rushMaxZ,x*1.25+C.corridor)) return null;
