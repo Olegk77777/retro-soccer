@@ -24,7 +24,8 @@ function game() {
   const at=(x,z)=>({group:{position:{x,z}},team:null,isKeeper:false});
   const home={side:1,fieldPlayers:[at(0,0),at(-6,3)]},away={side:-1,fieldPlayers:[at(20,0),at(25,8)]};
   for(const t of [home,away])for(const p of t.fieldPlayers)p.team=t;
-  const input={pass:{held:false},shot:{held:false},touch:{enabled:false,action:null},crossPreview:null,sprint:false,padConnected:false};
+  const input={pass:{held:false},shot:{held:false},touch:{enabled:false,action:null,hand:null},crossPreview:null,sprint:false,
+    padConnected:false,keys:new Set(),_padMove:{x:0,z:0}};
   const m={state:'play',teams:[home,away],humanTeam:home,possession:home,controlled:home.fieldPlayers[0],toucher:home.fieldPlayers[0],
     ball:{mesh:{position:{x:0,z:0}}},input,switchCd:0,watching:false};
   nodes.coach.hidden=true;
@@ -122,4 +123,26 @@ test('Выключенные подсказки молчат, включение
   assert.equal(g.store.coachSeen,undefined);
   g.run(C.gap*2);
   assert.equal(g.shown(),'pass');
+});
+test('Подпись берётся у устройства в руках, а не у подключённого',()=>{
+  const label=()=>nodes.coach.children[0].children[0];
+  const shown=set=>{
+    const g=game();
+    set(g.input);
+    g.run(C.after+C.sure+.2);
+    assert.equal(g.shown(),'pass');
+    return g.coach.device;
+  };
+  assert.equal(shown(i=>{i.padConnected=true;i.keys.add('ArrowRight');}),'keys');
+  assert.equal(shown(i=>{i.padConnected=true;i._padMove.x=.8;}),'pad');
+  assert.equal(shown(i=>{i.touch.enabled=true;i.touch.hand={};}),'touch');
+  assert.ok(label(),'подпись на месте');
+});
+test('Когда всё освоено, модуль ничего не считает',()=>{
+  const g=game();
+  for(const s of steps)g.coach.learn(s.id);
+  g.coach.situation=()=>assert.fail('расчёт больше не нужен');
+  g.coach.watch=()=>assert.fail('слежение больше не нужно');
+  g.run(C.after+C.sure+C.gap*3);
+  assert.equal(g.shown(),null);
 });
