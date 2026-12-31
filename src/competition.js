@@ -54,8 +54,10 @@ export function mountCompetition(menu,pack,{side,mode}) {
     again.hidden=!c;
     if(!c)return;
     const name=c=>kind(c)==='league'?'Лига корон':'Кубок мира';
+    // Строка узкая, полное название стадии в неё не входит.
+    const stage=stagesFor(c)[c.round].split(' · ')[0];
     again.lastChild.textContent=list.length>1?list.map(name).join(' · '):
-      name(c)+' · '+(currentGame(c).bronze?'Матч за 3-е место':stagesFor(c)[c.round]);
+      name(c)+' · '+(currentGame(c).bronze?'3-е место':{'1/8 финала':'1/8','Четвертьфинал':'1/4','Полуфинал':'1/2'}[stage]||stage);
     again.onclick=()=>show(kind(c));
   };
   const update=(event=null)=>{
