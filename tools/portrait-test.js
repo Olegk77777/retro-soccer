@@ -2,7 +2,7 @@
 // (await import('./tools/portrait-test.js')).checkPortrait(DBG)
 import { hairline } from '../src/hair.js';
 import { updateEyes } from '../src/gaze.js';
-import { dressPlayers } from '../src/sleeves.js';
+import { dressPlayers, chooseBody } from '../src/sleeves.js';
 
 export function checkPortrait({match, camera} = window.DBG) {
   const checks = [];
@@ -509,6 +509,8 @@ export async function checkFabric({match:m}) {
   if (m.state!=='intro') throw Error('Нужна новая вкладка');
   const p=m.teams[1].players[2], f=p.cloth, r=m.replay, frame=new FrameBlend(m);
   if (new Set(m.allPlayers.map(o=>o.cloth.pose)).size!==22) throw Error('Чужая форма');
+  // На общем плане у игрока своя короткая сетка. Маску смотрим на полной.
+  chooseBody(p.kitMesh,1);
   const geom=p.kitMesh.geometry, mask=geom.getAttribute('aCloth'), pos=geom.getAttribute('position');
   const pins=new Map(), active=[0,0,0,0];
   for(let i=0;i<pos.count;i++) {

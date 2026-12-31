@@ -2827,6 +2827,8 @@ def bind(points, sections, neck_blend, inseam, laid=None):
             top = ramp(z,1.315,1.478)
             arm = ramp(x,.170-.04*top,.302-.01*top)*ramp(z,1.263,1.367)
             collar = (1-arm)*ramp(x,.078,.221)*ramp(z,1.24,1.443)
+            if laid:   # напуск ниже груди за ключицей не ходит
+                collar *= ramp(on.z,1.221,1.275)
             chest = 1-arm-collar
             upper = ramp(on.z,1.265,1.386)
             out.append({name:weight for name,weight in [
@@ -3001,7 +3003,9 @@ def distant_triangles(doc,blob,primitive,near,hanging):
     key = [same.setdefault(_vkey(Vector(p)),len(same)) for p in accessor_rows(doc,blob,a['POSITION'],'3f')]
     tris = [near[i:i+3] for i in range(0,len(near),3)]
     tex = accessor_rows(doc,blob,a['TEXCOORD_0'],'2f')
-    out = simplify([hanging[i] for i in ids],weights,tex,key,tris,DISTANT_ERROR,smallest=.045)
+    # В бутсе на общем плане десяток пикселей, ей хватает половинной точности.
+    place = [hanging[i]*(.5 if .25<u<.5 and v>.75 else 1.) for i,(u,v) in zip(ids,tex)]
+    out = simplify(place,weights,tex,key,tris,DISTANT_ERROR)
     return [i for t in out for i in t]
 
 

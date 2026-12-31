@@ -12,39 +12,15 @@ import heapq
 import numpy as np
 
 
-def _components(tris, key):
-    """Номер связной детали у каждого треугольника (по общим точкам)."""
-    parent = {}
-    def find(i):
-        while parent.setdefault(i, i) != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-    for t in tris:
-        a = find(key[t[0]])
-        for v in t[1:]:
-            parent[find(key[v])] = a
-    return [find(key[t[0]]) for t in tris]
-
-
-def simplify(points, weights, uv, key, tris, error, smallest=0., blend=.012, slide=3.5):
+def simplify(points, weights, uv, key, tris, error, blend=.012, slide=3.5):
     """points — координаты в рабочей позе, weights — веса костей (N×K),
     uv — развёртка, key — общий номер у копий одной точки, tris — треугольники.
-    error — допустимый отход поверхности в метрах, smallest — детали мельче
-    этого размера убираем целиком, blend — во сколько метров оценивается
-    полная смена кости, slide — во сколько раз дальше может съехать рисунок.
-    Возвращает новый список треугольников."""
+    error — допустимый отход поверхности в метрах, blend — во сколько метров
+    оценивается полная смена кости, slide — во сколько раз дальше может
+    съехать рисунок. Возвращает новый список треугольников."""
     points = np.asarray(points, float)
     uv = np.asarray(uv, float)
     tris = [tuple(int(i) for i in t) for t in tris]
-    if smallest:
-        group = _components(tris, key)
-        box = {}
-        for g, t in zip(group, tris):
-            box.setdefault(g, []).extend(t)
-        size = {g: np.linalg.norm(np.ptp(points[ids], axis=0)) for g, ids in box.items()}
-        tris = [t for g, t in zip(group, tris) if size[g] >= smallest]
-
     place, bone = {}, {}
     for t in tris:
         for v in t:
