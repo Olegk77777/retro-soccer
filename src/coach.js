@@ -130,7 +130,7 @@ export class Coach {
 
   open(step,input) {
     const used=this.device==='pad' && !input.padConnected ? null : this.device;
-    const device=used || (input.padConnected?'pad':input.touch.enabled?'touch':'keys');
+    const device=used || input.device;
     const caption=moves[step.phase][step.row][{touch:1,keys:2,pad:3}[device]];
     this.active=step;
     this.time=this.ready=0;

@@ -262,8 +262,14 @@ export class Input {
     });
 
     this.touch = new TouchPad(this);
-    this.hand = 'keys'; // чем играют сейчас: keys, pad или touch. Туда идёт отдача
+    this.hand = null; // чем играют сейчас: keys, pad или touch. Туда идёт отдача
     window.addEventListener('blur',()=>this.clear());
+  }
+
+  // Чьи кнопки называть на экране. Подключённый, но лежащий рядом геймпад
+  // не отменяет клавиатуру. До первого нажатия судим по меню и по экрану.
+  get device() {
+    return this.hand || (document.body.classList.contains('menu-pad') ? 'pad' : this.touch.enabled ? 'touch' : 'keys');
   }
 
   _rememberAim(x, z) {

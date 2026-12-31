@@ -25,7 +25,8 @@ function game() {
   const home={side:1,fieldPlayers:[at(0,0),at(-6,3)]},away={side:-1,fieldPlayers:[at(20,0),at(25,8)]};
   for(const t of [home,away])for(const p of t.fieldPlayers)p.team=t;
   const input={pass:{held:false},shot:{held:false},touch:{enabled:false,action:null,hand:null},crossPreview:null,sprint:false,
-    padConnected:false,keys:new Set(),_padMove:{x:0,z:0}};
+    padConnected:false,keys:new Set(),_padMove:{x:0,z:0},
+    get device(){return this.touch.enabled?'touch':'keys';}};
   const m={state:'play',teams:[home,away],humanTeam:home,possession:home,controlled:home.fieldPlayers[0],toucher:home.fieldPlayers[0],
     ball:{mesh:{position:{x:0,z:0}}},input,switchCd:0,watching:false};
   nodes.coach.hidden=true;

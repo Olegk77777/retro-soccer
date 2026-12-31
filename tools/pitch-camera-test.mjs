@@ -116,6 +116,23 @@ test('Ручной режим, отсутствие тени, ночной и к
   reset();m.auto=false;assert.equal(m.update(c,light,null,.016,false),1);
 });
 
+test('Крупный план в тени крыши открывает диафрагму по герою',()=>{
+  // Камера на высоте глаз, герой в пяти метрах. Направление взгляда вдоль Z.
+  const shot=(z,toward=1,y=1.6)=>{
+    const e=Array(16).fill(0);e[10]=toward;
+    return {position:{x:0,y,z:z+toward*5},matrixWorld:{elements:e},projectionMatrix:{elements:[0,0,0,0,0,4.8]}};
+  };
+  const read=(c,l=light,focus=5)=>new PitchIris().update(c,l,null,0,true,focus);
+  const shade=read(shot(28)), lit=read(shot(-20)), back=read(shot(-20,-1));
+  assert.ok(shade>1.6&&shade<2,'в тени '+shade);
+  assert.equal(lit,1);
+  assert.ok(back>1.1&&back<shade,'против солнца '+back);
+  assert.equal(read(shot(28),light,0),1,'обычная игра с низкой камеры без поправки');
+  assert.equal(read(shot(28),{...light,state:{...light.state,flood:1}}),1,'под прожекторами');
+  // На высокой точке правит замер общего плана, двойной поправки нет.
+  assert.ok(read(shot(28,1,14))<=shade);
+});
+
 test('При навесе замер не уходит в небо вместе с мячом и не охотится за мячом вне кадра',()=>{
   const m=new PitchIris(),c=view(12);
   const measure=ball=>m.update(c,light,ball,0,true);

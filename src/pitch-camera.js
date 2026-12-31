@@ -37,16 +37,42 @@ export class PitchIris {
     this.stops=0;
   }
 
-  update(camera,light,ball,dt,cut) {
+  // focus — расстояние до героя крупного плана, в игре он равен нулю.
+  update(camera,light,ball,dt,cut,focus=0) {
     const C=CONFIG.render.iris, sun=light?.state;
     const direct=sun && light.plan && this.auto
       ? light.shade*(1-sun.flood)*smooth(.08,1,sun.sun) : 0;
-    const eye=camera.position;
-    const axis=camera.matrixWorld.elements;
-    if(!direct || eye.y<=5 || axis[9]<=.05){
+    const stops=direct && this.pitch(camera,light.plan,sun,ball)+this.hero(camera,light.plan,sun,focus);
+    if(!stops){
       this.stops=0;
       return this.gain=1;
     }
+    // При выходе на солнце прикрываем диафрагму быстрее. На склейке
+    // и при перемотке первый кадр сразу получает экспозицию своего плана.
+    const target=direct*stops, tau=target>this.stops?C.open:C.close;
+    if(cut || dt<0 || dt>.25)this.stops=target;
+    else this.stops+=(target-this.stops)*(-Math.expm1(-dt/tau));
+    return this.gain=2**this.stops;
+  }
+
+  // Камера у бровки снимает человека, фон для неё второстепенен. В тени
+  // крыши оператор открывает диафрагму по герою, солнечный край поля светлеет.
+  // Замер на высоте груди: туда солнце заходит раньше, чем на траву у ног.
+  // С солнцем за спиной лицо героя в собственной тени, поправка вдвое меньше.
+  hero(camera,plan,sun,focus) {
+    const eye=camera.position, axis=camera.matrixWorld.elements;
+    const near=1-smooth(5,14,eye.y);
+    if(!(focus>0) || !near)return 0;
+    const x=eye.x-axis[8]*focus-1.2*sun.x, z=eye.z-axis[10]*focus-1.2*sun.z;
+    const shade=smooth(.06,.96,shadedShare(plan,sun,x,z,1.7));
+    const front=(axis[8]*sun.x+axis[9]+axis[10]*sun.z)/Math.hypot(sun.x,1,sun.z);
+    return CONFIG.render.iris.hero*near*(shade+(1-shade)*.5*smooth(.3,-.4,front));
+  }
+
+  pitch(camera,plan,sun,ball) {
+    const eye=camera.position;
+    const axis=camera.matrixWorld.elements;
+    if(eye.y<=5 || axis[9]<=.05)return 0;
     // Центр картинки на высоте прицела. В полёте учитываем только
     // проекцию мяча на газон. Мяч вне кадра не тянет замер за собой.
     const range=(eye.y-CONFIG.camera.lookHeight)/axis[9];
@@ -60,13 +86,7 @@ export class PitchIris {
     const F=CONFIG.field;
     x=Math.max(-F.length/2,Math.min(F.length/2,x));
     z=Math.max(-F.width/2,Math.min(F.width/2,z));
-    const shade=shadedShare(light.plan,sun,x,z,Math.max(3.4,Math.min(10,half*.48)));
-    const target=C.lift*direct*smooth(5,14,eye.y)*smooth(.06,.96,shade);
-    // При выходе на солнце прикрываем диафрагму быстрее. На склейке
-    // и при перемотке первый кадр сразу получает экспозицию своего плана.
-    const tau=target>this.stops?C.open:C.close;
-    if(cut || dt<0 || dt>.25)this.stops=target;
-    else this.stops+=(target-this.stops)*(-Math.expm1(-dt/tau));
-    return this.gain=2**this.stops;
+    const shade=shadedShare(plan,sun,x,z,Math.max(3.4,Math.min(10,half*.48)));
+    return CONFIG.render.iris.lift*smooth(5,14,eye.y)*smooth(.06,.96,shade);
   }
 }

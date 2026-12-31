@@ -118,9 +118,8 @@ export class PenaltyView {
     el('penalty-label').textContent=label;
     el('penalty-player').textContent=g.taker.team.data.short+'   '+g.taker.number+'   '+g.taker.name;
     el('penalty-help').textContent=this.m.watching ? 'В ВОРОТАХ   '+g.keeper.name :
-      this.attack ? this.m.input.touch.enabled ? 'ЗАЖМИ И ОТПУСТИ В ВОРОТАХ' :
-        this.m.input.padConnected ? 'СТИК · ДЕРЖИ B ДЛЯ СИЛЫ' : '← →   СТОРОНА     D   СИЛА' :
-      this.m.input.touch.enabled ? 'ВЫБЕРИ УГОЛ ВОРОТ' : '← →   БРОСОК ВРАТАРЯ';
+      (this.attack ? {touch:'ЗАЖМИ И ОТПУСТИ В ВОРОТАХ',pad:'СТИК · ДЕРЖИ B ДЛЯ СИЛЫ',keys:'← →   СТОРОНА     D   СИЛА'} :
+        {touch:'ВЫБЕРИ УГОЛ ВОРОТ',pad:'СТИК   БРОСОК ВРАТАРЯ',keys:'← →   БРОСОК ВРАТАРЯ'})[this.m.input.device];
     document.body.dataset.try=this.attack?'shoot':'save';
   }
 

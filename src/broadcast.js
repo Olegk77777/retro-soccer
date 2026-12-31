@@ -1,5 +1,6 @@
 // Объектив и графика выбираются по размеру стекла. Никакого влияния на шаг симуляции.
 import * as THREE from 'three';
+import { passError } from './ai/tactics.js';
 import { CONFIG } from './config.js';
 import { StandCamera } from './stand-camera.js';
 
@@ -60,6 +61,8 @@ export class Broadcast {
     this.lobMark.rotation.x=-Math.PI/2;
     this.lobMark.visible=false;
     scene.add(this.pointer, this.receiver, this.lobMark);
+    this.risk = 0;
+    this.warn = new THREE.Color(CONFIG.camera.glass.risk.color);
     this.clip = new THREE.Vector3();
     this.offset = new THREE.Vector3();
     this.last = null;
@@ -322,6 +325,12 @@ export class Broadcast {
     if (!mate) return;
     this.receiver.visible = true;
     this.placeFlag(this.receiver, mate, camera, G.receiverWidth);
+    // Прижали, корпус не развёрнут, ноги тяжёлые: пас может сорваться.
+    // Метка адресата рыжеет до того, как кнопка нажата.
+    const from = p.group.position, to = mate.group.position;
+    const strain = match.state === 'play' ? passError(p, to.x - from.x, to.z - from.z) : 0;
+    this.risk += (THREE.MathUtils.smoothstep(strain, G.risk.from, G.risk.to) - this.risk) * 0.2;
+    this.receiver.material.color.setScalar(1).lerp(this.warn, this.risk);
   }
 
   placeFlag(a, p, camera, size) {

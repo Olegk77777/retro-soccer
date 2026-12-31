@@ -658,7 +658,7 @@ export class CRTPipeline {
     // Повтор можно листать в обе стороны. Свет его кадра определяется
     // показанным ракурсом, в игре даём камере время на адаптацию.
     const cut=this._cut>0 || focus>0 || dt<0;
-    u.uIris.value=(light?.exposure ?? 1)*this.iris.update(camera,light,ball,dt,cut);
+    u.uIris.value=(light?.exposure ?? 1)*this.iris.update(camera,light,ball,dt,cut,focus);
     pitchTexture?.userData.pan(camera,this.size,cut?0:dt);
     if (dt > 0) {
       this._fieldClock = (this._fieldClock || 0) + Math.min(1, dt * 60);

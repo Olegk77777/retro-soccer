@@ -408,7 +408,8 @@ export async function checkDrillInput({match:m,input}=window.DBG,frame=()=>new P
   try {
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,pad]});
     await frame();
-    for(let i=0;document.activeElement!==el('sg-training') && i<20;i++)await press(13);
+    // На низком экране меню встаёт в два столбца, «Тренировка» — слева от «Составов».
+    for(let i=0;document.activeElement!==el('sg-training') && i<20;i++)await press(document.activeElement===el('sg-roster')?14:13);
     ok(document.activeElement===el('sg-training'),'Геймпад доходит до тренировки');
     await press(0);
     await until(()=>row(),'A открывает список');
