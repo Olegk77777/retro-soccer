@@ -126,9 +126,10 @@ export function presentReport(m) {
 // Четыре главных показателя для паузы. Полная таблица остаётся в протоколе.
 function facts(m) {
   const since=(key,i)=>m.stats[key][i]-(m._statsMark?.[key]?.[i]||0);
-  const [a,b]=m._possFrames,share=a+b?Math.round(100*a/(a+b)):50;
-  const exact=i=>Math.round(100*since('passOk',i)/Math.max(1,since('pass',i)));
-  return [['Удары',since('shot',0),since('shot',1)],['Владение',share,100-share,'%'],
+  // До первого паса доли считать не из чего, в строке остаётся прочерк.
+  const [a,b]=m._possFrames,share=a+b?Math.round(100*a/(a+b)):null;
+  const exact=i=>since('pass',i)?Math.round(100*since('passOk',i)/since('pass',i)):null;
+  return [['Удары',since('shot',0),since('shot',1)],['Владение',share,share===null?null:100-share,'%'],
     ['Точность паса',exact(0),exact(1),'%'],['Нарушения',since('foul',0),since('foul',1)]];
 }
 
@@ -174,7 +175,8 @@ export function mountFixtureControls(m,pauseCard,stepFocus,home) {
         row.className='st-row';
         row.style.setProperty('--a',a/max);
         row.style.setProperty('--b',b/max);
-        for(const [cls,text] of [['st-a',a+unit],['st-label',name],['st-b',b+unit]]){
+        const say=value=>value===null?'—':value+unit;
+        for(const [cls,text] of [['st-a',say(a)],['st-label',name],['st-b',say(b)]]){
           const cell=document.createElement('span');
           cell.className=cls;
           cell.textContent=text;

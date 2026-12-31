@@ -12,9 +12,13 @@
 
 /* Афиша до готовности стадиона. */
 .cover-poster, .arena, .squad-art, .air, .veil { position:absolute; inset:0; pointer-events:none; }
-.cover-poster { z-index:-2; overflow:hidden; background:var(--night); transition:opacity .5s ease,visibility 0s .5s; }
+/* Сначала уходят люди с афиши, затем под ней открывается стадион. Вместе
+   они двоились бы с живыми героями. */
+.cover-poster { z-index:-2; overflow:hidden; background:var(--night); transition:opacity .4s ease .14s,visibility 0s .54s; }
+.squad-art { transition:opacity .16s; }
 #sound-gate.live { background:none; }
 .live .cover-poster { opacity:0; visibility:hidden; }
+.live .squad-art { opacity:0; }
 .arena { background:url(../textures/tv/arena.webp) 50% 70% / cover; opacity:.8; }
 .runner { position:absolute; height:auto; transition:opacity .2s; }
 .new-pair .runner { opacity:0; }
@@ -324,6 +328,11 @@ body:not(.menu-pad) .key-hints [data-for=pad], .menu-pad .key-hints [data-for=ke
   #side-modes button:not([value=watch]) { font-size:min(6.2cqw,30px); }
   #cover-pair button { padding-left:.8em; gap:.4em; }
   #side-modes button:not([value=watch]) span { right:.8em; }
+}
+/* Самый узкий телефон. «Аль-Джабен» и метка «Вы» стоят рядом впритык. */
+@container (max-width:380px) and (max-aspect-ratio:1/1) {
+  #cover-pair button { padding-left:.7em; font-size:13px; gap:.34em; }
+  #side-modes button:not([value=watch]) span { right:.5em; }
 }
 @container (max-height:560px) {
   #cover-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 8px; }

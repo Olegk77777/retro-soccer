@@ -2,6 +2,7 @@
 // все экраны меню и меряет то, что видит игрок: буквы не мельче 12 точек,
 // цель под палец от 44, подписи целиком. В конце матч стоит на паузе.
 // await (await import('./tools/menu-size-test.js')).checkMenuSize(DBG)
+import {steps} from '../src/coach.js';
 const el=id=>document.getElementById(id);
 const all=s=>[...document.querySelectorAll(s)];
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
@@ -71,7 +72,7 @@ export function measure(touch=document.body.classList.contains('touch')) {
   return bad;
 }
 
-export async function checkMenuSize({match:m}=window.DBG) {
+export async function checkMenuSize({match:m,coach,input}=window.DBG) {
   const checks=[],bad=[];
   if(m.state!=='intro')throw Error('Нужна обложка до старта матча');
   const look=async(name,wait=320)=>{
@@ -83,10 +84,19 @@ export async function checkMenuSize({match:m}=window.DBG) {
   await look('Обложка');
   tap('sg-weather');await look('Условия');tap('quick-done');
   tap('sg-penalties');await look('Пенальти');tap('pens-close');
+  // Фото героя целиком внутри карточки. Волосы начинаются в 5% от верха снимка.
+  const cards=()=>all('.cup-side').map(card=>{
+    const photo=card.querySelector('.cup-photo').getBoundingClientRect(),name=card.querySelector('h3').getBoundingClientRect();
+    if(photo.height && photo.top+photo.height*.05<card.getBoundingClientRect().top)bad.push('У героя срезана голова · '+card.querySelector('h3').textContent);
+    return [photo.top,photo.left,name.top];
+  });
   tap('sg-match');await look('Выбор хозяев');
+  const was=cards();
   document.querySelector('.cup-scout .primary').click();await look('Выбор гостей');
-  tap('cup-tab');await look('Кубок мира');
-  tap('league-tab');await look('Лига корон');tap('cup-close');
+  if(cards().some((card,i)=>card.some((v,k)=>Math.abs(v-was[i][k])>1.5)))bad.push('Карточки команд сдвинулись при смене стороны');
+  tap('cup-tab');await look('Кубок мира');if(el('cup-content').querySelector('.cup-side'))cards();
+  tap('league-tab');await look('Лига корон');if(el('cup-content').querySelector('.cup-side'))cards();
+  tap('cup-close');
   for(let i=0;i<3 && !el('competitions').hidden;i++)tap('cup-close');
   tap('sg-roster');await look('Составы');
   tap('book-cards');await look('Альбом',900);
@@ -102,6 +112,19 @@ export async function checkMenuSize({match:m}=window.DBG) {
   if(el('sg-sound').getAttribute('aria-pressed')==='true')tap('sg-sound');
   tap('sg-yes');await look('Составы в эфире',900);
   tap('intro-skip');await look('Матч',1500);
+  // Подсказка первого матча висит рядом с табло, паузой и мини-картой.
+  coach.step=()=>{};
+  for(const step of steps){
+    coach.close();coach.open(step,input);
+    await look('Подсказка · '+step.text,450);
+    const a=el('coach').getBoundingClientRect();
+    if([...el('coach').children].some(n=>n.getBoundingClientRect().right>a.right))bad.push('Подсказка «'+step.text+'» шире своей плашки');
+    for(const id of ['scoreboard','touch-pause','radar']){
+      const b=el(id).getBoundingClientRect();
+      if(a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top)bad.push('Подсказка «'+step.text+'» задевает '+id);
+    }
+  }
+  coach.close();delete coach.step;
   tap('touch-pause');await look('Пауза');
   tap('pause-report');await look('Протокол');tap('report-next');
   if(el('pause-card').hidden)tap('touch-pause');

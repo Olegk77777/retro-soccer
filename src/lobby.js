@@ -183,8 +183,20 @@ function teams(pack) {
     paintFlag(b.querySelector('i'),team);
     paintFlag(flags[i],team);
   }
+  fitPair();
   side(gate.dataset.side);
 }
+// Пара в главной кнопке всегда читается целиком. «Саудовская Аравия —
+// Нидерланды» вдвое длиннее «Чили — Иран», поэтому размер буквы считаем
+// по месту. Шрифт и ширина кнопки могут измениться позже текста.
+function fitPair() {
+  const names=el('sg-teams'),line=names.parentNode;
+  line.style.fontSize='';
+  const need=names.scrollWidth,room=names.clientWidth;
+  if(need>room)line.style.fontSize=Math.max(12,parseFloat(getComputedStyle(line).fontSize)*room/need*.985).toFixed(2)+'px';
+}
+new ResizeObserver(fitPair).observe(launch);
+document.fonts?.addEventListener?.('loadingdone',fitPair);
 
 // --- Параметры матча ---
 const groups={level:'difficulty',duration:'duration',light:'light',weather:'weather'};

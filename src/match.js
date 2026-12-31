@@ -717,8 +717,6 @@ export class Match {
       kt.commitPass({mate:second,target,kind:'centre'},first);
       if (kt===this.humanTeam) this.setControlled(first,0);
       this.state='play';
-      if(kt===this.humanTeam && this.input.touch?.enabled && !this.input.padConnected && this.clock===0)
-        this._setTempHint('НАВЕС · СМАХНИ С ПАСА В НУЖНУЮ СТОРОНУ',3);
     }
   }
 
@@ -2737,12 +2735,12 @@ export class Match {
     poss.push(100 - poss[0]);
     const acc = (i) => {
       const p = d('pass', i);
-      return p > 0 ? Math.round((d('passOk', i) / p) * 100) : 0;
+      return p > 0 ? `${Math.round((d('passOk', i) / p) * 100)}%` : '—'; // паса ещё не было
     };
     const rows = [
       ['УДАРЫ', d('shot', 0), d('shot', 1)],
       ['ВЛАДЕНИЕ', `${poss[0]}%`, `${poss[1]}%`],
-      ['ТОЧНОСТЬ ПАСА', `${acc(0)}%`, `${acc(1)}%`],
+      ['ТОЧНОСТЬ ПАСА', acc(0), acc(1)],
       ['ТОЧНО В КАСАНИЕ', d('firstOk',0), d('firstOk',1)],
       ['СЕЙВЫ', d('save', 0), d('save', 1)],
       ['БЛОКИ', d('block',0), d('block',1)],
@@ -2752,8 +2750,8 @@ export class Match {
     ];
     body.innerHTML = rows.map(([label, a, b]) => {
       // У процентов постоянная шкала. У счётчиков максимум задаёт лидер строки.
-      const left=parseInt(a,10),right=parseInt(b,10);
-      const max=String(a).endsWith('%')?100:Math.max(1,left,right);
+      const left=parseInt(a,10)||0,right=parseInt(b,10)||0;
+      const max=/%/.test(`${a}${b}`)?100:Math.max(1,left,right);
       return `<div class="st-row" style="--a:${left/max};--b:${right/max}"><span class="st-a">${a}</span>`+
         `<span class="st-label">${label}</span><span class="st-b">${b}</span></div>`;
     }).join('');

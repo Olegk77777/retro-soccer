@@ -24,7 +24,8 @@ function game() {
   const at=(x,z)=>({group:{position:{x,z}},team:null,isKeeper:false});
   const home={side:1,fieldPlayers:[at(0,0),at(-6,3)]},away={side:-1,fieldPlayers:[at(20,0),at(25,8)]};
   for(const t of [home,away])for(const p of t.fieldPlayers)p.team=t;
-  const input={pass:{held:false},shot:{held:false},touch:{enabled:false,action:null},crossPreview:null,sprint:false,padConnected:false};
+  const input={pass:{held:false},shot:{held:false},touch:{enabled:false,action:null,hand:null},crossPreview:null,sprint:false,
+    padConnected:false,keys:new Set(),_padMove:{x:0,z:0}};
   const m={state:'play',teams:[home,away],humanTeam:home,possession:home,controlled:home.fieldPlayers[0],toucher:home.fieldPlayers[0],
     ball:{mesh:{position:{x:0,z:0}}},input,switchCd:0,watching:false};
   nodes.coach.hidden=true;
@@ -81,6 +82,33 @@ test('В обороне подсказан отбор, а потеря мяча 
   g.input.shot.held=true;g.run(.1);
   assert.equal(nodes.coach.className,'done');
 });
+test('Отбор подсказан и тогда, когда соперник на бегу отпустил мяч от ноги',()=>{
+  const g=game(),rival=g.away.fieldPlayers[0];
+  g.m.possession=g.away;g.m.ball.mesh.position.x=3;
+  for(let t=0;t<C.after+C.sure+.3;t+=.2){g.m.toucher=g.m.toucher?null:rival;g.run(.2);}
+  assert.equal(g.shown(),'tackle');
+  const k=game();
+  k.m.possession=k.away;k.m.ball.mesh.position.x=3;
+  k.m.toucher={...k.away.fieldPlayers[0],isKeeper:true};
+  k.run(C.after+C.sure+1);
+  assert.equal(k.shown(),null,'У вратаря с мячом отбирать нечего');
+});
+test('На сенсоре подсказка уходит вместе с кнопкой, которую называла',()=>{
+  const g=game();
+  g.input.touch.enabled=true;
+  g.run(C.after+C.sure+.2);
+  assert.equal(g.shown(),'pass');
+  assert.ok(nodes.key.marks.has('coach-key'),'Кнопка подсвечена');
+  g.m.possession=g.away;g.run(dt);
+  assert.equal(g.shown(),null);
+  assert.ok(!nodes.key.marks.has('coach-key'));
+});
+test('На сенсоре имя кнопки не повторяем, жест поясняем',()=>{
+  const g=game();
+  g.input.touch.enabled=true;
+  const name=id=>{g.coach.close();g.coach.open(steps.find(s=>s.id===id),g.input);return nodes.coach.children[1].textContent;};
+  assert.deepEqual(['pass','switch','tackle','cross'].map(name),['','','','Навес']);
+});
 test('В титрах, на стандарте, в серии и у зрителя подсказки молчат',()=>{
   for(const change of [m=>m.state='restart',m=>m.shootout={},m=>m.watching=true,m=>m.inCut={},()=>nodes.hint.textContent='ШТРАФНОЙ']){
     const g=game();
@@ -101,4 +129,26 @@ test('Выключенные подсказки молчат, включение
   assert.equal(g.store.coachSeen,undefined);
   g.run(C.gap*2);
   assert.equal(g.shown(),'pass');
+});
+test('Подпись берётся у устройства в руках, а не у подключённого',()=>{
+  const label=()=>nodes.coach.children[0].children[0];
+  const shown=set=>{
+    const g=game();
+    set(g.input);
+    g.run(C.after+C.sure+.2);
+    assert.equal(g.shown(),'pass');
+    return g.coach.device;
+  };
+  assert.equal(shown(i=>{i.padConnected=true;i.keys.add('ArrowRight');}),'keys');
+  assert.equal(shown(i=>{i.padConnected=true;i._padMove.x=.8;}),'pad');
+  assert.equal(shown(i=>{i.touch.enabled=true;i.touch.hand={};}),'touch');
+  assert.ok(label(),'подпись на месте');
+});
+test('Когда всё освоено, модуль ничего не считает',()=>{
+  const g=game();
+  for(const s of steps)g.coach.learn(s.id);
+  g.coach.situation=()=>assert.fail('расчёт больше не нужен');
+  g.coach.watch=()=>assert.fail('слежение больше не нужно');
+  g.run(C.after+C.sure+C.gap*3);
+  assert.equal(g.shown(),null);
 });
