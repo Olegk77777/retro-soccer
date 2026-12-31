@@ -69,9 +69,10 @@ export class Coach {
     const p=m.controlled,b=m.ball.mesh.position,o=p.group.position;
     const far=q=>Math.hypot(q.group.position.x-o.x,q.group.position.z-o.z);
     const toBall=q=>Math.hypot(q.group.position.x-b.x,q.group.position.z-b.z);
-    const foe=m.teams.find(t=>t!==m.humanTeam);
+    const foe=m.teams.find(t=>t!==m.humanTeam),holder=m.toucher;
     return {
-      mine:m.toucher===p && !p.isKeeper,rival:m.toucher?.team===foe && !m.toucher.isKeeper,
+      // На бегу мяч то и дело отрывается от ноги соперника, момент для отбора остаётся.
+      mine:holder===p && !p.isKeeper,rival:!holder || holder.team===foe && !holder.isKeeper,
       foe:Math.min(...foe.fieldPlayers.map(far)),ball:toBall(p),
       mate:Math.min(...m.humanTeam.fieldPlayers.filter(q=>q!==p).map(toBall)),
       goal:Math.hypot(p.team.side*CONFIG.field.length/2-o.x,o.z),wide:Math.abs(o.z),

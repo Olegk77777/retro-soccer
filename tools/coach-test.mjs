@@ -81,6 +81,17 @@ test('В обороне подсказан отбор, а потеря мяча 
   g.input.shot.held=true;g.run(.1);
   assert.equal(nodes.coach.className,'done');
 });
+test('Отбор подсказан и тогда, когда соперник на бегу отпустил мяч от ноги',()=>{
+  const g=game(),rival=g.away.fieldPlayers[0];
+  g.m.possession=g.away;g.m.ball.mesh.position.x=3;
+  for(let t=0;t<C.after+C.sure+.3;t+=.2){g.m.toucher=g.m.toucher?null:rival;g.run(.2);}
+  assert.equal(g.shown(),'tackle');
+  const k=game();
+  k.m.possession=k.away;k.m.ball.mesh.position.x=3;
+  k.m.toucher={...k.away.fieldPlayers[0],isKeeper:true};
+  k.run(C.after+C.sure+1);
+  assert.equal(k.shown(),null,'У вратаря с мячом отбирать нечего');
+});
 test('В титрах, на стандарте, в серии и у зрителя подсказки молчат',()=>{
   for(const change of [m=>m.state='restart',m=>m.shootout={},m=>m.watching=true,m=>m.inCut={},()=>nodes.hint.textContent='ШТРАФНОЙ']){
     const g=game();
