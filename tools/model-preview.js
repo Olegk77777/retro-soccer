@@ -15,7 +15,7 @@ import { updateCloth } from '../src/cloth.js';
 import { BodyBlend } from '../src/frame-blend.js';
 import { initRim, updateRim, rimRig } from '../src/rimlight.js';
 import { lightRig } from '../src/stadium-light.js';
-import { makePanel } from './gnm-panel.js?v=play142';
+import { makePanel } from './gnm-panel.js?v=arena161';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
