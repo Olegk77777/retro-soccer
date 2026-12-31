@@ -42,7 +42,7 @@ function pitch(s,mine,theirs,extra={}) {
 }
 
 for(const s of [1,-1]) {
-  const lane=()=>({dx:s,dz:0,toGoal:50,openRoad:false,free:3,road:3});
+  const lane=()=>({dx:s,dz:0,toGoal:50,wide:false,openRoad:false,free:3,road:3});
 
   test('Соперник закрыл дорогу: владелец уходит в свободную сторону и не меняет её на каждом такте '+s,()=>{
     const p=player(s,0,0), foes=[player(s,2.6,-.9),player(s,3.4,-4.2)];
@@ -64,7 +64,7 @@ for(const s of [1,-1]) {
     const way=lane();
     assert.equal(keepBall(p,way,1.1),'shield');
     assert.ok(way.dx*s<-.5);
-    for(const change of [{toGoal:20},{openRoad:true}])
+    for(const change of [{toGoal:20},{wide:true},{openRoad:true}])
       assert.equal(keepBall(p,{...lane(),...change},1.1),null);
     a.phase='COUNTER';
     assert.equal(keepBall(p,lane(),1.1),null);

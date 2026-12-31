@@ -77,8 +77,10 @@ export function keepBall(p, lane, oppD) {
   const K = CONFIG.ai.keep, team = p.team;
   // Преследователь сзади не повод разворачиваться: пока впереди свободно, бежим.
   // Вплотную к сопернику курс отклоняется назад, и такая свобода не в счёт.
+  // На фланге в чужой трети тоже идём вперёд: кто закрывает там мяч от
+  // бегущего на него человека, перестаёт угрожать воротам.
   if (!(K.near > 0) || oppD > K.near || (lane.free > K.open && lane.dx * team.side > 0) ||
-      lane.toGoal < K.goal || lane.openRoad || team.phase === 'COUNTER' ||
+      lane.toGoal < K.goal || lane.wide || lane.openRoad || team.phase === 'COUNTER' ||
       (!(p.ai.keep?.mode && p.ai.keep.t > 0) && squeeze(p, K) > K.close)) {
     if (p.ai.keep) p.ai.keep.mode = null;
     return null;

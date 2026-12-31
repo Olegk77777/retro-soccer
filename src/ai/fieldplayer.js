@@ -1077,7 +1077,7 @@ function carryLane(p, oppD, opp) {
   // никого. Общий гандикап дриблинга (dribbleSpeedFactor) не трогаем — по духу
   // PES дриблинг не должен выигрывать у паса; но и убегать от прессинга после
   // стеночки владелец обязан, иначе весь прогресс мяча упирается в передачу
-  const lane = { dx, dz, free: laneAlong(team, pos, dx, dz), road, toGoal, openRoad, keep: null };
+  const lane = { dx, dz, free: laneAlong(team, pos, dx, dz), road, toGoal, wide, openRoad, keep: null };
   lane.keep = keepBall(p, lane, oppD);
   if (lane.keep) lane.free = laneAlong(team, pos, lane.dx, lane.dz);
   return lane;
