@@ -211,6 +211,8 @@ const face=/* glsl */`
   float skinNear=flesh*close;
   // Румяные губы и полость рта телевизор уводит в малиновый, их бледним сильнее.
   float skinPale=flesh*(1.-rooted)*(1.+.9*vermilion)+1.9*inner, skinRoot=rooted;
+  // В тени рыжеют и тёмные корни волос, русые остаются в цвет прядей.
+  float skinDusk=min(1.,skinPale+rooted*(1.-smoothstep(.02,.06,uHairRoot.g)));
   float skinCurve=flesh*mix(uSkinSoft.w,1.,vColor.a);
   float skinWet=clamp(max(uWet,.55*uAct.w)+.8*wetLip,0.,1.);
   float skinDry=clamp(.85*stubble+.6*ear,0.,1.), skinBlur=smoothstep(.06,.6,mm);
@@ -241,7 +243,7 @@ const face=/* glsl */`
 `;
 
 const limb=/* glsl */`
-  float skinNear=covered ? 0. : skinClose, skinPale=covered ? 0. : 1., skinRoot=0.;
+  float skinNear=covered ? 0. : skinClose, skinPale=covered ? 0. : 1., skinRoot=0., skinDusk=skinPale;
   float skinCurve=covered ? 0. : (vDigit.x>.1 ? .95 : .52);
   float skinWet=uWet, skinDry=.22*(1.-nailLight), skinBlur=1.-.7*skinFine;
   skinOil=covered ? 0. : (.74+.9*nailLight)*(1.+.45*skinWet)*smoothstep(.30,.85,vColor.g);
@@ -271,7 +273,7 @@ const end=studio=>/* glsl */`
     // рыжеет. Как на плёнке, чем темнее место, тем меньше в нём цвета.
     vec3 seen=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+totalEmissiveRadiance;
     reflectedLight.indirectDiffuse+=(skinFade(seen,1.)-seen)*
-      min(1.,skinPale+skinRoot)*uSkinAir.z*(1.-smoothstep(0.,.22,dot(seen,vec3(.2126,.7152,.0722))));`}
+      skinDusk*uSkinAir.z*(1.-smoothstep(0.,.22,dot(seen,vec3(.2126,.7152,.0722))));`}
     ${studio ? '' : contour}
     if(skinNear>.004) {
       vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);

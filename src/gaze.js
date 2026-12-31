@@ -313,10 +313,11 @@ export function eyeShader(shader,mat) {
       float socket=bell((h-1.)/12.)*bell(arc*.82);
       photo*=1.+cheek*vec3(.05,-.02,-.012)-vermilion*vec3(0.,0.,.09);
       skin=mix(skin,photo,amount);
-      if(uPigment.w>.5 && vMapUv.y>1.) {
+      if(vMapUv.y>1.) {
         // Ниже края челюсти карты нет. Её нижний тон, вместе с тенью
-        // щетины, растворяется на горле за три сантиметра.
-        vec3 rim=mix(plain,hem*uPigment.rgb,1.-smoothstep(1.48,1.72,xx));
+        // щетины, растворяется на горле за три сантиметра. То же с нарисованным
+        // лицом, иначе вся шея берёт тёмный тон подбородка.
+        vec3 rim=uPigment.w>.5 ? mix(plain,hem*uPigment.rgb,1.-smoothstep(1.48,1.72,xx)) : skin;
         skin=mix(plain,rim,exp(-.0165*241.*(vMapUv.y-1.)*2.));
       }
       faceTexel.a=mix(faceTexel.a,.135,vThroat);

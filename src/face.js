@@ -704,9 +704,10 @@ export function faceTexture(look = {}, shout = false) {
   // Короткие волосы на коже: цвет корней и доля закрытой ими кожи.
   const short=hairTint('rgb('+hairCol.join()+')'), {root}=CONFIG.player.hair;
   short.multiplyScalar(short.light ? root.fair : root.dark);
-  // Без блика пряди тёмный цвет выглядит рыжее, чем в стрижке.
+  // Без блика пряди тёмный цвет выглядит рыжее, чем в стрижке. Русый сам
+  // тёплый, приглушённый он ложится на висок серой заплатой.
   const grey=.21*short.r+.72*short.g+.07*short.b;
-  short.lerp(new THREE.Color(grey,grey,grey),short.light ? 0 : .27);
+  short.lerp(new THREE.Color(grey,grey,grey),.27*(1-THREE.MathUtils.smoothstep(short.g,.02,.06)));
   tex.userData.hairRoot=new THREE.Vector4(short.r,short.g,short.b,style==='none' ? 0 : style==='afro' ? 2 : 1);
   tex.userData.eyes=new THREE.Vector4(.421+.039*roll(seed,226),rest,tilt,roll(seed,384));
   tex.userData.complexion=new THREE.Color().setRGB(skin[0]/255,skin[1]/255,skin[2]/255,THREE.SRGBColorSpace);
