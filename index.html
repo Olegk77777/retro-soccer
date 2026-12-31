@@ -835,11 +835,12 @@
       </nav>
       <div id="setting-body" tabindex="-1">
       <section id="options-play" data-panel="play" aria-label="Матч" hidden>
-        <div class="option"><label for="set-difficulty">Сложность</label><select id="set-difficulty"></select></div>
+        <div class="option"><label for="set-difficulty">Сложность<small>Старшие уровни помнят твои приёмы</small></label><select id="set-difficulty"></select></div>
         <div class="option"><label for="set-duration">Длина тайма<small>Меняется до выхода на поле</small></label><select id="set-duration"><option value="4">2 мин</option><option value="6" selected>3 мин</option><option value="10">5 мин</option><option value="16">8 мин</option></select></div>
         <div class="option scale"><label for="set-tempo">Темп игры<small>Скорость бега и мяча</small></label><div><input id="set-tempo" type="range" min="70" max="110" step="5"><output id="set-tempo-val" for="set-tempo"></output></div></div>
         <div class="option"><label for="set-radar">Мини-карта<small>Игроки за пределами кадра</small></label><select id="set-radar"><option value="1">Вкл</option><option value="0">Выкл</option></select></div>
         <div class="option"><label for="set-kit">Форма</label><select id="set-kit"><option value="auto">По погоде</option><option value="short">Короткий рукав</option><option value="long">Длинный рукав</option><option value="winter">Перчатки</option></select></div>
+        <div class="option"><label for="set-haptics">Вибрация<small>Геймпад и телефон Android</small></label><select id="set-haptics"><option value="1">Полная</option><option value="0.5">Мягкая</option><option value="0">Выкл</option></select></div>
       </section>
       <section id="options-assist" data-panel="assist" aria-label="Помощь" hidden>
         <div class="option scale"><label for="set-assist">Помощь в ударах<small>Доводит мяч в створ</small></label><div><input id="set-assist" type="range" min="10" max="30" step="5"><output id="set-assist-val" for="set-assist"></output></div></div>

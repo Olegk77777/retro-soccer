@@ -258,6 +258,7 @@ export function preferences(menu) {
   });
   range('far','farApproach',CONFIG.camera.farApproach,n=>{CONFIG.camera.farApproach=n;return n+' м';});
   select('radar','radar',(v,g)=>g?.radar.setEnabled(v==='1'));
+  select('haptics','haptics',v=>{CONFIG.haptics.level=+v;});
   menu.flags={};
   for(const [,id] of flags)select(id,id,v=>{menu.flags[id]=v==='1';});
   difficulty(menu,fields);
