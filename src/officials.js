@@ -8,9 +8,18 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { Player } from './player.js';
 
+// Судью показывают крупно, с карточкой в руке. Без портрета лицо у него
+// рисованное и рядом с игроками кукольное. Последний выходит с табло замен.
+const LOOKS=[
+  {face:'p12',skin:'#c49b7c',hair:'thin',hairColor:'#2b2420',iris:'#5a4a38',head:{wide:.10,long:-.42,jaw:.31,profile:-.24,cheek:.42,chin:-.12,lids:[.16,.19]}},
+  {face:'p18',skin:'#b98a63',hair:'short',hairColor:'#1f1712',iris:'#4c3524',head:{wide:.44,long:-.61,jaw:.12,profile:.18,cheek:-.27,chin:.35,lids:[.09,.12]}},
+  {face:'p22',skin:'#c8a184',hair:'short',hairColor:'#5a4632',iris:'#64716f',head:{wide:-.22,long:-.28,jaw:-.35,profile:.33,cheek:.15,chin:.08,lids:[.05,.03]}},
+  {face:'p08',skin:'#b0845c',hair:'thin',hairColor:'#241812',iris:'#54402a',head:{wide:.31,long:-.55,jaw:.44,profile:.07,cheek:.38,chin:.21,lids:[.14,.15]}},
+];
+
 export class Official {
-  constructor(scene, color) {
-    this.body = new Player(scene, {kitColor:color,kitTexture:'./textures/kits/officials.png?v=play142'});
+  constructor(scene, color, n=3) {
+    this.body = new Player(scene, {kitColor:color,kitTexture:'./textures/kits/officials.png?v=play142',look:LOOKS[n]});
     this.vel = new THREE.Vector3();
     this.target = new THREE.Vector3();
     this.face = 0;
@@ -130,8 +139,8 @@ export class Official {
 export class Officials {
   constructor(scene) {
     const O = CONFIG.officials;
-    this.referee = new Official(scene, O.refereeColor);
-    this.lines = [new Official(scene, O.linesmanColor), new Official(scene, O.linesmanColor)];
+    this.referee = new Official(scene, O.refereeColor, 0);
+    this.lines = [new Official(scene, O.linesmanColor, 1), new Official(scene, O.linesmanColor, 2)];
     // Боковые стоят за противоположными бровками и отвечают каждый за свою
     // половину поля — как в настоящей бригаде
     this.lines[0].side = 1;

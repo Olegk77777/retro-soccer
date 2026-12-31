@@ -387,6 +387,7 @@ export class Player {
         mat.userData.expression=new THREE.Vector3();
         mat.userData.action=new THREE.Vector4(0,0,0,0);
         mat.userData.muscles=new THREE.Vector4(0,0,0,0);
+        mat.userData.shapes={value:99};
         mat.emissive.setScalar(EM.skin);
       } else if (src.name === 'kit' && kitTex) {
         mat = new THREE.MeshLambertMaterial({ map: kitTex, emissiveMap: kitTex });
