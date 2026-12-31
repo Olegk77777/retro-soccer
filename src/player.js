@@ -6,7 +6,7 @@ import { matchRandom, sequence } from './match-random.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
-import { drive, closePace, cutAround, atBoot, playTouch, pressMove, rollPush, room, setForTurn, sprintCut, sprintTouchIn, turnShare, turnStep } from './ground.js';
+import { drive, closePace, cutAround, atBoot, playTouch, pressMove, reachFor, rollPush, room, setForTurn, sprintCut, sprintTouchIn, turnShare, turnStep } from './ground.js';
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs, chooseHead } from './headshape.js';
@@ -3864,9 +3864,14 @@ export class Player {
     }
 
     const diving = this.diveT > 0;
+    // Быстрый мяч навстречу стопа встречает там, куда достаёт: такт-другой
+    // ожидания вместо удара на вытянутой ноге, где бутсу дёргало на полметра.
+    const soon = Math.hypot(bp.x+(ball.vel.x-this.vel.x)*dt-this.group.position.x,
+      bp.z+(ball.vel.z-this.vel.z)*dt-this.group.position.z);
+    const early = !wasControlling && soon < dist && soon >= reachFor(this, ball);
     // У самой стопы даём завершить скидку. Иначе за такт до контакта
     // низовой пас назад подменяет её случайным ударом пяткой.
-    if (canKick && !(redirect && air) && !diving && !downed && this.pendingStrike &&
+    if (canKick && !early && !(redirect && air) && !diving && !downed && this.pendingStrike &&
         !(this.pendingStrike.away && owner!==this) &&
         !(turning && this.pendingStrike.type==='shot')) {
       const s = this.pendingStrike;

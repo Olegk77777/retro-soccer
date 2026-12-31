@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CONFIG } from '../src/config.js';
 import { airStep, bounceTurn, dipTo } from '../src/ball-air.js';
-import { predictLanding, flightPath, loftPower } from '../src/ai/steering.js';
+import { predictLanding, flightPath, loftPower, passPower, passTime } from '../src/ai/steering.js';
 import { launchHeight, shotLaunch } from '../src/free-kick.js';
 
 const B = CONFIG.ball, dt = 1/60;
@@ -113,5 +113,30 @@ test('Второе нажатие опускает уже летящий уда�
     assert.ok(top > .5 && top <= B.top.most);
     assert.ok(arrive(top) < arrive(0)-.45, [dist, top, arrive(0), arrive(top)].join(' '));
     assert.ok(arrive(top) > .3);
+  }
+});
+
+test('Мяч катится дальше, а пас приходит за прежнее время', () => {
+  const mode = CONFIG.weather.mode;
+  const roll = v => {
+    let x = 0;
+    for (; v > CONFIG.ball.stopSpeed; v *= CONFIG.ball.rollFriction) x += v/60;
+    return x;
+  };
+  try {
+    CONFIG.weather.mode = 'dry';
+    assert.ok(Math.abs(roll(8)-13.6) < .4, roll(8));
+    // Время прихода при arrive из помощи человеку. Набрано на прежней, вязкой траве.
+    [[10,.78],[15,1.05],[20,1.28],[25,1.47]].forEach(([d,t]) => {
+      const got = passTime(d, passPower(d, CONFIG.ai.humanPass.assist.idealArrive));
+      assert.ok(Math.abs(got-t) < .035, d+' м за '+got);
+    });
+    const dry = roll(8);
+    CONFIG.weather.mode = 'rain';
+    assert.ok(roll(8) > dry);
+    CONFIG.weather.mode = 'snow';
+    assert.ok(roll(8) < dry);
+  } finally {
+    CONFIG.weather.mode = mode;
   }
 });
