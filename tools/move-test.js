@@ -42,7 +42,10 @@ export function checkMoves({match:m, ball, goals, input, CONFIG:C}) {
     airR:[[31,'k']],airL:[[31,'k']],airTap:[[65,'k'],[74,'']],
     airLow:[[1,'k']],airMiss:[[9,'k']],
   };
+  // Здесь важны поза и обман. Терпеливый блок держал бы защитника вне досягаемости.
+  const rhythm=C.ai.defence.rhythm, patience=rhythm.gap;
   try {
+    rhythm.gap=0;
     input.suspended=false;
     // Между двумя шагами можно отпустить оба пальца в любом порядке.
     // Возврат стика раньше на целый шаг — намеренный переступ без направления.
@@ -246,6 +249,7 @@ export function checkMoves({match:m, ball, goals, input, CONFIG:C}) {
     if (errors.length) throw Error(errors.join('\n'));
     return rows;
   } finally {
+    rhythm.gap=patience;
     input.clear();
     input.suspended=suspended;
     matchRandom.next=old;
