@@ -3,6 +3,7 @@
 // Поворачивать смещение после скиннинга нельзя — поднятое бедро
 // тогда уедет вверх, а штанина продолжит двигаться в осях стадиона.
 import * as THREE from 'three';
+import { leather } from './boot.js';
 import { injectRim } from './rimlight.js';
 import { Fabric } from './fabric.js';
 import { contactShader } from './body-light.js';
@@ -149,6 +150,17 @@ const relief = /* glsl */`
       dh+=vec2(dFdx(thread),dFdy(thread));
     }
   }
+  if(boot>.5) {
+    float edge=0.;
+    if(cut<.006) {
+      vec4 hide=bootDetail(vec2(vMapUv.x*4.-1.,4.-4.*vMapUv.y)*vec2(.3035,.11),cut);
+      edge=hide.x;
+      diffuseColor.rgb*=1.-.62*hide.y;
+      diffuseColor.rgb+=hide.z*(.55*diffuseColor.rgb+vec3(.060,.057,.052));
+      scuff=max(scuff,hide.w);
+    }
+    dh=vec2(dFdx(edge),dFdy(edge));
+  }
   #endif
   vec3 sx=-dFdx(vViewPosition), sy=-dFdy(vViewPosition);
   if (seen>0.) {
@@ -250,7 +262,7 @@ function patchCloth(shader) {
     .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n'+deform)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed+=delta; transformed.x+=fitBody(position);');
   shader.fragmentShader='#define KIT_SURFACE\nuniform sampler2D uFoldMap; uniform vec3 uMud; uniform vec4 uDirt[3]; uniform float uSleeve; varying vec3 vCut; varying vec2 vFold;\n'+
-    knit+shader.fragmentShader
+    knit+leather+shader.fragmentShader
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n'+relief)
     .replace('#include <color_fragment>', `
       #include <color_fragment>
@@ -258,6 +270,10 @@ function patchCloth(shader) {
       vec3 dx = fwidth(pCut);
       float cut = length(dx);
       float boot=1.-smoothstep(.103,.119,pCut.y);
+      #ifdef USE_MAP
+        // Язык бутсы выше края гетры, по высоте их не разделить.
+        boot=vMapUv.x>.25 && vMapUv.x<.5 && vMapUv.y>.75 ? 1.:0.;
+      #endif
       float sock=(1.-boot)*(1.-smoothstep(.46,.52,pCut.y));
       float fabric=1.-boot-sock;
       // Напуск футболки перекрывает пояс шорт, по высоте их не различить.
@@ -274,7 +290,7 @@ function patchCloth(shader) {
         float detail = 1.-smoothstep(.004,.024,cut);
         float x = abs(pCut.x), y = pCut.y, z = pCut.z;
         float f = 0.;
-        if (y>.115 && y<.52) {
+        if (boot<.5 && y<.52) {
           // Продольная резинка гетр, отворот и кромка над бутсой.
           float angle = atan(z, x-.092);
           f = .035*cos(angle*68.)*(1.-smoothstep(.001,.004,cut));

@@ -453,10 +453,12 @@ SOCK = [
     (.166, .039, .043,  .003, .002),
     (.157, .037, .040,  .003, .001),
     (.146, .040, .043,  .002, .000),
-    (.136, .038, .042,  .002, .000),
-    (.126, .040, .041,  .002, .000),
-    (.113, .038, .040,  .001, .000),
-    (.092, .037, .039,  .000, .000),
+    (.136, .0375,.0425, .003, .000),
+    (.124, .0380,.0435, .0045,.000),
+    (.110, .0383,.0470, .0045,.000),
+    (.097, .0358,.0497, .0035,.000),
+    (.087, .0312,.0500, .0030,.000),   # край бутсы
+    (.076, .0270,.0500, .0030,.000),
 ]
 SOCK_SHIN_HALF = 52.0    # градусов: полуширина площадки щитка
 SOCK_N = 24
@@ -469,28 +471,54 @@ SOCK_N = 24
 # (фидбек Олега 27.07.2026). Настоящая бутса 44-го размера — 28–29 см, и у неё
 # есть форма: плоская подошва, ВЫСОКИЙ задник, самое широкое место на подушечке
 # под пальцами, покатый подъём и ПРИПОДНЯТЫЙ носок. Носок, лежащий на газоне
-# всей плоскостью, — главный признак тапка вместо бутсы.
+# всей плоскостью, — главный признак тапка вместо бутсы. Концы закруглены:
+# сечения сходятся к торцу по дуге, острой вершины у колодки нет.
 #
-# Поперечное сечение (поперёк колодки −1…1, высота 0…1). Обход начинается с
-# ЦЕНТРА ПОДОШВЫ, идёт наружу, вверх по борту, через верх и вниз по другому.
-# Низ плоский — на нём стоит фигура; борт расширяется книзу, как у колодки.
-BOOT_SECTION = [
-    (0.00, 0.00),
-    (0.85, 0.00),
-    (1.00, 0.05),
-    (1.00, 0.16),
-    (0.94, 0.19),
-    (1.00, 0.44),
-    (0.72, 0.83),
-    (0.00, 1.00),
-    (-0.72, 0.83),
-    (-1.00, 0.44),
-    (-0.94, 0.19),
-    (-1.00, 0.16),
-    (-1.00, 0.05),
-    (-0.85, 0.00),
+# Сечения идут поперёк стопы. Пластина с рантом обходит контур кругом, верх
+# сидит на ней чуть отступя. У щиколотки верх раскрыт: мягкий край заворачивается
+# внутрь, в проём уходит гетра.
+#
+# t, полуширина к другой ноге и наружу, низ пластины, верх, полнота верха
+# (2 — дуга, больше — коробка), край проёма: 0 — сомкнут, 1 — раскрыт.
+BOOT = [
+    (-.0655, .0040, .0040, .0112, .0480, 2.0, 0),
+    (-.0650, .0071, .0072, .0110, .0565, 2.0, 0),
+    (-.0638, .0125, .0127, .0107, .0670, 2.1, 0),
+    (-.0615, .0182, .0186, .0104, .0790, 2.2, 0),
+    (-.0580, .0237, .0242, .0102, .0905, 2.2, 0),
+    (-.0535, .0284, .0290, .0100, .1035, 2.2, 0),   # край задника
+    (-.0505, .0306, .0313, .0100, .1046, 2.2, 1),
+    (-.0455, .0334, .0341, .0100, .1028, 2.2, 1),
+    (-.0370, .0357, .0366, .0100, .0978, 2.2, 1),
+    (-.0260, .0365, .0380, .0101, .0918, 2.2, 1),
+    (-.0130, .0366, .0388, .0103, .0876, 2.2, 1),   # под косточкой
+    ( .0000, .0365, .0395, .0108, .0862, 2.2, 1),
+    ( .0130, .0363, .0402, .0116, .0870, 2.2, 1),
+    ( .0260, .0362, .0409, .0127, .0900, 2.1, 1),
+    ( .0380, .0362, .0415, .0140, .0945, 2.0, 1),
+    ( .0480, .0364, .0420, .0151, .0985, 1.95, 1),
+    ( .0570, .0368, .0427, .0160, .1000, 1.9, 0),
+    ( .0690, .0376, .0436, .0167, .0935, 1.9, 0),   # подъём
+    ( .0830, .0393, .0452, .0166, .0850, 1.95, 0),
+    ( .0990, .0422, .0474, .0151, .0768, 2.0, 0),
+    ( .1160, .0454, .0493, .0126, .0698, 2.1, 0),
+    ( .1330, .0480, .0502, .0106, .0643, 2.2, 0),   # подушечка
+    ( .1510, .0493, .0497, .0099, .0602, 2.3, 0),
+    ( .1690, .0492, .0480, .0100, .0573, 2.4, 0),
+    ( .1860, .0474, .0446, .0107, .0549, 2.45, 0),
+    ( .2010, .0446, .0403, .0119, .0528, 2.45, 0),
+    ( .2130, .0408, .0354, .0134, .0507, 2.4, 0),
+    ( .2230, .0344, .0290, .0152, .0481, 2.3, 0),
+    ( .2305, .0260, .0216, .0168, .0447, 2.2, 0),
+    ( .2352, .0167, .0137, .0180, .0406, 2.1, 0),
+    ( .2374, .0081, .0066, .0187, .0362, 2.0, 0),
+    ( .2380, .0040, .0034, .0190, .0322, 2.0, 0),
 ]
-BOOT_N = len(BOOT_SECTION)
+BOOT_SOLE = 7     # точек от середины подошвы до верха пластины
+BOOT_UPPER = 9    # точек от канавки до середины верха
+BOOT_THROAT = .053, .121   # начало и конец шнуровки
+
+DISTANT_ERROR = .0028   # средний отход поверхности на общем плане, метры
 
 # --- Предохранители плотности ------------------------------------------------
 # Обе сцепки ломаются МОЛЧА: ошибку видно только глазами на готовой фигуре, и
@@ -507,9 +535,9 @@ assert COLLAR_N == TORSO_N, (
 assert (SHIRT_Z0, SHIRT_Z1) == (TORSO[TORSO_LINING][0], TORSO[-1][0]), (
     f'SHIRT_Z0/Z1 = {(SHIRT_Z0, SHIRT_Z1)} разошлись с краями выкройки '
     f'{(TORSO[TORSO_LINING][0], TORSO[-1][0])} — развёртка футболки поедет по высоте.')
-assert (SOCK_Z0, SOCK_Z1) == (SOCK[-1][0], max(row[0] for row in SOCK)), (
-    f'SOCK_Z0/Z1 = {(SOCK_Z0, SOCK_Z1)} разошлись с крайними кольцами гетры '
-    f'{(SOCK[-1][0], max(row[0] for row in SOCK))} — отворот гетры уедет по высоте.')
+assert SOCK_Z1 == max(row[0] for row in SOCK), (
+    f'SOCK_Z1 = {SOCK_Z1} разошёлся с верхним кольцом гетры '
+    f'{max(row[0] for row in SOCK)} — отворот гетры уедет по высоте.')
 # Шорты были единственной зоной без такой страховки, и расхождение УЖЕ было:
 # SHORTS_Z0 стоял 0.735 при подоле 0.745, то есть развёртка ехала на 3 % высоты
 # зоны. Пояс берём у седла, подол — у штанины.
@@ -526,37 +554,6 @@ for _name, _n in (('TORSO_N', TORSO_N), ('SHORTS_N', SHORTS_N)):
         f'{_name} = {_n}: границы зон атласа формы стоят на ±60° и ±120°, и '
         f'попадают на рёбра граней только при N, кратном 6. Иначе грань ляжет '
         f'наполовину в перед, наполовину на бок, и шов формы поедет.')
-
-# (t вдоль стопы, полуширина, низ по Z, верх по Z)
-#
-# Концы НЕ сводятся в точку. Первый заход сужал носок до 1.7 см и пятку до
-# 3 см, крышка садилась почти на вершину — и в профиль бутса читалась дротиком.
-# У настоящей колодки и носок, и пятка ЗАКРУГЛЕНЫ: торцевая крышка остаётся
-# заметной площадкой в 5 см шириной.
-#
-# Верх у щиколотки поднят до 10.5 см и ПЕРЕКРЫВАЕТ низ гетры (9.2 см). Без
-# нахлёста между ними остаётся полуторасантиметровый зазор — на общем плане
-# не видно, а на повторе нога висит в воздухе.
-BOOT = [
-    (-.065, .024, .022, .060),
-    (-.056, .038, .015, .091),
-    (-.033, .044, .010, .113),
-    (-.012, .048, .010, .110),
-    ( .012, .048, .011, .107),
-    ( .043, .046, .014, .108),   # подъём и язычок
-    ( .071, .045, .018, .093),
-    ( .098, .048, .015, .078),
-    ( .128, .053, .010, .065),
-    ( .162, .054, .010, .060),
-    ( .188, .051, .010, .055),
-    ( .210, .045, .012, .050),
-    ( .229, .033, .016, .044),
-    ( .238, .018, .021, .037),
-]
-# Развёртка бутсы кладёт в v АБСОЛЮТНУЮ высоту сечения, а не долю: при доле
-# светлый кант подошвы (нижние ряды зоны) давал 1.27 см у щиколотки, 0.64 у
-# подушечки и 0.17 см на кончике — то есть таял ровно там, куда и смотрят.
-BOOT_V_SPAN = 0.113
 
 # --- Свобода ткани для вершинного шейдера -----------------------------------
 def flutter_torso(z, ny):
@@ -591,6 +588,7 @@ class Build:
         self.collar = set()  # воротник пришит к горловине и при посадке не меняется
         self.inseam = {}   # расстояние вдоль внутреннего шва от развилки до бедра
         self.field = {}    # какие промежуточные сечения можно пропустить на общем плане
+        self.hard = set()  # бутса: форма точная, сглаживание не нужно
         self.faces = []    # ([индексы], материал, [(u,v)…], [(flut, phase)…])
 
     def simplify(self, rings, omit):
@@ -683,7 +681,7 @@ def round_body(b, sections):
     """Один шаг Катмулла — Кларка на теле и форме. Кроим в общих
     физических точках, UV усредняем раздельно по сторонам каждого шва.
     Для согнутых пальцев восстанавливаем дуги по новым точкам.
-    Порядок точек лица, бутсы и подошва остаются прежними."""
+    Лицо и бутсу не трогаем, их сетка уже точная."""
     from collections import defaultdict
     source = b.verts.copy()
     faces, b.faces = b.faces, []
@@ -707,7 +705,7 @@ def round_body(b, sections):
         return vi
 
     for fi,(ids,mat,uv,fl) in enumerate(faces):
-        if mat=='head' or len(ids)!=4 or min(source[i].z for i in ids)<.12:
+        if mat=='head' or len(ids)!=4 or ids[0] in b.hard:
             b.faces.append(faces[fi])
             continue
         center = add(sum((source[i] for i in ids),Vector())*.25,ids)
@@ -2065,7 +2063,7 @@ def build_shorts_leg(b, sign, top):
 
 
 def build_leg(b, sign):
-    """Бедро (кожа) + гетра (кит) + бутса (кит) одной ногой."""
+    """Бедро (кожа), гетра и бутса (форма) одной ногой."""
     hip_x = 0.0885 * sign
     n = THIGH_N
     skin_uv = (0.5, 0.5)
@@ -2143,7 +2141,7 @@ def build_leg(b, sign):
             b.verts[i] = Vector((v.x + hip_x + 0.004 * sign, v.y, v.z))
 
     def sock_fy(z):
-        return (z - SOCK_Z0) / (SOCK_Z1 - SOCK_Z0)
+        return max(0., (z - SOCK_Z0) / (SOCK_Z1 - SOCK_Z0))
 
     for i in range(len(sock) - 1):
         za, zb = SOCK[i][0], SOCK[i + 1][0]
@@ -2163,88 +2161,209 @@ def build_leg(b, sign):
     b.cap(sock[0], 'kit', uv_in(Z_SOCK, 0.5, 0.98), (0.0, 0.0))
     b.cap(sock[-1], 'kit', uv_in(Z_SOCK, 0.5, 0.02), (0.0, 0.0))
 
-    # --- Бутса: система координат стопы ---
-    # Щиколотка (кость Foot) и носок (Toe_End) взяты из рига; ось «вперёд»
-    # почти в -Y, но с небольшим разворотом наружу — берём её из костей.
-    ank = Vector((0.0926 * sign, 0.0137 if sign > 0 else 0.0115, 0.0854))
-    toe = Vector((0.1587 * sign, -0.2643, 0.0015))
-    fwd = Vector((toe.x - ank.x, toe.y - ank.y, 0.0)).normalized()
-    right = Vector((fwd.y, -fwd.x, 0.0))
+    build_boot(b, sign)
+    return thigh, sock
 
-    def boot_ring(t, hw, zbot, ztop):
-        base = ank + fwd * t
-        pts = []
-        for u, v in BOOT_SECTION:
-            pts.append((base.x + right.x * hw * u,
-                        base.y + right.y * hw * u,
-                        zbot + (ztop - zbot) * v))
-        return pts
 
-    boot = [b.ring(boot_ring(t, hw, zb_, zt)) for t, hw, zb_, zt in BOOT]
+def build_boot(b, sign):
+    """Кожаная бутса девяностых: верх на колодке, пластина с рантом, язык,
+    шнурки лентой и десять шипов. Подробности убираем на общем плане."""
+    flat = (0.,0.)
+    # Щиколотка (кость Foot) и носок (Toe_End) взяты из рига. Ось «вперёд»
+    # почти в -Y, с небольшим разворотом наружу.
+    ank = Vector((0.0926 * sign, 0.0137 if sign > 0 else 0.0115, 0.0))
+    toe = Vector((0.1587 * sign, -0.2643, 0.0))
+    fwd = (toe-ank).normalized()
+    inner = Vector((fwd.y, -fwd.x, 0.0)) * sign      # к другой ноге
+    first = len(b.verts)
+    half_pi = math.pi/2
 
-    # Развёртка бутсы: u вдоль колодки (пятка справа, как было у старой сетки),
-    # v — ВЫСОТА сечения. Значит подошва всегда ложится на нижние ряды зоны
-    # атласа, и туда можно нарисовать светлый кант подошвы — примету бутсы 90-х.
-    t0, t1 = BOOT[0][0], BOOT[-1][0]
-    for i in range(len(boot) - 1):
-        fx0 = 1.0 - (BOOT[i][0] - t0) / (t1 - t0)
-        fx1 = 1.0 - (BOOT[i + 1][0] - t0) / (t1 - t0)
-        a, bb = boot[i], boot[i + 1]
-        for k in range(BOOT_N):
-            k1 = (k + 1) % BOOT_N
-            zb0, zt0 = BOOT[i][2], BOOT[i][3]
-            zb1, zt1 = BOOT[i + 1][2], BOOT[i + 1][3]
-            s0, s1 = BOOT_SECTION[k][1], BOOT_SECTION[k1][1]
-            # v — АБСОЛЮТНАЯ высота над газоном, поделённая на верх колодки.
-            va0 = (zb0 + (zt0 - zb0) * s0) / BOOT_V_SPAN
-            va1 = (zb0 + (zt0 - zb0) * s1) / BOOT_V_SPAN
-            vb0 = (zb1 + (zt1 - zb1) * s0) / BOOT_V_SPAN
-            vb1 = (zb1 + (zt1 - zb1) * s1) / BOOT_V_SPAN
-            uvs = [uv_in(Z_BOOT, fx0, va0), uv_in(Z_BOOT, fx0, va1),
-                   uv_in(Z_BOOT, fx1, vb1), uv_in(Z_BOOT, fx1, vb0)]
-            b.face([a[k], a[k1], bb[k1], bb[k]], 'kit', uvs, [(0.0, 0.0)] * 4)
-    b.cap(boot[0], 'kit', uv_in(Z_BOOT, 0.98, 0.45), (0.0, 0.0))
-    b.cap(boot[-1], 'kit', uv_in(Z_BOOT, 0.02, 0.45), (0.0, 0.0))
+    def at(t, across, z):
+        return ank + fwd*t + inner*across + Vector((0,0,z))
+    def row(t):
+        i = next((i for i in range(1,len(BOOT)) if BOOT[i][0]>=t),len(BOOT)-1)
+        return [_sample(BOOT,i,t,j) for j in range(1,7)]
+    def ridge(t, win):
+        return .15*max(0.,win-.012)*_ease(.052,.11,t)     # подъём выше у большого пальца
+    def arch(across, wide, low, top, full):
+        return low+(top-low)*(1.-min(1.,abs(across)/wide)**full)**(1./full)
+
+    # Контур пластины и нормали к нему. По нормали отступают рант и канавка,
+    # поэтому на пятке и носке они идут кругом, а не обрываются.
+    line = [(r[0],r[1]) for r in BOOT]+[(r[0],-r[2]) for r in reversed(BOOT)]
+    away = []
+    for i,(t,x) in enumerate(line):
+        (t0,x0),(t1,x1) = line[i-1],line[(i+1)%len(line)]
+        d = Vector((x1-x0,-(t1-t0)))
+        away.append((-d.normalized()) if d.length else Vector((0,1)))
+    plate = [(-.0045,0.),(-.0014,.0005),(.0006,.0020),(.0011,.0040),(.0002,.0055),(-.0022,.0058)]
+    # По высоте развёртка общая для всех сечений: пластина 0…0.135, дальше
+    # равными шагами до середины верха. Швы на рисунке идут вдоль колодки.
+    rise = [0.,.03,.06,.075,.10,.12,.135]+[.15+.85*k/(BOOT_UPPER-1) for k in range(BOOT_UPPER)]
+    last = len(rise)-1
+
+    def wall(t, w, zb, top, full, opened):
+        """Верх от канавки до середины: (поперёк, высота)."""
+        w -= .0012
+        low = zb+.0100
+        rim = top-low
+        out = [(w-.0014,zb+.0064),(w,low)]
+        if opened or -.057<t<0:
+            # Край проёма в плане идёт овалом вокруг щиколотки. Он мягкий,
+            # валиком, под ним стежка, дальше подкладка уходит внутрь.
+            edge = max(.0070,(w-.0030)*max(0.,1.-abs((t-.003)/.0565)**2.2)**(1/2.2))
+            soft = _ease(-.047,-.026,t)
+            for z,dent in ((low+.42*rim,0.),(top-.0145,.0021),(top-.0065,-.0004),(top-.0004,0.)):
+                out.append((w-(w-edge)*((z-low)/rim)**4-dent*soft,z))
+            if not opened:
+                return out+[(edge*.62,top),(edge*.3,top+.0002),(0.,top+.0002)]
+            return out+[(edge-.0036,top-.0010),(edge-.0058,top-.0100),(0.,top-.0230)]
+        if t<0:
+            return out+[(w*math.cos(a)**(2/full),low+rim*math.sin(a)**(2/full))
+                        for a in (half_pi*k/7.0001 for k in range(1,8))]
+        # На подъёме края союзки стоят над языком, под шнуровкой щель.
+        slot = min(1.,w/.044)
+        lip = (.0110+.0040*_ease(.078,.056,t))*slot
+        deep = _ease(BOOT_THROAT[0]-.004,BOOT_THROAT[0]+.004,t)*_ease(BOOT_THROAT[1]+.004,BOOT_THROAT[1]-.004,t)
+        edge = math.acos((lip/w)**(full/2))
+        for k in range(1,6):
+            a = edge*k/5
+            out.append((w*math.cos(a)**(2/full),low+rim*math.sin(a)**(2/full)))
+        for x,sink in ((lip-.0020*slot,.0019),(0.,.0014)):
+            out.append((x,arch(x,w,low,top,full)-sink*deep))
+        return out
+
+    rings = []
+    for i,(t,win,wout,zb,top,full,opened) in enumerate(BOOT):
+        sides = []
+        end = (away[i].x+away[-1-i].x)/2
+        for s,w,n in ((1,win,away[i]),(-1,wout,away[-1-i])):
+            pts = [at(t+n.x*o,s*w+n.y*o,zb+z) for o,z in plate]
+            lean = ridge(t,win)
+            for k,(x,z) in enumerate(wall(t,w,zb,top,full,opened)):
+                # У торцов верх стоит ближе к середине на толщину ранта.
+                up = max(0.,(z-zb-.010)/max(.001,top-zb-.010))
+                pts.append(at(t-.0026*end,s*x+lean*up,z))
+            sides.append(pts)
+        left,right = sides
+        # Общие точки: середина подошвы и середина верха.
+        ring = [at(t+plate[0][0]*end,0.,zb+.0002)]+left+right[-2::-1]
+        rings.append(b.ring(ring))
+    levels = rise+rise[-2:0:-1]
+    span = BOOT[0][0],BOOT[-1][0]
+    for i,(p,q) in enumerate(zip(rings,rings[1:])):
+        x0, x1 = (1.-(BOOT[j][0]-span[0])/(span[1]-span[0]) for j in (i,i+1))
+        for k in range(len(levels)):
+            m = (k+1)%len(levels)
+            b.face([p[k],p[m],q[m],q[k]],'kit',[uv_in(Z_BOOT,x,v) for x,v in
+                   ((x0,levels[k]),(x0,levels[m]),(x1,levels[m]),(x1,levels[k]))],[flat]*4)
+    # Торцы закрываем поясами по высоте, рант и канавка не прерываются.
+    for ring,x in ((rings[0],1.),(rings[-1],0.)):
+        n = len(ring)
+        shift = -.012 if x else .012
+        for k in range(last):
+            idx = [ring[k],ring[k+1],ring[-k-1],ring[-k]] if 0<k<last-1 else (
+                  [ring[0],ring[1],ring[-1]] if k==0 else [ring[k],ring[k+1],ring[-k]])
+            col = [(x,levels[k]),(x,levels[k+1]),(x+shift,levels[k+1]),(x+shift,levels[k])] if 0<k<last-1 else (
+                  [(x,0.),(x,levels[1]),(x+shift,levels[1])] if k==0 else [(x,levels[k]),(x,1.),(x+shift,levels[k])])
+            b.face(idx,'kit',[uv_in(Z_BOOT,*c) for c in col],[flat]*len(idx))
+    b.simplify(rings,range(1,len(rings)-1,2))
+
+    # Дно проёма под гетрой не видно никогда. Его место на атласе занимают
+    # краски мелких деталей: шнурки, язык и шипы.
+    def paint(x):
+        return uv_in(Z_BOOT,x,.94)
+    def tube(path, uv, field='point'):
+        """Лента или брусок по готовым сечениям, с крышками. На среднем плане
+        деталь стягивается в точку или теряет половину граней."""
+        loops = [b.ring(r) for r in path]
+        for p,q in zip(loops,loops[1:]):
+            b.bridge(p,q,'kit',lambda r,k:uv,lambda r,k:flat)
+        for end in (loops[0],loops[-1]):
+            b.cap(end,'kit',uv,flat)
+        if field=='point':
+            b.field.update({i:loops[0][0] for r in loops for i in r})
+        elif field=='half':
+            for n,r in enumerate(loops):
+                end = loops[0] if n<len(loops)/2 else loops[-1]
+                b.field.update({i:end[k-k%2] for k,i in enumerate(r) if i!=end[k-k%2]})
+
+    def vamp(t, across, lift):
+        win,wout,zb,top,full,_ = row(t)
+        across -= ridge(t,win)
+        w = (win if across>0 else wout)-.0012
+        z = arch(across,w,zb+.010,top,full)
+        return at(t,across+ridge(t,win),z+lift)
+
+    # Язык выходит из-под шнуровки и поднимается перед голенью, обнимая её.
+    path = [(.0740,.0862),(.0672,.0915),(.0612,.0985),(.0572,.1070),(.0552,.1160),(.0550,.1245),(.0562,.1310),(.0576,.1350),(.0584,.1366)]
+    loops = []
+    for i,(t,z) in enumerate(path):
+        p, q = path[max(i-1,0)], path[min(i+1,len(path)-1)]
+        along = Vector((q[0]-p[0],q[1]-p[1])).normalized()
+        out = Vector((along.y,-along.x))          # наружу от ноги
+        wide = .0165+.0085*_ease(.090,.118,z)
+        wide *= math.sqrt(max(.02,1.-_ease(.1285,.1372,z)**2))
+        thick = .0019
+        ring = []
+        for u,v in ((-1,0),(-.82,1),(-.45,1.1),(0,1.15),(.45,1.1),(.82,1),(1,0),(.82,-1),(.45,-1.1),(0,-1.15),(-.45,-1.1),(-.82,-1)):
+            x = u*wide
+            sag = .5*x*x/.036                     # огибает подъём
+            ring.append(at(t+out.x*v*thick-sag,x+.0012,z+out.y*v*thick-sag*.25))
+        loops.append(ring)
+    tube(loops,paint(.76),None)
+
+    def ribbon(points, wide, uv):
+        """Плоская лента по точкам: ширина лежит вдоль подъёма."""
+        out = []
+        for i,p in enumerate(points):
+            along = (points[min(i+1,len(points)-1)]-points[max(i-1,0)]).normalized()
+            n = (Vector((0,0,1))+fwd*.42).normalized()
+            r = along.cross(n).normalized()
+            n = r.cross(along)
+            out.append([p+r*wide*x+n*.0009*y for x,y in ((-1,-.3),(-.7,1),(.7,1),(1,-.3),(.7,-1),(-.7,-1))])
+        tube(out,uv)
+    laces = paint(.68)
+    rows = [.0650,.0750,.0850,.0950,.1050,.1150]
+    centre = .0012
+    def lace(u, t, over=0.):
+        """Лента выходит из люверса, перекидывается через щель языка."""
+        dive = -.0022*_ease(.86,1.,abs(u))
+        return vamp(t,.0168*u+ridge(t,row(t)[0]),.0013+over+dive+.0010*(1-u*u))
+    for i,(t0,t1) in enumerate(zip(rows,rows[1:])):
+        for s in (1,-1):
+            # Верхняя лента перегибается через нижнюю на перекрестии.
+            above = (s>0)==(i%2==0)
+            ribbon([lace(u,t1+(t0-t1)*(u*s+1)/2,.0017*_bell(u/.42) if above else 0.)
+                    for u in (-1,-.88,-.68,-.4,0,.4,.68,.88,1)],.0029,laces)
+    ribbon([lace(u,rows[-1]+.0010) for u in (-1,-.88,-.6,0,.6,.88,1)],.0029,laces)
+
+    # Узел и бант: две петли ложатся по бортам, ещё два конца свисают.
+    kt, kz = .0672, .0975
+    tube([[at(kt,centre+.0055*u,kz)+(fwd*math.cos(a)+Vector((0,0,1))*math.sin(a))*.0037*r for a in (TAU*k/8 for k in range(8))]
+          for u,r in ((-1,.3),(-.62,.82),(0,1.),(.62,.82),(1,.3))],laces)
+    def drop(s, x, along, lift):
+        t = kt+along
+        win,wout,zb,top,full,_ = row(t)
+        w = (win if s>0 else wout)-.0012
+        z = min(arch(min(x,.97*w),w,zb+.010,min(top,.0985),2.1),kz)
+        return at(t,s*x+centre*(1-x/.04),z+lift)
+    for s in (1,-1):
+        loop = [drop(s,*c) for c in ((.002,0,.0020),(.010,.003,.0058),(.019,.007,.0062),(.027,.011,.0048),(.0330,.0145,.0036),
+                (.0358,.0180,.0026),(.0350,.0215,.0024),(.0300,.0225,.0026),(.0215,.0180,.0030),(.0120,.0110,.0032),(.0040,.0035,.0026))]
+        ribbon(loop,.0027,laces)
+        tail = [drop(s,*c) for c in ((.002,-.001,.0022),(.010,-.003,.0048),(.019,-.0045,.0038),(.028,-.003,.0028),(.0345,.001,.0022),(.0385,.005,.0018))]
+        ribbon(tail,.0025,laces)
+
     # Две пары шипов под пяткой и три под передней частью. Низ остаётся
     # на уровне земли, чтобы калибровка удара и посадка стопы не съехали.
-    uv = uv_in(Z_BOOT, .5, .04)
-    for t, width, h in [(-.032,.022,.014), (.002,.025,.015),
-                        (.122,.030,.016), (.162,.032,.014), (.194,.026,.015)]:
-        for across in (width, -width):
-            at = ank + fwd*t + right*across
-            rings = [b.ring([(x+at.x, y+at.y, z) for x,y,z in ring_xy(depth,r,r,6)])
-                     for depth, r in ((.001,.0065),(h,.009))]
-            b.bridge(*rings, 'kit', lambda r,k: uv, lambda r,k:(0.,0.))
-            for rim in rings:
-                b.cap(rim, 'kit', uv, (0.,0.))
-    # Шнуровка идёт по подъёму, не сбоку. На каждом перекрестии
-    # верхняя лента огибает нижнюю. Цвет берём из свободного угла атласа.
-    lace_uv = uv_in(Z_BOOT, .08, .85)
-    def lace_point(t, side, height):
-        left, right_ring = next((a, b) for a, b in zip(BOOT,BOOT[1:]) if a[0]<=t<=b[0])
-        mix = (t-left[0])/(right_ring[0]-left[0])
-        width, base, top = [left[j]+mix*(right_ring[j]-left[j]) for j in (1,2,3)]
-        center = ank+fwd*t+right*side
-        center.z = top - abs(side)/width*(top-base)*.17/.72 + height
-        return center
-
-    for i in range(6):
-        for direction in (-1,1):
-            prev = None
-            for j in range(5):
-                across = (j-2)*.011
-                t = .046+.016*i+.003*(j-2)*direction
-                lift = (.005 if direction>0 else .002)*(1-abs(across)/.022)+.0007
-                center = lace_point(t,across,lift)
-                ring = b.ring([center + fwd*width + Vector((0,0,h)) for width,h in
-                               [(-.0021,-.001),(.0021,-.001),(.0021,.001),(-.0021,.001)]])
-                if prev:
-                    b.bridge(prev,ring,'kit',lambda r,k: lace_uv,lambda r,k: (0.,0.))
-                else:
-                    b.cap(ring,'kit',lace_uv,(0.,0.))
-                prev=ring
-            b.cap(prev,'kit',lace_uv,(0.,0.))
-    return thigh, sock, boot
+    for t,across in ((-.036,.020),(.004,.023),(.118,.029),(.158,.031),(.194,.025)):
+        base = row(t)[2]+.0008
+        for s in (across,-across):
+            c = at(t,s,0.)
+            tube([[(c.x+x,c.y+y,z) for x,y,z in ring_xy(z,r,r,10)] for z,r in
+                  ((base,.0098),(base-.0018,.0082),(.0024,.0060),(.0010,.0047))],paint(.86),'half')
+    b.hard.update(range(first,len(b.verts)))
 
 
 # ============================================================================

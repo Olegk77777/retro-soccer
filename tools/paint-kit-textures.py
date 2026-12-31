@@ -20,15 +20,11 @@
            развёртка складывает их пополам, рисуем симметрично.
   ГЕТРА:   fy 0 — щиколотка, 1 — верх отворота; fx 0 — ГОЛЕНЬ, 1 — ИКРА,
            0.5 — бока (там складывается). Обе ноги одинаково.
-  БУТСА:   fx 0 — носок, 1 — пятка; fy — АБСОЛЮТНАЯ высота над газоном в
-           долях BOOT_V_SPAN (10.5 см). Верх колодки в каждом столбце разный
-           (профиль BOOT читается прямо из сборщика), выше него зона не
-           используется.
+  БУТСА:   пары по номерам рисует игра, см. src/boot.js.
 """
 import json
 import math
 import os
-import re
 import sys
 
 try:
@@ -42,7 +38,6 @@ except ImportError:  # pragma: no cover
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'textures/kits')
-MESH_SRC = os.path.join(ROOT, 'tools/build-player-mesh.py')
 
 GRID = 64          # историческая сетка разметки, в ней заданы все координаты
 S = 8              # во сколько раз атлас плотнее сетки
@@ -70,56 +65,6 @@ Z_SOCK = (0, 0, 16, 16)
 Z_BOOT = (16, 0, 32, 16)
 Z_COLLAR = (32, 8, 64, 16)
 Z_SPARE = (32, 0, 64, 8)
-
-
-# ---------------------------------------------------------------------------
-#  Профиль бутсы — читается ИЗ СБОРЩИКА, а не копируется. Кант подошвы,
-#  шнуровка и задник рисуются по высоте колодки в каждом столбце, и стоит
-#  профилю измениться, рисунок обязан поехать вместе с ним, а не отдельно.
-# ---------------------------------------------------------------------------
-def load_boot_profile():
-    src = open(MESH_SRC, encoding='utf-8').read()
-    m = re.search(r'^BOOT = \[(.*?)^\]', src, re.S | re.M)
-    span = re.search(r'^BOOT_V_SPAN = ([0-9.]+)', src, re.M)
-    if not m or not span:
-        sys.exit('Не нашёл BOOT/BOOT_V_SPAN в tools/build-player-mesh.py')
-    rows = []
-    for line in m.group(1).splitlines():
-        line = line.split('#')[0].strip().strip(',')
-        if not line:
-            continue
-        rows.append(tuple(float(v) for v in line.strip('()').split(',')))
-    return rows, float(span.group(1))
-
-
-BOOT, BOOT_V_SPAN = load_boot_profile()
-BOOT_T0, BOOT_T1 = BOOT[0][0], BOOT[-1][0]
-
-
-def boot_fx(t):
-    """t вдоль стопы (м) → fx зоны: 0 носок, 1 пятка (как в сборщике)."""
-    return 1.0 - (t - BOOT_T0) / (BOOT_T1 - BOOT_T0)
-
-
-def boot_top(fx):
-    """Верх колодки (fy) в столбце fx — линейная интерполяция профиля."""
-    t = BOOT_T0 + (1.0 - fx) * (BOOT_T1 - BOOT_T0)
-    for i in range(len(BOOT) - 1):
-        a, b = BOOT[i], BOOT[i + 1]
-        if a[0] <= t <= b[0]:
-            k = (t - a[0]) / max(1e-9, b[0] - a[0])
-            return (a[3] + (b[3] - a[3]) * k) / BOOT_V_SPAN
-    return (BOOT[0][3] if t < BOOT[0][0] else BOOT[-1][3]) / BOOT_V_SPAN
-
-
-def boot_bottom(fx):
-    t = BOOT_T0 + (1.0 - fx) * (BOOT_T1 - BOOT_T0)
-    for i in range(len(BOOT) - 1):
-        a, b = BOOT[i], BOOT[i + 1]
-        if a[0] <= t <= b[0]:
-            k = (t - a[0]) / max(1e-9, b[0] - a[0])
-            return (a[2] + (b[2] - a[2]) * k) / BOOT_V_SPAN
-    return (BOOT[0][2] if t < BOOT[0][0] else BOOT[-1][2]) / BOOT_V_SPAN
 
 
 # ---------------------------------------------------------------------------
@@ -188,34 +133,7 @@ class Kit:
         self.d.line([self.px(*p) for p in pts], fill=color,
                     width=max(1, int(round(width * S * SS))), joint='curve')
 
-    def disc(self, cx, cy, r, color):
-        a = self.px(cx - r, cy + r)
-        b = self.px(cx + r, cy - r)
-        self.d.ellipse([a[0], a[1], b[0], b[1]], fill=color)
-
-    def ring(self, cx, cy, r, color, width=0.5):
-        a = self.px(cx - r, cy + r)
-        b = self.px(cx + r, cy - r)
-        self.d.ellipse([a[0], a[1], b[0], b[1]], outline=color,
-                       width=max(1, int(round(width * S * SS))))
-
-    def vgrad(self, z, stops):
-        """Вертикальный градиент внутри зоны. stops: [(доля_высоты, цвет), …],
-        доля 0 — низ зоны."""
-        x0, y0, x1, y1 = z
-        rows = int((y1 - y0) * S * SS)
-        for i in range(rows):
-            f = 1.0 - (i + 0.5) / rows
-            c = grad_at(stops, f)
-            yy = self.px(x0, y1)[1] + i
-            self.d.rectangle([self.px(x0, y1)[0], yy, self.px(x1, y0)[0] - 1, yy],
-                             fill=c)
-
     # --- светотень (размываемый слой) ------------------------------------
-    def shadow(self, pts, k):
-        """Мягкая тень многоугольником. k: 1.0 — без изменений, 0.7 — тень."""
-        self.shd.polygon([self.px(*p) for p in pts], fill=int(round(128 * k)))
-
     def shadow_rect(self, x0, y0, x1, y1, k):
         self.shd.rectangle(self.box(x0, y0, x1, y1), fill=int(round(128 * k)))
 
@@ -336,17 +254,6 @@ class Kit:
         b -= diff
         out = np.clip(out, 0, 255).astype(np.uint8)
         return Image.fromarray(out).resize((ATLAS, ATLAS), Image.LANCZOS)
-
-
-def grad_at(stops, f):
-    if f <= stops[0][0]:
-        return stops[0][1]
-    for i in range(1, len(stops)):
-        if f <= stops[i][0]:
-            a, b = stops[i - 1], stops[i]
-            t = (f - a[0]) / max(1e-6, b[0] - a[0])
-            return mix(a[1], b[1], t)
-    return stops[-1][1]
 
 
 MARGIN = .35       # поле вокруг каждой зоны, UV_MARGIN сборщика
@@ -526,98 +433,6 @@ def sock_zone(k, main, turn=None, turn2=None, band=None, ribs=True):
     k.noise(z, amp=0.025, cells=12, octaves=1)
 
 
-def boot_zone(k, upper, sole, mark=None, laces=None):
-    """Бутса: fx 0 — НОСОК, 1 — ПЯТКА; fy — АБСОЛЮТНАЯ высота над газоном,
-    поделённая на верх колодки (BOOT_V_SPAN = 10.5 см в сборщике).
-
-    Верх колодки в каждом столбце — boot_top(fx) из профиля сборщика: у
-    щиколотки 10.5 см, на носке 3.4. Шнуровка, язык, задник и мягкий бортик
-    рисуются ОТ ЭТОГО ВЕРХА, а не по фиксированным рядам — иначе на носке
-    шнурки уходили бы выше колодки, а у пятки висели посреди борта.
-    """
-    z = Z_BOOT
-    x0, y0, x1, y1 = z
-    w, h = x1 - x0, y1 - y0
-    P = lambda fx, fy: zxy(z, fx, fy)
-    cm = lambda c: c / (BOOT_V_SPAN * 100.0)     # сантиметры → fy
-    k.rect(x0, y0, x1, y1, upper)
-
-    # ПОДОШВА: 0…0.8 см — тёмная резина; рант 0.8…1.3 см светлый; над ним
-    # тёмная нить крепления. Примета бутсы 90-х — белый рант на любом плане.
-    k.rect(x0, y0, x1, y0 + h * cm(0.8), shade(sole, 0.28))
-    k.rect(x0, y0 + h * cm(0.8), x1, y0 + h * cm(1.35), sole)
-    k.rect(x0, y0 + h * cm(1.35), x1, y0 + h * cm(1.55), shade(sole, 0.50))
-    k.stitch([P(0.0, cm(1.65)), P(1.0, cm(1.65))], width=0.12, gain=1.16, gap=0.45)
-    # Рифление подошвы — мелкий рубчик по низу (видно у самой кромки).
-    k.ribs(z, period=2.0, amp=0.10, along='x', fy_range=(0.0, cm(0.8)))
-
-    # НОСОК: шов мыска — дуга от ранта к верху в столбце fx ≈ 0.22.
-    toe = [(0.20, cm(1.6)), (0.23, cm(2.6)), (0.245, cm(3.6)), (0.24, cm(4.4))]
-    k.line([P(*p) for p in toe], shade(upper, 0.62), 0.16)
-    k.stitch([P(p[0] + 0.02, p[1]) for p in toe], width=0.11, gain=1.14, gap=0.4)
-
-    # ЯЗЫК И ШНУРОВКА: полоса по верху колодки от подушечки (fx≈0.24) до
-    # щиколотки (fx≈0.62); ширина — верхние 26 % высоты столбца.
-    top_pts, bot_pts = [], []
-    for i in range(12):
-        fx = 0.24 + (0.62 - 0.24) * i / 11
-        t = boot_top(fx)
-        top_pts.append((fx, t + 0.02))
-        bot_pts.append((fx, t - 0.30 * (t - boot_bottom(fx))))
-    tongue = top_pts + bot_pts[::-1]
-    if laces:
-        k.poly(tongue, shade(upper, 1.22))                     # язык светлее
-        k.line([P(*p) for p in bot_pts], shade(upper, 0.55), 0.14)   # кромка
-        # Люверсы и шнурки крест-накрест: семь перекрестий.
-        for i in range(7):
-            fx = 0.27 + i * 0.052
-            t = boot_top(fx)
-            lo = t - 0.26 * (t - boot_bottom(fx))
-            hi = t - 0.02
-            k.line([P(fx, lo), P(fx + 0.040, hi)], laces, 0.15)
-            k.line([P(fx, hi), P(fx + 0.040, lo)], shade(laces, 0.80), 0.13)
-            k.disc(*P(fx + 0.002, lo), 0.09, shade(upper, 0.45))
-            k.disc(*P(fx + 0.002, hi), 0.09, shade(upper, 0.45))
-
-    # ЗАДНИК: вертикальный шов у fx 0.80, жёсткая пятка чуть светлее,
-    # петля-язычок сверху.
-    k.rect(x0 + w * 0.80, y0 + h * cm(1.6), x1, y1, shade(upper, 1.14))
-    k.line([P(0.80, cm(1.6)), P(0.80, boot_top(0.80) - 0.02)], shade(upper, 0.60), 0.15)
-    k.stitch([P(0.83, cm(1.8)), P(0.83, boot_top(0.83) - 0.05)], width=0.11, gain=1.14, gap=0.45)
-    k.stitch([P(0.98, cm(1.8)), P(0.98, boot_top(0.98) - 0.05)], width=0.11, gain=1.14, gap=0.45)
-    ht = boot_top(0.90)
-    k.rect(x0 + w * 0.87, y0 + h * (ht - 0.10), x0 + w * 0.94, y0 + h * (ht + 0.02), shade(upper, 1.45))
-
-    # МЯГКИЙ БОРТИК у щиколотки — светлая кромка по верху задней половины.
-    # Многоугольником по кривой верха: прямоугольники ступеньками читались
-    # лесенкой на плане заставки.
-    rim_top = [(0.50 + 0.50 * i / 20, boot_top(0.50 + 0.50 * i / 20) + 0.02) for i in range(21)]
-    rim_bot = [(fx, t - 0.095) for fx, t in rim_top]
-    k.poly(rim_top + rim_bot[::-1], shade(upper, 1.30))
-    k.line([P(*p) for p in rim_bot], shade(upper, 0.62), 0.12)
-    if mark:
-        # Галочка на борту — длинная пологая дуга вдоль колодки.
-        k.line([P(0.12, cm(2.2)), P(0.30, cm(2.5)), P(0.46, cm(3.4)), P(0.62, cm(4.9))],
-               mark, 0.42)
-        k.line([P(0.60, cm(4.6)), P(0.665, cm(5.5))], mark, 0.30)
-
-    # --- СВЕТОТЕНЬ ---------------------------------------------------------
-    # Кожа: подъём ловит свет по верху колодки, у ранта темнее.
-    for i in range(24):
-        fx = i / 24.0
-        t = boot_top(fx)
-        k.shadow_rect(x0 + w * fx, y0 + h * (t - 0.22), x0 + w * (fx + 1 / 24.0),
-                      y0 + h * (t + 0.03), 1.12)
-    k.shadow_rect(x0, y0, x1, y0 + h * cm(0.9), 0.62)          # контакт с газоном
-    k.shadow_rect(x0, y0 + h * cm(0.9), x1, y0 + h * cm(2.2), 0.86)
-    k.shadow_rect(x0, y0 + h * cm(1.6), x0 + w * 0.12, y1, 0.86)   # мысок скругляется
-    k.shadow_rect(x0 + w * 0.80, y0 + h * cm(1.6), x1, y1, 0.92)
-    # Складка кожи на сгибе стопы (перед шнуровкой).
-    k.fold([P(0.19, cm(2.0)), P(0.21, cm(4.2))], depth=0.08, width=0.5, light_side=-1)
-    # Зерно кожи: мельче и слабее трикотажа.
-    k.noise(z, amp=0.030, cells=8, octaves=1)
-
-
 def spare_zone(k, color):
     """Зона запаса: ровная заливка цветом формы — в неё уходят крышки труб."""
     x0, y0, x1, y1 = Z_SPARE
@@ -691,8 +506,6 @@ C = {
     'white': '#efeade',
     'whiteDim': '#d6d1c4',
     'bootBlack': '#1b1c1f',
-    'bootSole': '#e2ddd0',
-    'lace': '#d8d3c6',
     'brYellow': '#f4cc1c',
     'brGreen': '#12703f',
     'brBlue': '#22459c',
@@ -709,7 +522,8 @@ R = {name: hex2rgb(v) for name, v in C.items()}
 
 
 def boots(k):
-    boot_zone(k, R['bootBlack'], R['bootSole'], mark=R['white'], laces=R['lace'])
+    """Пару по номеру игрока рисует src/boot.js, здесь только тёмная подложка."""
+    k.rect(*Z_BOOT, R['bootBlack'])
 
 
 def brazil_home():
