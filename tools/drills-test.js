@@ -7,7 +7,14 @@ import {matchRandom,sequence} from '../src/match-random.js';
 import {playDrill,holdLoop} from './drills-bot.js';
 import {measure} from './menu-size-test.js';
 
-export async function checkDrills({match:m,input,ball,goals,camera}=window.DBG) {
+const sideButton=id=>el('side-modes').querySelector(`[value=${id}]`);
+const sideNow=()=>el('side-modes').querySelector('[aria-pressed=true]').value;
+// Повторное нажатие «Смотрю» возвращает прежнюю сторону, поэтому сверяемся.
+function chooseSide(id) {
+  if(sideNow()!==id)sideButton(id).click();
+}
+
+export async function checkDrills({match:m,input,ball,goals}=window.DBG) {
   const dt=1/60,checks=[],T=lobby.training;
   const ok=(a,t)=>{if(!a)throw Error(t);checks.push(t);};
   const press=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,key:code.startsWith('Key')?code.slice(3).toLowerCase():code}));
@@ -27,6 +34,8 @@ export async function checkDrills({match:m,input,ball,goals,camera}=window.DBG) 
   const roster=names(),conditions=store('f98.conditions')+store('f98.light')+store('f98.weather');
   const quiet=!active(el('sg-sound'));
   if(!quiet)el('sg-sound').click();
+  const side=sideNow();
+  chooseSide('home');
   localStorage.removeItem('f98.drills');
   const seed=matchRandom.next,release=holdLoop();
   matchRandom.next=sequence(38);
@@ -118,8 +127,20 @@ export async function checkDrills({match:m,input,ball,goals,camera}=window.DBG) 
     lobby.navigate('Escape');
     ok(!T.opened && document.activeElement===el('sg-training'),'Назад ведёт на обложку');
 
+    // За гостей всё то же самое, только в другую сторону.
+    chooseSide('away');
+    el('sg-training').click();
+    await soon();
+    rows()[0].click();
+    const from=book.drills[0].scenes[0].ball,at=ball.mesh.position;
+    ok(m.humanTeam===m.teams[1] && Math.hypot(at.x-from[0]*m.humanTeam.side,at.z-from[1]*m.humanTeam.side)<.6 && m.controlled.team===m.teams[1],'Гости тренируются на своей половине');
+    m.drill.finish();
+    el('drill-back').click();
+    await soon();
+    lobby.navigate('Escape');
+
     // Зритель на время упражнения играет сам, потом снова смотрит.
-    el('side-modes').querySelector('[value=watch]').click();
+    chooseSide('watch');
     el('sg-training').click();
     await soon();
     rows()[0].click();
@@ -129,7 +150,7 @@ export async function checkDrills({match:m,input,ball,goals,camera}=window.DBG) 
     await soon();
     ok(m.watching,'И снова становится зрителем');
     lobby.navigate('Escape');
-    el('side-modes').querySelector('[value=home]').click();
+    chooseSide('home');
 
     // Совет после матча с неточными передачами.
     el('sg-yes').click();
@@ -154,6 +175,107 @@ export async function checkDrills({match:m,input,ball,goals,camera}=window.DBG) 
   } finally {
     matchRandom.next=seed;
     release();
+    if(saved===null)localStorage.removeItem('f98.drills');else localStorage.setItem('f98.drills',saved);
+    if(!quiet)el('sg-sound').click();
+    if(lobby.open)chooseSide(side);
+    input.clear();
+  }
+}
+
+// Те же экраны руками: геймпад, клавиатура, палец. Игровой цикл идёт сам.
+// На обложке: await (await import('./tools/drills-test.js')).checkDrillInput(DBG)
+export async function checkDrillInput({match:m,input}=window.DBG,frame=()=>new Promise(requestAnimationFrame)) {
+  const checks=[],ok=(a,k)=>{if(!a)throw Error(k+' · '+(document.activeElement?.id||document.activeElement?.dataset.id));checks.push(k);};
+  const original=Object.getOwnPropertyDescriptor(navigator,'getGamepads'),saved=localStorage.getItem('f98.drills');
+  const pad={axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0})),connected:true};
+  const press=async(i,hold=1)=>{
+    pad.buttons[i].pressed=true;
+    for(let n=0;n<hold;n++)await frame();
+    pad.buttons[i].pressed=false;
+    await frame();
+  };
+  const until=async(test,name)=>{
+    for(let i=0;!test() && i<400;i++)await frame();
+    ok(test(),name);
+  };
+  const row=()=>document.activeElement?.dataset.id;
+  const key=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code,key:code,bubbles:true}));
+  const finger=(node,type)=>node.dispatchEvent(new PointerEvent(type,{pointerId:7,pointerType:'touch',bubbles:true,cancelable:true,isPrimary:true}));
+  const tap=node=>{finger(node,'pointerdown');finger(node,'pointerup');node.click();};
+  const quiet=!active(el('sg-sound'));
+  if(!quiet)el('sg-sound').click();
+  try {
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,pad]});
+    await frame();
+    for(let i=0;document.activeElement!==el('sg-training') && i<20;i++)await press(13);
+    ok(document.activeElement===el('sg-training'),'Геймпад доходит до тренировки');
+    await press(0);
+    await until(()=>row(),'A открывает список');
+    const first=row();
+    await press(13);
+    const id=row();
+    ok(id && id!==first,'Крестовина выбирает упражнение');
+    ok(/[ABXY△○□✕]/.test(el('drill-keys').textContent) && !/\bS\b/.test(el('drill-keys').textContent),'Подписи с геймпада: '+el('drill-keys').textContent);
+    await press(0);
+    await until(()=>m.drill,'A начинает');
+    ok(m.drill.spec.id===id && m.drill.waiting,'Начато выбранное');
+    pad.axes[0]=1;
+    await until(()=>m.drill.spent>.2 || m.drill.serve,'Стик запускает время');
+    pad.axes[0]=0;
+    await press(8);
+    ok(m.drill.waiting && m.drill.spent===0,'Select начинает заново');
+    pad.axes[0]=1;
+    await until(()=>m.drill.spent>.1,'И можно играть снова');
+    pad.axes[0]=0;
+    await press(9);
+    ok(!el('pause-card').hidden && !el('drill-brief').hidden && el('pause-again').getClientRects().length,'На паузе есть повтор');
+    for(let i=0;document.activeElement!==el('pause-again') && i<8;i++)await press(13);
+    await press(0);
+    ok(el('pause-card').hidden && m.drill.waiting,'Повтор с паузы');
+    key('KeyT',true);key('KeyT',false);
+    ok(m.drill.waiting,'T до начала ничего не портит');
+    m.drill.waiting=false;
+    m.drill.finish();
+    await frame();
+    ok(!el('drill-over').hidden && document.activeElement===el('drill-retry'),'Итог ждёт на «Ещё раз»');
+    await press(13);
+    ok(document.activeElement===el('drill-next'),'Вниз — «Дальше»');
+    await press(0);
+    ok(m.drill.spec.id!==id && m.drill.waiting && el('drill-over').hidden,'Следующее упражнение');
+    m.drill.waiting=false;
+    m.drill.finish();
+    await frame();
+    await press(1);
+    await until(()=>lobby.open && row(),'B возвращает к списку');
+    await press(1);
+    await until(()=>document.activeElement===el('sg-training'),'Ещё раз B — на обложку');
+    if(original)Object.defineProperty(navigator,'getGamepads',original);
+    else delete navigator.getGamepads;
+
+    // Палец: первое касание показывает, второе запускает.
+    el('sg-training').click();
+    await until(()=>row(),'Список открыт');
+    const other=[...el('drill-list').querySelectorAll('[data-id]')].find(b=>b.dataset.id!==row());
+    tap(other);
+    ok(lobby.open && row()===other.dataset.id,'Первое касание выбирает');
+    tap(other);
+    ok(!lobby.open && m.drill.spec.id===other.dataset.id,'Второе запускает');
+    key('ArrowRight',true);
+    await until(()=>m.drill.spent>.1 || m.drill.serve,'Игра пошла');
+    key('ArrowRight',false);
+    if(document.body.classList.contains('touch')){
+      ok(el('drill-again').getClientRects().length && document.elementFromPoint(...(r=>[r.left+r.width/2,r.top+r.height/2])(el('drill-again').getBoundingClientRect()))?.closest('#drill-again'),'Кнопка повтора под пальцем');
+      tap(el('drill-again'));
+    } else {key('KeyT',true);key('KeyT',false);}
+    ok(m.drill.waiting && m.drill.spent===0,'Начато заново');
+    el('touch-pause').click();
+    el('pause-exit').click();
+    await until(()=>lobby.open && !m.drill && row()===other.dataset.id,'Выход с паузы — к списку');
+    lobby.navigate('Escape');
+    return checks;
+  } finally {
+    if(original)Object.defineProperty(navigator,'getGamepads',original);
+    else delete navigator.getGamepads;
     if(saved===null)localStorage.removeItem('f98.drills');else localStorage.setItem('f98.drills',saved);
     if(!quiet)el('sg-sound').click();
     input.clear();
