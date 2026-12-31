@@ -153,6 +153,11 @@ export function mountCupView(teams,pair,ctrl) {
       } else ctrl.create(chosen[0]);
     };
     const go=action('Играть',start);
+    // Во второй карточке под кнопку оставлено такое же место. Без него фото
+    // и названия прыгали бы при каждой смене стороны.
+    const room=action('\u00a0');
+    room.disabled=true;
+    room.classList.add('room');
     function render() {
       const kit=friendly?changing(chosen.map(team)):-1;
       for(const [i,box] of cards.entries()){
@@ -166,7 +171,7 @@ export function mountCupView(teams,pair,ctrl) {
           parts.unshift(label);
         }
         box.replaceChildren(...parts);
-        if(now)box.append(go);
+        box.append(now?go:room);
       }
       go.firstChild.textContent=friendly?(slot?'Играть':'Выбрать гостей'):clubs?'Начать лигу':'Начать чемпионат';
       for(const b of buttons){
