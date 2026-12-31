@@ -28,18 +28,19 @@
  "advice": {
   "pass": {
    "of": "passes",
-   "min": 8,
-   "good": 60,
+   "min": 15,
+   "good": 68,
    "drill": "feet",
    "name": "Подтянуть пас",
-   "text": "Точность паса #%"
+   "text": "Точность #%"
   },
   "won": {
-   "min": 0,
-   "good": 3,
+   "of": "taken",
+   "min": 6,
+   "good": 60,
    "drill": "tackle",
    "name": "Подтянуть отбор",
-   "text": "Отборов: #"
+   "text": "Отборы {won}:{taken}"
   },
   "target": {
    "of": "shots",
@@ -47,7 +48,7 @@
    "good": 40,
    "drill": "corners",
    "name": "Подтянуть удар",
-   "text": "В створ #% ударов"
+   "text": "В створ #%"
   }
  },
  "drills": [

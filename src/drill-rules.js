@@ -50,14 +50,15 @@ export function improve(records,id,medal,points) {
 }
 
 // Совет после матча. Берём самое слабое из трёх мест, если оно ниже нормы.
-// Без нужного числа попыток показатель ничего не говорит.
+// Все показатели — доли в процентах, поэтому длина тайма на них не влияет.
+// Без нужного числа попыток доля ничего не говорит.
 export function advise(norms,facts) {
   let worst=null;
   for(const [key,{min,of,good,drill,name,text}] of Object.entries(norms)) {
-    const n=of?facts[of]:Infinity;
-    if(n<min)continue;
-    const value=of?Math.round(100*facts[key]/n):facts[key], share=value/good;
-    if(share<1 && !(share>=worst?.share))worst={share,drill,name,text:text.replace('#',value)};
+    if(facts[of]<min)continue;
+    const value=Math.round(100*facts[key]/facts[of]),share=value/good;
+    if(share<1 && !(share>=worst?.share))
+      worst={share,drill,name,text:text.replace('#',value).replace(/\{(\w+)\}/g,(_,k)=>facts[k])};
   }
   return worst;
 }

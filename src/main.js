@@ -773,6 +773,13 @@ lobby.training.attach({
     commentary.quiet();
   },
 });
+match.suggest=()=>lobby.training.suggest(match);
+el('report-drill').onclick=e=>{
+  home();
+  // Таблица турнира уже сохранила результат, откроется с обложки.
+  lobby.cup?.view.close();
+  lobby.training.launch(e.currentTarget.value);
+};
 lobby.prefs.connect();
 match.chooseTeam(lobby.side);
 album.attach(lobby.game,printPortrait);

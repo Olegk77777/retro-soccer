@@ -382,9 +382,19 @@ class Pupil {
   }
 }
 
+// На время прогона главный цикл игры ждёт, иначе матч шагал бы дважды.
+export function holdLoop() {
+  const raf=window.requestAnimationFrame,held=[];
+  window.requestAnimationFrame=cb=>held.push(cb);
+  return ()=>{
+    window.requestAnimationFrame=raf;
+    for(const cb of held)raf(cb);
+  };
+}
+
 export async function playDrill({match:m,input,ball,goals},id,{seed=38,level=1,trace=null,patch=null,tune=null}={}) {
   const book=await loadDrills(),spec={...book.drills.find(d=>d.id===id),...patch};
-  const rng=matchRandom.next,quiet=input.suspended,keys=new Keys();
+  const rng=matchRandom.next,quiet=input.suspended,keys=new Keys(),release=holdLoop();
   matchRandom.next=sequence(seed);
   input.clear();
   input.suspended=false;
@@ -426,5 +436,6 @@ export async function playDrill({match:m,input,ball,goals},id,{seed=38,level=1,t
     input.clear();
     input.suspended=quiet;
     matchRandom.next=rng;
+    release();
   }
 }

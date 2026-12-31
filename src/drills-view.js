@@ -116,6 +116,7 @@ export function mountTraining(lobby,{play,note}) {
     choose(next);
     marks();
     list.scrollTop=0;
+    more();
   }
   function marks() {
     for(const row of list.querySelectorAll('[data-id]')) {
@@ -146,8 +147,9 @@ export function mountTraining(lobby,{play,note}) {
     // стрелки выбирают строку заранее, для них хватает одного нажатия.
     const again=touched===null || touched===row;
     touched=null;
+    // Safari сам не переводит фокус на нажатую кнопку, а выбор идёт за ним.
+    row.focus({preventScroll:true});
     if(again)start.click();
-    else row.focus({preventScroll:true});
   }
   const row=()=>chosen?list.querySelector(`[data-id="${chosen.id}"]`):series;
   function focusRow() {
@@ -159,6 +161,10 @@ export function mountTraining(lobby,{play,note}) {
   list.addEventListener('pointerdown',e=>{
     touched=e.pointerType==='mouse'?null:row();
   },true);
+  // Строки ниже края видны наполовину, иначе о них не догадаться.
+  const more=()=>list.classList.toggle('more',list.scrollHeight-list.scrollTop-list.clientHeight>8);
+  list.addEventListener('scroll',more,{passive:true});
+  new ResizeObserver(more).observe(list);
   list.addEventListener('focusin',e=>{
     const b=e.target;
     if(book && b!==row())choose(b===series?null:find(b.dataset.id));
@@ -323,11 +329,27 @@ export function mountTraining(lobby,{play,note}) {
       open(spec.id);
       return true;
     },
-    advice:facts=>book && advise(book.advice,facts),
-    start(id) {
+    // Одна строка протокола: самое слабое место матча и упражнение для него.
+    suggest(m) {
+      const button=el('report-drill'),i=m.teams.indexOf(m.humanTeam);
+      const since=(k,n=i)=>m.stats[k][n]-(m._statsMark?.[k]?.[n]||0);
+      const shots=m.fixture.shots.filter(s=>s.team===i);
+      const tip=book && i>=0 && m.state==='fulltime' && !m.needsSeries && !m.fixture.abandoned && advise(book.advice,{
+        passes:since('pass'),pass:since('passOk'),won:since('won'),taken:since('won',1-i),
+        shots:shots.length,target:shots.filter(s=>s.result==='goal'||s.result==='saved').length,
+      });
+      button.hidden=!tip;
+      if(!tip)return;
+      button.value=tip.drill;
+      button.firstChild.textContent=tip.name;
+      button.lastChild.textContent=tip.text;
+    },
+    // Запуск мимо списка, из протокола. Назад оттуда всё равно ведёт список.
+    launch(id) {
       chosen=find(id);
-      api.pick=chosen;
       page.hidden=false;
+      pick(chosen.section);
+      launch();
     },
     navigate(key,backwards) {
       const b=document.activeElement;

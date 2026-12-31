@@ -82,10 +82,11 @@ test('Медаль и рекорд растут независимо и не п�
   assert.deepEqual(parseRecords(null),{});
 });
 test('Совет выбирает самое слабое место и молчит после хорошего матча',()=>{
-  const good={passes:30,pass:27,won:12,shots:8,target:6};
+  const good={passes:30,pass:27,won:12,taken:14,shots:8,target:6};
   assert.equal(advise(book.advice,good),null);
   assert.equal(advise(book.advice,{...good,pass:12}).drill,'feet');
-  assert.equal(advise(book.advice,{...good,won:0}).drill,'tackle');
+  assert.deepEqual([advise(book.advice,{...good,won:5}).drill,advise(book.advice,{...good,won:5}).text],['tackle','Отборы 5:14']);
+  assert.equal(advise(book.advice,{...good,won:0,taken:3}),null,'В коротком тайме три отбора ни о чём не говорят');
   const shots=advise(book.advice,{...good,target:1});
   assert.equal(shots.drill,'corners');
   assert.ok(shots.text.includes('13'),shots.text);
