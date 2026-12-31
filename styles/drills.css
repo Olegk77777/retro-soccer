@@ -1,0 +1,190 @@
+/* Тренировка. Экран собран из общих ролей меню, плашки на поле повторяют
+   табло и подсказку первого матча. */
+.medal { width:1.35em; height:1.35em; flex:none; --tape:transparent; --disc:#040a1b66; --edge:#c6d8ff70; color:inherit; }
+.medal.m1 { --tape:#4c86e8; --disc:#d38b52; --edge:#8d5226; }
+.medal.m2 { --tape:#4c86e8; --disc:#d8e1ec; --edge:#8494ab; }
+.medal.m3 { --tape:#e8452f; --disc:#ffd331; --edge:#b07a06; }
+
+#training {
+  position:absolute; inset:0; z-index:2; box-sizing:border-box; color:var(--ice); background:var(--stage);
+  padding:var(--yt) max(3.4cqw,var(--safe-r)) calc(var(--yb) + 8px) max(3.4cqw,var(--safe-l));
+  display:grid; grid-template:auto minmax(0,1fr)/minmax(0,37fr) minmax(0,63fr); gap:1.9cqh 2.6cqw;
+  font:500 max(14px,min(1.24cqw,2.2cqh))/1.38 var(--ui); --row:max(44px,6.7cqh);
+}
+#training .tabs { grid-column:1/-1; }
+#drill-total { margin-left:auto; display:flex; align-items:center; gap:.4em; font:600 1.16em/1 var(--sport); white-space:nowrap; }
+#drill-list {
+  align-self:start; max-height:100%; overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
+  scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent; box-sizing:border-box; padding:0 .5em;
+}
+#drill-list button { padding:0 .7em 0 .9em; gap:.7em; font-size:max(18px,min(1.9cqw,3.4cqh)); }
+#drill-list button:last-of-type { border-bottom:1px solid var(--hair); }
+#drill-list b { flex:1; overflow:hidden; text-overflow:ellipsis; line-height:1.36; }
+#drill-list span { flex:none; }
+#drill-list .glyph { width:1.05em; height:1.05em; margin-right:.15em; color:var(--muted); }
+#drill-list .on .medal:not(.m1,.m2,.m3) { --edge:#0c1530a6; --disc:#0c153014; }
+[data-section=match] #sg-penalties { display:none; }
+#drill-wait { margin:1em; color:var(--muted); }
+
+#drill-card {
+  align-self:start; max-height:100%; box-sizing:border-box; overflow:auto; scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent;
+  background:var(--sheet); border:1px solid var(--line); border-radius:var(--r); padding:1.5em 1.6em 1.4em;
+  display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); gap:.95em 1.6em; align-items:start;
+}
+#drill-card h2 { grid-column:1/-1; margin:0; font:700 2em/1.1 var(--sport); text-transform:uppercase; letter-spacing:-.005em; }
+#drill-goal { grid-column:1/-1; margin:-.35em 0 .1em; font-size:1.12em; line-height:1.36; color:#dbe6fb; min-height:2.72em; text-wrap:balance; }
+#drill-view { grid-row:3/5; }
+#drill-start { grid-column:1/-1; min-height:max(48px,7.4cqh); }
+.drill-board { display:block; width:100%; height:auto; border-radius:var(--r); background:#16585b; }
+.drill-board .mown { fill:#1c645f; }
+.drill-board .chalk { fill:none; stroke:#dcefd58f; stroke-width:.24; }
+.drill-board .net { fill:#ffffff24; stroke:#fff; stroke-width:.24; }
+.drill-board circle { stroke:#071128; }
+.drill-board .own { fill:var(--lemon); }
+.drill-board .foe { fill:#ff6b57; }
+.drill-board .ball { fill:#fff; }
+.drill-board .move { fill:none; stroke-linecap:round; stroke:#fff; }
+.drill-board .tip { fill:#fff; }
+.drill-board .move.pass { stroke-dasharray:1.1 .95; }
+.drill-board .move.run { stroke:var(--lemon); }
+.drill-board .tip.run { fill:var(--lemon); }
+
+.drill-keys { display:grid; gap:.5em; }
+.drill-keys div, #drill-line div { display:flex; align-items:center; gap:.6em; }
+.drill-keys div { justify-content:space-between; padding-bottom:.5em; border-bottom:1px solid var(--hair); }
+.drill-keys b, #drill-line b { font:600 1.06em/1.15 var(--sport); }
+.drill-keys b:empty, #drill-line b:empty { display:none; }
+.drill-keys .caps, #drill-line .caps { max-width:none; }
+.drill-tiers { list-style:none; margin:0; padding:0; display:grid; gap:.42em; }
+.drill-tiers li { display:flex; align-items:center; gap:.6em; font:600 1.06em/1.2 var(--sport); color:var(--muted); }
+.drill-tiers .glyph { margin-left:auto; color:var(--good); stroke-width:2.6; }
+.drill-tiers .got { color:var(--ice); }
+#tv-screen :where(#training,#drill-line,#drill-brief) kbd {
+  display:inline-grid; place-items:center; min-width:1.9em; height:1.9em; padding:0 .45em; box-sizing:border-box;
+  font:600 max(13px,1em)/1 var(--sport); color:var(--ice); background:#1a3266; border:1px solid #6f97e066; border-bottom-width:3px; border-radius:4px;
+}
+
+/* На поле. В «Школе» счёт попытки занимает место табло, в эпизоде табло
+   обычное, под ним следующая цель. */
+#drill-tv {
+  position:fixed; z-index:10; top:var(--safe); left:50%; transform:translateX(-50%) skewX(var(--tv-skew));
+  display:flex; align-items:center; white-space:nowrap; pointer-events:none;
+  color:var(--tv-white); background:var(--tv-slab); font:700 var(--air-size)/1.12 var(--tv-font); letter-spacing:.012em;
+  text-shadow:var(--tv-shade); box-shadow:0 .09em .035em #06143973;
+}
+#drill-tv > * { min-height:1.64em; display:grid; align-items:center; box-sizing:border-box; }
+#drill-title { padding:0 .75em 0 .7em; }
+#drill-score { background:var(--tv-ink); color:var(--tv-gold); padding:0 .5em; min-width:2.1em; text-align:center; font-variant-numeric:tabular-nums; font-size:1.08em; }
+#drill-medals { display:flex; align-items:center; gap:.2em; padding:0 .55em; }
+#drill-medals .medal { transform:skewX(11deg); width:1.02em; height:1.02em; }
+#drill-time { background:var(--tv-head); border-left:.13em solid var(--tv-gold); padding:0 .6em; min-width:3.3em; text-align:center; font-variant-numeric:tabular-nums; }
+[data-drill=school] #scoreboard, [data-drill=match] :is(#drill-time,#drill-title) { display:none; }
+[data-drill=match] #drill-tv { top:calc(var(--safe) + 2.06 * var(--air-size)); font-size:calc(.8 * var(--air-size)); }
+[data-drill=match] #drill-tv { background:var(--tv-head); }
+[data-drill=match] #drill-score { background:none; font-size:1em; padding:0 .8em 0 .1em; color:var(--tv-white); }
+[data-drill=match] #drill-medals { order:-1; }
+
+#drill-line {
+  position:fixed; z-index:11; left:50%; bottom:calc(var(--bottom) + 4cqh + .648 * clamp(114px,15.5cqw,23.8cqh)); transform:translateX(-50%);
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.45em 1.5em; width:max-content; max-width:min(76%,42em); box-sizing:border-box;
+  min-height:44px; padding:.45em 1.1em; border-left:5px solid var(--lemon); background:#081a44eb; color:var(--ice); pointer-events:none;
+  font:500 max(14px,min(1.24cqw,2.2cqh))/1.25 var(--ui); box-shadow:0 .5em 1.6em #02071666;
+}
+#drill-line.empty { visibility:hidden; }
+#drill-line.brief { padding:.9em 1.3em 1em; gap:.7em 1.7em; }
+#drill-line.brief strong { flex-basis:100%; text-align:center; font:600 1.28em/1.26 var(--sport); text-wrap:balance; }
+#drill-line .drill-tiers { flex-basis:100%; display:flex; flex-wrap:wrap; justify-content:center; gap:.3em 1.5em; }
+#drill-line .drill-tiers li { gap:.4em; color:var(--ice); }
+#drill-line small { flex-basis:100%; text-align:center; font-size:max(12px,.86em); color:var(--muted); margin-top:-.2em; }
+#drill-line:is(.good,.bad) { gap:.55em; color:var(--ink); border-color:#fff; }
+#drill-line.good { background:var(--good); }
+#drill-line.bad { background:#ffb3a7; }
+#drill-line:is(.good,.bad) strong { font:700 1.3em/1.15 var(--sport); }
+#drill-line:is(.good,.bad) .glyph { stroke-width:3; }
+#drill-line:is(.good,.bad) b { font:700 1.3em/1.15 var(--sport); }
+.touch #drill-line { bottom:auto; top:calc(var(--safe) + 2.4 * var(--air-size)); }
+.touch[data-drill=match] #drill-line { top:calc(var(--safe) + 4.2 * var(--air-size)); }
+.drill :is(#hint,#coach) { display:none !important; }
+:is(.paused,.front) :is(#drill-tv,#drill-line,#drill-again), .drill-done :is(#nameplate,#power,#touch-pad,#touch-pause,#drill-again,#radar,#scoreboard),
+#tv-screen:has(#settings.show,#match-book:not([hidden])) :is(#drill-tv,#drill-line,#drill-again) { visibility:hidden; }
+
+/* Круглая кнопка рядом с паузой, только под палец. */
+#drill-again { display:none; }
+.touch.drill #drill-again {
+  display:grid; place-items:center; position:fixed; z-index:12; width:44px; height:44px; border-radius:50%; padding:0;
+  color:#fff; background:#0d2664aa; border:1px solid #ffffff59; font-size:18px; cursor:pointer;
+}
+
+/* Итог. Поле за карточкой замерло на последнем кадре. */
+#drill-over {
+  position:absolute; inset:0; z-index:24; box-sizing:border-box; display:grid; place-items:center; background:#040a1ba8;
+  padding:max(2cqh,var(--safe-t)) max(3cqw,var(--safe-r)) max(2cqh,var(--safe-b)) max(3cqw,var(--safe-l));
+  font:500 clamp(14px,min(1.3cqw,2.2cqh),22px)/1.35 var(--ui); color:var(--ice); --row:max(44px,6.4cqh);
+}
+#drill-over > div {
+  width:min(100%,27em); max-height:100%; overflow:auto; box-sizing:border-box; padding:1.5em 1.5em 1.1em; scrollbar-width:thin;
+  background:var(--sheet); border:1px solid var(--line); border-radius:var(--r); box-shadow:0 24px 80px #02071682;
+  display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 1.1em; align-items:center;
+}
+#drill-prize { grid-row:1/4; }
+#drill-prize .medal { width:5.6em; height:5.6em; }
+#drill-verdict { margin:0; font:700 2.3em/1.08 var(--sport); text-transform:uppercase; }
+#drill-over p { margin:.15em 0 0; color:#dbe6fb; white-space:pre-line; }
+#drill-over #drill-record { color:var(--lemon); font-weight:600; }
+#drill-record:empty { display:none; }
+#drill-ladder { grid-column:1/-1; margin:1.1em 0 .9em; padding-top:.95em; border-top:1px solid var(--hair); }
+#drill-over nav { grid-column:1/-1; }
+#drill-over .rows .lead { min-height:max(52px,8cqh); font-size:max(22px,min(2.4cqw,4cqh)); }
+#drill-over .rows button { font-size:max(18px,min(1.7cqw,3cqh)); }
+#drill-retry .glyph { width:1em; height:1em; fill:none; stroke-width:2.4; }
+
+/* Пауза во время упражнения. */
+#pause-again { display:none !important; }
+.drill #pause-again { display:flex !important; }
+.drill :is(#pause-plan,#pause-review,#pause-roster,.pause-facts:not(#drill-brief)), body:not(.drill) #drill-brief { display:none; }
+#drill-brief h2 { margin:0; font:700 1.7em/1.12 var(--sport); text-transform:uppercase; }
+#drill-brief p { margin:.35em 0 1em; font-size:1.08em; line-height:1.4; color:#dbe6fb; }
+#drill-brief .drill-tiers { margin-top:1.1em; }
+
+@media (prefers-reduced-motion:no-preference) {
+  #training { animation:air-in var(--fast) ease-out; }
+  #drill-over { animation:air-in var(--slow) ease-out; }
+  #drill-over > div { animation:rise-in var(--slow) var(--snap); }
+  #drill-over:not([data-medal="0"]) #drill-prize { animation:prize .5s var(--snap) .08s both; }
+  #drill-line:is(.good,.bad,.brief) { animation:coach-in .18s var(--snap); }
+}
+@keyframes prize { from { transform:scale(2.2) rotate(-14deg); opacity:0; } }
+
+@container (max-width:1240px) {
+  #drill-list span:not(#_) { display:none; }
+}
+/* Вертикальный экран: список сверху, задание под ним. */
+@container (max-aspect-ratio:1/1) {
+  #training { grid-template:auto minmax(0,1fr) auto/minmax(0,1fr); gap:1.4cqh; --row:max(44px,4.5cqh); font-size:max(14px,min(2.05cqw,1.55cqh)); }
+  #drill-list button { font-size:max(18px,min(3.4cqw,2.2cqh)); }
+  #drill-list span:not(#_) { display:block; }
+  #drill-card { max-height:none; }
+}
+@container (max-width:700px) {
+  #drill-total { font-size:15px; margin-left:0; }
+}
+@container (max-width:700px) and (max-aspect-ratio:1/1) {
+  #drill-card { padding:1em; gap:.7em 1em; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  #drill-card h2 { font-size:22px; }
+  #drill-goal { font-size:1em; min-height:2.7em; }
+  #drill-over > div { padding:1.2em 1.1em .8em; }
+}
+@container (max-height:560px) and (min-aspect-ratio:1/1) {
+  #training { gap:6px 2cqw; --row:44px; font-size:14px; grid-template-columns:minmax(0,38fr) minmax(0,62fr); }
+  #drill-list button { font-size:17px; }
+  #drill-card { padding:.8em 1em; gap:.4em 1em; }
+  #drill-card h2 { font-size:20px; }
+  #drill-goal { font-size:1em; min-height:0; margin:0; }
+  .drill-keys, .drill-tiers { gap:.25em; }
+  .drill-keys div { padding-bottom:.25em; }
+  #drill-start { min-height:44px; font-size:18px; }
+  #drill-over > div { width:min(100%,46em); grid-template-columns:auto minmax(0,1fr) minmax(0,1.1fr); padding:1.1em; }
+  #drill-ladder { grid-column:1/3; margin:.7em 0 0; padding-top:.7em; }
+  #drill-over nav { grid-column:3; grid-row:1/5; }
+  #drill-prize .medal { width:4em; height:4em; }
+}

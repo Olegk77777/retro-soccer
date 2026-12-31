@@ -8,6 +8,7 @@ import {mountMenuPad} from './menu-pad.js';
 import {mountSettings} from './settings.js';
 import {paintFlag} from './telecast.js';
 import {primeAudio,denyAudio} from './audioctx.js';
+import {mountTraining} from './drills-view.js';
 
 const gate=el('sound-gate'),wait=el('kick-wait');
 const quick=el('quick-menu'),pens=el('pens-menu');
@@ -22,7 +23,7 @@ let previous='home',pending,trigger,owner,begin,failed=false,requested='';
 const sections=[
   {id:'sg-match',name:'Выбор команд',about:'Сборные чемпионата мира и клубы Лиги корон',open:()=>competition('friendly')},
   {id:'sg-cup',name:'Турниры',about:'Группы, плей-офф и таблицы. Результат сохраняется после матча',open:()=>competition('cup')},
-  {id:'sg-penalties',name:'Пенальти',about:'По пять ударов, затем до первого промаха',open:()=>mode(true)},
+  {id:'sg-training',name:'Тренировка',about:'Восемь приёмов, восемь концовок матча и серия пенальти. За каждое упражнение медаль',open:()=>lobby.training.open()},
   {id:'sg-roster',name:'Составы и альбом',about:'Наклейки, навыки, тактика и личные финты',open:b=>request('showRoster',b)},
 ];
 
@@ -34,8 +35,8 @@ export const lobby={
   get side(){return sides.indexOf(gate.dataset.side);},
   get series(){return active(el('sg-penalties'));},
   // Стадион под меню виден только без раздела во весь экран.
-  get scene(){return this.open && !this.album?.open && !this.settings.opened() && el('competitions').hidden;},
-  panel(){return [wait,el('competitions'),quick,pens].find(node=>!node.hidden)||gate;},
+  get scene(){return this.open && !this.album?.open && !this.settings.opened() && el('competitions').hidden && !this.training.opened;},
+  panel(){return [wait,el('competitions'),el('training'),quick,pens].find(node=>!node.hidden)||gate;},
   sound(on){pressed(sound,on);sound.title=on?'Выключить звук':'Включить звук';},
   storageWarning(){el('save-note').textContent='До закрытия вкладки';},
   progress(text,n){
@@ -53,6 +54,7 @@ export const lobby={
   navigate(key,backwards=false){
     const panel=this.panel(),starter=panel===gate?launch:panel===wait?back:panel.querySelector('.primary');
     if(panel===el('competitions'))return this.cup.view.navigate(key,backwards);
+    if(panel===el('training'))return this.training.navigate(key,backwards);
     if(key==='Tab')stepFocus(panel,backwards);
     else if(key==='Escape'){
       if(panel===wait)back.click();
@@ -116,6 +118,7 @@ function moveOnCover(key) {
 // --- Подразделы в колонке ---
 function openPage(page,button,first) {
   closePage();
+  if(page===pens)lobby.training.tuck(true);
   owner=button;
   column.classList.add('away');
   button.setAttribute('aria-expanded','true');
@@ -131,6 +134,8 @@ function closePage() {
   column.classList.remove('away');
   owner.setAttribute('aria-expanded','false');
   if(page===pens)mode(false);
+  // Серию открывают и по ссылке, минуя экран тренировки.
+  if(page===pens && !lobby.training.tuck(false))owner=el('sg-training');
   owner.focus({preventScroll:true});
 }
 
@@ -272,12 +277,13 @@ function request(action,button) {
   trigger=button;
   if(play?begin:lobby.album)return runPending();
   if(play && active(sound))primeAudio();
-  el('kick-title').textContent=!play?'Загружаем составы':lobby.series?'Серия пенальти':'Выходим на поле';
+  const drill=lobby.training.pick;
+  el('kick-title').textContent=!play?'Загружаем составы':drill?.name || (lobby.series?'Серия пенальти':'Выходим на поле');
   el('kick-stage').textContent=play?el('air-loading').textContent:'Готовим карточки игроков';
   const tip=el('kick-tip');
   tip.hidden=!play;
   const taps=lobby.device==='touch',pad=lobby.device==='pad';
-  if(play)tip.textContent=lobby.side===2?'Обе команды сыграют сами. Открой паузу, чтобы посмотреть статистику и повторы.':
+  if(play)tip.textContent=drill?drill.goal:lobby.side===2?'Обе команды сыграют сами. Открой паузу, чтобы посмотреть статистику и повторы.':
     lobby.series ? (taps?'Удерживай палец в воротах для удара. В защите коснись нужного угла.':
       pad?'Выбери угол стиком и удерживай B для удара.':'Выбери угол стрелками и удерживай D для удара.'):
     taps?'Для первого паса нажми «Пас». Во время рывка можно скользнуть пальцем на «Удар».':
@@ -324,6 +330,7 @@ function competition(page) {
 mountDisplay(lobby);
 lobby.settings=mountSettings(lobby);
 lobby.pad=mountMenuPad(lobby);
+lobby.training=mountTraining(lobby,{note,play:button=>request('play',button)});
 lobby.sound(query.get('sound')!=='0');
 gate.classList.toggle('taps',lobby.touch);
 for(const {id,name,about,open} of sections){
@@ -339,6 +346,7 @@ for(const {id,name,about,open} of sections){
   b.onclick=()=>open(b);
 }
 el('sg-settings').dataset.about='Звук, изображение, помощь и управление';
+el('sg-penalties').onclick=()=>mode(true);
 side(sides.includes(query.get('side'))?query.get('side'):'home');
 for(const button of el('side-modes').children)
   button.onclick=()=>side(button.value==='watch' && active(button)?previous:button.value);
