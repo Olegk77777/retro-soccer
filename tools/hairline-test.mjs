@@ -43,8 +43,10 @@ test('Поле роста: густо на темени, пусто на щек�
     const depth=(a,h)=>(data[cell(a,h)]/255-.5)*2*reach;
     assert.ok(depth(0,100)>18 && depth(3,60)>25,style+' темя');
     assert.ok(depth(.8,-20)<-20 && depth(3,-60)<-6,style+' кожа');
-    // Переход задан в миллиметрах и помещается в байт у любой стрижки.
-    for(let i=1;i<data.length;i+=4) assert.ok(data[i]>=4*8 && data[i]<=4*48);
+    // Переход задан в миллиметрах и помещается в байт у любой стрижки. Уже
+    // всего он по бокам бачка.
+    for(let i=1;i<data.length;i+=4) assert.ok(data[i]>=4*3.9 && data[i]<=4*48);
+    assert.ok(data[cell(1.3,0)+1]<.5*data[cell(1.3,45)+1],style+' край бачка чётче виска');
     for(let r=0;r<rows;r++) for(let k=0;k<2;k++)
       assert.ok(Math.abs(data[4*r*cols+k]-data[4*(r*cols+cols-1)+k])<9,style+' шов в строке '+r);
   }

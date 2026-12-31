@@ -194,6 +194,40 @@ test('Длинный рукав собирается над манжетой и 
   }
 });
 
+test('Пояс шорт спрятан под майкой с запасом',()=>{
+  const {position:p,uv}=meshes.kit.attributes, mesh=triangles(meshes.kit);
+  // Срез на высоте h: как далеко от оси тела деталь уходит по 36 сторонам.
+  const reach=(h,shorts)=>{
+    const far=new Array(36).fill(0);
+    for(const t of mesh) {
+      if(t.some(i=>Math.abs(p.getX(i))>.32))continue;
+      if(t.every(i=>uv.getX(i)>.5 && uv.getY(i)>.5)!==shorts)continue;
+      const cut=[];
+      for(let k=0;k<3;k++) {
+        const i=t[k], j=t[(k+1)%3], a=p.getY(i)-h, b=p.getY(j)-h;
+        if(a<0===b<0)continue;
+        const f=a/(a-b);
+        cut.push([p.getX(i)+f*(p.getX(j)-p.getX(i)),p.getZ(i)+f*(p.getZ(j)-p.getZ(i))]);
+      }
+      if(cut.length<2)continue;
+      const [[x,z],[u,v]]=cut;
+      far.forEach((_,k)=>{
+        const c=Math.cos(k*Math.PI/18), d=Math.sin(k*Math.PI/18), m=x*d-z*c, n=u*d-v*c;
+        if(m*n>0 || m===n)return;
+        const f=m/(m-n);
+        far[k]=Math.max(far[k],(x+f*(u-x))*c+(z+f*(v-z))*d);
+      });
+    }
+    return far;
+  };
+  for(const h of [.945,.975,1,1.02]) {
+    const shorts=reach(h,true), shirt=reach(h,false);
+    const least=Math.min(...shirt.map((r,k)=>r-shorts[k]));
+    assert.ok(shorts.every(r=>r>.05));
+    assert.ok(least>.005,'На высоте '+h+' до майки '+(1000*least).toFixed(1)+' мм');
+  }
+});
+
 test('Отворот ниже колена, обе кисти размечены до ногтей, боковой шов гнётся плавно',()=>{
   const p=player('short');
   const {position:q,uv1}=p.skinMesh.geometry.attributes;

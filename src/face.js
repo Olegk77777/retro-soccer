@@ -271,18 +271,22 @@ export function growthMap(look,style) {
     const nearby=edge.subarray(mid-near,mid+near), low=Math.min(...nearby), high=Math.max(...nearby);
     for(let r=0;r<rows;r++) {
       const y=top-(r+.5)*(top-bottom)/rows, k=(r*cols+c)*4;
+      // Бачок шириной два сантиметра. С широким переходом, как на виске, от него
+      // остался бы острый клин. Поэтому по бокам край чёткий, а вниз волосы
+      // редеют на полутора сантиметрах: расстояние по высоте там короче.
+      const burn=smooth(.98,1.12,a)*(1-smooth(1.50,1.62,a))*smooth(34,25,y), short=(1-.76*burn)**2;
       let best=near*near;
       // Щека и темя дальше предела. Остальные ищут край от своего столбца в обе
       // стороны, пока отрезок ещё может оказаться ближе.
       if(y>low-near && y<high+near) for(let s=0,i=mid;s<near && (s<1 || (s-.5)*(s-.5)<best);i=i>mid ? mid-++s : mid+s+1) {
         // Отрезок между соседними точками края: бачок спускается почти отвесно.
         const px=x-i+1, py=y-edge[i-1], dy=edge[i]-edge[i-1];
-        const t=Math.max(0,Math.min(1,(px+py*dy)/(1+dy*dy))), ex=px-t, ey=py-t*dy;
-        best=Math.min(best,ex*ex+ey*ey);
+        const t=Math.max(0,Math.min(1,(px+short*py*dy)/(1+short*dy*dy))), ex=px-t, ey=py-t*dy;
+        best=Math.min(best,ex*ex+short*ey*ey);
       }
       const d=Math.sqrt(best)*(y>edge[mid] ? 1 : -1);
       data[k]=Math.round(255*Math.max(0,Math.min(1,.5+d/(2*reach))));
-      data[k+1]=Math.round(zone*4);
+      data[k+1]=Math.round(4*zone*(1-.58*burn));
       data[k+2]=Math.round(127.5+255*lean);
       data[k+3]=255;
     }
@@ -707,7 +711,7 @@ export function faceTexture(look = {}, shout = false) {
   // Без блика пряди тёмный цвет выглядит рыжее, чем в стрижке. Русый сам
   // тёплый, приглушённый он ложится на висок серой заплатой.
   const grey=.21*short.r+.72*short.g+.07*short.b;
-  short.lerp(new THREE.Color(grey,grey,grey),.55*(1-THREE.MathUtils.smoothstep(short.g,.02,.06)));
+  short.lerp(new THREE.Color(grey,grey,grey),.8*(1-THREE.MathUtils.smoothstep(short.g,.02,.06)));
   tex.userData.hairRoot=new THREE.Vector4(short.r,short.g,short.b,style==='none' ? 0 : style==='afro' ? 2 : 1);
   tex.userData.eyes=new THREE.Vector4(.421+.039*roll(seed,226),rest,tilt,roll(seed,384));
   tex.userData.complexion=new THREE.Color().setRGB(skin[0]/255,skin[1]/255,skin[2]/255,THREE.SRGBColorSpace);

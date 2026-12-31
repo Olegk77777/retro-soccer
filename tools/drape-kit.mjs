@@ -115,7 +115,8 @@ function hips(p) {
   for(const s of [1,-1])
     d=merge(d,min(cone(p,[s*.086,.010,.90],[s*.0885,.002,.70],.093,.080),
                   cone(p,[s*.0885,.002,.70],[s*.0893,0,.52],.080,.056)),.02);
-  return d;
+  // Под майкой резинка прижимает пояс глубже, чем лежит сама майка.
+  return d+.012*ease(.925,.98,p[2]);
 }
 function chest(p,arms) {
   let d=slab(p,BODY);
