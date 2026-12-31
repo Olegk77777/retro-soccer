@@ -350,7 +350,8 @@ body:not(.menu-pad) #intro-skip [data-for=pad], .menu-pad #intro-skip [data-for=
 .touch #coach { bottom:auto; top:calc(var(--safe) + 2.4 * var(--air-size)); }
 .paused #coach, .front #coach { visibility:hidden; }
 @media (prefers-reduced-motion:no-preference) {
-  #coach { animation:coach-in .22s var(--snap); }
+  /* Задержка прячет подсказку, от которой игра тут же отказалась. */
+  #coach { animation:coach-in .22s .18s var(--snap) both; }
   .tbtn.coach-key { animation:coach-key .8s 4; }
 }
 @keyframes coach-in { from { transform:translate(-50%,14px); opacity:0; } }
