@@ -270,6 +270,7 @@ export class Player {
     this.shadow.position.y = 0.02;
 
     this.vel = new THREE.Vector3();
+    this.wish = { x: 0, z: 0 };  // м/с, скорость, к которой игрок сейчас стремится
     this.fitness = new Fitness();
     this.ability = NEUTRAL;
     this.rot = 0;            // угол поворота (0 = смотрит в +Z)
@@ -1041,7 +1042,9 @@ export class Player {
       const k01 = Math.min(1, speed / LN.speedRef);
       let bank = 0;
       let pitch = 0;
-      if (active) {
+      // У полевого наклон идёт от опоры через таз (Footwork). Если крутить
+      // одну кость спины, фигура складывается в поясе.
+      if (active && !this.steps?.balance) {
         const w = dt > 0 ? dRot / dt : 0;
         bank = Math.max(-LN.turnMax, Math.min(LN.turnMax, -w * LN.turn * 0.1)) * k01;
         pitch = Math.max(-LN.accelMax, Math.min(LN.accelMax, accel * LN.accel)) * k01;
@@ -1422,7 +1425,7 @@ export class Player {
         action.stop();
       }
     }
-    if (this.steps) this.steps.volley=null;
+    if (this.steps) this.steps.volley=this.steps.header=null;
     this.oneShot = null;
     this.oneShotUntil = null;
     this.oneShotW = 0;
@@ -1612,6 +1615,8 @@ export class Player {
     // колено стояло на мяче.
     const clip = this.currentName;
     const volley = styleName==='volley' && this.steps?.volley;
+    const nod = styleName==='header' && this.steps?.header;
+    if (nod?.ready && nod.strike===this.aerialStrike) return out.copy(nod.point);
     // Замыкание проверяется до движения игрока. Расчёт дальности и
     // конкуренция за верховой мяч используют исходную точку клипа.
     if (volley?.ready && volley.strike===this.aerialStrike && clip===volley.strike.clipName) {
@@ -1710,7 +1715,7 @@ export class Player {
   playTrick(trick, ball, dir, power, lift, curl = 0, sound='pass') {
     const P = CONFIG.player;
     this.lastKick = { foot: trick.foot, contact: trick.kind };
-    this.playTrickClip(trick.clip);
+    this.playHeel(trick, Math.atan2(dir.x, dir.z));
     this.ownEpisodeT = 0;
     if (trick.missed) {
       // Отмашка вхолостую: мяч летит дальше, а игрок занят клипом. Пауза
@@ -1732,17 +1737,13 @@ export class Player {
     );
   }
 
-  // Запуск клипа трюка по его собственной таблице кадров (contact/clipEnd):
-  // старт ставится за `trickLead` секунд до контакта — короткий занос читается
-  // как замах, а полный клип отставал бы от уже улетевшего мяча.
-  playTrickClip(clip) {
+  // Мяч уходит в этом же такте, поэтому пятка встречает его сразу, а вторая
+  // нога продолжает бег. Клип остаётся вратарю и мячу выше колена.
+  playHeel(trick, aim) {
     const A = CONFIG.player.anim;
-    const hit = A.contact[clip];
-    const end = A.clipEnd[clip];
-    if (hit == null) { this.playOneShot(clip, 1.0, 0); return; }
-    const from = (A.clipFrom || {})[clip] || 0;
-    const at = Math.max(from, hit - (A.trickLead || 0.15));
-    this.playOneShot(clip, 1.0, at, end != null ? end : null);
+    this.playOneShot(trick.clip, 1, A.contact[trick.clip], A.clipEnd[trick.clip], 0);
+    this.steps?.strike(this, 'heel', trick.foot, { aim, over: trick.missed });
+    if (!this.steps?.kick) this.poseBlend?.begin(blendTime('strike'));
   }
 
   // ===================== ФИНТЫ (правило с 31.07.2026) =====================
@@ -2757,6 +2758,7 @@ export class Player {
       if (this.poseBlend) this.poseBlend.track();
       this._updateHitStop(dt);
       if (this.steps?.volley && !this.steps.volley.advance(this,dt)) this.steps.volley=null;
+      if (this.steps?.header && !this.steps.header.advance(this,dt)) this.steps.header=null;
       if (this.oneShot && this.oneShotUntil != null &&
           this.oneShot.time >= this.oneShotUntil) {
         this.trapCushion = 0;
@@ -2764,14 +2766,21 @@ export class Player {
       }
       this.updateLoco(dt, speed);
       this.poseBlend.mix(this.mixer, dt);
+      const volley = this.steps?.volley;
+      if (volley) {
+        this.lockRootXZ();
+        volley.mark(this, this.steps);
+      }
+      this.steps?.header?.mark(this);
       // Поправка позы — СРАЗУ после микшера и ДО всего остального: слои «живой
       // корпус», причёска и ткань обязаны видеть уже сшитую позу, иначе голова
       // и хвост поедут по несшитой и опоздают на кадр.
       this.steps?.apply(this);
       if (this.fall && this.steps) fallPose(this);
       if (this.poseBlend) this.poseBlend.apply();
-      this.lockRootXZ();
-      if (this.steps?.volley) this.steps.applyVolley(this);
+      if (!volley) this.lockRootXZ();
+      if (this.oneShot?.getClip().name === 'tackle') this.steps?.liftSoles(CONFIG.player.tackle.sole);
+      if (volley) this.steps.applyVolley(this);
       this.updatePose(dt, speed);
       // Корпус в ударе — ПОСЛЕ «живого корпуса»: тот на время одноразовых клипов
       // молчит, и эти два слоя никогда не спорят за одни и те же кости
@@ -2785,10 +2794,11 @@ export class Player {
       else if (opts?.exchange && this.steps) opts.exchange.greet(this);
       else if (opts?.spot) spotReady(this,opts.spot);
       else if (cheering) raiseArms(this, opts.celebrateAt, opts.waveSide, opts.goalTime);
-      else if(this.duel) this.steps?.applyDuel(this);
+      else if(this.duel || this.steps?.header) this.steps?.applyDuel(this);
       else if(this.brace) shoulderPose(this,dt);
       else if(this.gesture) playerGesture(this);
-      if (cheering || (this.steps?.balance && (!this.oneShot || this.steps.kick || this.steps.volley)))
+      if (cheering || (this.steps?.balance &&
+          (!this.oneShot || this.steps.kick || this.steps.volley || this.steps.header)))
         this.steps?.liftShoulders();
       if(opts?.exchange && this.steps)opts.exchange.touch(this);
       // Прыжок и клип ловли могут пропустить шаг ног. Перчатки
@@ -2896,6 +2906,8 @@ export class Player {
       this.vel.x += (mvx * maxSpeed - this.vel.x) * k;
       this.vel.z += (mvz * maxSpeed - this.vel.z) * k;
     } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,!!opts.sprint);
+    this.wish.x=mvx*maxSpeed;
+    this.wish.z=mvz*maxSpeed;
     pos.x += this.vel.x * dt;
     pos.z += this.vel.z * dt;
 
@@ -2933,6 +2945,7 @@ export class Player {
       // движение поперёк взгляда само выбирает приставной шаг (gk_side_*),
       // а движение назад — run_back. Клипы были, но выбирать их было нечему.
       if (opts.face != null && (opts.faceLock || speed <= 0.5)) want = opts.face;
+      else if (this.steps?.balance) want = this.steps.balance.course(this, speed);
       else if (speed > 0.5) want = Math.atan2(this.vel.x, this.vel.z);
       if (want != null) {
         let d = want - this.rot;
@@ -3477,6 +3490,8 @@ export class Player {
       this.vel.x+=(mvx*maxSpeed-this.vel.x)*k;
       this.vel.z+=(mvz*maxSpeed-this.vel.z)*k;
     } else drive(this,mvx*maxSpeed,mvz*maxSpeed,dt,urgent || jockey || pressing,sprinting);
+    this.wish.x=mvx*maxSpeed;
+    this.wish.z=mvz*maxSpeed;
     pos.x += this.vel.x * dt;
     pos.z += this.vel.z * dt;
 
@@ -3537,7 +3552,7 @@ export class Player {
       } else if (this.controlling && bd2 > P.dribbleChaseDist) {
         want = Math.atan2(bpp.x - pos.x, bpp.z - pos.z); // смотрим на мяч, пока догоняем
       } else {
-        want = Math.atan2(this.vel.x, this.vel.z);
+        want = this.steps?.balance?.course(this, speed) ?? Math.atan2(this.vel.x, this.vel.z);
       }
       let d = want - this.rot;
       while (d > Math.PI) d -= Math.PI * 2;
@@ -4970,6 +4985,10 @@ export class Player {
       this.steps.startVolley(as,CLIP_FOOT[as.clipName]==='L' ? 1 : -1);
       return;
     }
+    if (as.styleName==='header' && this.steps?.balance) {
+      this.steps.startHeader(this,as);
+      return;
+    }
     this.setStrikeLean({
       clip: as.clipName,
       header: as.styleName === 'header',
@@ -5301,6 +5320,7 @@ export class Player {
       ball.vel.lerp(incoming,deflect);
     }
     if (this.steps?.volley?.strike===as) this.steps.volley.finish(ball);
+    if (this.steps?.header?.strike===as) this.steps.header.finish(this,ball);
     const sound=as.styleName==='header' ? 'head' : as.passKind || as.pass ? 'pass' : 'kick';
     ballKick(ball.vel.length() / CONFIG.audio.field.kickRef,sound);
     ball.afterTouch = CONFIG.ball.afterTouchTime;
@@ -5863,12 +5883,18 @@ export class Player {
     this.pendingStrike = null;
     this.strikeContactLock = false;
     this.cancelBallApproach();
-    // Клип стартует ровно на входе в фазу подметания (таз на газоне, нога
-    // вытянута), а темп подбирается так, чтобы эта фаза заняла ровно слайд:
-    // раньше первую треть слайда игрок ещё «падал» стоя, уже скользя по полю
-    const sweep = TK.sweepTo - TK.sweepFrom;
-    const rate = Math.max(0.6, Math.min(1.8, sweep / Math.max(0.05, TK.time)));
-    this.playOneShot('tackle', rate, TK.clipStart);
+    // Начинаем с выпада: нога уже впереди, таз только садится. Дальше клип
+    // ведёт сам слайд, поэтому к касанию подошва успевает лечь на газон.
+    this.playOneShot('tackle', 1, TK.clipStart, null, blendTime('slide'));
+  }
+
+  paceTackle(dt) {
+    const TK = CONFIG.player.tackle, clip = this.oneShot;
+    if (!(dt > 0) || clip?.getClip().name !== 'tackle') return;
+    const t = TK.time - this.tackleT, lerp = THREE.MathUtils.lerp;
+    const want = t < TK.entry ? lerp(TK.clipStart, TK.sweepFrom, t / TK.entry)
+      : lerp(TK.sweepFrom, TK.sweepTo, (t - TK.entry) / (TK.time - TK.entry));
+    clip.timeScale = Math.max(0, (want - clip.time) / dt);
   }
 
   // Скольжение: контакт ноги с мячом выбивает его в 50/50 (владение НЕ
@@ -5880,6 +5906,7 @@ export class Player {
     if (this.tackleT <= 0) return false;
     const TK = CONFIG.player.tackle;
     this.tackleT -= dt;
+    this.paceTackle(dt);
 
     const pos = this.group.position;
     const bp = ball.mesh.position;
@@ -6014,19 +6041,11 @@ export class Player {
       this.slideFinish = null;
       this.tacklePlay = null;
       this._tackleVictim = null;
-      // ХВОСТ КЛИПА УСКОРЯЕМ, а не держим игрока выключенным дольше.
-      // Развилка тут неочевидная. Клип `tackle` доигрывает вставание только к
-      // 1.29 с после начала подката, а прежние recoverHit = 0.55 отдавали
-      // управление на 1.00 — игрок вставал из полуприседа и бежал (таз на
-      // 0.66 м из 1.07). Растянуть recoverHit до 0.87, чтобы клип успел, —
-      // решение честное анимационно и ПЛОХОЕ для баланса: автосимуляция дала
-      // 4.25 гола за матч против эталонных 3.6, потому что отбор стал стоить
-      // слишком дорого. Правильный ответ — не держать игрока дольше, а дать
-      // ему встать БЫСТРЕЕ: подкатившийся вскакивает рывком, и это ещё и
-      // правдивее вялого подъёма.
-      if (this.oneShot && TK.getupBoost > 1) {
-        this.oneShot.timeScale *= TK.getupBoost;
-      }
+      // Подъём занимает ровно то время, на которое игрок выключен. Раньше он
+      // вскакивал вдвое быстрее и до конца паузы стоял столбом.
+      const up = this.oneShot;
+      if (up?.getClip().name === 'tackle')
+        up.timeScale = Math.max(.6, (up.getClip().duration - up.time) / rec);
     }
     return true;
   }

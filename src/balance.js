@@ -12,8 +12,52 @@ export class FieldBalance {
     this.x = this.z = this.cut = this.push = this.pivot = 0;
     this.shield = this.mark = this.open = this.arm = this.guard = 0;
     this.sideLoad = this.forwardLoad = 0;
+    this.gx = this.gz = this.tx = this.tz = 0;
+    this.load = this.need = this.burst = this.ahead = this.aside = 0;
+    this.stop = this.go = this.sit = this.entry = this.wide = 0;
+    this.px = this.pz = this.side = this.outer = 0;
+    this.land = -1;
     this.yaw = null;
     this.turn = this.arc = this.pivotStep = 0;
+  }
+
+  // Куда смотреть корпусу на ходу. Перед разворотом таз открывается
+  // в новую сторону ещё на торможении, тогда дальняя нога успевает встать
+  // поперёк старого хода. После остановки остаётся докрутить полоборота.
+  course(p, speed) {
+    const v = p.vel, w = p.wish, way = Math.atan2(v.x,v.z);
+    const ball = p.team?.match?.ball;
+    // С мячом корпус ждёт касания. Пока мяч катится по-старому, игрок
+    // обязан видеть его и бежать за ним. Удар и приём тоже доводим до конца.
+    const f = p.steps, busy = f && (f.kick || f.volley || f.header || f.meet>.2 || f.wind>.2 || f.first?.w>.2);
+    const held = (p.isToucher || p.keptTouch) && ball && ball.vel.x*w.x+ball.vel.z*w.z<=0;
+    if (Math.hypot(w.x,w.z)<2 || held || busy) {
+      this.side = 0;
+      return speed>.5 ? way : null;
+    }
+    const to = Math.atan2(w.x,w.z);
+    if (speed<=.5) return this.side ? to : null;
+    let d = Math.atan2(Math.sin(to-way),Math.cos(to-way));
+    if (Math.abs(d)<.9) this.side = 0;
+    else if (!this.side) this.side = Math.abs(d)>2.6 ? this.free(p) : Math.sign(d);
+    if (this.side && Math.sign(d)!==this.side && Math.abs(d)>2) d += this.side*2*Math.PI;
+    const M = CONFIG.player.stride.momentum;
+    const open = 1-smooth((speed-.8)/M.openFrom);
+    return way+d*M.open*open*smooth((Math.abs(d)-.17)/1.4);
+  }
+
+  // На прямом развороте обе стороны равны. Крутимся через ту ногу,
+  // которая как раз успеет встать к концу торможения.
+  free(p) {
+    const G = CONFIG.player.ground, M = CONFIG.player.stride.momentum;
+    const time = Math.max(.04,(Math.hypot(p.vel.x,p.vel.z)-2.2)/(G.brake*(p.ability?.turn ?? 1)));
+    const phase = p.steps?.phase || 0, half = (p.steps?.share || .3)*.5;
+    const miss = at => {
+      const gap = ((at-half-phase)%1+1)%1/time;
+      return Math.min(Math.abs(gap-M.quickStop),Math.abs(gap+1/time-M.quickStop));
+    };
+    // Левая нога (середина опоры на нуле фазы) снаружи при повороте вправо.
+    return miss(0)<miss(.5) ? -1 : 1;
   }
 
   update(p, dt, speed, s, c) {
@@ -33,12 +77,63 @@ export class FieldBalance {
     // повороте переносим свободную ногу по дуге вокруг опорной.
     this.turn += (clamp(turn/dt,CONFIG.player.turnMax)-this.turn)*(1-Math.exp(-dt*32));
     this.arc += (this.turn-this.arc)*k;
-    const step=smooth(Math.abs(this.turn)/C.pivot)*(1-smooth((speed-.36)/2.4));
+    const step=smooth(Math.abs(this.turn)/C.pivot)*(1-smooth((speed-.36)/2.4))*(1-this.wide);
     this.pivotStep+=(step-this.pivotStep)*(1-Math.exp(-dt*22));
-    this.sideLoad += (clamp((dx*c-dz*s)/C.sideAccel) - this.sideLoad)*k;
-    this.forwardLoad += (clamp((dx*s+dz*c)/C.drive) - this.forwardLoad)*k;
+    // Нагрузку сглаживаем в осях поля и один раз. Второй фильтр подряд
+    // приносил наклон, когда разгон уже кончался, а поворот корпуса
+    // смешивал старую ось с новой.
+    const M = CONFIG.player.stride.momentum;
+    const wish = p.wish, off = wish ? Math.hypot(wish.x-p.vel.x, wish.z-p.vel.z) : M.need;
+    this.need += (smooth(off/M.need) - this.need)*(1-Math.exp(-dt*(off>M.need ? 60 : 14)));
+    const a = Math.hypot(dx,dz), cap = a>M.track ? M.track/a : 1;
+    const fast = 1-Math.exp(-dt*M.response), tilt = 1-Math.exp(-dt*M.tilt);
+    this.gx += (dx*cap-this.gx)*fast;
+    this.gz += (dz*cap-this.gz)*fast;
+    this.load += (clamp(a*this.need/M.load)-this.load)*fast;
+    this.tx += (this.gx*this.need-this.tx)*tilt;
+    this.tz += (this.gz*this.need-this.tz)*tilt;
+    this.sideLoad = clamp((this.gx*c-this.gz*s)/C.sideAccel);
+    this.forwardLoad = clamp((this.gx*s+this.gz*c)/C.drive);
     this.cut += (this.sideLoad - this.cut)*k;
     this.push += (this.forwardLoad - this.push)*k;
+    // Наклон держит равновесие: чем сильнее разгон, тем дальше тело
+    // падает за опору. На полном ходу ускорение кончается, корпус встаёт.
+    // Предел берём по направлению наклона. Если резать вперёд и вбок по
+    // отдельности, на быстром развороте плечи перескакивали за один такт.
+    const lz = this.tx*s+this.tz*c, lx = this.tx*c-this.tz*s;
+    const pull = Math.hypot(lx,lz), f = pull>.01 ? lz/pull : 0, q = pull>.01 ? lx/pull : 0;
+    const most = q*q*M.aside + f*f*(f>0 ? M.ahead : M.behind);
+    const ease = 1-M.ease*smooth((speed-2)/5.5)*Math.max(0,f);
+    const fall = most*Math.tanh(M.lean*Math.atan(pull/9.81)*ease/Math.max(.01,most));
+    this.ahead = fall*f;
+    this.aside = fall*q;
+    this.burst = clamp(Math.max(0,lz)/M.load);
+    // Торможение сажает игрока на всё время остановки. Вниз быстро,
+    // подъём в стойку занимает четверть секунды. Рывок поднимает сразу.
+    const gain = this.gx*p.vel.x+this.gz*p.vel.z;
+    const stop = clamp(Math.max(0,-gain)/(Math.max(.3,speed)*M.brake));
+    this.stop = Math.min(stop,this.stop+M.onset*dt);
+    this.go = this.need*clamp(Math.max(0,gain)/(Math.max(.05,speed)*M.load));
+    this.entry = stop<.25 ? speed : Math.max(this.entry,speed);
+    const deep = this.stop*smooth((this.entry-1.6)/M.deepAt);
+    this.sit += deep>this.sit ? (deep-this.sit)*(1-Math.exp(-dt*M.sink)) :
+      Math.max(deep-this.sit,-dt/(M.rise*(1-.5*this.burst)));
+    // Стопу ставим против ускорения, поэтому она встаёт впереди таза на
+    // торможении и снаружи на смене курса. На прямом разгоне она и так сзади.
+    const place = pull>.5 ? this.load/pull : 0;
+    this.px = -this.tx*place;
+    this.pz = -this.tz*place;
+    // Сколько секунд до постановки последней опоры. Старый ход к этому
+    // мигу почти погашен. Отрицательное число значит, что тормозить не надо.
+    const wx = wish ? wish.x-p.vel.x : 0, wz = wish ? wish.z-p.vel.z : 0, dv = Math.hypot(wx,wz);
+    const along = dv>.01 ? -(p.vel.x*wx+p.vel.z*wz)/dv : 0;
+    const turnBack = wish ? smooth(Math.hypot(wish.x,wish.z)/3) : 0;
+    this.land = a>7 && along>1.2 ? Math.max(0,(along-1.2-turnBack)/a) : -1;
+    // На развороте ноги расставлены. Дальняя держит старый ход, ближняя
+    // открывает новый. Стойка собирается вместе с первым шагом обратно.
+    if (this.side) this.outer = -this.side;
+    const wide = this.side ? 1-smooth(this.land/M.wideTime) : 0;
+    this.wide += wide>this.wide ? (wide-this.wide)*fast : Math.max(wide-this.wide,-dt/M.gather);
     let mark = 0, shield = 0, open = 0;
     if (match.state === 'play') {
       const b = match.ball.mesh.position;
@@ -83,11 +178,16 @@ export class Support {
   reset() {
     this.fixed = false;
     this.dx = this.dz = this.yaw = 0;
+    this.fade = 1;
   }
 
-  place(p, foot, s, c, turn, swing, guard = 0, pivot = 0) {
+  // ball — вынос подушечки стопы перед голеностопом. Держим именно её:
+  // на развороте человек крутится на носке, пятка описывает дугу.
+  place(p, foot, s, c, turn, swing, guard = 0, pivot = 0, ball = 0) {
     const C = CONFIG.player.stride.support;
     const pos = p.group.position, scale = p.model.scale;
+    foot.x += ball*Math.sin(turn);
+    foot.z += ball*Math.cos(turn);
     // На подлёте и после толчка вес уходит постепенно. Мгновенная
     // отмена фиксации здесь дала бы рывок колена в первом кадре маха.
     const edge = Math.min(swing, 1-swing);
@@ -113,8 +213,16 @@ export class Support {
       else {
         const a = this.angle - p.rot - turn;
         const turnBack = clamp(Math.atan2(Math.sin(a), Math.cos(a)), C.swivel+.23*pivot);
-        const w = C.reach/Math.max(C.reach,r);
-        const keep = (1-hold)*(1-smooth(swing/release));
+        // Таз поворачивается над стоящей ногой, поэтому на развороте след
+        // уходит от середины шага дальше, чем на прямой.
+        const b = p.steps?.balance;
+        const reach = C.reach + (b ? C.pivot*Math.min(1,Math.abs(b.turn)/6)+C.wide*b.wide : 0);
+        const w = reach/Math.max(reach,r);
+        // Остаток следа гаснет по доле переноса. Умножать его на вес каждый
+        // такт нельзя: он исчезал за два кадра и дёргал колено на отрыве.
+        const fade = 1-smooth(swing/release);
+        const keep = (1-hold)*Math.min(1,fade/this.fade);
+        this.fade = Math.max(.001,fade);
         this.dx = this.dx*keep + dx*w*hold;
         this.dz = this.dz*keep + dz*w*hold;
         this.yaw += clamp(this.yaw*(keep-1) + turnBack*hold, .145-.062*pivot);
@@ -122,6 +230,7 @@ export class Support {
     } else {
       this.dx = this.dz = 0;
       this.yaw -= clamp(this.yaw,.145);
+      this.fade = 1;
     }
     // Приставной шаг заканчивается сближением ног. Дальше опорную
     // бутсу нельзя тянуть за линию второй ноги даже удержанием следа.
@@ -134,6 +243,8 @@ export class Support {
     turn += this.yaw;
     this.x = pos.x + foot.x*scale.x*c + foot.z*scale.z*s;
     this.z = pos.z + foot.z*scale.z*c - foot.x*scale.x*s;
+    foot.x -= ball*Math.sin(turn);
+    foot.z -= ball*Math.cos(turn);
     this.angle = p.rot+turn;
     this.fixed = swing < release || hold > 0;
     return turn;
