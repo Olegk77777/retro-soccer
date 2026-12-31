@@ -194,6 +194,8 @@ export class Match {
       // вытеснила забегание почти начисто
       oneTwo: [0, 0], passKept: [0, 0],
       diagonal:[0,0], diagonalOk:[0,0],
+      // Мяч, отнятый у соперника полевым игроком: отбор или перехват.
+      won:[0,0],
       wallOk:[0,0], thirdOk:[0,0], firstPass:[0,0], firstOk:[0,0], cutback:[0,0], cutbackOk:[0,0],
       // chain — сколько раз ГОРИЗОНТ (поиск цепочек действий, passModel.
       // chainWeight) реально поменял лучшего кандидата на пас. Прямая мера
@@ -389,7 +391,7 @@ export class Match {
   // эти сцены без свистка и переносим на обложку только настройки команд.
   returnToCover() {
     this.shootout?.view.close();
-    this.shootout=null;
+    this.shootout=this.drill=null;
     this.celebration.stop();
     this._releaseKeeperHolds();
     this.replayTag.classList.remove('show');
@@ -863,6 +865,10 @@ export class Match {
       this.shootout.update(dt);
       return;
     }
+    if (this.drill?.hold(dt)) {
+      this.updateHUD();
+      return;
+    }
 
     // Шпаргалка управления гаснет, когда игра пошла: кадр остаётся чистым,
     // как в эфире. Временная подсказка (стандарт, вратарь) зажжёт её снова.
@@ -940,12 +946,12 @@ export class Match {
       this.updateHUD();
       return;
     }
-    if(this.changes.step(dt)) {
+    if(!this.drill && this.changes.step(dt)) {
       this.updateHUD();
       return;
     }
     if (this.state === 'play' || this.state === 'restart') {
-      if (this.fixture.advance(this,dt)) {
+      if (this.drill ? this.drill.clock(dt) : this.fixture.advance(this,dt)) {
         this.endPeriod(this.fixture.intervalAfter(this.cup?.knockout,this.score,this.cup?.first));
         return;
       }
@@ -1196,6 +1202,7 @@ export class Match {
 
   _recordTouch(p) {
     for (const team of this.teams) team.finishPass(p);
+    if (this.possession !== p.team && !p.isKeeper) p.team.bump('won');
     this.possession = p.team;
     this._possT = 0;
     this._possClaim = null;
@@ -2633,6 +2640,7 @@ export class Match {
       return this.shootout.resolve('goal');
     }
     if (this.state !== 'play' && this.state !== 'kickoff') return;
+    if (this.drill?.goal()) return;
     const side = this.ball.mesh.position.x > 0 ? 1 : -1; // в чьи ворота влетело
     if (this.advantage && this.advantage.team.side!==side) return this.recallFoul();
     this.advantage=null;
@@ -2711,7 +2719,7 @@ export class Match {
   // Показываем всю комбинацию: запись отматывается до момента, когда мяч
   // забрала забившая команда. Не набралось истории — молча пропускаем.
   startReplay() {
-    if (!this.replay || !this.replay.start(this._scorerIdx)) return false;
+    if (this.drill || !this.replay || !this.replay.start(this._scorerIdx)) return false;
     this.state = 'replay';
     this.stateTimer = 0;
     this.controlledMarker.visible = false; // курсор игрока — не эфирная графика
@@ -2804,7 +2812,7 @@ export class Match {
   // Снимок статистики на начало матча: stats копятся сквозь рестарты (их
   // агрегирует автосимуляция), а плашка обязана показывать ЭТОТ матч
   _markStats() {
-    const keys = ['shot','pass','passOk','firstOk','save','foul','offside','block','airWon','yellow','red'];
+    const keys = ['shot','pass','passOk','firstOk','save','foul','offside','block','airWon','yellow','red','won'];
     this._statsMark = {};
     for (const k of keys) this._statsMark[k] = [...this.stats[k]];
   }

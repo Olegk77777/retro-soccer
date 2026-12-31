@@ -115,6 +115,7 @@ export function presentReport(m) {
   const moments=m.replay.highlights.clips.length;
   el('report-review').hidden=!(half || end) || (!moments && m.replay.count<.5*m.replay.rate);
   el('report-review').textContent=moments?'МОМЕНТЫ':'ПОВТОР';
+  m.suggest?.();
   logEvents(m,el('goal-log'));
   const absent=end && m.cup?.absent || [];
   el('report-absent').hidden=!absent.length;
