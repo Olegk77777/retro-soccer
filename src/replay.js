@@ -281,9 +281,9 @@ export class Replay {
       if (kick.ready || p.poseBlend?.bones.length !== JOINTS) return;
       const bones = p.poseBlend.bones, slot = BALL_SLOTS + n * PER_PLAYER;
       const frame = (src, index, left) => {
-        const d = src.data, o = index * this.stride + slot, j = index * this.jointStride + n * POSE;
+        const d = src.data, at = index * this.stride, o = at + slot, j = index * this.jointStride + n * POSE;
         return {
-          left, x: d[o], z: d[o + 2], yaw: d[o + 3],
+          left, x: d[o], z: d[o + 2], yaw: d[o + 3], ball: d.subarray(at, at + 3),
           load: () => poseAt(src.joints, j, src.joints, j, 0, bones),
           save: () => recordJoints(src.joints, j, bones),
         };

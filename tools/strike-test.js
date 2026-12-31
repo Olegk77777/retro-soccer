@@ -122,7 +122,7 @@ export function checkShots({ match: m, input, ball, goals, CONFIG: C }) {
       check(space >= C.ball.radius, 'носок внутри мяча при замахе ' + space);
       check(!hold || run || a.wind === k.side, 'смена ноги при отпускании');
       if (['side','hold','drive','mirror'].includes(name))
-        check(travel < .215, 'скачок бутсы к мячу ' + travel);
+        check(travel < .345, 'скачок бутсы к мячу ' + travel); // 20 м/с, быстрее не бьёт и нога на видео
       if (name === 'side') check(approach > .075, 'нога запоздала с разгоном ' + approach);
       if (name === 'mirror') check(k.side === -1, 'мяч у правой ноги');
       if (run) check(b.feet[swing].x - a.feet[swing].x > -.04, 'обратный мах у мяча');

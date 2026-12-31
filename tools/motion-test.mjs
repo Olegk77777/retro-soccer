@@ -8,7 +8,7 @@ registerHooks({ resolve(id, ctx, next) {
     : next(id, ctx);
 } });
 const { CONFIG } = await import('../src/config.js');
-const { swingAt } = await import('../src/backswing.js');
+const { swingAt, passBall } = await import('../src/backswing.js');
 const { gaitOf } = await import('../src/gait.js');
 const { Footwork } = await import('../src/footwork.js');
 const { Header } = await import('../src/duel-motion.js');
@@ -33,6 +33,34 @@ test('замах в записи: бедро уходит назад, голен
     const at = swingAt(keys, t);
     assert.ok(Math.abs(at[0] - hip) < 1e-9 && Math.abs(at[1] - bend) < 1e-9, 'ключ ' + t);
   }
+});
+
+test('опора в записи обходит мяч, который катится мимо', () => {
+  const { gap } = CONFIG.replay.backswing, ball = [0, .15, 0];
+  const near = (at, turn) => {
+    let least = 9;
+    for (let k = -.03; k <= .2001; k += .005)
+      least = Math.min(least, Math.hypot(at.x + Math.sin(turn) * k, at.y - ball[1], at.z + Math.cos(turn) * k));
+    return least;
+  };
+  for (const turn of [0, .6, -2.1]) for (let a = 0; a < 6.3; a += .35) for (const d of [0, .05, .12, .3]) {
+    const from = new Vector3(d * Math.sin(a), .06, d * Math.cos(a)), was = near(from, turn);
+    const at = passBall(from.clone(), turn, ball, gap);
+    if (was >= gap) assert.ok(at.equals(from), 'мяч далеко, а бутса сдвинулась');
+    else assert.ok(near(at, turn) > gap - .012, `бутса в мяче: ${near(at, turn)} при ${turn} ${a} ${d}`);
+    assert.ok(at.distanceTo(from) < gap + .01 && at.y === from.y);
+  }
+  // Летящая выше мяча бутса никого не задевает.
+  assert.ok(passBall(new Vector3(0, .4, 0), 0, ball, gap).equals(new Vector3(0, .4, 0)));
+});
+
+test('после клипа или падения шаг не помнит, где бутсы стояли до него', () => {
+  const m = new StrikeMotion(), p = { group: { position: new Vector3(), rotation: { y: 0 } }, model: { scale: new Vector3(1, 1, 1) } };
+  const leg = { side: 1 }, down = new Vector3(0, -1, 0);
+  for (let i = 0; i < 2; i++) m.record(p, leg, new Vector3(0, .9, 0), down, .8, 0, 0, 0, 1);
+  assert.ok(m.feet[0].valid && m.previous[0].valid);
+  m.lose();
+  assert.ok([...m.feet, ...m.previous].every(f => !f.valid));
 });
 
 test('походка узнаётся: у игрока всегда одна, у команды разная, в пределах манеры', () => {

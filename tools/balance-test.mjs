@@ -180,6 +180,26 @@ test('перед разворотом корпус открывается ещё
   }
 });
 
+test('разворот закончился, когда курс больше не спрашивают: игрок встал лицом к мячу',()=>{
+  const m=new FieldBalance(),p=player();
+  p.vel.z=8.2;
+  p.steps={balance:m,phase:.3,share:.3,meet:0,wind:0};
+  run(m,p,{x:0,z:8.2},20);
+  p.wish={x:0,z:-8.2};
+  for(let i=0;i<12;i++){
+    p.vel.z-=.45;
+    m.course(p,p.vel.z);
+    m.update(p,1/60,p.vel.z,0,1);
+  }
+  assert.ok(m.side && m.outer===-m.side && m.wide>0,'ноги под разворот не расставлены');
+  p.vel.z=0;
+  const was=m.wide;
+  for(let i=0;i<3;i++)m.update(p,1/60,0,0,1);
+  assert.equal(m.side,0);
+  for(let i=0;i<30;i++)m.update(p,1/60,0,0,1);
+  assert.ok(m.wide<.02*was,'ноги остались врозь, '+m.wide);
+});
+
 test('с мячом корпус не бежит вперёд касания, на ударе и приёме не крутится',()=>{
   const m=new FieldBalance(),p=player();
   p.vel.z=4;

@@ -30,6 +30,21 @@ export function swingAt(keys, left, out = []) {
 
 const copy = bones => bones.map(b => ({ q: b.quaternion.clone(), p: b.position.clone() }));
 
+// Опора встаёт рядом с мячом, пока тот катится мимо. Сравниваем его с
+// отрезком от пятки до носка и отводим бутсу на недостающие сантиметры.
+export function passBall(at, turn, ball, gap) {
+  const hx = Math.sin(turn), hz = Math.cos(turn), h = at.y - ball[1];
+  const dx = at.x - ball[0], dz = at.z - ball[2];
+  const along = clamp(-dx * hx - dz * hz, -.03, .2);
+  const x = dx + hx * along, z = dz + hz * along, d = Math.hypot(x, z);
+  const need = Math.sqrt(Math.max(0, gap * gap - h * h)) - d;
+  if (need <= 0) return at;
+  // Мяч ровно под бутсой: уходим вбок от неё.
+  at.x += need * (d > .01 ? x / d : hz);
+  at.z += need * (d > .01 ? z / d : -hx);
+  return at;
+}
+
 export class Backswing {
   constructor() {
     this.angles = [0, 0];
@@ -54,6 +69,7 @@ export class Backswing {
     const px = g.x + V.x * Math.cos(yaw) + V.z * Math.sin(yaw);
     const pz = g.z - V.x * Math.sin(yaw) + V.z * Math.cos(yaw);
     const py = V.y / scale.y, turn = yaw + S.footYaw(stand);
+    const strikeSole = Math.min(C.clear, S.toeAt(leg, foot).y);
     const speed = Math.hypot(p.vel.x, p.vel.z);
     // Раньше нога до мяча не дотянется, поэтому на бегу опора короче.
     const land = clamp(C.reach / Math.max(.1, speed), C.landLast, C.land);
@@ -66,6 +82,7 @@ export class Backswing {
       const near = smooth(1 - left / C.whip);
       const old = copy(bones);
       const s = Math.sin(frame.yaw), c = Math.cos(frame.yaw);
+      const sole = S.toeAt(leg, V).y;
       S.ankleAt(stand, foot).multiply(scale);
       foot.set(frame.x + foot.x * c + foot.z * s, foot.y / scale.y, frame.z - foot.x * s + foot.z * c);
 
@@ -102,8 +119,11 @@ export class Backswing {
       // До касания травы вторая нога летит к своей точке, потом стоит.
       const fly = smooth((time - left) / Math.max(.001, time - land));
       const far = Math.hypot(px - foot.x, pz - foot.z);
-      spot.set(lerp(foot.x, px, fly) - frame.x, 0, lerp(foot.z, pz, fly) - frame.z);
       const y = lerp(foot.y, lerp(.085, py, 1 - smooth(left / .05)), fly) + C.lift * Math.sin(Math.PI * fly) * smooth(far / .4);
+      spot.set(lerp(foot.x, px, fly), y * scale.y - .04, lerp(foot.z, pz, fly));
+      passBall(spot, turn, frame.ball, C.gap);
+      spot.x -= frame.x;
+      spot.z -= frame.z;
       V.set((spot.x * c - spot.z * s) / scale.x, y, (spot.x * s + spot.z * c) / scale.z);
       S.plantLeg(stand, V, -.22 * Math.sin(Math.PI * fly) * smooth(far / .4), turn - frame.yaw);
 
@@ -113,6 +133,9 @@ export class Backswing {
         b.quaternion.copy(old[i].q).slerp(T, enter);
         b.position.copy(old[i].p).lerp(V, enter);
       });
+      // Между позой бега и замахом, а потом между замахом и касанием нога
+      // выпрямляется под тазом. Бутса при этом не должна уйти в газон.
+      S.liftSoles(lerp(Math.min(sole, C.clear), lerp(C.clear, strikeSole, near), enter), leg);
       frame.save();
       count++;
     });
