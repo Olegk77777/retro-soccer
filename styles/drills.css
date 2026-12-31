@@ -52,10 +52,10 @@
 
 .drill-keys { display:grid; gap:.5em; }
 .drill-keys div, #drill-line div { display:flex; align-items:center; gap:.6em; }
-.drill-keys div { justify-content:space-between; padding-bottom:.5em; border-bottom:1px solid var(--hair); }
+.drill-keys div { flex-wrap:wrap; justify-content:space-between; gap:.3em .6em; padding-bottom:.5em; border-bottom:1px solid var(--hair); }
 .drill-keys b, #drill-line b { font:600 1.06em/1.15 var(--sport); }
 .drill-keys b:empty, #drill-line b:empty { display:none; }
-.drill-keys .caps, #drill-line .caps { max-width:none; }
+.drill-keys .caps, #drill-line .caps { max-width:100%; flex-wrap:wrap; }
 .drill-tiers { list-style:none; margin:0; padding:0; display:grid; gap:.42em; }
 .drill-tiers li { display:flex; align-items:center; gap:.6em; font:600 1.06em/1.2 var(--sport); color:var(--muted); }
 .drill-tiers .glyph { margin-left:auto; color:var(--good); stroke-width:2.6; }
@@ -86,7 +86,8 @@
 [data-drill=match] #drill-medals { order:-1; }
 
 /* Задание и ответ стоят над полем, на трибуне. Штрафной снят крупно, там
-   верх занят воротами, поэтому задание уходит вниз. */
+   верх занят воротами, поэтому задание уходит вниз, поверх радара. Мяч и
+   бьющий остаются на виду. */
 #drill-line {
   position:fixed; z-index:11; left:50%; top:calc(var(--safe) + 2.4 * var(--air-size)); transform:translateX(-50%);
   display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.45em 1.5em; width:max-content; max-width:min(76%,42em); box-sizing:border-box;
@@ -99,7 +100,7 @@
 #drill-line :is(.drill-ask,.drill-tiers) { display:flex; flex-wrap:wrap; justify-content:center; gap:.3em 1.5em; }
 #drill-line .drill-tiers li { gap:.4em; color:var(--ice); }
 #drill-line small { font-size:max(12px,.86em); color:var(--muted); margin-top:-.2em; }
-#drill-line:is(.good,.bad) { gap:.55em; color:var(--ink); border-color:#fff; }
+#drill-line:is(.good,.bad) { flex-wrap:nowrap; gap:.55em; color:var(--ink); border-color:#fff; }
 #drill-line.good { background:var(--good); }
 #drill-line.bad { background:#ffb3a7; }
 #drill-line:is(.good,.bad) strong { font:700 1.3em/1.15 var(--sport); }
@@ -107,7 +108,7 @@
 #drill-line:is(.good,.bad) b { font:700 1.3em/1.15 var(--sport); }
 #drill-line:not(.good,.bad,.brief) strong { font:600 1.2em/1.2 var(--sport); }
 [data-drill=match] #drill-line { top:calc(var(--safe) + 4.2 * var(--air-size)); }
-body:not(.touch) #drill-line.low { top:auto; bottom:calc(var(--bottom) + 4cqh + .648 * clamp(114px,15.5cqw,23.8cqh)); }
+body:not(.touch) #drill-line.low { top:auto; bottom:var(--bottom); }
 .drill :is(#hint,#coach) { display:none !important; }
 :is(.paused,.front) :is(#drill-tv,#drill-line,#drill-again), .drill-done :is(#nameplate,#power,#touch-pad,#touch-pause,#drill-again,#radar,#scoreboard,#goal-card,#goal-flash),
 #tv-screen:has(#settings.show,#match-book:not([hidden])) :is(#drill-tv,#drill-line,#drill-again) { visibility:hidden; }
@@ -191,7 +192,11 @@ body:not(.touch) #drill-line.low { top:auto; bottom:calc(var(--bottom) + 4cqh + 
 @container (max-height:560px) and (min-aspect-ratio:1/1) {
   #training { gap:6px 2cqw; --row:44px; font-size:14px; grid-template-columns:minmax(0,38fr) minmax(0,62fr); }
   #drill-list button { font-size:17px; }
-  #drill-card { padding:.8em 1em; gap:.4em 1em; }
+  /* Медали в одну строку под схемой, иначе «Начать» уходит за край. */
+  #drill-card { padding:.8em 1em; gap:.4em 1em; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  #drill-view { grid-row:auto; }
+  #drill-tiers { grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:space-between; gap:.2em 1em; }
+  #drill-tiers li { gap:.35em; font-size:14px; }
   #drill-card h2 { font-size:20px; }
   #drill-goal { font-size:1em; min-height:0; margin:0; }
   .drill-keys, .drill-tiers { gap:.25em; }

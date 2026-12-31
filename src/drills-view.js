@@ -280,7 +280,7 @@ export function mountTraining(lobby,{play,note}) {
     const {match}=game,text=match._tempHint?match.hud.hint.textContent:'';
     if(shown.hint===text)return;
     if(!text)return spare();
-    line.className=match.restart?.direct?'hint low':'hint';
+    line.className='hint';
     line.replaceChildren(make('strong','',text));
     shown.line='hint';
     shown.hint=text;

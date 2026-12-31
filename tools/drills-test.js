@@ -183,6 +183,14 @@ export async function checkDrills({match:m,input,ball,goals}=window.DBG) {
     ok(document.activeElement===el('drill-start'),'Вправо — к главной кнопке');
     lobby.navigate('ArrowLeft');
     ok(document.activeElement.dataset.id===book.drills[1].id,'Влево — обратно в список');
+    // На телефоне список длиннее экрана, жёлтая полоса едет вместе со строкой.
+    const list=el('drill-list');
+    list.style.maxHeight='150px';
+    for(let i=0;i<6;i++)lobby.navigate('ArrowDown');
+    lobby.navigate('ArrowUp');
+    const under=parseFloat(list.querySelector('.cursor').style.getPropertyValue('--y'))-document.activeElement.offsetTop;
+    ok(list.scrollTop>100 && Math.abs(under)<2,'Курсор остаётся на строке после прокрутки: '+under);
+    list.style.maxHeight='';
     el('sg-penalties').click();
     ok(el('training').hidden && !el('pens-menu').hidden && lobby.series,'Серия пенальти открывается отсюда же');
     lobby.navigate('Escape');
@@ -204,6 +212,9 @@ export async function checkDrills({match:m,input,ball,goals}=window.DBG) {
     for(const d of book.drills){
       if(el('training').dataset.section!==d.section)el('training').querySelector(`[data-section=${d.section}]`).click();
       const line=rows().find(b=>b.dataset.id===d.id);
+      line.focus();
+      const edge=el('drill-card').getBoundingClientRect().right-8;
+      ok([...el('drill-keys').querySelectorAll('b,kbd,.caps')].every(n=>n.getBoundingClientRect().right<=edge),d.name+': кнопки помещаются в карточку');
       line.click();
       const g=m.drill,s=d.scenes[0],k=m.humanTeam.side;
       ok(!lobby.open && g?.spec.id===d.id && document.body.dataset.drill===d.section,d.name+' начинается с одного нажатия');

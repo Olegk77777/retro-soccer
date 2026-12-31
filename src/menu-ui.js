@@ -54,7 +54,8 @@ export function slideCursor(column,home,taps) {
     // Список мог открыться в скрытой вкладке, без размеров.
     if(!node.offsetHeight)return;
     const box=column.getBoundingClientRect(),r=node.getBoundingClientRect(),k=column.offsetWidth/box.width||1;
-    for(const [name,v] of [['x',r.left-box.left],['y',r.top-box.top],['w',r.width],['h',r.height]])
+    // Курсор лежит внутри списка и прокручивается вместе с ним.
+    for(const [name,v] of [['x',r.left-box.left],['y',r.top-box.top+column.scrollTop/k],['w',r.width],['h',r.height]])
       cursor.style.setProperty('--'+name,v*k+'px');
   }
   column.addEventListener('focusin',e=>to(e.target));
