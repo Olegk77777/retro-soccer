@@ -208,6 +208,23 @@ export function checkButtons({match:m,input,ball,goals,CONFIG:C}) {
         } else if(sent<0 || sent>late)errors.push(name+': такт '+sent+' вместо '+late);
         if(mode!=='won' && (shoved || order))errors.push(name+(shoved?': толчок вместо передачи':': выбежал вратарь'));
       }
+    // Палец держит курок у порога: РЫВОК не мигает и проброса нет. Два честных
+    // нажатия его заказывают.
+    const trigger=list=>{
+      input.clear();
+      let on=0, knock=false;
+      for(const value of list) {
+        pad.buttons[7]={pressed:value>.117,value};
+        input.update(dt);
+        on+=input.sprint;
+        knock ||= input.knock;
+      }
+      pad.buttons[7]={pressed:false,value:0};
+      return {on,knock};
+    };
+    const shaky=trigger([.6,.13,.1,.13,.09,.14]), twice=trigger([1,1,0,0,1,1]);
+    results.trigger={shaky,twice};
+    if(shaky.on!==6 || shaky.knock || twice.on!==4 || !twice.knock)errors.push('курок: '+JSON.stringify({shaky,twice}));
   } finally {
     owner=null;m.updateToucher=find;
     if(old)Object.defineProperty(navigator,'getGamepads',old);
