@@ -1,6 +1,7 @@
 // Командный план влияет на высоту линии, риск паса и свободные
 // рывки через уже существующую оценку счёта и оставшегося времени.
 import { CONFIG } from '../config.js';
+import { matchRandom } from '../match-random.js';
 
 export function intent(plan, late) {
   const k = CONFIG.ai.plan.weight;
@@ -12,6 +13,7 @@ export function intent(plan, late) {
 // Один вход с мячом за владение. Записываем относительную сторону
 // атаки, чтобы после перерыва правый фланг остался правым.
 export function observeEntry(t,p) {
+  t.memory?.touch(t,p);
   if(p.team===t) {t.wingSeen=false;return;}
   if(t.wingSeen || t.match.state!=='play' || t.match.shootout || t.match.restart || p.team?._setPieceT>0)return;
   const W=CONFIG.ai.plan.wing,b=t.match.ball.mesh.position;
@@ -82,4 +84,50 @@ export function trapOutlet(t) {
     }
   }
   return best;
+}
+
+// Насколько плотно прижали владельца: 0 — свободен, 1 — соперник вплотную.
+export function passRush(p) {
+  const E=p.team.ai.passError, a=p.group.position;
+  let near=E.far;
+  for(const o of p.team.opponents) {
+    if(o.isKeeper || o.downT>0)continue;
+    const b=o.group.position;
+    near=Math.min(near,Math.hypot(b.x-a.x,b.z-a.z));
+  }
+  return Math.min(1,(E.far-near)/(E.far-E.near));
+}
+
+// Погрешность обычного паса в радианах. Касание берёт её как размах срыва,
+// выбор адресата теряет на ней вероятность. Поэтому прижатый и усталый сам
+// ищет простой пас, а техничный видит и трудный.
+export function passError(p,x,z,rush) {
+  const E=p.team.ai.passError;
+  if(!(E.base>0))return 0;
+  const twist=1-(Math.sin(p.rot)*x+Math.cos(p.rot)*z)/(Math.hypot(x,z)||1);
+  const k=(rush ?? passRush(p))*(E.rush+E.twist*twist)+E.turn*twist+E.tired*(p.fitness?.load ?? 0);
+  return E.base*k*E.level*(p.ability?.pressure ?? 1)*share(p,E);
+}
+
+const share=(p,E)=>p.team===p.team.match.humanTeam ? E.human : 1;
+
+// Срыв одного касания: поворачивает удар и возвращает долю силы. Равный
+// разброс только подрагивал бы: до метра с небольшим партнёр успевает всегда.
+// На стандарте соперник стоит далеко, а передача в одно касание уже
+// заплатила свою цену (Player.firstTimeCost).
+export function slipPass(p,ball,dir) {
+  if(p.team?.match.state!=='play' || Math.hypot(ball.vel.x-p.vel.x,ball.vel.z-p.vel.z)>=
+      CONFIG.player.firstTime.groundRel) return 1;
+  const strain=passError(p,dir.x,dir.z);
+  if(!(strain>0))return 1;
+  const E=p.team.ai.passError, cap=E.cap*share(p,E);
+  const a=slip(E,strain,cap), c=Math.cos(a), s=Math.sin(a), x=dir.x;
+  dir.x=x*c-dir.z*s;
+  dir.z=x*s+dir.z*c;
+  return 1-E.power*Math.abs(slip(E,strain,cap));
+}
+
+function slip(E,strain,cap) {
+  const u=matchRandom.next()*2-1;
+  return Math.max(-cap,Math.min(cap,strain*u*(E.even+(E.worst-E.even)*u*u)));
 }

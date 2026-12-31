@@ -14,7 +14,7 @@
 //   4. Исход контакта решают сила удара, качество контакта (ладонь или кончики
 //      пальцев) и надёжность рук: намертво / отбой в сторону / отбой в опасную
 //      зону / скользящий контакт на угловой. Иногда — выронил.
-// Все числа — CONFIG.ai.keeper, в логике не хардкодим.
+// Все числа — team.ai.keeper (CONFIG.ai.keeper и надбавка уровня), в логике не хардкодим.
 
 import { matchRandom } from '../match-random.js';
 import { CONFIG } from '../config.js';
@@ -36,12 +36,12 @@ function gauss() {
 // состав может не содержать характеристик, и ничего не должно ломаться.
 // Раньше здесь стоял ЗАШИТЫЙ литерал 0.6, а поля `gk` нет ни у одного вратаря
 // ни в одном паке — то есть 0.6 доставалось всем четверым всегда. Теперь это
-// `CONFIG.ai.keeper.skill` и, стало быть, ручка уровня сложности, честно
-// общая для обоих вратарей (у кипера асимметрии человек/AI нет вовсе).
+// `keeper.skill` из чисел команды: уровень сложности задаёт его обоим вратарям,
+// вратарю соперника человека — с надбавкой.
 function gkSkill(p, key, def = null) {
   const v = p.look && p.look.gk ? p.look.gk[key] : undefined;
   if (typeof v === 'number') return Math.max(0, Math.min(1, v));
-  const base=def ?? CONFIG.ai.keeper.skill;
+  const base=def ?? p.team.ai.keeper.skill;
   const a=p.ability;
   if (!a) return base;
   const adj=key==='positioning' ? a.position*CONFIG.player.skills.keeper :
@@ -110,7 +110,7 @@ function sweptContact(p, ball, dt, reachAt, maxY, highClaim) {
   const vz = ball.vel.z - p.vel.z;
   const speed = Math.sqrt(vx*vx+vz*vz);
   const closest = closestTime(rx,rz,vx,vz);
-  const front = CONFIG.ai.keeper.gloveDepth;
+  const front = p.team.ai.keeper.gloveDepth;
   if ((closest-dt)*speed>front) return null;
   if (closest<0 && rx*p.team.side < -front && ball.vel.x*p.team.side<0) return null;
   const cx = rx + vx * Math.max(0, closest);
@@ -138,14 +138,14 @@ function sweptContact(p, ball, dt, reachAt, maxY, highClaim) {
     dist:d, rel, y:by, t,
     nx: cx/reach-vx*along,
     nz: cz/reach-vz*along,
-    high: Math.max(0, Math.min(1, (by - lift) / CONFIG.ai.keeper.diveMaxY)),
+    high: Math.max(0, Math.min(1, (by - lift) / p.team.ai.keeper.diveMaxY)),
   };
 }
 
 // На выходе быстрый удар может застать вратаря до реакции рук.
 // Проверяем именно показанные голени и бутсы, включая щель между ног.
 function legBlock(p,ball,dt) {
-  const pos=p.group.position, b=ball.mesh.position, K=CONFIG.ai.keeper, C=K.close;
+  const pos=p.group.position, b=ball.mesh.position, K=p.team.ai.keeper, C=K.close;
   if(!p.steps?.keeper || b.y>C.knee ||
       Math.hypot(b.x-pos.x,b.z-pos.z)>1.4+ball.vel.length()*dt ||
       ball.vel.length()<C.speed || ball.vel.x*p.team.side>=0)return null;
@@ -168,7 +168,7 @@ function legBlock(p,ball,dt) {
 
 // Исход контакта: намертво / отбой / скользящий контакт / выронил.
 function resolveContact(p, ball, match, gk, ctx, dt) {
-  const K = CONFIG.ai.keeper;
+  const K = p.team.ai.keeper;
   const team = p.team;
   const bp = ball.mesh.position;
   const speed = ball.vel.length();
@@ -372,7 +372,7 @@ function deflect(p, ball, angleDeg, keep, lift, ctx = null) {
   ball.vel.set(vx, Math.max(ball.vel.y * keep, lift), vz + lat);
   ball.spin = 0;
   ball.afterTouch = 0;
-  p.kickCooldown = Math.max(p.kickCooldown, CONFIG.ai.keeper.catchCooldown);
+  p.kickCooldown = Math.max(p.kickCooldown, p.team.ai.keeper.catchCooldown);
   // Касание кончиками пальцев — тоже ДВИЖЕНИЕ. Раньше оно не играло ничего:
   // мяч менял курс у неподвижного вратаря, и это читалось как отскок от
   // воздуха. Клип выбираем по стороне тем же выражением, что и везде.
@@ -384,7 +384,7 @@ function deflect(p, ball, angleDeg, keep, lift, ctx = null) {
 }
 
 function catchBall(p, ball, match) {
-  const K = CONFIG.ai.keeper;
+  const K = p.team.ai.keeper;
   // KeeperPose уже запомнил точку встречи в meet.
   if (!p.steps?.keeper && p.diveT <= 0 && p.downT <= 0) p.playOneShot('gk_catch', 1.35, 0.15);
   gloveCatch(ball.vel.length() / CONFIG.audio.field.kickRef);
@@ -431,7 +431,10 @@ function homeSpot(p, ball, K) {
     // а вратарь НА ЛЕНТЕ отдаёт весь угол на обычном ударе с линии штрафной
     depth = K.depthNear + (depth - K.depthNear) * (1 - air * (1 - K.airDepthKeep));
   }
-  return keeperArc(team,bp,depth);
+  const at = keeperArc(team,bp,depth);
+  // Человек бьёт в один угол — встаём чуть ближе к нему, другой открыт
+  at.z = Math.max(-K.maxZ,Math.min(K.maxZ,at.z+(team.memory?.lean(bp.z) ?? 0)));
+  return at;
 }
 
 // После своего штрафного голкипер разворачивается и бежит к воротам.
@@ -443,7 +446,7 @@ export function returnFromKick(p) {
 // ===== Главная функция =====
 
 export function updateKeeper(p, dt, ball) {
-  const K = CONFIG.ai.keeper;
+  const K = p.team.ai.keeper;
   const G = CONFIG.goal;
   const team = p.team;
   const match = team.match;

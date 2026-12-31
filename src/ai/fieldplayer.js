@@ -25,8 +25,8 @@ import { meetGround, arrive, seek, pursuitBall, separation, distToBall, predictL
 const _meet = { x: 0, z: 0 };
 
 export function updateFieldPlayer(p, dt, ball) {
-  const AI = CONFIG.ai;
   const team = p.team;
+  const AI = team.ai;
   const match = team.match;
   const pos = p.group.position;
   if (!p.ai) p.ai = { decideCd: 0, dribDir: null };
@@ -114,7 +114,7 @@ export function updateFieldPlayer(p, dt, ball) {
     const dxk = pos.x - kp.x;
     const dzk = pos.z - kp.z;
     const dk = Math.hypot(dxk, dzk) || 1;
-    const KA = CONFIG.ai.keeper.oppKeepAway;
+    const KA = AI.keeper.oppKeepAway;
     let mv;
     if (dk < KA) {
       mv = { x: dxk / dk, z: dzk / dk }; // отступаем от вратаря
@@ -154,13 +154,13 @@ export function updateFieldPlayer(p, dt, ball) {
         // пролетающий мимо мяч и молотил воздух (замер симуляцией матча).
         // Прогноз честно симулирует и полёт мяча, и БЕГ игрока к точке, так
         // что он же и отсекает далёких: с 15 м зазор не сойдётся.
-        const pre = p.predictAerialContact(ball, AP.ai.horizon);
+        const pre = p.predictAerialContact(ball, team.air.horizon);
         if (!(pre.y > CONFIG.player.kickMaxBallY && pre.y <= AP.maxY &&
-          pre.dist <= AP.sync.hitRadius * AP.ai.hitK)) return false;
+          pre.dist <= AP.sync.hitRadius * team.air.hitK)) return false;
         // …А ВОТ КОГДА вступать — вопрос ВРЕМЕНИ, а не дистанции до мяча.
         // Прежнее «ближе prepare» держало компьютер вне борьбы до последних
         // 0.2–0.4 с полёта: добежать и замахнуться за это время нельзя.
-        if (myBallDist < AP.ai.prepare) return true;
+        if (myBallDist < team.air.prepare) return true;
         // РАНО ВСТУПАЕТ ТОЛЬКО НАЗНАЧЕННЫЙ — замыкающий подачи у атакующих и
         // страж точки прилёта у обороняющихся. Первая редакция пускала сюда
         // всех, у кого сошёлся прогноз, и замер напечатал цену: замахов за
@@ -169,13 +169,13 @@ export function updateFieldPlayer(p, dt, ball) {
         // решает ТРЕНЕР (Team.onCrossStruck / onCrossDefend), это его слой
         const assigned = team.receiver === p ||
           (team.airGuards && team.airGuards.has(p));
-        return assigned && pre.t <= AP.ai.lead;
+        return assigned && pre.t <= team.air.lead;
       })();
   if (p.kickCooldown <= 0 && aerialOk && match.state !== 'restart' &&
-      ball.vel.y < AP.ai.velY &&
+      ball.vel.y < team.air.velY &&
       // Полная скорость: крутая перекидка почти без горизонтали, но падает
       // быстро — иначе адресат не принимал её и мяч «отскакивал» мимо ног
-      ball.vel.length() > AP.ai.minSpeed) {
+      ball.vel.length() > team.air.minSpeed) {
     aerialPlay(p, ball, diving);
     // Замах создан — ноги в тот же кадр идут к его точке, а не встают. Стоячее
     // замыкание в PES слабее и шумнее по построению (aerial.standNoise), и
@@ -509,7 +509,7 @@ export function updateFieldPlayer(p, dt, ball) {
 // владельца, не выбрасываемся. Мяч отлетел от ноги (плохое касание) —
 // окно отбора: рывок в мяч. Отбор и случается на этой ошибке.
 function pressBall(p, dt, ball, match) {
-  const AI = CONFIG.ai;
+  const AI = p.team.ai;
   const P = CONFIG.player;
   const team = p.team;
   const D = team.defence;
@@ -677,7 +677,7 @@ function pressBall(p, dt, ball, match) {
 
   // Граница агрессивного прессинга. Было зашито «своя половина» (`< 0`),
   // теперь это число: pressLine метров ВГЛУБЬ своей половины, где первый
-  // защитник ещё идёт в отбор, а не сдерживает (CONFIG.ai.defence.pressLine,
+  // защитник ещё идёт в отбор, а не сдерживает (team.defence.pressLine,
   // 0 — прежнее поведение)
   // Стиль команды добавляет метры АДДИТИВНО, а не множителем: на «Новичке»
   // D.pressLine ровно 0, и умножать там нечего. Плюс личный press защитника:
@@ -745,7 +745,7 @@ function pressBall(p, dt, ball, match) {
 function markDecision(p, team, kind) {
   const held = p.ai.kindT || 0;
   if (p.ai.lastKind && p.ai.lastKind !== kind &&
-      held < CONFIG.ai.decideInterval * 1.5) {
+      held < team.ai.decideInterval * 1.5) {
     team.bump('flips');
   }
   p.ai.kindT = p.ai.lastKind === kind ? held : 0;
@@ -753,7 +753,7 @@ function markDecision(p, team, kind) {
 }
 
 function withBall(p, ball) {
-  const AI = CONFIG.ai;
+  const AI = p.team.ai;
   const P = CONFIG.player;
   const team = p.team;
   const pos = p.group.position;
@@ -956,7 +956,7 @@ function withBall(p, ball) {
 // отдать» (до такта) и движением (после). Считать это дважды за кадр незачем —
 // вызов один, в начале withBall, результат идёт в оба места.
 function carryLane(p, oppD, opp) {
-  const AI = CONFIG.ai;
+  const AI = p.team.ai;
   const team = p.team;
   const pos = p.group.position;
   const goalX = team.attackGoalX;
@@ -1060,7 +1060,7 @@ function laneAlong(team, pos, dx, dz, halfWidth = 3.5) {
 // охоту финтить, — иначе «свободная зона» одинаково манила бы и Роналдо, и
 // центрального защитника
 function carryDamp(p, lane, oppD, pressDist) {
-  const C = CONFIG.ai.carry;
+  const C = p.team.ai.carry;
   if (!C || !C.enabled || lane.free == null) return 1;
   const team = p.team;
   const pos = p.group.position;
@@ -1094,7 +1094,7 @@ function carryDamp(p, lane, oppD, pressDist) {
 // наискось — КРОКЕТА в свободную сторону; вцепился сзади-сбоку и деваться
 // некуда — РАЗВОРОТ. Возвращает true, если финт начат.
 function aiFeint(p, ball, opp, oppD, pass) {
-  const F = CONFIG.ai.feint;
+  const F = p.team.ai.feint;
   if (!F || !F.enabled || F.rate <= 0) return false;
   // ТЕХНИКА игрока: техничный обыгрывает чаще, из большей зоны и охотнее, чем
   // отдаёт. Провал финта на этот же атрибут уже завязан (player.js, feint.fail
@@ -1151,7 +1151,7 @@ function aiFeint(p, ball, opp, oppD, pass) {
 // нет — на дальнюю штангу (PES-дефолт). Сила — баллистикой под дистанцию.
 // Возвращает true, если навес исполнен.
 function aiCross(p, ball, oppD, pass = null) {
-  const AI = CONFIG.ai;
+  const AI = p.team.ai;
   const AC = AI.attack.cross;
   const F = CONFIG.field;
   const team = p.team;
@@ -1196,7 +1196,7 @@ function aiCross(p, ball, oppD, pass = null) {
 // (врывание бьёт сильнее, чем статичный прыжок — принцип PES); середина
 // поля — скидка вперёд (борьба за подбор после выносов).
 function aerialPlay(p, ball, diving = false) {
-  const AIR = CONFIG.ai.aerial;
+  const AIR = p.team.ai.aerial;
   const team = p.team;
   const pos = p.group.position;
   const bp = ball.mesh.position;
@@ -1220,7 +1220,7 @@ function aerialPlay(p, ball, diving = false) {
     // ПАС В КАСАНИЕ. Прежде адресат верховой передачи ВСЕГДА принимал мяч —
     // игры в касание у компьютера не существовало вовсе. Играем её там, где
     // она и нужна: опекун рядом (принимать некогда) и есть надёжный вариант
-    const FT = CONFIG.ai.firstTouch;
+    const FT = team.ai.firstTouch;
     let press = Infinity;
     for (const o of team.opponents) {
       if (o.isKeeper) continue;
@@ -1252,7 +1252,7 @@ function aerialPlay(p, ball, diving = false) {
 // Одинаковый выбор в одиночку и в паре. В паре его делает только
 // победитель после контакта. У проигравшего нет броска на точность удара.
 export function aerialChoice(p,contactY,DF=1,DN=1) {
-  const AIR=CONFIG.ai.aerial, team=p.team, pos=p.group.position;
+  const team=p.team, AIR=team.ai.aerial, pos=p.group.position;
   const goalX=team.attackGoalX, distGoal=Math.hypot(goalX-pos.x,pos.z);
   const ownDepth = Math.hypot(pos.x - team.ownGoalX, pos.z);
   if (ownDepth < AIR.clearThird && team.receiver!==p) {
@@ -1296,7 +1296,7 @@ export function aerialChoice(p,contactY,DF=1,DN=1) {
 // Низовой удар может коснуться газона. У верхового целимся по высоте
 // в створе, учитывая полёт в том же воздухе, что и на штрафном.
 function aiShoot(p,ball,goalX,distGoal,view=null) {
-  const AI=CONFIG.ai, C=AI.finish;
+  const AI=p.team.ai, C=AI.finish;
   const pos=ball.mesh.position;
   view ??= shootingLanes(pos,goalX,p.team.opponents);
   const side=aimSide(view);
