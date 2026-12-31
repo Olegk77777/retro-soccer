@@ -226,9 +226,12 @@ export function checkShotPrice({ match: m, input, ball, goals, CONFIG: C }) {
     if (!count) throw Error('Нет удара в такт отпускания: '+[i, range, hold, mode]);
     return { share: hits/N, speed, z };
   };
-  const rows = {}, fail = [];
+  const rows = {}, fail = [], form = C.player.form.enabled;
   try {
     input.suspended = false;
+    // Форма дня здесь ни при чём: пределы считаны без неё.
+    C.player.form.enabled = false;
+    m.drawDay(1);
     // Нападающий, полузащитник и защитник: личная точность усредняется.
     for (const [name, range, mode, lo, hi] of [
       ['стоя', 18, 'still', .68, .86], ['с рывка', 18, 'sprint', .42, .68],
@@ -240,13 +243,15 @@ export function checkShotPrice({ match: m, input, ball, goals, CONFIG: C }) {
       // У нападающего с места без помех цена заметно ниже, чем у защитника.
       if (mode === 'still' && range === 18) {
         rows.striker = (parts[0]+parts[1])/2;
-        if (rows.striker < .78 || rows.striker > .92) fail.push('нападающий стоя — в створ '+rows.striker.toFixed(2));
+        if (rows.striker < .74 || rows.striker > .9) fail.push('нападающий стоя — в створ '+rows.striker.toFixed(2));
       }
     }
     const tap = play(9, 18, 4, 'still'), held = play(9, 18, 18, 'still');
     Object.assign(rows, { tap, held });
     if (tap.speed > held.speed-2 || tap.z > held.z-.5) fail.push('тычок бьёт как удар с замахом');
   } finally {
+    C.player.form.enabled = form;
+    m.drawDay();
     input.clear();
     input.suspended = blocked;
     matchRandom.next = prev;

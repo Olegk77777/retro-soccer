@@ -327,6 +327,7 @@ export class Player {
     // по её УДЕРЖАНИЮ: иначе за замыканием вылетал бы второй удар/пас.
     // Набор по видам: заявку на замыкание подаёт любая боевая кнопка.
     this._eatEdge = { shot: false, pass: false, through: false };
+    this.shotSpent = false; // это удержание УДАРА уже отправило мяч с лёта
 
     this.modelReady = loadPlayerModel()
       .then(async gltf=>{
@@ -1509,6 +1510,7 @@ export class Player {
     this.ownEpisodeT = 0;
     this.aerialStrike = null;
     this._eatEdge = { shot: false, pass: false, through: false };
+    this.shotSpent = false; // это удержание УДАРА уже отправило мяч с лёта
     this.sprintBoost = 0;
     this.jumpT = 0;
     this.jumpAge = 0;
@@ -3124,6 +3126,7 @@ export class Player {
     const speedNow = Math.hypot(this.vel.x, this.vel.z);
     if (aiming && !this.chargeRun && speedNow > CONFIG.shot.runKeepSpeed) this.chargeRun = true;
     if (!aiming) this.chargeRun = false;
+    if (!input.shot.held) this.shotSpent = false;
     const bpEarly = ball.mesh.position;
     // Прицельная стойка — только под мяч, который реально играется с газона.
     // Если мяч ЛЕТИТ на игрока, удержание D означает заказ ЗАМЫКАНИЯ: ноги
@@ -4104,10 +4107,10 @@ export class Player {
       } else {
         const gdir = new THREE.Vector3(s.v.dir.x, 0, s.v.dir.z).normalize();
         this.shoot(Math.min(s.v.power, 1.3), input, ball,
-          { dir: gdir, curl: -s.v.curl * CONFIG.shot.swipeCurl },
+          { dir: gdir, curl: s.v.curl * CONFIG.shot.swipeCurl },
           { aerial: true, dive: true });
       }
-    } else if (canAerialPrep && (wantShot || input.shot.held)) {
+    } else if (canAerialPrep && (wantShot || (input.shot.held && !this.shotSpent))) {
       // Начинаем замах в одно касание: мяч подлетает, перенаправление в контакте.
       // Триггер и по УДЕРЖАНИЮ D (замах волея копится, пока мяч летит) — иначе
       // держащий D для мощного волея не бил вовсе (фидбек Олега 24.07).
@@ -5432,6 +5435,8 @@ export class Player {
           trick: as.styleName === 'bicycle' || as.styleName === 'scissor',
         });
       ball.aimHeld = heldAim(as.input);
+      // Мяч отскочил назад, а кнопку ещё держат: второй замах ждёт нового нажатия.
+      this.shotSpent = as.input.shot.held;
       ball.vel.copy(r.vel);
       ball.spin = r.spin;
       this.recordShot();
