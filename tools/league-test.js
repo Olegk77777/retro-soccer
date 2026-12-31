@@ -78,8 +78,11 @@ export async function checkCupMemory({match:m}=window.DBG) {
       const name=tab.textContent;
       tab.click();
       await nap(120);
-      el('competitions').scrollTop=0;
-      for(const line of measure())bad.push(name+': '+line);
+      // Пропускающие стоят в конце списка, на телефоне до них надо домотать.
+      for(const top of [0,1e6]){
+        el('competitions').scrollTop=top;
+        for(const line of measure())bad.push(name+': '+line);
+      }
       if(name==='Матчи')ok(all('.cup-authors span').some(s=>s.textContent.includes('12′')),'Авторы голов стоят под счётом');
       if(name==='Бомбардиры')ok(all('.cup-scorers section')[1].querySelectorAll('.card-mark').length===3,'Карточки своей команды сосчитаны');
     }

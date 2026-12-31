@@ -265,8 +265,9 @@
 @container (max-width:700px) {
   .cup-letters b,.versus-head h2,#friendly-tab span { display:none; }
   .cup-nav { margin-bottom:8px; }
-  /* Восемь букв стоят вплотную: с зазорами кнопка меньше 44 точек. */
-  .cup-letters { gap:0; }
+  /* Восемь букв стоят вплотную: с зазорами кнопка меньше 44 точек.
+     На самых узких экранах ряд заходит на поля страницы. */
+  .cup-letters { gap:0; margin-inline:clamp(-10px,(100% - 346px)/2,0px); }
   .cup-letters button { flex:1 1 0; border-radius:0; }
   .cup-letters button+button { margin-left:-1px; }
   .cup-tables { grid-template-columns:1fr; }
