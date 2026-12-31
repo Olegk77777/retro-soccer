@@ -159,6 +159,7 @@ export class Ball {
     this.onTouch = ballTouch;
     this.air = { spin: 0, top: 0 }; // подкрутка в полёте, см. ball-air.js
     this.afterTouch = 0; // остаток окна докрутки после удара
+    this.guided = false; // ударил игрок человека: только такой мяч слушается стика
     this.spinAxis = new THREE.Vector3(1, 0, 0);
     this.goals = goals;
 

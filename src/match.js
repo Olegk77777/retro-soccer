@@ -1177,7 +1177,9 @@ export class Match {
     this.offside=takeSnapshot(p,this.ball.mesh.position.x,this.restart?.type);
     this.lastTouch=p;
     this._recordTouch(p);
-    if(p===this.controlled) this._kicked=p;
+    // Стик докручивает только свой удар. Мяч соперника и партнёра летит сам.
+    this.ball.guided=p===this.controlled;
+    if(this.ball.guided) this._kicked=p;
     return true;
   }
 

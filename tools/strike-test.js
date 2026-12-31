@@ -355,10 +355,10 @@ export function checkShotKinds({ match: m, input, ball, goals, CONFIG: C }) {
       shot(device, false); tick(1);
     }
     // Стрелка, которой целились, мяч дальше не ведёт. Новое нажатие докручивает.
-    const bend = plan => {
+    const bend = (plan, aimed = true) => {
       setup();
       away.keeper.reset(-40, 20, Math.PI/2);
-      shot('keys', true); key('ArrowDown', true); tick(20); shot('keys', false); tick(1);
+      shot('keys', true); key('ArrowDown', aimed); tick(20); shot('keys', false); tick(1);
       let z = 0;
       for (let i = 0; i < 70 && ball.mesh.position.x < edge-.6; i++) {
         if (plan[i] !== undefined) key('ArrowDown', plan[i]);
@@ -372,9 +372,23 @@ export function checkShotKinds({ match: m, input, ball, goals, CONFIG: C }) {
     rows.aim = { free, kept, again };
     check(Math.abs(kept-free) < .05, 'удержанная стрелка увела мяч '+(kept-free));
     check(again-free > .3, 'нет докрутки новым нажатием '+(again-free));
+    // Удар без прицела стрелку не держит, поэтому докручивает уже первое нажатие.
+    const calm = bend({}, false), late = bend({ 3: true }, false);
+    rows.calm = { calm, late };
+    check(late-calm > .3, 'после удара без прицела нет докрутки '+(late-calm));
+    // Чужой удар на стрелки не отзывается.
+    setup();
+    const foe = away.players[9];
+    foe.reset(0, 6, -Math.PI/2);
+    ball.mesh.position.set(-.5, C.ball.radius, 6);
+    foe.aiKick(ball, { x: -1, z: 0 }, 26, 5, 0, 'instep');
+    key('ArrowDown', true); tick(14); key('ArrowDown', false);
+    rows.foe = ball.spin;
+    check(ball.spin === 0 && ball.mesh.position.x < -4, 'стик гнёт удар соперника '+ball.spin);
     // Мяч ещё катится к ноге: заказ меняется целиком, вместе с силой и высотой.
     const roll = low => {
       const p = setup(18, 3.4, -8), before = m.stats.shot[0];
+      matchRandom.next = () => .5; // без ошибки исполнения: сравниваем сами заказы
       shot('keys', true); tick(8); shot('keys', false); tick(3);
       if (m.stats.shot[0] !== before) throw Error('Мяч ушёл раньше второго нажатия');
       if (low) { shot('keys', true); tick(2); shot('keys', false); }

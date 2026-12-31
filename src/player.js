@@ -156,6 +156,12 @@ const CLIP_FOOT = {
   knee_r: 'R', bicycle: 'R',
 };
 
+// Стрелка, которой целились в момент удара. С нетронутым стиком держать нечего:
+// первое же движение после удара уже докручивает мяч.
+function heldAim({ move }) {
+  return Math.hypot(move.x, move.z) > CONFIG.player.approach.intentDeadZone ? { x: move.x, z: move.z } : null;
+}
+
 // Плавная ступенька 0→1 с НУЛЕВОЙ производной на обоих концах. Огибающая позы
 // обязана быть именно такой: линейный подъём даёт излом скорости на старте и в
 // вершине, а стенд рывка (tools/anim-rig.js → runJerk) ловит ровно изломы.
@@ -4117,7 +4123,7 @@ export class Player {
     // (на iPad это тот же виртуальный стик — жест одинаковый на всех платформах)
     // Помощь в ударах усиливает докрутку: легче дотянуть мяч в угол
     const B = CONFIG.ball;
-    if (ball.afterTouch > 0 && bp.y > B.radius * 1.5) {
+    if (ball.afterTouch > 0 && ball.guided && bp.y > B.radius * 1.5) {
       const vx = ball.vel.x;
       const vz = ball.vel.z;
       const sp = Math.hypot(vx, vz);
@@ -4736,7 +4742,7 @@ export class Player {
     ball.top = top;
     // Второе нажатие УДАРА ещё успеет прижать этот мяч к траве, см. pressLow.
     ball.shot = opts.aerial || chip || low ? null : { seq:ball.seq, team:this.team, x:goalX };
-    ball.aimHeld = { ...input.move };
+    ball.aimHeld = heldAim(input);
     ball.afterTouch = B.afterTouchTime; // докрутка направлением доступна и тут
     // Клип по типу удара. У головы и удара с лёта клип задан в стиле ЖЁСТКО
     // (st.anim) — там кадр контакта вымерен по риггу и завязан на
@@ -5381,7 +5387,7 @@ export class Player {
           aim: as.duel?.aim,
           trick: as.styleName === 'bicycle' || as.styleName === 'scissor',
         });
-      ball.aimHeld = { ...as.input.move };
+      ball.aimHeld = heldAim(as.input);
       ball.vel.copy(r.vel);
       this.recordShot();
       ball.spin = r.spin;
