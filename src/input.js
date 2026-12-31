@@ -203,6 +203,7 @@ export class Input {
       if (this.suspended) return;
       if(e.code==='KeyR' && (e.ctrlKey || e.metaKey || e.altKey))return;
       this.keys.add(e.code);
+      this.hand = 'keys';
       if(e.code==='KeyR')this.startCall('key');
       if(e.code.startsWith('Arrow') && this._call?.source==='key')this._call.aim=this.callAim();
       // Shift может успеть нажаться и отпуститься между шагами. Запоминаем
@@ -261,6 +262,7 @@ export class Input {
     });
 
     this.touch = new TouchPad(this);
+    this.hand = 'keys'; // чем играют сейчас: keys, pad или touch. Туда идёт отдача
     window.addEventListener('blur',()=>this.clear());
   }
 
@@ -370,6 +372,7 @@ export class Input {
     const ax = p.axes[0] || 0;
     const ay = p.axes[1] || 0;
     if (Math.hypot(ax, ay) > 0.22) { this._padMove.x = ax; this._padMove.z = ay; }
+    if (this._padMove.x || this._padMove.z || p.buttons.some(b => b.pressed)) this.hand = 'pad';
     // A и B, которыми закрыли окно, не начинают новый пас или удар.
     if (this.menuButton!=null && !p.buttons[this.menuButton]?.pressed) this.menuButton=null;
     const btn = (i) => i!==this.menuButton && !!(p.buttons[i] && p.buttons[i].pressed);
@@ -459,6 +462,7 @@ export class Input {
     if (this.keys.has('ArrowUp')) z -= 1;
     if (this.keys.has('ArrowDown')) z += 1;
     this.touch.update(dt);
+    if (this.touch.hand || this.touch.stick.id !== null) this.hand = 'touch';
     const action = this.touch.action;
     x += this._padMove.x + this.touch.stick.x;
     z += this._padMove.z + this.touch.stick.y;

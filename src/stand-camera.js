@@ -25,7 +25,8 @@ class Spring {
   }
 }
 
-const {height,distance,lookHeight}=CONFIG.camera.stand;
+const {height,distance,lookHeight,jolt:J}=CONFIG.camera.stand;
+const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const yaw=(x,z)=>atan2(x,distance-z);
 const pitch=(x,z,y)=>atan2(height-y,hypot(x,distance-z));
 const goalLine=CONFIG.field.length/2;
@@ -59,6 +60,7 @@ export class StandCamera {
   shots=null;
   holdTime=0;
   end=1;
+  shake=Infinity;
 
   // После удара оставляем время на добивание. Ловля снимает ожидание.
   holdGoal(match,x,dt) {
@@ -72,6 +74,18 @@ export class StandCamera {
     if(match.toucher?.isKeeper)this.holdTime=min(.45,this.holdTime);
     this.holdTime=max(0,this.holdTime-dt);
     return ramp(this.holdTime,0,.65)*ramp(this.end*x,15,27);
+  }
+
+  // Оператор вздрагивает от штанги и пушечного удара. Угол в радианах ложится
+  // поверх готового кадра, поэтому доводка камеры за ним не гонится.
+  jolt(ball,shot,dt) {
+    const v=ball.vel, struck=ball.seq!==this.struck, framed=ball.frameImpact!==this.framed;
+    if(this.struck!==undefined && !calm?.matches &&
+       (framed && ball.frameImpact || struck && shot && hypot(v.x,v.y,v.z)>J.speed))this.shake=0;
+    else this.shake+=dt;
+    this.struck=ball.seq;
+    this.framed=ball.frameImpact;
+    return this.shake<1 ? J.angle*Math.exp(-this.shake/J.fade)*cos(this.shake*J.rate) : 0;
   }
 
   frame(match,aspect,dt,pos,want) {
@@ -138,7 +152,8 @@ export class StandCamera {
     const angle=turn<.54?pan:ballYaw+sign(pan-ballYaw)*radius*(.54+.17*Math.tanh((turn-.54)/.17));
     const focus=clamp((height-lookHeight)/tan(tilt),28,125);
     pos.set(0,height,distance);
-    want.set(focus*sin(angle),lookHeight,distance-focus*cos(angle));
+    const jolt=this.jolt(match.ball,match.shotBy,dt);
+    want.set(focus*sin(angle),lookHeight+jolt*focus/(cos(tilt)*cos(tilt)),distance-focus*cos(angle));
     return atan(lens)*360/Math.PI;
   }
 }

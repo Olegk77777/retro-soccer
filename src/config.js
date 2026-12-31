@@ -2235,6 +2235,24 @@ export const CONFIG = {
     introClapRetry: 0.6,  // сек между попытками добрать аплодисменты выхода
   },
 
+  // Отдача геймпада и телефона. level: 0 — выключена, .5 — мягкая, 1 — полная.
+  // strong и weak — сила двух моторов, ms — длина, buzz — мс на телефоне (силы у
+  // него нет), rank — важность. gap — мс тишины между толчками одной важности.
+  haptics: {
+    level: 1, gap: 60,
+    moves: {
+      over: { strong: 0, weak: .12, ms: 80, buzz: 0, rank: 0 },
+      pass: { strong: 0, weak: .18, ms: 35, buzz: 9, rank: 1 },
+      shot: { strong: .7, weak: .4, ms: 70, buzz: 24, rank: 2 },
+      shoulder: { strong: .55, weak: .3, ms: 90, buzz: 32, rank: 2 },
+      foul: { strong: .6, weak: .2, ms: 140, buzz: 60, rank: 3 },
+      post: { strong: .8, weak: .6, ms: 160, buzz: 70, rank: 4 },
+      goal: { strong: .7, weak: .7, ms: 420, buzz: 260, rank: 5 },
+    },
+    shotSpeed: [14, 32], // м/с, на этом отрезке удар отдаётся от слабого до полного
+    conceded: .45,       // доля отдачи, когда забили нам
+  },
+
   // Звук стадиона (30.07.2026). Зал играют записи из audio/crowd/, а не
   // синтез: отфильтрованный шум одинаков в любую секунду, а трибуна всё
   // время что-то делает. Механика — src/crowd.js.
@@ -3909,7 +3927,9 @@ export const CONFIG = {
 
   camera: {
     // Место на центральной трибуне. Расстояние от центра поля в метрах.
-    stand: { height:24.5, distance:63.5, lookHeight:1.35 },
+    stand: { height:24.5, distance:63.5, lookHeight:1.35,
+      // Штанга и удар быстрее speed встряхивают кадр на доли градуса.
+      jolt: { angle:.0021, fade:.18, rate:62, speed:30 } },
     // Более низкая точка и длинный объектив в позиционной игре.
     tele: { zoom:.777, lower:4.25, closer:4.1, zoomIn:2.78, zoomOut:4.3, aerial:76,
       lowSpeed:5, highSpeed:17, nearStart:9, nearEnd:27 },

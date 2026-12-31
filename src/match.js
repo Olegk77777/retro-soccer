@@ -16,6 +16,7 @@ import { recoverAfterFoul, releaseAtWhistle } from './foul-view.js';
 import { CardScene } from './card-scene.js';
 import { rebuildTeam } from './roles.js';
 import { stir, settle, roar } from './momentum.js';
+import { Haptics } from './haptics.js';
 import { prepareDuel,advanceDuel,clearDuel } from './air-duel.js';
 import { meetChallenge,closeQuarters } from './challenge.js';
 import { Shootout } from './shootout.js';
@@ -319,6 +320,7 @@ export class Match {
     // Празднование: живой эпизод после гола, он же попадает в повтор
     this.celebration = new Celebration();
     this.changes=new Changes(this);
+    this.haptics=new Haptics(input);
 
     this.drawDay();
     this.kickoff(0);
@@ -962,6 +964,7 @@ export class Match {
         if(shot) {
           this.keepMoment(frame.kind==='post'?'post':'bar',3,shot.name,this.teams[shot.team]);
           stir(this.teams[shot.team],'post');
+          if(!this.watching) this.haptics.pulse('post');
         }
       }
       this.checkOutOfPlay();
@@ -1029,6 +1032,8 @@ export class Match {
       }
     }
 
+    this.feelKick();
+
     // На паузе, в заставке и в повторе сюда не попадаем. После аута и
     // гола перестановка фигур не должна обнулять нагрузку всего матча.
     if (this.state === 'play' || this.state === 'restart') {
@@ -1073,14 +1078,22 @@ export class Match {
 
     // Звезда следует за управляемым
     if (this.state==='play') {
+      const jumper=this.controlled?.duel;
       const contact=advanceDuel(this,dt);
-      if(contact)shoulderSound(contact.power,contact.position);
+      if(contact) {
+        shoulderSound(contact.power,contact.position);
+        if(jumper) this.haptics.pulse('shoulder',contact.power);
+      }
       // У человека и первого защитника один момент контакта. До него
       // известна скорость сближения, после него разводим оставшиеся пары.
       const presser=this.toucher && this.otherTeam(this.toucher.team).chaser;
       for(const p of this._all) if(p.challenge || p===presser) {
+        const mine=this.controlled && (p===this.controlled || this.toucher===this.controlled);
         const hit=meetChallenge(this,p);
-        if(hit) shoulderSound(hit.power,hit.position);
+        if(hit) {
+          shoulderSound(hit.power,hit.position);
+          if(mine) this.haptics.pulse('shoulder',hit.power);
+        }
       }
       if(this.state==='play') separateBodies(this._all,closeQuarters);
     }
@@ -1137,6 +1150,19 @@ export class Match {
     return true;
   }
 
+  // Свой пас и удар отзываются в руках. Удар отмечает recordShot уже после
+  // касания, поэтому решаем, когда обе команды сделали шаг.
+  feelKick() {
+    const p=this._kicked;
+    this._kicked=null;
+    if(p) {
+      const [slow,fast]=CONFIG.haptics.shotSpeed;
+      if(this.shotBy===p || this.restart?.direct)
+        this.haptics.pulse('shot',.36+.64*Math.max(0,(this.ball.vel.length()-slow)/(fast-slow)));
+      else this.haptics.pulse('pass');
+    } else if(this.controlled && this.input.chargeLevel>1) this.haptics.pulse('over');
+  }
+
   onDelivery(p, header = false) {
     if (this.advantage) {
       if (p.team!==this.advantage.team || flagged(this.offside,p)) return this.recallFoul();
@@ -1150,6 +1176,7 @@ export class Match {
     this.offside=takeSnapshot(p,this.ball.mesh.position.x,this.restart?.type);
     this.lastTouch=p;
     this._recordTouch(p);
+    if(p===this.controlled) this._kicked=p;
     return true;
   }
 
@@ -1550,6 +1577,7 @@ export class Match {
     const { x, z } = victim.group.position;
     const call = sanction(victim.team.side, x, z);
     player.team.bump('foul');
+    if(player===this.controlled || victim===this.controlled) this.haptics.pulse('foul');
     const booking=hit && this.book.note(this,player,victim,hit);
     // Ответный фол до приёма возвращает первый штрафной.
     if (this.advantage && this.advantage.team!==victim.team) return this.recallFoul();
@@ -2580,7 +2608,10 @@ export class Match {
 
   // Гол: определяем сторону по позиции мяча, счёт, пауза, потом розыгрыш
   onGoal() {
-    if(this.shootout) return this.shootout.resolve('goal');
+    if(this.shootout) {
+      if(!this.watching) this.haptics.pulse('goal',CONFIG.haptics.conceded);
+      return this.shootout.resolve('goal');
+    }
     if (this.state !== 'play' && this.state !== 'kickoff') return;
     const side = this.ball.mesh.position.x > 0 ? 1 : -1; // в чьи ворота влетело
     if (this.advantage && this.advantage.team.side!==side) return this.recallFoul();
@@ -2589,6 +2620,7 @@ export class Match {
     const scorerIdx = this.teams.findIndex((t) => t.side === side);
     this.score[scorerIdx]++;
     stir(this.teams[scorerIdx],'goal');
+    if(!this.watching) this.haptics.pulse('goal',this.teams[scorerIdx]===this.humanTeam ? 1 : CONFIG.haptics.conceded);
     this.kickoffTeam = 1 - scorerIdx; // разыгрывает пропустившая команда
     this.state = 'goalpause';
     this.controlledMarker.visible = false;

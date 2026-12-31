@@ -147,3 +147,24 @@ test('Склейки, стандарт, возврат из повтора и р
   desk.setAngle('stand');step();
   assert.deepEqual(cam.position.toArray(),[0,24.5,63.5]);
 });
+
+test('Штанга и пушечный удар коротко встряхивают кадр, тихий удар и прицел камеры не меняются',()=>{
+  const {jolt:J}=C.camera.stand;
+  const tilt=(speed,frame)=>{
+    const a=game(),b=game();
+    for(const g of [a,b]){g.p.set(20,.11,3);g.m.ball.seq=1;g.m.ball.frameImpact=null;for(let i=0;i<60;i++)g.step();}
+    a.m.shotBy=b.m.shotBy={};
+    for(const g of [a,b])g.v.set(speed,0,0);
+    a.m.ball.seq++;
+    if(frame)a.m.ball.frameImpact={kind:'post'};
+    const gap=[];
+    for(let i=0;i<70;i++){a.step();b.step();gap.push(a.cam.quaternion.angleTo(b.cam.quaternion));}
+    return gap;
+  };
+  for(const gap of [tilt(J.speed+1),tilt(9,true)]) {
+    assert.ok(gap[0]>J.angle*.9 && Math.max(...gap)<J.angle*1.05,gap[0]);
+    assert.ok(gap[Math.ceil(J.fade*3*60)]<J.angle*.06);
+    assert.ok(gap.at(-1)<1e-7);
+  }
+  assert.ok(Math.max(...tilt(J.speed-4))<1e-7);
+});
