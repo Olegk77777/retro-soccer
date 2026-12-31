@@ -34,6 +34,27 @@ const deform = /* glsl */`
     objectNormal=normalize(objectNormal+_lift_normal.xyz*(2.*lifted));
   }
   #endif
+  float crowd=0.;
+  #ifdef USE_SKINNING
+  if(uSleeve<.5 && position.y>1.2 && abs(position.x)>.35) {
+    // Согнутое предплечье упирается в край короткого рукава изнутри локтя.
+    // Полотно уступает вверх по плечу и собирается там мягким валиком.
+    bool left=position.x>0.;
+    vec3 arm=vec3(left ? 1.:-1.,-.0619,0.), q=position-vec3(.5124*arm.x,1.4402,0.);
+    vec3 fore=normalize((vec4(mat3(getBoneMatrix(left ? 9.:13.))*arm,0.)*getBoneMatrix(left ? 8.:12.)).xyz);
+    arm=normalize(arm);
+    float along=dot(q,arm), c=dot(fore,arm);
+    vec3 bend=fore-arm*c, r=q-arm*along;
+    float s=max(.2,length(bend)), front=dot(r,bend)/s;
+    // Где по длине рукава начинается предплечье: труба радиусом 46 мм.
+    float limit=(front*c-.046*max(0.,1.-(dot(r,r)-front*front)/.0054))/s;
+    float k=smoothstep(-.16,-.01,along);
+    crowd=clamp(-.003-limit,0.,.055)*smoothstep(0.,.03,front)*smoothstep(.97,.80,c);
+    delta+=(normalize(r)*(1.-k)-arm)*crowd*k;
+    if(dot(objectNormal,r)>0.) objectNormal=normalize(objectNormal-arm*crowd*(1.-2.*k)*10.);
+    crowd*=k;
+  }
+  #endif
   if (aCloth.x > 0.) {
     float side = aCloth.w;
     if (aCloth.z < 0.) {
@@ -73,6 +94,7 @@ const deform = /* glsl */`
         vec3(0.,grade,0.)-tangent*(r.x-l.x)*(shirt ? 8. : 12.)));
     }
   }
+  vFold.y+=.25*crowd;
 `;
 
 // Мелкие складки посчитаны вместе с выкройкой (tools/drape-kit.mjs).
@@ -266,6 +288,9 @@ function patchCloth(shader) {
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n'+relief)
     .replace('#include <color_fragment>', `
       #include <color_fragment>
+      #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+        totalEmissiveRadiance*=vColor.rgb;
+      #endif
       vec3 pCut = vCut;
       vec3 dx = fwidth(pCut);
       float cut = length(dx);

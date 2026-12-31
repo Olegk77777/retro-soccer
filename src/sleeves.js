@@ -191,7 +191,7 @@ const complexion=/* glsl */`
   // прирост высоты на соседний пиксель, Z — вена. Угол вокруг конечности
   // дифференцируем сами: у шва atan производная экрана даёт полосу.
   vec3 limbRelief(vec3 p,vec3 px,vec3 py,float footprint) {
-    float side=sign(p.x), x=abs(p.x), long0, radius;
+    float side=sign(p.x), x=abs(p.x), span, radius;
     vec2 at, q, qx, qy, dl;
     if(p.y>.9) {
       float flatten=1.04+.42*smoothstep(.62,.775,x)+1.65*smoothstep(.77,.86,x);
@@ -199,21 +199,27 @@ const complexion=/* glsl */`
       qx=vec2(px.y*flatten,px.z); qy=vec2(py.y*flatten,py.z);
       at.x=clamp((x-.42)/.96,.001,.499);
       dl=side*vec2(px.x,py.x);
-      radius=.036;
+      span=.96; radius=.036;
     } else {
       q=vec2(p.z,x-.0915);
       qx=vec2(px.z,side*px.x); qy=vec2(py.z,side*py.x);
       at.x=clamp(.5+(p.y-.455)/.60,.501,.999);
       dl=vec2(px.y,py.y);
-      radius=.058;
+      span=.60; radius=.058;
     }
     at.y=atan(q.y,q.x)*.1591549;
     vec2 around=vec2(q.x*qx.y-q.y*qx.x,q.x*qy.y-q.y*qy.x)*radius/max(1.e-6,dot(q,q));
-    vec4 map=textureLod(uLimbs,at,max(0.,log2(footprint/.0005)));
+    float lod=max(0.,log2(footprint/.0005));
+    vec4 map=textureLod(uLimbs,at,lod);
     vec2 slope=(map.xy*2.-1.00392)*.7;
-    // Сжатый кулак и рывок выгоняют вены наружу.
+    // Сжатый кулак и рывок выгоняют вены наружу. Их края берём с карты:
+    // экранная производная рвёт линию в один пиксель на пунктир.
     float tense=p.y>.9 ? (p.x>0. ? uGrip.x:uGrip.y) : max(uGrip.x,uGrip.y);
-    return vec3(slope.x*dl+slope.y*around,map.z*mix(.42,1.,smoothstep(.04,.52,tense)));
+    float swell=mix(.42,1.,smoothstep(.04,.52,tense));
+    vec2 next=max(1.5,exp2(lod))/vec2(2048.,512.);
+    vec2 rise=vec2(textureLod(uLimbs,at+vec2(next.x,0.),lod).z,textureLod(uLimbs,at+vec2(0.,next.y),lod).z)-map.z;
+    slope+=.001*swell*rise/(next*vec2(span,6.2832*radius));
+    return vec3(slope.x*dl+slope.y*around,map.z*swell);
   }
   vec3 tiltNormal(vec3 N,vec3 P,vec2 dh) {
     vec3 X=dFdx(P), Y=dFdy(P), Tx=cross(Y,N), Ty=cross(N,X);
@@ -249,7 +255,7 @@ const complexion=/* glsl */`
       fold+=.22*(1.-front)*softSpot((x-.516-.21*v+.003*blush)/.0043);
       fold+=.37*(1.-smoothstep(-.024,.002,v))*softSpot((x-.773-.17*z)/.0022);
       bone=softSpot((x-.566)/.083)*smoothstep(.0,.034,v);
-      press=.82*(1.-smoothstep(.40,.457,x));
+      // Тень короткого рукава запечена в сетке, у длинного она здесь.
       if(uSleeve>.5)press=.67*(1.-smoothstep(.755,.795,x));
     }
     float mottling=.54*blush+.35*fleck+.25*fine*pore;
@@ -340,6 +346,9 @@ export function sleeveShader(shader,mat) {
   shader.fragmentShader=common+'#define LONG_SLEEVES\nuniform float uKnitLight;\n'+complexion+
     shader.fragmentShader.replace('#include <color_fragment>',/* glsl */`
       #include <color_fragment>
+      #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+        totalEmissiveRadiance*=vColor.rgb;
+      #endif
       bool covered=uSleeve>1.5 && abs(vArm.x)>.743;
       vec3 armX=dFdx(vArm), armY=dFdy(vArm);
       float footprint=length(abs(armX)+abs(armY));
@@ -364,7 +373,7 @@ export function sleeveShader(shader,mat) {
         // К пальцам рельеф ладони сходит на нет, у них свои складки.
         limb=limbRelief(vArm,armX,armY,footprint)*(1.-smoothstep(.0,.07,vDigit.x));
         pigment+=skinClose*limb.z*vec3(-.075,-.022,.016);
-        relief=relief*skinFine+.001*limb.z;
+        relief*=skinFine;
         diffuseColor.rgb*=pigment;
         totalEmissiveRadiance*=pigment*(1.-.42*skinClose);
       }`)

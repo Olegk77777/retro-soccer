@@ -2679,7 +2679,7 @@ def main():
     me = bpy.data.meshes.new('PlayerBase')
     bm.to_mesh(me)
     bm.free()
-    bake_ambient(me, sections, hanging)
+    bake_ambient(me, sections, hanging, b.lining)
     bake_lift(me, lift)
     # Одинаковые нормали на развилке двух рукавов. Blender сглаживает
     # общий верх с короткой выкройкой. У длинной начало разъединено,
@@ -2736,7 +2736,7 @@ def main():
     export(scene,arm_obj,field,original,hanging)
 
 
-def bake_ambient(me, sections, hanging):
+def bake_ambient(me, sections, hanging, lining):
     """Мягкие тени в складках, под челюстью, у швов и шнуровки.
     Обзор полусферы по 48 лучам один раз при сборке. Считаем с опущенными
     руками: в T-позе ткань у плеча смята, и там оставалась бы тёмная дуга."""
@@ -2771,6 +2771,14 @@ def bake_ambient(me, sections, hanging):
             if hit is not None:
                 loss += 1. - hit / radius
         amount = max(.52, 1. - .82 * loss/count)
+        # Под подол и в рукав свет попадает только через проём. Рука в
+        # рукаве темнеет плавно и со всех сторон: край по ней гуляет.
+        if v.index in lining:
+            seen = sum(tree.ray_cast(p, orient @ d, .3)[0] is None for d in directions)
+            amount = min(amount, .05 + .95*seen/count)
+        along = abs(me.vertices[v.index].co.x)
+        if part == 'arm' and along < .555:
+            amount = .13 + .87*_ease(.428,.532,along)
         if part == 'neck':
             amount *= 1. - (.13+.23*_ease(.015,-.046,p.y))*math.exp(-((p.z-1.556)/.035)**2)
         if part == 'leg' and p.z > .53:

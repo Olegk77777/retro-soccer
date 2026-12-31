@@ -814,21 +814,24 @@ def officials():
         for x in (zone[0]+1.3, zone[2]-1.3):
             k.line([(x,55),(x,63.8)], silver, .36)
     # Два кармана с клапанами. Под левым маленький знак с мячом.
+    level = lambda y: upright(0, 50.6, [(0,y)])[0][1]
     for x in (9,23):
-        pocket=[(x-3,54),(x-3,48.6),(x,47.3),(x+3,48.6),(x+3,54)]
+        pocket=upright(x, 50.6, [(x-3,54),(x-3,48.6),(x,47.3),(x+3,48.6),(x+3,54)])
         k.poly(pocket, shade(main, .94))
         k.line(pocket, seam, .32)
         k.stitch(pocket, width=.13, gain=1.25, gap=.41)
-        k.rect(x-3,52.83,x+3,54.1,shade(main,1.26))
-        k.rect(x-3,53.85,x+3,54.10,white)
-    k.rect(23.55,54,24.42,55.76,hex2rgb('b3b5b8'))
-    k.rect(23.8,54,24.18,55.54,seam)
+        k.rect(x-3,level(52.83),x+3,level(54.1),shade(main,1.26))
+        k.rect(x-3,level(53.85),x+3,level(54.1),white)
+    k.rect(23.55,level(54),24.42,level(55.76),hex2rgb('b3b5b8'))
+    k.rect(23.8,level(54),24.18,level(55.54),seam)
     crest_shield(k, 9, 50.57, 1.62, white, hex2rgb('29416b'), hex2rgb('d6b867'))
-    k.rect(15.23,55.3,16.77,63,seam)
+    # Планка с пуговицами и два отворота. Отсчёт от горловины.
+    level = lambda y: upright(0, 64, [(0,y)])[0][1]
+    k.rect(15.23,level(55.3),16.77,level(63),seam)
     for y in (56,57.54,59.1):
-        k.rect(15.81,y,16.19,y+.29,silver)
+        k.rect(15.81,level(y),16.19,level(y+.35),silver)
     for d in (1,-1):
-        k.poly([(16+d*.56,60.5),(16+d*4.8,63.9),(16+d*3.6,58.2)],white)
+        k.poly(upright(16, 64, [(16+d*.56,60.5),(16+d*4.8,63.9),(16+d*3.6,58.2)]),white)
     collar_zone(k,white)
     sleeve_zone(k,main,cuff=white)
     side_zone(k,main)

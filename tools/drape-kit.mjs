@@ -370,6 +370,20 @@ function finish(g,x) {
   g.x=x;
   lay(g,x,down,posed);
 }
+// За какой точкой лица идёт изнанка: ближайшая той же детали и той же
+// стороны. Короткий рукав и длинный лежат друг в друге, их не путаем.
+const facing=new Map();
+function face(g,i) {
+  if(!facing.has(i)) {
+    let best=9, at=0;
+    g.ids.forEach((id,k)=>{
+      const d=size(sub(points[id],points[i]));
+      if(d<best && sections[id][0]===sections[i][0] && points[id][0]*points[i][0]>=-1e-6){best=d;at=k;}
+    });
+    facing.set(i,{at,id:g.ids[at],step:clamp(best,.0012,.004)});
+  }
+  return facing.get(i);
+}
 // Полотно переносим на точки модели. Изнанка подгибов повторяет лицо на
 // толщину двойной ткани.
 function lay(g,x,skin,posed) {
@@ -377,12 +391,7 @@ function lay(g,x,skin,posed) {
   g.ids.forEach((id,k)=>{posed[id]=[x[3*k],x[3*k+1],x[3*k+2]];});
   for(const [i,at] of twins)if(parts.has('long'))posed[i]=posed[at];
   for(const i of inside)if(parts.has(sections[i][0])) {
-    let best=9, at=0;
-    g.ids.forEach((id,k)=>{
-      const d=size(sub(points[id],points[i]));
-      if(d<best && points[id][0]*points[i][0]>=-1e-6){best=d;at=k;}
-    });
-    const id=g.ids[at], step=clamp(best,.0012,.004), n=normal.subarray(3*at,3*at+3);
+    const {at,id,step}=face(g,i), n=normal.subarray(3*at,3*at+3);
     // Вдоль полотна сохраняем сдвиг выкройки, иначе две точки изнанки
     // сходятся под одной лицевой.
     const d=apply(skin[i],sub(points[i],points[id])), across=d[0]*n[0]+d[1]*n[1]+d[2]*n[2];
@@ -456,6 +465,8 @@ for(let n=0;n<4;n++) {
     [0,1,2].map(c=>.5*v[c]+.5*[...near[i]].reduce((s,j)=>s+lift[j][c],0)/near[i].size) : v);
   for(const [i,at] of twins)lift[i]=lift[at];
 }
+// Порознь сглаженные стороны манжеты при подъёме руки прошли бы насквозь.
+for(const [i,{id}] of facing)lift[i]=lift[id];
 // Посадку отдаём и как есть: по ней сборщик считает мягкие тени.
 writeFileSync(output,JSON.stringify({posed,rest,lift}));
 

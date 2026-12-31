@@ -11,6 +11,7 @@ registerHooks({resolve(id,ctx,next){
 const {GLTFLoader}=await import('../vendor/jsm/loaders/GLTFLoader.js');
 const body=await import('../src/sleeves.js');
 const {CONFIG}=await import('../src/config.js');
+const {Vector3}=await import('../vendor/three.core.js');
 const data=readFileSync(new URL('../models/player.glb',import.meta.url));
 const loader=new GLTFLoader().register(()=>({name:'geometry-only',loadTexture:async()=>null}));
 const gltf=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.length),'');
@@ -155,6 +156,25 @@ test('Посадка для поднятых рук берёт верные ко
   }
   assert.ok(most>.04 && most<.17,'Рукав сдвигается на '+most);
   assert.ok(hem<1,'Подол открыл бы пояс шорт: '+hem);
+});
+
+test('Изнанка короткого рукава идёт за его лицом и уходит в тень',()=>{
+  const {position:p,uv,uv1,_lift:d,color}=meshes.kit.attributes, face=[], inside=[];
+  for(let i=0;i<p.count;i++) {
+    // Последняя десятая ширины рукава на атласе отдана подгибу. Самое
+    // дальнее кольцо закрыто рукой, его не сверяем.
+    const along=uv.getX(i)*4;
+    if(Math.round(uv1.getY(i))!==-1 || along<.62 || along>.958)continue;
+    (along>.905 ? inside:face).push({i,v:new Vector3().fromBufferAttribute(p,i),
+      move:new Vector3().fromBufferAttribute(d,i)});
+  }
+  assert.ok(inside.length>200 && face.length>300);
+  for(const o of inside) {
+    const pair=face.reduce((a,b)=>a.v.distanceToSquared(o.v)<b.v.distanceToSquared(o.v)?a:b);
+    assert.ok(pair.v.distanceTo(o.v)<.009,'Подгиб отстал от рукава на '+pair.v.distanceTo(o.v));
+    assert.ok(pair.move.distanceTo(o.move)<.006,'С поднятой рукой подгиб пройдёт насквозь: '+pair.move.distanceTo(o.move));
+    assert.ok(color.getX(o.i)<.55,'Внутри рукава светло '+color.getX(o.i));
+  }
 });
 
 test('Отворот ниже колена, обе кисти размечены до ногтей, боковой шов гнётся плавно',()=>{
