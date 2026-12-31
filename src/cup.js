@@ -152,13 +152,16 @@ function simulate(m,teams,roll) {
     return Math.max(.45,Math.min(2.25,attack+build));
   });
   m.score=[0,0];
+  m.times=[[],[]];
   for(let minute=0;minute<120;minute++){
     if(minute===90 && (m.group!=null || m.opening || winner(m)))return;
     if(minute===90 && m.first)m.extra=true;
     if(minute>90 && !m.first && winner(m))return;
     const r=roll()*90;
     if(r<chances[0]+chances[1]) {
-      m.score[r<chances[0]?0:1]++;
+      const side=r<chances[0]?0:1;
+      m.score[side]++;
+      m.times[side].push(minute);
       if(minute>=90 && !m.first)m.golden=true;
     }
   }
@@ -174,7 +177,22 @@ function simulate(m,teams,roll) {
 
 const valid=s=>Array.isArray(s)&&s.length===2&&s.every(n=>Number.isInteger(n)&&n>=0&&n<=999);
 
-export function recordGame(cup,{score,pens,golden,forfeit,extra}) {
+// Люди матча по номерам: голы с минутами, карточки, вышедшие на замену,
+// сыгранное время. Поле дополняет счёт. Если оно повреждено или не сходится
+// со счётом, отбрасываем только его, результат матча важнее.
+function people(squad,score,forfeit) {
+  const whole=max=>n=>Number.isInteger(n) && n>=0 && n<=max;
+  const list=a=>Array.isArray(a) && a.length<=18 && a.every(whole(99));
+  if(!Array.isArray(squad) || squad.length!==2 || !squad.every((s,i)=>
+    s && Array.isArray(s.goals) && s.goals.length===(forfeit?0:score[i]) &&
+    s.goals.every(g=>Array.isArray(g) && g.length===2 && whole(99)(g[0]) && whole(120)(g[1])) &&
+    [s.yellow,s.red,s.on].every(list) && s.minutes && typeof s.minutes==='object' &&
+    Object.entries(s.minutes).every(([n,t])=>whole(99)(+n) && whole(120)(t))))return null;
+  return squad.map(({goals,yellow,red,on,minutes})=>
+    ({goals:goals.map(g=>[...g]),yellow:[...yellow],red:[...red],on:[...on],minutes:{...minutes}}));
+}
+
+export function recordGame(cup,{score,pens,golden,forfeit,extra,squad}) {
   const game=currentGame(cup);
   const decisive=game && game.group==null && !game.opening;
   const draw=valid(score) && !tieLead(game?.first,score) && !forfeit;
@@ -186,8 +204,12 @@ export function recordGame(cup,{score,pens,golden,forfeit,extra}) {
   if(golden)result.golden=true;
   if(game.first && (extra || pens))result.extra=true;
   if(forfeit)result.forfeit=true;
+  const crew=people(squad,score,forfeit);
+  if(crew)result.squad=crew;
   Object.assign(game,result);
   cup.results.push(result);
+  // Ручная заявка собиралась на этот матч.
+  delete cup.lineup;
   // Если команда выбыла, доигрываем сетку до вручения кубка.
   do {
     const games=cup.rounds[cup.round];
@@ -198,7 +220,14 @@ export function recordGame(cup,{score,pens,golden,forfeit,extra}) {
   } while(cup.round<stagesFor(cup).length && !currentGame(cup));
 }
 
-export const saveData=({version,seed,player,results,ratings})=>({version,seed,player,results,ratings});
+// Состав, выбранный до матча. Действует только в указанном туре.
+export function setLineup(cup,xi) {
+  if(xi)cup.lineup={round:cup.round,xi:[...xi]};
+  else delete cup.lineup;
+}
+
+export const saveData=({version,seed,player,results,ratings,lineup})=>
+  ({version,seed,player,results,ratings,...(lineup?{lineup}:{})});
 export function restoreCup(teams,data) {
   if(![1,2,3].includes(data?.version) || !Array.isArray(data.results) || data.results.length>stagesFor(data).length)return null;
   try {
@@ -209,6 +238,8 @@ export function restoreCup(teams,data) {
         [t.attack,t.defence,t.keeper,t.spot].every(validRating)))return null;
     const cup=createCup(data.ratings,data.player,data.seed);
     for(const result of data.results)recordGame(cup,result);
+    const {round,xi}=data.lineup||{};
+    if(round===cup.round && currentGame(cup) && Array.isArray(xi) && xi.length===11 && xi.every(Number.isInteger))setLineup(cup,xi);
     return cup;
   } catch {return null;}
 }

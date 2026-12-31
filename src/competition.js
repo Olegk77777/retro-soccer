@@ -1,7 +1,8 @@
 // В памяти остаётся только одна пара из 36 футболистов. Кубок мира и
 // Лига корон хранятся отдельно, даже когда открыты в разных вкладках.
-import {createCup,currentGame,restoreCup,saveData,recordGame,stagesFor,whenAndWhere} from './cup.js';
+import {createCup,currentGame,restoreCup,saveData,setLineup,recordGame,stagesFor,whenAndWhere} from './cup.js';
 import {mountCupView} from './cup-view.js';
+import {boxScore,dress,dressed,teamSheet} from './cup-memory.js';
 import {el,pressed,active} from './menu-ui.js';
 
 const keys={cup:'football98.cup.1',league:'football98.league.1'};
@@ -20,7 +21,7 @@ function storage() {
 }
 
 export function mountCompetition(menu,pack,{side,mode}) {
-  const {catalog,clubs=[],pair,venue}=pack, q=menu.query, {db,temporary}=storage();
+  const {catalog,clubs=[],pair,venue,men}=pack, q=menu.query, {db,temporary}=storage();
   const modes={cup:catalog,league:clubs};
   const read=tab=>{
     try {return restoreCup(modes[tab],JSON.parse(db?.getItem(keys[tab])||'null'));}
@@ -29,6 +30,11 @@ export function mountCompetition(menu,pack,{side,mode}) {
   const defaultTab=pack.teams[0].club?'league':'cup';
   let tab=clubs.length && q.has('league')?'league':q.has('cup')?'cup':defaultTab;
   let cup=read(tab), live=null, warning='';
+  // Заявки обеих сторон на ближайший матч: отстранённых заменяют запасные.
+  const sheets=event=>men ? pair.map(id=>teamSheet(event,men,id)) : [];
+  // На странице не обычный состав: кто-то отстранён или отдыхает.
+  const usual=pack.teams.map(t=>t.squad);
+  const altered=()=>pack.teams.some((t,i)=>t.out?.length || t.squad.some((p,k)=>p!==usual[i][k]));
   const save=next=>{
     try {
       if(!db)throw Error('storage');
@@ -48,8 +54,10 @@ export function mountCompetition(menu,pack,{side,mode}) {
     again.hidden=!c;
     if(!c)return;
     const name=c=>kind(c)==='league'?'Лига корон':'Кубок мира';
+    // Строка узкая, полное название стадии в неё не входит.
+    const stage=stagesFor(c)[c.round].split(' · ')[0];
     again.lastChild.textContent=list.length>1?list.map(name).join(' · '):
-      name(c)+' · '+(currentGame(c).bronze?'Матч за 3-е место':stagesFor(c)[c.round]);
+      name(c)+' · '+(currentGame(c).bronze?'3-е место':{'1/8 финала':'1/8','Четвертьфинал':'1/4','Полуфинал':'1/2'}[stage]||stage);
     again.onclick=()=>show(kind(c));
   };
   const update=(event=null)=>{
@@ -98,7 +106,20 @@ export function mountCompetition(menu,pack,{side,mode}) {
     get league(){return tab==='league';},
     get side(){return gate.dataset.side;},
     choose:side,
-    hasClubs:!!clubs.length,
+    hasClubs:!!clubs.length, men,
+    // Свой состав на ближайший матч. Обычный отдельно не запоминаем.
+    lineup(xi) {
+      const stored=read(tab);
+      if(stored && ticket(stored)!==ticket(cup)){
+        warning='Турнир уже изменён в другой вкладке. Здесь показано последнее сохранение.';
+        cup=stored;
+        return view.show('cup');
+      }
+      setLineup(cup,null);
+      const plain=teamSheet(cup,men,cup.player).xi.map(p=>p.number);
+      if(xi && xi.join()!==plain.join())setLineup(cup,xi);
+      save(cup);
+    },
     get warning(){return warning;},
     note:!db?'Для турнира нужен доступ к хранилищу браузера.':
       temporary?'Сохранение действует в этой вкладке':'Автосохранение после каждого матча',
@@ -109,7 +130,7 @@ export function mountCompetition(menu,pack,{side,mode}) {
       view.show('cup');
     },
     friendly(ids) {
-      if(ids.join()!==pair.join())return navigate(ids);
+      if(ids.join()!==pair.join() || altered())return navigate(ids);
       detach();
       mode(false);
       view.close();
@@ -117,7 +138,8 @@ export function mountCompetition(menu,pack,{side,mode}) {
     },
     prepare(){
       const game=currentGame(cup);
-      if(game.a!==pair[0] || game.b!==pair[1])return navigate([game.a,game.b],cup);
+      if(game.a!==pair[0] || game.b!==pair[1] ||
+        !sheets(cup).every((sheet,i)=>dressed(pack.teams[i],sheet)))return navigate([game.a,game.b],cup);
       history.replaceState(null,'',address(cup));
       update(cup);
       view.close();
@@ -133,13 +155,27 @@ export function mountCompetition(menu,pack,{side,mode}) {
     if(live && kind(live)===tab && (!cup || !currentGame(cup) || ticket(live)!==ticket(cup)))detach();
     view.show(page==='friendly'||page==='clubs'?'friendly':'cup');
   }
+  // Поле собрано с прежним составом, если его сменили в таблице и вернулись
+  // на афишу или остались на ней для товарищеского матча после турнирного.
+  gate.addEventListener('click',e=>{
+    if(!e.target.closest('#sg-yes') || menu.series)return;
+    const now=live && read(kind(live));
+    const old=live ? now && ticket(now)===ticket(live) && !sheets(now).every((s,i)=>dressed(pack.teams[i],s)) : altered();
+    if(!old)return;
+    e.stopImmediatePropagation();
+    navigate(pair,now);
+  },true);
   open.onclick=()=>show();
   pick.onclick=()=>show(live?kind(live):'friendly');
   el('sg-match').onclick=()=>show('friendly');
   el('sg-penalties').onclick=()=>{detach();mode(true);};
   resume();
   const game=cup && currentGame(cup);
-  if(game && q.get(tab)===ticket(cup) && game.a===pair[0] && game.b===pair[1])update(cup);
+  if(game && q.get(tab)===ticket(cup) && game.a===pair[0] && game.b===pair[1]) {
+    // До альбома и стадиона: дальше заявка уже одна для всех экранов.
+    for(const [i,sheet] of sheets(cup).entries())dress(pack.teams[i],sheet);
+    update(cup);
+  }
   else if(q.has(tab))show(tab);
   else if(q.has('friendly'))show(q.get('friendly')==='clubs' && clubs.length?'clubs':'friendly');
   return {
@@ -147,10 +183,12 @@ export function mountCompetition(menu,pack,{side,mode}) {
     begin(){
       if(!live)return null;
       const token=ticket(live), source=kind(live), game=currentGame(live);
+      const ready=sheets(live).map(s=>new Map([...s.xi,...s.bench].map(p=>[p.number,s.condition(p)])));
       let finished=false;
       return {
         league:source==='league',first:game.first,
         knockout:game.group==null && !game.opening,
+        condition:(side,number)=>ready[side]?.get(number) ?? 1,
         finish(m){
           if(finished)return;
           const stored=read(source);
@@ -161,7 +199,7 @@ export function mountCompetition(menu,pack,{side,mode}) {
           const f=m.fixture;
           recordGame(stored,{score:m.score,pens:f.series?.score,forfeit:f.abandoned,
             golden:!f.abandoned && !game.first && f.period>2 && !f.series,
-            extra:!!game.first && f.period>2});
+            extra:!!game.first && f.period>2, squad:men && boxScore(m)});
           finished=save(stored);
         },
         home(){tab=source;detach(true);show(source);}

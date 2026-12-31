@@ -1,31 +1,15 @@
 // Экран турнира работает ещё до загрузки стадиона.
 import {el,icon,pressed,stepFocus,spatialFocus} from './menu-ui.js';
-import {paintFlag,caption} from './telecast.js';
+import {caption} from './telecast.js';
 import {changing} from './strips.js';
 import {currentGame,standings,thirds,stagesFor,whenAndWhere,podium,winner} from './cup.js';
 
 import {aggregate,runnersUp} from './europe.js';
 import {clubGroups,dates} from '../data/europe98.js';
 import {draw98,last16,july98} from '../data/france98.js';
+import {tag,button,flag,goalBoard,readiness,authors,scorersView,squadView,heroCard} from './cup-people.js';
 
 const letters='ABCDEFGH';
-function tag(type,cls='',text='') {
-  const node=document.createElement(type);
-  node.className=cls;
-  node.textContent=text;
-  return node;
-}
-function button(title,fn,cls='') {
-  const b=tag('button',cls,title);
-  b.type='button';
-  b.onclick=fn;
-  return b;
-}
-function flag(t) {
-  const mark=tag('i');
-  paintFlag(mark,t);
-  return mark;
-}
 function action(text,fn) {
   const b=button(text,fn,'primary');
   b.append(icon('right'));
@@ -33,7 +17,7 @@ function action(text,fn) {
 }
 
 export function mountCupView(teams,pair,ctrl) {
-  const panel=el('competitions'), main=el('cup-content'), closeButton=el('cup-close');
+  const panel=el('competitions'), main=el('cup-content'), closeButton=el('cup-close'), {men}=ctrl;
   const team=id=>teams.find(t=>t.id===id);
   const tabs=[el('cup-tab'),el('league-tab'),el('friendly-tab')];
   let page,opener,clubs,slot=0,chosen,turn;
@@ -232,15 +216,20 @@ export function mountCupView(teams,pair,ctrl) {
     const legacy=cup.version===1;
     if(game) {
       const stage=game.bronze?'За 3-е место':stages[cup.round];
-      const line=tag('div','cup-pair');
-      line.append(flag(team(game.a)),team(game.a).country,tag('i','','—'),team(game.b).country,flag(team(game.b)));
+      const [a,b]=[team(game.a),team(game.b)], line=tag('div','cup-pair'), left=tag('span','',a.country), right=tag('span','',b.country);
+      left.prepend(flag(a));
+      right.append(flag(b));
+      line.classList.toggle('long',a.country.length+b.country.length>22);
+      line.append(left,tag('i','','—'),right);
       const label=(game.group!=null?'Группа '+letters[game.group]+' · ':'')+stage;
       const place=legacy?'Кубок на 12 сборных':whenAndWhere(game);
-      const first=game.first?' · Первая игра '+team(game.b).short+' '+game.first.join(':')+' '+team(game.a).short:'';
+      const first=game.first?' · Первая игра '+b.short+' '+game.first.join(':')+' '+a.short:'';
       call.append(tag('span','cup-note',label+' · '+place),line,
         tag('div','cup-you',(clubs?'Ваш клуб · ':'Ваша сборная · ')+you.country+first));
+      const ready=men && readiness(cup,men,[game.a,game.b]);
+      if(ready)call.append(ready);
       primary=action('К матчу',ctrl.prepare);
-      hero.append(call,primary);
+      hero.append(call,...(men?[goalBoard(cup,men)]:[]),primary);
     } else {
       const place=medals.indexOf(cup.player);
       const title=place===0?'Кубок ваш!':place>0?(place+1)+'-е место':
@@ -248,18 +237,24 @@ export function mountCupView(teams,pair,ctrl) {
         cup.results.length===stages.length?'4-е место':cup.results.length===3?'Групповой этап':stages[cup.results.length-1];
       call.append(tag('span','cup-note','Турнир завершён · '+you.country+' · '+title),tag('h2','','Чемпион · '+team(medals[0]).country));
       const medalsLine=tag('div','cup-medals');
-      medals.forEach((id,i)=>medalsLine.append(flag(team(id)),(i+1)+'  '+team(id).country));
+      medals.forEach((id,i)=>{
+        const cell=tag('span');
+        cell.append(flag(team(id)),(i+1)+'  '+team(id).country);
+        medalsLine.append(cell);
+      });
       call.append(medalsLine);
-      hero.append(call,reset);
+      hero.classList.add('over');
+      hero.append(call,reset,...(men?[heroCard(cup,men,team),goalBoard(cup,men)].filter(Boolean):[]));
     }
     const views=tag('div','cup-toggle'), details=tag('div','cup-data');
-    const buttons=['Группы','Матчи','Плей-офф'].map((label,i)=>button(label,()=>select(i)));
+    const pages=[['Группы',()=>groups(details,cup)],['Матчи',()=>schedule(details,cup,group)],['Плей-офф',()=>knockouts(details,cup)]];
+    if(men)pages.push(['Бомбардиры',()=>scorersView(details,cup,men,team)]);
+    if(men && game)pages.push(['Состав',()=>squadView(details,cup,men,ctrl.lineup)]);
+    const buttons=pages.map(([label],i)=>button(label,()=>select(i)));
     function select(i){
       buttons.forEach((b,k)=>pressed(b,k===i));
       details.replaceChildren();
-      if(i===0)groups(details,cup);
-      else if(i===1)schedule(details,cup,group);
-      else knockouts(details,cup);
+      pages[i][1]();
     }
     views.append(...buttons,tag('span','cup-note cup-saved',ctrl.note));
     if(game)views.append(reset);
@@ -321,6 +316,7 @@ export function mountCupView(teams,pair,ctrl) {
     const a=team(m.a),b=team(m.b);
     const side=t=>tag('span',winner(m)===t.id?'won':'',t.country);
     row.append(side(a),flag(a),tag('b','',m.score?.join(':')||'—'),flag(b),side(b));
+    if(men && m.score)row.append(...authors(cup,men,m));
     const total=m.first && m.score && !m.forfeit?aggregate(m.first,m.score):null;
     const summary=total?'Сумма '+total.join(':')+(total[0]===total[1] && !m.pens?' · Выездные голы':''):'';
     const detail=m.pens?'Пенальти '+m.pens.join(':'):m.golden?'Золотой гол':m.forfeit?'Технический результат':'';
@@ -402,7 +398,9 @@ export function mountCupView(teams,pair,ctrl) {
     else if(key.startsWith('Arrow')){
       const move=key==='ArrowDown'?1:key==='ArrowUp'?-1:0;
       const canScroll=move>0 ? panel.scrollTop+panel.clientHeight<panel.scrollHeight-1 : panel.scrollTop>0;
-      if(move && canScroll && document.activeElement?.closest('.cup-toggle'))panel.scrollTop+=move*panel.clientHeight*.5;
+      // Таблицу под вкладками прокручиваем, в списке состава сразу выбираем.
+      const reading=document.activeElement?.closest('.cup-toggle') && !(move>0 && main.querySelector('.cup-squad'));
+      if(move && canScroll && reading)panel.scrollTop+=move*panel.clientHeight*.5;
       else spatialFocus(panel,key,closeButton);
     }
     else if(key===' ' || key==='Enter'){
