@@ -4215,6 +4215,8 @@ export const CONFIG = {
       followX: .855, narrowX: .969, narrowZ: .90, safeX: .79, safeY: .77,
       flagWidth: 15, flagHeight: .71, flagOffset: .54,
       receiverWidth: 16, previewAfter: .045,
+      // Метка адресата рыжеет, когда погрешность паса (радианы) заметна на глаз.
+      risk: { from:.038, to:.072, color:0xff7a45 },
     },
     box: { from:33.5, ready:18.5, flank:13, wide:32, margin:.86, top:.77, bottom:.69,
       near:4.8, centre:.465, focus:.50, cover:1.05, maxPull:19 },
