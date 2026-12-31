@@ -209,6 +209,7 @@
   #roster h2 { font-size:clamp(14px,4.1cqw,17px); padding:.6em .5em; }
   .album-page { width:92%; gap:14px; }
   .album-page header { font-size:clamp(18px,5.2cqw,26px); }
+  #album-team .album-name { font-size:min(1em,4.5cqw); }
   #album { align-items:start; }
   #album-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 4%; }
 }
