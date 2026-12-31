@@ -5,7 +5,7 @@ const source='./data/drills.json'+new URL(import.meta.url).search;
 // Что движок умеет замечать. На эти факты ссылаются очки, конец попытки и
 // медали. К ним добавляются time и diff — секунды и разница в счёте.
 export const facts=['points','pass','through','wall','shot','target','air','airTarget','airGoal','goal','corner','direct',
-  'beat','skill','won','high','foul','stop','faced','conceded','head','break','loss','out','ours'];
+  'beat','skill','won','high','foul','stop','claim','faced','conceded','head','break','loss','out','ours'];
 
 export async function loadDrills() {
   const book=await fetch(source).then(r=>{

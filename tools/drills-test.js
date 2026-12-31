@@ -68,17 +68,25 @@ function checkCalls({match:m,input,ball,goals,CONFIG:C},book,ok) {
   step();
   ok(d.ended==='late' && said.at(-1)?.text===d.spec.say.late && said.at(-1).mood==='bad','Промедление объяснено словами: '+said.at(-1)?.text);
 
-  // Вратарь отбил, мяч всё же закатился.
+  // Вратарь остановил мяч в out метрах от своей линии.
+  const save=out=>{
+    const k=own().side;
+    own().keeper.reset((out-C.field.length/2)*k,0,k*Math.PI/2);
+    m.stats.save[idx()]++;
+    step();
+  };
   d=start('keeper');
-  d.event('stop');
-  d.close('stop');
-  ok(d.facts.points===1,'Сейв приносит очко');
+  save(3);
+  ok(d.ended==='stop' && d.facts.points===0 && said.at(-1).text===d.spec.say.stop && !said.at(-1).mood,'У ворот вратарь спасает и без вызова: '+said.at(-1).text);
+  d=start('keeper');
+  save(13);
+  ok(d.facts.points===1 && said.at(-1).name==='claim' && said.at(-1).mood==='good','Мяч, снятый вдали от ворот, приносит очко');
+  // Отбил, но мяч всё же закатился.
   shoot(foe(),0,false);
   until(()=>d.facts.conceded);
-  ok(d.facts.points===0 && d.facts.stop===0 && d.ended==='conceded','Гол после сейва его отменяет');
+  ok(d.facts.points===0 && d.facts.claim===0 && d.facts.stop===0 && d.ended==='conceded','Гол отменяет и выход, и сейв');
   d=start('last');
-  d.event('stop');
-  d.close('stop');
+  save(3);
   shoot(foe(),0);
   until(()=>d.facts.conceded,120);
   until(()=>d.result);
