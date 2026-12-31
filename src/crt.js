@@ -99,6 +99,7 @@ const FRAG = /* glsl */ `
   uniform float uLift;          // подъём чёрного: стекло кинескопа не бывает чёрным
   uniform float uToe;           // подъём ТЁМНЫХ УЧАСТКОВ (тени мягче, не «дыры»)
   uniform float uWarmth;        // раздел тонов: света теплее, тени холоднее
+  uniform float uPure;          // насколько белое остаётся белым
   uniform float uMatte;         // матовая рамка эфирной записи (доля высоты)
   uniform float uGain;          // живая ручка «яркость» на корпусе ТВ
   uniform float uContrastKnob;  // живая ручка «контраст»
@@ -344,7 +345,13 @@ const FRAG = /* glsl */ `
     float split = uWarmth * uGrade.z;
     vec3 warm = vec3(1.0 + split * 0.5, 1.0, 1.0 - split * 0.42);
     vec3 cool = vec3(1.0 - split * 0.30, 1.0 - split * 0.08, 1.0 + split * 0.44);
+    // Почти белое и яркое узнаём до окраски. Жёлтая форма и закатное небо
+    // под это не попадают, у них каналы расходятся сильнее.
+    float peak = max(col.r, max(col.g, col.b));
+    float pure = smoothstep(0.78, 1.02, peak) *
+      (1.0 - smoothstep(0.16, 0.42, peak - min(col.r, min(col.g, col.b))));
     col *= mix(cool, warm, hi);
+    col = mix(col, vec3(dot(col, LUMA)), pure * uPure);
 
     // Полосы развёртки — структура самого экрана, поэтому ПОСЛЕ грейдинга
     float s = sin(uv.y * uScanRes * 3.14159);
@@ -479,6 +486,7 @@ export class CRTPipeline {
         uLift: { value: 0.0 },
         uToe: { value: 0.0 },
         uWarmth: { value: 0.0 },
+        uPure: { value: R.pureWhite },
         uMatte: { value: 0.0 },
         // Ручки корпуса ТВ: нейтраль = 1.0, пресет их не трогает
         uGain: { value: 1.0 },

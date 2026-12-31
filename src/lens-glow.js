@@ -15,7 +15,9 @@ const VERT=/* glsl */`
   void main() { vUv=uv; gl_Position=vec4(position.xy,0.,1.); }
 `;
 // Яркая часть кадра с мягким порогом. Четыре выборки между пикселями
-// усредняют сразу шестнадцать точек исходника.
+// усредняют сразу шестнадцать точек исходника. Порог считаем по светлоте:
+// по самому яркому каналу оранжевая футболка проходила за лампу и светилась
+// неоном. Четверть максимума оставлена цветному огню файеров.
 const BRIGHT=/* glsl */`
   precision highp float;
   uniform sampler2D tDiffuse;
@@ -23,7 +25,7 @@ const BRIGHT=/* glsl */`
   varying vec2 vUv;
   vec3 pick(vec2 at) {
     vec3 c=min(texture2D(tDiffuse,vUv+uTexel*at).rgb,vec3(48.));
-    float light=max(c.r,max(c.g,c.b));
+    float light=mix(dot(c,vec3(.2126,.7152,.0722)),max(c.r,max(c.g,c.b)),.25);
     float soft=clamp(light-uKnee.x+uKnee.y,0.,2.*uKnee.y);
     soft*=soft/(4.*uKnee.y+.0001);
     return c*max(soft,light-uKnee.x)/max(light,.0001);
