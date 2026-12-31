@@ -84,10 +84,19 @@ export async function checkMenuSize({match:m,coach,input}=window.DBG) {
   await look('Обложка');
   tap('sg-weather');await look('Условия');tap('quick-done');
   tap('sg-penalties');await look('Пенальти');tap('pens-close');
+  // Фото героя целиком внутри карточки. Волосы начинаются в 5% от верха снимка.
+  const cards=()=>all('.cup-side').map(card=>{
+    const photo=card.querySelector('.cup-photo').getBoundingClientRect(),name=card.querySelector('h3').getBoundingClientRect();
+    if(photo.height && photo.top+photo.height*.05<card.getBoundingClientRect().top)bad.push('У героя срезана голова · '+card.querySelector('h3').textContent);
+    return [photo.top,photo.left,name.top];
+  });
   tap('sg-match');await look('Выбор хозяев');
+  const was=cards();
   document.querySelector('.cup-scout .primary').click();await look('Выбор гостей');
-  tap('cup-tab');await look('Кубок мира');
-  tap('league-tab');await look('Лига корон');tap('cup-close');
+  if(cards().some((card,i)=>card.some((v,k)=>Math.abs(v-was[i][k])>1.5)))bad.push('Карточки команд сдвинулись при смене стороны');
+  tap('cup-tab');await look('Кубок мира');if(el('cup-content').querySelector('.cup-side'))cards();
+  tap('league-tab');await look('Лига корон');if(el('cup-content').querySelector('.cup-side'))cards();
+  tap('cup-close');
   for(let i=0;i<3 && !el('competitions').hidden;i++)tap('cup-close');
   tap('sg-roster');await look('Составы');
   tap('book-cards');await look('Альбом',900);

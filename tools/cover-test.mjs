@@ -74,7 +74,7 @@ test('Кадр обложки не оставляет следов в матче
 
 // Ширина, высота и правый край колонки меню. На вертикальном экране меню снизу.
 const screens=[[1920,1080,.385],[1366,768,.385],[1180,820,.385],[1024,768,.385],[844,390,.51],[667,375,.51],
-  [820,1180,0],[390,844,0],[360,740,0]];
+  [2560,1080,.385],[820,1180,.95],[390,844,.95],[360,740,.95],[900,900,.95]];
 
 test('Оба лица видны рядом с меню на любом экране и в любое время суток',()=>{
   for(const [w,h,column] of screens)for(const mode of Object.keys(CONFIG.cover.place)){
@@ -84,7 +84,7 @@ test('Оба лица видны рядом с меню на любом экра
       for(const {p} of s.cover.cast){
         const at=p.model.getObjectByName('mixamorigHead').getWorldPosition(new THREE.Vector3()).project(s.camera);
         const x=(at.x+1)/2,y=(1-at.y)/2,note=[w,h,mode,p.number,x.toFixed(2),y.toFixed(2)].join(' ');
-        assert.ok(x>column+.04 && x<.95,note);
+        assert.ok(x>(w>h?column:0)+.04 && x<.95,note);
         assert.ok(y>.05 && y<(w>h?.4:.33),note);
       }
       s.cover.restore(s.camera,s.crt);
@@ -134,7 +134,7 @@ test('Герои стоят на месте, не задевают друг др
         [name,p.model.getObjectByName('mixamorig'+name).getWorldPosition(new THREE.Vector3())])));
       const x=v=>(v.clone().project(s.camera).x+1)/2,note=w+'x'+h+' t='+t.toFixed(1);
       const [a,b]=spots,palm=.09/(2*Math.tan(s.camera.fov*Math.PI/360)*w/h*s.camera.position.distanceTo(a.Head));
-      for(const v of [a.RightHand,b.LeftHand])assert.ok(x(v)-palm>column && x(v)+palm<1,'рука вышла из кадра '+note);
+      for(const v of [a.RightHand,b.LeftHand])assert.ok(x(v)-palm>(w>h?column:0) && x(v)+palm<1,'рука вышла из кадра '+note);
       assert.ok(x(b.RightHand)-x(a.LeftHand)>(w>h?palm*2:0),'ближние руки сошлись '+note);
       for(const [i,spot] of spots.entries())feet[i].push(spot.LeftToeBase,spot.RightToeBase);
       s.cover.restore(s.camera,s.crt);

@@ -155,7 +155,7 @@ export class CoverScene {
   // левого лист закрыл бы до колен. Картинка здесь чистая, строки и шум
   // кинескопа начинаются вместе с матчем.
   show(camera,look,t,crt,light,edge=0,sheet=false) {
-    const C=CONFIG.cover,aspect=camera.aspect,V=aspect<1?C.tall:C.wide,m=this.m;
+    const C=CONFIG.cover,aspect=camera.aspect,V=aspect>1?C.wide:C.tall,m=this.m;
     const U=crt.material.uniforms;
     this.lens=LENS.map(key=>U[key].value);
     for(const key of TUBE)U[key].value=0;
@@ -184,7 +184,7 @@ export class CoverScene {
     // им там тесно, камера отступает.
     const [a,b]=C.heroes,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
     const w=2*Math.PI*t/C.drift.time;
-    const half=Math.tan(V.fov*Math.PI/360),free=aspect<1?0:edge;
+    const half=Math.tan(V.fov*Math.PI/360),free=V===C.wide?Math.min(edge,.6):0;
     const back=Math.max(V.distance,C.width*V.spread/((1-free)*2*half*aspect));
     const [cx,cz]=field(x+C.drift.x*Math.sin(w),z+back),[ax,az]=field(x,z);
     camera.position.set(cx,V.height+C.drift.y*Math.sin(w*1.37),cz);
