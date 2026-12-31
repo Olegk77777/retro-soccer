@@ -95,7 +95,9 @@ export class Coach {
     if(this.active){
       this.time+=dt;
       if(this.done){if(this.time>C.praise)this.close();return;}
-      if(!live || this.time>C.hold || this.time>C.least && this.active.phase!==phase)this.close(this.time>C.read);
+      // На сенсоре вместе с владением меняются сами кнопки, названной уже не видно.
+      const off=this.active.phase!==phase && (this.key || this.time>C.least);
+      if(!live || off || this.time>C.hold)this.close(this.time>C.read);
       return;
     }
     if(!live || (this.wait-=dt)>0 || this.shown>=C.limit || el('hint').textContent)return;

@@ -92,6 +92,16 @@ test('Отбор подсказан и тогда, когда соперник �
   k.run(C.after+C.sure+1);
   assert.equal(k.shown(),null,'У вратаря с мячом отбирать нечего');
 });
+test('На сенсоре подсказка уходит вместе с кнопкой, которую называла',()=>{
+  const g=game();
+  g.input.touch.enabled=true;
+  g.run(C.after+C.sure+.2);
+  assert.equal(g.shown(),'pass');
+  assert.ok(nodes.key.marks.has('coach-key'),'Кнопка подсвечена');
+  g.m.possession=g.away;g.run(dt);
+  assert.equal(g.shown(),null);
+  assert.ok(!nodes.key.marks.has('coach-key'));
+});
 test('В титрах, на стандарте, в серии и у зрителя подсказки молчат',()=>{
   for(const change of [m=>m.state='restart',m=>m.shootout={},m=>m.watching=true,m=>m.inCut={},()=>nodes.hint.textContent='ШТРАФНОЙ']){
     const g=game();
