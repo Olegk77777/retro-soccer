@@ -47,6 +47,13 @@ const at=p=>p.group.position;
 const far=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 class Pupil {
+  // Приёмы, от которых зависит результат: сколько держать удар, штрафной и
+  // подачу, с какого расстояния звать вратаря и тянуться к мячу.
+  power=.34;
+  call=30;
+  reach=1.6;
+  free=.38;
+  arc=.45;
   constructor(m,keys,seed,level) {
     this.m=m;this.keys=keys;this.q=skill[level];this.level=level;
     this.rnd=sequence(seed*7+level*101+1);
@@ -107,22 +114,30 @@ class Pupil {
     return to.q;
   }
   // Сначала отправить партнёра, дождаться его рывка и только потом отдать.
+  // Стрелки дают восемь направлений, поэтому ищем того, кто бежит вдоль них.
   *through() {
     while(true){
       yield* this.until(v=>v.mine);
-      this.keys.steer(this.see().k*.6,0);
-      yield* this.think(.12);
       let v=this.see();
-      if(!v.mine)continue;
+      const way=q=>{
+        const x=at(q).x+v.k*7-at(v.p).x,z=at(q).z-at(v.p).z,a=Math.atan2(z,x*v.k);
+        return {q,x,z,off:Math.abs(a-Math.round(a/(Math.PI/4))*Math.PI/4),ahead:v.k*(at(q).x-at(v.p).x)>5};
+      };
+      const best=()=>v.mates.map(way).filter(e=>e.ahead).sort((a,b)=>a.off-b.off)[0];
+      let to=best();
+      if(!to){yield;continue;}
+      this.aim(to.x,to.z);
+      yield* this.think(.1);
       this.keys.press('KeyR',.05);
-      const runs=q=>v.k*q.vel.x>2.2;
-      yield* this.until(w=>w.mates.some(runs),1.4);
-      yield* this.think(.08);
+      // Отдаём, когда он набрал ход и почти поравнялся с защитой.
+      const late=3.2+2.6*this.rnd();
+      yield* this.until(w=>v.k*to.q.vel.x>1.8 && Math.max(...w.rivals.map(q=>v.k*at(q).x))-v.k*at(to.q).x<late,1.5);
+      yield* this.think(.04);
       v=this.see();
-      const to=v.mates.filter(runs).sort((a,b)=>v.k*(b.vel.x-a.vel.x))[0];
-      if(!v.mine || !to){yield* this.wait(.1);continue;}
-      this.aim(at(to).x+v.k*9-at(v.p).x,at(to).z-at(v.p).z);
-      yield* this.hit('KeyW',.2);
+      if(!v.mine)continue;
+      to=way(to.q);
+      this.aim(to.x,to.z);
+      yield* this.hit('KeyW',.17);
       yield* this.wait(.15);
       this.keys.steer(0,0);
       yield* this.wait(.6);
@@ -217,7 +232,7 @@ class Pupil {
   *shoot(v) {
     const side=at(v.foe.keeper).z>0?-1:1;
     this.aim(Math.abs(v.goal-at(v.p).x)*v.k,(side*3.1-at(v.p).z)*2.1);
-    yield* this.hit('KeyD',.3);
+    yield* this.hit('KeyD',this.power);
     yield* this.wait(.2);
     this.keys.steer(0,0);
   }
@@ -239,14 +254,14 @@ class Pupil {
     }
     this.keys.free('KeyE');
     this.toward(v.p,v.b);
-    if(far(at(v.p),v.b)<1.75){
+    if(far(at(v.p),v.b)<this.reach){
       yield* this.think(.04);
       yield* this.hit('KeyD',.05);
       yield* this.wait(.3);
     }
   }
   *keeper() {
-    const from=22+5*this.rnd();
+    const from=this.call+4*(this.rnd()-.5);
     while(true){
       const v=this.see();
       if(!v.ours && Math.abs(-v.goal-v.b.x)<from){
@@ -258,11 +273,58 @@ class Pupil {
     }
   }
 
+  // Контратака: разогнаться, дождаться, пока защитник выйдет навстречу, и
+  // отдать на ход тому, кого он бросил.
+  *counter() {
+    const front=v=>Math.min(99,...v.rivals.filter(q=>v.k*(at(q).x-at(v.p).x)>1).map(q=>far(at(q),at(v.p))));
+    this.keys.steer(this.see().k,0);
+    this.keys.press('KeyE',1.5);
+    yield* this.until(v=>v.mine && front(v)<9,3);
+    const v=this.see();
+    const to=v.mates.map(q=>({q,g:Math.min(6,this.gap(at(v.p),{x:at(q).x+v.k*5,z:at(q).z},v.rivals))+v.k*(at(q).x-at(v.p).x)*.08}))
+      .filter(e=>v.k*(at(e.q).x-at(v.p).x)>1).sort((a,b)=>b.g-a.g)[0];
+    if(to) {
+      this.aim(at(to.q).x+v.k*6-at(v.p).x,at(to.q).z-at(v.p).z);
+      yield* this.hit('KeyW',.17);
+      yield* this.wait(.15);
+      this.keys.steer(0,0);
+    }
+    yield* this.play();
+  }
+
+  // Ничей мяч: рывок наперерез, дальше обычная игра.
+  *press() {
+    yield* this.think(.08);
+    for(let n=0;n<100;n++) {
+      const v=this.see(),d=far(at(v.p),v.b),t=Math.min(.7,d/12);
+      if(v.mine)break;
+      this.keys.press('KeyE',.3);
+      this.keys.steer(v.b.x+v.m.ball.vel.x*t-at(v.p).x,v.b.z+v.m.ball.vel.z*t-at(v.p).z);
+      yield* this.wait(.05);
+    }
+    yield* this.play();
+  }
+  // Один против двоих: не бросаться, а пятиться между мячом, воротами и
+  // вторым нападающим. В отбор — когда мяч уже рядом.
+  *last() {
+    while(true) {
+      const v=this.see(),own=-v.goal,p=at(v.p),deep=Math.abs(own-v.b.x);
+      const other=v.rivals.filter(q=>far(at(q),v.b)>4 && Math.abs(own-at(q).x)<deep+4).sort((a,b)=>Math.abs(own-at(a).x)-Math.abs(own-at(b).x))[0];
+      if(far(p,v.b)<3.4 || deep<21) {yield* this.defend(v);yield* this.wait(.05);continue;}
+      const x=v.b.x-v.k*Math.min(9,deep*.3),z=v.b.z*.62+(other?at(other).z*.3:0);
+      const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
+      if(d>5)this.keys.press('KeyE',.2);
+      this.keys.steer(d>.5?dx:0,d>.5?dz:0);
+      yield* this.wait(.06);
+    }
+  }
+
   // Обычная игра для эпизодов: вперёд с мячом, пас под давлением, удар
   // с хорошей позиции, отбор без мяча.
   *play() {
     while(true){
       const v=this.see();
+      if(v.m.state==='kickoff'){yield* this.wait(.5);yield* this.hit('KeyS',.1);continue;}
       if(v.m.restart){yield* this.serve(v);continue;}
       if(!v.ours){yield* this.defend(v);yield* this.wait(.05);continue;}
       this.keys.free('KeyE');
@@ -271,8 +333,11 @@ class Pupil {
       yield* this.think(.12);
       const w=this.see();
       if(!w.mine)continue;
-      if(left<21-this.level && wide<13){yield* this.shoot(w);yield* this.wait(.4);continue;}
-      if(left<18 && wide>=13){
+      // Бьём, когда линия открыта. Вблизи ворот ждать уже нечего.
+      const open=[3.1,-3.1].some(z=>this.gap(at(w.p),{x:w.goal,z},w.rivals)>1.1);
+      if(wide<13 && (left<11 || left<22-this.level && open)){yield* this.shoot(w);yield* this.wait(.4);continue;}
+      const box=w.mates.some(q=>w.k*(w.goal-at(q).x)<15 && Math.abs(at(q).z)<12);
+      if(wide>=13 && (left<18 || left<31 && box)){
         const from=w.p;
         this.aim(w.goal-w.k*9-at(w.p).x,-at(w.p).z);
         yield* this.hit('KeyA',.2);
@@ -280,18 +345,17 @@ class Pupil {
         if(this.see().b.y>.7)yield* this.volleyHit(from);
         continue;
       }
-      if(w.near<4.2){
-        const run=w.mates.filter(q=>w.k*(at(q).x-at(w.p).x)>6 && w.k*q.vel.x>4);
-        if(run.length && this.rnd()<.35){
-          const q=run[0];
-          this.aim(at(q).x+w.k*6-at(w.p).x,at(q).z-at(w.p).z);
-          yield* this.hit('KeyW',.13);
-          yield* this.wait(.2);
-        } else yield* this.pass(w,e=>w.k*(at(e.q).x-at(w.p).x)*.09);
+      // Мешает тот, кто впереди или уже вплотную. Погоню за спиной не ждём.
+      const wall=w.rivals.some(q=>{
+        const x=w.k*(at(q).x-at(w.p).x),z=Math.abs(at(q).z-at(w.p).z);
+        return x>0 && x<6.5 && z<2.6+x*.25;
+      });
+      if(wall || w.near<1.5){
+        yield* this.pass(w,e=>w.k*(at(e.q).x-at(w.p).x)*.16-(w.k*(at(e.q).x-at(w.p).x)<-6?2:0));
         continue;
       }
       this.keys.steer(w.k,wide>14?-Math.sign(at(w.p).z)*.8:0);
-      if(w.near>8)this.keys.press('KeyE',.4);
+      this.keys.press('KeyE',.4);
       yield* this.wait(.2);
     }
   }
@@ -305,9 +369,9 @@ class Pupil {
     if(kick){
       this.keys.steer(0,this.rnd()<.5?-1:1);
       yield* this.wait(.1);
-      yield* this.hit('KeyD',.38);
+      yield* this.hit('KeyD',this.free);
     } else if(r.type==='corner'){
-      yield* this.hit('KeyA',.3);
+      yield* this.hit('KeyA',this.arc);
       const from=r.taker;
       yield* this.until(q=>!q.m.restart,1.5);
       yield* this.until(q=>q.b.y>.7,1);
@@ -318,7 +382,7 @@ class Pupil {
   }
 }
 
-export async function playDrill({match:m,input,ball,goals},id,{seed=38,level=1,trace=null,patch=null}={}) {
+export async function playDrill({match:m,input,ball,goals},id,{seed=38,level=1,trace=null,patch=null,tune=null}={}) {
   const book=await loadDrills(),spec={...book.drills.find(d=>d.id===id),...patch};
   const rng=matchRandom.next,quiet=input.suspended,keys=new Keys();
   matchRandom.next=sequence(seed);
@@ -327,7 +391,7 @@ export async function playDrill({match:m,input,ball,goals},id,{seed=38,level=1,t
   const log=[];
   try {
     if(m.watching)m.chooseTeam(0);
-    const pupil=new Pupil(m,keys,seed,level);
+    const pupil=Object.assign(new Pupil(m,keys,seed,level),tune);
     let mind;
     const drill=m.drill=new Drill(m,spec,book.rules,{
       cut(){mind=null;keys.clear();},

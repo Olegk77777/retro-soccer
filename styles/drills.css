@@ -17,6 +17,7 @@
   align-self:start; max-height:100%; overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
   scrollbar-width:thin; scrollbar-color:#6e94ca55 transparent; box-sizing:border-box; padding:0 .5em;
 }
+#drill-list.more { -webkit-mask:linear-gradient(#000 calc(100% - 3em),#0000); mask:linear-gradient(#000 calc(100% - 3em),#0000); }
 #drill-list button { padding:0 .7em 0 .9em; gap:.7em; font-size:max(18px,min(1.9cqw,3.4cqh)); }
 #drill-list button:last-of-type { border-bottom:1px solid var(--hair); }
 #drill-list b { flex:1; overflow:hidden; text-overflow:ellipsis; line-height:1.36; }
@@ -105,15 +106,25 @@
 .touch #drill-line { bottom:auto; top:calc(var(--safe) + 2.4 * var(--air-size)); }
 .touch[data-drill=match] #drill-line { top:calc(var(--safe) + 4.2 * var(--air-size)); }
 .drill :is(#hint,#coach) { display:none !important; }
-:is(.paused,.front) :is(#drill-tv,#drill-line,#drill-again), .drill-done :is(#nameplate,#power,#touch-pad,#touch-pause,#drill-again,#radar,#scoreboard),
+:is(.paused,.front) :is(#drill-tv,#drill-line,#drill-again), .drill-done :is(#nameplate,#power,#touch-pad,#touch-pause,#drill-again,#radar,#scoreboard,#goal-card,#goal-flash),
 #tv-screen:has(#settings.show,#match-book:not([hidden])) :is(#drill-tv,#drill-line,#drill-again) { visibility:hidden; }
 
-/* Круглая кнопка рядом с паузой, только под палец. */
+/* Круглая кнопка слева от паузы, только под палец. Высоту берёт у неё же. */
 #drill-again { display:none; }
 .touch.drill #drill-again {
   display:grid; place-items:center; position:fixed; z-index:12; width:44px; height:44px; border-radius:50%; padding:0;
-  color:#fff; background:#0d2664aa; border:1px solid #ffffff59; font-size:18px; cursor:pointer;
+  top:max(9px,env(safe-area-inset-top)); right:calc(max(12px,env(safe-area-inset-right)) + 54px);
+  color:#fff; background:#0d2664aa; border:1px solid #ffffff6b; font-size:18px; cursor:pointer; touch-action:manipulation;
 }
+#drill-again .glyph { fill:none; stroke-width:2.2; }
+@container (max-width:590px) {
+  .touch.drill #drill-again { top:calc(var(--safe) + max(8.6cqw,46px)); }
+  /* Плашка занимает всю ширину: знак канала уступает ей место, строка
+     ответа уходит под кнопки. */
+  [data-drill=school] #channel-logo { visibility:hidden; }
+  .touch.drill #drill-line { top:calc(var(--safe) + max(8.6cqw,46px) + 52px); max-width:92%; }
+}
+@container (max-height:505px) and (min-width:430px) { .touch.drill #drill-again { top:6px; } }
 
 /* Итог. Поле за карточкой замерло на последнем кадре. */
 #drill-over {
@@ -160,7 +171,7 @@
 }
 /* Вертикальный экран: список сверху, задание под ним. */
 @container (max-aspect-ratio:1/1) {
-  #training { grid-template:auto minmax(0,1fr) auto/minmax(0,1fr); gap:1.4cqh; --row:max(44px,4.5cqh); font-size:max(14px,min(2.05cqw,1.55cqh)); }
+  #training { grid-template:auto minmax(0,1fr) auto/minmax(0,1fr); gap:1.4cqh; --row:max(44px,4cqh); font-size:max(14px,min(2.05cqw,1.55cqh)); }
   #drill-list button { font-size:max(18px,min(3.4cqw,2.2cqh)); }
   #drill-list span:not(#_) { display:block; }
   #drill-card { max-height:none; }

@@ -4,12 +4,9 @@
 // Условия, пороги, расстановка и тексты лежат в data/drills.json.
 import { CONFIG } from './config.js';
 import { rebuildTeam } from './roles.js';
-import { rank } from './drill-rules.js';
+import { facts,rank } from './drill-rules.js';
 import { playWhistle, crowdCheer, crowdGasp, crowdApplause } from './sfx.js';
 
-// Факты, на которые могут ссылаться очки, концовка и медали.
-export const facts=['points','pass','through','wall','shot','target','air','airTarget','airGoal','goal','corner','direct',
-  'beat','skill','won','foul','stop','faced','conceded','head','break','loss','out'];
 // При отражении сцены правый фланг играет за левый.
 const twin=[0,4,3,2,1,8,7,6,5,10,9];
 const names=['pass','passOk','wallOk','shot','feint','won','foul','save','hold','parry','airWon'];
@@ -137,13 +134,13 @@ export class Drill {
     }
     this.start=owner;
     this.seen=this.read();
-    this.ended=this.last=null;
+    this.ended=this.last=this.whistle=null;
     this.age=this.lost=0;
     this.pass=this.shot=this.kicked=null;
     this.ahead=this.caught=false;
     this.height=0;
     this.trick=-Infinity;
-    this.serve=s.restart?.[1]==='home'?m.restart:null;
+    this.serve=s.restart?m.restart:null;
     this.hooks.cut?.();
   }
 
@@ -157,15 +154,19 @@ export class Drill {
   }
 
   // Матч стоит, пока игрок читает задание. Первое действие его запускает и
-  // само не пропадает. Свой стандарт ждёт удара и так.
+  // само не пропадает.
   hold(dt) {
     if(this.result)return true;
     const {m}=this,i=m.input;
     if(this.waiting) {
       if(Math.hypot(i.move.x,i.move.z)>.3 || i.strikeCommitted || i.sprint || i.feintHeld || i.hasSwipe || i.touch?.action) {
         this.waiting=false;
-        this.hooks.go?.();
-      } else if(this.serve)return false;
+      } else if(this.serve) {
+        // К подаче все успевают встать по местам, пока игрок читает. Чужая
+        // без него не начнётся.
+        if(this.serve.team!==this.own)this.serve.t=Math.min(this.serve.t,CONFIG.restart.outDelay);
+        return false;
+      }
     } else if(this.settle>0)this.settle-=dt;
     if(!this.waiting && this.settle<=0)return false;
     m.officials.wait(dt);
@@ -188,6 +189,8 @@ export class Drill {
       this.serve=null;
       this.kicked=this.m.shotBy;
     }
+    // Забег к трибуне и возврат к центру времени эпизода не съедают.
+    if(!this.ended && this.m.state!=='play' && this.m.state!=='restart')return;
     // Часы не ждут и между попытками, поэтому упражнение всегда длится
     // столько, сколько обещано.
     this.spent+=dt;
@@ -252,22 +255,31 @@ export class Drill {
     if(up('foul'))this.event('foul');
     if(['save','hold','parry'].some(up) || (own.keeper.ai?.holding && !this.caught))this.event('stop');
     this.caught=!!own.keeper.ai?.holding;
+    const taken=this.start.team===foe && m.possession===own && m.toucher?.team===own;
     if(up('won') && m.state==='play' && this.start.team===foe)this.event('won');
+    if(taken && !this.facts.high && b.x*k>CONFIG.field.length/6)this.event('high');
 
     // Потеря — когда мяч уже под контролем соперника, а не мимо его ног.
-    this.lost=m.possession===foe?this.lost+dt:0;
-    if(this.start.team===own && this.lost>this.rules.lost)this.event('loss');
+    // В эпизоде даём время отнять его обратно.
+    const limit=this.spec.once?this.rules.turnover:this.rules.lost,before=this.lost;
+    this.lost=m.possession===foe?before+dt:0;
+    if(this.start.team===own && before<=limit && this.lost>limit)this.event('loss');
     this.beaten(k);
     // Быстрая атака после отбора: мяч у нас и уже за средней линией.
-    if(this.facts.won && !this.facts.break && m.possession===own && b.x*k>0 && m.toucher?.team===own)this.event('break');
-    if(m.restart) {
+    if(taken && !this.facts.break && b.x*k>0)this.event('break');
+    if(m.restart && m.restart!==this.whistle) {
       if(!this.spec.once) {
         m.restart.victim=null;
         m.book.pending.length=0;
       }
-      if(m.restart.type==='offside')this.last??='offside';
-      else this.event('out');
+      // Свой стандарт в эпизоде — продолжение атаки, в «Школе» попытка
+      // начинается заново.
+      const {type,team,direct}=m.restart,once=this.spec.once,mine=team===own;
+      if(type==='offside' && !mine && this.spec.end.includes('out'))this.last??='offside';
+      else if(!once && direct && mine)this.last??='fouled';
+      else this.event(once && mine?'ours':'out');
     }
+    this.whistle=m.restart;
   }
 
   // Защитник пройден, когда он остался за спиной, а мяч ещё у нас.
@@ -302,7 +314,9 @@ export class Drill {
         if(!saved)this.event('target');
         this.event('goal');
       } else this.event('conceded');
-      this.close(this.last||'goal');
+      // Гол заканчивает попытку в «Школе» и там, где эпизод ради него и
+      // затеян. Иначе играем дальше, с центра.
+      if(this.last || !this.spec.once)this.close(this.last||'goal');
     }
     if(this.spec.once)return false;
     m.fixture.result(ours?this.idx:1-this.idx,'goal');
@@ -314,11 +328,13 @@ export class Drill {
   event(name) {
     if(this.ended)return;
     const add=this.spec.points?.[name]||0,before=this.medal;
+    const {once,end}=this.spec;
     this.facts[name]++;
     this.facts.points+=add;
-    this.tell(name,add);
-    if(this.medal>before)this.hooks.medal?.(this.medal);
-    if(this.spec.end.includes(name))this.last??=name;
+    // В эпизоде свисток и титры уже всё сказали, о голе тоже. Добавляем
+    // только развязку и новую медаль.
+    if(!once || name!=='goal' && name!=='conceded' && (end.includes(name) || this.medal>before))this.tell(name,add);
+    if(end.includes(name))this.last??=name;
   }
 
   // За один такт бывает несколько событий: гол в угол и сам гол. Говорим о

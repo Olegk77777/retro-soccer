@@ -2,6 +2,11 @@
 // и поле, и протокол, поэтому медаль везде считается одинаково.
 const source='./data/drills.json'+new URL(import.meta.url).search;
 
+// Что движок умеет замечать. На эти факты ссылаются очки, конец попытки и
+// медали. К ним добавляются time и diff — секунды и разница в счёте.
+export const facts=['points','pass','through','wall','shot','target','air','airTarget','airGoal','goal','corner','direct',
+  'beat','skill','won','high','foul','stop','faced','conceded','head','break','loss','out','ours'];
+
 export async function loadDrills() {
   const book=await fetch(source).then(r=>{
     if(!r.ok)throw Error('drills.json · '+r.status);
@@ -48,11 +53,11 @@ export function improve(records,id,medal,points) {
 // Без нужного числа попыток показатель ничего не говорит.
 export function advise(norms,facts) {
   let worst=null;
-  for(const [key,{min,of,good,drill,text}] of Object.entries(norms)) {
+  for(const [key,{min,of,good,drill,name,text}] of Object.entries(norms)) {
     const n=of?facts[of]:Infinity;
     if(n<min)continue;
     const value=of?Math.round(100*facts[key]/n):facts[key], share=value/good;
-    if(share<1 && !(share>=worst?.share))worst={share,drill,text:text.replace('#',value)};
+    if(share<1 && !(share>=worst?.share))worst={share,drill,name,text:text.replace('#',value)};
   }
   return worst;
 }
