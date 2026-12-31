@@ -63,10 +63,11 @@ export function crossFlight(b,target,side) {
 export function switchWing(t,from,mate,b,legal) {
   const A=CONFIG.ai,PM=A.passModel,D=PM.diagonal,H=CONFIG.cross.longPass;
   const p=mate.group.position,s=t.side,end=CONFIG.field.length/2;
+  const loose=t.idea?.kind==='diagonal' ? A.idea.loose : null;
   if(t.match.state!=='play' || mate.isKeeper || mate.fall || mate.slideRecover ||
      mate.aerialStrike || mate.duel || s*p.x>legal || p.z*b.z>=0 ||
      Math.abs(p.z)<D.wide || Math.abs(p.z-b.z)<PM.switchMinZ ||
-     s*(p.x-b.x)<-D.back || s*b.x>end-D.finish || s*b.x<-end+D.ownEnd ||
+     s*(p.x-b.x)<-D.back-(loose?.back ?? 0) || s*b.x>end-D.finish || s*b.x<-end+D.ownEnd ||
      (t.lastPasser===mate && t.passAge<D.returnTime))return null;
   const lead=Math.min(D.lead,D.step/Math.max(.1,Math.hypot(mate.vel.x,mate.vel.z)));
   const x=p.x+mate.vel.x*lead,z=p.z+mate.vel.z*lead;
@@ -77,12 +78,13 @@ export function switchWing(t,from,mate,b,legal) {
   const open=dir.x*from.facing.x+dir.z*from.facing.z;
   if(open<D.face)return null;
   const top=CONFIG.player.speed*CONFIG.player.sprintFactor*A.speedFactor;
+  const free=D.open*(loose?.open ?? 1);
   let first=Infinity,nearest=Infinity,crowd=0,far=0;
   for(const o of t.opponents) {
     if(o.downT>0 || o.tackleT>0 || o.fall)continue;
     const q=o.group.position;
     const to=Math.hypot(x-q.x,z-q.z),here=Math.hypot(b.x-q.x,b.z-q.z);
-    if(to<D.open)return null;
+    if(to<free)return null;
     nearest=Math.min(nearest,here);
     if(here<D.crowd)crowd++;
     if(to<D.crowd)far++;
@@ -169,8 +171,8 @@ export function lobRoute(from,dir,distance,degrees,limit,opponents,clear) {
 // Отдаём за спину, пока адресат сам по эту сторону линии. Альтернативу
 // низом и возврат мяча выбирает общая модель Team.choosePass.
 export function loftForRunner(t,from,mate,b,legal) {
-  const s=t.side, p=mate.group.position;
-  if(t.match.state!=='play' || mate.isKeeper || s*b.x<C.start || p.x*s>legal ||
+  const s=t.side, p=mate.group.position, plan=t.idea?.kind==='behind' ? CONFIG.ai.idea.loose : null;
+  if(t.match.state!=='play' || mate.isKeeper || s*b.x<C.start+(plan?.start ?? 0) || p.x*s>legal ||
      legal-p.x*s>C.line || s*mate.vel.x<C.run || Math.abs(p.z)>C.wing) return null;
   const gap=s*(p.x-b.x);
   if(gap<C.min || gap>C.max) return null;
@@ -191,7 +193,8 @@ export function loftForRunner(t,from,mate,b,legal) {
   const arc=spaceArc(d,angle);
   if(!arc || arc.peak<L.clear)return null;
   const {safe,cut}=airRoute(b,dir,arc,t.opponents);
-  if(!cut || safe<C.route) return null;
+  const least=C.route*(plan?.route ?? 1);
+  if(!cut || safe<least) return null;
   const x=b.x+dir.x*arc.meet,z=b.z+dir.z*arc.meet;
   const speed=CONFIG.player.speed*CONFIG.player.sprintFactor*CONFIG.ai.speedFactor;
   const meet=arrival(mate,x-p.x,z-p.z,speed);
@@ -215,4 +218,53 @@ export function loftForRunner(t,from,mate,b,legal) {
     flight:arc.flight,power:arc.power,lift:arc.lift,
     score:C.value*quality*style*(.71+.24*central+.21*threat),
     route:quality,gain:s*dx};
+}
+
+// Длинная на форварда из своей половины. Он борется за мяч головой или
+// грудью, польза — в подборе, поэтому считаем и тех, кто рядом с падением.
+export function longBall(t,from,mate,b,legal) {
+  const A=CONFIG.ai,D=A.passModel.diagonal,H=CONFIG.cross.longPass,W=A.idea.long;
+  const p=mate.group.position,s=t.side,end=CONFIG.field.length/2;
+  if(t.match.state!=='play' || !mate.outlet || mate.fall || mate.slideRecover ||
+     mate.aerialStrike || mate.duel || s*b.x>W.from || s*p.x>legal ||
+     s*(p.x-b.x)<W.min || end-s*p.x<W.goal)return null;
+  const lead=Math.min(D.lead,D.step/Math.max(.1,Math.hypot(mate.vel.x,mate.vel.z)));
+  const x=p.x+mate.vel.x*lead,z=p.z+mate.vel.z*lead;
+  const dx=x-b.x,dz=z-b.z,d=Math.hypot(dx,dz);
+  if(d>H.range || Math.abs(z)>W.wing)return null;
+  const dir={x:dx/d,z:dz/d};
+  const open=dir.x*from.facing.x+dir.z*from.facing.z;
+  if(open<D.face)return null;
+  const height=W.height*(mate.tall||1);
+  const angle=Math.max(H.angle,CONFIG.cross.high.angle-(H.range-d)*.55);
+  const arc=deliveryArc(b,d,angle,height,H.powerMax);
+  if(!arc)return null;
+  const {safe}=airRoute(b,dir,arc,t.opponents);
+  if(safe<W.route)return null;
+  let ours=0,theirs=0,nearest=Infinity,close=Infinity;
+  for(const o of t.opponents) {
+    if(o.isKeeper || o.downT>0)continue;
+    const q=o.group.position,to=Math.hypot(q.x-x,q.z-z);
+    close=Math.min(close,to);
+    nearest=Math.min(nearest,Math.hypot(q.x-b.x,q.z-b.z));
+    if(to<W.around)theirs++;
+  }
+  for(const o of t.fieldPlayers) {
+    if(o===from || o===mate)continue;
+    const q=o.group.position;
+    if(Math.hypot(q.x-x,q.z-z)<W.around+4)ours++;
+  }
+  // Сильный верхом форвард выигрывает первый мяч, остальное решает подбор.
+  const a=mate.ability?.duel,skill=a ? (a.read+a.leap+a.nod)/3 : 1;
+  const win=Math.max(.2,Math.min(.8,.45+(skill-1)*.9+Math.min(1.5,close)*.12));
+  const second=Math.min(1,ours/Math.max(1,theirs));
+  const quality=from.ability?.longPass ?? 1;
+  const weak=from.look?.profile?.foot!=='B' && from.dominantFoot &&
+    from.kickFoot(t.match.ball)!==from.dominantFoot;
+  const E=D.error,pressure=unit(1-nearest/A.passPressure);
+  const weightError=Math.min(E.cap,(E.base+E.turn*(1-open)+E.rush*pressure+(weak ? E.foot : 0))*
+    Math.max(.45,1-3*(quality-1)));
+  return {mate,target:{x,z},dir,kind:'long',height,power:arc.power,lift:arc.lift,
+    flight:arc.flight,gain:s*dx,route:safe,weightError,
+    score:W.value*safe*quality*(win+(1-win)*.55*second)};
 }

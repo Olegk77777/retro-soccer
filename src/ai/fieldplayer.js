@@ -13,6 +13,9 @@ import { shootingLanes, aimSide, squareChance, keepWing, breakawayShot, openChes
 import { continuation, receiveAngle } from './combination.js';
 import { crossTarget, crossFlight } from './loft.js';
 import { timedRun } from './shape.js';
+import { keepBall, sideOn } from './keep.js';
+import { waiting } from './rhythm.js';
+import { secondBall } from './idea.js';
 import { challengeStep } from '../challenge.js';
 import { setForTurn } from '../ground.js';
 import { shotLaunch } from '../free-kick.js';
@@ -23,6 +26,7 @@ import { meetGround, arrive, seek, pursuitBall, separation, distToBall, predictL
 // Приёмник точки встречи (Player.meetPoint) — один на всех, чтобы не сорить
 // объектами в кадре: игрок в этой ветке ровно один за проход
 const _meet = { x: 0, z: 0 };
+const _spot = { x: 0, z: 0 };   // место подбора после длинной, тот же приём
 
 export function updateFieldPlayer(p, dt, ball) {
   const team = p.team;
@@ -34,6 +38,7 @@ export function updateFieldPlayer(p, dt, ball) {
   // Обязательство «пока веду» и память о намерении (липкое намерение, 31.07)
   if (p.ai.carryT > 0) p.ai.carryT -= dt;
   if (p.ai.intent) p.ai.intent.t -= dt;
+  if (p.ai.keep) p.ai.keep.t -= dt;
   // Сколько живёт текущий вид решения — этим отличается «передумал» от
   // «довёл своё и перешёл к следующему» (см. markDecision)
   if (p.ai.lastKind) p.ai.kindT = (p.ai.kindT || 0) + dt;
@@ -367,13 +372,30 @@ export function updateFieldPlayer(p, dt, ball) {
       move = arrive(pos.x, pos.z, t.x, t.z, 1.6);
       sprint = Math.hypot(t.x - pos.x, t.z - pos.z) > 2;
       if (!sprint) face = Math.atan2(bp.x - pos.x, bp.z - pos.z);
+    } else if (team.rhythm.second===p) {
+      // Бросок по событию: второй закрывает владельца с обратной стороны.
+      const {x,z}=team.rhythm;
+      move=arrive(pos.x,pos.z,x,z,1.2);
+      sprint=Math.hypot(x-pos.x,z-pos.z)>2.5;
+      face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
     } else if (team.trap?.p===p && !team.attacking && team.plan!=='block' &&
-               (team.recovery>0 || team.trap.centre || team.trap.trigger) &&
+               (team.recovery>0 || team.trap.centre || team.trap.trigger || team.rhythm.mode==='jump') &&
                match.toucher===team.trap.owner && p!==team.coverer && !team.marks.has(p)) {
       const {x,z}=team.trap;
       move=arrive(pos.x,pos.z,x,z,1.65);
       sprint=Math.hypot(x-pos.x,z-pos.z)>3;
       face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
+    } else if (team.attacking && secondBall(team,p,_spot)) {
+      // Длинная в воздухе. Занимаем место подбора до борьбы форварда.
+      move=arrive(pos.x,pos.z,_spot.x,_spot.z,1.4);
+      sprint=Math.hypot(_spot.x-pos.x,_spot.z-pos.z)>2.5;
+      if(!sprint)face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
+    } else if (team.director.p===p && team.attacking && !team.boxRuns.has(p)) {
+      // Дирижёр открывается в своём окне лицом к мячу.
+      const {x,z}=team.director, travel=Math.hypot(x-pos.x,z-pos.z);
+      move=arrive(pos.x,pos.z,x,z,2);
+      sprint=travel>AI.director.sprint;
+      if(!sprint)face=Math.atan2(bp.x-pos.x,bp.z-pos.z);
     } else if (team.angles.has(p) && team.attacking && !team.boxRuns.has(p) &&
                p!==team.runner && p!==team.overlapper && p!==team.thirdMan) {
       const t=team.angles.get(p);
@@ -568,6 +590,26 @@ function pressBall(p, dt, ball, match) {
   const op = owner.group.position;
   const badTouch = Math.hypot(bp.x - op.x, bp.z - op.z) > D.badTouchDist;
 
+  // Команда ждёт в строю. Закрываем дорогу в центр, смотрим на владельца и
+  // не бросаемся. Кто повёл на нас, того встречаем: чем быстрее бежит, тем
+  // раньше начинается обычный отбор.
+  const W = D.rhythm;
+  if (waiting(team) && !owner.isKeeper && !p.challenge && !badTouch) {
+    const ox = op.x - pos.x, oz = op.z - pos.z, od = Math.hypot(ox, oz) || 1;
+    const closing = ((p.vel.x - owner.vel.x) * ox + (p.vel.z - owner.vel.z) * oz) / od;
+    if (od - Math.max(0, closing) * W.meet > W.contact) {
+      const gx = team.ownGoalX - op.x, gz = -op.z * W.inside, gl = Math.hypot(gx, gz) || 1;
+      const gap = W.gap * (team.rhythm.mode === 'recover' ? W.deep : 1);
+      const tx = op.x + gx / gl * gap + owner.vel.x * W.lead;
+      const tz = op.z + gz / gl * gap + owner.vel.z * W.lead;
+      const d = Math.hypot(tx - pos.x, tz - pos.z);
+      p.ai.jockey = true;
+      return { move: arrive(pos.x, pos.z, tx, tz, 2.8), sprint: d > W.far,
+        face: Math.atan2(ox, oz), speedCap: d < 4 ? W.walk : null };
+    }
+  }
+  const jump = team.rhythm.mode === 'jump';
+
   // Окно отбора. Классическое — ОШИБКА ВЛАДЕЛЬЦА (мяч отскочил от ноги), там
   // решаются охотно. Но ждать только её нельзя: AI-ведение держит мяч в 0.9 м
   // от ноги, и «плохое касание» не наступает практически никогда — замер
@@ -585,7 +627,7 @@ function pressBall(p, dt, ball, match) {
   // сокращаем дальность выхода, чтобы не вытягивать линию из штрафной.
   const centre=Math.max(0,1-Math.max(0,Math.abs(op.x)-CONFIG.field.length/6)/M.fade);
   const width=1-M.width*Math.abs(op.z)/(CONFIG.field.width/2);
-  const hunt=centre*width*p.mods.gPress*team.style.pressK*(high ? M.press : low ? M.block : 1);
+  const hunt=centre*width*p.mods.gPress*team.style.pressK*(high ? M.press : low ? M.block : 1)*(jump ? W.boost : 1);
   // После скидки с груди или бедра направление выхода ещё не видно.
   // Пока стопа гасит отскок, встречаем мяч и можем перехватить его.
   const dropping=owner.airPose?.hit || owner.steps?.first?.dropping;
@@ -689,7 +731,7 @@ function pressBall(p, dt, ball, match) {
   // центр. Бросок в отбор оправдан у бровки, на плохом приёме либо
   // сразу после потери, когда за спиной осталась страховка.
   const pair=team.plan!=='block' && team.trap?.owner===owner && team.trap.trigger;
-  if (!inOurHalf && !pair && team.recovery<=0 && Math.abs(op.z)<CONFIG.field.width*.38) {
+  if (!inOurHalf && !pair && !jump && team.recovery<=0 && Math.abs(op.z)<CONFIG.field.width*.38) {
     const gap=AI.shape.screen*(low ? AI.plan.screen : 1)/(p.mods.gPress*team.style.pressK);
     const tx=op.x-team.side*gap+owner.vel.x*AI.shape.pressureLead;
     const tz=op.z*.86+owner.vel.z*AI.shape.pressureLead;
@@ -842,7 +884,9 @@ function withBall(p, ball) {
     // Навес с ЧИСТОГО ВЫХОДА не подаём вовсе: подача — это признание, что
     // пройти нельзя, а здесь пройти как раз можно. Замер до правки ловил на
     // 38 м 21 % «паса поперёк» — это она и была
-    const wing=keepWing(p,oppD,lane,pass);
+    // Задумали откат — идём к лицевой и при меньшем просторе.
+    const k=team.idea.kind==='wing' ? AI.idea.drive : 1;
+    const wing=keepWing(p,oppD/k,k===1 ? lane : {...lane,free:lane.free/k},pass);
     if (!layoff && !wing && !clearRun && aiCross(p, ball, oppD, pass)) {
       markDecision(p, team, 'cross');
       p.ai.dribDir = null;
@@ -882,7 +926,9 @@ function withBall(p, ball) {
     // остаётся монетой — детерминированная игра читается соперником и выглядит
     // роботом (записанное правило проекта), — но её вероятность наконец
     // зависит от поля, а не только от фазы
-    const damp = carryDamp(p, lane, oppD, pressDist);
+    // Уход от прессинга свободной зоной не считаем: он нужен, чтобы успеть
+    // отдать, а не чтобы бежать дальше.
+    const damp = lane.keep ? 1 : carryDamp(p, lane, oppD, pressDist);
     // ПОТОЛОК ОХОТЫ ОТДАТЬ. `passUrge` и множитель фазы `urgeK` — два писателя
     // одного числа, и произведение никто не ограничивал: на «Профи» 0.6 × 1.6
     // (фаза DIRECT) = 0.96, то есть мяч сбрасывался почти детерминированно, и
@@ -910,6 +956,7 @@ function withBall(p, ball) {
     const freeBreak=wing || (clearRun && !pressure);
     const wantsPass=layoff || pass && !freeBreak && (
       pass.combination || pass.cutback || boxedIn || (pressure && pass.route>.31 && (lane.free<5 || pass.gain>0)) ||
+      (lane.keep && pass.route>AI.keep.route) ||
       (outlet && (lane.free<7 || pass.gain>12) && !carrying) ||
       (!carrying && pass.route>.22 && matchRandom.next()<urge*AI.shape.passTempo*(pass.gain < -2 ? .50 : 1)));
     if (wantsPass) {
@@ -948,6 +995,12 @@ function withBall(p, ball) {
 
   p.ai.dribDir = { x: lane.dx, z: lane.dz };
   p.ai.dribFree = lane.free;
+  // Под корпусом шагаем коротко, боком к сопернику: мяч за дальней ногой.
+  // Когда он уже у плеча, упираемся на месте, иначе стык уходит в погоню.
+  if (lane.keep === 'shield') {
+    const pace = oppD > AI.keep.grip ? AI.keep.pace : AI.keep.brace;
+    return { x: lane.dx * pace, z: lane.dz * pace, turn: sideOn(p, lane) };
+  }
   return { x: lane.dx, z: lane.dz };
 }
 
@@ -1024,7 +1077,10 @@ function carryLane(p, oppD, opp) {
   // никого. Общий гандикап дриблинга (dribbleSpeedFactor) не трогаем — по духу
   // PES дриблинг не должен выигрывать у паса; но и убегать от прессинга после
   // стеночки владелец обязан, иначе весь прогресс мяча упирается в передачу
-  return { dx, dz, free: laneAlong(team, pos, dx, dz), road, toGoal };
+  const lane = { dx, dz, free: laneAlong(team, pos, dx, dz), road, toGoal, wide, openRoad, keep: null };
+  lane.keep = keepBall(p, lane, oppD);
+  if (lane.keep) lane.free = laneAlong(team, pos, lane.dx, lane.dz);
+  return lane;
 }
 
 // Расстояние до ближайшего ПОЛЕВОГО соперника в коридоре по заданному курсу.
@@ -1161,7 +1217,7 @@ function aiCross(p, ball, oppD, pass = null) {
   // потому что рычаг один. Германия-98 с 1.45 грузит в штрафную раз за разом,
   // вингер-подающий начинает искать подачу шире и раньше, а опорный с 0.75
   // почти всегда предпочтёт передачу. При нейтрали множитель ровно 1.0
-  const kCross = p.mods.crossBias;
+  const kCross = p.mods.crossBias * (team.idea.kind === 'wing' ? AI.idea.cross : 1);
   const inFlank = Math.abs(pos.z) > AC.flankZ / kCross;
   const inFinalThird = team.side * pos.x > F.length / 2 - AC.finalThird * kCross;
   if (!inFlank || !inFinalThird || pass?.cutback) return false;

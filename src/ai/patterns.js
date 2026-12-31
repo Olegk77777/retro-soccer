@@ -12,15 +12,23 @@ export function attackingPoint(team,p,b) {
   const near=slot[1]*v>=0, width=team.style.widthK;
   const rest=clamp(.78*u-22,-43,8);
   let x=slot[0]+u*.73, z=slot[1]*width;
+  // Остов: пара центральных идёт за мячом и расходится, пас назад есть
+  // всегда. Крайние при этом выше и шире, чтобы не стоять с ними рядом.
+  // Дальше top пара не поднимается: потеря у чужих ворот стала бы голом.
+  const K=CONFIG.ai.skeleton, open=K.behind>0 && team.phase!=='COUNTER' && team.plan!=='block';
+  const line=open ? Math.max(rest,clamp(u-K.behind,-43,K.top)) : rest;
   if(p.centreBack) {
-    x=rest+(near?1.3:-1.3)+(a.cover?-1:0);
+    x=line+(near?1.3:-1.3)+(a.cover?-1:0);
+    if(open && Math.abs(z)>5) z=Math.sign(z)*Math.max(Math.abs(z),K.split);
     z+=.24*v;
   } else if(p.fullBack) {
     // Дальний край может дать ширину. При низком блоке оба страхуют.
-    const go=team.plan==='block'?0:near?1:t.farBack;
-    const hold=rest+5;
+    // Под диагональ он уходит вперёд заранее: переводить надо на кого-то.
+    const go=team.plan==='block'?0:near?1:
+      team.idea?.kind==='diagonal' ? Math.max(t.farBack,CONFIG.ai.idea.farBack) : t.farBack;
+    const hold=line+5;
     x=hold+(x-hold)*go;
-    z=z*(.58+.42*go)+v*.19*(1-go);
+    z=z*(open ? K.tuck+(1-K.tuck)*go : .58+.42*go)+v*.19*(1-go);
     if(a.cutIn && near && u>16) z*=1-.29*clamp((u-16)/17,0,1);
   } else {
     const run=team.phase==='COUNTER';
@@ -43,18 +51,40 @@ export function attackingPoint(team,p,b) {
     if(a.poach || a.target) x=Math.max(x,u+8);
     if(a.cutIn) z*=1-.38*clamp((u-4)/22,0,1);
     if(run && slot[0]>6) x+=3.5;
+    // Длинную и заброс форвард ждёт на плече последнего защитника.
+    if(p.outlet && !run && (team.idea?.kind==='long' || team.idea?.kind==='behind') &&
+       leadsLine(team,p)) x=60;
   }
   return {x:x*s,z:z*s};
+}
+
+// Из двух форвардов к линии идёт тот, кто сильнее там: столб или спринтер.
+// Второй остаётся под подбор и пас в ноги.
+function leadsLine(team,p) {
+  const worth=q=>{ const a=q.ability.traits; return (a.target?3:0)+(a.poach?2:0)+(a.burst?2:0)-(a.drop?3:0); };
+  const mine=worth(p);
+  for(const q of team.attackers) if(q!==p && q.outlet &&
+     (worth(q)>mine || (worth(q)===mine && q.homeIdx<p.homeIdx)))return false;
+  return true;
 }
 
 export function defendingPoint(team,p,b) {
   const t=team.style.tactics,slot=t?.shape?.[p.duty??p.homeIdx];
   if (!slot) return null;
   const D=team.defence, low=team.plan==='block', s=team.side;
+  const W=D.wide, open=W.gain>0 && !low ? clamp((s*b.x-W.to)/(W.from-W.to),0,1) : 0;
   let depth=slot[2]*(low ? CONFIG.ai.plan.depth : 1);
-  const width=D.zCompact*team.style.compactK*(low ? CONFIG.ai.plan.width : 1);
+  if(open) depth=Math.min(depth,W.tallest);
+  // В средней трети расходимся к ширине с тактической доски. Узкие сборные
+  // остаются уже остальных, но бровку больше не отдают целиком.
+  const tight=D.zCompact*team.style.compactK*(low ? CONFIG.ai.plan.width : 1);
+  const width=tight+Math.max(0,1-tight)*W.gain*open*(p.inDefence ? W.back : 1);
   let z=slot[3]*width*s;
-  if(!slot[2]) z=clamp(z,-D.defWidth*.5,D.defWidth*.5);
+  if(open) z=clamp(z,-W.half,W.half);
+  if(!slot[2]) {
+    const half=D.defWidth*.5*(width/tight);
+    z=clamp(z,-half,half);
+  }
   // Пока соперник строит атаку, пара за форвардом держит коридоры
   // к его опорнику. В своей трети к защитникам сдвигается весь блок.
   const shade=t.pressCentre && slot[2]>14 && b.x*s>0 && !low;
