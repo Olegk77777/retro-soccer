@@ -98,6 +98,13 @@ export class CardScene {
     this.mesh.material.color.set(red?0xff2312:0xffe527);
     const second=this.entry.kind==='second';
     this.el.lastElementChild.textContent=second ? (red?'Удаление':'Вторая жёлтая') : reasons[this.entry.reason];
+    // В турнире карточка может стоить следующей игры.
+    const {side,player,kind}=this.entry;
+    if((red || !second) && this.m.cup?.misses?.(side,player.number,red?'red':kind)) {
+      const miss=document.createElement('small');
+      miss.textContent='Пропустит следующий матч';
+      this.el.lastElementChild.append(miss);
+    }
     this.el.setAttribute('aria-label',(red?'Красная':'Жёлтая')+' карточка. '+this.el.textContent+'. Пропустить');
   }
 

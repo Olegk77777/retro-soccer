@@ -4,6 +4,7 @@ import {createCup,currentGame,restoreCup,saveData,setLineup,recordGame,stagesFor
 import {mountCupView} from './cup-view.js';
 import {boxScore,dress,dressed,teamSheet} from './cup-memory.js';
 import {el,pressed,active} from './menu-ui.js';
+import {CONFIG} from './config.js';
 
 const keys={cup:'football98.cup.1',league:'football98.league.1'};
 const ticket=cup=>cup.seed+'-'+cup.round;
@@ -183,12 +184,17 @@ export function mountCompetition(menu,pack,{side,mode}) {
     begin(){
       if(!live)return null;
       const token=ticket(live), source=kind(live), game=currentGame(live);
-      const ready=sheets(live).map(s=>new Map([...s.xi,...s.bench].map(p=>[p.number,s.condition(p)])));
+      const squads=sheets(live), ready=squads.map(s=>new Map([...s.xi,...s.bench].map(p=>[p.number,s.condition(p)])));
+      const last=live.round===stagesFor(live).length-1;   // после матчей за медали пропускать нечего
       let finished=false;
       return {
         league:source==='league',first:game.first,
         knockout:game.group==null && !game.opening,
         condition:(side,number)=>ready[side]?.get(number) ?? 1,
+        // Лишает ли эта карточка следующего матча: предупреждения копятся по турам.
+        misses:(side,number,kind)=>!last && !!squads[side] && (kind!=='yellow' ||
+          squads[side].record({number})?.caution+1>=CONFIG.cup.yellows),
+        absent:[],
         finish(m){
           if(finished)return;
           const stored=read(source);
@@ -201,6 +207,8 @@ export function mountCompetition(menu,pack,{side,mode}) {
             golden:!f.abandoned && !game.first && f.period>2 && !f.series,
             extra:!!game.first && f.period>2, squad:men && boxScore(m)});
           finished=save(stored);
+          // Кого не будет в следующем матче. Выбывшей команде это уже не важно.
+          if(men && currentGame(stored))this.absent=teamSheet(stored,men,stored.player).out.map(p=>p.name);
         },
         home(){tab=source;detach(true);show(source);}
       };

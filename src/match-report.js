@@ -116,6 +116,9 @@ export function presentReport(m) {
   el('report-review').hidden=!(half || end) || (!moments && m.replay.count<.5*m.replay.rate);
   el('report-review').textContent=moments?'МОМЕНТЫ':'ПОВТОР';
   logEvents(m,el('goal-log'));
+  const absent=end && m.cup?.absent || [];
+  el('report-absent').hidden=!absent.length;
+  el('report-absent').textContent=(absent.length>1?'Пропустят':'Пропустит')+' следующий матч: '+absent.join(', ');
   document.querySelectorAll('.shot-labels b').forEach((b,i)=>{
     b.textContent=m.teams[i].data.short;
     b.style.setProperty('--kit',m._teamColors[i]);

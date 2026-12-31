@@ -44,6 +44,7 @@ body[data-match="halftime"] :is(#hint,#scoreboard,#radar,#touch-pad,#gesture-viz
 .shot-key span:nth-child(3)::before { border-radius:0; }
 .shot-key span:last-child::before { outline:.08em solid currentColor; outline-offset:.12em; }
 #goal-log { border-top:1px solid var(--line); border-bottom:0; padding-bottom:0; }
+#report-absent { margin:.6em 0 0; color:var(--lemon); }
 .sb-team[data-out] { position:relative; }
 .sb-team[data-out]::after {
   content:""; width:.34em; height:.53em; position:absolute; right:.045em; bottom:.07em;

@@ -150,7 +150,7 @@ export async function checkCupMemory({match:m}=window.DBG) {
   if(m.state==='intro')m.beginIntroKickoff();
   const [us,they]=m.teams, tired=us.roster[8], power=p=>+p.fitness.condition.toFixed(3);
   let saved=null;
-  m.cup={finish:q=>{saved=boxScore(q);},condition:(side,number)=>side?1:number===tired.number?.9:.95};
+  m.cup={finish:q=>{saved=boxScore(q);},condition:(side,number)=>side?1:number===tired.number?.9:.95,absent:['Первый','Второй']};
   ok(power(tired)===.9 && power(us.roster[5])===.95 && power(they.roster[5])===1,'Силы прошлых матчей видны со стартового свистка');
   const look=us.bench.pool.find(p=>p.profile.position!=='GK');
   const goal=(t,i,minute)=>{m.clock=minute*60;m.score[t]++;m.fixture.goal(m,t,m.teams[t].roster[i]);};
@@ -166,6 +166,7 @@ export async function checkCupMemory({match:m}=window.DBG) {
   m.book.history.push({kind:'second',player:us.roster[3],side:0,period:2,minute:'70′',clock:4200});
   m.clock=5520;
   m.endPeriod(false);
+  ok(!el('report-absent').hidden && el('report-absent').textContent==='Пропустят следующий матч: Первый, Второй','В протоколе видно, кого не будет в следующем матче');
   const [a,b]=saved;
   ok(a.goals.join('|')===[[us.roster[10].number,12],[look.number,75]].join('|') && b.goals[0][1]===81,'В протоколе авторы и минуты');
   ok(a.minutes[tired.number]===60 && a.minutes[look.number]===30 && a.minutes[us.roster[3].number]===70 && a.on[0]===look.number &&

@@ -212,6 +212,7 @@ body.paused #foul-call, body.reviewing #foul-call { visibility:hidden; }
 }
 #ref-call[data-card=red] i, .foul-mark.red { background:#ff4329; }
 #ref-call span:last-child { grid-column:2; font-size:.82em; color:var(--tv-gold); }
+#ref-call small { display:block; font-size:max(12px,.86em); color:var(--tv-white); }
 body.booking :is(#hint,#nameplate,#goal-flash,#radar,#power,#touch-pad),
 body.paused #ref-call, body.reviewing #ref-call, body:has(#sound-gate:not(.hide)) #ref-call { visibility:hidden; }
 #goal-card {
