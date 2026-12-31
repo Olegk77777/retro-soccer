@@ -38,6 +38,7 @@ export class Fitness {
     this.acceleration = (1 - wind * C.burstLoss - legs * C.accelLoss) * (this.ability?.accel ?? 1);
     this.base = 1 - legs * C.runLoss;
     this.drag = wind * C.sprintLoss + legs * C.lateLoss;
+    this.touch = 1 + legs * C.touch.legs + wind * C.touch.wind;
   }
 
   pace(boost) {

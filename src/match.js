@@ -15,6 +15,7 @@ import { Changes } from './changes.js';
 import { recoverAfterFoul, releaseAtWhistle } from './foul-view.js';
 import { CardScene } from './card-scene.js';
 import { rebuildTeam } from './roles.js';
+import { stir, settle, roar } from './momentum.js';
 import { prepareDuel,advanceDuel,clearDuel } from './air-duel.js';
 import { meetChallenge,closeQuarters } from './challenge.js';
 import { Shootout } from './shootout.js';
@@ -160,7 +161,7 @@ export class Match {
       pass: [0, 0], passOk: [0, 0], shot: [0, 0], cross: [0, 0],
       lob:[0,0], lobOk:[0,0],
       airWon:[0,0], airFoot:[0,0], airThigh:[0,0], airChest:[0,0], airHead:[0,0],
-      save: [0, 0], hold: [0, 0], parry: [0, 0], loose: [0, 0],
+      save: [0, 0], hold: [0, 0], parry: [0, 0], loose: [0, 0], steal: [0, 0],
       // Финты: сколько исполнено и сколько провалено. Без этих двух чисел
       // разговор «не слишком ли дёшево даётся обыгрыш» снова превратился бы
       // в «мне показалось» — а автосимуляция считает именно по ним
@@ -257,6 +258,7 @@ export class Match {
       plateMark: document.getElementById('np-mark'),
       plateNum: document.getElementById('np-num'),
       plateName: document.getElementById('np-name'),
+      plateForm: document.getElementById('np-form'),
       plateEnergy: document.getElementById('np-energy'),
       lineups: document.getElementById('lineups'),
     };
@@ -318,6 +320,7 @@ export class Match {
     this.celebration = new Celebration();
     this.changes=new Changes(this);
 
+    this.drawDay();
     this.kickoff(0);
     this.startIntro(); // первый матч начинается с представления команд
   }
@@ -328,6 +331,20 @@ export class Match {
 
   otherTeam(t) {
     return t === this.teams[0] ? this.teams[1] : this.teams[0];
+  }
+
+  // Форма дня меняется только от матча к матчу. Номер встречи турнира стоит
+  // в адресе страницы, поэтому после перезагрузки стрелки остаются прежними.
+  drawDay(day) {
+    if(day===undefined) {
+      const q=new URLSearchParams(location.search);
+      const [seed,round]=(q.get('cup') || q.get('league') || '').split('-');
+      day=round ? seed^Math.imul(+round+1,0x9e3779b9) : Math.random()*4294967296;
+    }
+    for(const [i,t] of this.teams.entries()) {
+      t.day=(day^Math.imul(i+1,0x85ebca6b))>>>0;
+      rebuildTeam(t);
+    }
   }
 
   // Расстановка на розыгрыш с центра. kickingIdx — кто разыгрывает.
@@ -368,6 +385,7 @@ export class Match {
     this._savesHeard.fill(0);
     for(const pair of Object.values(this.stats))pair.fill(0);
     this.goals.reset();
+    this.drawDay();
     this.kickoff(0);
     this.onRematch?.();
     this.startIntro();
@@ -394,7 +412,7 @@ export class Match {
       this.replay.highlights.clear();
       this.scene.userData.divots?.reset();
       this.lastFrameHit=this.ball.frameImpact;
-      for (const t of this.teams) t.plan='auto';
+      for (const t of this.teams) { t.plan='auto'; t.mood=0; }
       for (const p of this._all) p.fitness.reset();
       this._possFrames = [0,0];
       this._markStats();
@@ -941,7 +959,10 @@ export class Match {
       if(frame && frame!==this.lastFrameHit) {
         this.lastFrameHit=frame;
         const shot=this.fixture.current;
-        if(shot) this.keepMoment(frame.kind==='post'?'post':'bar',3,shot.name,this.teams[shot.team]);
+        if(shot) {
+          this.keepMoment(frame.kind==='post'?'post':'bar',3,shot.name,this.teams[shot.team]);
+          stir(this.teams[shot.team],'post');
+        }
       }
       this.checkOutOfPlay();
       if (this.state === 'goalpause') return; // первый шаг реакции со следующего такта
@@ -1014,6 +1035,7 @@ export class Match {
       for (const p of this._all) {
         if (!p.isKeeper) p.fitness.step(dt, this.state === 'play' ? Math.hypot(p.vel.x, p.vel.z) : 0, p.sprintBoost);
       }
+      for (const t of this.teams) settle(t,dt);
     }
 
     // Установленный мяч стандарта не сдвигают ни физика, ни чужие касания.
@@ -1073,7 +1095,7 @@ export class Match {
     this.officials.update(dt, aiBall, this.teams);
 
     if (this.state === 'play') {
-      setCrowdIntensity(attackHeat(this));
+      setCrowdIntensity(attackHeat(this)*roar(this.shotBy?.team || this.possession));
       // Только удар в створ. Снятый навес и отбой кулаком тоже дают
       // parry, но не являются сейвами. При добивании трибуна ахает один раз.
       for (let i=0; i<2; i++) {
@@ -1083,6 +1105,7 @@ export class Match {
           const held=last?.outcome==='catch';
           const reach=Math.min(1,last?.rel ?? 0);
           this.keepMoment('save',1+reach+(held?0:.5),this.teams[i].keeper.name,this.teams[1-i]);
+          stir(this.teams[i],'save');
           if (held && reach<CONFIG.audio.events.saveReach) crowdApplause(.28,'catch');
           else crowdGasp(.63+.37*reach,'save');
         }
@@ -1154,6 +1177,12 @@ export class Match {
     this.lastTouch = p;
     this._recordTouch(p);
     return true;
+  }
+
+  // Мяч выигран у соперника ногой, стоя или в подкате.
+  steal(p) {
+    p.team.bump('steal');
+    stir(p.team,'tackle');
   }
 
   updateToucher(dt = 0) {
@@ -2559,6 +2588,7 @@ export class Match {
     this.settleCards();
     const scorerIdx = this.teams.findIndex((t) => t.side === side);
     this.score[scorerIdx]++;
+    stir(this.teams[scorerIdx],'goal');
     this.kickoffTeam = 1 - scorerIdx; // разыгрывает пропустившая команда
     this.state = 'goalpause';
     this.controlledMarker.visible = false;
@@ -2712,6 +2742,7 @@ export class Match {
       this.score = [0,0];
       this.clock = 0;
       this._gkOrderHintShown = false;
+      this.drawDay();
       this.kickoff(1 - this.fixture.opener);
       this.startIntro();
     }
@@ -2793,7 +2824,7 @@ export class Match {
       }
     }
     // Ключ-кэш: трогаем DOM только когда игрок реально сменился
-    const key = p ? `${p.name}|${p.number}|${this.teams.indexOf(p.team)}|${!!energy}|${p.cautions}` : '';
+    const key = p ? `${p.name}|${p.number}|${this.teams.indexOf(p.team)}|${!!energy}|${p.cautions}|${p.form}` : '';
     if (key === this._plateKey) return;
     this._plateKey = key;
     if (!p || !p.name) {
@@ -2805,6 +2836,7 @@ export class Match {
     h.plateNum.textContent = p.number != null ? String(p.number) : '';
     h.plateName.textContent = p.name;
     h.plateName.classList.toggle('booked',!!p.cautions);
+    if (h.plateForm) h.plateForm.dataset.form=p.form || 0;
     h.plate.classList.add('show');
   }
 

@@ -1,7 +1,7 @@
 // Решение судьи и расстановка на прямом штрафном. Знак side задаёт направление атаки.
 import { matchRandom } from './match-random.js';
 import { CONFIG } from './config.js';
-import { penaltyError } from './skills.js';
+import { penaltyError, execution } from './skills.js';
 import { airStep } from './ball-air.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -193,7 +193,7 @@ export function aimKick(r, sideAim, charge, random = matchRandom.next) {
   const strength = clamp(charge, 0, 1);
   const over = Math.max(0, strength - K.overhit) / (1 - K.overhit);
   const error = pen ? K.penaltyError*penaltyError(r.taker) : K.freeError*(r.taker?.ability?.deadBall ?? 1);
-  const spread = error * (1 + over * 2.5);
+  const spread = error * (1 + over * 2.5) * (r.taker ? execution(r.taker) : 1);
   const dx = (r.team.side * CONFIG.field.length) / 2 - r.x;
   const dz = clamp(sideAim, -1, 1) * K.cornerAim + (random() + random() - 1) * spread - r.z;
   const dist = Math.hypot(dx, dz);

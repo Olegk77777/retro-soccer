@@ -10,7 +10,7 @@ import { drive, closePace, cutAround, atBoot, playTouch, pressMove, rollPush, ro
 import { CONFIG } from './config.js';
 import { buildDerivedClips } from './anim.js';
 import { buildHeadMorphs, chooseHead } from './headshape.js';
-import { NEUTRAL, shotError, shotPrice, passFactor } from './skills.js';
+import { NEUTRAL, shotError, shotPrice, passSkill, execution } from './skills.js';
 import { Fitness } from './fitness.js';
 import { airPoint, airRead, firstTimePoint, approaching, cushion, shapeReceive, advanceReceive } from './air-receive.js';
 import { gatherBall, guideMove } from './moves.js';
@@ -2969,10 +2969,17 @@ export class Player {
       power*=k;lift*=k;
     }
     if ((cross || sound==='pass') && this.ability!==NEUTRAL) {
-      const a=this.ability, distance=Math.max(0,(power-10)*1.75);
-      const technique=weightError>0 ? a.longPass : cross ? a.cross : passFactor(this,distance);
-      const noise=(cross ? .021 : .004+Math.min(.012,distance*.00042)) *
+      const a=this.ability, distance=Math.max(0,(power-10)*1.75), worn=execution(this);
+      const technique=weightError>0 ? a.longPass : cross ? a.cross : passSkill(this,distance);
+      const noise=(cross ? .021 : .004+Math.min(.012,distance*.00042)) * worn *
         (1+this.sprintBoost*.52) * Math.max(.25,1-5*(technique-1));
+      // Уставший недодаёт. Дальность дуги растёт как квадрат силы, поэтому
+      // навесу достаётся половина той же недодачи.
+      if (worn>1) {
+        const k=1-matchRandom.next()*(worn-1)*CONFIG.player.fitness.touch.short*(lift>1 ? .5 : 1);
+        power*=k;
+        lift*=k;
+      }
       const corner=cross && this.team?.match.restart?.type==='corner';
       dir=this._scatter(dir,corner ? noise*a.deadBall : noise);
     }
@@ -6035,6 +6042,7 @@ export class Player {
       } else if (!knock()) return;
       ball.afterTouch = 0;
       this.tackleHit = true;
+      if (rival) m.steal(this);
       this.tacklePlay = {time:this.tackleT,rival,seq:ball.seq};
       this.kickCooldown = CONFIG.player.kickCooldown;
     }
@@ -6132,6 +6140,7 @@ export class Player {
     owner.ownEpisodeT=0;
     ballTouch(Math.hypot(x*2.6-ball.vel.x,z*2.6-ball.vel.z),false);
     ball.vel.set(x*2.6,0,z*2.6);
+    this.team.match.steal?.(this);
     return true;
   }
 
@@ -6238,7 +6247,7 @@ export class Player {
       vz = (uz * kIn + this.vel.z * T.keepRun) * keep + az * kPush * k;
     }
 
-    let err=(soft.error+E.turnAdd*k)*part.err*(knock ? K.errK : 1);
+    let err=(soft.error+E.turnAdd*k)*part.err*(knock ? K.errK : 1)*execution(this);
     if(tech)err*=TC.errK;
     err=Math.min(E.maxOut,err);
     // ОШИБКА — ЭТО УВОД ВБОК, А НЕ РАЗВОРОТ НАЗАД. Первая редакция бросала её

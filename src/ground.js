@@ -285,7 +285,9 @@ export function playTouch(p, ball, dx, dz, close, sprint = false) {
   const accelerating = speed > (p.touchSpeed || 0) + .31;
   const throttle = input ? Math.min(1, Math.hypot(input.move.x, input.move.z)) : 1;
   const boost = starting && !stop && accelerating ? (human && !close ? R.start * throttle : .82) : 0;
-  const next = (turn && side ? 0 : lead) + (carrySpeed + boost) * period;
+  // Тяжёлые ноги отпускают принятый мяч дальше от бутсы, свой толчок не портят.
+  const heavy = first ? (p.fitness?.touch - 1 || 0) * P.fitness.touch.heavy * Math.min(1, rel / C.fast) : 0;
+  const next = (turn && side ? 0 : lead + heavy) + (carrySpeed + boost) * period;
   const travel = -Math.expm1(-C.drag * period) / C.drag;
   let vx = (dx * next + dz * sideStep - rx) / travel;
   let vz = (dz * next - dx * sideStep - rz) / travel;
