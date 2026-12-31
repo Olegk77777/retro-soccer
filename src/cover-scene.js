@@ -5,11 +5,12 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { twinName } from './mirror.js';
 
-const UP=new THREE.Vector3(0,1,0);
+const UP=new THREE.Vector3(0,1,0), FRONT=new THREE.Vector3(0,0,1);
 const ahead=new THREE.Vector3(), to=new THREE.Vector3(), spot=new THREE.Vector3(), size=new THREE.Vector3();
 const turn=new THREE.Quaternion(), rest=new THREE.Quaternion(), world=new THREE.Quaternion();
 const flip=new THREE.Matrix4().makeScale(-1,1,1);
 const base=new THREE.Matrix4(), rig=new THREE.Matrix4(), goal=new THREE.Matrix4();
+const hip=new THREE.Vector3(), knee=new THREE.Vector3(), foot=new THREE.Vector3(), axis=new THREE.Vector3();
 const {smoothstep}=THREE.MathUtils;
 
 // Всё, что кинескоп добавляет к чистому кадру. Без выпуклости стекла
@@ -30,8 +31,13 @@ class Stance {
       if(joint && !joints.has(joint))joints.set(joint,{joint,v:new THREE.Vector3(),q:new THREE.Quaternion(),moves:false,plays:false});
       return joint;
     };
-    [this.neck,this.head,this.chest,this.left,this.right]=['Neck','Head','Spine1','LeftArm','RightArm']
-      .map(name=>keep(player.model.getObjectByName('mixamorig'+name)));
+    const find=name=>keep(player.model.getObjectByName('mixamorig'+name));
+    [this.neck,this.head,this.chest,this.left,this.right,this.hips,this.waist]=
+      ['Neck','Head','Spine1','LeftArm','RightArm','Hips','Spine'].map(find);
+    // Опорная нога правая, свободная левая. У зеркального героя наоборот.
+    this.legs=['Right','Left'].map(side=>({bones:['UpLeg','Leg','Foot'].map(name=>find(side+name)),
+      at:new THREE.Vector3(),q:new THREE.Quaternion()}));
+    this.stands=this.legs.every(leg=>leg.bones.every(Boolean));
     for(const track of clip.tracks){
       const dot=track.name.lastIndexOf('.'),key=track.name.slice(dot+1);
       const joint=player.model.getObjectByName(track.name.slice(0,dot));
@@ -78,6 +84,7 @@ class Stance {
     for(const {joint,key,at:value} of this.tracks)joint[key].fromArray(value.evaluate(at%this.length));
     this.chest?.rotateX(breath);
     root.updateMatrixWorld(true);
+    if(this.stands)this.settle(C.weight);
     this.lower(this.left,-C.arms[0]);
     this.lower(this.right,C.arms[1]);
     if(this.bones)this.mirror();
@@ -88,15 +95,61 @@ class Stance {
     p.scanTarget=this.sight;
   }
 
+  // Поворот кости вокруг оси, заданной в мире.
+  spin(bone,around,angle) {
+    this.bend(bone,turn.setFromAxisAngle(around,angle));
+  }
+  bend(bone,by) {
+    world.setFromRotationMatrix(rig.extractRotation(bone.matrixWorld)).premultiply(by);
+    rest.setFromRotationMatrix(rig.extractRotation(bone.parent.matrixWorld)).invert();
+    bone.quaternion.multiplyQuaternions(rest,world);
+    bone.updateMatrixWorld(true);
+  }
+
+  // Вес на одной ноге. Таз сдвинут к опоре и опущен с другой стороны, плечи
+  // наклонены навстречу, свободная нога чуть впереди и согнута в колене.
+  // Стопы ставит точный расчёт двух звеньев, поэтому по траве они не едут.
+  settle(W) {
+    const {group}=this.p;
+    ahead.copy(FRONT).applyQuaternion(group.quaternion);
+    axis.crossVectors(UP,ahead);              // влево от героя
+    for(const {bones,at,q} of this.legs) {
+      at.setFromMatrixPosition(bones[2].matrixWorld);
+      q.setFromRotationMatrix(rig.extractRotation(bones[2].matrixWorld));
+    }
+    const [,free]=this.legs;
+    free.at.addScaledVector(ahead,W.step).addScaledVector(axis,W.open);
+    free.q.premultiply(turn.setFromAxisAngle(UP,W.toe));
+    spot.setFromMatrixPosition(this.hips.matrixWorld).addScaledVector(axis,-W.shift).addScaledVector(UP,-W.drop);
+    this.hips.parent.worldToLocal(spot);
+    this.hips.position.copy(spot);
+    this.spin(this.hips,ahead,-W.roll);
+    this.spin(this.hips,UP,W.yaw);
+    this.spin(this.waist,ahead,W.roll*.9);
+    this.spin(this.chest,ahead,W.roll*.9);
+    this.spin(this.chest,UP,-W.yaw*1.6);
+    for(const leg of this.legs)this.plant(leg);
+  }
+  plant({bones:[upper,lower,ankle],at,q}) {
+    hip.setFromMatrixPosition(upper.matrixWorld);
+    knee.setFromMatrixPosition(lower.matrixWorld);
+    foot.setFromMatrixPosition(ankle.matrixWorld);
+    const a=hip.distanceTo(knee),b=knee.distanceTo(foot);
+    const now=hip.distanceTo(foot),want=Math.min(hip.distanceTo(at),(a+b)*.9995);
+    const inner=d=>Math.acos(THREE.MathUtils.clamp((a*a+b*b-d*d)/(2*a*b),-1,1));
+    axis.crossVectors(to.subVectors(knee,hip),spot.subVectors(foot,knee)).normalize();
+    this.spin(lower,axis,inner(now)-inner(want));
+    foot.setFromMatrixPosition(ankle.matrixWorld).sub(hip).normalize();
+    this.bend(upper,turn.setFromUnitVectors(foot,to.subVectors(at,hip).normalize()));
+    rest.setFromRotationMatrix(rig.extractRotation(ankle.parent.matrixWorld)).invert();
+    ankle.quaternion.multiplyQuaternions(rest,q);
+    ankle.updateMatrixWorld(true);
+  }
+
   // В клипе руки на весу, как перед стартом. Перед объективом их опускают
   // к бёдрам, поворачиваем плечо вокруг оси взгляда.
   lower(arm,angle) {
-    const {group}=this.p;
-    arm.getWorldQuaternion(world);
-    world.premultiply(turn.setFromAxisAngle(ahead.set(0,0,1).applyQuaternion(group.quaternion),angle));
-    arm.parent.getWorldQuaternion(rest).invert();
-    arm.quaternion.multiplyQuaternions(rest,world);
-    arm.updateMatrixWorld(true);
+    this.spin(arm,axis.copy(FRONT).applyQuaternion(this.p.group.quaternion),angle);
   }
 
   // Второй герой стоит зеркально. Вес у него на другой ноге, и ближние
