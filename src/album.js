@@ -312,7 +312,11 @@ export function mountAlbum(menu) {
         const i = [...rows].indexOf(active);
         if (key === 'ArrowDown' || key === 'ArrowUp')
           rows[i < 0 ? 0 : (i + (key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length].focus();
-        else sheet.children[1-t].querySelectorAll('button')[Math.max(i,0)].focus();
+        else {
+          // Отстранённых у сторон может быть разное число, и строк тоже.
+          const other=sheet.children[1-t].querySelectorAll('button');
+          other[Math.min(Math.max(i,0),other.length-1)].focus();
+        }
       } else return false;
       return true;
     },

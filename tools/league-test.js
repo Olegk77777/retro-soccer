@@ -126,6 +126,14 @@ export async function checkCupMemory({match:m}=window.DBG) {
       const name=page==='scheme' ? el('scheme-board').querySelector('[aria-current=true]')?.getAttribute('aria-label'):el('skill-name').textContent;
       ok(role==='Пропускает матч' && name?.includes(team.squad.find(p=>p.number===team.cover).name),'Отстранённый запасной в альбоме, раздел '+page);
     }
+    // У одной стороны строк больше. Стрелка вбок с лишней строки ведёт на последнюю.
+    el('book-sheets').click();
+    const [left,right]=el('roster').children, extra=left.lastElementChild.cloneNode(true);
+    left.append(extra);
+    extra.focus();
+    extra.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',code:'ArrowRight',bubbles:true}));
+    extra.remove();
+    ok(document.activeElement===right.lastElementChild,'Стрелки в составах при разном числе отстранённых');
   } finally {
     delete team.order;
     delete team.out;
