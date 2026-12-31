@@ -927,8 +927,9 @@ export class Footwork {
         leg.plant?.reset();
         leg.early = leg.tip = 0;
       }
+      this.motion?.lose();
       this.seat = null;
-      this.heave = 0;
+      this.heave = this.overX = this.overZ = this.drop = 0;
       return;
     }
     const C = CONFIG.player.stride,
@@ -1047,7 +1048,7 @@ export class Footwork {
     // Плечи противовращаются тазу. Голова остаётся на линии взгляда.
     this.spine.quaternion.setFromEuler(
       euler.set(
-        0.048 + .106*pivotStep + 0.15 * rush + .053*rush*straight - .113*running + .086*jog - .036*rest + .16*tired + 0.094 * guard - 0.05 * this.brake + 0.17 * this.ready - 0.16 * this.height + tilt + (1-M.pelvis)*ahead + .7*M.fold*fold - .017*gait*bob
+        0.048 + .106*pivotStep + 0.15 * rush - .113*running + .086*jog - .036*rest + .16*tired + 0.094 * guard - 0.05 * this.brake + 0.17 * this.ready - 0.16 * this.height + tilt + (1-M.pelvis)*ahead + .7*M.fold*fold - .017*gait*bob
           + run*(manner.lean + G.stoop*worn),
         -0.14 * chestTurn * swing * moving - turnIn*.53 - .104*followHip + .15*balanceTurn,
         -0.045 * cross * Math.sign(this.vx) - (1-M.pelvis)*aside + .12*shield
@@ -1059,7 +1060,7 @@ export class Footwork {
     );
     this.neck.quaternion.setFromEuler(
       euler.set(
-        -0.053 - .072*pivotStep - 0.143 * rush - .049*rush*straight + .10*running - .077*jog + .056*rest - .048*tired - .027*standing - 0.07 * guard - 0.17 * this.ready + 0.12 * this.height - .91 * tilt - .8*ahead - .85*M.fold*fold - .8*run*(manner.lean + G.stoop*worn),
+        -0.053 - .072*pivotStep - 0.143 * rush + .10*running - .077*jog + .056*rest - .048*tired - .027*standing - 0.07 * guard - 0.17 * this.ready + 0.12 * this.height - .91 * tilt - .8*ahead - .85*M.fold*fold - .8*run*(manner.lean + G.stoop*worn),
         (balance ? .5*(.31*chestTurn-hipTurn) : .08) * swing * moving - .14 * openBody + .21 * shield + .16*followHip + .072*balanceTurn,
         .72 * aside - .09 * shield
       )
@@ -1684,7 +1685,7 @@ export class Footwork {
       const extension = (.083*jog+.26*running-.47*freeStride*sprint*edge)*(1-held)*(1-air);
       const length = legIK(leg, ankle, pitch, turn, 1, C.flex * (flex + (.44 - flex) * fix + yieldKnee - extension),
         keeper ? keeper.low+.2*keeper.spread*(1-keeper.gather) : 0, bank, open, relax, hinge*groundWeight);
-      if (!guided) this.motion?.record(p, leg, hip, dir, length, leg.swingPitch, turn, s, c);
+      this.motion?.record(p, leg, hip, dir, length, leg.swingPitch, turn, s, c);
       if (toeBend > 0) {
         leg.toe.quaternion.premultiply(q.setFromAxisAngle(leg.toeAxis,-toeBend*(1-held)));
       }
@@ -1705,7 +1706,7 @@ export class Footwork {
           )));
         }
         let stroke =
-          side * swingArm * moving * (0.33 + this.armSwing) * (1 - 0.56 * this.armCross) * (1 - power * 0.72) +
+          side * swingArm * moving * (0.33 + this.armSwing) * (1 + M.pump * burst) * (1 - 0.56 * this.armCross) * (1 - power * 0.72) +
           side * (shift * (0.47 - 0.84 * follow) - this.windSide * wind * 0.48)
           - side * (.26*this.armCut + .17*shield + .14*openBody + .18*balanceTurn)
           + rest*(.033*Math.sin(this.t*2.08+this.offset+side)+side*.084*settle);
@@ -1835,8 +1836,9 @@ export class Footwork {
 
   // Поза клипа садится быстрее, чем складывается нога, и бутса уходит под
   // газон. Добираем колено ровно на недостающую высоту, носок не поворачиваем.
-  liftSoles(floor) {
+  liftSoles(floor, only = null) {
     for (const leg of this.limbs) {
+      if (only && leg !== only) continue;
       this.toeAt(leg, hip);
       const deep = floor - hip.y;
       if (deep <= 0) continue;

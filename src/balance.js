@@ -16,6 +16,7 @@ export class FieldBalance {
     this.load = this.need = this.burst = this.ahead = this.aside = 0;
     this.stop = this.go = this.sit = this.entry = this.wide = 0;
     this.px = this.pz = this.side = this.outer = 0;
+    this.steered = false;
     this.land = -1;
     this.yaw = null;
     this.turn = this.arc = this.pivotStep = 0;
@@ -25,6 +26,7 @@ export class FieldBalance {
   // в новую сторону ещё на торможении, тогда дальняя нога успевает встать
   // поперёк старого хода. После остановки остаётся докрутить полоборота.
   course(p, speed) {
+    this.steered = true;
     const v = p.vel, w = p.wish, way = Math.atan2(v.x,v.z);
     const ball = p.team?.match?.ball;
     // С мячом корпус ждёт касания. Пока мяч катится по-старому, игрок
@@ -64,6 +66,10 @@ export class FieldBalance {
     const C = CONFIG.player.stride.posture;
     const pos = p.group.position, match = p.team.match;
     const k = 1 - Math.exp(-C.response*dt);
+    // Курс спрашивают только на ходу. Кто встал лицом к мячу или пошёл
+    // приставным шагом, разворот закончил, и ноги больше не расставлены.
+    if (!this.steered) this.side = 0;
+    this.steered = false;
     // Ускорение меряем на поле. Если игрок бежит по прямой и только повернулся
     // к мячу, разность двух локальных скоростей дала бы ложный толчок вбок.
     const dx = (p.vel.x-this.x)/dt, dz = (p.vel.z-this.z)/dt;
